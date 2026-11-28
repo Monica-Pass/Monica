@@ -624,14 +624,16 @@ class KeePassWorkspaceRepository(
         entries: List<PasswordEntry>,
         resolvePassword: (PasswordEntry) -> String,
         forceSyncWrite: Boolean = false,
-        customFieldsByEntryId: Map<Long, List<KeePassCustomFieldData>> = emptyMap()
+        customFieldsByEntryId: Map<Long, List<KeePassCustomFieldData>> = emptyMap(),
+        customFieldsByPosition: List<List<KeePassCustomFieldData>>? = null
     ): Result<Int> {
         return service.addOrUpdatePasswordEntries(
             databaseId = databaseId,
             entries = entries,
             resolvePassword = resolvePassword,
             forceSyncWrite = forceSyncWrite,
-            customFieldsByEntryId = customFieldsByEntryId
+            customFieldsByEntryId = customFieldsByEntryId,
+            customFieldsByPosition = customFieldsByPosition
         )
     }
 
