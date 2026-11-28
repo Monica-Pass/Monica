@@ -1,7 +1,6 @@
 package takagi.ru.monica.repository
 import kotlinx.serialization.json.*
 
-import takagi.ru.monica.data.explicitPasswordGroupId
 import takagi.ru.monica.data.ApiTokenPayload
 import takagi.ru.monica.data.ApiTokenMetadata
 import takagi.ru.monica.data.NativeApiToken
@@ -2455,34 +2454,18 @@ class Mdbx2Repository(
         } else false
         val plaintext = if (normalizedImport || nativePlaintext) once
             else decryptSensitiveValue(entry.password, "password", entry.id)
-        val payload = JSONObject()
-            .put("kind", "password")
-            .put("monica_entry_id", entryId)
-            .put("room_id", entry.id)
-            .put("password_group_id", entry.explicitPasswordGroupId())
-            .put("website", entry.website)
-            .put("username", entry.username)
-            .put("app_package_name", entry.appPackageName)
-            .put("app_name", entry.appName)
-            .put("password_plain", plaintext)
-            .put("monica_password_encoding", "plaintext-v1")
-            .put("notes", entry.notes)
-            .put("sort_order", entry.sortOrder)
-            .put("is_favorite",entry.isFavorite).put("created_at",entry.createdAt.time)
-            .put("category_id", entry.categoryId)
-            .put("mdbx_folder_id", entry.mdbxFolderId)
-            .put("bound_note_room_id", entry.boundNoteId)
-            .put("bound_note_entry_id", resolveBoundNoteEntryId(entry))
-            .put("login_type", entry.loginType)
-            .put("ssh_key_data", entry.sshKeyData)
-            .put("authenticator_key", decryptSensitiveValue(entry.authenticatorKey, "authenticator_key", entry.id))
-            .put("passkey_bindings", entry.passkeyBindings)
-            .put("custom_fields", passwordCustomFieldsPayload(entry.id))
-            .put("bitwarden_mode", entry.bitwardenVaultId != null)
-            .put("keepass_mode", entry.keepassDatabaseId != null)
-        MdbxPasswordContentFields.writeTo(payload, entry) { value ->
-            decryptSensitiveValue(value, "payment", entry.id)
-        }
+        // Shared payload builder (U4/KTD-3): converged superset key set. This writer adds the
+        // monica_password_encoding contract key itself, after resolving plaintext per the existing
+        // contract above — the builder never emits the marker (legacy writer must not either).
+        val payload = MdbxPasswordPayloadBuilder.build(
+            entry = entry,
+            passwordPlain = plaintext,
+            authenticatorKeyPlain = decryptSensitiveValue(entry.authenticatorKey, "authenticator_key", entry.id),
+            decryptSensitiveContent = { value -> decryptSensitiveValue(value, "payment", entry.id) },
+            boundNoteEntryId = resolveBoundNoteEntryId(entry),
+            customFieldRows = customFieldDao?.getFieldsByEntryIdSync(entry.id).orEmpty()
+        )
+        payload.put("monica_password_encoding", "plaintext-v1")
         return EntryMutation(
             databaseId = databaseId,
             folderId = entry.mdbxFolderId,
@@ -2559,22 +2542,6 @@ class Mdbx2Repository(
             deleted = false
         )
     }
-
-    private suspend fun passwordCustomFieldsPayload(entryId: Long): JSONArray =
-        JSONArray().also { array ->
-            customFieldDao?.getFieldsByEntryIdSync(entryId).orEmpty()
-                .filter { it.title.isNotBlank() }
-                .sortedWith(compareBy({ it.sortOrder }, { it.id }))
-                .forEach { field ->
-                    array.put(
-                        JSONObject()
-                            .put("title", field.title)
-                            .put("value", field.value)
-                            .put("is_protected", field.isProtected)
-                            .put("sort_order", field.sortOrder)
-                    )
-                }
-        }
 
     private fun decryptSensitiveValue(value: String, fieldName: String, roomId: Long): String {
         if (value.isBlank()) return value

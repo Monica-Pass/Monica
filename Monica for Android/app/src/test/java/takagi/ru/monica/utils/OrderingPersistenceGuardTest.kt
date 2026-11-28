@@ -65,9 +65,14 @@ class OrderingPersistenceGuardTest {
         val secureRepository = projectFile(
             "app/src/main/java/takagi/ru/monica/repository/SecureItemRepository.kt"
         ).readSourceText()
+        // U4: the password payload sort_order lives in the shared builder both engines delegate to.
+        val passwordPayloadBuilder = projectFile(
+            "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordPayloadBuilder.kt"
+        ).readSourceText()
 
-        assertTrue(mdbx2.countOccurrences(".put(\"sort_order\",") >= 2)
-        assertTrue(legacyMdbx.countOccurrences(".put(\"sort_order\",") >= 2)
+        assertTrue(mdbx2.countOccurrences(".put(\"sort_order\",") >= 1)
+        assertTrue(legacyMdbx.countOccurrences(".put(\"sort_order\",") >= 1)
+        assertTrue(passwordPayloadBuilder.countOccurrences(".put(\"sort_order\",") >= 1)
         assertTrue(importSource.countOccurrences("payload.has(\"sort_order\")") >= 2)
         assertTrue(secureRepository.contains("mirrorSortOrderItems(reorderedItems)"))
         assertTrue(secureRepository.contains("catch (error: MdbxVaultNotFoundException)"))
