@@ -108,6 +108,9 @@ Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/service/*
 !Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenCipherUploadProtocolTest.kt
 !Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenCipherProtocolTest.kt
 !Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenCipherDocumentTest.kt
+!Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordSystemFieldsMappingTest.kt
+!Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenCipherReadBackMappingTest.kt
+!Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenMappingDegradationSinkTest.kt
 !Monica for Android/app/src/androidTest/java/takagi/ru/monica/bitwarden/
 Monica for Android/app/src/androidTest/java/takagi/ru/monica/bitwarden/*
 !Monica for Android/app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenOrganizationSyncTest.kt

@@ -52,8 +52,10 @@ class CipherUploadProcessor(
     private val context: Context,
     private val apiManager: BitwardenApiManager = BitwardenApiManager(),
     private val sessionIsActive: ((Long, SymmetricCryptoKey) -> Boolean)? = null,
-    private val transportIsActive: ((BitwardenVault) -> Boolean)? = null
+    private val transportIsActive: ((BitwardenVault) -> Boolean)? = null,
+    degradationSink: BitwardenMappingDegradationSink? = null
 ) {
+    private val degradationSink: BitwardenMappingDegradationSink? = degradationSink
     private val cipherSourceStore = BitwardenCipherSourceStore(context)
     private fun requireActive(vault: BitwardenVault, key: SymmetricCryptoKey) {
         check(sessionIsActive?.invoke(vault.id, key) != false && transportIsActive?.invoke(vault) != false) { "Vault session changed; local data retained" }
@@ -465,6 +467,16 @@ class CipherUploadProcessor(
             attachment.sourceEnum == AttachmentSource.LOCAL && attachment.fileName == fileName
         }
         if (hasPendingLocalImage && !BitwardenVaultPremiumStore.isPremium(context, vault.id)) {
+            // U5：门禁判断与跳过行为保留，只补降级记录（不含附件文件名/内容）。
+            // U7 接线：降级记录汇入移动/复制漏斗
+            degradationSink?.onDegradation(
+                takagi.ru.monica.domain.entrymapping.MappingDegradation(
+                    entryId = item.id,
+                    entryTitle = item.title,
+                    role = takagi.ru.monica.domain.entrymapping.EntryFieldRole.ATTACHMENT,
+                    target = takagi.ru.monica.domain.entrymapping.BitwardenTarget,
+                )
+            )
             return Result.failure(IllegalStateException("Bitwarden attachment entitlement unavailable"))
         }
 

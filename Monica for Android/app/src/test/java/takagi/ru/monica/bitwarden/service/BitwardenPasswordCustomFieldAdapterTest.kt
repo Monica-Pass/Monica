@@ -100,4 +100,19 @@ class BitwardenPasswordCustomFieldAdapterTest {
 
         assertEquals(setOf(2, 3), indexes)
     }
+
+    @Test
+    fun `wifi and sso system keys are not imported as user fields`() {
+        // U5 通道补齐：系统键随系统字段写出，不得经 extractUserFields 回导为用户字段（防双写）。
+        val remote = listOf(
+            BitwardenPlainCustomField("monica_wifi_data", """{"ssid":"synthetic"}""", 1),
+            BitwardenPlainCustomField("monica_sso_provider", "GOOGLE", 0),
+            BitwardenPlainCustomField("user", "kept", 0)
+        )
+
+        assertEquals(
+            listOf(MonicaPlainCustomField("user", "kept", isProtected = false)),
+            BitwardenPasswordCustomFieldAdapter.extractUserFields(remote)
+        )
+    }
 }
