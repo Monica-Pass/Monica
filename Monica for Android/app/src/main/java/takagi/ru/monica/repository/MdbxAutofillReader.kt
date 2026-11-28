@@ -18,7 +18,7 @@ import java.util.Date
 
 /** Request-owned plaintext only: never persist these display adapters as Room records. */
 internal data class MdbxAutofillSnapshot(val credentials: List<MdbxAutofillCredential>,
-    val walletItems: List<MdbxAutofillWallet> = emptyList())
+    val walletItems: List<MdbxAutofillWallet> = emptyList(), val complete: Boolean = true)
 
 internal data class MdbxAutofillWallet(val objectId: String, val revision: String, val item: SecureItem,
     val logicalEntryId: String? = null, val nativeVaultId: String? = null)
@@ -44,9 +44,11 @@ internal object MdbxAutofillReader {
     private val walletJson = Json { ignoreUnknownKeys = true }
 
     fun snapshot(vault: MdbxVault, databaseId: Long, namespace: String,
-        decryptLegacy: (String) -> String, checkActive: () -> Unit): MdbxAutofillSnapshot {
+        decryptLegacy: (String) -> String, checkActive: () -> Unit,
+        loginOnly: Boolean = false): MdbxAutofillSnapshot {
         val credentials = mutableListOf<MdbxAutofillCredential>()
         val wallets = mutableListOf<MdbxAutofillWallet>()
+        var complete = true
         var total = 0L
         var inspected = 0
         var cursor: String? = null
@@ -65,17 +67,29 @@ internal object MdbxAutofillReader {
                         checkActive()
                         check(++inspected <= MAX_OBJECTS) { "MDBX autofill entry limit exceeded" }
                         check(seenObjects.add(summary.objectId)) { "MDBX autofill listing changed" }
-                        val disclosed = disclose(vault, namespace, summary, checkActive) { bytes ->
-                            total += bytes
-                            check(total <= MAX_TOTAL_BYTES) { "MDBX autofill payload limit exceeded" }
-                        }
-                        if (disclosed != null) {
-                            val (record, revision) = disclosed
-                            if (record.objectTypeId == "login") parse(record.payloadJson, databaseId,
-                                record.objectId, record.collectionId, record.title, revision, decryptLegacy, vault.info().vaultId)?.let(credentials::add)
-                            else parseWallet(record.payloadJson, record.objectTypeId, databaseId, record.objectId,
-                                record.collectionId, record.title, revision, vault.info().vaultId)?.let(wallets::add)
-                        }
+                        if (summary.deleted || summary.objectTypeId !in supportedTypes ||
+                            (loginOnly && summary.objectTypeId != "login")) return@forEach
+                        try {
+                            val disclosed = disclose(vault, namespace, summary, checkActive) { bytes -> total += bytes }
+                            // The aggregate budget is not a per-object failure: stop traversal below.
+                            if (disclosed == null) complete = false
+                            else {
+                                val (record, revision) = disclosed
+                                if (record.objectTypeId == "login") {
+                                    val credential = parse(record.payloadJson, databaseId, record.objectId,
+                                        record.collectionId, record.title, revision, decryptLegacy, vault.info().vaultId)
+                                    if (credential != null) credentials += credential
+                                    else if (!knownExcludedPayload(record.payloadJson)) complete = false
+                                } else {
+                                    val wallet = parseWallet(record.payloadJson, record.objectTypeId, databaseId,
+                                        record.objectId, record.collectionId, record.title, revision, vault.info().vaultId)
+                                    if (wallet != null) wallets += wallet
+                                    else if (!knownExcludedPayload(record.payloadJson)) complete = false
+                                }
+                            }
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                          catch (_: Exception) { checkActive(); complete = false }
+                        check(total <= MAX_TOTAL_BYTES) { "MDBX autofill payload limit exceeded" }
                     }
                     entryCursor = page.nextCursor
                     check(entryCursor == null || (page.items.isNotEmpty() && entryCursors.add(entryCursor!!)))
@@ -85,8 +99,19 @@ internal object MdbxAutofillReader {
             check(cursor == null || (collections.items.isNotEmpty() && collectionCursors.add(cursor!!)))
         } while (cursor != null)
         checkActive()
-        return MdbxAutofillSnapshot(credentials, wallets)
+        return MdbxAutofillSnapshot(credentials, wallets, complete)
     }
+
+    /** Only explicit exclusions in a supported payload prove that no candidate was missed. */
+    private fun knownExcludedPayload(payload: String): Boolean = try {
+        val root = BitwardenWireJson.parseObject(payload, MAX_PAYLOAD_BYTES)
+        val envelope = root["data"] as? JsonObject
+        val source = envelope?.get("entry") as? JsonObject ?: envelope?.takeIf { "id" in it } ?: root
+        root["schema"] == null && source["schema"] == null &&
+            listOf("is_archived", "isArchived", "is_deleted", "isDeleted", "bitwarden_mode", "keepass_mode")
+                .any { source[it] == JsonPrimitive(true) }
+    } catch (cancelled: CancellationException) { throw cancelled }
+      catch (_: Exception) { false }
 
     fun credential(vault: MdbxVault, databaseId: Long, namespace: String, objectId: String,
         expectedRevision: String, decryptLegacy: (String) -> String,
@@ -183,12 +208,11 @@ internal object MdbxAutofillReader {
         title: String, revision: String, decryptLegacy: (String) -> String, vaultId: String? = null): MdbxAutofillCredential? = try {
         require(payload.toByteArray(Charsets.UTF_8).size <= MAX_PAYLOAD_BYTES)
         // Reuse the bounded, duplicate-key rejecting JSON scanner; it performs no Bitwarden I/O.
-        val root = BitwardenWireJson.parseObject(payload, MAX_PAYLOAD_BYTES)
-        require(root["schema"] == null)
+        val interpreted = MdbxLoginPayload.read(payload)
+        val root = interpreted.root
         val envelope = root["data"] as? JsonObject
-        val wrapped = envelope?.get("entry") as? JsonObject
-            ?: envelope?.takeIf { "id" in it }
-        val source = wrapped ?: root
+        val wrapped = interpreted.source.takeIf { interpreted.wrapped }
+        val source = interpreted.source
         require(source["schema"] == null)
         require(listOf("username", "password", "password_plain", "passwordPlain", "website").any(source::containsKey))
         if (wrapped != null) require(listOf("username", "password", "password_plain", "passwordPlain", "website").none(root::containsKey))
@@ -231,7 +255,7 @@ internal object MdbxAutofillReader {
                     val protected = field.alias("is_protected", "isProtected")
                     require(protected == null || protected == JsonPrimitive(true) || protected == JsonPrimitive(false))
                     val raw = field.getValue("value").stringOrEmpty()
-                    CustomFieldDraft(title = field.getValue("title").stringOrEmpty(),
+                    CustomFieldDraft(title = MdbxLoginPayload.alias(field, "title", "label").stringOrEmpty(),
                         value = if (legacyAndroid && protected == JsonPrimitive(true)) decryptLegacy(raw) else raw,
                         isProtected = protected == JsonPrimitive(true))
                 }

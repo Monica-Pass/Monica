@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_enabled_hint">Загрузка при сохранении; проверять обновления, когда они разблокированы, на переднем плане</string>
     <string name="mdbx_auto_sync_manual_hint">Выкл · Синхронизировать вручную при необходимости</string>
     <string name="mdbx_auto_sync_title">Автоматическая синхронизация</string>
+    <string name="mdbx_remote_move_hint">При переносе хранилища с инкрементальной синхронизацией скопируйте файл .mdbx вместе с его папкой .mdbx.sync. В папке хранятся последующие изменения и вложения.</string>
 </resources>

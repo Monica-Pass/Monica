@@ -27,7 +27,9 @@ class MdbxOrdinaryEditorUiTest {
     @Test fun ordinaryFormReadsNativeAndSavesWithoutChangingObjectId() = exercise(create = false)
     @Test fun ordinaryNewFormCreatesNativeObjectBeforeProjectingRoom() = exercise(create = true)
 
-    private fun exercise(create: Boolean) = runBlocking {
+    @Test fun ordinaryExternalNewFormReturnsAfterLocalCommitWhenPublicationFails() = exercise(create = true, external = true)
+
+    private fun exercise(create: Boolean, external: Boolean = false) = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val user = android.os.Process.myUid() / 100000
         check(user > 0 && InstrumentationRegistry.getArguments().getString("autofillBatchUser") == user.toString())
@@ -51,12 +53,26 @@ class MdbxOrdinaryEditorUiTest {
             filePath = file.path, storageLocation = MdbxStorageLocation.INTERNAL.name, sourceType = MdbxSourceType.LOCAL_INTERNAL.name,
             engineType = MdbxEngineType.RUST_MDBX2.name, tigaMode = takagi.ru.monica.data.MdbxTigaMode.SKY.name,
             encryptedPassword = security.encryptData(vaultPassword)))
+        val externalUri = StaleSizeContentProvider.uriFor(InstrumentationRegistry.getInstrumentation().context, false)
+        if (external) {
+            val snapshot = File(context.cacheDir, "ordinary-external-${UUID.randomUUID()}.mdbx")
+            try {
+                context.contentResolver.call(externalUri, "write-fault", "disabled", null)
+                createPortableBackup(file.path, snapshot.path)
+                context.contentResolver.openOutputStream(externalUri, "wt")!!.use { output -> snapshot.inputStream().use { it.copyTo(output) } }
+                val row = db.localMdbxDatabaseDao().getDatabaseById(databaseId)!!
+                db.localMdbxDatabaseDao().updateDatabase(row.copy(sourceType = MdbxSourceType.LOCAL_EXTERNAL.name,
+                    filePath = externalUri.toString(), workingCopyPath = file.path, lastSyncStatus = MdbxSyncStatus.IN_SYNC.name))
+                context.contentResolver.call(externalUri, "write-fault", "enabled", null)
+            } finally { snapshot.delete() }
+        }
         val originalId = db.passwordEntryDao().insertPasswordEntry(PasswordEntry(title = "Stale title", website = "",
             username = "stale", password = security.encryptData("stale"), mdbxDatabaseId = databaseId,
             mdbxFolderId = folder, replicaGroupId = objectId))
         val returned = AtomicInteger(); val visible = mutableStateOf(true)
+        val nativeRepository = MdbxRepositoryFactory.create(context, db, security)
         val model = withContext(Dispatchers.Main) { PasswordViewModel(
-            PasswordRepository(db.passwordEntryDao(), db.categoryDao()), security,
+            PasswordRepository(db.passwordEntryDao(), db.categoryDao(), mdbxRepository = nativeRepository), security,
             secureItemRepository = SecureItemRepository(db.secureItemDao()), customFieldRepository = CustomFieldRepository(db.customFieldDao()),
             context = context, localKeePassDatabaseDao = db.localKeePassDatabaseDao(), strings = AppLocaleStringResolver(context)) }
         try {
@@ -86,6 +102,11 @@ class MdbxOrdinaryEditorUiTest {
                 assertEquals(folder, reopened.getObjectSummary(nativeId)!!.collectionId)
                 if (create) assertTrue(original.payload.contains("native-before"))
             } finally { reopened.close() }
+            if (external) {
+                assertTrue(db.localMdbxDatabaseDao().getDatabaseById(databaseId)!!.lastSyncStatus in
+                    setOf(MdbxSyncStatus.PENDING_UPLOAD.name, MdbxSyncStatus.FAILED.name))
+                return@runBlocking
+            }
             suspend fun reimport() {
                 val scopedDao = object : LocalMdbxDatabaseDao by db.localMdbxDatabaseDao() {
                     override fun getAllDatabases() = kotlinx.coroutines.flow.flowOf(emptyList<LocalMdbxDatabase>())
@@ -120,6 +141,10 @@ class MdbxOrdinaryEditorUiTest {
             try { assertTrue(verify.getObjectSummary(saved.replicaGroupId!!)!!.deleted) }
             finally { verify.close() }
         } finally {
+            if (external) {
+                context.contentResolver.call(externalUri, "write-fault", "disabled", null)
+                context.contentResolver.delete(externalUri, null, null)
+            }
             compose.runOnIdle { visible.value = false }
             model.viewModelScope.cancel(); Mdbx2NativeReadSessions.updateForeground(false)
             db.passwordEntryDao().getByMdbxDatabaseIdSync(databaseId).forEach { db.passwordEntryDao().deletePasswordEntryById(it.id) }

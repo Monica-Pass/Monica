@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">Incompleto o non verificato — non è un backup riuscito</string>
     <string name="folder_backup_permanent">Backup manuale · conservato permanentemente</string>
     <string name="folder_backup_restore">Ripristina backup</string>
+    <string name="folder_backup_new_password_hint">Usa una password separata e conservala per ripristinare i backup.</string>
+    <string name="folder_backup_rules">Regole di backup</string>
 </resources>

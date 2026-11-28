@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">すべて</string>
+    <string name="generator_history_no_matches">この分類には履歴がありません</string>
+    <string name="generator_history_show_all">すべて表示</string>
+    <string name="generator_history_vault_hint">生成履歴があっても保管庫が更新されたとは限りません。保管庫への保存・更新には確認が必要です。</string>
+</resources>

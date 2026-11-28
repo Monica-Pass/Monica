@@ -569,6 +569,7 @@ fun BankCardDetailScreen(
                     isSavingCardFace = true
                     val updatedData = data.copy(cardFace = edit.config)
                     viewModel.saveCardAcrossTargets(
+                        expectedMdbxRef = item.mdbxNativeRef,
                         id = item.id,
                         title = item.title,
                         cardData = updatedData,

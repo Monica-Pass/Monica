@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">Belum lengkap atau belum diverifikasi — bukan cadangan berhasil</string>
     <string name="folder_backup_permanent">Cadangan manual · disimpan permanen</string>
     <string name="folder_backup_restore">Pulihkan cadangan</string>
+    <string name="folder_backup_new_password_hint">Gunakan kata sandi terpisah dan simpan untuk memulihkan cadangan.</string>
+    <string name="folder_backup_rules">Aturan pencadangan</string>
 </resources>

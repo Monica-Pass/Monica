@@ -1,0 +1,198 @@
+package takagi.ru.monica.ui.password
+
+import android.app.KeyguardManager
+import android.os.PowerManager
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import takagi.ru.monica.R
+import takagi.ru.monica.bitwarden.repository.BitwardenRepository
+import takagi.ru.monica.data.bitwarden.BitwardenVault
+import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.components.M3IdentityVerifyDialog
+import takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog
+import takagi.ru.monica.viewmodel.CategoryFilter
+import takagi.ru.monica.viewmodel.PasswordViewModel
+
+/** No path, record or secret is retained in the locked status. */
+internal data class DatabaseLockStatus(val onUnlock: () -> Unit)
+
+internal fun CategoryFilter.bitwardenLockVaultId(): Long? = when (this) {
+    is CategoryFilter.BitwardenVault -> vaultId
+    is CategoryFilter.BitwardenFolderFilter -> vaultId
+    is CategoryFilter.BitwardenVaultStarred -> vaultId
+    is CategoryFilter.BitwardenVaultUncategorized -> vaultId
+    else -> null
+}
+
+/** Follows real authorization, not the decoded cache or the last sync result. */
+@Composable
+internal fun rememberDatabaseLockStatus(
+    filter: CategoryFilter,
+    vaults: List<BitwardenVault>,
+    keePassRead: KeePassListRead,
+    security: SecurityManager,
+    passwordViewModel: PasswordViewModel,
+): DatabaseLockStatus? {
+    val context = LocalContext.current
+    val repository = remember(context) { BitwardenRepository.getInstance(context) }
+    val appUnlocked by SessionManager.isUnlocked.collectAsState()
+    val generation by SessionManager.lockGeneration.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateAsState()
+    val foreground = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val vaultId = filter.bitwardenLockVaultId()
+    val vault = vaults.firstOrNull { it.id == vaultId }
+    val vaultGeneration by remember(repository, vaultId) {
+        vaultId?.let(repository::getVaultSessionGenerationFlow) ?: flowOf(0L)
+    }.collectAsState(initial = 0L)
+    val bitwardenLocked = vault != null && (vault.isLocked || !repository.isVaultUnlocked(vault.id))
+    val locked = !appUnlocked || keePassRead.locked || bitwardenLocked
+    var showUnlock by remember(filter, generation, foreground, locked) { mutableStateOf(false) }
+    val currentFilter by rememberUpdatedState(filter)
+    val currentVault by rememberUpdatedState(vault)
+    val currentGeneration by rememberUpdatedState(vaultGeneration)
+    val currentAppUnlocked by rememberUpdatedState(appUnlocked)
+
+    if (showUnlock && foreground && locked) key(filter, generation, appUnlocked) {
+        if (!appUnlocked) {
+            SecondaryPasswordVerificationDialog(
+                manager = security,
+                title = stringResource(R.string.unlock),
+                message = stringResource(R.string.verify_master_password_desc),
+                confirmText = stringResource(R.string.unlock),
+                onDismiss = { showUnlock = false },
+                isRequestCurrent = {
+                    currentFilter == filter && showUnlock && !SessionManager.isUnlocked.value &&
+                        SessionManager.lockGeneration.value == generation
+                },
+                onSuccess = {
+                    security.markVaultAuthenticated()
+                    passwordViewModel.restoreAuthenticatedUiState()
+                    showUnlock = false
+                },
+            )
+        } else if (bitwardenLocked && vault != null) {
+            val expectedVault = remember { vault }
+            val expectedVaultGeneration = remember { vaultGeneration }
+            BitwardenDatabaseUnlockDialog(vault, repository,
+                isRequestCurrent = {
+                    showUnlock && currentFilter == filter && currentAppUnlocked &&
+                        SessionManager.lockGeneration.value == generation &&
+                        currentVault == expectedVault && currentGeneration == expectedVaultGeneration
+                },
+                onDismiss = { showUnlock = false })
+        }
+    }
+    if (!locked) return null
+    return DatabaseLockStatus {
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            if (appUnlocked && keePassRead.locked) keePassRead.unlock()
+            else showUnlock = true
+        }
+    }
+}
+
+@Composable
+internal fun DatabaseLockedStatusBar(status: DatabaseLockStatus, modifier: Modifier = Modifier) {
+    val unlock = stringResource(R.string.unlock)
+    Surface(modifier.fillMaxWidth().testTag("database-locked-status"),
+        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = unlock, onClick = status.onUnlock)
+            .testTag("database-unlock").heightIn(min = 36.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Default.Lock, null, Modifier.size(18.dp))
+            Text(stringResource(R.string.legacy_ui_database_locked), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            Text(unlock, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+/** The dialog owns its coroutine. Dismissal/background cancels before repository publication. */
+@Composable
+internal fun BitwardenDatabaseUnlockDialog(
+    vault: BitwardenVault,
+    repository: BitwardenRepository,
+    isRequestCurrent: () -> Boolean,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val keyboard = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
+    val current by rememberUpdatedState(isRequestCurrent)
+    val dismiss by rememberUpdatedState(onDismiss)
+    var password by remember { mutableStateOf("") }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var active by remember { mutableStateOf(true) }
+    var work by remember { mutableStateOf<Job?>(null) }
+    fun foreground() = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+        context.getSystemService(PowerManager::class.java)?.isInteractive == true &&
+        context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
+    fun close() {
+        active = false; work?.cancel(); password = ""; keyboard?.hide(); dismiss()
+    }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) close()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); active = false; password = ""; work?.cancel() }
+    }
+    LaunchedEffect(current()) { if (!current()) close() }
+    if (!active) return
+    M3IdentityVerifyDialog(
+        title = stringResource(R.string.legacy_ui_unlock_vault),
+        message = if (busy) stringResource(R.string.loading) else stringResource(R.string.legacy_ui_unlock_account_hint, vault.email),
+        passwordValue = password,
+        onPasswordChange = { if (!busy) { password = it; failure = null } },
+        onDismiss = ::close,
+        onConfirm = {
+            if (!busy && active && foreground() && current() && password.isNotEmpty()) {
+                val submitted = password
+                password = ""; busy = true; failure = null; keyboard?.hide()
+                work = scope.launch {
+                    try {
+                        when (val result = repository.unlock(vault.id, submitted)) {
+                            BitwardenRepository.UnlockResult.Success -> if (active) close()
+                            is BitwardenRepository.UnlockResult.Error -> if (active && current() && foreground()) failure = result.message
+                        }
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    finally { busy = false }
+                }
+            }
+        },
+        confirmText = stringResource(R.string.unlock),
+        confirmEnabled = !busy && password.isNotEmpty(),
+        requireIdentityVerification = !busy,
+        destructiveConfirm = false,
+        isPasswordError = failure != null,
+        passwordErrorText = failure,
+        icon = Icons.Default.Lock,
+        showBiometricSlot = false,
+        savePasswordTextState = false,
+        modifier = Modifier.testTag("database-unlock-dialog"),
+    )
+}

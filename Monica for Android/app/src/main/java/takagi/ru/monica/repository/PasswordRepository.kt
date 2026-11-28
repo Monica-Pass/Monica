@@ -61,6 +61,14 @@ class PasswordRepository(
     private fun Iterable<PasswordEntry>.withoutExternalSteamMaFileEntries(): List<PasswordEntry> =
         filterNot { it.isExternalSteamMaFileEntry() }
     
+    internal suspend fun getAutofillSaveMatchEntries(): List<PasswordEntry> {
+        val room = passwordEntryDao.getAutofillSaveMatchRows().map { it.toMatchEntry() }
+            .withoutExternalSteamMaFileEntries()
+        val native = monicaKeePassStore?.activeRows?.first() ?: return room
+        return room.filterNot { it.keepassDatabaseId in native.keys } +
+            native.values.flatten().filterNot { it.isArchived || it.isDeleted }
+    }
+
     fun getAllPasswordEntries(): Flow<List<PasswordEntry>> {
         // Keep semantic behavior the same but avoid the legacy generated callable index path.
         val room = passwordEntryDao.getActiveEntries().withoutExternalSteamMaFileEntries()
@@ -237,52 +245,9 @@ class PasswordRepository(
     }
 
     suspend fun updateMdbxDatabaseForPasswords(ids: List<Long>, databaseId: Long?, folderId: String? = null) {
-        requireRoomIds(ids)
-        databaseId?.let { mdbxRepository?.requireRoomMirrorAllowed(it) }
-        passwordEntryDao.getPasswordsByIds(ids).forEach(MdbxUnknownEntry::requireEditable)
-        if (ids.isEmpty()) return
-        val existingEntries = passwordEntryDao.getPasswordsByIds(ids)
-        if (databaseId != null) {
-            val entriesForMdbx = existingEntries.map { entry ->
-                entry.copy(
-                    mdbxDatabaseId = databaseId,
-                    mdbxFolderId = folderId,
-                    passwordGroupId = entry.explicitPasswordGroupId(),
-                    replicaGroupId = entry.mdbxPasswordObjectId(),
-                    keepassDatabaseId = null,
-                    keepassGroupPath = null,
-                    keepassEntryUuid = null,
-                    keepassGroupUuid = null,
-                    bitwardenVaultId = null,
-                    bitwardenFolderId = null,
-                    bitwardenCipherId = null,
-                    bitwardenRevisionDate = null,
-                    bitwardenLocalModified = false,
-                    updatedAt = Date()
-                )
-            }
-            val previousMdbxEntries = existingEntries.filter { it.mdbxDatabaseId != null }
-            commitMirrorThenRoom(
-                mirrorCommit = {
-                    mdbxRepository?.upsertPasswords(entriesForMdbx)
-                    mdbxRepository?.deletePasswords(
-                        previousMdbxEntries.filter { it.mdbxDatabaseId != databaseId }
-                    )
-                },
-                roomCommit = { passwordEntryDao.updatePasswordEntries(entriesForMdbx) },
-                rollbackMirror = {
-                    mdbxRepository?.deletePasswords(entriesForMdbx)
-                    mdbxRepository?.upsertPasswords(previousMdbxEntries)
-                }
-            )
-            return
-        }
-        val previousMdbxEntries = existingEntries.filter { it.mdbxDatabaseId != null }
-        commitMirrorThenRoom(
-            mirrorCommit = { mdbxRepository?.deletePasswords(previousMdbxEntries) },
-            roomCommit = { passwordEntryDao.updateMdbxDatabaseForPasswords(ids, null, folderId) },
-            rollbackMirror = { mdbxRepository?.upsertPasswords(previousMdbxEntries) }
-        )
+        val rows = getPasswordsByIds(ids)
+        require(rows.all { it.mdbxDatabaseId == databaseId }) { "Use a verified copy for cross-vault moves" }
+        updatePasswordEntries(rows.map { it.copy(mdbxFolderId = folderId) })
     }
 
     suspend fun updateKeePassGroupForPasswords(ids: List<Long>, databaseId: Long, groupPath: String) {
@@ -299,9 +264,18 @@ class PasswordRepository(
             .withoutExternalSteamMaFileEntries()
     }
     
+    /** Identity-only lookup for an already authorized native editor; never expose this as content. */
+    internal suspend fun getMdbxEditorIdentity(id: Long): PasswordEntry? =
+        passwordEntryDao.getPasswordEntryById(id)?.takeIf {
+            it.mdbxDatabaseId != null && it.keepassDatabaseId == null && it.bitwardenVaultId == null &&
+                !MdbxUnknownEntry.isProjection(it)
+        }
+
     suspend fun getPasswordEntryById(id: Long): PasswordEntry? {
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(id)) return monicaKeePassStore?.get(id)
-        return passwordEntryDao.getPasswordEntryById(id)
+        val row = passwordEntryDao.getPasswordEntryById(id) ?: return null
+        return if (row.mdbxDatabaseId != null && !MdbxUnknownEntry.isProjection(row))
+            requireNotNull(mdbxRepository).loadNativePassword(row) else row
     }
 
     suspend fun getPasswordEntryByKeePassUuid(databaseId: Long, entryUuid: String): PasswordEntry? {
@@ -310,7 +284,11 @@ class PasswordRepository(
     
     suspend fun getPasswordsByIds(ids: List<Long>): List<PasswordEntry> {
         val nativeIds = ids.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it) }
-        return passwordEntryDao.getPasswordsByIds(ids - nativeIds.toSet()) + nativeIds.mapNotNull { monicaKeePassStore?.get(it) }
+        val rows = passwordEntryDao.getPasswordsByIds(ids - nativeIds.toSet()).map { row ->
+            if (row.mdbxDatabaseId != null && !MdbxUnknownEntry.isProjection(row))
+                requireNotNull(mdbxRepository).loadNativePassword(row) else row
+        }
+        return rows + nativeIds.mapNotNull { monicaKeePassStore?.get(it) }
     }
 
     suspend fun getActivePasswordsByIds(ids: List<Long>): List<PasswordEntry> {
@@ -319,6 +297,10 @@ class PasswordRepository(
     }
     
     suspend fun insertPasswordEntry(entry: PasswordEntry): Long {
+        if (entry.mdbxDatabaseId != null) {
+            require(entry.id == 0L)
+            return requireNotNull(mdbxRepository).saveNativePasswords(listOf(entry)).single().id
+        }
         require(!takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(entry.id)) { "KeePass UI identity cannot be persisted in Room" }
         entry.mdbxDatabaseId?.let { mdbxRepository?.requireRoomMirrorAllowed(it) }
         MdbxUnknownEntry.requireEditable(entry)
@@ -350,6 +332,16 @@ class PasswordRepository(
     }
 
     suspend fun insertPasswordEntries(entries: List<PasswordEntry>): List<Long> {
+        if (entries.any { it.mdbxDatabaseId != null }) {
+            require(entries.all { it.id == 0L })
+            val ids = mutableMapOf<Int, Long>()
+            entries.withIndex().groupBy { it.value.mdbxDatabaseId }.forEach { (databaseId, group) ->
+                val saved = if (databaseId == null) insertPasswordEntries(group.map { it.value })
+                    else requireNotNull(mdbxRepository).saveNativePasswords(group.map { it.value }).map { it.id }
+                group.zip(saved).forEach { (entry, id) -> ids[entry.index] = id }
+            }
+            return entries.indices.map { ids.getValue(it) }
+        }
         requireRoomIds(entries.map { it.id })
         entries.mapNotNull { it.mdbxDatabaseId }.distinct().forEach { mdbxRepository?.requireRoomMirrorAllowed(it) }
         entries.forEach(MdbxUnknownEntry::requireEditable)
@@ -390,6 +382,12 @@ class PasswordRepository(
     }
     
     suspend fun updatePasswordEntry(entry: PasswordEntry) {
+        val owner = passwordEntryDao.getPasswordEntryById(entry.id)
+        if (entry.mdbxDatabaseId != null) {
+            require(owner?.mdbxDatabaseId == entry.mdbxDatabaseId) { "Use a verified copy for cross-vault moves" }
+            requireNotNull(mdbxRepository).saveNativePasswords(listOf(entry)); return
+        }
+        require(owner?.mdbxDatabaseId == null) { "Use a verified copy for cross-vault moves" }
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(entry.id)) {
             requireNotNull(monicaKeePassStore).save(requireNotNull(entry.keepassDatabaseId), listOf(entry), emptyMap())
             return
@@ -431,6 +429,19 @@ class PasswordRepository(
     }
 
     suspend fun updatePasswordEntries(entries: List<PasswordEntry>) {
+        if (entries.any { it.mdbxDatabaseId != null }) {
+            entries.groupBy { it.mdbxDatabaseId }.forEach { (databaseId, group) ->
+                if (databaseId == null) updatePasswordEntries(group)
+                else {
+                    require(group.all { passwordEntryDao.getPasswordEntryById(it.id)?.mdbxDatabaseId == databaseId })
+                    requireNotNull(mdbxRepository).saveNativePasswords(group)
+                }
+            }
+            return
+        }
+        require(entries.all { passwordEntryDao.getPasswordEntryById(it.id)?.mdbxDatabaseId == null }) {
+            "Use a verified copy for cross-vault moves"
+        }
         val nativeEntries = entries.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.id) }
         if (nativeEntries.isNotEmpty()) {
             check(nativeEntries.all { monicaKeePassStore?.databaseId(it.id) == it.keepassDatabaseId && it.mdbxDatabaseId == null && it.bitwardenVaultId == null }) {
@@ -491,6 +502,7 @@ class PasswordRepository(
     }
     
     suspend fun deletePasswordEntry(entry: PasswordEntry) {
+        if (entry.mdbxDatabaseId != null) { requireNotNull(mdbxRepository).deletePassword(entry); return }
         MdbxUnknownEntry.requireEditable(entry)
         passwordEntryDao.getPasswordEntryById(entry.id)?.let(MdbxUnknownEntry::requireEditable)
         commitMirrorThenRoom(
@@ -501,6 +513,11 @@ class PasswordRepository(
     }
 
     suspend fun deletePasswordEntries(entries: List<PasswordEntry>) {
+        val nativeMdbx = entries.filter { it.mdbxDatabaseId != null }
+        if (nativeMdbx.isNotEmpty()) {
+            requireNotNull(mdbxRepository).deletePasswords(nativeMdbx)
+            deletePasswordEntries(entries - nativeMdbx.toSet()); return
+        }
         val native = entries.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.id) }
         if (native.isNotEmpty()) {
             requireNotNull(monicaKeePassStore).delete(native, false)
@@ -519,6 +536,8 @@ class PasswordRepository(
     }
     
     suspend fun deletePasswordEntryById(id: Long) {
+        val native = passwordEntryDao.getPasswordEntryById(id)?.takeIf { it.mdbxDatabaseId != null }
+        if (native != null) { deletePasswordEntry(requireNotNull(mdbxRepository).loadNativePassword(native)); return }
         passwordEntryDao.getPasswordEntryById(id)?.let(MdbxUnknownEntry::requireEditable)
         val entry = passwordEntryDao.getPasswordEntryById(id)
         commitMirrorThenRoom(
@@ -551,19 +570,33 @@ class PasswordRepository(
         startsWith("password:") && length > "password:".length
 
     suspend fun archivePasswordById(id: Long) {
+        val row = getPasswordEntryById(id)
+        if (row?.mdbxDatabaseId != null) { updatePasswordEntry(row.copy(isArchived = true)); return }
         passwordEntryDao.archiveById(id)
     }
 
     suspend fun archivePasswordsByIds(ids: List<Long>) {
+        val native = passwordEntryDao.getPasswordsByIds(ids).filter { it.mdbxDatabaseId != null }
+        if (native.isNotEmpty()) {
+            updatePasswordEntries(native.map { requireNotNull(mdbxRepository).loadNativePassword(it).copy(isArchived = true) })
+            archivePasswordsByIds(ids - native.map { it.id }.toSet()); return
+        }
         if (ids.isEmpty()) return
         passwordEntryDao.archiveByIds(ids)
     }
 
     suspend fun unarchivePasswordById(id: Long) {
+        val row = getPasswordEntryById(id)
+        if (row?.mdbxDatabaseId != null) { updatePasswordEntry(row.copy(isArchived = false)); return }
         passwordEntryDao.unarchiveById(id)
     }
 
     suspend fun unarchivePasswordsByIds(ids: List<Long>) {
+        val native = passwordEntryDao.getPasswordsByIds(ids).filter { it.mdbxDatabaseId != null }
+        if (native.isNotEmpty()) {
+            updatePasswordEntries(native.map { requireNotNull(mdbxRepository).loadNativePassword(it).copy(isArchived = false) })
+            unarchivePasswordsByIds(ids - native.map { it.id }.toSet()); return
+        }
         if (ids.isEmpty()) return
         passwordEntryDao.unarchiveByIds(ids)
     }
@@ -649,6 +682,11 @@ class PasswordRepository(
     }
     
     suspend fun updateSortOrders(items: List<Pair<Long, Int>>) {
+        val mdbx = items.mapNotNull { (id, order) -> passwordEntryDao.getPasswordEntryById(id)?.takeIf { it.mdbxDatabaseId != null }?.let { it to order } }
+        if (mdbx.isNotEmpty()) {
+            updatePasswordEntries(mdbx.map { (row, order) -> requireNotNull(mdbxRepository).loadNativePassword(row).copy(sortOrder = order) })
+            updateSortOrders(items.filterNot { pair -> mdbx.any { it.first.id == pair.first } }); return
+        }
         if (items.isEmpty()) return
         val nativeItems = items.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.first) }
         if (nativeItems.isNotEmpty()) {
@@ -805,13 +843,15 @@ class PasswordRepository(
     }
 
     suspend fun updateAppAssociationByWebsite(website: String, packageName: String, appName: String) {
+        val native = passwordEntryDao.getActiveMdbxEntriesByWebsite(website)
+        updatePasswordEntries(native.map { requireNotNull(mdbxRepository).loadNativePassword(it).copy(appPackageName = packageName, appName = appName) })
         passwordEntryDao.updateAppAssociationByWebsite(website, packageName, appName)
-        mdbxRepository?.upsertPasswords(passwordEntryDao.getActiveMdbxEntriesByWebsite(website))
     }
 
     suspend fun updateAppAssociationByTitle(title: String, packageName: String, appName: String) {
+        val native = passwordEntryDao.getActiveMdbxEntriesByTitle(title)
+        updatePasswordEntries(native.map { requireNotNull(mdbxRepository).loadNativePassword(it).copy(appPackageName = packageName, appName = appName) })
         passwordEntryDao.updateAppAssociationByTitle(title, packageName, appName)
-        mdbxRepository?.upsertPasswords(passwordEntryDao.getActiveMdbxEntriesByTitle(title))
     }
 
     /**
@@ -824,7 +864,7 @@ class PasswordRepository(
     ): Boolean = passwordEntryDao.clearLocalAccountAuthenticator(boundId, matchesKey, retainsBinding)
 
     suspend fun updateAuthenticatorKey(id: Long, authenticatorKey: String) {
-        val existing = passwordEntryDao.getPasswordEntryById(id) ?: return
+        val existing = getPasswordEntryById(id) ?: return
         updatePasswordEntry(
             existing.copy(
                 authenticatorKey = authenticatorKey,
@@ -837,7 +877,7 @@ class PasswordRepository(
      * 更新绑定的通行密钥元数据
      */
     suspend fun updatePasskeyBindings(id: Long, passkeyBindings: String) {
-        val existing = passwordEntryDao.getPasswordEntryById(id) ?: return
+        val existing = getPasswordEntryById(id) ?: return
         updatePasswordEntry(
             existing.copy(
                 passkeyBindings = passkeyBindings,

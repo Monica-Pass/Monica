@@ -121,6 +121,11 @@ object BackupRestoreApplier {
         }
     }
 
+    private suspend fun importNativeToken(writer: ImportDestinationWriter?, token: NativeTokenBackup): Int = try {
+        if (writer?.insertNativeToken(token) == true) 1 else 0
+    } catch (cancelled: CancellationException) { throw cancelled }
+    catch (_: Exception) { -1 }
+
     private suspend fun applyRestoreResultInternal(
         context: Context,
         restoreResult: RestoreResult,
@@ -768,11 +773,11 @@ object BackupRestoreApplier {
         var nativeTokenFailed = 0
         for (token in content.nativeTokens) {
             reportItem()
-            try {
-                if (destinationWriter?.insertNativeToken(token) == true) nativeTokenImported++
-                else nativeTokenSkipped++
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { nativeTokenFailed++ }
+            when (importNativeToken(destinationWriter, token)) {
+                1 -> nativeTokenImported++
+                0 -> nativeTokenSkipped++
+                else -> nativeTokenFailed++
+            }
         }
 
         android.util.Log.d(logTag, "===== 导入统计 =====")

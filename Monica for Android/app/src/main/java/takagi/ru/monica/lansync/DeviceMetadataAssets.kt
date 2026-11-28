@@ -36,7 +36,7 @@ internal class DeviceMetadataAssets(context: Context, private val database: Pass
         return database.openHelper.readableDatabase.query(
             "SELECT payload FROM device_sync_metadata_assets WHERE owner=? ORDER BY portable_id", arrayOf(owner)).use { cursor -> buildList {
             while (cursor.moveToNext()) {
-                val data = JSONObject(security.decryptDataIfMonicaCiphertext(cursor.getString(0)))
+                val data = ExactJson.objectValue(security.decryptDataIfMonicaCiphertext(cursor.getString(0)))
                 add(Blob(data.getJSONObject("descriptor"), data.getString("path"), data.getString("wrapped_key")))
             }
         } }
@@ -110,17 +110,17 @@ internal class DeviceMetadataAssets(context: Context, private val database: Pass
         suspend fun adoptStream(owner: String, incoming: JSONObject, purge: Boolean,
             reader: suspend (JSONObject) -> InputStream): JSONObject {
             val existing = rows(owner)
-            val data = if(purge) JSONObject() else JSONObject(incoming.toString())
-            val desired = if (purge) JSONArray() else data.optJSONArray("assets")
+            val data = if(purge) ExactJson.objectValue() else ExactJson.objectValue(incoming.toString())
+            val desired = if (purge) ExactJson.arrayValue() else data.optJSONArray("assets")
             if (desired == null) {
-                if (existing.isNotEmpty()) data.put("assets", JSONArray(existing.map { JSONObject(it.descriptor.toString()) }))
+                if (existing.isNotEmpty()) data.put("assets", ExactJson.arrayValue(existing.map { ExactJson.objectValue(it.descriptor.toString()) }))
                 return data
             }
             require(desired.length() <= 64) { "asset_limit" }
             val kept = mutableSetOf<String>()
-            val saved = JSONArray()
+            val saved = ExactJson.arrayValue()
             for (index in 0 until desired.length()) {
-                val descriptor = JSONObject(desired.getJSONObject(index).toString())
+                val descriptor = ExactJson.objectValue(desired.getJSONObject(index).toString())
                 val portable = descriptor.optString("attachment_id").takeIf { it.isNotBlank() }
                     ?: existing.firstOrNull { it.descriptor.getString("id") == descriptor.getString("id") &&
                         it.descriptor.getString("file_name") == descriptor.getString("file_name") &&
@@ -150,7 +150,7 @@ internal class DeviceMetadataAssets(context: Context, private val database: Pass
                     try { Blob(descriptor, written.relativePath, keys.wrap(written.cek)) }
                     finally { written.cek.fill(0) }
                 }
-                val record = JSONObject().put("descriptor", descriptor).put("path", blob.path).put("wrapped_key", blob.wrappedKey)
+                val record = ExactJson.objectValue().put("descriptor", descriptor).put("path", blob.path).put("wrapped_key", blob.wrappedKey)
                 database.openHelper.writableDatabase.execSQL(
                     "INSERT OR REPLACE INTO device_sync_metadata_assets(owner,portable_id,payload) VALUES(?,?,?)",
                     arrayOf(owner, portable, security.encryptDataLegacyCompat(record.toString())))

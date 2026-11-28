@@ -63,24 +63,8 @@ internal fun MdbxVaultNameField(
 }
 
 @Composable
-internal fun MdbxPasswordFieldSection(
-    masterPassword: String,
-    onMasterPasswordChange: (String) -> Unit,
-    confirmPassword: String,
-    onConfirmPasswordChange: (String) -> Unit,
-    passwordRequired: Boolean
-) {
-    val strings = rememberScreenStrings()
+internal fun MdbxMasterPasswordField(masterPassword: String, onMasterPasswordChange: (String) -> Unit, enabled: Boolean = true) {
     var showMasterPassword by remember { mutableStateOf(false) }
-    var showConfirmPassword by remember { mutableStateOf(false) }
-
-    val normalizedMasterPassword = remember(masterPassword) {
-        Normalizer.normalize(masterPassword, Normalizer.Form.NFC)
-    }
-    val normalizedConfirmPassword = remember(confirmPassword) {
-        Normalizer.normalize(confirmPassword, Normalizer.Form.NFC)
-    }
-
     OutlinedTextField(
         shape = MdbxFieldShape,
         value = masterPassword,
@@ -98,9 +82,30 @@ internal fun MdbxPasswordFieldSection(
             }
         },
         singleLine = true,
-        enabled = passwordRequired,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth()
     )
+}
+
+@Composable
+internal fun MdbxPasswordFieldSection(
+    masterPassword: String,
+    onMasterPasswordChange: (String) -> Unit,
+    confirmPassword: String,
+    onConfirmPasswordChange: (String) -> Unit,
+    passwordRequired: Boolean
+) {
+    val strings = rememberScreenStrings()
+    var showConfirmPassword by remember { mutableStateOf(false) }
+
+    val normalizedMasterPassword = remember(masterPassword) {
+        Normalizer.normalize(masterPassword, Normalizer.Form.NFC)
+    }
+    val normalizedConfirmPassword = remember(confirmPassword) {
+        Normalizer.normalize(confirmPassword, Normalizer.Form.NFC)
+    }
+
+    MdbxMasterPasswordField(masterPassword, onMasterPasswordChange, passwordRequired)
     Spacer(modifier = Modifier.height(8.dp))
 
     OutlinedTextField(
@@ -429,9 +434,9 @@ internal fun MdbxWebDavConnectionSection(
 
     if (connectionState is ConnectionState.Connected) {
         Text(
-            stringResource(R.string.mdbx_connection_success),
+            stringResource(R.string.mdbx_remote_move_hint),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     } else if (connectionState is ConnectionState.Failed) {
         Text(

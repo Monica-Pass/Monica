@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_enabled_hint">저장 시 업로드; 포그라운드에서 잠금 해제된 동안 업데이트 확인</string>
     <string name="mdbx_auto_sync_manual_hint">끄기 · 필요할 때 수동으로 동기화</string>
     <string name="mdbx_auto_sync_title">자동 동기화</string>
+    <string name="mdbx_remote_move_hint">증분 동기화 금고를 옮길 때는 .mdbx 파일과 해당 .mdbx.sync 폴더를 함께 복사하세요. 이후 변경 사항과 첨부 파일은 이 폴더에 저장됩니다.</string>
 </resources>

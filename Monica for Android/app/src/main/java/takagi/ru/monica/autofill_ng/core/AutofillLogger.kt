@@ -31,7 +31,9 @@ object AutofillLogger {
     private const val TAG = "MonicaAutofill"
     private const val MAX_LOG_ENTRIES = 500
     private const val LOG_DIR_NAME = "autofill_logs"
-    private const val LOG_FILE_NAME = "autofill_structured_v3.log"
+    // Earlier files may contain arbitrary exception messages; retain them locally, but
+    // never include them in new exports. Regex cannot safely sanitize unknown old payloads.
+    private const val LOG_FILE_NAME = "autofill_structured_v4.log"
     private const val MAX_LOG_FILE_BYTES = 1024 * 1024L
     
     enum class Level {
@@ -101,6 +103,10 @@ object AutofillLogger {
     fun w(category: String, message: String, metadata: Map<String, Any> = emptyMap()) {
         log(Level.WARN, category, message, metadata)
     }
+
+    fun w(category: String, message: String, error: Throwable) {
+        log(Level.WARN, category, message, AutofillLogSanitizer.errorMetadata(error))
+    }
     
     /**
      * ERROR 级别日志
@@ -113,8 +119,7 @@ object AutofillLogger {
     ) {
         val meta = metadata.toMutableMap()
         error?.let {
-            meta["error"] = it.toString()
-            meta["stackTrace"] = it.stackTraceToString().take(500)
+            meta.putAll(AutofillLogSanitizer.errorMetadata(it))
         }
         log(Level.ERROR, category, message, meta)
     }
@@ -124,12 +129,13 @@ object AutofillLogger {
      */
     private fun log(level: Level, category: String, message: String, metadata: Map<String, Any>) {
         // 自动脱敏
-        val sanitizedMessage = sanitize(message)
-        val sanitizedMetadata = metadata.mapValues { sanitize(it.value.toString()) }
-        val entry = LogEntry(System.currentTimeMillis(), level, category, sanitizedMessage, sanitizedMetadata)
+        val sanitizedCategory = AutofillLogSanitizer.text(category)
+        val sanitizedMessage = AutofillLogSanitizer.text(message)
+        val sanitizedMetadata = AutofillLogSanitizer.metadata(metadata)
+        val entry = LogEntry(System.currentTimeMillis(), level, sanitizedCategory, sanitizedMessage, sanitizedMetadata)
         
         // 控制台输出
-        val logMessage = "[$category] $sanitizedMessage${
+        val logMessage = "[$sanitizedCategory] $sanitizedMessage${
             sanitizedMetadata.takeIf { it.isNotEmpty() }?.let { " $it" } ?: ""
         }"
         emitAndroidLog(level, logMessage)
@@ -144,35 +150,6 @@ object AutofillLogger {
             }
             appendPersistentLog(entry)
         }
-    }
-    
-    /**
-     * 脱敏处理
-     * 
-     * 脱敏规则:
-     * 1. 密码字段: password="xxx" -> password="***"
-     * 2. 邮箱地址: user@example.com -> ***@***.com
-     * 3. 手机号: 13812345678 -> ***********
-     * 4. 身份证号: 110101199001011234 -> ******************
-     */
-    private fun sanitize(text: String): String {
-        return text
-            // 密码字段
-            .replace(
-                Regex("(password|pwd|passwd)[\"']?\\s*[:=]\\s*[\"']?([^\"',}\\s]+)", RegexOption.IGNORE_CASE),
-                "$1=***"
-            )
-            // 邮箱地址
-            .replace(
-                Regex("\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}\\b"),
-                "***@***.com"
-            )
-            // 手机号（11位）
-            .replace(Regex("\\b1[3-9]\\d{9}\\b"), "***********")
-            // 身份证号（18位）
-            .replace(Regex("\\b\\d{17}[0-9Xx]\\b"), "******************")
-            // Token/密钥（20+位字母数字组合）
-            .replace(Regex("\\b[A-Za-z0-9]{20,}\\b"), "***TOKEN***")
     }
     
     /**

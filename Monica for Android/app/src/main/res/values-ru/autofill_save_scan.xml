@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scan_incomplete">Не удалось проверить некоторые записи</string>
+    <string name="autofill_save_scan_incomplete_description">Подходящая запись уже может существовать. Повторите попытку, выберите загруженную запись или явно выберите создание новой.</string>
+</resources>

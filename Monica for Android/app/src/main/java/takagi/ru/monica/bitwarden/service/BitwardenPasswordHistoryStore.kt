@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import java.time.Instant
 import java.util.Date
 import java.security.MessageDigest
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -28,7 +29,8 @@ internal class BitwardenPasswordHistoryStore(
     private val db: PasswordDatabase = PasswordDatabase.getDatabase(context),
     private val security: SecurityManager = SecurityManager(context),
     private val vaultSessionGeneration: (Long) -> Long = { BitwardenRepository.getInstance(context).getVaultSessionGeneration(it) },
-    private val vaultUnlocked: (Long) -> Boolean = { BitwardenRepository.getInstance(context).isVaultUnlocked(it) }
+    private val vaultUnlocked: (Long) -> Boolean = { BitwardenRepository.getInstance(context).isVaultUnlocked(it) },
+    private val editorAuthorization: BitwardenEditorAuthorization? = null,
 ) {
     private val history = db.passwordHistoryDao()
     private val states = db.bitwardenPasswordHistoryStateDao()
@@ -62,14 +64,18 @@ internal class BitwardenPasswordHistoryStore(
     /** Scalars only: lock then unlock never reauthorizes an in-flight history operation. */
     data class Session(val vaultId: Long, val globalGeneration: Long, val vaultGeneration: Long)
 
+    private fun appAuthorized() = editorAuthorization?.isCurrent() ?: SessionManager.isUnlocked.value
+    private fun vaultAuthorized(vaultId: Long) = editorAuthorization?.isVaultCurrent(vaultId) ?: vaultUnlocked(vaultId)
+    suspend fun prepareEditorVault(vaultId: Long) { editorAuthorization?.prepare(vaultId) }
+
     fun captureSession(vaultId: Long): Session {
         val value = Session(vaultId, SessionManager.lockGeneration.value, vaultSessionGeneration(vaultId))
         check(isSessionCurrent(value)) { "Bitwarden vault is locked" }
         return value
     }
     fun isSessionCurrent(session: Session): Boolean =
-        SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == session.globalGeneration &&
-            vaultUnlocked(session.vaultId) && vaultSessionGeneration(session.vaultId) == session.vaultGeneration
+        appAuthorized() && SessionManager.lockGeneration.value == session.globalGeneration &&
+            vaultAuthorized(session.vaultId) && vaultSessionGeneration(session.vaultId) == session.vaultGeneration
 
     private inner class AuthorizedScope {
         private val globalGeneration = SessionManager.lockGeneration.value
@@ -81,13 +87,18 @@ internal class BitwardenPasswordHistoryStore(
             check(isSessionCurrent(session) && session.globalGeneration == globalGeneration) { "History session changed" }
             sessions[session.vaultId] = session
         }
-        fun verify() { sessions.values.forEach { check(isSessionCurrent(it)) { "History session changed" } } }
+        fun verify() { sessions.values.forEach {
+            check(isSessionCurrent(it)) { "History session changed" }
+            editorAuthorization?.verifyStored(it.vaultId)
+        } }
     }
 
     private suspend fun <T> authorizedTransaction(vaultId: Long? = null, expected: Session? = null,
         action: suspend AuthorizedScope.() -> T): T = db.withTransaction {
+        (expected?.vaultId ?: vaultId)?.let { prepareEditorVault(it) }
         val scope = AuthorizedScope()
         if (expected != null) scope.expect(expected) else vaultId?.let { scope.authorize(it) }
+        scope.verify()
         val result = scope.action()
         scope.verify()
         result
@@ -96,6 +107,30 @@ internal class BitwardenPasswordHistoryStore(
     /** Keep a pending local login invisible to sync until its fields are committed too. */
     suspend fun <T> commitLocalCreate(vaultId: Long, create: suspend () -> T): T =
         authorizedTransaction(vaultId) { create() }
+
+    /**
+     * Append a new local login using Monica authorization only. This grants no access to
+     * existing Bitwarden contents or keys; the caller must only insert fresh unbound rows.
+     * The ordinary history/edit/transfer transaction above still requires vault authorization.
+     */
+    suspend fun <T> commitPendingLoginCreate(vaultId: Long, expectedGeneration: Long, create: suspend () -> T): T {
+        val dataGeneration = SecurityManager.dataReadGeneration.value
+        val repository = BitwardenRepository.getInstance(context)
+        fun current() = appAuthorized() && SessionManager.lockGeneration.value == expectedGeneration &&
+            security.isDataReadCurrent(dataGeneration) && !repository.isAccountMutationBlocked(vaultId)
+        check(current()) { "Local create authorization expired" }
+        return db.withTransaction {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            check(current()) { "Local create authorization expired" }
+            val vault = requireNotNull(db.bitwardenVaultDao().getVaultById(vaultId)) { "Bitwarden account missing" }
+            val result = create()
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            check(current() && db.bitwardenVaultDao().getVaultById(vaultId) == vault) {
+                "Local create account changed"
+            }
+            result
+        }
+    }
 
     /** A new remote ID does not exist yet, so freeze the exact encrypted local row list instead. */
     suspend fun prepareCreate(entry: PasswordEntry, request: CipherCreateRequest, key: SymmetricCryptoKey): CreatePlan = authorizedTransaction(entry.bitwardenVaultId) {
@@ -491,7 +526,7 @@ internal class BitwardenPasswordHistoryStore(
         return payload
     }
     private fun protect(plain: String): String {
-        check(SessionManager.isUnlocked.value) { "Vault authentication required" }
+        check(appAuthorized()) { "Vault authentication required" }
         val encoded = security.encryptData(plain)
         check(encoded.startsWith("MDK|") && security.decryptData(encoded) == plain) { "Password history requires MDK encryption" }
         return encoded
@@ -504,8 +539,8 @@ internal class BitwardenPasswordHistoryStore(
         !entry.bitwardenCipherId.isNullOrEmpty() && entry.bitwardenCipherType == 1
     private suspend fun AuthorizedScope.requireUiWrite(entry: PasswordEntry) {
         authorize(requireNotNull(entry.bitwardenVaultId))
-        check(SessionManager.isUnlocked.value && !entry.isDeleted &&
-            vaultUnlocked(requireNotNull(entry.bitwardenVaultId))) { "Bitwarden vault is locked" }
+        check(appAuthorized() && !entry.isDeleted &&
+            vaultAuthorized(requireNotNull(entry.bitwardenVaultId))) { "Bitwarden vault is locked" }
         if (isBoundLogin(entry)) {
             var state = states.get(entry.id)
             if (state == null) {
@@ -513,8 +548,9 @@ internal class BitwardenPasswordHistoryStore(
                 val vault = requireNotNull(db.bitwardenVaultDao().getVaultById(session.vaultId)) { "History account missing" }
                 val baseline = requireNotNull(BitwardenCipherSourceStore(context).read(vault,
                     requireNotNull(entry.bitwardenCipherId), requireNotNull(entry.bitwardenRevisionDate),
-                    { isSessionCurrent(session) })) { "History editing requires a complete source; sync the account first" }
-                val key = requireNotNull(BitwardenRepository.getInstance(context).getCachedSymmetricKey(session.vaultId))
+                    { isSessionCurrent(session) }, ::appAuthorized)) { "History editing requires a complete source; sync the account first" }
+                val key = editorAuthorization?.copyKey(session.vaultId)
+                    ?: requireNotNull(BitwardenRepository.getInstance(context).getCachedSymmetricKey(session.vaultId))
                 try {
                     BitwardenCipherKeyResolver.withCipherKey(baseline, key, "BitwardenPasswordHistory") { effective ->
                         requireBinding(entry, baseline)

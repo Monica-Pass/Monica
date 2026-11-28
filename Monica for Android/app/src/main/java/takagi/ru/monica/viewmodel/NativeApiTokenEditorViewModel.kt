@@ -3,12 +3,14 @@ package takagi.ru.monica.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import takagi.ru.monica.repository.mdbxAttachmentAuthorization
 import takagi.ru.monica.data.ApiTokenPayload
 import takagi.ru.monica.data.ApiTokenMetadata
 import takagi.ru.monica.data.CustomFieldDraft
@@ -40,7 +42,7 @@ internal data class NativeApiTokenEditorState(
 ) {
     override fun toString() = "NativeApiTokenEditorState(redacted)"
 
-    val canSave: Boolean get() = !loading && !saving && !preparing && databaseId != null &&
+    val canSave: Boolean get() = (original == null || original.payloadSchemaVersion == 1u) && !loading && !saving && !preparing && databaseId != null &&
         ApiTokenPayload.isValidStorageName(title.trim()) && ApiTokenPayload.isValidForStorage(payload) &&
         ApiTokenMetadata.isValid(metadata) && ApiTokenPayload.text(ApiTokenPayload.decode(payload), "token").let {
             it.length < 16 || !title.contains(it)
@@ -57,6 +59,8 @@ internal class NativeApiTokenEditorViewModel(
     private val mutableState = MutableStateFlow(NativeApiTokenEditorState(
         databaseId = initialDatabaseId, folderId = initialFolderId, loading = entryId != null))
     val state = mutableState.asStateFlow()
+    private val createIdentity = java.util.UUID.randomUUID().toString()
+    private var saveJob: Job? = null
     private var loadJob: Job? = null
     private var prepareJob: Job? = null
     private val context = databases.getApplication<android.app.Application>()
@@ -80,10 +84,13 @@ internal class NativeApiTokenEditorViewModel(
         mutableState.update { it.copy(preparing = true, failed = false) }
         prepareJob = viewModelScope.launch {
             try {
+                val authorize = mdbxAttachmentAuthorization()
                 val security = takagi.ru.monica.security.SecurityManager(context)
                 val decoded = item.copy(itemData = security.decryptDataIfMonicaCiphertext(item.itemData),
                     notes = security.decryptDataIfMonicaCiphertext(item.notes))
-                installWallet(EmbeddedWalletCopyService(context).prepare(decoded))
+                val prepared = EmbeddedWalletCopyService(context).prepare(decoded)
+                try { kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize(); installWallet(prepared) }
+                catch (error: Throwable) { prepared.close(); throw error }
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) { mutableState.update { it.copy(failed = true) }
             } finally { mutableState.update { it.copy(preparing = false) } }
@@ -96,6 +103,7 @@ internal class NativeApiTokenEditorViewModel(
         prepareJob = viewModelScope.launch {
             var prepared: EmbeddedWalletAssetDraft? = null
             try {
+                val authorize = mdbxAttachmentAuthorization()
                 val info = takagi.ru.monica.attachments.facade.AttachmentUriMetadata.resolve(context, uri)
                 require(info.sizeBytes <= NativeApiTokenAssets.MAX_BYTES)
                 prepared = EmbeddedWalletAssetDraft.prepare(java.io.File(context.cacheDir, "native-token-drafts"), listOf(
@@ -104,6 +112,7 @@ internal class NativeApiTokenEditorViewModel(
                         val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { NativeApiTokenAssets.readBounded(it) }
                         try { output.write(bytes) } finally { bytes.fill(0) }
                     }))
+                kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
                 val asset = prepared.assets.single()
                 attachmentDrafts[asset.name] = prepared
                 prepared = null
@@ -134,6 +143,7 @@ internal class NativeApiTokenEditorViewModel(
         viewModelScope.launch {
             SessionManager.isUnlocked.drop(1).collect { unlocked ->
                 if (!unlocked) {
+                    saveJob?.cancel()
                     loadJob?.cancel()
                     prepareJob?.cancel()
                     closeDrafts()
@@ -150,7 +160,9 @@ internal class NativeApiTokenEditorViewModel(
         loadJob = viewModelScope.launch {
             mutableState.update { it.copy(loading = true, failed = false) }
             try {
+                val authorize = mdbxAttachmentAuthorization()
                 val original = databases.readNativeApiToken(db, id)
+                authorize()
                 mutableState.value = NativeApiTokenEditorState(databaseId = db, folderId = original.summary.collectionId,
                     original = original, title = original.summary.title, payload = original.payload,
                     isFavorite = original.summary.isFavorite, metadata = original.extras?.payload ?: ApiTokenMetadata.empty())
@@ -213,8 +225,9 @@ internal class NativeApiTokenEditorViewModel(
         val snapshot = state.value
         if (!snapshot.canSave || (entryId != null && snapshot.original == null)) return
         mutableState.update { it.copy(saving = true, failed = false) }
-        viewModelScope.launch {
+        saveJob = viewModelScope.launch {
             try {
+                val authorize = mdbxAttachmentAuthorization()
                 val snapshots = ApiTokenMetadata.customFields(snapshot.metadata).mapNotNull {
                     (EmbeddedWalletContent.read(it.value) as? EmbeddedWalletContent.ReadResult.Available)?.snapshot
                 }
@@ -238,7 +251,9 @@ internal class NativeApiTokenEditorViewModel(
                     if (snapshot.original != null) snapshot.folderId.orEmpty() else snapshot.folderId,
                     isFavorite = snapshot.isFavorite, metadata = ApiTokenMetadata.withCustomFields(snapshot.metadata,
                         ApiTokenMetadata.customFields(snapshot.metadata).filter { it.shouldPersist() }),
-                    uploads = uploads, removedAttachmentIds = snapshot.removedAttachmentIds + obsoleteAssetIds)
+                    uploads = uploads, removedAttachmentIds = snapshot.removedAttachmentIds + obsoleteAssetIds,
+                    createdEntryId = createIdentity.takeIf { snapshot.original == null })
+                authorize()
                 mutableState.update { it.copy(saved = saved, changed = false) }
                 closeDrafts()
             } catch (cancelled: CancellationException) { throw cancelled

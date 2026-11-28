@@ -2342,7 +2342,7 @@
     <string name="custom_mnemonic_words_optional">Benutzerdefinierte mnemonische Wörter (optional)</string>
     <string name="custom_mnemonic_words_placeholder">Beispiel: Cloud River Maple</string>
     <string name="custom_mnemonic_words_hint">Wörter durch Leerzeichen oder Kommas trennen. Die generierte Phrase mischt diese Wörter ein.</string>
-    <string name="generator_history_description">Passwörter, die durch automatisches Ausfüllen generiert und verwendet werden, werden hier angezeigt</string>
+    <string name="generator_history_description">Im Generator und beim automatischen Ausfüllen angezeigte Passwörter werden hier automatisch gespeichert. Die letzten 50 Einträge bleiben erhalten.</string>
     <string name="character_types">Zeichentypen</string>
     <string name="include_uppercase">Großbuchstaben einschließen (A-Z)</string>
     <string name="include_lowercase">Kleinbuchstaben einschließen (a-z)</string>

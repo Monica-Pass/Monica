@@ -85,18 +85,20 @@ fun SyncBackupScreen(
                 SyncBackupItem(Icons.Default.Key, Setting.LOCAL_KEEPASS_DATABASE,
                     Setting.LOCAL_KEEPASS_DATABASE.summary(), onNavigateToLocalKeePass)
             }
-            SyncBackupSection(title = stringResource(R.string.sync_backup_common_sync)) {
+            SyncBackupSection(title = stringResource(R.string.nav_v2_sync)) {
                 SyncBackupItem(Icons.Default.Wifi, Setting.LAN_TITLE,
                     Setting.LAN_TITLE.summary(), onNavigateToLanSync)
+                SyncBackupItem(Icons.Default.CloudSync, Setting.SYNC_BACKUP_BITWARDEN_SYNC_TITLE,
+                    Setting.SYNC_BACKUP_BITWARDEN_SYNC_TITLE.summary(), onNavigateToBitwarden,
+                    enabled = isPlusActivated, badge = if (isPlusActivated) null else "Plus")
+            }
+            SyncBackupSection(title = stringResource(R.string.quick_action_backup)) {
                 SyncBackupItem(Icons.Default.Folder, Setting.FOLDER_BACKUP,
                     Setting.FOLDER_BACKUP.summary(), onNavigateToFolderBackup)
                 SyncBackupItem(Icons.Default.Cloud, Setting.WEBDAV_BACKUP,
                     Setting.WEBDAV_BACKUP.summary(), onNavigateToWebDav)
                 SyncBackupItem(Icons.Default.CloudSync, Setting.ONEDRIVE_BACKUP_TITLE,
                     Setting.ONEDRIVE_BACKUP_TITLE.summary(), onNavigateToOneDrive)
-                SyncBackupItem(Icons.Default.CloudSync, Setting.SYNC_BACKUP_BITWARDEN_SYNC_TITLE,
-                    Setting.SYNC_BACKUP_BITWARDEN_SYNC_TITLE.summary(), onNavigateToBitwarden,
-                    enabled = isPlusActivated, badge = if (isPlusActivated) null else "Plus")
             }
             SyncBackupSection(title = stringResource(R.string.sync_backup_import_export_low_freq)) {
                 SyncBackupItem(Icons.Default.Download, Setting.EXPORT_DATA,

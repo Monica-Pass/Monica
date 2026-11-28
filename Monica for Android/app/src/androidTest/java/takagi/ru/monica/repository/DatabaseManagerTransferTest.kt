@@ -113,10 +113,11 @@ class DatabaseManagerTransferTest {
                 website = "", username = "before", password = fixture.security.encryptData("synthetic"), mdbxDatabaseId = source.databaseId)) }
             val location = DatabaseManagerLocation(source)
             val rows = repo.browse(location).nodes.filter { it.type == MdbxStructureNodeType.ENTRY }
-            val secondLogicalId = org.json.JSONObject(repo.mdbx.nativeObject(source.databaseId, rows[1].id).payload).getString("monica_entry_id")
+            val secondLogicalId = rows[1].id
             val result = repo.transfer(location, DatabaseManagerLocation(ImportDestination.Local), rows.map { it.id }.toSet(), false) { done, _ ->
                 if (done == 1) {
-                    val second = fixture.importedPasswords(source).single { it.replicaGroupId == secondLogicalId }
+                    val projection = fixture.importedPasswords(source).single { it.replicaGroupId == secondLogicalId }
+                    val second = requireNotNull(fixture.passwords.getPasswordEntryById(projection.id))
                     fixture.passwords.updatePasswordEntry(second.copy(username = "updated during transfer"))
                 }
             }
@@ -211,7 +212,7 @@ class DatabaseManagerTransferTest {
             val values = repo.mdbx.readStoredEntries(source.databaseId)
             assertEquals(2, values.size)
             assertEquals(2, values.map { it.entryId }.distinct().size)
-            val copied = values.single { org.json.JSONObject(it.payloadJson).optString("mdbx_folder_id") == folder }
+            val copied = values.single { it.collectionId == folder }
             val payload = org.json.JSONObject(copied.payloadJson)
             assertEquals("synthetic", payload.getString("password_plain"))
             assertNotEquals("synthetic-group", payload.getString("password_group_id"))

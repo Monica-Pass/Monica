@@ -182,7 +182,7 @@ class AutofillOtpNotificationService : Service() {
                         }
                     }
                 }.onFailure {
-                    Log.w(TAG, "session=$sessionId failed to publish OTP notification tick", it)
+                    takagi.ru.monica.autofill_ng.core.AutofillLogger.w(TAG, "session=$sessionId failed to publish OTP notification tick", it)
                 }
                 delay(1000)
             }
@@ -385,7 +385,7 @@ class AutofillOtpNotificationService : Service() {
             val payload = runCatching {
                 Json.encodeToString(totpData)
             }.onFailure {
-                Log.w(TAG, "Unable to serialize TotpData", it)
+                takagi.ru.monica.autofill_ng.core.AutofillLogger.w(TAG, "Unable to serialize TotpData", it)
             }.getOrNull() ?: return
 
             val intent = Intent(context, AutofillOtpNotificationService::class.java).apply {

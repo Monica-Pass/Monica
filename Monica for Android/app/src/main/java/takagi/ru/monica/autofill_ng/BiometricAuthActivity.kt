@@ -208,7 +208,7 @@ class BiometricAuthActivity : AppCompatActivity() {
                 finish()
                 
             } catch (e: Exception) {
-                android.util.Log.e("BiometricAuth", "Error handling authentication success", e)
+                takagi.ru.monica.autofill_ng.core.AutofillLogger.e("BiometricAuth", "Error handling authentication success", e)
                 setResult(Activity.RESULT_CANCELED)
                 finish()
             }

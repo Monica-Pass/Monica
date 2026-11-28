@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">Все</string>
+    <string name="generator_history_no_matches">В этой категории нет записей</string>
+    <string name="generator_history_show_all">Показать все</string>
+    <string name="generator_history_vault_hint">История генерации не означает, что хранилище обновлено. Сохранение или обновление записи по-прежнему требует подтверждения.</string>
+</resources>

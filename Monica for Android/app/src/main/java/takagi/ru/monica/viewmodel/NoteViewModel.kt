@@ -456,11 +456,14 @@ class NoteViewModel internal constructor(
         mdbxFolderId: String? = null,
         bitwardenVaultId: Long? = null,
         bitwardenFolderId: String? = null,
-        replicaGroupId: String? = null
+        replicaGroupId: String? = null,
+        expectedMdbxRef: String? = null
     ) {
         viewModelScope.launch {
             // 获取旧笔记以检测变化
-            val existingItem = repository.getItemById(id)
+            val latest = repository.getItemById(id)
+            require(latest?.mdbxDatabaseId == null || expectedMdbxRef != null) { "Reload the MDBX editor before saving" }
+            val existingItem = if (latest?.mdbxDatabaseId != null) latest.copy(mdbxNativeRef = expectedMdbxRef) else latest
             val transition = resolveBitwardenTransition(
                 existingItem = existingItem,
                 targetVaultId = bitwardenVaultId,
@@ -501,6 +504,7 @@ class NoteViewModel internal constructor(
                 keepassEntryUuid = keepassIdentity.entryUuid,
                 keepassGroupUuid = keepassIdentity.groupUuid,
                 mdbxDatabaseId = mdbxDatabaseId,
+                mdbxNativeRef = expectedMdbxRef,
                 mdbxFolderId = if (mdbxDatabaseId != null) mdbxFolderId else null,
                 bitwardenVaultId = bitwardenVaultId,
                 bitwardenCipherId = transition.cipherId,
@@ -546,6 +550,7 @@ class NoteViewModel internal constructor(
         createdAt: Date = Date(),
         imagePaths: String = "",
         targets: List<StorageTarget>,
+        expectedMdbxRef: String? = null,
         onPrimaryCreated: suspend (Long) -> Unit = {}
     ) {
         viewModelScope.launch {
@@ -590,6 +595,7 @@ class NoteViewModel internal constructor(
                         )
                     } else {
                         updateNote(
+                            expectedMdbxRef = expectedMdbxRef,
                             id = existingItem.id,
                             content = content,
                             title = title,
@@ -621,6 +627,7 @@ class NoteViewModel internal constructor(
                         )
                     } else {
                         updateNote(
+                            expectedMdbxRef = expectedMdbxRef,
                             id = existingItem.id,
                             content = content,
                             title = title,
@@ -653,6 +660,7 @@ class NoteViewModel internal constructor(
                         )
                     } else {
                         updateNote(
+                            expectedMdbxRef = expectedMdbxRef,
                             id = existingItem.id,
                             content = content,
                             title = title,
@@ -685,6 +693,7 @@ class NoteViewModel internal constructor(
                         )
                     } else {
                         updateNote(
+                            expectedMdbxRef = expectedMdbxRef,
                             id = existingItem.id,
                             content = content,
                             title = title,
@@ -718,6 +727,7 @@ class NoteViewModel internal constructor(
                             imagePaths = imagePaths,
                             replicaGroupId = replicaGroupId
                         ) else updateNote(
+                            expectedMdbxRef = expectedMdbxRef,
                             id = existingReplica.id,
                             content = content,
                             title = title,
@@ -742,6 +752,7 @@ class NoteViewModel internal constructor(
                             keepassGroupPath = target.groupPath,
                             replicaGroupId = replicaGroupId
                         ) else updateNote(
+                            expectedMdbxRef = expectedMdbxRef,
                             id = existingReplica.id,
                             content = content,
                             title = title,
@@ -767,6 +778,7 @@ class NoteViewModel internal constructor(
                             mdbxFolderId = target.folderId,
                             replicaGroupId = replicaGroupId
                         ) else updateNote(
+                            expectedMdbxRef = expectedMdbxRef,
                             id = existingReplica.id,
                             content = content,
                             title = title,
@@ -792,6 +804,7 @@ class NoteViewModel internal constructor(
                             bitwardenFolderId = target.folderId,
                             replicaGroupId = replicaGroupId
                         ) else updateNote(
+                            expectedMdbxRef = expectedMdbxRef,
                             id = existingReplica.id,
                             content = content,
                             title = title,

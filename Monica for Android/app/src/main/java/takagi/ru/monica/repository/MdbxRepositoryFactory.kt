@@ -53,8 +53,9 @@ fun mdbxSecureItemObjectId(item: SecureItem): String {
         ItemType.PAYMENT_ACCOUNT -> "payment-account"
         ItemType.PASSWORD -> "password"
     }
+    MdbxNativeReference.decode(item.mdbxNativeRef)?.takeIf { it.databaseId == item.mdbxDatabaseId }?.let { return it.objectId }
     return item.replicaGroupId
-        ?.takeIf { it.startsWith("$prefix:") && it.length > prefix.length + 1 }
+        ?.takeIf { (it.startsWith("$prefix:") && it.length > prefix.length + 1) || runCatching { UUID.fromString(it).toString() == it }.getOrDefault(false) }
         ?: "$prefix:${item.id}"
 }
 

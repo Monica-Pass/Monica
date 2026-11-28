@@ -430,6 +430,56 @@ class AutofillFlowInstrumentedTest {
         }
     }
 
+    @Test fun pickerGeneratedPasswordPersistsOnDisplayAndCopyWithoutDuplicates() = runBlocking {
+        val history = takagi.ru.monica.data.PasswordHistoryManager(context)
+        val original = history.historyFlow.first()
+        settings.updateAutofillKeepUnlocked(true)
+        val target = fixturePackage
+        AutofillSessionGrants.grant(takagi.ru.monica.autofill_ng.auth.AutofillGrantContext(target, null, null, null), enabled = true)
+        val request = AutofillPickerActivityV2.getIntent(context, AutofillPickerActivityV2.Args(
+            applicationId = target, webDomain = null, suggestedPasswordIds = null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            .putExtra(AutofillPickerActivityV2.EXTRA_MANUAL_MODE, true)
+        try {
+            history.clearHistory()
+            androidx.test.core.app.ActivityScenario.launch<AutofillPickerActivityV2>(request).use {
+                waitNode { it.text?.toString() == context.getString(R.string.autofill_suggested_fill) }
+                tap(waitNode { it.contentDescription?.toString() == context.getString(R.string.add) })
+                tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_generate_password) })
+                waitNode { it.text?.toString() == context.getString(R.string.autofill_generated_password_title) }
+                val until = SystemClock.elapsedRealtime() + 5000
+                while (history.historyFlow.first().isEmpty() && SystemClock.elapsedRealtime() < until) delay(50)
+                val generated = history.historyFlow.first().single()
+                assertEquals(target, generated.packageName)
+                tap(waitNode { it.contentDescription?.toString() == context.getString(R.string.copy_password_desc) ||
+                    it.text?.toString() == context.getString(R.string.copy) })
+                waitNode { it.text?.toString() == context.getString(R.string.autofill_suggested_fill) }
+                assertEquals(generated, history.historyFlow.first().single())
+            }
+        } finally { history.importHistory(original) }
+    }
+
+    @Test fun displayedStrongPasswordSurvivesDismissalWithoutAcceptOrCopy() = runBlocking {
+        preferences.setPasswordSuggestionEnabled(true)
+        val history = takagi.ru.monica.data.PasswordHistoryManager(context)
+        val original = history.historyFlow.first()
+        try {
+            history.clearHistory()
+            open("signup")
+            fillFromSystem(NATIVE_TITLE)
+            tap(waitNode { it.contentDescription?.toString() == "fixture-field-1" })
+            tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
+            waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) }
+            val until = SystemClock.elapsedRealtime() + 5000
+            while (history.historyFlow.first().isEmpty() && SystemClock.elapsedRealtime() < until) delay(50)
+            val generated = history.historyFlow.first().single()
+            assertTrue(generated.password.isNotBlank())
+            assertEquals("AUTOFILL", generated.type)
+            tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_decline) })
+            assertEquals(generated, history.historyFlow.first().single())
+        } finally { history.importHistory(original) }
+    }
+
     @Test fun generatedRegistrationKeepsRecoveryHistoryWhenAndroidSuppressesUnchangedAutofill() = runBlocking {
         preferences.setRequestSaveDataEnabled(true)
         preferences.setPasswordSuggestionEnabled(true)
@@ -484,7 +534,11 @@ class AutofillFlowInstrumentedTest {
     @Test fun frameworkSavesTheNewPasswordAfterChangeFormCommit() = runBlocking {
         preferences.setRequestSaveDataEnabled(true)
         open("change")
-        fillFromSystem(NATIVE_TITLE)
+        focusFirstField()
+        val credential = waitNode { it.text?.toString() == NATIVE_TITLE }
+        assertTrue(generateSequence(credential) { it.parent }.first { it.isClickable }
+            .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        expectStatus("user=OK password=OK")
         setFixtureText(2,"Updated-synthetic-42!")
         setFixtureText(3,"Updated-synthetic-42!")
         submitAndReviewSavedPassword()
@@ -539,8 +593,12 @@ class AutofillFlowInstrumentedTest {
             ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         }
         tap(waitNode { it.text?.toString().equals("Submit fixture",ignoreCase=true) })
-        tap(waitNode { it.viewIdResourceName == "android:id/autofill_save_yes" ||
-            (it.packageName?.toString() == "android" && it.text?.toString().equals("Save",ignoreCase=true)) })
+        val systemSave = waitNode { it.viewIdResourceName == "android:id/autofill_save_yes" ||
+            (it.packageName?.toString() == "android" && it.text?.toString().equals("Save",ignoreCase=true)) }
+        // Finishing the portrait fixture may rotate the launcher/SaveUI. Activate
+        // the actual system action instead of coordinates captured before rotation.
+        assertTrue(generateSequence(systemSave) { it.parent }.first { it.isClickable }
+            .performAction(AccessibilityNodeInfo.ACTION_CLICK))
         if (preferences.isHyperOsSaveCompatibilityEnabled.first()) {
             tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_save_overlay_continue) })
         }
@@ -1608,7 +1666,11 @@ class AutofillFlowInstrumentedTest {
     @Test fun generatorCancellationPreservesAllExistingFields() = runBlocking {
         preferences.setPasswordSuggestionEnabled(true)
         open("change")
-        fillFromSystem(NATIVE_TITLE)
+        focusFirstField()
+        val credential = waitNode { it.text?.toString() == NATIVE_TITLE }
+        assertTrue(generateSequence(credential) { it.parent }.first { it.isClickable }
+            .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        expectStatus("user=OK password=OK")
         tap(waitNode { it.contentDescription?.toString() == "fixture-field-2" })
         tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
         waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) }
@@ -1796,11 +1858,51 @@ class AutofillFlowInstrumentedTest {
         open("standard")
         awaitAccessibility()
         focusFirstField()
-        tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_manual_entry_title) ||
-            it.contentDescription?.toString() == context.getString(R.string.autofill_manual_entry_title) })
+        // Rotation and dropdown layout can change screen coordinates after the
+        // node is read. Wait for the actual accessible menu action to be accepted.
+        waitNode { node ->
+            val label = context.getString(R.string.autofill_manual_entry_title)
+            (node.text?.toString() == label || node.contentDescription?.toString() == label) &&
+                generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+                    ?.let { it.refresh() && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
+        }
         unlockActionPicker()
         tap(waitNode { it.text?.toString() == NATIVE_TITLE })
         tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) })
+        expectStatus("user=OK password=OK")
+    }
+
+    @Test fun landscapePickerKeepsDirectionAndWaitsForDelayedExit() {
+        open("landscape_return")
+        awaitAccessibility()
+        focusFirstField()
+        // Rotation and dropdown layout can change screen coordinates after the
+        // node is read. Wait for the actual accessible menu action to be accepted.
+        waitNode { node ->
+            val label = context.getString(R.string.autofill_manual_entry_title)
+            (node.text?.toString() == label || node.contentDescription?.toString() == label) &&
+                generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+                    ?.let { it.refresh() && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
+        }
+        unlockActionPicker()
+        lateinit var picker: AutofillPickerActivityV2
+        instrumentation.runOnMainSync {
+            picker = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                .filterIsInstance<AutofillPickerActivityV2>().single()
+            assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_BEHIND, picker.requestedOrientation)
+            assertEquals(android.content.res.Configuration.ORIENTATION_LANDSCAPE, picker.resources.configuration.orientation)
+            // Hold the real picker window after selection to model a slow return
+            // animation. Only this test controls finish; production still finishes immediately.
+            val schedule = AutofillPickerActivityV2::class.java.declaredMethods.single {
+                it.name == "scheduleManualAccessibilityFill"
+            }.apply { isAccessible = true }
+            assertEquals(true, schedule.invoke(picker, AutofillFormFixtureActivity.USERNAME,
+                AutofillFormFixtureActivity.PASSWORD, false, fixturePackage, false, null, false))
+        }
+        SystemClock.sleep(3_000)
+        assertEquals(context.packageName, MonicaAccessibilityService.getActiveWindowPackageName())
+        instrumentation.runOnMainSync { picker.finish() }
         expectStatus("user=OK password=OK")
     }
 
@@ -1842,8 +1944,15 @@ class AutofillFlowInstrumentedTest {
         assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, MASTER_PASSWORD)
         }))
-        tap(waitNode { it.text?.toString() == context.getString(R.string.confirm) })
-        waitNode { it.text?.toString() == NATIVE_TITLE }
+        // Keyboard/landscape insets can move the button after reading its bounds.
+        // Invoke the real accessible button action, still running normal verification.
+        waitNode { node ->
+            if (node.packageName?.toString() != context.packageName ||
+                node.text?.toString() != context.getString(R.string.confirm)) false
+            else generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+                ?.let { it.refresh() && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
+        }
+        waitNode { it.packageName?.toString() == context.packageName && it.text?.toString() == NATIVE_TITLE }
     }
 
     @Test fun accessibilityPickerHandlesAWebViewThatReplacesThePasswordField() {
@@ -2157,7 +2266,9 @@ class AutofillFlowInstrumentedTest {
     }
 
     companion object {
-        private const val MASTER_PASSWORD = "Monica-Autofill-Test-2026!"
+        private val MASTER_PASSWORD: String
+            get() = InstrumentationRegistry.getArguments().getString("syntheticMasterPassword")
+                ?: "Monica-Autofill-Test-2026!"
         private const val NATIVE_TITLE = "Autofill native test credential"
         private const val WEB_TITLE = "Autofill web test credential"
         private const val OTP_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"

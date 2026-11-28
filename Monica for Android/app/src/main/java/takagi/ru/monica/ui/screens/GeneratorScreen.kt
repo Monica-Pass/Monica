@@ -138,7 +138,6 @@ fun GeneratorScreen(
     
     // 历史记录状态
     var showHistorySheet by remember { mutableStateOf(false) }
-    var showFilterSheet by remember { mutableStateOf(false) }
     var showTopActionsMenu by remember { mutableStateOf(false) }
     val historyManager = remember { PasswordHistoryManager(context) }
     val historyList by historyManager.historyFlow.collectAsState(initial = emptyList())
@@ -147,10 +146,6 @@ fun GeneratorScreen(
     val filterPreferences = remember { HistoryFilterPreferences(context) }
     val filterSettings by filterPreferences.filterSettings.collectAsState(initial = HistoryFilterSettings())
     
-    // 根据过滤设置过滤历史记录
-    val filteredHistoryList = remember(historyList, filterSettings) {
-        historyList.filter { filterSettings.shouldShow(it.type) }
-    }
     
     // 从ViewModel收集状态
     val selectedGenerator by viewModel.selectedGenerator.collectAsState()
@@ -197,41 +192,27 @@ fun GeneratorScreen(
 
     // 用户密码数据用于分析
     val passwordEntries by passwordViewModel.passwordEntries.collectAsState()
-    val appendGeneratorHistory: (password: String, domain: String, type: String) -> Unit = history@{ password, domain, type ->
-        if (password.isBlank()) return@history
-        val latest = historyList.firstOrNull()
-        if (latest?.password == password && latest.type == type) return@history
-        scope.launch {
-            historyManager.addHistory(
-                password = password,
-                packageName = "generator",
-                domain = domain,
-                type = type
-            )
+    val historySaveFailed by viewModel.historySaveFailed.collectAsState()
+    LaunchedEffect(historySaveFailed) {
+        if (historySaveFailed) {
+            Toast.makeText(context, R.string.save_failed, Toast.LENGTH_SHORT).show()
+            viewModel.acknowledgeHistorySaveFailure()
         }
     }
-    
-    // 初始化时生成默认密码
-    LaunchedEffect(Unit) {
-        if (symbolResult.isEmpty()) {
-            val result = PasswordGenerator.generatePassword(
-                length = symbolLength,
-                includeUppercase = includeUppercase,
-                includeLowercase = includeLowercase,
-                includeNumbers = includeNumbers,
-                includeSymbols = includeSymbols,
-                allowedSymbols = allowedSymbols,
-                excludeSimilar = excludeSimilar,
-                excludeAmbiguous = excludeAmbiguous,
-                uppercaseMin = 0,
-                lowercaseMin = 0,
-                numbersMin = 0,
-                symbolsMin = 0
-            )
-            viewModel.updateSymbolResult(result)
+    val appendGeneratorHistory: (String, String, String) -> Unit = { password, domain, type ->
+        viewModel.recordGeneratedHistory(historyManager, password, domain, type)
+    }
+    val publishGeneratedPassword: (String, GeneratorType) -> Unit = { password, type ->
+        appendGeneratorHistory(password, generatorTypeTitle(type, context), type.name)
+        when (type) {
+            GeneratorType.SYMBOL -> viewModel.updateSymbolResult(password)
+            GeneratorType.PASSWORD -> viewModel.updatePasswordResult(password)
+            GeneratorType.PASSPHRASE -> viewModel.updatePassphraseResult(password)
+            GeneratorType.PIN -> viewModel.updatePinResult(password)
+            else -> Unit
         }
     }
-    
+
     // 最小字符数要求状态
     val uppercaseMin by viewModel.uppercaseMin.collectAsState()
     val lowercaseMin by viewModel.lowercaseMin.collectAsState()
@@ -308,7 +289,7 @@ fun GeneratorScreen(
                         symbolsMin = symbolsMin
                     )
                 }
-                viewModel.updateSymbolResult(result)
+                publishGeneratedPassword(result, GeneratorType.SYMBOL)
                 if (result.isEmpty()) return@regenerate
             }
             GeneratorType.PASSWORD -> {
@@ -320,7 +301,7 @@ fun GeneratorScreen(
                     separatorCountsTowardsLength = separatorCountsTowardsLength,
                     segmentLength = segmentLength
                 )
-                viewModel.updatePasswordResult(result)
+                publishGeneratedPassword(result, GeneratorType.PASSWORD)
             }
             GeneratorType.PASSPHRASE -> {
                 val result = PasswordGenerator.generatePassphrase(
@@ -332,11 +313,11 @@ fun GeneratorScreen(
                     customWord = passphraseCustomWord.takeIf { it.isNotEmpty() },
                     customWords = parsedCustomMnemonicWords
                 )
-                viewModel.updatePassphraseResult(result)
+                publishGeneratedPassword(result, GeneratorType.PASSPHRASE)
             }
             GeneratorType.PIN -> {
                 val result = PasswordGenerator.generatePinCode(pinLength)
-                viewModel.updatePinResult(result)
+                publishGeneratedPassword(result, GeneratorType.PIN)
             }
             GeneratorType.GPG_KEY -> gpgEditor.generate()
             GeneratorType.SSH_KEY -> {
@@ -423,7 +404,7 @@ fun GeneratorScreen(
                         symbolsMin = symbolsMin
                     )
                 }
-                viewModel.updateSymbolResult(result)
+                publishGeneratedPassword(result, GeneratorType.SYMBOL)
                 if (result.isEmpty()) return@LaunchedEffect
             }
             GeneratorType.PASSWORD -> {
@@ -435,7 +416,7 @@ fun GeneratorScreen(
                     separatorCountsTowardsLength = separatorCountsTowardsLength,
                     segmentLength = segmentLength
                 )
-                viewModel.updatePasswordResult(result)
+                publishGeneratedPassword(result, GeneratorType.PASSWORD)
             }
             GeneratorType.PASSPHRASE -> {
                 val result = PasswordGenerator.generatePassphrase(
@@ -447,11 +428,11 @@ fun GeneratorScreen(
                     customWord = passphraseCustomWord.takeIf { it.isNotEmpty() },
                     customWords = parsedCustomMnemonicWords
                 )
-                viewModel.updatePassphraseResult(result)
+                publishGeneratedPassword(result, GeneratorType.PASSPHRASE)
             }
             GeneratorType.PIN -> {
                 val result = PasswordGenerator.generatePinCode(pinLength)
-                viewModel.updatePinResult(result)
+                publishGeneratedPassword(result, GeneratorType.PIN)
             }
             GeneratorType.GPG_KEY -> Unit
             GeneratorType.SSH_KEY -> {
@@ -1215,21 +1196,16 @@ fun GeneratorScreen(
     GeneratorHistorySheet(
         visible = showHistorySheet,
         onDismiss = { showHistorySheet = false },
-        onShowFilter = { showFilterSheet = true },
-        filteredHistoryList = filteredHistoryList,
+        historyList = historyList,
+        filterSettings = filterSettings,
+        onFilterChange = { settings -> scope.launch { filterPreferences.updateFilterSettings(settings) } },
         historyManager = historyManager,
         scope = scope,
         context = context,
         passwordViewModel = passwordViewModel
     )
 
-    GeneratorFilterSheet(
-        visible = showFilterSheet,
-        onDismiss = { showFilterSheet = false },
-        filterSettings = filterSettings,
-        filterPreferences = filterPreferences,
-        scope = scope
-    )
+
 }
 
 
@@ -2230,417 +2206,7 @@ private fun GeneratorTypeMenuItem(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun GeneratorHistorySheet(
-    visible: Boolean,
-    onDismiss: () -> Unit,
-    onShowFilter: () -> Unit,
-    filteredHistoryList: List<PasswordGenerationHistory>,
-    historyManager: PasswordHistoryManager,
-    scope: CoroutineScope,
-    context: Context,
-    passwordViewModel: PasswordViewModel
-) {
-    if (!visible) return
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    fun dismissHistorySheet(afterDismiss: (() -> Unit)? = null) {
-        scope.launch {
-            if (sheetState.isVisible) {
-                sheetState.hide()
-            }
-            onDismiss()
-            afterDismiss?.invoke()
-        }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = { dismissHistorySheet() },
-        sheetState = sheetState
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            // 标题和过滤按钮
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.history),
-                    style = MaterialTheme.typography.titleLarge
-                )
-
-                IconButton(
-                    onClick = { dismissHistorySheet(onShowFilter) }
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.FilterList,
-                        contentDescription = stringResource(R.string.filter_history),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-
-            if (filteredHistoryList.isEmpty()) {
-                // 空状态
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 48.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.History,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        )
-                        Text(
-                            text = stringResource(R.string.no_history),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = stringResource(R.string.generator_history_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            } else {
-                // 历史记录列表
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filteredHistoryList) { historyItem ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp)
-                            ) {
-                                // 密码显示和操作按钮
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    var passwordVisible by remember { mutableStateOf(false) }
-
-                                    Text(
-                                        text = if (passwordVisible) historyItem.password else "••••••••••",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        modifier = Modifier.weight(1f)
-                                    )
-
-                                    // 显示/隐藏密码按钮
-                                    IconButton(
-                                        onClick = { passwordVisible = !passwordVisible }
-                                    ) {
-                                        Icon(
-                                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                            contentDescription = if (passwordVisible) context.getString(R.string.hide_password) else context.getString(R.string.show_password),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-
-                                    var copied by remember { mutableStateOf(false) }
-
-                                    // 复制按钮
-                                    IconButton(
-                                        onClick = {
-                                            ClipboardUtils.copyToClipboard(
-                                                context = context,
-                                                text = historyItem.password,
-                                                label = context.getString(R.string.password),
-                                                sensitive = true
-                                            )
-                                            copied = true
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = if (copied) Icons.Default.Done else Icons.Default.ContentCopy,
-                                            contentDescription = stringResource(R.string.copy_password_desc),
-                                            tint = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-
-                                    // 删除按钮
-                                    IconButton(
-                                        onClick = {
-                                            scope.launch {
-                                                historyManager.deleteHistory(historyItem.timestamp)
-                                            }
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Delete,
-                                            contentDescription = stringResource(R.string.delete),
-                                            tint = MaterialTheme.colorScheme.error
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                // 应用信息
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Key,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                    )
-                                    Text(
-                                        text = if (historyItem.domain.isNotEmpty()) {
-                                            historyItem.domain
-                                        } else {
-                                            historyItem.packageName
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                    )
-                                }
-
-                                // 用户名信息
-                                if (historyItem.username.isNotEmpty()) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.padding(top = 4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Key,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.username_label, historyItem.username),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
-                                        )
-                                    }
-                                }
-
-                                // 时间戳
-                                Text(
-                                    text = java.text.SimpleDateFormat(
-                                        "yyyy-MM-dd HH:mm:ss",
-                                        java.util.Locale.getDefault()
-                                    ).format(java.util.Date(historyItem.timestamp)),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                // 保存到密码库按钮
-                                var saved by remember { mutableStateOf(false) }
-
-                                Button(
-                                    onClick = {
-                                        scope.launch {
-                                            val entry = PasswordEntry(
-                                                title = if (historyItem.domain.isNotEmpty()) {
-                                                    historyItem.domain
-                                                } else {
-                                                    historyItem.packageName.substringAfterLast('.')
-                                                },
-                                                website = historyItem.domain,
-                                                username = historyItem.username,
-                                                password = historyItem.password,
-                                                notes = context.getString(
-                                                    R.string.saved_from_generator_history,
-                                                    java.text.SimpleDateFormat(
-                                                        "yyyy-MM-dd HH:mm:ss",
-                                                        java.util.Locale.getDefault()
-                                                    ).format(java.util.Date(historyItem.timestamp))
-                                                ),
-                                                appPackageName = historyItem.packageName,
-                                                createdAt = Date(),
-                                                updatedAt = Date()
-                                            )
-                                            passwordViewModel.addPasswordEntry(entry)
-                                            saved = true
-                                            Toast.makeText(context, context.getString(R.string.saved_to_vault), Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !saved,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (saved) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = if (saved) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = if (saved) Icons.Default.Done else Icons.Default.Save,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        if (saved) stringResource(R.string.saved_to_vault)
-                                        else stringResource(R.string.save_to_vault)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 清空历史按钮
-                Button(
-                    onClick = {
-                        scope.launch {
-                            historyManager.clearHistory()
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                ) {
-                    Text(stringResource(R.string.clear_history))
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun GeneratorFilterSheet(
-    visible: Boolean,
-    onDismiss: () -> Unit,
-    filterSettings: HistoryFilterSettings,
-    filterPreferences: HistoryFilterPreferences,
-    scope: CoroutineScope
-) {
-    if (!visible) return
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.select_history_types),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-
-            Text(
-                text = stringResource(R.string.history_filter_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-
-            // 过滤选项
-            CheckboxWithText(
-                text = stringResource(R.string.history_type_symbol),
-                checked = filterSettings.showSymbol,
-                onCheckedChange = {
-                    scope.launch {
-                        filterPreferences.updateFilterSettings(
-                            filterSettings.copy(showSymbol = it)
-                        )
-                    }
-                }
-            )
-
-            CheckboxWithText(
-                text = stringResource(R.string.history_type_password),
-                checked = filterSettings.showPassword,
-                onCheckedChange = {
-                    scope.launch {
-                        filterPreferences.updateFilterSettings(
-                            filterSettings.copy(showPassword = it)
-                        )
-                    }
-                }
-            )
-
-            CheckboxWithText(
-                text = stringResource(R.string.history_type_passphrase),
-                checked = filterSettings.showPassphrase,
-                onCheckedChange = {
-                    scope.launch {
-                        filterPreferences.updateFilterSettings(
-                            filterSettings.copy(showPassphrase = it)
-                        )
-                    }
-                }
-            )
-
-            CheckboxWithText(
-                text = stringResource(R.string.history_type_pin),
-                checked = filterSettings.showPin,
-                onCheckedChange = {
-                    scope.launch {
-                        filterPreferences.updateFilterSettings(
-                            filterSettings.copy(showPin = it)
-                        )
-                    }
-                }
-            )
-
-            CheckboxWithText(
-                text = stringResource(R.string.history_type_autofill),
-                checked = filterSettings.showAutofill,
-                onCheckedChange = {
-                    scope.launch {
-                        filterPreferences.updateFilterSettings(
-                            filterSettings.copy(showAutofill = it)
-                        )
-                    }
-                }
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // 关闭按钮
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.close))
-            }
-        }
-    }
-}
 
 private fun applyGeneratorSymbolFilters(
     symbols: String,

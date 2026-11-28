@@ -62,8 +62,11 @@ class AddPasswordGeneratorPreferencesTest {
         assertTrue(source.contains("GeneratorPreferencesManager(context.applicationContext)"))
         assertTrue(source.contains("generatorPreferencesManager.preferencesFlow.collectAsState"))
         assertTrue(source.contains("generatorPreferences = generatorPreferences"))
-        assertTrue(dialogSource.contains("generatorPreferences.toSymbolPasswordGeneratorOptions()"))
-        assertTrue(dialogSource.contains("AdvancedPasswordGenerator.generatePassword("))
+        assertTrue(dialogSource.contains("CredentialGeneratorSheet("))
+        assertTrue(dialogSource.contains("preferences = generatorPreferences"))
+        val shared = projectFile("app/src/main/java/takagi/ru/monica/ui/components/CredentialGeneratorSheet.kt").readText()
+        assertTrue(shared.contains("preferences.toSymbolPasswordGeneratorOptions()"))
+        assertTrue(shared.contains("PasswordGenerator.generatePassword("))
         assertFalse(dialogSource.contains("GeneratorPreferencesManager"))
         assertFalse(dialogSource.contains(".save("))
     }

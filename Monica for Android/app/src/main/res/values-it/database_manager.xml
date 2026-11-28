@@ -30,4 +30,7 @@
     <string name="manager_parent">Su</string>
     <string name="manager_right_pane">Riquadro destro</string>
     <string name="manager_switch_pane">Riquadro Cambia</string>
+    <string name="manager_resume_transfer">Riprendi trasferimento cartella</string>
+    <string name="mdbx_saved_pending_sync">Salvato sul dispositivo · Sincronizzazione in attesa</string>
+    <string name="mdbx_saved_sync_failed">Salvato sul dispositivo · Sincronizzazione non riuscita</string>
 </resources>

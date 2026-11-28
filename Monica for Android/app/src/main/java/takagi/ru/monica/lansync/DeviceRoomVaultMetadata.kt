@@ -27,7 +27,7 @@ internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, p
     fun rootMetadata(): List<DevicePasswordSnapshot> {
         tables()
         return database.openHelper.readableDatabase.query("SELECT global_id,payload,deleted FROM device_sync_vault_metadata").use { cursor -> buildList {
-            while(cursor.moveToNext()) { val id=cursor.getString(0); val data=JSONObject(security.decryptDataIfMonicaCiphertext(cursor.getString(1))); val deleted=cursor.getInt(2)!=0
+            while(cursor.moveToNext()) { val id=cursor.getString(0); val data=ExactJson.objectValue(security.decryptDataIfMonicaCiphertext(cursor.getString(1))); val deleted=cursor.getInt(2)!=0
                 add(DevicePasswordSnapshot("metadata:$id",id,"metadata",DevicePasskeyShape.guard(data)+":"+deleted,deleted,data)) }
         } }
     }
@@ -65,13 +65,13 @@ internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, p
     fun supplement(address: String, current: JSONObject): JSONObject {
         tables()
         val saved = database.openHelper.readableDatabase.query("SELECT payload FROM device_sync_content_extensions WHERE local_id=?", arrayOf(address)).use {
-            if(it.moveToFirst()) JSONObject(security.decryptDataIfMonicaCiphertext(it.getString(0))) else JSONObject()
+            if(it.moveToFirst()) ExactJson.objectValue(security.decryptDataIfMonicaCiphertext(it.getString(0))) else ExactJson.objectValue()
         }
         val oldFolder = saved.optString("folder")
         current.keys().forEach { name ->
             if(name in listOf("labels","relations","assets","trashed") && saved.has(name)) return@forEach
             if(name in listOf("payload", "extensions") && current.optJSONObject(name) != null) {
-                val merged = saved.optJSONObject(name) ?: JSONObject()
+                val merged = saved.optJSONObject(name) ?: ExactJson.objectValue()
                 val owned = current.getJSONObject(name); owned.keys().forEach { key -> merged.put(key, owned.get(key)) }; saved.put(name, merged)
             } else saved.put(name, current.get(name))
         }
@@ -90,9 +90,9 @@ internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, p
                 arrayOf(UUID.randomUUID().toString(), address))
             global(address) ?: throw LanSyncException("invalid_folder", "room_folder_identity")
         }
-        val result = supplement("folder:${category.id}", JSONObject().put("title", category.name).put("folder", "").put("entry_type", "folder").put("payload",JSONObject()))
+        val result = supplement("folder:${category.id}", ExactJson.objectValue().put("title", category.name).put("folder", "").put("entry_type", "folder").put("payload",ExactJson.objectValue()))
         val payload = result.getJSONObject("payload")
-        val path = payload.optJSONArray("path") ?: JSONArray().put(JSONObject().put("id",id).put("title",category.name).put("parent",JSONObject.NULL))
+        val path = payload.optJSONArray("path") ?: ExactJson.arrayValue().put(ExactJson.objectValue().put("id",id).put("title",category.name).put("parent",JSONObject.NULL))
         path.getJSONObject(path.length()-1).put("id", id).put("title", category.name); payload.put("path",path)
         return result
     }
@@ -104,7 +104,7 @@ internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, p
         ext.put("bound_note_entry_id",entry.boundNoteId?.let { global("secure:$it") } ?: JSONObject.NULL)
         ext.put("sso_ref_entry_id",entry.ssoRefEntryId?.let { global("local:$it") } ?: JSONObject.NULL)
         val history = database.passwordHistoryDao().getHistoryByEntryIdSync(entry.id)
-        data.put("password_history", JSONArray().apply { history.forEach { item -> put(JSONObject().put("password",security.decryptDataIfMonicaCiphertext(item.password))
+        data.put("password_history", ExactJson.arrayValue().apply { history.forEach { item -> put(ExactJson.objectValue().put("password",security.decryptDataIfMonicaCiphertext(item.password))
             .put("lastUsedAt", java.time.Instant.ofEpochMilli(item.lastUsedAt.time).toString())) } })
         data.put("trashed", entry.isDeleted)
         val result = supplement("local:${entry.id}", data)
@@ -114,11 +114,11 @@ internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, p
         return result
     }
     suspend fun secure(item: SecureItem, folder: String): JSONObject {
-        val previous = supplement("secure:${item.id}",JSONObject())
+        val previous = supplement("secure:${item.id}",ExactJson.objectValue())
         val current = DeviceVaultShape.fromLocal(item, folder, security)
         if(previous.optString("entry_type") == "steam-mafile") {
-            val details = JSONObject(current.getJSONObject("payload").getString("item_data"))
-            val raw = JSONObject(details.optString("steamRawJson").ifBlank { previous.getJSONObject("payload").getString("mafile_json") })
+            val details = ExactJson.objectValue(current.getJSONObject("payload").getString("item_data"))
+            val raw = ExactJson.objectValue(details.optString("steamRawJson").ifBlank { previous.getJSONObject("payload").getString("mafile_json") })
             listOf("steamSharedSecretBase64" to "shared_secret","steamIdentitySecret" to "identity_secret","steamDeviceId" to "device_id",
                 "steamRevocationCode" to "revocation_code","steamTokenGid" to "token_gid").forEach { (field,key) -> if(details.has(field)) raw.put(key,details.get(field)) }
             current.put("entry_type","steam-mafile"); current.getJSONObject("payload").put("kind","steam_mafile").put("mafile_json",raw.toString())
@@ -126,7 +126,7 @@ internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, p
         val result = supplement("secure:${item.id}", current)
         val p = result.getJSONObject("payload")
         if(item.itemType == ItemType.TOTP) {
-            val details = JSONObject(p.optString("item_data", "{}"))
+            val details = ExactJson.objectValue(p.optString("item_data", "{}"))
             p.put("bound_password_entry_id",details.optLong("boundPasswordId", -1).takeIf { it > 0 }?.let { global("local:$it") } ?: JSONObject.NULL)
             details.remove("boundPasswordId"); p.put("item_data",details.toString())
         }
@@ -187,24 +187,24 @@ internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, p
         val current = mutableSetOf<String>()
         for((id,guard) in pending) if(rowGuard(id) == guard) current += id
         for(entry in database.passwordEntryDao().getDeviceSyncLocalPasswords().filter { "local:${it.id}" in current }) {
-            val data = supplement("local:${entry.id}",JSONObject())
+            val data = supplement("local:${entry.id}",ExactJson.objectValue())
             val p = data.optJSONObject("extensions") ?: continue
             val note = if(p.has("bound_note_entry_id")) localNote(p.optString("bound_note_entry_id")) else entry.boundNoteId
             val sso = if(p.has("sso_ref_entry_id")) localPassword(p.optString("sso_ref_entry_id")) else entry.ssoRefEntryId
             if(entry.boundNoteId != note || entry.ssoRefEntryId != sso) database.passwordEntryDao().updatePasswordEntry(entry.copy(boundNoteId = note,ssoRefEntryId = sso))
         }
         for(entry in database.secureItemDao().getDeviceSyncLocalItems().filter { it.itemType == ItemType.TOTP && "secure:${it.id}" in current }) {
-            val p = supplement("secure:${entry.id}",JSONObject()).optJSONObject("payload") ?: continue
+            val p = supplement("secure:${entry.id}",ExactJson.objectValue()).optJSONObject("payload") ?: continue
             if(!p.has("bound_password_entry_id")) continue
             val desired = localPassword(p.optString("bound_password_entry_id"))
-            val details = JSONObject(security.decryptDataIfMonicaCiphertext(entry.itemData))
+            val details = ExactJson.objectValue(security.decryptDataIfMonicaCiphertext(entry.itemData))
             if(details.optLong("boundPasswordId",-1) != (desired ?: -1)) {
                 details.put("boundPasswordId",desired ?: JSONObject.NULL)
                 database.secureItemDao().updateItem(entry.copy(itemData = security.encryptDataLegacyCompat(details.toString())))
             }
         }
         for(entry in database.passkeyDao().getAllPasskeysSync().filter { it.mdbxDatabaseId == null && it.bitwardenVaultId == null && it.keepassDatabaseId == null && "passkey:${it.id}" in current }) {
-            val p = supplement("passkey:${entry.id}",JSONObject()).optJSONObject("payload") ?: continue
+            val p = supplement("passkey:${entry.id}",ExactJson.objectValue()).optJSONObject("payload") ?: continue
             if(!p.has("bound_password_entry_id")) continue
             val desired = localPassword(p.optString("bound_password_entry_id"))
             if(entry.boundPasswordId != desired) database.passkeyDao().update(entry.copy(boundPasswordId = desired))

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scan_incomplete">Impossibile verificare alcune voci</string>
+    <string name="autofill_save_scan_incomplete_description">Potrebbe già esistere una voce corrispondente. Riprova, scegli una voce caricata o scegli esplicitamente di crearne una nuova.</string>
+</resources>

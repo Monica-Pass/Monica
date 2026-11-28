@@ -76,7 +76,7 @@ class Mdbx2RealWebDavInstrumentedTest {
     }
 
     /** F-Droid's HTTP opt-in uses isolated test preferences, never the user's setting. */
-    private fun configureLoopbackHttpFixture(context: Context, url: String, runId: String): () -> Unit {
+    internal fun configureLoopbackHttpFixture(context: Context, url: String, runId: String): () -> Unit {
         val uri = java.net.URI(url)
         if (uri.scheme != "http" || uri.host != "127.0.0.1") return {}
         // The ordinary edition has no context-backed HTTP gate. Keep this test

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scan_incomplete">No se pudieron comprobar algunas entradas</string>
+    <string name="autofill_save_scan_incomplete_description">Puede que ya exista una entrada coincidente. Reintenta, elige una entrada cargada o decide crear una nueva.</string>
+</resources>

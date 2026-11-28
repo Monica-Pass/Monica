@@ -637,6 +637,7 @@ fun AddEditNoteScreen(
 
         val shouldFlushAttachmentDrafts = shouldNavigateBack && !isEditing && pendingAttachmentDrafts.isNotEmpty()
         viewModel.saveNotesAcrossTargets(
+            expectedMdbxRef = editorState.currentNote?.mdbxNativeRef,
             id = noteId.takeIf { isEditing },
             content = payload.content,
             title = payload.title,

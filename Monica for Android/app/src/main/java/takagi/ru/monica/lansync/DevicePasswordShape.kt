@@ -13,7 +13,7 @@ internal data class DeviceVaultAsset(val id: String, val nativeId: String, val d
     val metadata: DeviceMetadataAssets.Blob? = null)
 internal data class DevicePasswordSnapshot(val localId: String, val globalId: String, val scope: String,
     val guard: String, val deleted: Boolean, val data: JSONObject, val assets: List<DeviceVaultAsset> = emptyList()) {
-    fun json() = JSONObject().put("local_id", localId).put("global_id", globalId).put("scope", scope)
+    fun json() = ExactJson.objectValue().put("local_id", localId).put("global_id", globalId).put("scope", scope)
         .put("guard", guard).put("deleted", deleted).put("data", data)
     override fun toString() = "DevicePasswordSnapshot($localId)"
 }
@@ -24,7 +24,7 @@ internal object DevicePasswordShape {
         "country", "credit_card_number_plain", "credit_card_holder", "credit_card_expiry", "credit_card_cvv_plain", "sso_provider")
 
     fun normalize(payload: JSONObject, title: String, folder: String, type: String = "login"): JSONObject {
-        val data = JSONObject().put("title", title).put("folder", folder).put("entry_type", type)
+        val data = ExactJson.objectValue().put("title", title).put("folder", folder).put("entry_type", type)
         stringFields.forEach { key ->
             val camel = key.split('_').let { parts -> parts.first() + parts.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercaseChar) } }
             val value = payload.opt(key) ?: payload.opt(camel) ?: if (key.endsWith("_plain"))
@@ -37,16 +37,16 @@ internal object DevicePasswordShape {
                 else -> throw LanSyncException("invalid_password_payload")
             })
         }
-        val custom = payload.optJSONArray("custom_fields") ?: payload.optJSONArray("customFields") ?: JSONArray()
+        val custom = payload.optJSONArray("custom_fields") ?: payload.optJSONArray("customFields") ?: ExactJson.arrayValue()
         val fields = (0 until custom.length()).map(custom::getJSONObject).sortedBy { it.optInt("sort_order", it.optInt("sortOrder")) }
         data.put("login_type", payload.optString("login_type", "PASSWORD"))
             .put("is_archived", payload.optBoolean("is_archived"))
             .put("archived_at", if (payload.optBoolean("is_archived")) payload.opt("archived_at") ?: JSONObject.NULL else JSONObject.NULL)
-            .put("custom_fields", JSONArray().apply { fields.forEachIndexed { index, field ->
-                put(JSONObject().put("title", field.getString("title")).put("value", field.optString("value", ""))
+            .put("custom_fields", ExactJson.arrayValue().apply { fields.forEachIndexed { index, field ->
+                put(ExactJson.objectValue().put("title", field.getString("title")).put("value", field.optString("value", ""))
                     .put("is_protected", field.optBoolean("is_protected", field.optBoolean("isProtected"))).put("sort_order", index))
             } })
-        val extensions = JSONObject(payload.toString())
+        val extensions = ExactJson.objectValue(payload.toString())
         (DeviceVaultShape.localFields + stringFields + listOf("custom_fields", "customFields", "password", "passwordPlain", "password_history", "attachments")).forEach(extensions::remove)
         data.put("extensions", extensions)
         payload.optJSONArray("password_history")?.let { data.put("password_history", it) }
@@ -89,10 +89,10 @@ internal object DevicePasswordShape {
         val envelope = payload.optJSONObject("data") ?: return payload
         val entry = envelope.optJSONObject("entry") ?: envelope.takeIf { it.has("id") } ?: return payload
         if (listOf("password", "password_plain", "username", "website").none(entry::has)) throw LanSyncException("invalid_password_payload")
-        val flat = JSONObject(entry.toString()).put("kind", "password")
+        val flat = ExactJson.objectValue(entry.toString()).put("kind", "password")
             .put("room_id", entry.optLong("id")).put("is_archived", entry.optBoolean("isArchived"))
             .put("bitwarden_mode", !entry.isNull("bitwardenVaultId")).put("keepass_mode", !entry.isNull("keepassDatabaseId"))
-            .put("custom_fields", envelope.optJSONArray("customFields") ?: entry.optJSONArray("customFields") ?: JSONArray())
+            .put("custom_fields", envelope.optJSONArray("customFields") ?: entry.optJSONArray("customFields") ?: ExactJson.arrayValue())
         payload.opt("monica_password_encoding")?.let { flat.put("monica_password_encoding", it) }
         val login = entry.opt("loginType")
         val loginType = when (login) {
@@ -116,7 +116,7 @@ internal object DevicePasswordShape {
 
     fun fromLocal(entry: PasswordEntry, fields: List<CustomField>, folder: String, security: SecurityManager): JSONObject {
         fun plain(value: String) = if (value.isEmpty()) "" else security.decryptDataIfMonicaCiphertext(value)
-        val data = JSONObject().put("website", entry.website).put("username", entry.username)
+        val data = ExactJson.objectValue().put("website", entry.website).put("username", entry.username)
             .put("password_plain", plain(entry.password)).put("notes", entry.notes)
             .put("app_package_name", entry.appPackageName).put("app_name", entry.appName)
             .put("authenticator_key", plain(entry.authenticatorKey)).put("ssh_key_data", entry.sshKeyData)
@@ -129,9 +129,9 @@ internal object DevicePasswordShape {
             .put("passkey_bindings",entry.passkeyBindings).put("custom_icon_type",entry.customIconType)
             .put("custom_icon_value",entry.customIconValue ?: JSONObject.NULL).put("custom_icon_updated_at",entry.customIconUpdatedAt)
             .put("archived_at", entry.archivedAt?.time ?: JSONObject.NULL)
-        val custom = JSONArray()
+        val custom = ExactJson.arrayValue()
         fields.sortedWith(compareBy<CustomField> { it.sortOrder }.thenBy { it.id }).forEach { field ->
-            custom.put(JSONObject().put("title", field.title).put("value", if (field.isProtected) plain(field.value) else field.value)
+            custom.put(ExactJson.objectValue().put("title", field.title).put("value", if (field.isProtected) plain(field.value) else field.value)
                 .put("is_protected", field.isProtected).put("sort_order", field.sortOrder))
         }
         data.put("custom_fields", custom)
@@ -170,7 +170,7 @@ internal object DevicePasswordShape {
 
     fun applyNative(data: JSONObject, previous: String?, id: String, folder: String?): JSONObject {
         validate(data)
-        val payload = if (previous == null) JSONObject() else nativePayload(JSONObject(previous))
+        val payload = if (previous == null) ExactJson.objectValue() else nativePayload(ExactJson.objectValue(previous))
         data.optJSONObject("extensions")?.let { extensions -> extensions.keys().forEach { key ->
             if (key !in DeviceVaultShape.localFields) payload.put(key, extensions.get(key))
         } }
@@ -185,7 +185,7 @@ internal object DevicePasswordShape {
         payload.put("kind", "password").put("monica_password_encoding", "plaintext-v1").put("monica_entry_id", id)
             .put("mdbx_folder_id", folder ?: JSONObject.NULL).put("login_type", data.optString("login_type", "PASSWORD"))
             .put("is_archived", data.optBoolean("is_archived")).put("archived_at", data.opt("archived_at") ?: JSONObject.NULL)
-            .put("custom_fields", data.optJSONArray("custom_fields") ?: JSONArray())
+            .put("custom_fields", data.optJSONArray("custom_fields") ?: ExactJson.arrayValue())
         return payload
     }
 }

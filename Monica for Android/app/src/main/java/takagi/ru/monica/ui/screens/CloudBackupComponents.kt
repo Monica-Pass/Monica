@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -61,13 +62,18 @@ internal fun CloudBackupPage(
     onNavigateBack: () -> Unit,
     onCancelConnection: (() -> Unit)? = null,
     errorMessage: String? = null,
+    initialTab: Int = 0,
+    tabKey: Any? = null,
+    keepTabOnConnectionCancel: Boolean = false,
+    showLocationInSettings: Boolean = false,
+    topBarActions: @Composable RowScope.() -> Unit = {},
     primaryAction: @Composable ColumnScope.() -> Unit,
     location: @Composable () -> Unit,
     connection: @Composable ColumnScope.() -> Unit,
     settings: @Composable ColumnScope.() -> Unit,
     backupRow: @Composable (Int, BackupFile) -> Unit,
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable(tabKey) { mutableIntStateOf(initialTab) }
     val historyState = rememberLazyListState()
     val settingsState = rememberLazyListState()
     val connectionState = rememberLazyListState()
@@ -75,7 +81,7 @@ internal fun CloudBackupPage(
     val navigateBack: () -> Unit = {
         when {
             !configured && onCancelConnection != null -> {
-                selectedTab = 0
+                if (!keepTabOnConnectionCancel) selectedTab = 0
                 onCancelConnection()
             }
             configured && selectedTab != 0 -> selectedTab = 0
@@ -93,6 +99,7 @@ internal fun CloudBackupPage(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
+                actions = topBarActions,
             )
         },
         bottomBar = { CloudBackupActionBar(content = primaryAction) },
@@ -123,7 +130,7 @@ internal fun CloudBackupPage(
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    if (section != 1) item(key = "location") { location() }
+                    if (section != 1 || showLocationInSettings) item(key = "location") { location() }
                     errorMessage?.takeIf(String::isNotBlank)?.let { message ->
                         item(key = "error") {
                             CloudBackupNotice(message, error = true, modifier = Modifier.padding(top = 12.dp))
@@ -210,6 +217,8 @@ internal fun CloudBackupLocationCard(
     title: String,
     subtitle: String,
     supporting: String? = null,
+    icon: ImageVector = Icons.Default.Cloud,
+    modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onClick: (() -> Unit)? = null,
     busy: Boolean = false,
@@ -217,7 +226,7 @@ internal fun CloudBackupLocationCard(
     val content: @Composable ColumnScope.() -> Unit = {
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Cloud, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(28.dp))
+            Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(28.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -230,8 +239,8 @@ internal fun CloudBackupLocationCard(
     }
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
-    if (onClick == null) DatabaseManagementCard(Modifier.fillMaxWidth().testTag("cloud_backup_location"), colors = colors, content = content)
-    else DatabaseManagementCard(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag("cloud_backup_location"),
+    if (onClick == null) DatabaseManagementCard(modifier.fillMaxWidth().testTag("cloud_backup_location"), colors = colors, content = content)
+    else DatabaseManagementCard(onClick = onClick, modifier = modifier.fillMaxWidth().testTag("cloud_backup_location"),
         enabled = !busy, colors = colors, content = content)
 }
 
@@ -375,12 +384,14 @@ internal fun CloudBackupFileRow(
     index: Int,
     count: Int,
     onRestore: () -> Unit,
-    onTogglePermanent: () -> Unit,
-    onDelete: () -> Unit,
+    onTogglePermanent: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
     expiring: Boolean = false,
+    warningLabel: String? = null,
     busy: Boolean = false,
     enabled: Boolean = true,
 ) {
+    val window = backupWindowEnvironment()
     var menuExpanded by remember { mutableStateOf(false) }
     DatabaseManagementCard(
         onClick = onRestore, enabled = enabled && !busy,
@@ -399,6 +410,7 @@ internal fun CloudBackupFileRow(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (backup.isEncrypted()) BackupFileLabel(stringResource(R.string.webdav_backup_encrypted))
                     if (backup.isPermanent) BackupFileLabel(stringResource(R.string.webdav_tag_permanent))
+                    warningLabel?.let { BackupFileLabel(it, warning = true) }
                     if (expiring) BackupFileLabel(stringResource(R.string.webdav_tag_expiring), warning = true)
                 }
             }
@@ -410,16 +422,18 @@ internal fun CloudBackupFileRow(
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false },
                     shape = DatabaseManagementPanelShape) {
+                    window.Provide {
                     DropdownMenuItem(text = { Text(stringResource(R.string.webdav_restore_action)) },
                         leadingIcon = { Icon(Icons.Default.Restore, null) }, onClick = { menuExpanded = false; onRestore() })
-                    DropdownMenuItem(
+                    if (onTogglePermanent != null) DropdownMenuItem(
                         text = { Text(stringResource(if (backup.isPermanent) R.string.webdav_unmark_permanent else R.string.webdav_mark_permanent)) },
                         leadingIcon = { Icon(if (backup.isPermanent) Icons.Default.BookmarkRemove else Icons.Default.BookmarkAdd, null) },
                         onClick = { menuExpanded = false; onTogglePermanent() },
                     )
-                    DropdownMenuItem(text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
+                    if (onDelete != null) DropdownMenuItem(text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
                         leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
                         onClick = { menuExpanded = false; onDelete() })
+                    }
                 }
             }
         }
@@ -444,11 +458,13 @@ internal fun CloudBackupSheet(
     actions: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val window = backupWindowEnvironment()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
+        window.Provide {
         Column(Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.88f)) {
             Text(title, style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp))
@@ -457,6 +473,7 @@ internal fun CloudBackupSheet(
                 .testTag("cloud_backup_sheet_content"),
                 verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
             CloudBackupActionBar(content = actions)
+        }
         }
     }
 }
@@ -551,11 +568,13 @@ internal fun CloudBackupFolderSheet(
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val window = backupWindowEnvironment()
     val listState = rememberLazyListState()
     LaunchedEffect(currentPath) { listState.scrollToItem(0) }
     ModalBottomSheet(onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface) {
+        window.Provide {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) {
             Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.onedrive_backup_browser_title), style = MaterialTheme.typography.titleLarge)
@@ -590,5 +609,22 @@ internal fun CloudBackupFolderSheet(
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
             }
         }
+        }
     }
 }
+
+/** App locale and interface scale must survive the separate dialog window. */
+internal class BackupWindowEnvironment(
+    private val context: Context,
+    private val configuration: android.content.res.Configuration,
+    private val density: androidx.compose.ui.unit.Density,
+) {
+    @Composable fun Provide(content: @Composable () -> Unit) {
+        CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides configuration,
+            LocalDensity provides density, content = content)
+    }
+}
+
+@Composable
+internal fun backupWindowEnvironment() = BackupWindowEnvironment(
+    LocalContext.current, LocalConfiguration.current, LocalDensity.current)

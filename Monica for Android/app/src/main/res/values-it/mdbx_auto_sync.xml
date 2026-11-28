@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_enabled_hint">Carica al salvataggio; controlla gli aggiornamenti mentre sei sbloccato in primo piano</string>
     <string name="mdbx_auto_sync_manual_hint">Spento · Sincronizza manualmente quando necessario</string>
     <string name="mdbx_auto_sync_title">Sincronizzazione automatica</string>
+    <string name="mdbx_remote_move_hint">Quando sposti una cassaforte con sincronizzazione incrementale, copia sia il file .mdbx sia la cartella .mdbx.sync associata. La cartella contiene le modifiche successive e gli allegati.</string>
 </resources>

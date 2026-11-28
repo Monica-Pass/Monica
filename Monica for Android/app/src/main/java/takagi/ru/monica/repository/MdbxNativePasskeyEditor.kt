@@ -1,0 +1,202 @@
+package takagi.ru.monica.repository
+
+import android.content.Context
+import androidx.room.withTransaction
+import kotlinx.coroutines.*
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.*
+import takagi.ru.monica.data.*
+import takagi.ru.monica.passkey.PasskeyPrivateKeyStore
+import takagi.ru.monica.passkey.PasskeyPrivateKeySupport
+import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SessionManager
+import uniffi.mdbx_ffi.*
+import java.util.UUID
+
+internal class MdbxNativePasskeyEditor(private val context: Context, private val db: PasswordDatabase,
+    private val security: SecurityManager) {
+    private val sessions = Mdbx2VaultSessionExecutor(context, db.localMdbxDatabaseDao(), security)
+    private val journal = MdbxOperationJournal(context, security, "passkey")
+    private fun active(request: (() -> Boolean)?): () -> Unit {
+        val generation = SecurityManager.dataReadGeneration.value
+        val lock = SessionManager.lockGeneration.value
+        val foreground = Mdbx2NativeReadSessions.foregroundGeneration
+        return {
+            check(generation == SecurityManager.dataReadGeneration.value && lock == SessionManager.lockGeneration.value &&
+                (request?.invoke() ?: (SessionManager.isUnlocked.value && Mdbx2NativeReadSessions.isForeground &&
+                    foreground == Mdbx2NativeReadSessions.foregroundGeneration))) { "MDBX credential request expired" }
+        }.also { it() }
+    }
+    private fun key(value: String): String = PasskeyPrivateKeyStore.resolve(security, value).orEmpty().also {
+        check(value.isEmpty() || it.isNotEmpty()) { "MDBX Passkey key is unavailable" }
+    }
+    private fun id(vault: MdbxVault, row: PasskeyEntry): String =
+        MdbxNativeReference.decode(row.mdbxNativeRef)?.objectId ?: mdbx2PhysicalEntryId(vault.info().vaultId, "passkey:${row.credentialId}")
+    private fun read(vault: MdbxVault, id: String): Pair<MdbxObjectSummary, JsonObject> {
+        val summary = requireNotNull(vault.getObjectSummary(id))
+        require(!summary.deleted && summary.objectTypeId == "passkey" && summary.payloadSchemaVersion == 1u) { "MDBX Passkey is unavailable or read-only" }
+        val record = vault.revealObjectWithLimits(id, MdbxObjectDisclosureLimits(1024uL * 1024uL)).`object`
+            ?: error("MDBX Passkey disclosure was not authorized")
+        check(record.objectId == id && record.collectionId == summary.collectionId && record.objectTypeId == summary.objectTypeId &&
+            record.payloadSchemaVersion == summary.payloadSchemaVersion && record.title == summary.title && !record.deleted)
+        return summary to Json.parseToJsonElement(record.payloadJson).jsonObject
+    }
+    private suspend fun decode(vault: MdbxVault, databaseId: Long, objectId: String, base: PasskeyEntry?): PasskeyEntry {
+        val (summary, source) = read(vault, objectId)
+        val empty = PasskeyEntry(credentialId = "", rpId = "", rpName = "", userId = "", userName = "", userDisplayName = "",
+            publicKey = "", privateKeyAlias = "", publicKeyAlgorithm = -7)
+        val decoded = MdbxPasskeyPayload.decode(source, base ?: empty)
+        val target = source["bound_password_entry_id"]?.jsonPrimitive?.contentOrNull
+        val passwordId = target?.let { db.passwordEntryDao().getByMdbxDatabaseIdSync(databaseId).singleOrNull {
+            MdbxNativeReference.decode(it.mdbxNativeRef)?.objectId == target || it.replicaGroupId == target || mdbxPasswordObjectId(it) == target
+        }?.id }
+        return PasskeyPrivateKeyStore.protectPasskey(context, decoded.copy(mdbxDatabaseId = databaseId,
+            mdbxFolderId = summary.collectionId, mdbxNativeRef = MdbxNativeReference.from(databaseId, vault.info().vaultId, summary).encode(),
+            boundPasswordId = passwordId, keepassDatabaseId = null, bitwardenVaultId = null))
+    }
+    suspend fun load(row: PasskeyEntry, request: (() -> Boolean)? = null): PasskeyEntry =
+        journal.withLock(requireNotNull(row.mdbxDatabaseId)) { loadLocked(row, request) }
+    private suspend fun loadLocked(row: PasskeyEntry, request: (() -> Boolean)?): PasskeyEntry = withContext(Dispatchers.IO) {
+        val check = active(request); val databaseId = requireNotNull(row.mdbxDatabaseId)
+        sessions.withMutatingVault(databaseId) { source, vault ->
+            check(); requireMdbxAppReplicaAllowed(source)
+            journal.readForWrite(databaseId)?.let { pending ->
+                check(pending.source == MdbxOperationJournal.source(source) && pending.vaultId == vault.info().vaultId)
+                if (vault.getOperationReceipt(pending.operationId) != null) {
+                    project(source, vault, pending.targets, check)
+                    check(); journal.complete(databaseId, pending.operationId)
+                }
+            }
+            val revision = vault.getVaultRevision()
+            val result = decode(vault, databaseId, id(vault, row), row)
+            check(revision == vault.getVaultRevision()); check()
+            db.withTransaction { check(); db.passkeyDao().update(result); check() }
+            check(); result
+        }
+    }
+    private suspend fun project(source: LocalMdbxDatabase, vault: MdbxVault, targets: List<MdbxOperationJournal.Target>,
+        check: () -> Unit): List<PasskeyEntry> {
+        val revision = vault.getVaultRevision()
+        val known = db.passkeyDao().getByMdbxDatabaseId(source.id)
+        val removed = mutableListOf<Long>()
+        val rows = targets.mapNotNull { target ->
+            val matching = known.filter { it.id == target.roomId && target.roomId != 0L ||
+                MdbxNativeReference.decode(it.mdbxNativeRef)?.objectId == target.objectId }
+            require(matching.size <= 1) { "Ambiguous MDBX Passkey projection" }
+            val summary = requireNotNull(vault.getObjectSummary(target.objectId))
+            if (summary.deleted) { matching.singleOrNull()?.let { removed += it.id }; null }
+            else decode(vault, source.id, target.objectId, matching.singleOrNull())
+        }
+        check(revision == vault.getVaultRevision()); check()
+        return db.withTransaction {
+            check()
+            // Keep protected/hardware key material: tombstones/history can still refer to it.
+            removed.forEach { db.passkeyDao().deleteByRecordId(it) }
+            rows.map { row -> if (row.id == 0L) row.copy(id = db.passkeyDao().insertCopy(row))
+                else row.also { db.passkeyDao().update(it) } }.also { check() }
+        }
+    }
+    suspend fun save(rows: List<PasskeyEntry>, delete: Boolean = false, request: (() -> Boolean)? = null): List<PasskeyEntry> =
+        journal.withLock(requireNotNull(rows.first().mdbxDatabaseId)) { saveLocked(rows, delete, request) }
+    private suspend fun saveLocked(rows: List<PasskeyEntry>, delete: Boolean, request: (() -> Boolean)?): List<PasskeyEntry> = withContext(Dispatchers.IO) {
+        require(rows.isNotEmpty() && rows.size <= 256)
+        val databaseId = requireNotNull(rows.first().mdbxDatabaseId)
+        require(rows.all { it.mdbxDatabaseId == databaseId && it.keepassDatabaseId == null && it.bitwardenVaultId == null })
+        val check = active(request); val coroutine = currentCoroutineContext()
+        var completed: String? = null
+        var recoveredDifferentRequest = false
+        val saved = sessions.withMutatingVault(databaseId) { source, vault ->
+            check(); coroutine.ensureActive(); requireMdbxAppReplicaAllowed(source)
+            val revision = vault.getVaultRevision(); val vaultId = revision.vaultId
+            val sourceId = MdbxOperationJournal.source(source)
+            val requestHash = MdbxOperationJournal.digest(JsonArray(rows.map { row -> buildJsonObject {
+                put("id", row.id); put("ref", row.mdbxNativeRef); put("delete", delete); put("folder", row.mdbxFolderId)
+                put("binding", row.boundPasswordId); put("payload", MdbxPasskeyPayload.known(row, ::key))
+            } }).toString())
+            val pending = journal.readForWrite(databaseId)
+            if (pending != null) {
+                check(pending.source == sourceId && pending.vaultId == vaultId) { "MDBX source changed; preserve pending credential operation" }
+                if (vault.getOperationReceipt(pending.operationId) != null) {
+                    val result = project(source, vault, pending.targets, check)
+                    recoveredDifferentRequest = pending.requestHash != requestHash
+                    completed = pending.operationId
+                    return@withMutatingVault result
+                }
+                check(pending.requestHash == requestHash && pending.revisionHash == revisionHash(revision)) { "MDBX credential operation outcome is unresolved" }
+            }
+            val root = Mdbx2VaultSessionExecutor.rootProjectId(vaultId)
+            val commands = mutableListOf<MdbxWriteCommand>()
+            val newCredentials = mutableSetOf<String>()
+            val targets = rows.mapIndexed { index, row ->
+                val ref = MdbxNativeReference.decode(row.mdbxNativeRef)
+                require(row.id == 0L || ref != null) { "Reload MDBX Passkey before editing" }
+                val objectId = ref?.objectId ?: pending?.targets?.get(index)?.objectId ?: UUID.randomUUID().toString()
+                val old = ref?.let { read(vault, objectId) }
+                if (ref == null) {
+                    fun normalized(value: String) = takagi.ru.monica.passkey.PasskeyCredentialIdCodec.normalize(value) ?: value
+                    val credential = normalized(row.credentialId)
+                    require(newCredentials.add(credential)) { "Duplicate Passkey in this operation" }
+                    readMdbxNativeBrowser(vault).objects.values.filter { it.type == "passkey" }.forEach { existing ->
+                        val payload = read(vault, existing.id).second
+                        require(normalized(payload["credential_id"]?.jsonPrimitive?.content.orEmpty()) != credential) {
+                            "Target already contains this Passkey"
+                        }
+                    }
+                }
+                old?.let { ref.requireCurrent(databaseId, vaultId, it.first) }
+                if (delete) {
+                    require(old != null)
+                    commands += MdbxWriteCommand.DeleteEntry(objectId, old.first.collectionId)
+                } else {
+                    val baseline = old?.let { decode(vault, databaseId, objectId, row) }
+                    if (baseline == null) require(PasskeyPrivateKeySupport.exportPkcs8Base64(key(row.privateKeyAlias)) != null) {
+                        "MDBX Passkey requires portable private-key material"
+                    }
+                    val folder = row.mdbxFolderId?.takeUnless { it.isBlank() || it == "root" } ?: root
+                    if (folder == root && vault.getCollectionSummary(folder) == null) {
+                        if (commands.none { it is MdbxWriteCommand.CreateProject }) commands += MdbxWriteCommand.CreateProject(root, Mdbx2VaultSessionExecutor.ROOT_PROJECT_TITLE)
+                    } else check(vault.getCollectionSummary(folder)?.deleted == false)
+                    val bindingChanged = baseline?.boundPasswordId != row.boundPasswordId
+                    val target = row.boundPasswordId?.takeIf { baseline == null || bindingChanged }?.let { localId ->
+                        val password = requireNotNull(db.passwordEntryDao().getPasswordEntryById(localId))
+                        require(password.mdbxDatabaseId == databaseId && !password.isDeleted)
+                        (MdbxNativeReference.decode(password.mdbxNativeRef)?.objectId ?: mdbx2PhysicalEntryId(vaultId, mdbxPasswordObjectId(password))).also {
+                            val metadata = requireNotNull(vault.getObjectSummary(it)); require(!metadata.deleted && metadata.objectTypeId == "login")
+                        }
+                    }
+                    val payload = MdbxPasskeyPayload.encode(old?.second, baseline, row, ::key, target, bindingChanged)
+                    require(payload.toByteArray(Charsets.UTF_8).size <= 1024 * 1024)
+                    val title = if (baseline == null || row.rpName != baseline.rpName) row.rpName.ifBlank { row.rpId } else old!!.first.title
+                    if (old == null) commands += MdbxWriteCommand.CreateEntry(objectId, folder, "passkey", title, payload)
+                    else {
+                        if (old.first.collectionId != folder) commands += MdbxWriteCommand.MoveEntry(objectId, old.first.collectionId, folder)
+                        if (title != old.first.title || old.second != Json.parseToJsonElement(payload))
+                            commands += MdbxWriteCommand.UpdateEntry(objectId, folder, "passkey", title, payload)
+                    }
+                }
+                MdbxOperationJournal.Target("passkey", row.id, objectId)
+            }
+            require(targets.map { it.objectId }.distinct().size == targets.size)
+            check(vault.getVaultRevision() == revision); check(); coroutine.ensureActive()
+            if (commands.isNotEmpty()) {
+                val commandHash = MdbxOperationJournal.digest(commands.joinToString("\n"))
+                val operation = pending ?: MdbxOperationJournal.Pending(sourceId, vaultId, requestHash, UUID.randomUUID().toString(), targets,
+                    revisionHash(revision), commandHash)
+                check(operation.targets == targets && operation.commandsHash == commandHash)
+                if (pending == null) journal.writePrepared(databaseId, operation)
+                journal.commit(databaseId, operation, pending == null, { check(); coroutine.ensureActive() }) {
+                    vault.commitNativeOperation(revision, "monica-passkey-edit", commands, operationId = operation.operationId)
+                }
+                check(); coroutine.ensureActive()
+                project(source, vault, targets, check).also { completed = operation.operationId }
+            } else project(source, vault, targets, check)
+        }
+        val refreshed = completed?.let { operationId -> journal.finish(sessions, databaseId, operationId, check) { source, vault, pending ->
+            project(source, vault, pending.targets, check)
+        } } ?: saved
+        check(!recoveredDifferentRequest) { "Previous MDBX save recovered; reopen the editor" }
+        refreshed
+    }
+    private fun revisionHash(revision: MdbxVaultRevision) = MdbxOperationJournal.digest(
+        Json.encodeToString(listOf(revision.vaultId) + revision.branches.sortedBy { it.branchId }.flatMap { listOf(it.branchId, it.headCommitId) }))
+}

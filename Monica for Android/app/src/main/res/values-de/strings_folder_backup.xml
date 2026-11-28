@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">Unvollständig oder ungeprüft — keine erfolgreiche Sicherung</string>
     <string name="folder_backup_permanent">Manuelle Sicherung · dauerhaft aufbewahrt</string>
     <string name="folder_backup_restore">Sicherung wiederherstellen</string>
+    <string name="folder_backup_new_password_hint">Ein separates Passwort verschlüsselt die Sicherungen. Für die Wiederherstellung sicher aufbewahren.</string>
+    <string name="folder_backup_rules">Sicherungsregeln</string>
 </resources>

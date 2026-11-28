@@ -60,7 +60,9 @@ class PasskeyRepository(
 
     suspend fun getPasskeyByRecordId(recordId: Long): PasskeyEntry? =
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(recordId)) monicaKeePassStore.value?.getPasskey(recordId, true)
-        else passkeyDao.getPasskeyByRecordId(recordId)
+        else passkeyDao.getPasskeyByRecordId(recordId)?.let { row ->
+            if (row.mdbxDatabaseId != null) requireNotNull(mdbxRepository).loadNativePasskey(row) else row
+        }
 
     suspend fun normalizeLegacyDetachedKeePassPasskey(
         passkey: PasskeyEntry,
@@ -149,14 +151,7 @@ class PasskeyRepository(
         passkey.mdbxDatabaseId?.let { databaseId ->
             val store = requireNotNull(mdbxRepository) { "MDBX repository is unavailable" }
             store.requireRoomMirrorAllowed(databaseId)
-            val normalized = PasskeyCredentialIdCodec.normalize(passkey.credentialId) ?: passkey.credentialId
-            check(store.readStoredEntries(databaseId).none { entry ->
-                !entry.deleted && entry.entryType.equals("passkey", ignoreCase = true) &&
-                    (entry.entryId == "passkey:${passkey.credentialId}" || runCatching {
-                        val id = org.json.JSONObject(entry.payloadJson).optString("credential_id")
-                        (PasskeyCredentialIdCodec.normalize(id) ?: id) == normalized
-                    }.getOrDefault(false))
-            }) { "Target already contains this Passkey" }
+            return store.saveNativePasskeys(listOf(passkey.copy(mdbxNativeRef = null))).single().id
         }
         val protected = protectPrivateKeyForRoom(passkey)
         return try {
@@ -171,7 +166,27 @@ class PasskeyRepository(
         }
     }
 
+    internal suspend fun saveCredentialRequest(passkey: PasskeyEntry, authorized: () -> Boolean) {
+        if (passkey.mdbxDatabaseId != null) requireNotNull(mdbxRepository).saveNativePasskeys(listOf(passkey), request = authorized)
+        else { check(authorized()); savePasskey(passkey); check(authorized()) }
+    }
+    internal suspend fun loadCredentialRequest(passkey: PasskeyEntry, authorized: () -> Boolean): PasskeyEntry {
+        check(authorized())
+        return if (passkey.mdbxDatabaseId != null) requireNotNull(mdbxRepository).loadNativePasskey(passkey, authorized) else passkey
+    }
+    internal suspend fun saveCredentialUsage(passkey: PasskeyEntry, signCount: Long, authorized: () -> Boolean) {
+        check(authorized())
+        if (passkey.mdbxDatabaseId != null) requireNotNull(mdbxRepository).saveNativePasskeys(listOf(passkey.copy(
+            signCount = signCount, lastUsedAt = System.currentTimeMillis(), useCount = Math.addExact(passkey.useCount, 1))), request = authorized)
+        else passkeyDao.updateUsageByRecordId(passkey.id, System.currentTimeMillis(), signCount)
+        check(authorized())
+    }
+
     suspend fun savePasskey(passkey: PasskeyEntry) {
+        if (passkey.mdbxDatabaseId != null) {
+            requireNotNull(mdbxRepository).saveNativePasskeys(listOf(passkey))
+            return
+        }
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(passkey.id)) {
             requireNotNull(monicaKeePassStore.value).savePasskey(passkey)
             return
@@ -194,6 +209,12 @@ class PasskeyRepository(
      * 批量保存 Passkeys
      */
     suspend fun saveAllPasskeys(passkeys: List<PasskeyEntry>) {
+        if (passkeys.any { it.mdbxDatabaseId != null }) {
+            passkeys.groupBy { it.mdbxDatabaseId }.forEach { (databaseId, rows) ->
+                if (databaseId == null) saveAllPasskeys(rows) else requireNotNull(mdbxRepository).saveNativePasskeys(rows)
+            }
+            return
+        }
         passkeys.mapNotNull { it.mdbxDatabaseId }.distinct().forEach { mdbxRepository?.requireRoomMirrorAllowed(it) }
         val protected = passkeys.map(::protectPrivateKeyForRoom)
         try {
@@ -212,6 +233,11 @@ class PasskeyRepository(
      * 更新 Passkey
      */
     suspend fun updatePasskey(passkey: PasskeyEntry) {
+        if (passkey.mdbxDatabaseId != null) {
+            requireNotNull(mdbxRepository).saveNativePasskeys(listOf(passkey))
+            return
+        }
+        require(passkeyDao.getPasskeyByRecordId(passkey.id)?.mdbxDatabaseId == null) { "Use an explicit copy for cross-vault moves" }
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(passkey.id)) {
             requireNotNull(monicaKeePassStore.value).savePasskey(passkey)
             return
@@ -362,14 +388,25 @@ class PasskeyRepository(
     /**
      * 更新绑定的密码 ID
      */
-    suspend fun updateBoundPasswordId(recordId: Long, passwordId: Long?) =
-        passkeyDao.updateBoundPasswordIdByRecordId(recordId, passwordId)
+    suspend fun updateBoundPasswordId(recordId: Long, passwordId: Long?) {
+        val row = passkeyDao.getPasskeyByRecordId(recordId) ?: return
+        if (row.mdbxDatabaseId != null) {
+            val native = requireNotNull(mdbxRepository).loadNativePasskey(row)
+            requireNotNull(mdbxRepository).saveNativePasskeys(listOf(native.copy(boundPasswordId = passwordId)))
+        } else passkeyDao.updateBoundPasswordIdByRecordId(recordId, passwordId)
+    }
     
     /**
      * 更新使用记录
      */
-    suspend fun updateUsage(recordId: Long, signCount: Long) =
-        passkeyDao.updateUsageByRecordId(recordId, System.currentTimeMillis(), signCount)
+    suspend fun updateUsage(recordId: Long, signCount: Long) {
+        val row = passkeyDao.getPasskeyByRecordId(recordId) ?: return
+        if (row.mdbxDatabaseId != null) {
+            val native = requireNotNull(mdbxRepository).loadNativePasskey(row)
+            requireNotNull(mdbxRepository).saveNativePasskeys(listOf(native.copy(signCount = signCount,
+                lastUsedAt = System.currentTimeMillis(), useCount = Math.addExact(native.useCount, 1))))
+        } else passkeyDao.updateUsageByRecordId(recordId, System.currentTimeMillis(), signCount)
+    }
     
     /**
      * 标记为已备份
@@ -407,38 +444,25 @@ class PasskeyRepository(
     /**
      * 删除指定域名的所有 Passkeys 并清理 Keystore
      */
-    suspend fun deletePasskeysByRpId(rpId: String) {
-        // 获取所有匹配的 Passkey
-        val passkeys = passkeyDao.getPasskeysByRpIdSync(rpId)
-        commitMirrorThenRoom(
-            mirrorCommit = { mdbxRepository?.deletePasskeys(passkeys) },
-            roomCommit = { passkeyDao.deleteByRpId(rpId) },
-            rollbackMirror = { mdbxRepository?.upsertPasskeys(passkeys) }
-        )
-        for (passkey in passkeys) {
-            cleanupPrivateKeyIfUnreferenced(passkey.privateKeyAlias)
-            logAudit("PASSKEY_DELETED", "${passkey.credentialId}|rpId=$rpId")
+    suspend fun deletePasskeysByRpId(rpId: String) = deletePasskeyRows(passkeyDao.getPasskeysByRpIdSync(rpId))
+    suspend fun deleteAllPasskeys() = deletePasskeyRows(passkeyDao.getAllPasskeysSync())
+    private suspend fun deletePasskeyRows(rows: List<PasskeyEntry>) {
+        rows.groupBy { it.mdbxDatabaseId }.forEach { (databaseId, group) ->
+            if (databaseId == null) group.forEach { deletePasskeyLocalOnly(it) }
+            else {
+                val store = requireNotNull(mdbxRepository)
+                val loaded = group.map { store.loadNativePasskey(it) }
+                store.saveNativePasskeys(loaded, delete = true)
+            }
         }
-    }
-    
-    /**
-     * 清空所有 Passkeys 并清理 Keystore
-     */
-    suspend fun deleteAllPasskeys() {
-        // 获取所有 Passkey
-        val passkeys = passkeyDao.getAllPasskeysSync()
-        commitMirrorThenRoom(
-            mirrorCommit = { mdbxRepository?.deletePasskeys(passkeys) },
-            roomCommit = { passkeyDao.deleteAll() },
-            rollbackMirror = { mdbxRepository?.upsertPasskeys(passkeys) }
-        )
-        for (passkey in passkeys) {
-            cleanupPrivateKey(passkey.privateKeyAlias)
-        }
-        logAudit("PASSKEY_CLEAR_ALL", "count=${passkeys.size}")
     }
 
     suspend fun deletePasskeyLocalOnly(passkey: PasskeyEntry) {
+        if (passkey.mdbxDatabaseId != null) {
+            val native = requireNotNull(mdbxRepository).loadNativePasskey(passkey)
+            requireNotNull(mdbxRepository).saveNativePasskeys(listOf(native), delete = true)
+            return
+        }
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(passkey.id)) {
             requireNotNull(monicaKeePassStore.value).deletePasskey(passkey)
             return

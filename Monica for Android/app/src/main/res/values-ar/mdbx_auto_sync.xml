@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_title">المزامنة التلقائية</string>
     <string name="mdbx_auto_sync_manual_hint">إيقاف · المزامنة يدويًا عند الحاجة</string>
     <string name="mdbx_auto_sync_enabled_hint">الرفع عند الحفظ؛ تحقق من التحديثات أثناء فتح القفل في المقدمة</string>
+    <string name="mdbx_remote_move_hint">عند نقل خزنة تستخدم المزامنة التزايدية، انسخ ملف .mdbx ومجلد .mdbx.sync الخاص به معًا. يحتوي المجلد على التغييرات اللاحقة والمرفقات.</string>
 </resources>

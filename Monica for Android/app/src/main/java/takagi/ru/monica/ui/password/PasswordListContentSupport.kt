@@ -1359,6 +1359,9 @@ internal suspend fun applyFavoriteSelectionToggle(
                         ?.let { note ->
                             val decoded = NoteContentCodec.decodeFromItem(note)
                             request.aggregateUiState.noteViewModel?.updateNote(
+                            expectedMdbxRef = note.mdbxNativeRef,
+                            mdbxDatabaseId = note.mdbxDatabaseId,
+                            mdbxFolderId = note.mdbxFolderId,
                                 id = note.id,
                                 content = decoded.content,
                                 title = note.title,

@@ -7,6 +7,7 @@ import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.os.Bundle;
 import android.provider.OpenableColumns;
 
 import java.io.File;
@@ -26,6 +27,13 @@ public final class StaleSizeContentProvider extends ContentProvider {
     @Override
     public boolean onCreate() {
         return true;
+    }
+
+    @Override public Bundle call(String method, String arg, Bundle extras) {
+        if (!"write-fault".equals(method)) return super.call(method, arg, extras);
+        Objects.requireNonNull(getContext()).getSharedPreferences("mdbx-test-fault", 0)
+            .edit().putBoolean("fail", "enabled".equals(arg)).commit();
+        return Bundle.EMPTY;
     }
 
     @Override
@@ -74,6 +82,8 @@ public final class StaleSizeContentProvider extends ContentProvider {
 
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+        if (mode.contains("w") && Objects.requireNonNull(getContext()).getSharedPreferences("mdbx-test-fault", 0)
+                .getBoolean("fail", false)) throw new FileNotFoundException("synthetic publication failure");
         File file = backingFile();
         File parent = file.getParentFile();
         if (parent != null) {

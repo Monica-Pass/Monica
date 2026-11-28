@@ -61,6 +61,8 @@ internal data class ExportAttachment(
 }
 
 /** A source is resolved once. Writers cannot broaden it by querying global tables. */
+internal data class ExportFolder(val id: Long, val parentId: Long?, val name: String)
+
 internal data class DatabaseExportSnapshot(
     val source: ImportDestination,
     val passwords: List<PasswordEntry>,
@@ -71,6 +73,7 @@ internal data class DatabaseExportSnapshot(
     val steamAccounts: List<SteamAccount>,
     val attachments: List<ExportAttachment>,
     val nativeTokens: List<NativeTokenBackup> = emptyList(),
+    val nativeFolders: List<ExportFolder> = emptyList(),
 )
 
 internal class DatabaseExportSnapshotLoader(context: Context) {
@@ -96,6 +99,7 @@ internal class DatabaseExportSnapshotLoader(context: Context) {
                 CustomFieldBackupEntry(it.title, it.value, it.isProtected)
             } }.toMutableMap()
         val categories = db.categoryDao().getAllCategories().first().associate { it.id to it.name }.toMutableMap()
+        var exportFolders = emptyList<ExportFolder>()
         var nextId = 1L shl 50
         fun newId() = nextId++
         val folderIds = mutableMapOf<String, Long>()
@@ -160,9 +164,36 @@ internal class DatabaseExportSnapshotLoader(context: Context) {
                     strings.get(R.string.exchange_destination_unavailable)
                 }
                 val stored = mdbx.readStoredEntries(source.databaseId)
-                val nativeFolders = mdbx.listFolders(source.databaseId).associate { it.folderId to it.pathKey }
-                fun JSONObject.category() = folder(nativeFolders[optString("mdbx_folder_id")])
+                if (record.engineTypeEnum == MdbxEngineType.RUST_MDBX2) {
+                    check(stored.all { MdbxNativeReference.decode(it.nativeRef)?.schema == 1 }) {
+                        strings.get(R.string.transfer_unsupported_records)
+                    }
+                }
+                val folderEntries = mdbx.listFolders(source.databaseId).associateBy { it.folderId }
+                fun folderPath(id: String, seen: Set<String> = emptySet()): String {
+                    check(id !in seen) { strings.get(R.string.transfer_unsupported_records) }
+                    val entry = folderEntries.getValue(id)
+                    return entry.parentFolderId?.let { folderPath(it, seen + id) + " / " }.orEmpty() + entry.name
+                }
+                val nativeFolders = folderEntries.keys.associateWith { folderPath(it) }
+                check(nativeFolders.values.distinct().size == nativeFolders.size) { strings.get(R.string.transfer_unsupported_records) }
+                val folderIds = nativeFolders.mapValues { folder(it.value)!! }
+                exportFolders = folderEntries.values.map { folder -> ExportFolder(folderIds.getValue(folder.folderId),
+                    folder.parentFolderId?.let(folderIds::getValue), folder.name) }
+                fun category(entry: MdbxStoredVaultEntry, data: JSONObject): Long? {
+                    val collection = if (record.engineTypeEnum == MdbxEngineType.RUST_MDBX2)
+                        requireNotNull(entry.collectionId) else entry.collectionId ?: data.optString("mdbx_folder_id")
+                    return folder(nativeFolders[collection])
+                }
                 passwords = stored.filter { it.entryType == "login" || it.entryType == "password" }.map { entry ->
+                    if (record.engineTypeEnum == MdbxEngineType.RUST_MDBX2) {
+                        val id = roomPasswords.firstOrNull { mdbxPasswordObjectId(it) == entry.entryId }?.id ?: newId()
+                        val (decoded, custom) = try { MdbxConversionLogin.decode(entry, source.databaseId, id, security) }
+                        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (_: Exception) { error(strings.get(R.string.transfer_unsupported_records)) }
+                        fields[id] = custom
+                        return@map decoded.copy(categoryId = category(entry, JSONObject()))
+                    }
                     val data = JSONObject(entry.payloadJson)
                     val previous = roomPasswords.firstOrNull { mdbxPasswordObjectId(it) == entry.entryId }
                     val id = previous?.id ?: newId()
@@ -180,7 +211,8 @@ internal class DatabaseExportSnapshotLoader(context: Context) {
                         authenticatorKey = data.optString("authenticator_key").takeIf { it.isNotBlank() }
                             ?.let(security::encryptData).orEmpty(),
                         sshKeyData = data.readMdbxSshKeyData(previous?.sshKeyData.orEmpty()),
-                        loginType = data.optString("login_type", "PASSWORD"), categoryId = data.category(),
+                        loginType = data.optString("login_type", "PASSWORD"), categoryId = category(entry, data),
+                        ssoProvider = data.optString("sso_provider"), isArchived = data.optBoolean("is_archived"),
                         sortOrder = data.optInt("sort_order"),
                         isFavorite = data.optBoolean("is_favorite", previous?.isFavorite ?: false),
                         createdAt = Date(data.optLong("created_at", previous?.createdAt?.time ?: System.currentTimeMillis())),
@@ -195,7 +227,7 @@ internal class DatabaseExportSnapshotLoader(context: Context) {
                     val previous = roomItems.firstOrNull { mdbxSecureItemObjectId(it) == entry.entryId }
                     SecureItem(id = previous?.id ?: newId(), itemType = itemTypes.getValue(entry.entryType), title = entry.title,
                         itemData = security.encryptData(data.optString("item_data")), notes = data.optString("notes"),
-                        imagePaths = data.optString("image_paths"), categoryId = data.category(),
+                        imagePaths = data.optString("image_paths"), categoryId = category(entry, data),
                         mdbxDatabaseId = source.databaseId, replicaGroupId = entry.entryId, isDeleted = entry.deleted,
                         createdAt = Date(data.optLong("created_at", previous?.createdAt?.time ?: System.currentTimeMillis())), updatedAt = previous?.updatedAt ?: Date(),
                         isFavorite = data.optBoolean("is_favorite", previous?.isFavorite ?: false), sortOrder = data.optInt("sort_order"))
@@ -215,7 +247,7 @@ internal class DatabaseExportSnapshotLoader(context: Context) {
                         backupState = takagi.ru.monica.passkey.PasskeyBackupFlags.readBoolean(data, "backup_state") ?: previous?.backupState,
                         transports = data.optString("transports", "internal"), aaguid = data.optString("aaguid"),
                         passkeyMode = data.optString("passkey_mode", PasskeyEntry.MODE_BW_COMPAT),
-                        mdbxDatabaseId = source.databaseId, categoryId = data.category())
+                        mdbxDatabaseId = source.databaseId, categoryId = category(entry, data))
                 }
                 if (record.engineTypeEnum == MdbxEngineType.RUST_MDBX2 && preferences.includePasswords) {
                     val rust = Mdbx2Repository(context, db.localMdbxDatabaseDao(), security)
@@ -286,7 +318,7 @@ internal class DatabaseExportSnapshotLoader(context: Context) {
         val ownerTitles = passwords.associate { AttachmentOwner.password(it.id) to it.title } +
             items.associate { AttachmentOwner.secureItem(it.id) to it.title }
         DatabaseExportSnapshot(source, passwords, items, keys, fields, categories, steam,
-            attachments.map { it.copy(ownerTitle = ownerTitles[it.owner].orEmpty()) }, tokens)
+            attachments.map { it.copy(ownerTitle = ownerTitles[it.owner].orEmpty()) }, tokens, exportFolders)
     }
 
     suspend fun loadSteamAccounts(source: ImportDestination): List<SteamAccount> = withContext(Dispatchers.IO) {

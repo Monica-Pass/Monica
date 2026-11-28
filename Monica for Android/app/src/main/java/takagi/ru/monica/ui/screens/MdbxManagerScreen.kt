@@ -129,6 +129,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 enum class MdbxManagerInitialPage {
     HOME,
@@ -158,6 +159,7 @@ fun MdbxManagerScreen(
     val migrationState by viewModel.migrationState.collectAsState()
     val conflictCounts by viewModel.conflictCounts.collectAsState()
     val vaultDiagnostics by viewModel.vaultDiagnostics.collectAsState()
+    val pendingImports by viewModel.pendingImports.collectAsState()
     val conflictDialogState by viewModel.conflictDialogState.collectAsState()
     val deltaDialogState by viewModel.deltaDialogState.collectAsState()
     val healthRepairState by viewModel.healthRepairState.collectAsState()
@@ -473,11 +475,45 @@ fun MdbxManagerScreen(
                 }
                 is MdbxManagerPage.Detail -> {
                     displayedDatabase?.let { db ->
+                        val importScope = rememberCoroutineScope()
+                        var backupBusy by remember(db.id) { mutableStateOf(false) }
+                        val backupContext = LocalContext.current
+                        val backupLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                        var backupRequest by remember(db.id) { mutableStateOf<MdbxBackupPickerRequest?>(null) }
+                        val backupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                            androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+                            val request = backupRequest
+                            backupRequest = null
+                            if (uri != null && request != null) importScope.launch {
+                                backupBusy = true
+                                val message = try {
+                                    val authorize = request.resume(backupLifecycle)
+                                    viewModel.exportCompleteMdbxBackup(db.id, uri, request.source, authorize)
+                                    R.string.webdav_backup_success
+                                } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                catch (_: Exception) { R.string.webdav_create_backup_failed }
+                                finally { backupBusy = false }
+                                Toast.makeText(backupContext, message, Toast.LENGTH_LONG).show()
+                            }
+                        }
+
+                        LaunchedEffect(db.id) {
+                            try { viewModel.refreshPendingImport(db.id) }
+                            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                            catch (_: Exception) { /* Keep pending metadata until an authorized refresh succeeds. */ }
+                        }
                         MdbxVaultDetailPage(
                             database = db,
                             isDefault = db.isDefault && db.isUsable,
                             conflictCount = conflictCounts[db.id] ?: 0,
                             diagnostics = vaultDiagnostics[db.id],
+                            onCompleteBackup = {
+                                backupRequest = MdbxBackupPickerRequest(db)
+                                backupLauncher.launch("${db.name.take(80)}.mdbx.zip")
+                            },
+                            backupBusy = backupBusy,
+                            onResumeImport = if (db.id in pendingImports) ({ importScope.launch { viewModel.resumeImport(db.id) }; Unit }) else null,
+                            importBusy = operationState is MdbxViewModel.OperationState.Loading,
                             onSync = { viewModel.syncVault(db.id) },
                             onShowConflicts = {
                                 viewModel.showConflicts(db)
@@ -1301,6 +1337,10 @@ internal fun MdbxVaultDetailPage(
     onSetDefault: () -> Unit,
     onDelete: () -> Unit,
     onShowNative: (() -> Unit)? = null,
+    onResumeImport: (() -> Unit)? = null,
+    importBusy: Boolean = false,
+    onCompleteBackup: (() -> Unit)? = null,
+    backupBusy: Boolean = false,
 ) {
     val strings = rememberScreenStrings()
     val context = LocalContext.current
@@ -1347,6 +1387,14 @@ internal fun MdbxVaultDetailPage(
         }
         item {
             MdbxActionGroup(title = strings.get(R.string.settings_data_management), actions = buildList {
+                if (onCompleteBackup != null && database.engineTypeEnum == MdbxEngineType.RUST_MDBX2) add(MdbxAction(
+                    icon = Icons.Default.Download, title = strings.get(R.string.webdav_backup_now),
+                    subtitle = if (backupBusy) strings.get(R.string.webdav_backup_in_progress) else null,
+                    enabled = !backupBusy, onClick = onCompleteBackup))
+                if (onResumeImport != null) add(MdbxAction(
+                    icon = Icons.Default.Restore, title = strings.get(R.string.import_data),
+                    subtitle = strings.get(if (importBusy) R.string.mdbx_status_loading else R.string.retry),
+                    enabled = !importBusy, onClick = onResumeImport))
                 if (onShowNative != null && database.engineTypeEnum == MdbxEngineType.RUST_MDBX2) add(MdbxAction(
                     icon = Icons.Default.Folder, title = strings.get(R.string.mdbx_native_title),
                     subtitle = strings.get(R.string.mdbx_native_summary), onClick = onShowNative))

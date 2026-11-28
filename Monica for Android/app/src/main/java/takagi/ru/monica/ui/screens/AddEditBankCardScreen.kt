@@ -686,6 +686,7 @@ fun AddEditBankCardScreen(
 
         val shouldFlushAttachmentDrafts = pendingAttachmentDrafts.isNotEmpty()
         viewModel.saveCardAcrossTargets(
+            expectedMdbxRef = existingCardItem?.mdbxNativeRef,
             id = workingCardId,
             title = title.ifBlank { context.getString(R.string.bank_card_default_title) },
             cardData = cardData,

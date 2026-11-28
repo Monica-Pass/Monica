@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">全部</string>
+    <string name="generator_history_no_matches">此分类暂无记录</string>
+    <string name="generator_history_show_all">显示全部</string>
+    <string name="generator_history_vault_hint">生成历史不代表密码库已更新。保存或更新密码库中的项目仍需确认。</string>
+</resources>

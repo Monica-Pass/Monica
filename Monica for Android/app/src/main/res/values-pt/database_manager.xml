@@ -30,4 +30,7 @@
     <string name="manager_parent">"Subir"</string>
     <string name="manager_open_item">"Abrir"</string>
     <string name="manager_clear_selection">"Limpar seleção"</string>
+    <string name="manager_resume_transfer">Retomar transferência da pasta</string>
+    <string name="mdbx_saved_pending_sync">Guardado localmente · Sincronização pendente</string>
+    <string name="mdbx_saved_sync_failed">Guardado localmente · Falha na sincronização</string>
 </resources>

@@ -37,20 +37,58 @@ class ImportDestinationWriter(
     private val strings = AppLocaleStringResolver(context)
     private val security = SecurityManager(context)
     private val mdbx by lazy { MdbxRepositoryFactory.create(context, database, security) }
-    private val passwordWriter by lazy {
-        if (destination.mdbxId == null) passwords
-        else PasswordRepository(database.passwordEntryDao())
-    }
-    private val secureItemWriter by lazy {
-        if (destination.mdbxId == null) secureItems
-        else SecureItemRepository(database.secureItemDao(),
-            decryptSensitiveValue = security::decryptDataIfMonicaCiphertext)
-    }
+    private val passwordWriter get() = passwords
+    private val secureItemWriter get() = secureItems
     // Imported rows are provisional until finish() acknowledges a native batch. Private keys
     // still go through the normal protected-key store, but no per-row native write is started.
     private val passkeys by lazy { PasskeyRepository(database.passkeyDao(), context = context) }
     private val keepassService by lazy { KeePassKdbxService(context, database.localKeePassDatabaseDao(), security) }
     private val keepass by lazy { KeePassCompatibilityBridge(KeePassWorkspaceRepository(keepassService)) }
+    private val resumeStore = MdbxImportResumeStore(context)
+    private var resumeId = java.util.UUID.randomUUID().toString()
+    private var resumeSource: String? = null
+    private var definitivelyRejected = false
+    private suspend fun importRows(): List<MdbxImportResumeStore.Row> = buildList {
+        for (id in passwordIds) {
+            val row = requireNotNull(database.passwordEntryDao().getPasswordEntryById(id))
+            check(row.mdbxDatabaseId == destination.databaseId)
+            val fields = database.customFieldDao().getFieldsByEntryIds(listOf(id)).sortedBy { it.id }
+            add(MdbxImportResumeStore.Row("password", id, mdbxPasswordObjectId(row),
+                MdbxOperationJournal.digest(row.toString() + fields.toString())))
+        }
+        for (id in secureItemIds) {
+            val row = requireNotNull(database.secureItemDao().getItemById(id))
+            check(row.mdbxDatabaseId == destination.databaseId)
+            add(MdbxImportResumeStore.Row("secure", id, mdbxSecureItemObjectId(row), MdbxOperationJournal.digest(row.toString())))
+        }
+        for (id in passkeyIds) {
+            val row = requireNotNull(database.passkeyDao().getPasskeyByRecordId(id))
+            check(row.mdbxDatabaseId == destination.databaseId)
+            add(MdbxImportResumeStore.Row("passkey", id, "passkey:${row.credentialId}", MdbxOperationJournal.digest(row.toString())))
+        }
+    }
+    private suspend fun checkpointImport() {
+        val id = destination.mdbxId ?: return
+        if (passwordIds.isEmpty() && secureItemIds.isEmpty() && passkeyIds.isEmpty()) return
+        val source = MdbxOperationJournal.source(requireNotNull(database.localMdbxDatabaseDao().getDatabaseById(id)))
+        check(resumeSource == null || resumeSource == source) { "The import destination changed" }
+        resumeSource = source
+        if (resumeStore.exists(resumeId)) {
+            val previous = resumeStore.read(resumeId)
+            check(previous.source == source)
+            val current = importRows().associateBy { it.kind to it.id }
+            previous.rows.filterNot { when (it.kind) {
+                "password" -> it.id in committedPasswords
+                "secure" -> it.id in committedSecureItems
+                "passkey" -> it.id in committedPasskeys
+                else -> error("Unsupported import record")
+            } }.forEach { check(current[it.kind to it.id] == it) { "An import staging record changed; original recovery material was retained" } }
+            resumeStore.acknowledge(resumeId, committedPasswords, committedSecureItems, committedPasskeys)
+        } else resumeStore.write(MdbxImportResumeStore.Intent(resumeId, id, source,
+            passwordIds.toList(), secureItemIds.toList(), passkeyIds.toList(),
+            committedPasswords.toList(), committedSecureItems.toList(), committedPasskeys.toList(),
+            touchedPasswordIds.toList(), touchedSecureItemIds.toList(), importRows()))
+    }
     private val passwordIds = linkedSetOf<Long>()
     private val secureItemIds = linkedSetOf<Long>()
     private val passkeyIds = linkedSetOf<Long>()
@@ -93,7 +131,9 @@ class ImportDestinationWriter(
                 check(database.localMdbxDatabaseDao().getDatabaseById(destination.databaseId) != null) {
                     strings.get(R.string.exchange_destination_unavailable)
                 }
-                val nativeEntries = mdbx.readStoredEntries(destination.databaseId).filterNot { it.deleted }
+                resumeSource = MdbxOperationJournal.source(requireNotNull(database.localMdbxDatabaseDao().getDatabaseById(destination.databaseId)))
+                check(resumeStore.list(destination.databaseId).isEmpty()) { "An interrupted import needs to be retried from database management first" }
+                val nativeEntries = mdbx.readStoredEntries(destination.databaseId)
                 nativeMdbxPasswords = nativeEntries.filter { it.entryType == "login" }.map { stored ->
                     val data = JSONObject(stored.payloadJson)
                     val projection = PasswordEntry(title = stored.title, username = data.optString("username"),
@@ -102,6 +142,7 @@ class ImportDestinationWriter(
                         appName = data.optString("app_name"), loginType = data.optString("login_type", "PASSWORD"),
                         sshKeyData = data.readMdbxSshKeyData(),
                         mdbxDatabaseId = destination.databaseId, replicaGroupId = stored.entryId,
+                        mdbxNativeRef = stored.nativeRef, isDeleted = stored.deleted,
                         mdbxFolderId = data.optString("mdbx_folder_id").takeUnless { it.isBlank() || it == "null" },
                         authenticatorKey = data.optString("authenticator_key").takeIf { it.isNotEmpty() }
                             ?.let(security::encryptData).orEmpty())
@@ -113,7 +154,7 @@ class ImportDestinationWriter(
                             isProtected = field.optBoolean("is_protected"), sortOrder = field.optInt("sort_order", index))
                     }
                 }
-                nativePasskeys = nativeEntries.filter { it.entryType == "passkey" }.map { stored ->
+                nativePasskeys = nativeEntries.filter { !it.deleted && it.entryType == "passkey" }.map { stored ->
                     val data = JSONObject(stored.payloadJson)
                     PasskeyEntry(credentialId = data.getString("credential_id"), rpId = data.getString("rp_id"),
                         rpName = data.optString("rp_name", stored.title), userId = data.getString("user_id"),
@@ -141,20 +182,23 @@ class ImportDestinationWriter(
         PasswordImportDuplicateResolver.findMatchingEntry(passwords, security, snapshot,
             localOnly = destination.kind == ImportDestinationKind.LOCAL,
             includeCandidate = { entry ->
-                destination.contains(entry) && entry.isDeleted == isDeleted && (pendingPasswordFields[entry.id]
+                destination.contains(entry) && (destination.mdbxId == null || entry.mdbxNativeRef != null || entry.id in passwordIds) && entry.isDeleted == isDeleted && (pendingPasswordFields[entry.id]
                     ?: database.customFieldDao().getFieldsByEntryIds(listOf(entry.id)).sortedBy { it.sortOrder }
                         .map { Triple(it.title, it.value, it.isProtected) }) == expectedFields
             }, deletedOnly = isDeleted)?.let { return it }
-        if (isDeleted) return null
         nativeMdbxPasswords.firstOrNull { (entry, fields) ->
-            PasswordImportDuplicateResolver.matches(entry, snapshot, security) &&
+            entry.isDeleted == isDeleted && PasswordImportDuplicateResolver.matches(entry, snapshot, security) &&
                 fields.sortedBy { it.sortOrder }.map { Triple(it.title, it.value, it.isProtected) } == expectedFields
         }?.let { (entry, fields) ->
             // Rebuild only the local index. Mirroring this incomplete projection would rewrite the file.
+            val existing = (database.passwordEntryDao().getByMdbxDatabaseIdSync(destination.databaseId) + database.passwordEntryDao().getDeletedEntriesSync())
+                .firstOrNull { it.mdbxDatabaseId == destination.databaseId && it.replicaGroupId == entry.replicaGroupId && it.isDeleted == entry.isDeleted }
+            if (existing != null) return existing
             val id = database.passwordEntryDao().insertPasswordEntry(entry)
             fields.forEach { database.customFieldDao().insert(it.copy(entryId = id)) }
             return entry.copy(id = id)
         }
+        if (isDeleted) return null
         // Native KDBX entries may not have a Room projection yet. Reuse their UUID instead of
         // duplicating an already existing credential in the actual file.
         val native = nativePasswords.firstOrNull { entry ->
@@ -182,7 +226,7 @@ class ImportDestinationWriter(
 
     suspend fun findPasskey(entry: PasskeyEntry): PasskeyEntry? = (database.passkeyDao()
         .getPasskeysByRpIdSync(entry.rpId) + nativePasskeys).firstOrNull {
-            destination.contains(it) && it.rpId == entry.rpId && PasskeyCredentialIdCodec.normalize(it.credentialId) ==
+            destination.contains(it) && (destination.mdbxId == null || it.mdbxNativeRef != null || it in nativePasskeys || it.id in passkeyIds) && it.rpId == entry.rpId && PasskeyCredentialIdCodec.normalize(it.credentialId) ==
                 PasskeyCredentialIdCodec.normalize(entry.credentialId)
         }
 
@@ -194,11 +238,15 @@ class ImportDestinationWriter(
             (destination.bitwardenId == null || (entry.publicKeyAlgorithm == PasskeyEntry.ALGORITHM_ES256 && entry.backupEligible != false))
 
     suspend fun insertPassword(entry: PasswordEntry, importedFields: List<CustomFieldBackupEntry> = emptyList()): Long =
-        passwordWriter.insertPasswordEntry(destination.password(entry).copy(
+        destination.password(entry).copy(
             categoryId = destinationFolder?.toLongOrNull().takeIf { destination.kind == ImportDestinationKind.LOCAL },
             keepassGroupPath = destinationFolder.takeIf { destination.keepassId != null },
             mdbxFolderId = destinationFolder.takeIf { destination.mdbxId != null },
-        )).also {
+        ).let { staged ->
+            // Only this importer owns provisional new identities; ordinary saves use native editors.
+            if (destination.mdbxId != null) database.passwordEntryDao().insertPasswordEntry(staged)
+            else passwordWriter.insertPasswordEntry(staged)
+        }.also {
         check(it > 0)
         pendingPasswordFields[it] = importedFields.map { field -> Triple(field.title, field.value, field.isProtected) }
         passwordIds += it
@@ -206,11 +254,14 @@ class ImportDestinationWriter(
         if (destination.keepassId == null && destination.mdbxId == null) committedPasswords += it
     }
 
-    suspend fun insertSecureItem(entry: SecureItem): Long = secureItemWriter.insertItem(destination.secureItem(entry).copy(
+    suspend fun insertSecureItem(entry: SecureItem): Long = destination.secureItem(entry).copy(
         categoryId = destinationFolder?.toLongOrNull().takeIf { destination.kind == ImportDestinationKind.LOCAL },
         keepassGroupPath = destinationFolder.takeIf { destination.keepassId != null },
         mdbxFolderId = destinationFolder.takeIf { destination.mdbxId != null },
-    )).also {
+    ).let { staged ->
+        if (destination.mdbxId != null) database.secureItemDao().insertItem(staged)
+        else secureItemWriter.insertItem(staged)
+    }.also {
         check(it > 0)
         secureItemIds += it
         touchedSecureItemIds += it
@@ -219,8 +270,13 @@ class ImportDestinationWriter(
 
     suspend fun insertPasskey(entry: PasskeyEntry) {
         val mapped = destination.passkey(entry)
-        passkeys.savePasskey(mapped)
-        val id = findPasskey(mapped)?.id ?: error("Imported passkey was not persisted")
+        val id = if (destination.mdbxId != null) {
+            check(findPasskey(mapped) == null) { "Target already contains this Passkey" }
+            database.passkeyDao().insertCopy(PasskeyPrivateKeyStore.protectPasskey(context, mapped))
+        } else {
+            passkeys.savePasskey(mapped)
+            findPasskey(mapped)?.id ?: error("Imported passkey was not persisted")
+        }
         passkeyIds += id
         if (destination.keepassId == null && destination.mdbxId == null) committedPasskeys += id
     }
@@ -229,7 +285,15 @@ class ImportDestinationWriter(
 
     suspend fun updateNewPassword(entry: PasswordEntry) {
         check(entry.id in passwordIds)
-        passwordWriter.updatePasswordEntry(entry)
+        if (destination.mdbxId != null && entry.id !in committedPasswords) {
+            val staged = requireNotNull(database.passwordEntryDao().getPasswordEntryById(entry.id))
+            check(staged.mdbxDatabaseId == destination.mdbxId && staged.mdbxNativeRef == null && entry.mdbxNativeRef == null)
+            check(staged.replicaGroupId == entry.replicaGroupId)
+            database.passwordEntryDao().updatePasswordEntry(entry)
+        } else if (destination.mdbxId != null) {
+            val current = mdbx.loadNativePassword(entry)
+            mdbx.saveNativePasswords(listOf(entry.copy(mdbxNativeRef = current.mdbxNativeRef)))
+        } else passwordWriter.updatePasswordEntry(entry)
     }
 
     suspend fun insertSteam(payload: takagi.ru.monica.steam.importer.SteamMaFilePayload) {
@@ -279,9 +343,12 @@ class ImportDestinationWriter(
     }
 
     suspend fun finish() = withContext(Dispatchers.IO) {
-        val newPasswords = passwordIds.mapNotNull { passwords.getPasswordEntryById(it) }
-        val newSecureItems = secureItemIds.mapNotNull { database.secureItemDao().getItemById(it) }
-        val newPasskeys = passkeyIds.mapNotNull { database.passkeyDao().getPasskeyByRecordId(it) }
+        try { checkpointImport() }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { supplementalFailures++; return@withContext }
+        val newPasswords = (passwordIds - committedPasswords).mapNotNull { database.passwordEntryDao().getPasswordEntryById(it) }
+        val newSecureItems = (secureItemIds - committedSecureItems).mapNotNull { database.secureItemDao().getItemById(it) }
+        val newPasskeys = (passkeyIds - committedPasskeys).mapNotNull { database.passkeyDao().getPasskeyByRecordId(it) }
         destination.keepassId?.let { id ->
             if (newPasswords.isNotEmpty()) attemptBatch {
                 val customFields = passwordIds.toList().chunked(500)
@@ -334,7 +401,7 @@ class ImportDestinationWriter(
             val passwordsByObject = newPasswords.associateBy(::mdbxPasswordObjectId)
             val secureItemsByObject = newSecureItems.associateBy(::mdbxSecureItemObjectId)
             val passkeysByObject = newPasskeys.associateBy { "passkey:${it.credentialId}" }
-            val total = (newPasswords.size + newSecureItems.size + newPasskeys.size).toLong()
+            val total = (passwordIds.size + secureItemIds.size + passkeyIds.size).toLong()
             progress.report(TransferProgress(TransferPhase.WRITING, total = total))
             attemptSupplement(countFailure = {
                 // The result already counts each uncommitted row. Only add a
@@ -343,19 +410,25 @@ class ImportDestinationWriter(
             }) {
                 val importingContext = currentCoroutineContext()
                 importingContext.ensureActive()
-                withContext(NonCancellable) {
+                try { withContext(NonCancellable) {
                     mdbx.upsertImportBatch(id, newPasswords, newSecureItems, newPasskeys) { objectIds ->
                         objectIds.forEach { objectId ->
                             passwordsByObject[objectId]?.let { committedPasswords += it.id }
                             secureItemsByObject[objectId]?.let { committedSecureItems += it.id }
                             passkeysByObject[objectId]?.let { committedPasskeys += it.id }
                         }
+                        resumeStore.acknowledge(resumeId, committedPasswords, committedSecureItems, committedPasskeys)
                         progress.report(TransferProgress(TransferPhase.WRITING,
                             (committedPasswords.size + committedSecureItems.size + committedPasskeys.size).toLong(), total))
                         // Finish and acknowledge the in-flight native batch before honoring
                         // cancellation; never continue writing the rest of a large import.
                         importingContext.ensureActive()
                     }
+                } } catch (rejected: MdbxImportRejectedException) {
+                    // The native limit error proves atomic rollback, or planning rejected before entry.
+                    // Every preceding successful batch was acknowledged; remaining rows are our drafts.
+                    discardRejectedMdbxDrafts()
+                    definitivelyRejected = true
                 }
             }
             discardUncommitted()
@@ -366,6 +439,8 @@ class ImportDestinationWriter(
             touchedSecureItemIds.filter { it !in secureItemIds || it in committedSecureItems }
                 .forEach { itemId -> attemptSupplement { attachments.mirrorAttachmentsForOwner(AttachmentOwner.secureItem(itemId)) } }
             attemptSupplement { mdbx.flushPendingWorkingCopy(id) }
+            if (definitivelyRejected || (uncommittedPasswordCount + uncommittedSecureItemCount + uncommittedPasskeyCount == 0 && supplementalFailures == 0))
+                resumeStore.complete(resumeId)
         }
         destination.bitwardenId?.let { id ->
             attemptSupplement {
@@ -389,9 +464,24 @@ class ImportDestinationWriter(
         catch (_: Exception) { if (countFailure()) supplementalFailures++ }
     }
 
+    private suspend fun discardRejectedMdbxDrafts() {
+        val attachments = AttachmentContainer.facade(context)
+        (passkeyIds - committedPasskeys).forEach { database.passkeyDao().deleteByRecordId(it) }
+        (secureItemIds - committedSecureItems).forEach { id ->
+            attachments.list(AttachmentOwner.secureItem(id)).forEach { attachments.forgetLocalAttachment(it.id) }
+            database.secureItemDao().deleteItemById(id)
+        }
+        (passwordIds - committedPasswords).forEach { id ->
+            attachments.list(AttachmentOwner.password(id)).forEach { attachments.forgetLocalAttachment(it.id) }
+            database.passwordEntryDao().deletePasswordEntryById(id)
+        }
+    }
+
     /** Native writes are atomic per batch. Remove only new projections whose batch did not commit. */
     suspend fun discardUncommitted() {
-        if (destination.keepassId == null && destination.mdbxId == null) return
+        // Native commit and publication can succeed even when acknowledgement fails.
+        // Keep MDBX intent rows, protected keys and encrypted assets for recovery.
+        if (destination.mdbxId != null || destination.keepassId == null) return
         (passkeyIds - committedPasskeys).forEach { passkeys.deletePasskeyByRecordId(it) }
         val attachments = AttachmentContainer.facade(context)
         (secureItemIds - committedSecureItems).forEach { id ->
@@ -405,6 +495,51 @@ class ImportDestinationWriter(
     }
 
     companion object {
+        suspend fun resumePending(context: Context, databaseId: Long, progress: TransferProgressReporter = TransferProgressReporter.None) = withContext(Dispatchers.IO) {
+            val authorize = mdbxAttachmentAuthorization()
+            val db = PasswordDatabase.getDatabase(context)
+            val security = SecurityManager(context)
+            val source = MdbxOperationJournal.source(requireNotNull(db.localMdbxDatabaseDao().getDatabaseById(databaseId)))
+            val mdbx = MdbxRepositoryFactory.create(context, db, security)
+            val store = MdbxImportResumeStore(context)
+            MdbxOperationJournal(context, security, "import-resume").withLock(databaseId) {
+            for (intent in store.list(databaseId)) {
+                currentCoroutineContext().ensureActive(); authorize()
+                check(intent.source == source) { "The import destination changed; recovery materials were retained" }
+                val writer = ImportDestinationWriter(context, ImportDestination(ImportDestinationKind.MDBX, databaseId),
+                    PasswordRepository(db.passwordEntryDao(), mdbxRepository = mdbx),
+                    SecureItemRepository(db.secureItemDao(), mdbxRepository = mdbx, decryptSensitiveValue = security::decryptDataIfMonicaCiphertext), progress)
+                writer.resumeId = intent.id; writer.resumeSource = intent.source
+                writer.passwordIds += intent.passwords; writer.secureItemIds += intent.items; writer.passkeyIds += intent.passkeys
+                writer.committedPasswords += intent.committedPasswords; writer.committedSecureItems += intent.committedItems
+                writer.committedPasskeys += intent.committedPasskeys
+                writer.touchedPasswordIds += intent.touchedPasswords; writer.touchedSecureItemIds += intent.touchedItems
+                check(intent.passwords.all { db.passwordEntryDao().getPasswordEntryById(it)?.mdbxDatabaseId == databaseId } &&
+                    intent.items.all { db.secureItemDao().getItemById(it)?.mdbxDatabaseId == databaseId } &&
+                    intent.passkeys.all { db.passkeyDao().getPasskeyByRecordId(it)?.mdbxDatabaseId == databaseId }) {
+                    "An import staging record is unavailable; recovery materials were retained"
+                }
+                val native = Mdbx2Repository(context, db.localMdbxDatabaseDao(), security)
+                val committedObjects = native.completedImportObjects(databaseId)
+                if (committedObjects.isNotEmpty()) {
+                    val vaultId = native.withVaultForSync(databaseId) { _, vault -> vault.info().vaultId }
+                    intent.rows.filter { mdbx2PhysicalEntryId(vaultId, it.objectId) in committedObjects }.forEach { row ->
+                        when (row.kind) {
+                            "password" -> writer.committedPasswords += row.id
+                            "secure" -> writer.committedSecureItems += row.id
+                            "passkey" -> writer.committedPasskeys += row.id
+                        }
+                    }
+                }
+                writer.finish()
+                check(writer.uncommittedPasswordCount + writer.uncommittedSecureItemCount + writer.uncommittedPasskeyCount + writer.supplementalFailures == 0) {
+                    "Import recovery is incomplete; original data and recovery materials were retained"
+                }
+            }
+            authorize()
+            }
+        }
+
         suspend fun destinations(context: Context, forExport: Boolean = false): List<ImportDestinationOption> = withContext(Dispatchers.IO) {
             val db = PasswordDatabase.getDatabase(context)
             val kp = KeePassKdbxService(context, db.localKeePassDatabaseDao(), SecurityManager(context))

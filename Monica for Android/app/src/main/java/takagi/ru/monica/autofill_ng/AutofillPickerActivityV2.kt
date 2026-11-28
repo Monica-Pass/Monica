@@ -95,6 +95,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import androidx.compose.ui.unit.dp
@@ -176,7 +177,6 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         const val EXTRA_MANUAL_TARGET_PACKAGE = "extra_manual_target_package"
         const val EXTRA_IME_MODE = "extra_ime_mode"
         private const val DUPLICATE_LAUNCH_WINDOW_MS = 1500L
-        private const val MANUAL_ACCESSIBILITY_FILL_DELAY_MS = 450L
         private const val MANUAL_ACCESSIBILITY_RETRY_DELAY_MS = 250L
         private const val MANUAL_ACCESSIBILITY_MAX_ATTEMPTS = 8
         @Volatile
@@ -450,7 +450,8 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             finish()
             return
         }
-        // Opening another explicit picker replaces any earlier delayed native operation.
+        // Opening another explicit picker replaces any earlier delayed fill.
+        ManualFillContinuation.revokeAll()
         NativeAutofillAction.revokeAll()
         val idCount = args.autofillIds?.size ?: 0
         val hintCount = args.autofillHints?.size ?: 0
@@ -602,10 +603,17 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     onAutofillDocument = ::handleDocumentAutofill,
                     onAutofillBillingAddress = ::handleBillingAddressAutofill,
                     onFillGeneratedPassword = ::handleGeneratedPasswordFill,
+                    onGeneratedPasswordShown = { rememberGeneratedPassword(it) },
+                    onCopyGeneratedPassword = { value -> rememberGeneratedPassword(value) { copyToClipboard(getString(R.string.autofill_password), value, true) } },
                     onCopy = ::copyToClipboard,
                     canPublishCredentials = ::canPublishCredentials,
                     passwordSourceFor = ::authorizedPasswordSource,
-                    onClose = {
+                    onClose = close@ {
+                        // Finishing invalidates the UI source too. Its final recomposition
+                        // must not cancel the already-issued return to the selected app.
+                        // The continuation independently rechecks lock/request generations.
+                        if (fillContinuationIssued && isFinishing) return@close
+                        ManualFillContinuation.revokeAll()
                         NativeAutofillAction.revokeAll()
                         if (isChangingConfigurations) {
                             // The old password UI cancels its work on ON_STOP. Finishing here
@@ -658,7 +666,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
     }
 
     private var requestRevoked = false
-    private var nativeContinuationIssued = false
+    private var fillContinuationIssued = false
     private var suppressedDuplicatePicker = false
     private var nativePasswordSource: AutofillPasswordSource? = null
     private var nativeSourceGeneration = Long.MIN_VALUE
@@ -685,7 +693,10 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && !nativeContinuationIssued && !suppressedDuplicatePicker) NativeAutofillAction.revokeAll()
+        if (!isChangingConfigurations && !fillContinuationIssued && !suppressedDuplicatePicker) {
+            ManualFillContinuation.revokeAll()
+            NativeAutofillAction.revokeAll()
+        }
         if (nativePasswordSource != null && !isChangingConfigurations) {
             requestRevoked = true
             nativePasswordSource?.clear()
@@ -711,6 +722,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             imeMode == intent.getBooleanExtra(EXTRA_IME_MODE, false)
         setIntent(intent)
         if (!sameTarget) {
+            ManualFillContinuation.revokeAll()
             NativeAutofillAction.revokeAll()
             requestRevoked = true
             // Lazy args and prewarmed fill maps belong to the old field IDs. A new
@@ -784,7 +796,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                 canPublishCredentials() && source.isCurrent(password)
             }
             if (queued) {
-                nativeContinuationIssued = true
+                fillContinuationIssued = true
                 android.widget.Toast.makeText(this, if (usernameFirst) R.string.username_copied
                     else R.string.password_copied, android.widget.Toast.LENGTH_SHORT).show()
                 setResult(Activity.RESULT_CANCELED)
@@ -925,7 +937,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                             val action = NativeAutofillAction.create(selection, manualTargetPackage ?: args.applicationId, args.webDomain)
                             val queued = SmartCopyNotificationHelper.copyAndQueueNative(this@AutofillPickerActivityV2,
                                 action, usernameFirst = false) { canPublishCredentials() && source.isCurrent(password) }
-                            nativeContinuationIssued = queued
+                            fillContinuationIssued = queued
                             if (!queued) android.widget.Toast.makeText(this@AutofillPickerActivityV2,
                                 R.string.smart_copy_notification_unavailable, android.widget.Toast.LENGTH_SHORT).show()
                             finish()
@@ -1008,7 +1020,6 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                android.util.Log.e("AutofillPickerV2", "Password autofill failed", e)
                 AutofillLogger.e("PICKER", "Password autofill failed", e)
                 setResult(Activity.RESULT_CANCELED)
                 finish()
@@ -1134,8 +1145,29 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         } ?: PasswordAutofillPreparation.Cancel("Credential read unavailable")
     }
 
-    private fun handleGeneratedPasswordFill(generatedPassword: String) {
-        val password = generatedPassword.trim()
+    private fun rememberGeneratedPassword(password: String, afterSave: (() -> Unit)? = null) {
+        if (password.isBlank() || !canPublishCredentials()) return
+        val generation = SecurityManager.dataReadGeneration.value
+        lifecycleScope.launch {
+            try {
+                takagi.ru.monica.data.PasswordHistoryManager(applicationContext).addHistory(
+                    password, args.applicationId.orEmpty(), args.webDomain.orEmpty())
+                if (canPublishCredentials() && SecurityManager.dataReadGeneration.value == generation) afterSave?.invoke()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(this@AutofillPickerActivityV2, R.string.save_failed,
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun handleGeneratedPasswordFill(password: String) {
+        rememberGeneratedPassword(password) { returnGeneratedPasswordFill(password) }
+    }
+
+    private fun returnGeneratedPasswordFill(generatedPassword: String) {
+        val password = generatedPassword
         if (password.isBlank()) return
 
         if (isManualMode) {
@@ -1252,6 +1284,8 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
 
         val appContext = applicationContext
         val packageNameToSkip = packageName
+        val expectedDomain = args.webDomain?.takeIf(String::isNotBlank)?.let(AutofillHostPolicy::host)
+        if (!args.webDomain.isNullOrBlank() && expectedDomain == null) return false
         val nativeAction = nativeSelection?.let {
             NativeAutofillAction.create(it, expectedTargetPackage ?: args.applicationId, args.webDomain, ttlMillis = 10_000)
         }
@@ -1262,7 +1296,6 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         // This bounded task must survive closing the picker and returning to
         // the target app; lifecycleScope is cancelled when the picker finishes.
         CoroutineScope(Dispatchers.Main.immediate).launch {
-            delay(MANUAL_ACCESSIBILITY_FILL_DELAY_MS)
             requestManualAccessibilityFillWithRetry(
                 appContext = appContext,
                 packageNameToSkip = packageNameToSkip,
@@ -1273,11 +1306,21 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                 attempt = 1,
                 allowClipboardFallback = allowClipboardFallback,
                 nativeAction = nativeAction,
+                expectedWebDomain = expectedDomain,
             )
         }
 
-        if (nativeAction != null) nativeContinuationIssued = true
-        setResult(Activity.RESULT_CANCELED)
+        fillContinuationIssued = true
+        if (!args.autofillIds.isNullOrEmpty()) {
+            // Choosing accessibility completes this framework interaction. A cancelled
+            // result reopens the old system dropdown above the target and keeps its
+            // accessibility root active. Clear only this response; do not block the app.
+            setResult(Activity.RESULT_OK, Intent().apply {
+                blockedAutofillResponse(args.autofillIds.orEmpty())?.let {
+                    putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, it)
+                }
+            })
+        } else setResult(Activity.RESULT_CANCELED)
         // Framework authentication shares the caller's task. Only manual/IME
         // entry owns a separate picker task that needs moving to the back.
         if (isManualMode) moveTaskToBack(true)
@@ -1295,87 +1338,67 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         attempt: Int,
         allowClipboardFallback: Boolean = true,
         nativeAction: NativeAutofillAction? = null,
+        expectedWebDomain: String? = null,
     ) {
-        val nativeEntry = nativeAction?.resolve(appContext)
-        if (nativeAction != null && nativeEntry == null) return
-        val currentUsername = nativeEntry?.username ?: username
-        val currentPassword = nativeEntry?.password ?: password
-        val activePackage = MonicaAccessibilityService.getActiveWindowPackageName().orEmpty()
-        val resolvedTargetPackage = resolveManualFillTargetPackage(
-            activePackage = activePackage,
-            packageNameToSkip = packageNameToSkip,
-            expectedTargetPackage = expectedTargetPackage,
-        )
-        val filled = if (resolvedTargetPackage == null) {
-            false
-        } else {
-            MonicaAccessibilityService.requestCredentialFill(
-                targetPackageName = resolvedTargetPackage,
-                username = currentUsername,
-                password = currentPassword,
-                preferPasswordField = preferPasswordField,
-                beforeWrite = {
-                    nativeAction == null || nativeAction.resolve(appContext)?.let {
-                        it.username == currentUsername && it.password == currentPassword
-                    } == true
-                },
-                isAuthorizationCurrent = { nativeAction?.isCurrent(appContext) != false },
-                expectedWebDomain = nativeAction?.webDomain,
-            )
-        }
-
-        AutofillLogger.i(
-            "PICKER",
-            "Manual accessibility fill attempt: attempt=$attempt, filled=$filled, " +
-                "activePackage=${activePackage.ifBlank { "none" }}, " +
-                "expectedPackage=${expectedTargetPackage.orEmpty().ifBlank { "any" }}",
-        )
-
-        if (filled || attempt >= MANUAL_ACCESSIBILITY_MAX_ATTEMPTS) {
-            if (!filled) {
-                if (nativeAction != null || !allowClipboardFallback || !expectedTargetPackage.isNullOrBlank()) {
-                    android.widget.Toast.makeText(
-                        appContext,
-                        R.string.autofill_active_fill_target_unavailable,
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
-                } else if (preferPasswordField && username.isBlank()) {
-                    ClipboardUtils.copyToClipboard(
-                        context = appContext,
-                        text = password,
-                        label = appContext.getString(R.string.autofill_password),
-                        sensitive = true,
+        // Rotation and task transitions can expose our own or a system window for
+        // several seconds. These are not failed writes and must not spend the eight
+        // form retries. Resolve native secrets only after the exact app is ready.
+        val timeout = if (expectedTargetPackage.isNullOrBlank()) 2_200L else ManualFillContinuation.RETURN_TIMEOUT_MS
+        val continuation = ManualFillContinuation.create(timeout)
+        fun isCurrent() = continuation.isCurrent(appContext) && nativeAction?.isCurrent(appContext) != false
+        try {
+            val filled = withTimeoutOrNull(timeout) {
+                var fillAttempt = attempt
+                while (isCurrent()) {
+                    val activePackage = MonicaAccessibilityService.getActiveWindowPackageName().orEmpty()
+                    val target = resolveManualFillTargetPackage(activePackage, packageNameToSkip, expectedTargetPackage)
+                    if (target == null) {
+                        delay(100)
+                        continue
+                    }
+                    val nativeEntry = nativeAction?.resolve(appContext)
+                    if (nativeAction != null && nativeEntry == null) return@withTimeoutOrNull false
+                    if (!isCurrent()) return@withTimeoutOrNull false
+                    val currentUsername = nativeEntry?.username ?: username
+                    val currentPassword = nativeEntry?.password ?: password
+                    val accepted = MonicaAccessibilityService.requestCredentialFill(
+                        targetPackageName = target,
+                        username = currentUsername,
+                        password = currentPassword,
+                        preferPasswordField = preferPasswordField,
+                        beforeWrite = {
+                            isCurrent() && (nativeAction == null || nativeAction.resolve(appContext)?.let {
+                                it.username == currentUsername && it.password == currentPassword
+                            } == true) && isCurrent()
+                        },
+                        isAuthorizationCurrent = ::isCurrent,
+                        expectedWebDomain = nativeAction?.webDomain ?: expectedWebDomain,
                     )
-                    android.widget.Toast.makeText(
-                        appContext,
-                        R.string.password_copied,
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
-                } else {
-                    copyManualCredentialFallback(
-                        context = appContext,
-                        username = username,
-                        password = password,
-                        usernameLabel = appContext.getString(R.string.autofill_username),
-                        passwordLabel = appContext.getString(R.string.autofill_password),
-                    )
+                    AutofillLogger.i("PICKER",
+                        "Manual accessibility fill attempt: attempt=$fillAttempt, filled=$accepted, " +
+                            "activePackage=$activePackage, expectedPackage=${expectedTargetPackage.orEmpty().ifBlank { "any" }}")
+                    if (accepted) return@withTimeoutOrNull true
+                    if (fillAttempt++ >= MANUAL_ACCESSIBILITY_MAX_ATTEMPTS) return@withTimeoutOrNull false
+                    delay(MANUAL_ACCESSIBILITY_RETRY_DELAY_MS)
                 }
+                false
+            } == true
+            if (filled || !continuation.isAuthorized(appContext)) return
+            if (nativeAction != null || !allowClipboardFallback || !expectedTargetPackage.isNullOrBlank()) {
+                android.widget.Toast.makeText(appContext, R.string.autofill_active_fill_target_unavailable,
+                    android.widget.Toast.LENGTH_SHORT).show()
+            } else if (preferPasswordField && username.isBlank()) {
+                ClipboardUtils.copyToClipboard(appContext, password,
+                    appContext.getString(R.string.autofill_password), sensitive = true)
+                android.widget.Toast.makeText(appContext, R.string.password_copied,
+                    android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                copyManualCredentialFallback(appContext, username, password,
+                    appContext.getString(R.string.autofill_username), appContext.getString(R.string.autofill_password))
             }
-            return
+        } finally {
+            continuation.finish()
         }
-
-        delay(MANUAL_ACCESSIBILITY_RETRY_DELAY_MS)
-        requestManualAccessibilityFillWithRetry(
-            appContext = appContext,
-            packageNameToSkip = packageNameToSkip,
-            expectedTargetPackage = expectedTargetPackage,
-            username = username,
-            password = password,
-            preferPasswordField = preferPasswordField,
-            attempt = attempt + 1,
-            allowClipboardFallback = allowClipboardFallback,
-            nativeAction = nativeAction,
-        )
     }
 
     private fun copyManualCredentialFallback(username: String, password: String) {
@@ -1736,7 +1759,6 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                 preferences.completeAutofillInteraction(primaryIdentifier, passwordId)
             }
         } catch (e: Exception) {
-            android.util.Log.e("AutofillPickerV2", "Failed to persist last filled credential", e)
             AutofillLogger.e("PICKER", "Failed to persist last-filled credential", e)
         }
     }
@@ -1749,7 +1771,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                 AutofillPreferences(applicationContext).markFieldSignatureLearned(signatureKey)
             }
         } catch (e: Exception) {
-            android.util.Log.e("AutofillPickerV2", "Failed to persist learned field signature", e)
+            AutofillLogger.e("PICKER", "Failed to persist learned field signature", e)
         }
     }
     
@@ -1774,7 +1796,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             val messageRes = if (isSensitive) R.string.password_copied else R.string.username_copied
             android.widget.Toast.makeText(this, messageRes, android.widget.Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            android.util.Log.e("AutofillPickerV2", "Clipboard copy failed", e)
+            AutofillLogger.e("PICKER", "Clipboard copy failed", e)
         }
     }
 }
@@ -1810,6 +1832,8 @@ private fun AutofillPickerContent(
     onAutofillDocument: (SecureItem) -> Unit,
     onAutofillBillingAddress: (SecureItem) -> Unit,
     onFillGeneratedPassword: (String) -> Unit,
+    onGeneratedPasswordShown: (String) -> Unit,
+    onCopyGeneratedPassword: (String) -> Unit,
     onCopy: (String, String, Boolean) -> Unit,
     canPublishCredentials: () -> Boolean,
     passwordSourceFor: (Long, Boolean, AutofillScope, Int) -> AutofillPasswordSource,
@@ -2142,7 +2166,7 @@ private fun AutofillPickerContent(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            android.util.Log.w("AutofillPickerV2", "Failed to restore picker defaults: ${error.message}")
+            AutofillLogger.e("PICKER", "Failed to restore picker defaults", error)
         }
         pickerDefaultsRestored = true
     }
@@ -2156,7 +2180,7 @@ private fun AutofillPickerContent(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                android.util.Log.w("AutofillPickerV2", "Failed to persist picker defaults", error)
+                AutofillLogger.e("PICKER", "Failed to persist picker defaults", error)
             }
         }
     }
@@ -2331,7 +2355,6 @@ private fun AutofillPickerContent(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-            android.util.Log.e("AutofillPickerV2", "Error loading passwords", e)
             AutofillLogger.e(
                 "PICKER_UI",
                 "Picker data load failed",
@@ -2360,7 +2383,7 @@ private fun AutofillPickerContent(
                 allPasswords.filter { AutofillPickerSearch.matches(it, query, searchAppLabels[it.id].orEmpty()) }
             }
         } catch (e: Exception) {
-            android.util.Log.e("AutofillPickerV2", "Error searching passwords", e)
+            AutofillLogger.e("PICKER", "Error searching passwords", e)
             searchedPasswords = emptyList()
         } finally {
             isSearchLoading = false
@@ -2886,6 +2909,9 @@ private fun AutofillPickerContent(
     }
 
     if (showGeneratedPasswordSheet) {
+        LaunchedEffect(generatedPassword) {
+            if (authorizedForRead() && canPublishCredentials()) onGeneratedPasswordShown(generatedPassword)
+        }
         GeneratedPasswordBottomSheet(
             password = generatedPassword,
             options = generatedPasswordOptions,
@@ -2921,12 +2947,12 @@ private fun AutofillPickerContent(
                 )
             },
             onCopy = {
-                onCopy(autofillPasswordLabel, generatedPassword, true)
+                if (authorizedForRead()) onCopyGeneratedPassword(generatedPassword)
                 showGeneratedPasswordSheet = false
             },
             onFill = {
                 showGeneratedPasswordSheet = false
-                onFillGeneratedPassword(generatedPassword)
+                if (authorizedForRead()) onFillGeneratedPassword(generatedPassword)
             },
             onSaveAsNew = {
                 showGeneratedPasswordSheet = false

@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_enabled_hint">Beim Speichern hochladen; Überprüfen Sie Updates, während Sie im Vordergrund entsperrt sind</string>
     <string name="mdbx_auto_sync_manual_hint">Aus · Bei Bedarf manuell synchronisieren</string>
     <string name="mdbx_auto_sync_title">Automatische Synchronisierung</string>
+    <string name="mdbx_remote_move_hint">Beim Verschieben eines inkrementell synchronisierten Tresors die .mdbx-Datei und den zugehörigen Ordner .mdbx.sync zusammen kopieren. Der Ordner enthält spätere Änderungen und Anhänge.</string>
 </resources>

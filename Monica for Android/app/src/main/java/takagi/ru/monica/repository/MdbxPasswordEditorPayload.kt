@@ -40,7 +40,7 @@ internal object MdbxPasswordEditorPayload {
             mdbxFolderId = detail.summary.collectionId.takeUnless { it == root },
             replicaGroupId = j.string("monica_entry_id").takeIf { it.startsWith("password:") } ?: detail.summary.id,
             passwordGroupId = j.string("password_group_id").takeIf(String::isNotBlank),
-            authenticatorKey = encrypt(decryptLegacy(j.string("authenticator_key"))),
+            authenticatorKey = decryptLegacy(j.string("authenticator_key")).let { if (it.isEmpty()) "" else encrypt(it) },
             email = j.string("email"), phone = j.string("phone"), addressLine = j.string("address_line"),
             city = j.string("city"), state = j.string("state"), zipCode = j.string("zip_code"), country = j.string("country"),
             creditCardNumber = j.string("credit_card_number_plain"), creditCardHolder = j.string("credit_card_holder"),
@@ -111,6 +111,8 @@ internal object MdbxPasswordEditorPayload {
             if ("bound_note_room_id" in values) values["bound_note_room_id"] = JsonNull
         }
         if (before == null || requested.isFavorite != before.isFavorite) values["is_favorite"] = JsonPrimitive(requested.isFavorite)
+        if (before == null || requested.isArchived != before.isArchived) values["is_archived"] = JsonPrimitive(requested.isArchived)
+        if (before == null || requested.sortOrder != before.sortOrder) values["sort_order"] = JsonPrimitive(requested.sortOrder)
         if (before == null) {
             values["kind"] = JsonPrimitive("password")
             values["created_at"] = JsonPrimitive(requested.createdAt.time)

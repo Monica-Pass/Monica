@@ -51,7 +51,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
     private var incomingAssets: DeviceAssetTransfer? = null
     private var preparedAssets: DeviceAssetTransfer? = null
     private var fallbackAssets: DeviceAssetTransfer? = null
-    private val metadata = DeviceRoomVaultMetadata(database, security) { ids -> request("replica_local") { put("local_ids", JSONArray(ids)) } }
+    private val metadata = DeviceRoomVaultMetadata(database, security) { ids -> request("replica_local") { put("local_ids", ExactJson.arrayValue(ids)) } }
     private val steamDatabase = suppliedSteamDatabase ?: takagi.ru.monica.steam.data.SteamDatabase.getDatabase(app)
     private val steam = DeviceSteamSyncStore(steamDatabase, security) { categoryId ->
         categoryId?.let { categories.getCategoryById(it) }?.takeIf { it.isMonicaLocalCategory() }?.let(metadata::folder)
@@ -82,7 +82,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
     }
 
     private fun request(operation: String, block: JSONObject.() -> Unit = {}): JSONObject =
-        RustLanSync.request(JSONObject().put("operation", operation).put("handle", handle).apply(block))
+        RustLanSync.request(ExactJson.objectValue().put("operation", operation).put("handle", handle).apply(block))
 
     private fun identityTable() {
         database.openHelper.writableDatabase.execSQL("CREATE TABLE IF NOT EXISTS device_sync_password_identity (global_id TEXT PRIMARY KEY NOT NULL, local_id INTEGER UNIQUE NOT NULL REFERENCES password_entries(id) ON DELETE CASCADE, entry_type TEXT NOT NULL DEFAULT 'login')")
@@ -108,7 +108,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         val writer = java.util.UUID.nameUUIDFromBytes("${settings.deviceId}:$target".toByteArray()).toString()
         val path = replicaPath?.let { File(it.parentFile, "${it.name}-$target") }
             ?: File(app.filesDir, "device-sync/$target.replica")
-        handle = RustLanSync.request(JSONObject().put("operation", "replica_open").put("device_id", writer)
+        handle = RustLanSync.request(ExactJson.objectValue().put("operation", "replica_open").put("device_id", writer)
             .put("key", settings.replicaKey).put("path", path.absolutePath)).getLong("handle")
         nodeId = writer
     }
@@ -175,12 +175,12 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         normalizeNativeReferences(local)
         assets = local.flatMap { it.assets }.distinctBy { it.id }
         primaryNativeId = selectedDatabaseId
-        request("replica_scan_begin") { put("scopes", JSONArray(if (selectedDatabaseId == null) listOf("local", "secure", "passkeys", "folders", "metadata", "steam") else nativeDatabases.map { "mdbx:${it.id}" })) }
-        var batch = JSONArray()
+        request("replica_scan_begin") { put("scopes", ExactJson.arrayValue(if (selectedDatabaseId == null) listOf("local", "secure", "passkeys", "folders", "metadata", "steam") else nativeDatabases.map { "mdbx:${it.id}" })) }
+        var batch = ExactJson.arrayValue()
         var bytes = 0
         fun flush() {
             if (batch.length() > 0) request("replica_scan_batch") { put("entries", batch) }
-            batch = JSONArray(); bytes = 0
+            batch = ExactJson.arrayValue(); bytes = 0
         }
         local.forEachIndexed { index, entry ->
             currentCoroutineContext().ensureActive()
@@ -280,7 +280,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
                 val record = pending.getJSONObject(index).getJSONObject("record")
                 if (!record.getBoolean("deleted") || record.getJSONObject("data").optBoolean("trashed")) DeviceVaultShape.validate(record.getJSONObject("data"))
             }
-            val acknowledgments = JSONArray()
+            val acknowledgments = ExactJson.arrayValue()
             var raced = false
             for (index in 0 until pending.length()) {
                 currentCoroutineContext().ensureActive()
@@ -321,7 +321,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
                 } else if ((!deleted || data.optBoolean("trashed")) && data.optString("entry_type") !in listOf("login", "ssh-key")) applyLocalVault(id, localId, expected, deleted, data)
                 else applyLocal(id, localId?.substringAfter("local:")?.toLongOrNull(), expected, deleted, data)
                 if (applied == null) { raced = true; break }
-                acknowledgments.put(JSONObject().put("record_id", id).put("clock", record.getJSONObject("clock"))
+                acknowledgments.put(ExactJson.objectValue().put("record_id", id).put("clock", record.getJSONObject("clock"))
                     .put("local_id", applied.localId).put("scope", applied.scope).put("guard", applied.guard).put("data", if(applied.scope.startsWith("mdbx:")) original else applied.data))
                 changed++
                 onProgress?.invoke(DeviceSyncProgress("applying", changed.toLong(), total))
@@ -344,7 +344,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
     private fun vaultIdentityTable() = database.openHelper.writableDatabase.execSQL("CREATE TABLE IF NOT EXISTS device_sync_vault_identity(global_id TEXT PRIMARY KEY NOT NULL,local_id TEXT UNIQUE NOT NULL)")
     private fun normalizeNativeReferences(snapshots: MutableList<DevicePasswordSnapshot>) {
         val known = mutableMapOf<String,String>()
-        snapshots.chunked(256).forEach { batch -> val items = request("replica_local") { put("local_ids",JSONArray(batch.map { it.localId })) }.getJSONArray("items")
+        snapshots.chunked(256).forEach { batch -> val items = request("replica_local") { put("local_ids",ExactJson.arrayValue(batch.map { it.localId })) }.getJSONArray("items")
             for(index in 0 until items.length()) items.getJSONObject(index).let { known[it.getString("local_id")] = it.getString("global_id") }
         }
         val copied = snapshots.filter { it.scope.startsWith("mdbx:") }.groupBy { it.globalId }.filter { (_,rows) -> rows.map { it.scope }.distinct().size > 1 }.keys
@@ -361,15 +361,15 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         snapshots.forEach { item -> maps[item.scope]?.let { map -> DeviceVaultShape.remapReferences(item.data) { map[it] ?: it } } }
         val aliases = mutableMapOf<String,String>()
         snapshots.flatMap { DeviceVaultShape.referenceIds(it.data) }.distinct().chunked(256).forEach { batch ->
-            val items = request("replica_resolve") { put("ids",JSONArray(batch)) }.getJSONArray("items")
+            val items = request("replica_resolve") { put("ids",ExactJson.arrayValue(batch)) }.getJSONArray("items")
             for(index in 0 until items.length()) items.getJSONObject(index).let { aliases[it.getString("id")] = it.getString("global_id") }
         }
         snapshots.forEach { DeviceVaultShape.remapReferences(it.data) { id -> aliases[id] ?: id } }
     }
     private fun resolveIncomingReferences(data: JSONObject,scope: String?): JSONObject {
-        val result = JSONObject(data.toString()); val map = mutableMapOf<String,String>()
+        val result = ExactJson.objectValue(data.toString()); val map = mutableMapOf<String,String>()
         DeviceVaultShape.referenceIds(result).chunked(256).forEach { batch ->
-            val items = request("replica_resolve") { put("ids",JSONArray(batch)); if(scope != null) put("scope",scope) }.getJSONArray("items")
+            val items = request("replica_resolve") { put("ids",ExactJson.arrayValue(batch)); if(scope != null) put("scope",scope) }.getJSONArray("items")
             for(index in 0 until items.length()) {
                 val item = items.getJSONObject(index); val local = item.optString("local_id")
                 map[item.getString("id")] = if(scope != null && local.startsWith(scope+":")) local.removePrefix(scope+":").removePrefix("folder:") else item.getString("global_id")
@@ -380,7 +380,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
     private suspend fun ensureNativePasskeyTargets(databaseId: Long): Map<String,String> {
         val scope = "mdbx:$databaseId"; val targets = mutableMapOf<String,String>()
         native.deviceSyncRelationTargets(databaseId).chunked(256).forEach { batch ->
-            val items = request("replica_resolve") { put("ids",JSONArray(batch)); put("scope",scope); put("include_data",true) }.getJSONArray("items")
+            val items = request("replica_resolve") { put("ids",ExactJson.arrayValue(batch)); put("scope",scope); put("include_data",true) }.getJSONArray("items")
             for(index in 0 until items.length()) {
                 val item = items.getJSONObject(index); val global = item.getString("global_id"); val local = item.optString("local_id")
                 val target = if(local.startsWith(scope+":")) local.removePrefix(scope+":") else global
@@ -405,7 +405,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         val owner = address ?: "metadata:$globalId"
         val previous = metadata.rootMetadata().firstOrNull { it.localId == owner }
         if(previous?.guard != expected && !(previous == null && expected.isNullOrEmpty())) return@transaction null
-        val incoming = JSONObject(data.toString())
+        val incoming = ExactJson.objectValue(data.toString())
         if(!incoming.has("labels")) previous?.data?.optJSONArray("labels")?.let { incoming.put("labels",it) }
         val actual = adoptStream(owner, incoming, deleted && !data.optBoolean("trashed"), ::openIncomingAsset)
         metadata.applyRootMetadata(globalId, address, expected, deleted, actual)?.let(metadataAssets::snapshot)
@@ -418,13 +418,13 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         if(previous == null && !expected.isNullOrEmpty()) return@transaction null
         if(deleted) {
             if(data.optBoolean("trashed")) throw LanSyncException("folder_trash_unavailable")
-            mapped?.let { adoptStream(it, JSONObject(), true, ::openIncomingAsset); metadata.forget(it) }
+            mapped?.let { adoptStream(it, ExactJson.objectValue(), true, ::openIncomingAsset); metadata.forget(it) }
             previous?.let {
                 database.openHelper.writableDatabase.execSQL("UPDATE password_entries SET categoryId=NULL WHERE categoryId=?", arrayOf(it.id))
                 database.openHelper.writableDatabase.execSQL("UPDATE secure_items SET categoryId=NULL WHERE categoryId=?", arrayOf(it.id))
                 categories.delete(it)
             }
-            return@transaction DevicePasswordSnapshot(mapped.orEmpty(), globalId, "folders", "", true, JSONObject())
+            return@transaction DevicePasswordSnapshot(mapped.orEmpty(), globalId, "folders", "", true, ExactJson.objectValue())
         }
         val path = data.getJSONObject("payload").getJSONArray("path")
         require(path.length() in 1..128) { "invalid_folder" }
@@ -438,11 +438,11 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
             if(index == path.length()-1 && existing != null && existing.name != title) categories.update(existing.copy(name = title))
             database.openHelper.writableDatabase.execSQL("INSERT OR REPLACE INTO device_sync_vault_identity(global_id,local_id) VALUES(?,?)", arrayOf(id,"folder:$savedId"))
             if(index == path.length()-1 || existing == null) {
-                val partial = if(index == path.length()-1) JSONObject(data.toString()).put("title",title)
-                    else JSONObject().put("title",title).put("folder","").put("entry_type","folder").put("payload",JSONObject())
+                val partial = if(index == path.length()-1) ExactJson.objectValue(data.toString()).put("title",title)
+                    else ExactJson.objectValue().put("title",title).put("folder","").put("entry_type","folder").put("payload",ExactJson.objectValue())
                 if(index == path.length()-1 && !partial.has("labels") && previous != null)
                     metadata.folder(previous).optJSONArray("labels")?.let { partial.put("labels",it) }
-                partial.getJSONObject("payload").put("path",JSONArray().apply { for(i in 0..index) put(path.getJSONObject(i)) })
+                partial.getJSONObject("payload").put("path",ExactJson.arrayValue().apply { for(i in 0..index) put(path.getJSONObject(i)) })
                 metadata.save("folder:$savedId", if(index == path.length()-1) adoptStream("folder:$savedId", partial, false, ::openIncomingAsset) else partial)
             }
         }
@@ -471,16 +471,16 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
                         takagi.ru.monica.passkey.PasskeyPrivateKeyStore.removeIfProtectedReference(app, removed.privateKeyAlias)
                     }
                 }
-                return@withTransaction DevicePasswordSnapshot(mapped.orEmpty(), globalId, scope, "", true, JSONObject())
+                return@withTransaction DevicePasswordSnapshot(mapped.orEmpty(), globalId, scope, "", true, ExactJson.objectValue())
             }
             var incoming = DevicePasskeyShape.import(app, data, localId ?: 0).copy(boundPasswordId = metadata.localPassword(data.getJSONObject("payload").optString("bound_password_entry_id")),
                 categoryId = metadata.localFolder(data))
             if(previous != null) {
                 if (!DevicePasskeyShape.matchesStoredPublicKey(app, previous, data.getJSONObject("payload")))
                     throw LanSyncException("passkey_conflict", "passkey_room_${previous.id}_public_key_changed", previous.rpName)
-                val flags = JSONObject(data.getJSONObject("payload").toString())
+                val flags = ExactJson.objectValue(data.getJSONObject("payload").toString())
                 DevicePasskeyShape.withRecord("room_${previous.id}", previous.rpName) {
-                    DevicePasskeyShape.retainBackupFlags(flags, JSONObject()
+                    DevicePasskeyShape.retainBackupFlags(flags, ExactJson.objectValue()
                         .put("backup_eligible", previous.backupEligible ?: JSONObject.NULL).put("backup_state", previous.backupState ?: JSONObject.NULL))
                     flags
                 }
@@ -507,12 +507,12 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
                 attachments.getAllBySecureItem(previous.id).filter { !it.isDeleted || previous.isDeleted }).guard != expected) return@withTransaction null
             if(previous == null && !expected.isNullOrEmpty()) return@withTransaction null
             val hasContent = !deleted || data.optBoolean("trashed")
-            if(previous == null && !hasContent) return@withTransaction DevicePasswordSnapshot("", globalId, scope, "", true, JSONObject())
+            if(previous == null && !hasContent) return@withTransaction DevicePasswordSnapshot("", globalId, scope, "", true, ExactJson.objectValue())
             if(!hasContent && previous != null) {
                 secureItems.deleteItem(previous)
-                return@withTransaction DevicePasswordSnapshot("",globalId,scope,"",true,JSONObject())
+                return@withTransaction DevicePasswordSnapshot("",globalId,scope,"",true,ExactJson.objectValue())
             }
-            val p = if(!hasContent) JSONObject() else data.getJSONObject("payload")
+            val p = if(!hasContent) ExactJson.objectValue() else data.getJSONObject("payload")
             val type = if(!hasContent) previous!!.itemType else when(data.getString("entry_type")) { "card" -> ItemType.BANK_CARD; "document-ref", "identity" -> ItemType.DOCUMENT; "billing-address" -> ItemType.BILLING_ADDRESS; "payment-account" -> ItemType.PAYMENT_ACCOUNT; "totp", "steam-mafile" -> ItemType.TOTP; "note" -> ItemType.NOTE; else -> throw LanSyncException("unsupported_vault_content") }
             val folder = data.optString("folder")
             val categoryId = metadata.localFolder(data) ?: if(folder.isEmpty()) null else categories.getDeviceSyncCategories().firstOrNull { it.name == folder && it.isMonicaLocalCategory() }?.id ?: categories.insert(Category(name=folder))
@@ -526,8 +526,8 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
             val savedId = if(previous == null) secureItems.insertItem(item) else { secureItems.updateItem(item); previous.id }
             if(hasContent) {
                 val restored = restoreLocalAssets(data, null, savedId)
-                if(restored != data.toString()) secureItems.updateItem(item.copy(id = savedId, imagePaths = JSONObject(restored).getJSONObject("payload").optString("image_paths"),
-                    itemData = storedItemData(JSONObject(restored))))
+                if(restored != data.toString()) secureItems.updateItem(item.copy(id = savedId, imagePaths = ExactJson.objectValue(restored).getJSONObject("payload").optString("image_paths"),
+                    itemData = storedItemData(ExactJson.objectValue(restored))))
             }
             val saved = secureItems.getItemById(savedId) ?: error("device_sync_write_failed")
             metadata.save("secure:$savedId", data)
@@ -574,7 +574,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         } else if (!expected.isNullOrEmpty()) return@withTransaction null
         if(!hasContent && previous != null) {
             passwords.deletePasswordEntry(previous)
-            return@withTransaction DevicePasswordSnapshot("",globalId,"local","",true,JSONObject())
+            return@withTransaction DevicePasswordSnapshot("",globalId,"local","",true,ExactJson.objectValue())
         }
         val folder = data.optString("folder")
         val categoryId = metadata.localFolder(data) ?: if (folder.isEmpty()) null else {
@@ -584,7 +584,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         val entry = DevicePasswordShape.applyLocal(data, previous, deleted, categoryId, security)
         val id = if (previous == null) passwords.insertPasswordEntry(entry) else { passwords.updatePasswordEntry(entry); previous.id }
         if (hasContent) {
-            val incoming = data.optJSONArray("custom_fields") ?: JSONArray()
+            val incoming = data.optJSONArray("custom_fields") ?: ExactJson.arrayValue()
             fields.replaceFieldsForEntry(id, (0 until incoming.length()).map { index ->
                 val field = incoming.getJSONObject(index)
                 val value = field.optString("value")
@@ -596,7 +596,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         val type = if (deleted) identities()[id]?.second ?: "login" else data.getString("entry_type")
         database.openHelper.writableDatabase.execSQL("INSERT OR REPLACE INTO device_sync_password_identity(global_id,local_id,entry_type) VALUES(?,?,?)", arrayOf(globalId, id, type))
         if(hasContent) {
-            val restored = JSONObject(restoreLocalAssets(data, id, null)).optJSONObject("extensions")
+            val restored = ExactJson.objectValue(restoreLocalAssets(data, id, null)).optJSONObject("extensions")
             val icon = restored?.optString("custom_icon_value")?.takeUnless { it.isBlank() || it == "null" }
             if(icon != entry.customIconValue) passwords.updatePasswordEntry(entry.copy(id=id,customIconValue=icon))
         }
@@ -638,33 +638,33 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
 
     private suspend fun withLocalAssets(snapshot: DevicePasswordSnapshot, rows: List<takagi.ru.monica.attachments.model.Attachment>): DevicePasswordSnapshot {
         if(snapshot.deleted && !snapshot.data.optBoolean("trashed")) return snapshot
-        var data = JSONObject(snapshot.data.toString())
-        val descriptors = JSONArray(); val sources = mutableListOf<DeviceVaultAsset>()
+        var data = ExactJson.objectValue(snapshot.data.toString())
+        val descriptors = ExactJson.arrayValue(); val sources = mutableListOf<DeviceVaultAsset>()
         rows.sortedWith(compareBy({it.sha256Hex}, {it.fileName})).forEach { row ->
             if(row.source != "LOCAL" || row.localPath.isNullOrBlank() || row.wrappedCek.isNullOrBlank() || row.sha256Hex.isNullOrBlank()) throw LanSyncException("asset_unavailable")
             val hash = row.sha256Hex!!.lowercase()
             val portableId = metadata.attachmentIdentity(row.id)
-            descriptors.put(JSONObject().put("id", hash).put("attachment_id", portableId).put("file_name", row.fileName).put("media_type", row.mimeType).put("size", row.sizeBytes))
+            descriptors.put(ExactJson.objectValue().put("id", hash).put("attachment_id", portableId).put("file_name", row.fileName).put("media_type", row.mimeType).put("size", row.sizeBytes))
             DeviceVaultShape.remapAssetPath(data,row.localPath!!,"device-asset:$hash")
             sources += DeviceVaultAsset(hash, "", 0, row.sizeBytes, local = row)
         }
         DeviceVaultShape.icons(data).forEachIndexed { index,value ->
             val bytes = DeviceVaultShape.readIcon(app,value)
             val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            descriptors.put(JSONObject().put("id",hash).put("attachment_id","custom-icon:$index").put("file_name","icon-$index.png").put("media_type","image/png").put("size",bytes.size).put("icon",true))
+            descriptors.put(ExactJson.objectValue().put("id",hash).put("attachment_id","custom-icon:$index").put("file_name","icon-$index.png").put("media_type","image/png").put("size",bytes.size).put("icon",true))
             sources += DeviceVaultAsset(hash,"",0,bytes.size.toLong(),icon=value)
             bytes.fill(0); DeviceVaultShape.remapAssetPath(data,value,"device-asset:$hash")
         }
         val p = data.optJSONObject("payload")
         val imagePaths = p?.optString("image_paths").orEmpty()
         if(imagePaths.isNotBlank()) {
-            val list = JSONArray(imagePaths)
+            val list = ExactJson.arrayValue(imagePaths)
             for(index in 0 until list.length()) {
                 val name = list.optString(index)
                 if(name.isBlank() || name.startsWith("device-asset:")) continue
                 val bytes = images.readImageBytes(name) ?: throw LanSyncException("asset_unavailable")
                 val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-                descriptors.put(JSONObject().put("id", hash).put("attachment_id", "image:$index").put("file_name", "image-$index.png").put("media_type", "image/png").put("size", bytes.size).put("image", true))
+                descriptors.put(ExactJson.objectValue().put("id", hash).put("attachment_id", "image:$index").put("file_name", "image-$index.png").put("media_type", "image/png").put("size", bytes.size).put("image", true))
                 sources += DeviceVaultAsset(hash, "", 0, bytes.size.toLong(), image = name)
                 bytes.fill(0); DeviceVaultShape.remapAssetPath(data,name,"device-asset:$hash")
             }
@@ -703,12 +703,12 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
             if(descriptor.optBoolean("icon")) {
                 val bytes = readIncomingAsset(descriptor)
                 val restored = try { DeviceVaultShape.saveIcon(app,bytes,hash) } finally { bytes.fill(0) }
-                materialized = DeviceVaultShape.remapAssetPath(JSONObject(materialized),"device-asset:$hash",restored).toString(); continue
+                materialized = DeviceVaultShape.remapAssetPath(ExactJson.objectValue(materialized),"device-asset:$hash",restored).toString(); continue
             }
             if(descriptor.optBoolean("image")) {
                 val bytes = readIncomingAsset(descriptor)
                 val restored = try { images.saveImageBytes(bytes, "device-sync-$hash") ?: throw LanSyncException("invalid_asset") } finally { bytes.fill(0) }
-                materialized = DeviceVaultShape.remapAssetPath(JSONObject(materialized),"device-asset:$hash",restored).toString(); continue
+                materialized = DeviceVaultShape.remapAssetPath(ExactJson.objectValue(materialized),"device-asset:$hash",restored).toString(); continue
             }
             val old = existing.firstOrNull { it.id !in keep && !it.isDeleted && it.sha256Hex == hash && it.fileName == name }
             val rowId = if(old != null) old.id else {

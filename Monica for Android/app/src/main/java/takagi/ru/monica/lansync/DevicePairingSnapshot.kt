@@ -15,16 +15,16 @@ internal object DevicePairingSnapshot {
         val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
         var handle: Long? = null
         try {
-            handle = request(JSONObject().put("operation", "replica_open").put("path", journal.absolutePath)
+            handle = request(ExactJson.objectValue().put("operation", "replica_open").put("path", journal.absolutePath)
                 .put("device_id", deviceId).put("key", Base64.encodeToString(key, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)))
                 .getLong("handle")
-            val exported = request(JSONObject().put("operation", "replica_export").put("handle", handle)
+            val exported = request(ExactJson.objectValue().put("operation", "replica_export").put("handle", handle)
                 .put("path", File(directory, "changes.mdbxsync").absolutePath))
             return DevicePasswordExport(REVISION, directory, exported.getString("content_key"))
         } finally {
             key.fill(0)
             try {
-                handle?.let { request(JSONObject().put("operation", "replica_close").put("handle", it)) }
+                handle?.let { request(ExactJson.objectValue().put("operation", "replica_close").put("handle", it)) }
             } finally { if (journal.exists()) check(journal.delete()) }
         }
     }

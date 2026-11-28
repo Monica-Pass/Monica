@@ -44,6 +44,11 @@ public class AutofillFormFixtureActivity extends Activity {
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         String scenario = getIntent().getStringExtra("scenario");
+        // Every scenario owns its geometry; the landscape return case must not
+        // leave later WebView/keyboard fixtures in a shorter inherited viewport.
+        setRequestedOrientation("landscape_return".equals(scenario)
+                ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         render(scenario == null ? "standard" : scenario);
     }
 

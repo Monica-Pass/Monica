@@ -44,11 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStateAtLeast
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordDatabase
@@ -84,6 +83,7 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
     private var didSave = false
     @Volatile private var requestRevoked = false
     private var editorStarted = false
+    private var candidateScanStarted = false
     private var saveRequestId = "direct"
 
     private fun recordSaveEvent(event: AutofillSaveDiagnostics.Event) {
@@ -280,6 +280,7 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
                                     context = applicationContext,
                                     localKeePassDatabaseDao = database.localKeePassDatabaseDao(),
                                     strings = AppLocaleStringResolver(this@AutofillSaveTransparentActivity),
+                                    runStartupMaintenance = false,
                                 ) as T
                             }
                             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
@@ -306,30 +307,34 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
                 }
             )
 
-            val candidates by produceState<List<AutofillSaveCandidate>?>(initialValue = null) {
-                value = try {
-                    withContext(Dispatchers.IO) {
-                        val keepassNames = database.localKeePassDatabaseDao().getAllDatabases().first().associate { it.id to it.name }
-                        val mdbxNames = database.localMdbxDatabaseDao().getAllDatabasesSnapshot().associate { it.id to it.name }
-                        val matches = repository.getAllPasswordEntries().first().sortedBy { it.id }.mapNotNull { entry ->
-                            if (!AutofillSaveMatchPolicy.matchesTarget(entry, packageName, website)) return@mapNotNull null
-                            val account = AutofillSecretResolver.decryptPasswordOrNull(securityManager, entry.username)
-                            if (!AutofillSaveMatchPolicy.matches(entry, account, username, packageName, website)) return@mapNotNull null
-                            AutofillSaveCandidate(entry.id, entry.title, account.orEmpty(), when {
-                                entry.bitwardenVaultId != null -> "Bitwarden"
-                                entry.keepassDatabaseId != null -> (keepassNames[entry.keepassDatabaseId] ?: "KeePass") + entry.keepassGroupPath?.let { " · $it" }.orEmpty()
-                                entry.mdbxDatabaseId != null -> mdbxNames[entry.mdbxDatabaseId] ?: "MDBX"
-                                else -> getString(R.string.autofill_save_local_source)
-                            })
-                        }
-                        val duplicates = matches.groupBy { Triple(it.title, it.account, it.source) }.values.filter { it.size > 1 }
-                            .flatMap { group -> group.mapIndexed { index, item -> item.id to index + 1 } }.toMap()
-                        matches.map { item -> duplicates[item.id]?.let { number ->
-                            item.copy(source = "${item.source} · ${getString(R.string.project_credential_password_number, number)}")
-                        } ?: item }
-                    }
-                } catch (cancelled: CancellationException) { throw cancelled
-                } catch (_: Exception) { emptyList() }
+            val saveRequestAuthorized = {
+                authorized && !requestRevoked && !isFinishing && !isDestroyed &&
+                    SessionManager.lockGeneration.value == lockGenerationAtOpen &&
+                    securityManager.isDataReadCurrent(editorReadGeneration) &&
+                    lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+                    getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
+                    getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == false
+            }
+            var scanAttempt by remember { mutableStateOf(0) }
+            val nativeSaveSource = remember(editorReadGeneration, scanAttempt) {
+                AutofillPasswordSource(applicationContext, securityManager, editorReadGeneration,
+                    saveRequestAuthorized, database, loginCandidatesOnly = true)
+            }
+            DisposableEffect(nativeSaveSource) { onDispose { nativeSaveSource.clear() } }
+            var resolvingCandidate by remember { mutableStateOf(false) }
+            val scan by produceState<AutofillSaveCandidateScan?>(initialValue = null, key1 = nativeSaveSource) {
+                value = null
+                // Install no candidate state until this Activity owns a resumed request.
+                lifecycle.withStateAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) { }
+                candidateScanStarted = true
+                try {
+                    value = loadAutofillSaveCandidates(database, repository, securityManager, nativeSaveSource,
+                        username, packageName, website, getString(R.string.autofill_save_local_source),
+                        { number -> getString(R.string.project_credential_password_number, number) }, saveRequestAuthorized)
+                } catch (cancelled: CancellationException) {
+                    if (!saveRequestAuthorized()) closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED)
+                    throw cancelled
+                }
             }
             var reviewed by remember { mutableStateOf(false) }
             var updateId by remember { mutableStateOf<Long?>(null) }
@@ -345,17 +350,39 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
                 customNeutralColor = settings.customNeutralColor,
                 customNeutralVariantColor = settings.customNeutralVariantColor,
             ) {
-                val matches = candidates
-                if (matches == null) {
+                val currentScan = scan
+                val matches = currentScan?.candidates
+                if (matches == null || resolvingCandidate) {
                     Box(Modifier.then(Modifier.padding(24.dp)), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.loading))
                     }
                     return@MonicaTheme
                 }
-                if (matches.isNotEmpty() && !reviewed) {
+                if (currentScan!!.requiresReview && !reviewed) {
                     LaunchedEffect(Unit) { recordSaveEvent(AutofillSaveDiagnostics.Event.REVIEW_READY) }
                     AutofillSaveReview(matches, listOf(website.ifBlank { appName }, username).filter { it.isNotBlank() }.joinToString(" · "),
-                        onSelect = { updateId = it; reviewed = true }, onCancel = { closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED) })
+                        onSelect = { selected ->
+                            if (!saveRequestAuthorized()) { closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED); return@AutofillSaveReview }
+                            val entry = currentScan.nativeEntries[selected]
+                            if (entry == null) { updateId = selected; reviewed = true }
+                            else {
+                                resolvingCandidate = true
+                                lifecycleScope.launch {
+                                    try {
+                                        val id = nativeSaveSource.materializeMdbxSaveCandidate(entry)
+                                        if (id == null) closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED)
+                                        else { updateId = id; reviewed = true }
+                                    } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (_: Exception) { closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED) }
+                                    finally { resolvingCandidate = false }
+                                }
+                            }
+                        }, onCancel = { closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED) },
+                        incomplete = currentScan.incomplete, unavailableSources = currentScan.unavailableSources,
+                        onRetry = {
+                            if (saveRequestAuthorized()) { reviewed = false; updateId = null; scanAttempt++ }
+                            else closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED)
+                        })
                     return@MonicaTheme
                 }
                 Column(Modifier.fillMaxSize()) {
@@ -368,14 +395,7 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
                         }
                         AddEditPasswordScreen(
                             viewModel = passwordViewModel,
-                            nativeEditorAuthorization = {
-                                authorized && !requestRevoked && !isFinishing && !isDestroyed &&
-                                    SessionManager.lockGeneration.value == lockGenerationAtOpen &&
-                                    securityManager.isDataReadCurrent(editorReadGeneration) &&
-                                    lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
-                                    getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
-                                    getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == false
-                            },
+                            nativeEditorAuthorization = saveRequestAuthorized,
                             localKeePassViewModel = localKeePassViewModel,
                             mdbxDatabasesFallback = resolvedInitialTarget.mdbxDatabasesFallback,
                             passwordId = updateId,
@@ -446,7 +466,7 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
 
     override fun onStop() {
         super.onStop()
-        if (editorStarted && !isChangingConfigurations) closeSave(AutofillSaveDiagnostics.Event.EDITOR_CLOSED)
+        if ((editorStarted || candidateScanStarted) && !isChangingConfigurations) closeSave(AutofillSaveDiagnostics.Event.EDITOR_CLOSED)
     }
 
     private fun blockCurrentTarget(packageName: String, website: String) {

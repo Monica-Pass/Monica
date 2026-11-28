@@ -34,6 +34,7 @@ fun MdbxLocalOpenScreen(
     val operationState by viewModel.operationState.collectAsState()
 
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var restoreBackup by remember { mutableStateOf(false) }
     var masterPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var showMasterPassword by remember { mutableStateOf(false) }
@@ -59,7 +60,10 @@ fun MdbxLocalOpenScreen(
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        selectedUri = uri
+        if (uri != null) { selectedUri = uri; restoreBackup = false }
+    }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { selectedUri = uri; restoreBackup = true }
     }
 
     val keyFilePickerLauncher = rememberLauncherForActivityResult(
@@ -126,6 +130,10 @@ fun MdbxLocalOpenScreen(
                         val submit: () -> Unit = submit@ {
                             selectedUri?.let { uri ->
                                 submitted = true
+                                if (restoreBackup) {
+                                    viewModel.restoreCompleteMdbxBackup(uri, masterPassword, unlockMethod, keyFile)
+                                    return@submit
+                                }
                                 viewModel.importLocalVault(
                                     sourceUri = uri,
                                     name = null,
@@ -151,7 +159,7 @@ fun MdbxLocalOpenScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.mdbx_creating_vault))
                     } else {
-                        Text(stringResource(R.string.mdbx_open_vault_button))
+                        Text(stringResource(if (restoreBackup) R.string.webdav_restore_backup_title else R.string.mdbx_open_vault_button))
                     }
                 }
             }
@@ -187,6 +195,10 @@ fun MdbxLocalOpenScreen(
                         Icon(Icons.Default.FolderOpen, null, Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.mdbx_open_local_vault_button))
+                    }
+                    OutlinedButton(onClick = { backupPicker.launch(arrayOf("application/zip", "application/octet-stream")) },
+                        modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.webdav_restore_backup_title))
                     }
                     selectedUri?.let { uri ->
                         ListItem(

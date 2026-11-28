@@ -120,7 +120,8 @@ class SecureItemRepository(
     
     suspend fun getItemById(id: Long): SecureItem? {
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(id)) return monicaKeePassStore.value?.getSecure(id, true)
-        return secureItemDao.getItemById(id)
+        val item = secureItemDao.getItemById(id) ?: return null
+        return if (item.mdbxDatabaseId != null) requireNotNull(mdbxRepository).loadNativeSecureItem(item) else item
     }
 
     suspend fun ensureMdbxCopyForBinding(
@@ -174,6 +175,7 @@ class SecureItemRepository(
             keepassEntryUuid = null,
             keepassGroupUuid = null,
             mdbxDatabaseId = databaseId,
+            mdbxNativeRef = existingCopy?.mdbxNativeRef,
             mdbxFolderId = mdbxFolderId,
             bitwardenVaultId = null,
             bitwardenCipherId = null,
@@ -221,6 +223,16 @@ class SecureItemRepository(
     }
 
     suspend fun insertItems(items: List<SecureItem>): List<Long> {
+        if (items.any { it.mdbxDatabaseId != null }) {
+            require(items.all { it.id == 0L })
+            val saved = mutableMapOf<Int, Long>()
+            items.withIndex().groupBy { it.value.mdbxDatabaseId }.forEach { (databaseId, group) ->
+                val ids = if (databaseId == null) insertItems(group.map { it.value })
+                    else requireNotNull(mdbxRepository).saveNativeSecureItems(group.map { it.value }).map { it.id }
+                group.zip(ids).forEach { (entry, id) -> saved[entry.index] = id }
+            }
+            return items.indices.map { saved.getValue(it) }
+        }
         items.mapNotNull { it.mdbxDatabaseId }.distinct().forEach { mdbxRepository?.requireRoomMirrorAllowed(it) }
         if (items.isEmpty()) return emptyList()
         require(items.all { it.id == 0L }) { "Batch insert only accepts new secure items" }
@@ -251,6 +263,10 @@ class SecureItemRepository(
     }
     
     suspend fun insertItem(item: SecureItem): Long {
+        if (item.mdbxDatabaseId != null) {
+            require(item.id == 0L)
+            return requireNotNull(mdbxRepository).saveNativeSecureItems(listOf(item)).single().id
+        }
         if (item.keepassDatabaseId?.let(::usesOriginalKeePass) == true) {
             require(item.id == 0L) { "New original-vault items cannot use a Room identity" }
             return requireNotNull(monicaKeePassStore.value).saveSecure(item).id
@@ -286,6 +302,12 @@ class SecureItemRepository(
         }
         item.mdbxDatabaseId?.let { mdbxRepository?.requireRoomMirrorAllowed(it) }
         val existingItem = if (item.id != 0L) secureItemDao.getItemById(item.id) else null
+        if (item.mdbxDatabaseId != null) {
+            require(existingItem?.mdbxDatabaseId == item.mdbxDatabaseId) { "Use an explicit copy for cross-vault moves" }
+            requireNotNull(mdbxRepository).saveNativeSecureItems(listOf(item))
+            return
+        }
+        require(existingItem?.mdbxDatabaseId == null) { "Use an explicit copy for cross-vault moves" }
         val normalizedItem = BitwardenMutationStateHelper.normalizeSecureItemUpdate(existingItem, item)
         commitMirrorThenRoom(
             mirrorCommit = {
@@ -312,6 +334,13 @@ class SecureItemRepository(
     }
 
     suspend fun updateItems(items: List<SecureItem>) {
+        if (items.any { it.mdbxDatabaseId != null }) {
+            items.groupBy { it.mdbxDatabaseId }.forEach { (databaseId, group) ->
+                if (databaseId == null) updateItems(group)
+                else requireNotNull(mdbxRepository).saveNativeSecureItems(group)
+            }
+            return
+        }
         val native = items.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.id) }
         if (native.isNotEmpty()) {
             native.forEach { requireNotNull(monicaKeePassStore.value).saveSecure(it) }
@@ -327,6 +356,7 @@ class SecureItemRepository(
 
         val existingById = secureItemDao.getItemsByIds(items.map(SecureItem::id)).associateBy(SecureItem::id)
         check(existingById.size == items.size) { "Batch update contains missing secure items" }
+        require(existingById.values.none { it.mdbxDatabaseId != null }) { "Use an explicit copy for cross-vault moves" }
         val normalizedItems = items.map { item ->
             BitwardenMutationStateHelper.normalizeSecureItemUpdate(existingById.getValue(item.id), item)
         }
@@ -353,6 +383,10 @@ class SecureItemRepository(
     }
     
     suspend fun deleteItem(item: SecureItem) {
+        if (item.mdbxDatabaseId != null) {
+            requireNotNull(mdbxRepository).saveNativeSecureItems(listOf(item.copy(isDeleted = true)))
+            return
+        }
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(item.id)) {
             deleteOriginalKeePassItem(item, false)
             return
@@ -365,6 +399,13 @@ class SecureItemRepository(
     }
 
     suspend fun deleteItems(items: List<SecureItem>) {
+        if (items.any { it.mdbxDatabaseId != null }) {
+            items.groupBy { it.mdbxDatabaseId }.forEach { (databaseId, group) ->
+                if (databaseId == null) deleteItems(group)
+                else requireNotNull(mdbxRepository).saveNativeSecureItems(group.map { it.copy(isDeleted = true) })
+            }
+            return
+        }
         if (items.isEmpty()) return
         val native = items.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.id) }
         if (native.isNotEmpty()) {
@@ -384,7 +425,8 @@ class SecureItemRepository(
             monicaKeePassStore.value?.getSecure(id)?.let { deleteOriginalKeePassItem(it, false) }
             return
         }
-        val item = secureItemDao.getItemById(id)
+        val item = getItemById(id)
+        if (item?.mdbxDatabaseId != null) { deleteItem(item); return }
         commitMirrorThenRoom(
             mirrorCommit = { item?.let { mdbxRepository?.deleteSecureItem(it) } },
             roomCommit = { secureItemDao.deleteItemById(id) },
@@ -416,6 +458,15 @@ class SecureItemRepository(
         if (native.isNotEmpty()) {
             native.forEach { (id, order) -> updateItem(requireNotNull(getItemById(id)).copy(sortOrder = order)) }
             updateSortOrders(items - native.toSet())
+            return
+        }
+        val nativeMdbx = items.mapNotNull { (id, order) ->
+            secureItemDao.getItemById(id)?.takeIf { it.mdbxDatabaseId != null }?.let { it to order }
+        }
+        if (nativeMdbx.isNotEmpty()) {
+            val changed = nativeMdbx.map { (item, order) -> requireNotNull(mdbxRepository).loadNativeSecureItem(item).copy(sortOrder = order) }
+            updateItems(changed)
+            updateSortOrders(items.filterNot { pair -> nativeMdbx.any { it.first.id == pair.first } })
             return
         }
         val orderById = items.toMap()
@@ -587,6 +638,8 @@ class SecureItemRepository(
      * 软删除项目（移动到回收站）
      */
     suspend fun softDeleteItem(item: SecureItem): SecureItem {
+        if (item.mdbxDatabaseId != null) return requireNotNull(mdbxRepository)
+            .saveNativeSecureItems(listOf(item.copy(isDeleted = true))).single()
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(item.id)) {
             deleteOriginalKeePassItem(item, true)
             return item.copy(isDeleted = true, deletedAt = Date())
@@ -620,6 +673,8 @@ class SecureItemRepository(
      * 恢复已删除的项目
      */
     suspend fun restoreItem(item: SecureItem): SecureItem {
+        if (item.mdbxDatabaseId != null) return requireNotNull(mdbxRepository)
+            .saveNativeSecureItems(listOf(item.copy(isDeleted = false))).single()
         val restoredItem = item.copy(
             isDeleted = false,
             deletedAt = null,

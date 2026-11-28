@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scan_incomplete">تعذّر التحقق من بعض العناصر</string>
+    <string name="autofill_save_scan_incomplete_description">قد يوجد عنصر مطابق بالفعل. أعد المحاولة أو اختر عنصرًا تم تحميله أو اختر صراحةً إنشاء عنصر جديد.</string>
+</resources>

@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">Eksik veya doğrulanmamış — başarılı yedek sayılmaz</string>
     <string name="folder_backup_permanent">Elle alınan yedek · kalıcı saklanır</string>
     <string name="folder_backup_restore">Yedeği geri yükle</string>
+    <string name="folder_backup_new_password_hint">Yedekler için ayrı bir parola kullanın ve geri yükleme için saklayın.</string>
+    <string name="folder_backup_rules">Yedekleme kuralları</string>
 </resources>

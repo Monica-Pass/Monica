@@ -160,7 +160,7 @@ object AutofillDatasetBuilder {
                 
                 InlinePresentation(builder.build().slice, effectiveSpec, false)
             } catch (e: Exception) {
-                android.util.Log.e("DatasetBuilder", "Failed to create inline presentation", e)
+                takagi.ru.monica.autofill_ng.core.AutofillLogger.e("DatasetBuilder", "Failed to create inline presentation", e)
                 null
             }
         }
@@ -211,7 +211,7 @@ object AutofillDatasetBuilder {
                     createDefaultIcon(context)
                 }
             } catch (e: Exception) {
-                android.util.Log.w("DatasetBuilder", "Failed to create app icon", e)
+                takagi.ru.monica.autofill_ng.core.AutofillLogger.w("DatasetBuilder", "Failed to create app icon", e)
                 createDefaultIcon(context)
             }
         }

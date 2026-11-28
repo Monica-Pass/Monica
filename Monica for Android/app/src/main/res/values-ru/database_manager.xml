@@ -30,4 +30,7 @@
     <string name="manager_parent">Вверх</string>
     <string name="manager_right_pane">Правая панель</string>
     <string name="manager_switch_pane">Панель переключения</string>
+    <string name="manager_resume_transfer">Продолжить перенос папки</string>
+    <string name="mdbx_saved_pending_sync">Сохранено локально · Ожидание синхронизации</string>
+    <string name="mdbx_saved_sync_failed">Сохранено локально · Ошибка синхронизации</string>
 </resources>

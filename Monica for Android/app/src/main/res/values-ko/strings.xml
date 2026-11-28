@@ -2342,7 +2342,7 @@
     <string name="custom_mnemonic_words_optional">맞춤 니모닉 단어(선택 사항)</string>
     <string name="custom_mnemonic_words_placeholder">예: cloud river Maple</string>
     <string name="custom_mnemonic_words_hint">단어를 공백이나 쉼표로 구분하세요. 생성된 구문은 이러한 단어를 혼합합니다.</string>
-    <string name="generator_history_description">자동 완성을 통해 생성되고 사용되는 비밀번호는 여기에 표시됩니다.</string>
+    <string name="generator_history_description">생성기와 자동 완성에 표시된 비밀번호가 여기에 자동 저장됩니다. 최근 항목을 최대 50개 보관합니다.</string>
     <string name="character_types">문자 유형</string>
     <string name="include_uppercase">대문자 포함(A-Z)</string>
     <string name="include_lowercase">소문자 포함(a-z)</string>

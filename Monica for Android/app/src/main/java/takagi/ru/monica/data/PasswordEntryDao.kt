@@ -11,6 +11,21 @@ import kotlinx.coroutines.flow.Flow
  */
 @Dao
 interface PasswordEntryDao {
+    // Save matching needs the account and ownership metadata, never passwords or large notes.
+    @Transaction
+    @Query("""
+        SELECT id, title, website, username, appPackageName, loginType,
+            keepassDatabaseId, keepassGroupPath,
+            keepass_entry_uuid AS keepassEntryUuid, keepass_group_uuid AS keepassGroupUuid,
+            bitwarden_vault_id AS bitwardenVaultId, bitwarden_cipher_id AS bitwardenCipherId,
+            bitwarden_folder_id AS bitwardenFolderId, bitwarden_revision_date AS bitwardenRevisionDate,
+            bitwarden_local_modified AS bitwardenLocalModified
+        FROM password_entries
+        WHERE mdbx_database_id IS NULL AND isDeleted = 0 AND isArchived = 0
+        ORDER BY id
+    """)
+    suspend fun getAutofillSaveMatchRows(): List<AutofillSaveMatchRow>
+
     @Query("SELECT * FROM password_entries WHERE keepassDatabaseId IS NULL AND mdbx_database_id IS NULL AND bitwarden_vault_id IS NULL ORDER BY id")
     suspend fun getDeviceSyncLocalPasswords(): List<PasswordEntry>
     /** Metadata projection for common-field suggestions; never select password material. */
@@ -363,7 +378,7 @@ interface PasswordEntryDao {
         updateGroupCoverStatus(id, true)
     }
 
-    @Query("UPDATE password_entries SET appPackageName = :packageName, appName = :appName, updatedAt = :now WHERE website = :website AND website != ''")
+    @Query("UPDATE password_entries SET appPackageName = :packageName, appName = :appName, updatedAt = :now WHERE website = :website AND website != '' AND mdbx_database_id IS NULL")
     suspend fun updateAppAssociationByWebsite(
         website: String,
         packageName: String,
@@ -371,7 +386,7 @@ interface PasswordEntryDao {
         now: Long = System.currentTimeMillis()
     )
 
-    @Query("UPDATE password_entries SET appPackageName = :packageName, appName = :appName, updatedAt = :now WHERE title = :title AND title != ''")
+    @Query("UPDATE password_entries SET appPackageName = :packageName, appName = :appName, updatedAt = :now WHERE title = :title AND title != '' AND mdbx_database_id IS NULL")
     suspend fun updateAppAssociationByTitle(
         title: String,
         packageName: String,
@@ -504,6 +519,11 @@ interface PasswordEntryDao {
     @Transaction
     @Query("SELECT * FROM password_entries WHERE mdbx_database_id = :databaseId AND isDeleted = 0 AND isArchived = 0")
     suspend fun getByMdbxDatabaseIdSync(databaseId: Long): List<PasswordEntry>
+
+    /** Identity reconciliation includes hidden projections; it never discloses tombstone payloads. */
+    @Query("SELECT * FROM password_entries WHERE mdbx_database_id = :databaseId")
+    suspend fun getAllByMdbxDatabaseIdSync(databaseId: Long): List<PasswordEntry>
+
     
     /**
      * 检查是否存在相同的密码条目(根据title、username、website匹配)
@@ -706,7 +726,8 @@ interface PasswordEntryDao {
 
     /** Local hide state only; native credentials and their revision never come from this projection. */
     @Query("""
-        SELECT CASE WHEN replica_group_id GLOB 'password:*' AND LENGTH(replica_group_id) > 9
+        SELECT CASE WHEN mdbx_native_ref IS NOT NULL AND replica_group_id IS NOT NULL THEN replica_group_id
+            WHEN replica_group_id GLOB 'password:*' AND LENGTH(replica_group_id) > 9
             THEN replica_group_id ELSE 'password:' || id END
         FROM password_entries WHERE mdbx_database_id = :databaseId AND (isDeleted = 1 OR isArchived = 1)
     """)
@@ -1123,6 +1144,9 @@ interface PasswordEntryDao {
     @Transaction
     @Query("SELECT * FROM password_entries WHERE bitwarden_vault_id = :vaultId AND bitwarden_cipher_id IS NULL AND isDeleted = 0")
     suspend fun getLocalEntriesPendingUpload(vaultId: Long): List<PasswordEntry>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM password_entries WHERE bitwarden_vault_id = :vaultId AND bitwarden_cipher_id IS NULL AND isDeleted = 0)")
+    suspend fun hasLocalEntriesPendingUpload(vaultId: Long): Boolean
 
     /**
      * 修复历史上缺失待上传标记的 Bitwarden 本地新建条目。

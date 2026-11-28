@@ -9,6 +9,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.first
@@ -43,6 +46,7 @@ class PasswordHistoryManager(context: Context) {
         .map { preferences ->
             decodeHistoryPayload(preferences[HISTORY_KEY])
         }
+        .flowOn(Dispatchers.IO)
 
     suspend fun addHistory(
         password: String,
@@ -50,12 +54,19 @@ class PasswordHistoryManager(context: Context) {
         domain: String = "",
         username: String = "",
         type: String = "AUTOFILL"
-    ) {
+    ) = withContext(Dispatchers.IO) {
+        if (password.isBlank()) return@withContext
         appContext.passwordHistoryDataStore.edit { preferences ->
-            val currentHistory = decodeHistoryPayload(preferences[HISTORY_KEY])
+            // Never replace an unreadable history with an apparently empty one.
+            val currentHistory = decodeHistoryPayloadOrThrow(preferences[HISTORY_KEY])
+            val latest = currentHistory.firstOrNull()
+            if (latest?.password == password && latest.type == type &&
+                latest.packageName == packageName && latest.domain == domain && latest.username == username) {
+                return@edit
+            }
             val newRecord = PasswordGenerationHistory(
                 password = password,
-                timestamp = System.currentTimeMillis(),
+                timestamp = maxOf(System.currentTimeMillis(), (currentHistory.maxOfOrNull { it.timestamp } ?: 0L) + 1L),
                 packageName = packageName,
                 domain = domain,
                 username = username,
@@ -89,7 +100,7 @@ class PasswordHistoryManager(context: Context) {
 
     suspend fun deleteHistory(timestamp: Long) {
         appContext.passwordHistoryDataStore.edit { preferences ->
-            val currentHistory = decodeHistoryPayload(preferences[HISTORY_KEY])
+            val currentHistory = decodeHistoryPayloadOrThrow(preferences[HISTORY_KEY])
             val updatedHistory = currentHistory.filter { it.timestamp != timestamp }
             preferences[HISTORY_KEY] = encodeHistoryPayload(updatedHistory)
         }
@@ -112,17 +123,13 @@ class PasswordHistoryManager(context: Context) {
     }
 
     private fun decodeHistoryPayload(raw: String?): List<PasswordGenerationHistory> {
+        return runCatching { decodeHistoryPayloadOrThrow(raw) }.getOrDefault(emptyList())
+    }
+
+    private fun decodeHistoryPayloadOrThrow(raw: String?): List<PasswordGenerationHistory> {
         if (raw.isNullOrBlank()) return emptyList()
-        val historyJson = runCatching {
-            if (securityManager.looksLikeMonicaCiphertext(raw)) {
-                securityManager.decryptData(raw)
-            } else {
-                raw
-            }
-        }.getOrDefault("[]")
-        return runCatching {
-            json.decodeFromString<List<PasswordGenerationHistory>>(historyJson)
-        }.getOrDefault(emptyList())
+        val historyJson = if (securityManager.looksLikeMonicaCiphertext(raw)) securityManager.decryptData(raw) else raw
+        return json.decodeFromString<List<PasswordGenerationHistory>>(historyJson)
     }
 
     private fun encodeHistoryPayload(history: List<PasswordGenerationHistory>): String {

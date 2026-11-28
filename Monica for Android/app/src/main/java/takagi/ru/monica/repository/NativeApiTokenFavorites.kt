@@ -43,14 +43,14 @@ internal object NativeApiTokenFavorites {
         }
     }
 
-    fun addCommands(vault: MdbxVault, entryId: String, collectionId: String, collectionExists: Boolean): List<MdbxWriteCommand> {
+    fun addCommands(vault: MdbxVault, entryId: String, collectionId: String, collectionExists: Boolean, identity: (String) -> String = { UUID.randomUUID().toString() }): List<MdbxWriteCommand> {
         val existing = if (collectionExists) labelIds(vault, collectionId).firstOrNull() else null
-        val labelId = existing ?: UUID.randomUUID().toString()
+        val labelId = existing ?: identity("favorite-label")
         return buildList {
             if (existing == null) add(MdbxWriteCommand.CreateObjectLabel(
                 labelId, collectionId, LABEL_NAME, "{\"kind\":\"monica-api-token-favorites\"}", 1u
             ))
-            add(MdbxWriteCommand.AssignObjectLabel(UUID.randomUUID().toString(), entryId, labelId))
+            add(MdbxWriteCommand.AssignObjectLabel(identity("favorite-assignment"), entryId, labelId))
         }
     }
 }

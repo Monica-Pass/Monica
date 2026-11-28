@@ -51,6 +51,7 @@ class NearbyMetadataAssetsInstrumentedTest {
         val owner=UUID.randomUUID().toString(); val folderId=UUID.randomUUID().toString()
         val preferenceNames = mutableListOf<String>()
         takagi.ru.monica.security.SessionManager.markUnlocked()
+        takagi.ru.monica.repository.Mdbx2NativeReadSessions.updateForeground(true)
         try {
             paths.forEachIndexed { index,path ->
                 val vault=createVaultWithTigaMode(path.absolutePath,password,"metadata-bridge-$index",MdbxTigaMode.SKY)
@@ -98,6 +99,7 @@ class NearbyMetadataAssetsInstrumentedTest {
             paths.forEach { repository.deleteOwnedVaultFile(it) }
             preferenceNames.forEach { context.deleteSharedPreferences(it) }
             takagi.ru.monica.security.SessionManager.markLocked()
+            takagi.ru.monica.repository.Mdbx2NativeReadSessions.updateForeground(false)
             check(directory.canonicalFile.parentFile==context.cacheDir.canonicalFile); directory.deleteRecursively()
         }
     }

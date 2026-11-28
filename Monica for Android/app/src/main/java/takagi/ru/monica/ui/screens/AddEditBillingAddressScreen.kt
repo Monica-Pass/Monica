@@ -196,6 +196,8 @@ fun AddEditBillingAddressScreen(
         hasAppliedInitialStorage = true
     }
 
+    var expectedMdbxRef by remember(addressId) { mutableStateOf<String?>(null) }
+
     LaunchedEffect(addressId, embeddedDraft?.id) {
         if (addressId != null || embeddedDraft != null) {
             if (hasLoadedExistingFields) return@LaunchedEffect
@@ -203,6 +205,7 @@ fun AddEditBillingAddressScreen(
                 val parsedData = withContext(Dispatchers.Default) {
                     viewModel.parseAddressData(item.itemData)
                 } ?: BillingAddressData()
+                expectedMdbxRef = item.mdbxNativeRef
                 cardFaceEditor.load(item, parsedData.cardFace)
                 isDefault = parsedData.isDefault
                 editorSectionOrder = parsedData.editorSectionOrder
@@ -318,6 +321,7 @@ fun AddEditBillingAddressScreen(
                         ).await()
                     } else {
                         viewModel.updateAddress(
+                            expectedMdbxRef = expectedMdbxRef,
                             id = currentId, title = effectiveTitle, addressData = addressData,
                             notes = notes, isFavorite = isFavorite,
                             imagePaths = cardFaceEditor.item?.imagePaths.orEmpty(),

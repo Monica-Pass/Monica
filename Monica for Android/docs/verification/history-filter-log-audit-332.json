@@ -1,0 +1,260 @@
+{
+  "version": "1.0.332 unreleased / ordinary12 / FD39",
+  "date": "2026-11-28",
+  "device": "Existing MuMu0, Android35, x86_64, synthetic users27/28",
+  "editions": {
+    "main": {
+      "jvm": 45,
+      "buildSeconds": 110.68990920000942,
+      "sourceUnchanged": true,
+      "device": {
+        "history": {
+          "tests": 8,
+          "runnerSeconds": 10.634,
+          "driverSeconds": 13.447184999997262,
+          "artifacts": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+              "sha256": "6f6214201f1c54094ef84708e6e354f9f81bac5e23602ed984aa3681de2448ff"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\main\\test\\app-debug-androidTest.apk",
+              "sha256": "e7655b4ad0491f96272bacbf69b5883ea4a360407a749383a937e3b0b22caae9"
+            }
+          ]
+        },
+        "large": {
+          "tests": 1,
+          "runnerSeconds": 2.112,
+          "driverSeconds": 5.118507999985013,
+          "artifacts": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+              "sha256": "6f6214201f1c54094ef84708e6e354f9f81bac5e23602ed984aa3681de2448ff"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\main\\test\\app-debug-androidTest.apk",
+              "sha256": "e7655b4ad0491f96272bacbf69b5883ea4a360407a749383a937e3b0b22caae9"
+            }
+          ]
+        },
+        "framework": {
+          "tests": 8,
+          "runnerSeconds": 19.189,
+          "driverSeconds": 22.521324400033336,
+          "artifacts": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+              "sha256": "6f6214201f1c54094ef84708e6e354f9f81bac5e23602ed984aa3681de2448ff"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\main\\test\\app-debug-androidTest.apk",
+              "sha256": "649ff0aefbb25d45bcfe150ce04aa1d9ac81f8e2e13f56d3ad33b7d53eb31d07"
+            }
+          ]
+        }
+      },
+      "distinctDeviceTests": 16
+    },
+    "fd": {
+      "jvm": 45,
+      "buildSeconds": 116.81491539999843,
+      "sourceUnchanged": true,
+      "device": {
+        "history": {
+          "tests": 8,
+          "runnerSeconds": 9.58,
+          "driverSeconds": 11.933718400017824,
+          "artifacts": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+              "sha256": "33adcbca3b70c9a2dda7697d90f856a0c5471f3e21d1c9cf6584f65f4535ed58"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\fd\\test\\app-debug-androidTest.apk",
+              "sha256": "6258a7095139dc2cf76c1f2f1a5701d8e343022b2b302f893c2c7a60ba1111d7"
+            }
+          ]
+        },
+        "large": {
+          "tests": 1,
+          "runnerSeconds": 1.933,
+          "driverSeconds": 4.477457000000868,
+          "artifacts": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+              "sha256": "33adcbca3b70c9a2dda7697d90f856a0c5471f3e21d1c9cf6584f65f4535ed58"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\fd\\test\\app-debug-androidTest.apk",
+              "sha256": "6258a7095139dc2cf76c1f2f1a5701d8e343022b2b302f893c2c7a60ba1111d7"
+            }
+          ]
+        },
+        "framework": {
+          "tests": 8,
+          "runnerSeconds": 22.815,
+          "driverSeconds": 25.15977919998113,
+          "artifacts": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+              "sha256": "33adcbca3b70c9a2dda7697d90f856a0c5471f3e21d1c9cf6584f65f4535ed58"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\fd\\test\\app-debug-androidTest.apk",
+              "sha256": "18b4eaf06c6db90df5fba1d92442e0541d725d4bf7c9280ee235046b56f34ce6"
+            }
+          ]
+        }
+      },
+      "distinctDeviceTests": 16
+    }
+  },
+  "sourceValidation": {
+    "shared": {
+      "app/src/main/java/takagi/ru/monica/autofill_ng/core/AutofillLogSanitizer.kt": "c235eccfefd8019c4ac1287685f359948641673e55c92c5d8ce68cfc98ccdbe3",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/core/AutofillLogger.kt": "c39024d143997d612934036baceb80e3cd477779e47ce84cd7e5d5c6a3dca674",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/core/AutofillDiagnostics.kt": "98a24f78c3e071e0a078b04c4bad6b40e54fad9ee8ebcffaaf281d61090b5a81",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/MonicaAutofillServiceNg.kt": "4d50dd98d0ef2c30a377173562723deeb505c1bee41e1607ac07767e94ee12b6",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPickerActivityV2.kt": "75b6696ee2d7ce9f15abce7dd07560df254f8776b4a48deb07f002a3ab1782f2",
+      "app/src/main/java/takagi/ru/monica/data/HistoryFilterPreferences.kt": "87e0dcbe2eaa9c22a1435e2583ea9fac5817bf6931948b5e3e77b876516f96df",
+      "app/src/main/java/takagi/ru/monica/ui/screens/GeneratorHistorySheet.kt": "0d0dfdbe86fb8093dd0e182013483d8ce242f7779416344bcbad305577a60f6d",
+      "app/src/main/java/takagi/ru/monica/ui/screens/GeneratorScreen.kt": "d5cfb9c0c948f205af1b16828f53f64b70e31d46b86e8b8cf41ad209135ef14d",
+      "app/src/test/java/takagi/ru/monica/autofill_ng/AutofillLogPrivacyTest.kt": "e6286827365a259434fee5d3998f7d1954615e352c29236c4b9e9393fed03ef7",
+      "app/src/test/java/takagi/ru/monica/data/HistoryFilterSettingsTest.kt": "c7996fb746d3ee689d3041b93bc3db6456b8370c1d58f3fe904033c5ff8b8b81",
+      "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillLogPrivacyInstrumentedTest.kt": "e11e839fb61e7791e84f7ce33354fc195280616c74dcaf4948bd361277155289",
+      "app/src/androidTest/java/takagi/ru/monica/ui/GeneratorHistoryInstrumentedTest.kt": "771da384754ab60c72286439a34d73e7b5c4b49f76607156a7f01ee930545c2e",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/ActiveFillNotificationHelper.kt": "6cba9137dc7313ec566eaacfe637acd7f90bd5bfa465afbb77dbfc4c5b7e21d1",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillAuthenticationActivity.kt": "ae4ceb349229978a70295f834a7c28e5108d9a3d2d951b53fb58c0c977510677",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSaveActivity.kt": "ad25d18b292cf917cdbf47d3ac920bacd33dfee995169bdc7e3d3a5d6710876e",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSecretResolver.kt": "951325fee3a6d6230b0235afe51624f81f5a017869c7fadfd7c3493a71f3de17",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/BiometricAuthActivity.kt": "336a03ab16d830bca0838e64da7a91d2e0636ccf5db71ddb0e64544e90bab6ba",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/builder/AutofillDatasetBuilder.kt": "20df6371a1ce85ae774b9bed8a2a1d1ad20f1babcfa747b6b8c3bc8ba2042327",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/builder/FilledDataBuilderNg.kt": "8cffb4cc2c4c941ce6e664180e16dab7bc2e55f5ddbf308df2b701938cc1b74f",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/builder/FillResponseBuilderNg.kt": "b627b650bf14647810c2c0d56cd435f33b8210a958be104d286c794051b650e3",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/protection/AutofillProtection.kt": "da1debbb5212499270e216351bbb59e70d9d8ebdc90d2bb6671f2cdc3c628cf1",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/protection/AutofillProtectionService.kt": "d0b3b1947c4a7ef72754fa80123e2451153155aa1e38c1e59649b0af72917d9d",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/service/AutofillOtpNotificationService.kt": "ad7ef652fe8a3f2ea4fa805e3eabfd3a3b9c7eb32f3878b3f5cebeaf247c318d",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/ui/AppIconCache.kt": "1b973696d87238f1d39699303d0b0c16849ccd900be0b4b62db57713da1528ca",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/ui/FaviconCache.kt": "e08c4e42f216d7af9e8f8a69fe8710436f62ad7e04dafc9a1a14f9c165e23f97",
+      "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillFlowInstrumentedTest.kt": "1de2753dcf79d9b0295c918902756170538e0b8690e24796fdc4b34609cde3e6",
+      "app/src/main/res/values/generator_history_filters.xml": "1ee9cd10b9407e894f33a592ec83d95085996ae52967bc61a3ad34b5d5ad16ee",
+      "app/src/main/res/values-ar/generator_history_filters.xml": "ef90d3c12183a102f07bf66d97e30356b48d55d85dd4052db1050ae9870926a4",
+      "app/src/main/res/values-b+lzh/generator_history_filters.xml": "72388f9abc5e4c767ff46073a8985befc34db10ae5155ecae852791aa548484a",
+      "app/src/main/res/values-b+zh+Hant/generator_history_filters.xml": "c97bf26672107441b5604c955ee35886652ae120f47f38c5fe9ef0e9b05566a2",
+      "app/src/main/res/values-b+zh+Hant+TW/generator_history_filters.xml": "dbefe98aa4f07607a180491fb5c7cfce7a0366a9ba6ae2c07eea85f146f57b46",
+      "app/src/main/res/values-de/generator_history_filters.xml": "73875f9ec8cd99cdd815ecd261fbe8cb511c1490602f4eee85356489b3575b15",
+      "app/src/main/res/values-es/generator_history_filters.xml": "2fd3190244770170017075fb8e19f86c6f145711d61f17b1651e42763e744a3a",
+      "app/src/main/res/values-fr/generator_history_filters.xml": "538dd643441c572724760feb0ecf872c42172d32e012802e2f6e606a18cb5621",
+      "app/src/main/res/values-in/generator_history_filters.xml": "86bf0fd19b4ea674a7a250722064d9f15e1ff4bd8a26e9edc99a4dcced238553",
+      "app/src/main/res/values-it/generator_history_filters.xml": "6eb48d37f9f9438ff85bc89ff48bbb95ed941a6831f5c0945f45a085ac9ff191",
+      "app/src/main/res/values-ja/generator_history_filters.xml": "1265ef39234374022cc0d1dbf76870b0c93b6340f8c214012ee4778faafe6a02",
+      "app/src/main/res/values-ko/generator_history_filters.xml": "b232bdfa271b58144723b0bed16eeeb15b6154a7fcadc16b474c189f4ec04f87",
+      "app/src/main/res/values-pl/generator_history_filters.xml": "a9c8a127ab88e06a8e8a41604b31ee7b7007f9df3e42d8943deb8670f3a38221",
+      "app/src/main/res/values-pt/generator_history_filters.xml": "b7cdd28840854b378ade28bf907994b783c12ee2ca2936dab2105d52b6050df1",
+      "app/src/main/res/values-pt-rBR/generator_history_filters.xml": "461534a2d8df4a202d893a356339aefd1950b6c679a0be38d7518a997f293c5d",
+      "app/src/main/res/values-ru/generator_history_filters.xml": "c2f8b5b74f66a35d1f2255115db8c826f8c365e26d7a5448ef6e9d68bcfaaa84",
+      "app/src/main/res/values-tr/generator_history_filters.xml": "fd9211de7ac4792d732e954a7064f95e68a27945b30d371b228b5c78d4febf10",
+      "app/src/main/res/values-vi/generator_history_filters.xml": "36f26ddcfd70f6d08b354f11129fb83e88f7d040cbebeaa11c37383b471e0525",
+      "app/src/main/res/values-zh/generator_history_filters.xml": "e1c5ee877063d92478241dc432256fd66a5e5f003961991233aeb23a427fd6f4"
+    },
+    "resourceConfigurations": 19,
+    "resourceValues": 76,
+    "checks": [
+      {
+        "command": [
+          "C:\\Users\\joyins\\Desktop\\Monica-all\\.codex-worktrees\\monica-fdroid-nearby-steam\\scripts\\check-fdroid-release.py"
+        ],
+        "exit": 0,
+        "output": "Metadata checked: `v1.0.332` / `takagi.ru.monica.fdroid`, versionCode `39`.\n\nStatic version fields, existing tags and F-Droid changelog files checked. No APK build, tag creation or Release publication was performed. F-Droid builds and publication are handled separately by F-Droid.\n\n"
+      },
+      {
+        "command": [
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "C:\\Users\\joyins\\Desktop\\Monica-all\\.codex-worktrees\\monica-fdroid-nearby-steam\\scripts",
+          "-p",
+          "test_fdroid_release.py"
+        ],
+        "exit": 0,
+        "output": "......\n----------------------------------------------------------------------\nRan 6 tests in 0.063s\n\nOK\n"
+      }
+    ],
+    "freeBytes": {
+      "C": 56083656704,
+      "D": 134583758848
+    }
+  },
+  "cleanup": {
+    "complete": true,
+    "usersRemoved": [
+      "27",
+      "28"
+    ],
+    "remainingUsers": "Users:\n\tUserInfo{0:Owner:4c13} running\n\tUserInfo{10:Monica_KMP_Migration_20261108:1030}\n\tUserInfo{11:Monica_Harmony_Bridge_20261111:1030}\n\tUserInfo{12:Monica_Harmony_Return_20261112:1030}\n\tUserInfo{16:Monica_Unified_Forms_20261123:1030}",
+    "currentUser": "0",
+    "mumuRunning": true,
+    "deleted": [
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+        "bytes": 103299793,
+        "sha256": "428C9D9788D5AB8C4D660B9DD300CEE87DA7FD67044B995DA7EF9EFA443CF8E9",
+        "reason": "Previous task complete; superseded Debug/test APK; final successor installed and verified",
+        "successor": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\main\\test\\app-debug-androidTest.apk",
+        "bytes": 13732244,
+        "sha256": "AECF5DE48592F21A576AA25286373DE5AE56DF4298E6C81D01E85B3C3BE2DC7B",
+        "reason": "Previous task complete; superseded Debug/test APK; final successor installed and verified",
+        "successor": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\main\\test\\app-debug-androidTest.apk"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+        "bytes": 90652131,
+        "sha256": "E254490B2E0C697F2BCF91875F13727BBEFAAF1C891905980FF95FF0383EF055",
+        "reason": "Previous task complete; superseded Debug/test APK; final successor installed and verified",
+        "successor": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\fd\\app\\Monica-Android-x86_64-1.0.332.apk"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\fd\\test\\app-debug-androidTest.apk",
+        "bytes": 13651728,
+        "sha256": "D2020C072868FBE9AB300485E6842F424B4CD472BE7E8F5452C4A1E88034F88C",
+        "reason": "Previous task complete; superseded Debug/test APK; final successor installed and verified",
+        "successor": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\fd\\test\\app-debug-androidTest.apk"
+      }
+    ],
+    "reclaimedHostBytes": 221335896.0,
+    "retained": [
+      {
+        "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+        "bytes": 89924666,
+        "sha256": "33ADCBCA3B70C9A2DDA7697D90F856A0C5471F3E21D1C9CF6584F65F4535ED58"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\fd\\test\\app-debug-androidTest.apk",
+        "bytes": 13675876,
+        "sha256": "18B4EAF06C6DB90DF5FBA1D92442E0541D725D4BF7C9280EE235046B56F34CE6"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+        "bytes": 94422417,
+        "sha256": "6F6214201F1C54094EF84708E6E354F9F81BAC5E23602ED984AA3681DE2448FF"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-history-filter-log-audit\\main\\test\\app-debug-androidTest.apk",
+        "bytes": 13766572,
+        "sha256": "649FF0AEFBB25D45BCFE150CE04AA1D9AC81F8E2E13F56D3AD33B7D53EB31D07"
+      }
+    ],
+    "retention": "Current main/FD Debug and test APK; earlier actual Release and unique R8 mapping/recovery archives retained. Recent sources/builds/logs protected."
+  },
+  "limitations": [
+    "The screenshot user sequence was not reproduced; no user logs or real vault were requested/accessed.",
+    "Android35 x86_64 Debug only in this follow-up. Earlier Release upgrades and exports are separate evidence, not validation of these changed log paths.",
+    "No real website/server password change, OEM/physical device, other Android version, immediate process kill or power-loss test.",
+    "Arbitrary unlabelled secrets in future free-text log messages cannot be detected universally. Callers must not log credential values. Existing shared exports and old Logcat buffers are not retroactively scrubbed."
+  ]
+}

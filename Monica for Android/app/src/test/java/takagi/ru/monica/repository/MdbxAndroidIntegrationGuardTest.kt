@@ -198,15 +198,10 @@ class MdbxAndroidIntegrationGuardTest {
         )
         assertTrue(
             "Restore and conflict resolution must rebuild Room mirrors before reporting completion.",
-            viewModelSource.countOccurrences(
-                "orphanPolicy = MdbxImportOrphanPolicy.APPLY_REMOTE_STATE"
-            ) >= 2 &&
-                viewModelSource.substringAfter("fun revertCommit(")
-                    .substringBefore("fun createSnapshot(")
-                    .contains("orphanPolicy = MdbxImportOrphanPolicy.APPLY_REMOTE_STATE") &&
-                viewModelSource.substringAfter("fun resolveConflict(")
-                    .substringBefore("fun dismissConflictDialog()")
-                    .contains("importEntriesFromVault(databaseId, orphanPolicy = MdbxImportOrphanPolicy.APPLY_REMOTE_STATE)")
+            viewModelSource.substringAfter("fun revertCommit(").substringBefore("fun createSnapshot(")
+                .replace(Regex("\\s+"), "").contains("importEntriesFromVault(databaseId)") &&
+                viewModelSource.substringAfter("fun resolveConflict(").substringBefore("fun dismissConflictDialog()")
+                    .replace(Regex("\\s+"), "").contains("importEntriesFromVault(databaseId)")
         )
     }
 
@@ -369,7 +364,7 @@ class MdbxAndroidIntegrationGuardTest {
 
         assertTrue(
             "Passkey creation must use PasskeyRepository so selected MDBX targets are written to the MDBX vault, not only Room.",
-            createSource.contains("insertPasskey = repository::savePasskey") &&
+            createSource.contains("insertPasskey = { repository.saveCredentialRequest(it, authorized) }") &&
                 createSource.contains("rollbackPasskey = ::rollbackPasskeyByCredentialId") &&
                 createSource.contains("mdbxDatabaseId = initialMdbxDatabaseId") &&
                 createSource.contains("mdbxFolderId = if (initialMdbxDatabaseId != null) initialMdbxFolderId else null")
@@ -568,12 +563,13 @@ class MdbxAndroidIntegrationGuardTest {
         ).readText()
 
         assertTrue(
-            "Password batch MDBX binding must write mdbx_folder_id into Room and mirror the same folder into the MDBX file.",
+            "Password folder actions must preserve the target and use the native save boundary.",
             passwordDaoSource.contains("mdbx_folder_id = :folderId") &&
                 passwordDaoSource.contains("updateMdbxDatabaseForPasswords(") &&
                 passwordRepositorySource.contains("folderId: String? = null") &&
                 passwordRepositorySource.contains("mdbxFolderId = folderId") &&
-                passwordRepositorySource.contains("passwordEntryDao.updatePasswordEntries(entriesForMdbx)")
+                passwordRepositorySource.contains("updatePasswordEntries(rows.map { it.copy(mdbxFolderId = folderId) })") &&
+                passwordRepositorySource.contains("saveNativePasswords(group)")
         )
         assertTrue(
             "SecureItem repository must carry the MDBX folder id when creating or updating the MDBX-backed copy.",
@@ -651,9 +647,12 @@ class MdbxAndroidIntegrationGuardTest {
             .substringBefore("private fun JSONObject.optMdbxFolderId(")
         assertTrue(
             "MDBX import must restore the folder id into Room for passwords, secure items, and passkeys.",
-            importPasswordBody.contains("mdbxFolderId = payload.optMdbxFolderId()") &&
-                importSecureItemBody.contains("mdbxFolderId = payload.optMdbxFolderId()") &&
-                importPasskeyBody.contains("mdbxFolderId = payload.optMdbxFolderId()")
+            viewModelSource.contains("val nativeFolderIds = if (database.engineTypeEnum == MdbxEngineType.RUST_MDBX2)") &&
+                viewModelSource.contains("vaultStore.listFolders(databaseId).mapTo(mutableSetOf()) { it.folderId }") &&
+                importPasswordBody.contains("mdbxFolderId = if (nativeFolderIds != null) stored.collectionId?.takeIf { it in nativeFolderIds }") &&
+                importPasswordBody.contains("else payload.optMdbxFolderId()") &&
+                importSecureItemBody.contains("mdbxFolderId = stored.collectionId ?: payload.optMdbxFolderId()") &&
+                importPasskeyBody.contains("mdbxFolderId = stored.collectionId ?: payload.optMdbxFolderId()")
         )
 
         val optFolderBody = viewModelSource.substringAfter("private fun JSONObject.optMdbxFolderId(): String?")
@@ -743,7 +742,9 @@ class MdbxAndroidIntegrationGuardTest {
         val enStrings = projectFile("app/src/main/res/values/strings.xml").readText()
 
         assertTrue(managerSource.contains("MdbxManagerPage.Hub -> \"MDBX\""))
-        assertTrue(syncBackupSource.contains("R.string.mdbx_ui_manager_entry_title"))
+        val settingsSource = projectFile("app/src/main/java/takagi/ru/monica/ui/screens/Setting.kt").readText()
+        assertTrue(syncBackupSource.contains("Setting.MDBX_UI_MANAGER_ENTRY_TITLE"))
+        assertTrue(settingsSource.contains("MDBX_UI_MANAGER_ENTRY_TITLE(R.string.mdbx_ui_manager_entry_title, Screen.SyncBackup.route"))
         assertTrue(zhStrings.contains("MDBX 格式"))
         assertTrue(enStrings.contains("MDBX Format"))
         assertFalse(managerSource.contains("MDBX 1.0"))

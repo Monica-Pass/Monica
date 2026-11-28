@@ -21,7 +21,6 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.MdbxEngineType
 import takagi.ru.monica.data.MdbxUnlockMethod
 import takagi.ru.monica.data.MdbxTigaMode
-import takagi.ru.monica.utils.WebDavHelper
 import takagi.ru.monica.webdav.WebDavUntrustedCertificateException
 import takagi.ru.monica.viewmodel.MdbxKeyFileSelection
 import takagi.ru.monica.viewmodel.MdbxViewModel
@@ -38,12 +37,10 @@ fun MdbxWebDavCreateScreen(
     val context = LocalContext.current
     val operationState by viewModel.operationState.collectAsState()
 
-    val webDavHelper = remember { WebDavHelper(context) }
-    val savedConfig = remember { webDavHelper.getCurrentConfig() }
-
-    var serverUrl by remember { mutableStateOf(savedConfig?.serverUrl ?: "") }
-    var username by remember { mutableStateOf(savedConfig?.username ?: "") }
-    var webDavPassword by remember { mutableStateOf(webDavHelper.getCurrentPasswordForEdit()) }
+    var serverUrl by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var webDavPassword by remember { mutableStateOf("") }
+    var connectionAttempt by remember { mutableIntStateOf(0) }
     var showWebDavPassword by remember { mutableStateOf(false) }
     var connectionState by remember { mutableStateOf<ConnectionState>(ConnectionState.NotTested) }
     var pendingCertificate by remember { mutableStateOf<WebDavUntrustedCertificateException?>(null) }
@@ -101,12 +98,6 @@ fun MdbxWebDavCreateScreen(
     LaunchedEffect(Unit) {
         viewModel.clearOperationState()
     }
-    LaunchedEffect(selectedEngine) {
-        if (selectedEngine == MdbxEngineType.RUST_MDBX2) {
-            unlockMethod = MdbxUnlockMethod.MASTER_PASSWORD
-            keyFile = null
-        }
-    }
     LaunchedEffect(operationState, submitted) {
         if (submitted && operationState is MdbxViewModel.OperationState.Success) {
             submitted = false
@@ -116,9 +107,11 @@ fun MdbxWebDavCreateScreen(
     }
 
     fun testConnection() {
+        val attempt = ++connectionAttempt
         connectionState = ConnectionState.Testing
         scope.launch {
             val result = viewModel.testWebDavConnection(serverUrl, username, webDavPassword)
+            if (connectionAttempt != attempt) return@launch
             val error = result.exceptionOrNull()
             val certificateError = error?.findWebDavCertificateError()
             if (certificateError != null) {
@@ -128,7 +121,6 @@ fun MdbxWebDavCreateScreen(
             }
             connectionState = if (result.isSuccess) ConnectionState.Connected
             else ConnectionState.Failed(error?.message ?: "Unknown error")
-            if (result.isSuccess) webDavHelper.configure(serverUrl, username, webDavPassword)
         }
     }
 
@@ -225,16 +217,22 @@ fun MdbxWebDavCreateScreen(
                         serverUrl = serverUrl,
                         onServerUrlChange = {
                             serverUrl = it
+                            connectionAttempt++
+                            pendingCertificate = null
                             connectionState = ConnectionState.NotTested
                         },
                         username = username,
                         onUsernameChange = {
                             username = it
+                            connectionAttempt++
+                            pendingCertificate = null
                             connectionState = ConnectionState.NotTested
                         },
                         password = webDavPassword,
                         onPasswordChange = {
                             webDavPassword = it
+                            connectionAttempt++
+                            pendingCertificate = null
                             connectionState = ConnectionState.NotTested
                         },
                         showPassword = showWebDavPassword,
@@ -295,21 +293,19 @@ fun MdbxWebDavCreateScreen(
                                 onConfirmPasswordChange = { confirmPassword = it },
                                 passwordRequired = passwordRequired
                             )
-                            if (selectedEngine == MdbxEngineType.KOTLIN_MDBX1) {
-                                MdbxUnlockMethodSection(
-                                    unlockMethod = unlockMethod,
-                                    onUnlockMethodChange = { unlockMethod = it },
-                                    embedded = true
-                                )
-                                MdbxKeyFileSection(
-                                    keyFile = keyFile,
-                                    keyFileError = keyFileError,
-                                    keyFileRequired = keyFileRequired,
-                                    onPickKeyFile = { keyFilePickerLauncher.launch(arrayOf("*/*")) },
-                                    onGenerateKeyFile = { keyFileCreateLauncher.launch("monica-mdbx.key") },
-                                    embedded = true
-                                )
-                            }
+                            MdbxUnlockMethodSection(
+                                unlockMethod = unlockMethod,
+                                onUnlockMethodChange = { unlockMethod = it },
+                                embedded = true
+                            )
+                            MdbxKeyFileSection(
+                                keyFile = keyFile,
+                                keyFileError = keyFileError,
+                                keyFileRequired = keyFileRequired,
+                                onPickKeyFile = { keyFilePickerLauncher.launch(arrayOf("*/*")) },
+                                onGenerateKeyFile = { keyFileCreateLauncher.launch("monica-mdbx.key") },
+                                embedded = true
+                            )
                         }
                     }
                 }

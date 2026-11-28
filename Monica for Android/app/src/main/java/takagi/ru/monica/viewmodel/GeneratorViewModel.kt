@@ -20,6 +20,24 @@ class GeneratorViewModel(
     private val preferencesManager: GeneratorPreferencesManager? = null
 ) : ViewModel() {
     private val defaultSymbols = PasswordGenerator.getDefaultSymbols()
+    private val _historySaveFailed = MutableStateFlow(false)
+    val historySaveFailed = _historySaveFailed.asStateFlow()
+
+    fun recordGeneratedHistory(manager: takagi.ru.monica.data.PasswordHistoryManager,
+        password: String, domain: String, type: String) {
+        if (password.isBlank() || type !in setOf("SYMBOL", "PASSWORD", "PASSPHRASE", "PIN")) return
+        viewModelScope.launch {
+            try {
+                manager.addHistory(password, packageName = "generator", domain = domain, type = type)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _historySaveFailed.value = true
+            }
+        }
+    }
+
+    fun acknowledgeHistorySaveFailure() { _historySaveFailed.value = false }
 
     private fun scheduleSave() {
         preferencesManager?.let { manager ->

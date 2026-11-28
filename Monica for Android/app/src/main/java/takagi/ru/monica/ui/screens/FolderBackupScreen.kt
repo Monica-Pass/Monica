@@ -1,140 +1,181 @@
 package takagi.ru.monica.ui.screens
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.backup.*
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.components.SettingsPanelGroup
 import takagi.ru.monica.ui.components.SettingsPanelRow
-import takagi.ru.monica.utils.BackupFile
-import java.text.DateFormat
-import java.util.Date
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FolderBackupScreen(onNavigateBack: () -> Unit, onRestore: (Uri) -> Unit) {
+internal fun FolderBackupScreen(
+    onNavigateBack: () -> Unit,
+    passwordRepository: takagi.ru.monica.repository.PasswordRepository,
+    secureItemRepository: takagi.ru.monica.repository.SecureItemRepository,
+) {
+    val unlocked by SessionManager.isUnlocked.collectAsState()
+    if (!unlocked) return
     val model: FolderBackupViewModel = viewModel()
     val state by model.state.collectAsState()
     val running by FolderBackupRunner.running.collectAsState()
     val status by FolderBackupRunner.status.collectAsState()
-    val unlocked by SessionManager.isUnlocked.collectAsState()
     val context = LocalContext.current
+    val focus = LocalSettingsSearchNavigation.current?.focusTitleRes
     var editing by remember { mutableStateOf(false) }
     var selectedTree by remember { mutableStateOf<Uri?>(null) }
     var password by remember { mutableStateOf("") }
-    var passwordAgain by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
     var pickerError by remember { mutableIntStateOf(0) }
-    var keepText by remember(state.keep) { mutableStateOf(state.keep.toString()) }
+    var help by remember { mutableStateOf(false) }
+    var changeKeep by remember { mutableStateOf(false) }
+    var restoreRecord by remember { mutableStateOf<FolderBackupRecord?>(null) }
+    var restoreBusy by remember { mutableStateOf(false) }
+    var runTree by remember { mutableStateOf<String?>(null) }
+
+    fun closeEditor() {
+        editing = false
+        selectedTree = null
+        password = ""
+        confirmation = ""
+        pickerError = 0
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
+        if (uri != null && SessionManager.isUnlocked.value) {
             try {
                 context.contentResolver.takePersistableUriPermission(uri, SafBackupDestination.GRANTS)
                 selectedTree = uri
+                editing = true
                 pickerError = 0
-            } catch (_: Exception) { pickerError = R.string.folder_backup_permission_error }
+            } catch (_: SecurityException) { pickerError = R.string.folder_backup_permission_error }
         }
     }
-    LaunchedEffect(running) { if (!running) model.refresh() }
-    LaunchedEffect(state.busy) {
-        if (!state.busy && state.error == 0 && state.configured) {
-            editing = false
-            selectedTree = null
-            password = ""
-            passwordAgain = ""
-        }
-    }
-    if (!unlocked) {
-        LaunchedEffect(Unit) { password = ""; passwordAgain = ""; selectedTree = null }
-        return
-    }
-    val busy = state.busy || running
-    val error = pickerError.takeIf { it != 0 } ?: state.error.takeIf { it != 0 } ?: status.takeUnless { it == R.string.folder_backup_written || it == R.string.folder_backup_cleanup_deferred }.orZero()
-    CloudBackupPage(
-        title = Setting.FOLDER_BACKUP.title(), configured = state.configured && !editing,
-        backups = state.records.map { BackupFile(it.name, it.uri, it.size, Date(it.createdAt)) },
-        loading = busy, refreshEnabled = !busy, onRefresh = { model.refresh() }, onNavigateBack = onNavigateBack,
-        onCancelConnection = if (state.configured) ({ editing = false; password = ""; passwordAgain = ""; selectedTree = null }) else null,
-        errorMessage = error.takeIf { it != 0 }?.let { stringResource(it) },
-        primaryAction = {
-            if (state.configured && !editing) {
-                CloudBackupPrimaryButton(stringResource(R.string.webdav_backup_now),
-                    onClick = { FolderBackupRunner.startManual(context) }, busy = busy, icon = Icons.Default.Backup)
-            } else {
-                CloudBackupPrimaryButton(stringResource(R.string.save), onClick = {
-                    model.save(selectedTree, password, state.automatic, state.afterChanges, state.keep)
-                }, enabled = (selectedTree != null || state.configured) &&
-                    ((password.isNotBlank() && password == passwordAgain) || (state.configured && password.isEmpty() && passwordAgain.isEmpty())),
-                    busy = busy, icon = Icons.Default.Save)
+    val tree = selectedTree
+    val selectedLabel by key(tree) {
+        produceState(initialValue = "", tree) {
+            if (tree != null) value = withContext(Dispatchers.IO) {
+                try { SafBackupDestination(context, tree).label() }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { "" } // Save still validates access and reports provider failures.
             }
+        }
+    }
+    LaunchedEffect(running) {
+        if (running) runTree = state.tree else model.refresh()
+    }
+    val form = !state.configured || editing
+    val busy = state.busy || running || restoreBusy
+    val canSave = (tree != null || state.configured) &&
+        ((password.isNotBlank() && password == confirmation) ||
+            (state.configured && password.isEmpty() && confirmation.isEmpty()))
+    val backups = remember(state.records) { state.records.map { it.asBackupFile() } }
+    val runNotice = if (!form && runTree == state.tree && !running && status != R.string.folder_backup_written) status else 0
+    val notice = listOf(pickerError, state.error, runNotice).firstOrNull { it != 0 }
+    CloudBackupPage(
+        title = Setting.FOLDER_BACKUP.title(), configured = !form,
+        backups = backups, loading = state.busy,
+        refreshEnabled = !busy, onRefresh = model::refresh, onNavigateBack = onNavigateBack,
+        onCancelConnection = if (editing && state.configured) ::closeEditor else null,
+        initialTab = if (focus in listOf(Setting.FOLDER_BACKUP_PASSWORD.titleRes,
+            Setting.FOLDER_BACKUP_AUTOMATIC.titleRes, Setting.FOLDER_BACKUP_CHANGES.titleRes,
+            Setting.FOLDER_BACKUP_KEEP.titleRes)) 1 else 0,
+        tabKey = focus, keepTabOnConnectionCancel = true, showLocationInSettings = true,
+        errorMessage = notice?.let { stringResource(it) },
+        topBarActions = { IconButton(onClick = { help = true }) {
+            Icon(Icons.Default.Info, stringResource(R.string.help))
+        } },
+        primaryAction = {
+            CloudBackupPrimaryButton(
+                label = stringResource(if (form) R.string.save else R.string.webdav_create_new_backup),
+                onClick = { if (form) model.save(tree, password, state.automatic, state.afterChanges, state.keep) { closeEditor() }
+                    else FolderBackupRunner.startManual(context) },
+                enabled = if (form) canSave && !busy else !busy, busy = busy,
+                icon = if (form) Icons.Default.Check else Icons.Default.SaveAlt,
+            )
         },
         location = {
-            CloudBackupLocationCard(Setting.FOLDER_BACKUP_FOLDER.title(),
-                if (selectedTree != null) stringResource(R.string.folder_backup_selected) else state.label.ifBlank { Setting.FOLDER_BACKUP_FOLDER.summary() },
-                supporting = stringResource(if (status == R.string.folder_backup_written || status == R.string.folder_backup_cleanup_deferred) status else R.string.folder_backup_provider_note),
-                actionLabel = Setting.FOLDER_BACKUP_FOLDER.title(),
-                onClick = { if (state.configured && !editing) editing = true else picker.launch(null) }, busy = busy)
+            CloudBackupLocationCard(
+                title = when {
+                    tree != null -> selectedLabel.ifBlank { stringResource(R.string.folder_backup_selected) }
+                    state.configured -> state.label.ifBlank { stringResource(R.string.folder_backup_selected) }
+                    else -> stringResource(R.string.folder_select_folder)
+                },
+                subtitle = if (state.configured) Setting.FOLDER_BACKUP_FOLDER.title() else Setting.FOLDER_BACKUP_FOLDER.summary(),
+                icon = Icons.Default.FolderOpen,
+                modifier = Modifier.settingsSearchAnchor(Setting.FOLDER_BACKUP_FOLDER.title()),
+                onClick = if (!busy) ({ picker.launch(selectedTree ?: state.tree.takeIf { it.isNotBlank() }?.let(Uri::parse)) }) else null,
+                actionLabel = stringResource(R.string.folder_select_folder),
+            )
         },
         connection = {
-            CloudBackupNotice(stringResource(R.string.folder_backup_scope))
-            SettingsPanelRow(Icons.Default.FolderOpen, Setting.FOLDER_BACKUP_FOLDER,
-                onClick = { picker.launch(null) }, enabled = !busy)
-            OutlinedTextField(password, { password = it }, modifier = Modifier.fillMaxWidth().testTag("folder_backup_password"),
-                label = { Text(Setting.FOLDER_BACKUP_PASSWORD.title()) }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                supportingText = { Text(Setting.FOLDER_BACKUP_PASSWORD.summary()) }, enabled = !busy)
-            OutlinedTextField(passwordAgain, { passwordAgain = it }, modifier = Modifier.fillMaxWidth().testTag("folder_backup_password_confirm"),
-                label = { Text(stringResource(R.string.folder_backup_confirm_password)) }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), enabled = !busy)
+            FolderPasswordForm(password, confirmation, { password = it }, { confirmation = it },
+                existing = state.configured, busy = busy)
         },
         settings = {
-            SettingsPanelGroup(Setting.FOLDER_BACKUP.title()) {
-                SettingsPanelRow(Icons.Default.FolderOpen, Setting.FOLDER_BACKUP_FOLDER, state.label,
-                    onClick = { editing = true }, enabled = !busy)
-                SettingsPanelRow(Icons.Default.Lock, Setting.FOLDER_BACKUP_PASSWORD,
-                    onClick = { editing = true }, enabled = !busy)
+            SettingsPanelGroup(stringResource(R.string.security)) {
+                SettingsPanelRow(Icons.Default.Lock, Setting.FOLDER_BACKUP_PASSWORD, subtitle = "",
+                    enabled = !busy, onClick = { editing = true })
+            }
+            SettingsPanelGroup(stringResource(R.string.folder_backup_rules)) {
                 SettingsPanelRow(Icons.Default.Schedule, Setting.FOLDER_BACKUP_AUTOMATIC,
                     checked = state.automatic, onCheckedChange = { model.save(null, "", it, state.afterChanges, state.keep) }, enabled = !busy)
                 SettingsPanelRow(Icons.Default.Update, Setting.FOLDER_BACKUP_CHANGES,
                     checked = state.afterChanges, onCheckedChange = { model.save(null, "", state.automatic, it, state.keep) }, enabled = !busy)
+                SettingsPanelRow(Icons.Default.Inventory2, Setting.FOLDER_BACKUP_KEEP,
+                    subtitle = java.text.NumberFormat.getIntegerInstance().format(state.keep), enabled = !busy,
+                    onClick = { changeKeep = true })
             }
-            OutlinedTextField(keepText, { value -> if (value.length <= 4 && value.all { it in '0'..'9' }) keepText = value },
-                modifier = Modifier.fillMaxWidth().settingsSearchAnchor(Setting.FOLDER_BACKUP_KEEP.title()).testTag("folder_backup_keep"),
-                label = { Text(Setting.FOLDER_BACKUP_KEEP.title()) }, supportingText = { Text(Setting.FOLDER_BACKUP_KEEP.summary()) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, enabled = !busy)
-            TextButton(onClick = { model.save(null, "", state.automatic, state.afterChanges, keepText.toInt()) },
-                enabled = !busy && keepText.toIntOrNull() in 1..1000 && keepText.toIntOrNull() != state.keep) { Text(stringResource(R.string.save)) }
-            CloudBackupNotice(stringResource(R.string.folder_backup_scope))
         },
-        backupRow = { _, file ->
-            val record = state.records.first { it.uri == file.path }
-            DatabaseManagementCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(DateFormat.getDateTimeInstance().format(file.modified), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(if (!record.complete) R.string.folder_backup_unverified else if (record.permanent)
-                        R.string.folder_backup_permanent else R.string.folder_backup_written), style = MaterialTheme.typography.bodySmall)
-                    Text(file.name, style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { onRestore(Uri.parse(file.path)) }, enabled = record.complete && !busy) {
-                        Icon(Icons.Default.Restore, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.folder_backup_restore))
-                    }
-                }
-            }
+        backupRow = { index, backup ->
+            val record = state.records[index]
+            CloudBackupFileRow(backup = backup,
+                sizeLabel = android.text.format.Formatter.formatShortFileSize(context, backup.size),
+                index = index, count = backups.size,
+                enabled = !busy && record.complete,
+                warningLabel = if (!record.complete) stringResource(R.string.folder_backup_unverified) else null,
+                onRestore = { restoreRecord = record },
+            )
         },
     )
+    restoreRecord?.let { record ->
+        key(record.uri) {
+            BackupRestoreDialogs(
+                backup = record.asBackupFile(),
+                readBackup = { password, overwrite, config ->
+                    readFolderBackup(context, record, password, overwrite, config)
+                },
+                passwordRepository = passwordRepository, secureItemRepository = secureItemRepository,
+                onRestoreSuccess = model::refresh,
+                onDismiss = { restoreRecord = null }, onBusyChanged = { restoreBusy = it },
+            )
+        }
+    }
+    if (changeKeep) FolderRetentionDialog(state.keep, busy, state.error, onDismiss = { changeKeep = false }) { keep ->
+        model.save(null, "", state.automatic, state.afterChanges, keep) { changeKeep = false }
+    }
+    if (help) FolderHelpDialog { help = false }
 }
-
-private fun Int?.orZero(): Int = this ?: 0

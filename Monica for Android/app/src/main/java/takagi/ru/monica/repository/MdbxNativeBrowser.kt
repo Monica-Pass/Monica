@@ -65,28 +65,42 @@ internal fun MdbxObjectSummary.nativeBrowserSummary() = MdbxNativeObjectSummary(
     objectId, collectionId, objectTypeId, title, payloadSchemaVersion, headCommitId)
 
 internal fun readMdbxNativeObject(vault: MdbxVault, id: String): MdbxNativeObjectDetail {
+    val revision = vault.getVaultRevision()
     val summary = requireNotNull(vault.getObjectSummary(id)).also { check(!it.deleted) }
     val record = vault.revealObjectWithLimits(id, MdbxObjectDisclosureLimits(4uL * 1024uL * 1024uL)).`object`
         ?: error("MDBX object disclosure was not authorized")
-    check(!record.deleted && record.collectionId == summary.collectionId)
+    check(!record.deleted && record.collectionId == summary.collectionId &&
+        record.objectId == summary.objectId && record.objectTypeId == summary.objectTypeId &&
+        record.title == summary.title && record.payloadSchemaVersion == summary.payloadSchemaVersion)
     val attachments = vault.listAttachments(summary.collectionId, id).filterNot { it.deleted }
+    check(vault.getVaultRevision() == revision) { "MDBX changed while reading; reload the entry" }
     return MdbxNativeObjectDetail(summary.nativeBrowserSummary(), record.payloadJson,
         attachments.map { it.fileName to it.originalSize.toLong() },
         attachments.map { MdbxNativeAttachment(it.attachmentId, it.fileName, it.mediaType, it.originalSize.toLong(), it.contentHash) })
 }
 
 internal suspend fun saveMdbxNativeObject(vault: MdbxVault, original: MdbxNativeObjectDetail?, title: String,
-    type: String, payload: String, uploads: List<takagi.ru.monica.data.NativeApiTokenUpload>, removedAttachmentIds: Set<String>, targetCollectionId: String? = null): String {
+    type: String, payload: String, uploads: List<takagi.ru.monica.data.NativeApiTokenUpload>, removedAttachmentIds: Set<String>, targetCollectionId: String? = null,
+    assignedId: String? = null, operationId: String = UUID.randomUUID().toString(),
+    authorize: () -> Unit = {},
+    commit: (MdbxVaultRevision, List<MdbxWriteCommand>, List<MdbxAttachmentBatchCommand>, String) -> Unit = { revision, commands, assets, _ ->
+        vault.commitNativeOperation(revision, "monica-native-edit", commands, assets, operationId)
+    }): String {
+    authorize()
     require(title.isNotBlank() && title.length <= 512)
     require(type.isNotBlank() && type.length <= 128)
     require(payload.toByteArray(Charsets.UTF_8).size <= 1024 * 1024) { "Native entry exceeds 1 MiB." }
     require(kotlinx.serialization.json.Json.parseToJsonElement(payload) is kotlinx.serialization.json.JsonObject)
+    require(original == null || (original.summary.version == 1u && original.summary.type == type)) {
+        "This MDBX object schema is read-only"
+    }
+    val revision = vault.getVaultRevision()
     val rootId = Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
     val collectionId = original?.summary?.collectionId ?: targetCollectionId?.takeIf { it.isNotBlank() } ?: rootId
     if (original == null && collectionId != rootId) {
         check(vault.getCollectionSummary(collectionId)?.deleted == false) { "The destination folder is unavailable. Reopen the editor." }
     }
-    val id = original?.summary?.id ?: UUID.randomUUID().toString()
+    val id = original?.summary?.id ?: assignedId ?: UUID.randomUUID().toString()
     if (original != null) check(readMdbxNativeObject(vault, id) == original) { "The entry changed. Reload before saving." }
     val previous = original?.attachmentRecords.orEmpty()
     require(removedAttachmentIds.all { removed -> previous.any { it.id == removed } })
@@ -94,33 +108,37 @@ internal suspend fun saveMdbxNativeObject(vault: MdbxVault, original: MdbxNative
     val buffers = mutableListOf<ByteArray>()
     try {
         var remaining = 16L * 1024L * 1024L
-        val attachments = uploads.map { upload ->
+        val attachments = uploads.mapIndexed { index, upload ->
             require(upload.fileName.isNotBlank() && upload.fileName.length <= 512)
             val bytes = upload.open().use { takagi.ru.monica.data.NativeApiTokenAssets.readBounded(it, remaining) }
             buffers += bytes
+            authorize()
             remaining -= bytes.size
             takagi.ru.monica.data.NativeApiTokenAssets.validate(bytes, upload.expectedSize, upload.expectedSha256)
-            MdbxAttachmentBatchCommand.Create(UUID.randomUUID().toString(), collectionId, id, upload.fileName, upload.mimeType, bytes)
+            MdbxAttachmentBatchCommand.Create(UUID.nameUUIDFromBytes("$operationId:attachment:$index".toByteArray()).toString(), collectionId, id, upload.fileName, upload.mimeType, bytes)
         } + removedAttachmentIds.map { MdbxAttachmentBatchCommand.Delete(it) }
         val commands = buildList {
             if (original == null && vault.getCollectionSummary(collectionId) == null) {
                 add(MdbxWriteCommand.CreateProject(rootId, Mdbx2VaultSessionExecutor.ROOT_PROJECT_TITLE))
             }
-            add(if (original == null) MdbxWriteCommand.CreateEntry(id, collectionId, type, title, payload)
-                else MdbxWriteCommand.UpdateEntry(id, collectionId, type, title, payload))
+            if (original == null) add(MdbxWriteCommand.CreateEntry(id, collectionId, type, title, payload))
+            else if (original.summary.title != title || kotlinx.serialization.json.Json.parseToJsonElement(original.payload) !=
+                kotlinx.serialization.json.Json.parseToJsonElement(payload))
+                add(MdbxWriteCommand.UpdateEntry(id, collectionId, type, title, payload))
         }
-        if (attachments.isEmpty()) vault.executeWriteOperation(UUID.randomUUID().toString(), "monica-native-edit", commands)
-        else vault.executeCompositeWriteOperation(UUID.randomUUID().toString(), "monica-native-edit", commands, attachments)
+        authorize()
+        if (commands.isNotEmpty() || attachments.isNotEmpty()) commit(revision, commands, attachments, id)
         return id
     } finally { buffers.forEach { it.fill(0) } }
 }
 
 internal fun deleteMdbxNativeObject(vault: MdbxVault, original: MdbxNativeObjectDetail) {
+    require(original.summary.version == 1u) { "This MDBX object schema is read-only" }
+    val revision = vault.getVaultRevision()
     check(readMdbxNativeObject(vault, original.summary.id) == original) { "The entry changed. Reload before deleting." }
     val commands = listOf(MdbxWriteCommand.DeleteEntry(original.summary.id, original.summary.collectionId))
     val attachments = original.attachmentRecords.map { MdbxAttachmentBatchCommand.Delete(it.id) }
-    if (attachments.isEmpty()) vault.executeWriteOperation(UUID.randomUUID().toString(), "monica-native-delete", commands)
-    else vault.executeCompositeWriteOperation(UUID.randomUUID().toString(), "monica-native-delete", commands, attachments)
+    vault.commitNativeOperation(revision, "monica-native-delete", commands, attachments)
 }
 
 internal fun readMdbxNativeAttachment(vault: MdbxVault, original: MdbxNativeObjectDetail, attachmentId: String): ByteArray {
@@ -138,12 +156,14 @@ internal fun readMdbxNativeAttachment(vault: MdbxVault, original: MdbxNativeObje
 /** Rename metadata only. Keep type, schema version, full JSON, labels and attachments intact. */
 internal fun renameMdbxNativeObject(vault: MdbxVault, expected: MdbxNativeObjectSummary, title: String) {
     require(title.isNotBlank() && title.length <= 512)
+    require(expected.version == 1u) { "This MDBX object schema is read-only" }
+    val revision = vault.getVaultRevision()
     val current = requireNotNull(vault.getObjectSummary(expected.id))
     check(!current.deleted && current.nativeBrowserSummary() == expected) { "MDBX object changed; reload before saving" }
     if (title == current.title) return
     val record = vault.revealObjectWithLimits(expected.id, MdbxObjectDisclosureLimits(4uL * 1024uL * 1024uL)).`object`
         ?: error("MDBX object disclosure was not authorized")
-    vault.executeWriteOperation(UUID.randomUUID().toString(), "monica-native-rename", listOf(
+    vault.commitNativeOperation(revision, "monica-native-rename", listOf(
         MdbxWriteCommand.UpdateEntry(expected.id, current.collectionId, current.objectTypeId, title, record.payloadJson)))
 }
 

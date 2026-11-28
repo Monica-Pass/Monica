@@ -57,6 +57,10 @@ interface MdbxRepository {
         parentFolderId: String?
     ): MdbxStoredFolderEntry = throw UnsupportedOperationException("MDBX folder restore is unavailable")
 
+    suspend fun loadNativePassword(entry: PasswordEntry): PasswordEntry =
+        throw UnsupportedOperationException("Native MDBX password editor is unavailable")
+    suspend fun saveNativePasswords(entries: List<PasswordEntry>): List<PasswordEntry> =
+        throw UnsupportedOperationException("Native MDBX password editor is unavailable")
     suspend fun upsertPassword(entry: PasswordEntry)
     suspend fun deletePassword(entry: PasswordEntry)
     suspend fun upsertPasswords(entries: List<PasswordEntry>) {
@@ -66,6 +70,12 @@ interface MdbxRepository {
         entries.forEach { deletePassword(it) }
     }
 
+    /** Native editor boundary. Implementations own both commit and replaceable Room projection. */
+    suspend fun loadNativeSecureItem(item: SecureItem): SecureItem =
+        throw UnsupportedOperationException("Native MDBX secure editor is unavailable")
+    suspend fun saveNativeSecureItems(items: List<SecureItem>): List<SecureItem> =
+        throw UnsupportedOperationException("Native MDBX secure editor is unavailable")
+
     suspend fun upsertSecureItem(item: SecureItem)
     suspend fun deleteSecureItem(item: SecureItem)
     suspend fun upsertSecureItems(items: List<SecureItem>) {
@@ -74,6 +84,12 @@ interface MdbxRepository {
     suspend fun deleteSecureItems(items: List<SecureItem>) {
         items.forEach { deleteSecureItem(it) }
     }
+
+    suspend fun loadNativePasskey(passkey: PasskeyEntry, request: (() -> Boolean)? = null): PasskeyEntry =
+        throw UnsupportedOperationException("Native MDBX credential editor is unavailable")
+    suspend fun saveNativePasskeys(passkeys: List<PasskeyEntry>, delete: Boolean = false,
+        request: (() -> Boolean)? = null): List<PasskeyEntry> =
+        throw UnsupportedOperationException("Native MDBX credential editor is unavailable")
 
     suspend fun upsertPasskey(passkey: PasskeyEntry)
     suspend fun deletePasskey(passkey: PasskeyEntry)
@@ -113,6 +129,13 @@ interface MdbxRepository {
     suspend fun upsertSteamMaFileEntryInFolder(
         databaseId: Long, entryId: String?, title: String, maFileJson: String, folderId: String?
     ): String = throw UnsupportedOperationException("Steam folder writes are unavailable")
+
+    suspend fun saveSteamMaFileEntry(databaseId: Long, entryId: String, original: MdbxStoredVaultEntry?,
+        title: String, payloadJson: String, folderId: String?): String =
+        throw UnsupportedOperationException("Native Steam editing is unavailable")
+
+    suspend fun deleteSteamMaFileRecord(databaseId: Long, original: MdbxStoredVaultEntry): Unit =
+        throw UnsupportedOperationException("Native Steam deletion is unavailable")
 
     suspend fun deleteSteamMaFileEntry(databaseId: Long, entryId: String)
 
@@ -189,6 +212,8 @@ interface MdbxRepository {
         attachment: Attachment,
         externalUri: String
     )
+    suspend fun refreshAttachmentProjection(databaseId: Long, parentEntryId: String, attachment: Attachment): Attachment? = attachment
+
     suspend fun deleteAttachment(
         databaseId: Long,
         parentEntryId: String,

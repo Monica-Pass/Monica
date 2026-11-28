@@ -24,10 +24,13 @@ class SteamMdbxAccountStore(
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) {
     suspend fun loadAccounts(databaseId: Long): List<SteamMdbxAccountRecord> {
-        return repository.listSteamMaFileEntries(databaseId)
+        val authorize = takagi.ru.monica.repository.mdbxAttachmentAuthorization()
+        val records = repository.listSteamMaFileEntries(databaseId)
             .mapIndexedNotNull { index, entry ->
                 parseEntry(databaseId = databaseId, entry = entry, sortOrder = index)
             }
+        authorize()
+        return records
     }
 
     suspend fun upsertPayload(
@@ -54,30 +57,59 @@ class SteamMdbxAccountStore(
         folderId: String? = null,
         relocate: Boolean = false
     ): SteamMdbxAccountRecord {
-        val maFileJson = SteamMaFileBackupCodec.encode(account)
-        val title = account.displayName
-            .ifBlank { account.accountName }
-            .ifBlank { account.steamId }
-            .ifBlank { "Steam" }
-        val resolvedEntryId = if (relocate) repository.upsertSteamMaFileEntryInFolder(
-            databaseId, entryId, title, maFileJson, folderId
-        ) else repository.upsertSteamMaFileEntry(
-            databaseId = databaseId,
-            entryId = entryId,
-            title = title,
-            maFileJson = maFileJson
-        )
-        return SteamMdbxAccountRecord(
-            account = account.copy(
-                id = runtimeAccountId(databaseId, resolvedEntryId),
-                storageFolderId = if (relocate) folderId else account.storageFolderId
-            ),
-            entryId = resolvedEntryId
-        )
+        val authorize = takagi.ru.monica.repository.mdbxAttachmentAuthorization()
+        // Keep the baseline captured with the form/session. Never replace it with a fresh read before saving.
+        val original = account.mdbxBaseline?.takeIf { it.entryId == entryId }
+        val before = original?.let { requireNotNull(parseEntry(databaseId, it, account.sortOrder)).account }
+        val raw = before?.rawSteamGuardJson ?: account.rawSteamGuardJson
+        val edited = SteamMaFileBackupCodec.encode(account.copy(rawSteamGuardJson = raw))
+        val maFileJson = if (before == null) edited else applyChanges(
+            json.parseToJsonElement(raw), json.parseToJsonElement(SteamMaFileBackupCodec.encode(before)),
+            json.parseToJsonElement(edited)).toString()
+        val title = if (before != null && before.displayName == account.displayName) original.title else
+            account.displayName.ifBlank { account.accountName }.ifBlank { account.steamId }.ifBlank { "Steam" }
+        val resolvedEntryId = entryId ?: "steam-mafile:${account.steamId}"
+        val targetFolder = if (relocate) folderId else original?.collectionId ?: account.storageFolderId
+        val root = original?.let { json.parseToJsonElement(it.payloadJson).jsonObject }
+        val payload = if (root == null) JsonObject(mapOf(
+            "kind" to JsonPrimitive("steam_mafile"), "monica_entry_id" to JsonPrimitive(resolvedEntryId),
+            "steamid" to JsonPrimitive(account.steamId), "account_name" to JsonPrimitive(account.accountName),
+            "mafile_json" to JsonPrimitive(maFileJson))) else {
+            val embeddedKey = listOf("mafile_json", "maFileJson", "mafile", "maFile", "content", "raw_json", "rawJson")
+                .firstOrNull { (root[it] as? JsonPrimitive)?.contentOrNull?.isNotBlank() == true }
+            if (embeddedKey == null) json.parseToJsonElement(maFileJson).jsonObject else {
+                val patch = mutableMapOf<String, JsonElement>()
+                if (maFileJson != raw) patch[embeddedKey] = JsonPrimitive(maFileJson)
+                if (before?.steamId != account.steamId) patch["steamid"] = JsonPrimitive(account.steamId)
+                if (before?.accountName != account.accountName) patch["account_name"] = JsonPrimitive(account.accountName)
+                JsonObject(root + patch)
+            }
+        }
+        repository.saveSteamMaFileEntry(databaseId, resolvedEntryId, original, title, payload.toString(), targetFolder)
+        authorize()
+        val saved = repository.listSteamMaFileEntries(databaseId).single { it.entryId == resolvedEntryId }
+        authorize()
+        return requireNotNull(parseEntry(databaseId, saved, account.sortOrder))
     }
 
-    suspend fun deleteAccount(databaseId: Long, entryId: String) {
-        repository.deleteSteamMaFileEntry(databaseId, entryId)
+    /** Apply only the fields whose decoded values changed; preserve absent/null and unknown raw values. */
+    private fun applyChanges(raw: JsonElement, before: JsonElement, after: JsonElement): JsonElement {
+        if (before == after) return raw
+        if (before !is JsonObject || after !is JsonObject) return after
+        val result = (raw as? JsonObject).orEmpty().toMutableMap()
+        (before.keys + after.keys).forEach { key ->
+            if (before[key] != after[key]) {
+                val updated = after[key]
+                if (updated == null) result.remove(key)
+                else result[key] = applyChanges(result[key] ?: kotlinx.serialization.json.JsonNull,
+                    before[key] ?: kotlinx.serialization.json.JsonNull, updated)
+            }
+        }
+        return JsonObject(result)
+    }
+
+    suspend fun deleteAccount(databaseId: Long, record: SteamMdbxAccountRecord) {
+        repository.deleteSteamMaFileRecord(databaseId, requireNotNull(record.account.mdbxBaseline))
     }
 
     private fun parseEntry(
@@ -107,7 +139,7 @@ class SteamMdbxAccountStore(
                 id = runtimeAccountId(databaseId, entry.entryId),
                 selected = sortOrder == 0,
                 sortOrder = sortOrder
-            ).copy(storageFolderId = entry.collectionId),
+            ).copy(storageFolderId = entry.collectionId, mdbxBaseline = entry),
             entryId = entry.entryId
         )
     }

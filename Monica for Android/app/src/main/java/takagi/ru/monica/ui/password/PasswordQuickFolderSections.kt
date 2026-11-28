@@ -155,9 +155,16 @@ internal fun PasswordQuickFolderBreadcrumbBanner(
     bitwardenSyncState: QuickStatusBitwardenSyncState? = null,
     keePassSyncState: QuickStatusKeePassSyncState? = null,
     keePassFileActions: KeePassFileActions? = null,
+    databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus? = null,
     allVaultLoadingState: AllVaultLoadingState? = null,
     animateHeight: Boolean = true
 ) {
+    // Replace the whole outgoing status immediately; animations must not retain a locked path.
+    if (databaseLockStatus != null) {
+        takagi.ru.monica.ui.password.DatabaseLockedStatusBar(databaseLockStatus,
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        return
+    }
     // Do not keep an outgoing path or status composed after this vault is locked.
     if (keePassFileActions != null && !keePassFileActions.available && keePassFileActions.listTransition == null) return
     val sourceLabel = buildQuickStatusSourceLabel(breadcrumbs = breadcrumbs)

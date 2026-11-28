@@ -5,7 +5,7 @@ import takagi.ru.monica.credentialexchange.ImportDestination
 internal data class DatabaseManagerLocation(val database: ImportDestination, val folderId: String? = null)
 internal data class DatabaseManagerStore(val key: ImportDestination, val title: String, val available: Boolean = true)
 internal data class DatabaseManagerSnapshot(val location: DatabaseManagerLocation, val title: String,
-    val nodes: List<MdbxStructureNode>, val revision: String = "") {
+    val nodes: List<MdbxStructureNode>, val revision: String = "", val pendingTransfer: Boolean = false) {
     val index = MdbxBrowserIndex(nodes)
 }
 internal data class DatabaseManagerFailure(val title: String, val reason: String)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scan_incomplete">部分项目未能完成检查</string>
+    <string name="autofill_save_scan_incomplete_description">可能已有匹配项目。请重试、选择已加载的项目，或明确选择新建。</string>
+</resources>

@@ -231,6 +231,7 @@ internal fun DatabaseManagerScreen(initialDatabaseKey: String?, mdbxViewModel: M
                 DatabaseManagerPaneContent(pane, stores, index.toString(), twoPanes, active == index, !busy,
                     onActivate = { active = index }, onOpen = { row -> pane.location?.let { detail = it to row } },
                     modifier = Modifier.weight(1f),
+                    onResumeTransfer = { pane.location?.let { location -> mutate(location) { repo.resumeFolderTransfer(location) } } },
                     onCreateFolder = { pane.location?.let { nameRequest = ManagerNameRequest(it) } },
                     onManageDatabase = { pane.location?.database?.let(onManageDatabase) },
                     onCompareDatabase = {
@@ -335,7 +336,7 @@ internal fun DatabaseManagerPaneContent(pane: DatabaseManagerPane, stores: List<
     compact: Boolean, active: Boolean, enabled: Boolean, onActivate: () -> Unit,
     onOpen: (MdbxStructureNode) -> Unit, modifier: Modifier = Modifier,
     onCreateFolder: () -> Unit = {}, onManageDatabase: () -> Unit = {},
-    onCompareDatabase: () -> Unit = {},
+    onCompareDatabase: () -> Unit = {}, onResumeTransfer: () -> Unit = {},
     onActions: (Set<String>) -> Unit = {}) {
     val index = pane.snapshot?.index
     val folderId = pane.folderId?.takeIf { it in index?.folders.orEmpty() }
@@ -374,6 +375,10 @@ internal fun DatabaseManagerPaneContent(pane: DatabaseManagerPane, stores: List<
                     }
                 }
             }
+        }
+        if (pane.snapshot?.pendingTransfer == true) TextButton(onClick = onResumeTransfer, enabled = enabled,
+            modifier = Modifier.fillMaxWidth().testTag("manager-resume-transfer-$paneId")) {
+            Text(stringResource(R.string.manager_resume_transfer))
         }
         if (pane.databaseKey != null) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("manager-path-$paneId"), verticalAlignment = Alignment.CenterVertically) {

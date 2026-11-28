@@ -117,6 +117,7 @@ class PasskeyAuthActivity : FragmentActivity() {
     private var lookupJob: Job? = null
     private var resultFinished = false
     private var signingStarted = false
+    private var nativeSigningStopped = false
     private var biometricInFlight = false
     private var verificationAttempt = 0
     private var passkey: PasskeyEntry? = null
@@ -493,6 +494,7 @@ class PasskeyAuthActivity : FragmentActivity() {
     }
 
     override fun onStop() {
+        if (signingStarted) nativeSigningStopped = true
         if (lookupPending) {
             lookupRevoked = true
             lookupJob?.cancel()
@@ -584,15 +586,27 @@ class PasskeyAuthActivity : FragmentActivity() {
     
     private fun authenticateWithPasskey(
         requestJson: String,
-        passkey: PasskeyEntry
+        selected: PasskeyEntry
     ) {
         if (resultFinished || signingStarted || isFinishing) return
         signingStarted = true
         verificationAttempt++
         biometricHelper.cancelAuthentication()
+        val generation = SecurityManager.dataReadGeneration.value
+        val lock = SessionManager.lockGeneration.value
+        val requestAllowed = { !nativeSigningStopped && !lookupRevoked && !resultFinished && !isFinishing && !isDestroyed &&
+            generation == SecurityManager.dataReadGeneration.value && lock == SessionManager.lockGeneration.value }
+        lifecycleScope.launch {
+        var passkey = selected
         try {
+            passkey = withContext(Dispatchers.IO) { repository.loadCredentialRequest(selected, requestAllowed) }
+            check(requestAllowed())
+            require(passkey.credentialId == selected.credentialId && passkey.rpId == selected.rpId &&
+                passkey.userId == selected.userId && passkey.publicKey == selected.publicKey && passkey.publicKeyAlgorithm == selected.publicKeyAlgorithm &&
+                (selected.mdbxNativeRef == null || takagi.ru.monica.repository.MdbxNativeReference.decode(selected.mdbxNativeRef)!!.sameRevision(
+                    requireNotNull(takagi.ru.monica.repository.MdbxNativeReference.decode(passkey.mdbxNativeRef))))) { "Passkey changed; select it again" }
             require(PasskeyGetRequestPolicy.parse(requestJson).allows(passkey)) { "Credential not allowed" }
-            val current = runBlocking { database.passkeyDao().getPasskeyByRecordId(passkey.id) }
+            val current = withContext(Dispatchers.IO) { database.passkeyDao().getPasskeyByRecordId(passkey.id) }
             require(current == passkey) { "Passkey changed during authentication; select it again" }
             recordPasskeyEvent(
                 stage = "auth_started",
@@ -633,7 +647,7 @@ class PasskeyAuthActivity : FragmentActivity() {
             val authenticatorData = createAuthenticatorData(rpId, newSignCount.toInt(), passkey)
             
             val origin = PasskeyOriginResolver.resolveOrigin(
-                context = this,
+                context = this@PasskeyAuthActivity,
                 requestJson = requestJson,
                 callingAppInfo = pendingCallingAppInfo,
                 rpIdFallback = rpId
@@ -668,12 +682,12 @@ class PasskeyAuthActivity : FragmentActivity() {
             
             val activePasskey = PasskeyPrivateKeyStore.protectPasskey(applicationContext, passkey)
             if (activePasskey.privateKeyAlias != passkey.privateKeyAlias) {
-                runBlocking {
+                withContext(Dispatchers.IO) {
                     activePasskey.id.takeIf { it > 0L }?.let {
                         database.passkeyDao().update(activePasskey)
                     } ?: database.passkeyDao().update(activePasskey)
                 }
-                this.passkey = activePasskey
+                this@PasskeyAuthActivity.passkey = activePasskey
             }
 
             val signedData = authenticatorData + clientDataHash
@@ -683,21 +697,9 @@ class PasskeyAuthActivity : FragmentActivity() {
                 data = signedData
             )
             
-            // 更新数据库
-            runBlocking {
-                activePasskey.id.takeIf { it > 0L }?.let { recordId ->
-                    database.passkeyDao().updateUsageByRecordId(
-                        recordId = recordId,
-                        timestamp = System.currentTimeMillis(),
-                        signCount = newSignCount
-                    )
-                } ?: database.passkeyDao().updateUsage(
-                    credentialId = activePasskey.credentialId,
-                    timestamp = System.currentTimeMillis(),
-                    signCount = newSignCount
-                )
-            }
-            
+            withContext(Dispatchers.IO) { repository.saveCredentialUsage(activePasskey, newSignCount, requestAllowed) }
+            check(requestAllowed())
+
             val clientDataJsonB64 = Base64.encodeToString(
                 clientDataJsonBytes,
                 Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
@@ -747,6 +749,8 @@ class PasskeyAuthActivity : FragmentActivity() {
             setResult(Activity.RESULT_OK, resultIntent)
             finish()
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             resultFinished = true
             Log.e(TAG, "Failed to authenticate with passkey", e)
@@ -767,6 +771,7 @@ class PasskeyAuthActivity : FragmentActivity() {
             )
             setResult(Activity.RESULT_OK, resultIntent)
             finish()
+        }
         }
     }
 

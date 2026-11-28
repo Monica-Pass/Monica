@@ -1,0 +1,693 @@
+{
+  "status": "completed",
+  "date": "2026-11-28",
+  "scope": "Android and canonical F-Droid only; no KMP/Rust/format/KDF changes in this completion stage",
+  "performance": {
+    "baseline": {
+      "managerSave": {
+        "n": 30,
+        "p50": 1156.211,
+        "p95": 1412.622
+      },
+      "managerConsecutiveSave": {
+        "n": 30,
+        "p50": 143.0,
+        "p95": 158.066
+      }
+    },
+    "final": {
+      "managerSave": {
+        "n": 30,
+        "p50": 274.889,
+        "p95": 351.284
+      },
+      "managerConsecutiveSave": {
+        "n": 30,
+        "p50": 256.171,
+        "p95": 308.481
+      }
+    },
+    "queue": {
+      "same-instance": {
+        "localReturnMs": {
+          "p50": 86.775994,
+          "p95": 129.391105
+        },
+        "totalPublishedMs": {
+          "p50": 350.03833399999996,
+          "p95": 497.747279
+        },
+        "reconcileP50": 36.89291750000004
+      },
+      "same-copy-two-instances": {
+        "localReturnMs": {
+          "p50": 100.26576299999999,
+          "p95": 125.421142
+        },
+        "totalPublishedMs": {
+          "p50": 402.362942,
+          "p95": 508.530585
+        },
+        "reconcileP50": 41.91136599999999
+      },
+      "independent-copies": {
+        "localReturnMs": {
+          "p50": 92.77609000000001,
+          "p95": 137.491858
+        },
+        "totalPublishedMs": {
+          "p50": 1810.4636785,
+          "p95": 2500.443338
+        },
+        "reconcileP50": 193.92268749999994
+      }
+    },
+    "conditions": "MuMu instance 0, API35 x86_64 Debug, 500 seed commits, 30 warm samples/topology. Main final ran alongside host builds. Same completion boundaries are compared only within the required-publication table. Not cloud or tap-to-frame measurements."
+  },
+  "sharedPaths": [
+    "app/src/main/java/takagi/ru/monica/repository/MdbxUserWriteIntent.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxSourceLease.kt",
+    "app/src/main/java/takagi/ru/monica/repository/Mdbx2VaultSessionExecutor.kt",
+    "app/src/main/java/takagi/ru/monica/repository/Mdbx2Repository.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxNativeTransfer.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxOperationJournal.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxNativeManagerBatch.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxManagerSelection.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxJournaledNativeWrite.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxNativeObjectEditor.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxAutofillReader.kt",
+    "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPasswordSource.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxLoginPayload.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/MdbxConversionLogin.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/DatabaseExportSnapshot.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxExternalPublicationBaselines.kt",
+    "app/src/main/java/takagi/ru/monica/repository/Mdbx2ExternalStorage.kt",
+    "app/src/androidTest/java/takagi/ru/monica/repository/MdbxClientCompletionTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/repository/MdbxConversionExportTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/repository/MdbxExternalPublicationOptimizationTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/repository/MdbxCreatePathTimingTest.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxWorkingCopyWriter.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxNativeTreeTransfer.kt",
+    "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerRepository.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditorPayload.kt",
+    "app/src/androidTest/java/takagi/ru/monica/repository/MdbxNativeTreeTransferTest.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxPublicationState.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxExternalPublicationQueue.kt",
+    "app/src/main/java/takagi/ru/monica/workers/MdbxExternalPublishWorker.kt",
+    "app/src/main/java/takagi/ru/monica/viewmodel/MdbxViewModel.kt",
+    "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxNativeManagerScreen.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/DatabaseManagerScreen.kt",
+    "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerModels.kt",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditor.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/DatabaseKdbxExporter.kt",
+    "app/src/androidTest/java/takagi/ru/monica/repository/MdbxExternalPublicationQueueTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/repository/MdbxQueuedSaveTimingTest.kt",
+    "app/src/main/res/values/database_manager.xml",
+    "app/src/main/res/values-ar/database_manager.xml",
+    "app/src/main/res/values-b+lzh/database_manager.xml",
+    "app/src/main/res/values-b+zh+Hant/database_manager.xml",
+    "app/src/main/res/values-b+zh+Hant+TW/database_manager.xml",
+    "app/src/main/res/values-de/database_manager.xml",
+    "app/src/main/res/values-es/database_manager.xml",
+    "app/src/main/res/values-fr/database_manager.xml",
+    "app/src/main/res/values-in/database_manager.xml",
+    "app/src/main/res/values-it/database_manager.xml",
+    "app/src/main/res/values-ja/database_manager.xml",
+    "app/src/main/res/values-ko/database_manager.xml",
+    "app/src/main/res/values-pl/database_manager.xml",
+    "app/src/main/res/values-pt/database_manager.xml",
+    "app/src/main/res/values-pt-rBR/database_manager.xml",
+    "app/src/main/res/values-ru/database_manager.xml",
+    "app/src/main/res/values-tr/database_manager.xml",
+    "app/src/main/res/values-vi/database_manager.xml",
+    "app/src/main/res/values-zh/database_manager.xml",
+    "app/src/main/res/values-zh-rCN/database_manager.xml",
+    "app/src/androidTest/java/takagi/ru/monica/repository/MdbxProcessRecoveryInstrumentedTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/repository/MdbxReleaseNativeContinuityTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/ui/MdbxOrdinaryEditorUiTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/DatabaseManagerPaneTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/repository/Mdbx2ExternalPublicationInstrumentedTest.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxBackupPickerRequest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/ui/MdbxBackupPickerReturnTest.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxManagerScreen.kt"
+  ],
+  "editions": {
+    "main": {
+      "jvm": {
+        "tests": 318,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "debugSeconds": 138.4971591999638,
+      "releaseSeconds": 468.95642210001824,
+      "core": {
+        "passed": true,
+        "seconds": 97.49349490000168,
+        "selected": "takagi.ru.monica.repository.MdbxExternalPublicationQueueTest,takagi.ru.monica.repository.MdbxNativeTreeTransferTest,takagi.ru.monica.repository.MdbxConversionExportTest,takagi.ru.monica.repository.MdbxClientCompletionTest,takagi.ru.monica.repository.MdbxExternalPublicationOptimizationTest",
+        "installed": {
+          "user": "15",
+          "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+          "outputs": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+              "sha256": "720f89ee19cf488005e75423cdeefbb1c201025dcf772696f875116b93028d82"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\test\\app-debug-androidTest.apk",
+              "sha256": "bf858a67ad5e3f621281a3165120d8450d4092d054f104c647fa2daeafa091dd"
+            }
+          ]
+        },
+        "runnerSeconds": 94.558,
+        "tests": 28,
+        "logSha256": "210a03716edbaaf56f89e9e6c3359f0dd7e467eb993f0c822cdc4406753dfa50"
+      },
+      "finalBackupUi": {
+        "passed": true,
+        "seconds": 33.07693999999901,
+        "selected": "takagi.ru.monica.ui.MdbxBackupPickerReturnTest,takagi.ru.monica.ui.MdbxOrdinaryEditorUiTest,takagi.ru.monica.ui.screens.DatabaseManagerPaneTest,takagi.ru.monica.repository.MdbxCompleteBackupTest",
+        "installed": {
+          "user": "15",
+          "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+          "outputs": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+              "sha256": "88198021f2cc474bf5a806eb5fa6bc5317151b6230c197cdb25414efc479413b"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\test\\app-debug-androidTest.apk",
+              "sha256": "22a9684ddf129df85f12b7e8a4ee1ab2b060315c8f11ff1628c7105e78a0488f"
+            }
+          ]
+        },
+        "runnerSeconds": 29.641,
+        "tests": 17,
+        "logSha256": "ab52101e6432fed458c12282834e78e388d33f6324eb3f1d6f6a7a2ba1fc6b6f"
+      },
+      "regression": {
+        "passed": true,
+        "seconds": 30.904785300022922,
+        "selected": "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest,takagi.ru.monica.autofill_ng.MdbxSaveCandidateTest,takagi.ru.monica.repository.MdbxManagerSelectionTest,takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest,takagi.ru.monica.repository.MdbxCompleteBackupTest",
+        "installed": {
+          "user": "15",
+          "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+          "outputs": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+              "sha256": "720f89ee19cf488005e75423cdeefbb1c201025dcf772696f875116b93028d82"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\test\\app-debug-androidTest.apk",
+              "sha256": "bf858a67ad5e3f621281a3165120d8450d4092d054f104c647fa2daeafa091dd"
+            }
+          ]
+        },
+        "runnerSeconds": 27.246,
+        "tests": 29,
+        "logSha256": "3aa54b7a461207fb81150b01790364d0c9726a1e9c05c6344d5bea5f3831c34b"
+      },
+      "processRecovery": [
+        {
+          "passed": true,
+          "seconds": 4.8994768999982625,
+          "selected": "takagi.ru.monica.repository.MdbxProcessRecoveryInstrumentedTest#preparePublicationBeforeForceStop",
+          "installed": {
+            "user": "15",
+            "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+                "sha256": "3ed9427557434cfd3df0995c60a73c2c1314f56a48cb30680d9cde7780d527e1"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\test\\app-debug-androidTest.apk",
+                "sha256": "31b922249efb1e8e38006de1141a241d38534832636f0871682a25e6a027f266"
+              }
+            ]
+          },
+          "runnerSeconds": 1.615,
+          "tests": 1,
+          "logSha256": "9bfd1b4a64a76dd6109053d6b3c96a3eef792b1e2ae5db239684c88c8eae8ac1"
+        },
+        {
+          "passed": true,
+          "seconds": 3.8880585999577306,
+          "selected": "takagi.ru.monica.repository.MdbxProcessRecoveryInstrumentedTest#recoverPublicationAfterForceStop",
+          "installed": {
+            "user": "15",
+            "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+                "sha256": "3ed9427557434cfd3df0995c60a73c2c1314f56a48cb30680d9cde7780d527e1"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\test\\app-debug-androidTest.apk",
+                "sha256": "31b922249efb1e8e38006de1141a241d38534832636f0871682a25e6a027f266"
+              }
+            ]
+          },
+          "runnerSeconds": 0.937,
+          "tests": 1,
+          "logSha256": "ec2d2b254a7c2b824d2227d872d8523c89a746522ea2b3a06aa5df5aa9124b3f"
+        },
+        {
+          "passed": true,
+          "seconds": 4.855188800022006,
+          "selected": "takagi.ru.monica.repository.MdbxProcessRecoveryInstrumentedTest#prepareDeletedTreeBeforeForceStop",
+          "installed": {
+            "user": "15",
+            "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+                "sha256": "3ed9427557434cfd3df0995c60a73c2c1314f56a48cb30680d9cde7780d527e1"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\test\\app-debug-androidTest.apk",
+                "sha256": "31b922249efb1e8e38006de1141a241d38534832636f0871682a25e6a027f266"
+              }
+            ]
+          },
+          "runnerSeconds": 1.941,
+          "tests": 1,
+          "logSha256": "f399bb4d889a068545eb170753932e8b587ff858213dd00d714800248502cc3a"
+        },
+        {
+          "passed": true,
+          "seconds": 3.747920099995099,
+          "selected": "takagi.ru.monica.repository.MdbxProcessRecoveryInstrumentedTest#recoverDeletedTreeAfterForceStop",
+          "installed": {
+            "user": "15",
+            "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+                "sha256": "3ed9427557434cfd3df0995c60a73c2c1314f56a48cb30680d9cde7780d527e1"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\main\\test\\app-debug-androidTest.apk",
+                "sha256": "31b922249efb1e8e38006de1141a241d38534832636f0871682a25e6a027f266"
+              }
+            ]
+          },
+          "runnerSeconds": 0.964,
+          "tests": 1,
+          "logSha256": "744ba5e65dafa848a4f8d96d55a7a04f9ee93c7189f0bba378727ec88ececb8c"
+        }
+      ],
+      "releaseIdentity": {
+        "edition": "main",
+        "version": "332",
+        "apk": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\release-main-332\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+        "certificate": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+        "before": {
+          "uid": "1510212",
+          "firstInstallTime": "2026-11-28 19:27:51",
+          "version": "1.0.332-26112812-99",
+          "sha256": "bf7f2e7ddaa40c678d54849feca73cf6ad851ff29070a1fbebd0b5a63128ef4f"
+        },
+        "installed": {
+          "uid": "1510212",
+          "firstInstallTime": "2026-11-28 19:27:51",
+          "version": "1.0.332-26112812-99",
+          "sha256": "3ebd5d288edbcd64312d20a987daeccc712d07a46fea02f7341cd9a3276b8b7b"
+        }
+      },
+      "sharedSourceHashes": {
+        "app/src/main/java/takagi/ru/monica/repository/MdbxUserWriteIntent.kt": "6f1c37d3c93e654eb5a5a3dd7baf2b870ab4b2ab8f9114898188c943dc926597",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxSourceLease.kt": "0d499d6e0e35706200426ddb67e8b6a62e8360ae0ebf326f2ae744af03c31d7d",
+        "app/src/main/java/takagi/ru/monica/repository/Mdbx2VaultSessionExecutor.kt": "3966b6680dd4dde0ccb15d7338a10348127bfd9425006d64c194285b53d07a14",
+        "app/src/main/java/takagi/ru/monica/repository/Mdbx2Repository.kt": "1c4bf46c3b36bc9279126c337bedc912e96400eaaa003d42b1c4b87090480969",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxNativeTransfer.kt": "c5e9f9552c0a01c132f2a3ac918dbf5d73c49821a6d9611c3557f8d9f44d0d07",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxOperationJournal.kt": "513cae457a412ae7444f1f56a0deae4989242096ead2651d844689c1eb20f54c",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxNativeManagerBatch.kt": "d162e64b1e6b2f24aca78e56370a1526cc6a0c7d52046041f52e27989409b52e",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxManagerSelection.kt": "685bca429e717cafff0be1074befaff3e00aa8fcd1c0af637bf96b3accb7fec6",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxJournaledNativeWrite.kt": "f5c53853e199a1ed5ccba13939cf98a94392af8c38dce99f0e1520d5fa188186",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxNativeObjectEditor.kt": "a84806facc13ab647e6b6cfe5f304ab90b61121b714e43b2d7a09acd9663133b",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxAutofillReader.kt": "8adccbc3997251497ad1aeaf4dce5ed415f6bcc8afa61dc29f2760dc2000dc5a",
+        "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPasswordSource.kt": "c8f1e06659b1fd4971c222895544f62409720bbb94c090c97a3ce7c870204d05",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxLoginPayload.kt": "cd1ca930debd4d5f04c7dafd01e13b430ad199d92b4c25c379cf9358bc344aa9",
+        "app/src/main/java/takagi/ru/monica/transfer/MdbxConversionLogin.kt": "7ec40e11d6741e5039615b6f3825ede4e7169715b3caa0eb665423f56682d703",
+        "app/src/main/java/takagi/ru/monica/transfer/DatabaseExportSnapshot.kt": "912878e5d139d0957cb1da39b5cff14432a92c73a81c8b710387a12121912262",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxExternalPublicationBaselines.kt": "c7d7293150be750279b6480cd73cdb2733318c22e18e17d35ffa6b80c8fef325",
+        "app/src/main/java/takagi/ru/monica/repository/Mdbx2ExternalStorage.kt": "3da7df45baf9ff05c737be62e08882ed5b18eb6df6357bcacaf0885573c06dad",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxClientCompletionTest.kt": "d2d7e9237c51113615e6fdd62c8e3eea74415a2210334860ce54f9570603ac0e",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxConversionExportTest.kt": "373c2d93acbe89403f998bc0fd9f84fb47a1e896883ea54b73ff099be1fb0cf8",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxExternalPublicationOptimizationTest.kt": "f87c9794f268cf2c57a499aeddf356567acfe3bfa72c759cb0a15cf470c6d954",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxCreatePathTimingTest.kt": "3326cd0e14bb3f790a4979accc195009715df8b04806110094728fe087dc2e8e",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxWorkingCopyWriter.kt": "f144c7fee006186c92a12e2f94176d9ee5b6df3a04149674c53476cf9dce6f1a",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxNativeTreeTransfer.kt": "9fab5a22686284826641d5b092e9fe794a38d9b9c2908fa34af52893f322ed16",
+        "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerRepository.kt": "3505e7c5c7b9a9c9778d929a9d03a1029b3ff3587d1f20a33a60e16cf4d48236",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditorPayload.kt": "17555e248b9376a86f2db73b05d23680a5068e314c3f0eb30ff3041389beba29",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxNativeTreeTransferTest.kt": "172170ce62bec86e578327ea7dc622d095f2294ab8fbd34d2e8c036dc50a991a",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxPublicationState.kt": "d9cc6a213136daf3f3fcc985cc25db9e30c8912fabefbf9d6d7bf1c5204a2b9f",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxExternalPublicationQueue.kt": "7a0266322a0d1d4821831505d4a2ee4ca8607769b61bd8c8a1ada1b83d187a22",
+        "app/src/main/java/takagi/ru/monica/workers/MdbxExternalPublishWorker.kt": "2712cb66cc8359ee77fc2e71427ce43985d075b3937a97ab2836bd3a40b767d2",
+        "app/src/main/java/takagi/ru/monica/viewmodel/MdbxViewModel.kt": "9e9a07fc0761f74c167d8640ddce1336be1b60aedf16ae3e396349e2356c20f7",
+        "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt": "73fc69fb14d68f0a3bdbd2c61bc02d81960db249bc5a779ed14195120c540d2d",
+        "app/src/main/java/takagi/ru/monica/ui/screens/MdbxNativeManagerScreen.kt": "8014446cf081bbf5396891c44f55998cab6b2dc616bb7e68f61eaf07b4875ca4",
+        "app/src/main/java/takagi/ru/monica/ui/screens/DatabaseManagerScreen.kt": "ac8d7c4f35f0edf98bc59e8e60a4fffcab0dbe9cf6bb59030f4d93c792f7c628",
+        "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerModels.kt": "ff98796568def4ff2ed2724df621b82214f218c4700a53b82083c95ec0624847",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditor.kt": "55d13df12e907a3834f157e405282f6708ea7b8f5c5dee954490740d0f23df61",
+        "app/src/main/java/takagi/ru/monica/transfer/DatabaseKdbxExporter.kt": "d0be92bd288e2f6c88af5e7aace24addecd44b55a6f60a9ca363c0c00991023d",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxExternalPublicationQueueTest.kt": "c87ead96a44ace976879c1c1c43097daaed88814751f06b9640d1bcc6343440b",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxQueuedSaveTimingTest.kt": "b09e2906be02f925c037ca9d9bfdd68dfd745b0ef136449b9da5d249e2a88725",
+        "app/src/main/res/values/database_manager.xml": "e5b6380d447bd38d0b13977febb6dd2800328b819533ecbad6d839fdfd97cccc",
+        "app/src/main/res/values-ar/database_manager.xml": "36341dbccf9be089dcd6a2554450b26aead4f058af87fcd845b45b07e5807862",
+        "app/src/main/res/values-b+lzh/database_manager.xml": "d396dff1339651df6bc21702adf267d6d770ba01ec45821951820cda7c324d3b",
+        "app/src/main/res/values-b+zh+Hant/database_manager.xml": "92b5da2f374222f51dbb02d3a86ac61f5d3e3367b61913ca2ef018820b0cd0ea",
+        "app/src/main/res/values-b+zh+Hant+TW/database_manager.xml": "b58a5062e12345af8c5d645e60f2946849f4f08c7bd7840bd49270eb6e4f7491",
+        "app/src/main/res/values-de/database_manager.xml": "9e224a5a45159264b4511d2140a613e2e57d74eacd64f1e775e5284c0515f030",
+        "app/src/main/res/values-es/database_manager.xml": "b024f5373d0436440469cae9eab8f98d116e253b825e4c50e23559bcebdb97dc",
+        "app/src/main/res/values-fr/database_manager.xml": "6a7cd8ba3cd0196dbd330d4d1785d420a9137c56c71a8a9499f23a390e764df8",
+        "app/src/main/res/values-in/database_manager.xml": "32ee48de739513d95db3cb458aba899f7719c7cadb61c08cd10340344dbf380f",
+        "app/src/main/res/values-it/database_manager.xml": "da1d40170fc7344178bd3b9da2fe7e152f3c596b37e4667918dc0753b0b3cf06",
+        "app/src/main/res/values-ja/database_manager.xml": "cc7994bfa95b98976fde3cb476ecf7721ec646602348851feef83959cd5f3464",
+        "app/src/main/res/values-ko/database_manager.xml": "bf70f22553532123b1040f1c51a2f66fb76dc105a5db04c01d7a3a03d35d013b",
+        "app/src/main/res/values-pl/database_manager.xml": "b2d2588c5c49e4854a357d5601f507073e80779820cd8491bf7b5bcd92867b72",
+        "app/src/main/res/values-pt/database_manager.xml": "a96622b3c6e95d5acc4acbe4733d5e3128d08a874b44e57a35890744b79162d4",
+        "app/src/main/res/values-pt-rBR/database_manager.xml": "a986f28cbc66c33390d6fac9d463bd1bfb77acfefb7de679c7abd0d64c54204b",
+        "app/src/main/res/values-ru/database_manager.xml": "2ccfecbdb1f013e9cd5d74375fdb1c0137fc04a1e5053bc1ae540efd787cd1f0",
+        "app/src/main/res/values-tr/database_manager.xml": "579daeca847f8758094455b9d6838b832e5a5df440d58f6741d842914e3333c5",
+        "app/src/main/res/values-vi/database_manager.xml": "58845d7f013346bf0152fcad9588cf77894cb1dc309a541354798db5b92f9653",
+        "app/src/main/res/values-zh/database_manager.xml": "6950ac63de6a1d920887b7a3a641f9aac703a6d2d1531ce29abbb069107b0bea",
+        "app/src/main/res/values-zh-rCN/database_manager.xml": "6950ac63de6a1d920887b7a3a641f9aac703a6d2d1531ce29abbb069107b0bea",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxProcessRecoveryInstrumentedTest.kt": "bfa4929aea70c0f3ef2d1a492cccffbe41117a229f0b0e885b34f14d048df252",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxReleaseNativeContinuityTest.kt": "a7ad0baf1d1de2f63b64bb39bd0ec0f582fee92bde72c97d14c2ab7036f488a2",
+        "app/src/androidTest/java/takagi/ru/monica/ui/MdbxOrdinaryEditorUiTest.kt": "03d221ff470c2bcf409550afdad750674153fbee244e2b2d25ed2dc616414561",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/DatabaseManagerPaneTest.kt": "009f8ca7ab4e08bdf6aa55cdabc2ae0ec9972af26b613acdaf88296b8f29a0aa",
+        "app/src/androidTest/java/takagi/ru/monica/repository/Mdbx2ExternalPublicationInstrumentedTest.kt": "50a1a7ad5f1777d771e05bf6c17c31798dfe44ab35f44bd20a2fbf16c01d4672",
+        "app/src/main/java/takagi/ru/monica/ui/screens/MdbxBackupPickerRequest.kt": "a9e8abc9e349f735f83c69450b5c559aec65243ccde042cc8dbc0714b46dfea8",
+        "app/src/androidTest/java/takagi/ru/monica/ui/MdbxBackupPickerReturnTest.kt": "ce59113e03448aaee59d3f309d33124b64bdf2925c948259b311d8488ea437d4",
+        "app/src/main/java/takagi/ru/monica/ui/screens/MdbxManagerScreen.kt": "ecf7020dfa99361ccff2c9b4aefdf2c27f63aa41bbbea1a20510861a3b30e36e"
+      },
+      "releaseUi": [
+        {
+          "edition": "main",
+          "package": "takagi.ru.monica.folderbackupreleasemain20261126",
+          "pid": "34447",
+          "checked": true
+        },
+        {
+          "edition": "main",
+          "package": "takagi.ru.monica.folderbackupreleasemain20261126",
+          "pid": "34447",
+          "checked": true
+        },
+        {
+          "edition": "main",
+          "package": "takagi.ru.monica.folderbackupreleasemain20261126",
+          "pid": "37732",
+          "checked": true
+        },
+        {
+          "edition": "main",
+          "package": "takagi.ru.monica.folderbackupreleasemain20261126",
+          "pid": "37732",
+          "checked": true
+        }
+      ]
+    },
+    "fd": {
+      "jvm": {
+        "tests": 318,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "debugSeconds": 159.37056479998864,
+      "releaseSeconds": 450.665741600038,
+      "core": {
+        "passed": true,
+        "seconds": 94.31091770000057,
+        "selected": "takagi.ru.monica.repository.MdbxExternalPublicationQueueTest,takagi.ru.monica.repository.MdbxNativeTreeTransferTest,takagi.ru.monica.repository.MdbxConversionExportTest,takagi.ru.monica.repository.MdbxClientCompletionTest,takagi.ru.monica.repository.MdbxExternalPublicationOptimizationTest",
+        "installed": {
+          "user": "15",
+          "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+          "outputs": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+              "sha256": "609397791863d66bf2125b1777b58d47f9a51a9c0e5eb87d3314a3c3fe749ef5"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\test\\app-debug-androidTest.apk",
+              "sha256": "3667618e06ba648cc93c746029355cd38b68968d92b5d5ebcc6b0c51c6c8bc9d"
+            }
+          ]
+        },
+        "runnerSeconds": 91.971,
+        "tests": 28,
+        "logSha256": "534dc54be391ffa728352b2982b923f679d78ff83da5d3d91f86b0c588d801d6"
+      },
+      "finalBackupUi": {
+        "passed": true,
+        "seconds": 33.67161339998711,
+        "selected": "takagi.ru.monica.ui.MdbxBackupPickerReturnTest,takagi.ru.monica.ui.MdbxOrdinaryEditorUiTest,takagi.ru.monica.ui.screens.DatabaseManagerPaneTest,takagi.ru.monica.repository.MdbxCompleteBackupTest",
+        "installed": {
+          "user": "15",
+          "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+          "outputs": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+              "sha256": "b9f4830edf8cb161216afa6fb64e8da32f5af9f54f2466313d09a699e17ac7f0"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\test\\app-debug-androidTest.apk",
+              "sha256": "d45363843a79fa2b8c35a443f49f1024a3af068d76ddc4b0859e925c2ac3c7d7"
+            }
+          ]
+        },
+        "runnerSeconds": 29.94,
+        "tests": 17,
+        "logSha256": "99cbcadbded17ba5cbfa2a0d5463420a47d24d2e50c768142bcc8cb5aa4b89a3"
+      },
+      "regression": {
+        "passed": true,
+        "seconds": 71.27917970000999,
+        "selected": "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest,takagi.ru.monica.autofill_ng.MdbxSaveCandidateTest,takagi.ru.monica.repository.MdbxManagerSelectionTest,takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest,takagi.ru.monica.repository.MdbxCompleteBackupTest,takagi.ru.monica.ui.MdbxOrdinaryEditorUiTest,takagi.ru.monica.ui.screens.DatabaseManagerPaneTest",
+        "installed": {
+          "user": "15",
+          "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+          "outputs": [
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+              "sha256": "269a59e6d3126a7bf6c0a530334a740141b07575c697b29bbd3ebe67755c5f17"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\test\\app-debug-androidTest.apk",
+              "sha256": "0e382d6074c308e4af59690dbad4386607e46ff4ee32e99de57ebb330a7b4da2"
+            }
+          ]
+        },
+        "runnerSeconds": 64.686,
+        "tests": 40,
+        "logSha256": "b89e9c0389569fc562e7b8c68ba4062f1ca4d42367cb0266df7a8d61d76b4c6c"
+      },
+      "processRecovery": [
+        {
+          "passed": true,
+          "seconds": 3.883609799959231,
+          "selected": "takagi.ru.monica.repository.MdbxProcessRecoveryInstrumentedTest#preparePublicationBeforeForceStop",
+          "installed": {
+            "user": "15",
+            "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+                "sha256": "d9ac5a418847eb181b9508d6b16b3b28d7c9090b5f6cd1138eaf791b4c97072f"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\test\\app-debug-androidTest.apk",
+                "sha256": "22317274bec2622c0b75439e0cfc73b6ce8367e1969a8f81da5942a0bfcded80"
+              }
+            ]
+          },
+          "runnerSeconds": 1.283,
+          "tests": 1,
+          "logSha256": "0613d89f52fab9d342aec487383bcd354f6cdac0d595eaffa86a384d22565ab1"
+        },
+        {
+          "passed": true,
+          "seconds": 3.236126500007231,
+          "selected": "takagi.ru.monica.repository.MdbxProcessRecoveryInstrumentedTest#recoverPublicationAfterForceStop",
+          "installed": {
+            "user": "15",
+            "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+                "sha256": "d9ac5a418847eb181b9508d6b16b3b28d7c9090b5f6cd1138eaf791b4c97072f"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\test\\app-debug-androidTest.apk",
+                "sha256": "22317274bec2622c0b75439e0cfc73b6ce8367e1969a8f81da5942a0bfcded80"
+              }
+            ]
+          },
+          "runnerSeconds": 0.823,
+          "tests": 1,
+          "logSha256": "00a08103193cb4c09324b569a5d02e85f9bf58e5ccb484b5ad822e80dd0e1435"
+        },
+        {
+          "passed": true,
+          "seconds": 4.293285399966408,
+          "selected": "takagi.ru.monica.repository.MdbxProcessRecoveryInstrumentedTest#prepareDeletedTreeBeforeForceStop",
+          "installed": {
+            "user": "15",
+            "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+                "sha256": "d9ac5a418847eb181b9508d6b16b3b28d7c9090b5f6cd1138eaf791b4c97072f"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\test\\app-debug-androidTest.apk",
+                "sha256": "22317274bec2622c0b75439e0cfc73b6ce8367e1969a8f81da5942a0bfcded80"
+              }
+            ]
+          },
+          "runnerSeconds": 1.757,
+          "tests": 1,
+          "logSha256": "4a40d062f1ff38568d1d385f80eb412b47c0681298e4e7a76fa0a104b9a79a46"
+        },
+        {
+          "passed": true,
+          "seconds": 3.360714700014796,
+          "selected": "takagi.ru.monica.repository.MdbxProcessRecoveryInstrumentedTest#recoverDeletedTreeAfterForceStop",
+          "installed": {
+            "user": "15",
+            "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+                "sha256": "d9ac5a418847eb181b9508d6b16b3b28d7c9090b5f6cd1138eaf791b4c97072f"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\fd\\test\\app-debug-androidTest.apk",
+                "sha256": "22317274bec2622c0b75439e0cfc73b6ce8367e1969a8f81da5942a0bfcded80"
+              }
+            ]
+          },
+          "runnerSeconds": 0.856,
+          "tests": 1,
+          "logSha256": "d8dd91cc26a6cd36c500d4f642944cdb495bd7a47b9b23d284ca2a3e98868cd4"
+        }
+      ],
+      "releaseIdentity": {
+        "edition": "fd",
+        "version": "332",
+        "apk": "D:\\MonicaEvidence\\20261128-mdbx-client-completion\\release-fd-332\\app\\Monica-Android-x86_64-1.0.332.apk",
+        "certificate": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+        "before": {
+          "uid": "1510210",
+          "firstInstallTime": "2026-11-28 19:22:28",
+          "version": "1.0.332",
+          "sha256": "e8f9e5e97b293bf819161e8b70512d1691c32d09f79bccf19ccac9ab360643bd"
+        },
+        "installed": {
+          "uid": "1510210",
+          "firstInstallTime": "2026-11-28 19:22:28",
+          "version": "1.0.332",
+          "sha256": "0cb5802444d3dc235e5bc4aea96a2a105e2bfb9883c17577326eab50d7a8213e"
+        }
+      },
+      "sharedSourceHashes": {
+        "app/src/main/java/takagi/ru/monica/repository/MdbxUserWriteIntent.kt": "6f1c37d3c93e654eb5a5a3dd7baf2b870ab4b2ab8f9114898188c943dc926597",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxSourceLease.kt": "0d499d6e0e35706200426ddb67e8b6a62e8360ae0ebf326f2ae744af03c31d7d",
+        "app/src/main/java/takagi/ru/monica/repository/Mdbx2VaultSessionExecutor.kt": "3966b6680dd4dde0ccb15d7338a10348127bfd9425006d64c194285b53d07a14",
+        "app/src/main/java/takagi/ru/monica/repository/Mdbx2Repository.kt": "1c4bf46c3b36bc9279126c337bedc912e96400eaaa003d42b1c4b87090480969",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxNativeTransfer.kt": "c5e9f9552c0a01c132f2a3ac918dbf5d73c49821a6d9611c3557f8d9f44d0d07",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxOperationJournal.kt": "513cae457a412ae7444f1f56a0deae4989242096ead2651d844689c1eb20f54c",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxNativeManagerBatch.kt": "d162e64b1e6b2f24aca78e56370a1526cc6a0c7d52046041f52e27989409b52e",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxManagerSelection.kt": "685bca429e717cafff0be1074befaff3e00aa8fcd1c0af637bf96b3accb7fec6",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxJournaledNativeWrite.kt": "f5c53853e199a1ed5ccba13939cf98a94392af8c38dce99f0e1520d5fa188186",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxNativeObjectEditor.kt": "a84806facc13ab647e6b6cfe5f304ab90b61121b714e43b2d7a09acd9663133b",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxAutofillReader.kt": "8adccbc3997251497ad1aeaf4dce5ed415f6bcc8afa61dc29f2760dc2000dc5a",
+        "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPasswordSource.kt": "c8f1e06659b1fd4971c222895544f62409720bbb94c090c97a3ce7c870204d05",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxLoginPayload.kt": "cd1ca930debd4d5f04c7dafd01e13b430ad199d92b4c25c379cf9358bc344aa9",
+        "app/src/main/java/takagi/ru/monica/transfer/MdbxConversionLogin.kt": "7ec40e11d6741e5039615b6f3825ede4e7169715b3caa0eb665423f56682d703",
+        "app/src/main/java/takagi/ru/monica/transfer/DatabaseExportSnapshot.kt": "912878e5d139d0957cb1da39b5cff14432a92c73a81c8b710387a12121912262",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxExternalPublicationBaselines.kt": "c7d7293150be750279b6480cd73cdb2733318c22e18e17d35ffa6b80c8fef325",
+        "app/src/main/java/takagi/ru/monica/repository/Mdbx2ExternalStorage.kt": "3da7df45baf9ff05c737be62e08882ed5b18eb6df6357bcacaf0885573c06dad",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxClientCompletionTest.kt": "d2d7e9237c51113615e6fdd62c8e3eea74415a2210334860ce54f9570603ac0e",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxConversionExportTest.kt": "373c2d93acbe89403f998bc0fd9f84fb47a1e896883ea54b73ff099be1fb0cf8",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxExternalPublicationOptimizationTest.kt": "f87c9794f268cf2c57a499aeddf356567acfe3bfa72c759cb0a15cf470c6d954",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxCreatePathTimingTest.kt": "3326cd0e14bb3f790a4979accc195009715df8b04806110094728fe087dc2e8e",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxWorkingCopyWriter.kt": "f144c7fee006186c92a12e2f94176d9ee5b6df3a04149674c53476cf9dce6f1a",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxNativeTreeTransfer.kt": "9fab5a22686284826641d5b092e9fe794a38d9b9c2908fa34af52893f322ed16",
+        "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerRepository.kt": "3505e7c5c7b9a9c9778d929a9d03a1029b3ff3587d1f20a33a60e16cf4d48236",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditorPayload.kt": "17555e248b9376a86f2db73b05d23680a5068e314c3f0eb30ff3041389beba29",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxNativeTreeTransferTest.kt": "172170ce62bec86e578327ea7dc622d095f2294ab8fbd34d2e8c036dc50a991a",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxPublicationState.kt": "d9cc6a213136daf3f3fcc985cc25db9e30c8912fabefbf9d6d7bf1c5204a2b9f",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxExternalPublicationQueue.kt": "7a0266322a0d1d4821831505d4a2ee4ca8607769b61bd8c8a1ada1b83d187a22",
+        "app/src/main/java/takagi/ru/monica/workers/MdbxExternalPublishWorker.kt": "2712cb66cc8359ee77fc2e71427ce43985d075b3937a97ab2836bd3a40b767d2",
+        "app/src/main/java/takagi/ru/monica/viewmodel/MdbxViewModel.kt": "9e9a07fc0761f74c167d8640ddce1336be1b60aedf16ae3e396349e2356c20f7",
+        "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt": "73fc69fb14d68f0a3bdbd2c61bc02d81960db249bc5a779ed14195120c540d2d",
+        "app/src/main/java/takagi/ru/monica/ui/screens/MdbxNativeManagerScreen.kt": "8014446cf081bbf5396891c44f55998cab6b2dc616bb7e68f61eaf07b4875ca4",
+        "app/src/main/java/takagi/ru/monica/ui/screens/DatabaseManagerScreen.kt": "ac8d7c4f35f0edf98bc59e8e60a4fffcab0dbe9cf6bb59030f4d93c792f7c628",
+        "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerModels.kt": "ff98796568def4ff2ed2724df621b82214f218c4700a53b82083c95ec0624847",
+        "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditor.kt": "55d13df12e907a3834f157e405282f6708ea7b8f5c5dee954490740d0f23df61",
+        "app/src/main/java/takagi/ru/monica/transfer/DatabaseKdbxExporter.kt": "d0be92bd288e2f6c88af5e7aace24addecd44b55a6f60a9ca363c0c00991023d",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxExternalPublicationQueueTest.kt": "c87ead96a44ace976879c1c1c43097daaed88814751f06b9640d1bcc6343440b",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxQueuedSaveTimingTest.kt": "b09e2906be02f925c037ca9d9bfdd68dfd745b0ef136449b9da5d249e2a88725",
+        "app/src/main/res/values/database_manager.xml": "e5b6380d447bd38d0b13977febb6dd2800328b819533ecbad6d839fdfd97cccc",
+        "app/src/main/res/values-ar/database_manager.xml": "36341dbccf9be089dcd6a2554450b26aead4f058af87fcd845b45b07e5807862",
+        "app/src/main/res/values-b+lzh/database_manager.xml": "d396dff1339651df6bc21702adf267d6d770ba01ec45821951820cda7c324d3b",
+        "app/src/main/res/values-b+zh+Hant/database_manager.xml": "92b5da2f374222f51dbb02d3a86ac61f5d3e3367b61913ca2ef018820b0cd0ea",
+        "app/src/main/res/values-b+zh+Hant+TW/database_manager.xml": "b58a5062e12345af8c5d645e60f2946849f4f08c7bd7840bd49270eb6e4f7491",
+        "app/src/main/res/values-de/database_manager.xml": "9e224a5a45159264b4511d2140a613e2e57d74eacd64f1e775e5284c0515f030",
+        "app/src/main/res/values-es/database_manager.xml": "b024f5373d0436440469cae9eab8f98d116e253b825e4c50e23559bcebdb97dc",
+        "app/src/main/res/values-fr/database_manager.xml": "6a7cd8ba3cd0196dbd330d4d1785d420a9137c56c71a8a9499f23a390e764df8",
+        "app/src/main/res/values-in/database_manager.xml": "32ee48de739513d95db3cb458aba899f7719c7cadb61c08cd10340344dbf380f",
+        "app/src/main/res/values-it/database_manager.xml": "da1d40170fc7344178bd3b9da2fe7e152f3c596b37e4667918dc0753b0b3cf06",
+        "app/src/main/res/values-ja/database_manager.xml": "cc7994bfa95b98976fde3cb476ecf7721ec646602348851feef83959cd5f3464",
+        "app/src/main/res/values-ko/database_manager.xml": "bf70f22553532123b1040f1c51a2f66fb76dc105a5db04c01d7a3a03d35d013b",
+        "app/src/main/res/values-pl/database_manager.xml": "b2d2588c5c49e4854a357d5601f507073e80779820cd8491bf7b5bcd92867b72",
+        "app/src/main/res/values-pt/database_manager.xml": "a96622b3c6e95d5acc4acbe4733d5e3128d08a874b44e57a35890744b79162d4",
+        "app/src/main/res/values-pt-rBR/database_manager.xml": "a986f28cbc66c33390d6fac9d463bd1bfb77acfefb7de679c7abd0d64c54204b",
+        "app/src/main/res/values-ru/database_manager.xml": "2ccfecbdb1f013e9cd5d74375fdb1c0137fc04a1e5053bc1ae540efd787cd1f0",
+        "app/src/main/res/values-tr/database_manager.xml": "579daeca847f8758094455b9d6838b832e5a5df440d58f6741d842914e3333c5",
+        "app/src/main/res/values-vi/database_manager.xml": "58845d7f013346bf0152fcad9588cf77894cb1dc309a541354798db5b92f9653",
+        "app/src/main/res/values-zh/database_manager.xml": "6950ac63de6a1d920887b7a3a641f9aac703a6d2d1531ce29abbb069107b0bea",
+        "app/src/main/res/values-zh-rCN/database_manager.xml": "6950ac63de6a1d920887b7a3a641f9aac703a6d2d1531ce29abbb069107b0bea",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxProcessRecoveryInstrumentedTest.kt": "bfa4929aea70c0f3ef2d1a492cccffbe41117a229f0b0e885b34f14d048df252",
+        "app/src/androidTest/java/takagi/ru/monica/repository/MdbxReleaseNativeContinuityTest.kt": "a7ad0baf1d1de2f63b64bb39bd0ec0f582fee92bde72c97d14c2ab7036f488a2",
+        "app/src/androidTest/java/takagi/ru/monica/ui/MdbxOrdinaryEditorUiTest.kt": "03d221ff470c2bcf409550afdad750674153fbee244e2b2d25ed2dc616414561",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/DatabaseManagerPaneTest.kt": "009f8ca7ab4e08bdf6aa55cdabc2ae0ec9972af26b613acdaf88296b8f29a0aa",
+        "app/src/androidTest/java/takagi/ru/monica/repository/Mdbx2ExternalPublicationInstrumentedTest.kt": "50a1a7ad5f1777d771e05bf6c17c31798dfe44ab35f44bd20a2fbf16c01d4672",
+        "app/src/main/java/takagi/ru/monica/ui/screens/MdbxBackupPickerRequest.kt": "a9e8abc9e349f735f83c69450b5c559aec65243ccde042cc8dbc0714b46dfea8",
+        "app/src/androidTest/java/takagi/ru/monica/ui/MdbxBackupPickerReturnTest.kt": "ce59113e03448aaee59d3f309d33124b64bdf2925c948259b311d8488ea437d4",
+        "app/src/main/java/takagi/ru/monica/ui/screens/MdbxManagerScreen.kt": "ecf7020dfa99361ccff2c9b4aefdf2c27f63aa41bbbea1a20510861a3b30e36e"
+      },
+      "releaseUi": [
+        {
+          "edition": "fd",
+          "package": "takagi.ru.monica.folderbackupreleasefd20261126",
+          "pid": "36008",
+          "checked": true
+        },
+        {
+          "edition": "fd",
+          "package": "takagi.ru.monica.folderbackupreleasefd20261126",
+          "pid": "36008",
+          "checked": true
+        },
+        {
+          "edition": "fd",
+          "package": "takagi.ru.monica.folderbackupreleasefd20261126",
+          "pid": "37177",
+          "checked": true
+        },
+        {
+          "edition": "fd",
+          "package": "takagi.ru.monica.folderbackupreleasefd20261126",
+          "pid": "38760",
+          "checked": true
+        }
+      ]
+    }
+  }
+}

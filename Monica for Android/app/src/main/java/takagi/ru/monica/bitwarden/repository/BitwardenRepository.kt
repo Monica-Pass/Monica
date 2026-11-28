@@ -1744,6 +1744,7 @@ class BitwardenRepository(private val context: Context) {
                 
                 if (storedEncKey != null && storedMacKey != null) {
                     try {
+                        val resumeCreates = shouldResumeLocalCreates(vault)
                         val encKeyBytes = Base64.decode(storedEncKey, Base64.NO_WRAP)
                         val macKeyBytes = Base64.decode(storedMacKey, Base64.NO_WRAP)
                         val symmetricKey = SymmetricCryptoKey(encKeyBytes, macKeyBytes)
@@ -1753,6 +1754,7 @@ class BitwardenRepository(private val context: Context) {
                             return@withContext UnlockResult.Error(strings.get(R.string.legacy_ui_reauthenticate))
                         }
 
+                        if (resumeCreates) requestLocalMutationSync(vault.id)
                         return@withContext UnlockResult.Success
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -2564,12 +2566,23 @@ class BitwardenRepository(private val context: Context) {
         }
 
     fun requestLocalMutationSync(vaultId: Long) {
+        // Local app/autofill creation can be queued while locked. Never start transport
+        // for it until a real application and vault session has been published.
+        if (!isVaultUnlocked(vaultId)) return
         BitwardenMutationSyncBridge.requestLocalMutationSync(
             context = context,
             vaultId = vaultId,
             requiresWifi = isSyncOnWifiOnly,
             autoSyncEnabled = isAutoSyncEnabled
         )
+    }
+
+    private suspend fun shouldResumeLocalCreates(vault: BitwardenVault): Boolean {
+        if (!isAutoSyncEnabled || !vault.syncEnabled || isAccountMutationBlocked(vault.id)) return false
+        return try {
+            passwordEntryDao.hasLocalEntriesPendingUpload(vault.id)
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { Log.w(TAG, "Pending local create scheduling deferred"); false }
     }
 
     suspend fun queueCipherDelete(
@@ -3435,8 +3448,10 @@ class BitwardenRepository(private val context: Context) {
         val epoch = BitwardenAuthSessionGate.epoch(authenticationScope(vault.serverUrl, vault.email))
         val storedEncKey = vault.encryptedEncKey?.let(::decryptFromStorage) ?: return false
         val storedMacKey = vault.encryptedMacKey?.let(::decryptFromStorage) ?: return false
+        val resumeCreates = shouldResumeLocalCreates(vault)
         val symmetricKey = SymmetricCryptoKey(Base64.decode(storedEncKey, Base64.NO_WRAP), Base64.decode(storedMacKey, Base64.NO_WRAP))
         return publishRecoveredVault(vault, symmetricKey, vault.encryptedAccessToken?.let(::decryptFromStorage), appGeneration, epoch)
+            .also { restored -> if (restored && resumeCreates) requestLocalMutationSync(vault.id) }
     }
 
     private suspend fun publishRecoveredVault(vault: BitwardenVault, key: SymmetricCryptoKey, token: String?,

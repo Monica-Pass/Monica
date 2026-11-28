@@ -15,7 +15,7 @@ internal class DeviceAssetTransfer(directory: File, private val key: String) {
         if(!File(path).isFile) return false
         return index().containsKey(id)
     }
-    private fun index(): Map<String, Long> = offsets ?: RustLanSync.request(JSONObject().put("operation", "asset_list").put("path", path)).getJSONArray("items").let { list ->
+    private fun index(): Map<String, Long> = offsets ?: RustLanSync.request(ExactJson.objectValue().put("operation", "asset_list").put("path", path)).getJSONArray("items").let { list ->
         buildMap { for(i in 0 until list.length()) { val item = list.getJSONObject(i); if(put(item.getString("id"), item.getLong("offset")) != null) throw LanSyncException("invalid_asset") } }
     }.also { offsets = it }
     suspend fun append(id: String, bytes: ByteArray, progress: (Long) -> Unit = {}) =
@@ -51,7 +51,7 @@ internal class DeviceAssetTransfer(directory: File, private val key: String) {
                 }
                 val plain = buffer.copyOf(count)
                 val encoded = try { Base64.getEncoder().encodeToString(plain) } finally { plain.fill(0) }
-                RustLanSync.request(JSONObject().put("operation", "asset_append").put("path", path).put("key", key).put("id", id)
+                RustLanSync.request(ExactJson.objectValue().put("operation", "asset_append").put("path", path).put("key", key).put("id", id)
                     .put("index", index++).put("final", final).put("data", encoded))
                 buffer.fill(0)
                 offsets = null
@@ -69,7 +69,7 @@ internal class DeviceAssetTransfer(directory: File, private val key: String) {
         var offset = indexMap[id] ?: throw LanSyncException("asset_unavailable")
         val context = currentCoroutineContext()
         return DeviceAssetInputStream(id, size, { context.ensureActive() }) {
-            val result = RustLanSync.request(JSONObject().put("operation", "asset_read").put("path", path).put("key", key).put("offset", offset))
+            val result = RustLanSync.request(ExactJson.objectValue().put("operation", "asset_read").put("path", path).put("key", key).put("offset", offset))
             val next = result.getLong("next")
             if (next <= offset) throw LanSyncException("invalid_asset")
             offset = next

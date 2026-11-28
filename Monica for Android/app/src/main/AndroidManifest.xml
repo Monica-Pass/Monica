@@ -119,6 +119,8 @@
                 <data android:mimeType="application/json" />
             </intent-filter>
         </activity>
+        <activity android:name=".security.lock.DocumentPickerActivity"
+            android:exported="false" android:theme="@style/Theme.Monica" />
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
@@ -555,6 +557,7 @@
         <activity
             android:name=".autofill_ng.AutofillPickerActivityV2"
             android:exported="false"
+            android:screenOrientation="behind"
             android:theme="@style/Theme.Monica"
             android:excludeFromRecents="true" />
 

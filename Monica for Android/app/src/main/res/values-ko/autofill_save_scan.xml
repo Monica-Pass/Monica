@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scan_incomplete">일부 항목을 확인하지 못했습니다</string>
+    <string name="autofill_save_scan_incomplete_description">일치하는 항목이 이미 있을 수 있습니다. 다시 시도하거나, 불러온 항목을 선택하거나, 새 항목 만들기를 명시적으로 선택하세요.</string>
+</resources>

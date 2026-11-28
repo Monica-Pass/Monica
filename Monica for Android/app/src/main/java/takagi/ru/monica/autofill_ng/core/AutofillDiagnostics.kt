@@ -260,8 +260,7 @@ class AutofillDiagnostics(private val context: Context) {
     fun logError(category: String, message: String, error: Throwable? = null) {
         val details = mutableMapOf<String, Any>()
         error?.let {
-            details["error"] = it.toString()
-            details["stackTrace"] = it.stackTraceToString().take(500)
+            details.putAll(AutofillLogSanitizer.errorMetadata(it))
         }
         
         addLog(
@@ -288,9 +287,9 @@ class AutofillDiagnostics(private val context: Context) {
                 DiagnosticEntry(
                     timestamp = System.currentTimeMillis(),
                     level = level,
-                    category = category,
-                    message = message,
-                    details = details
+                    category = AutofillLogSanitizer.text(category),
+                    message = AutofillLogSanitizer.text(message),
+                    details = AutofillLogSanitizer.metadata(details)
                 )
             )
             

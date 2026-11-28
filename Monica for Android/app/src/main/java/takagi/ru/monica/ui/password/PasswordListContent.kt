@@ -1616,12 +1616,14 @@ fun PasswordListContent(
             !hasGroupedPasswordsReadyForCurrentInputs || !isPasswordPageListModelReady,
     )
     val keePassFileActions = baseKeePassFileActions?.withListTransition(listTransition, nativeListRead)
+    val databaseLockStatus = takagi.ru.monica.ui.password.rememberDatabaseLockStatus(
+        currentFilter, bitwardenVaults, nativeListRead, securityManager, viewModel)
     val hasQuickStatusProgress =
         quickStatusTransferState != null ||
             quickStatusDeleteState != null ||
             quickStatusBitwardenSyncState != null
     val showPinnedQuickFolderPathBanner =
-        listTransition != null || allVaultLoadingState != null || quickStatusBannerEnabled &&
+        databaseLockStatus != null || listTransition != null || allVaultLoadingState != null || quickStatusBannerEnabled &&
             (effectiveQuickFolderBreadcrumbs.isNotEmpty() || hasQuickStatusProgress || keePassFileActions?.showStatus == true)
     val hasScrollableHeaderContent = remember(
         hasVisibleQuickFilters,
@@ -1938,6 +1940,7 @@ fun PasswordListContent(
             density = density,
             showPinnedQuickFolderPathBanner = showPinnedQuickFolderPathBanner,
             quickFolderBreadcrumbs = effectiveQuickFolderBreadcrumbs,
+            databaseLockStatus = databaseLockStatus,
             mdbxPathSyncState = mdbxPathSyncState,
             quickStatusTransferState = quickStatusTransferState,
             onShowQuickStatusTransferDialog = {
@@ -2219,6 +2222,7 @@ fun PasswordListContent(
 
 @Composable
 private fun PasswordListMainPaneHost(
+    databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus?,
     nativeTokens: NativeTokenListUi? = null,
     canCollapseExpandedGroups: Boolean,
     outsideTapInteractionSource: MutableInteractionSource,
@@ -2325,6 +2329,7 @@ private fun PasswordListMainPaneHost(
         density = density,
         showPinnedQuickFolderPathBanner = showPinnedQuickFolderPathBanner,
         quickFolderBreadcrumbs = quickFolderBreadcrumbs,
+        databaseLockStatus = databaseLockStatus,
         mdbxPathSyncState = mdbxPathSyncState,
         quickStatusTransferState = quickStatusTransferState,
         onQuickStatusTransferClick = {

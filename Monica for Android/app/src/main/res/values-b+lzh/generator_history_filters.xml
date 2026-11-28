@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">全部</string>
+    <string name="generator_history_no_matches">此類尚無記錄</string>
+    <string name="generator_history_show_all">顯示全部</string>
+    <string name="generator_history_vault_hint">產碼留史，非已更新密碼庫。存入或更新庫中項目，仍須確認。</string>
+</resources>

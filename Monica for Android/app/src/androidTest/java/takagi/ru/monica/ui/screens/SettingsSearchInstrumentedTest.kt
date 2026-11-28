@@ -128,7 +128,9 @@ class SettingsSearchInstrumentedTest {
                             }
                             composable(Screen.BottomNavSettings.route) { BottomNavSettingsScreen(model, { nav.popBackStack() }) }
                             composable(Screen.Extensions.route) { ExtensionsScreen(onNavigateBack = { nav.popBackStack() }, isPlusActivated = plus) }
-                            composable(Screen.FolderBackup.route) { FolderBackupScreen({ nav.popBackStack() }, {}) }
+                            composable(Screen.FolderBackup.route) { FolderBackupScreen({ nav.popBackStack() },
+                                takagi.ru.monica.repository.PasswordRepository(takagi.ru.monica.data.PasswordDatabase.getDatabase(androidx.compose.ui.platform.LocalContext.current).passwordEntryDao()),
+                                takagi.ru.monica.repository.SecureItemRepository(takagi.ru.monica.data.PasswordDatabase.getDatabase(androidx.compose.ui.platform.LocalContext.current).secureItemDao())) }
                             composable(Screen.SyncBackup.route) { SyncBackupScreen(onNavigateBack = { nav.popBackStack() }) }
                             composable(Screen.PageAdjustmentCustomization.route) {
                                 PageAdjustmentCustomizationScreen(model, { nav.popBackStack() }, {}, {}, {}, {}, {})

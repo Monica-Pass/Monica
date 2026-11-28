@@ -84,7 +84,7 @@ object AutofillProtection {
             true
         } catch (error: RuntimeException) {
             runtime.value = ProtectionRuntime.STOPPED
-            Log.w("AutofillProtection", "Background protection start was rejected", error)
+            takagi.ru.monica.autofill_ng.core.AutofillLogger.w("AutofillProtection", "Background protection start was rejected", error)
             false
         }
     }

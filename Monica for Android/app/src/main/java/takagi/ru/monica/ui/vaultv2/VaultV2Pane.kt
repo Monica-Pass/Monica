@@ -2231,6 +2231,8 @@ fun VaultV2Pane(
 	val categoryMenuFilter = remember(storageSelection) {
 		storageSelection.toCategoryFilterOrNull() ?: CategoryFilter.All
 	}
+    val databaseLockStatus = takagi.ru.monica.ui.password.rememberDatabaseLockStatus(
+        categoryMenuFilter, bitwardenVaults, nativeListRead, securityManager, passwordViewModel)
 	val navigateCategoryFilter: (CategoryFilter) -> Unit = remember(state) {
 		{ filter ->
 			filter.toUnifiedCategoryFilterSelectionOrNull()?.let { selection ->
@@ -3806,8 +3808,9 @@ fun VaultV2Pane(
 				}
 			)
 
-			if (!state.isArchiveView) {
+			if (!state.isArchiveView || databaseLockStatus != null) {
 				VaultV2QuickStatusBar(
+					databaseLockStatus = databaseLockStatus,
 					pathLabel = storageFilterLabel,
 					currentSectionLabel = currentSectionIndicatorLabel,
 					dateSort = !appSettings.vaultListSort.isAlphabetical,
@@ -4345,6 +4348,9 @@ fun VaultV2Pane(
 									item.secureItem?.let { note ->
 										val decoded = NoteContentCodec.decodeFromItem(note)
 										noteViewModel.updateNote(
+                            expectedMdbxRef = note.mdbxNativeRef,
+                            mdbxDatabaseId = note.mdbxDatabaseId,
+                            mdbxFolderId = note.mdbxFolderId,
 											id = note.id,
 											content = decoded.content,
 											title = note.title,
@@ -4941,7 +4947,13 @@ internal fun VaultV2QuickStatusBar(
 	onNavigateFilter: (CategoryFilter) -> Unit,
 	keePassFileActions: takagi.ru.monica.ui.password.KeePassFileActions?,
 	allVaultLoadingState: takagi.ru.monica.ui.password.AllVaultLoadingState? = null,
+	databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus? = null,
 ) {
+	if (databaseLockStatus != null) {
+		takagi.ru.monica.ui.password.DatabaseLockedStatusBar(databaseLockStatus,
+			Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+		return
+	}
 	if (keePassFileActions != null && !keePassFileActions.available && keePassFileActions.listTransition == null) return
 	Box(Modifier.fillMaxWidth().animateContentSize(
 		animationSpec = tween(260, easing = FastOutSlowInEasing),

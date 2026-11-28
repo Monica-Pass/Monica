@@ -227,7 +227,7 @@ class AutofillSaveActivity : ComponentActivity() {
                 setResult(RESULT_OK)
                 finish()
             } catch (e: Exception) {
-                android.util.Log.e("AutofillSave", "Error saving password", e)
+                takagi.ru.monica.autofill_ng.core.AutofillLogger.e("AutofillSave", "Error saving password", e)
                 setResult(RESULT_CANCELED)
                 finish()
             }

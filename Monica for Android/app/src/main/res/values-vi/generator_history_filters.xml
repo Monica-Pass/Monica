@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">Tất cả</string>
+    <string name="generator_history_no_matches">Không có mục nào trong danh mục này</string>
+    <string name="generator_history_show_all">Hiện tất cả</string>
+    <string name="generator_history_vault_hint">Lịch sử tạo không có nghĩa là kho đã được cập nhật. Việc lưu hoặc cập nhật mục trong kho vẫn cần xác nhận.</string>
+</resources>

@@ -13,7 +13,7 @@ internal object DeviceVaultShape {
     fun normalize(source: JSONObject, title: String, folder: String, type: String): JSONObject {
         if (type in listOf("login", "ssh-key")) return DevicePasswordShape.normalize(source, title, folder, type)
         val envelope = source.optJSONObject("data")
-        val payload = JSONObject((envelope?.optJSONObject("item") ?: envelope ?: source).toString())
+        val payload = ExactJson.objectValue((envelope?.optJSONObject("item") ?: envelope ?: source).toString())
         if (source.has("data")) {
             payload.put("kind", when(type) { "card" -> "bank_card"; "document-ref", "identity" -> "document"; "billing-address" -> "billing_address"; "payment-account" -> "payment_account"; else -> type })
             listOf("itemData" to "item_data", "imagePaths" to "image_paths", "sortOrder" to "sort_order", "isFavorite" to "is_favorite").forEach { (camel, snake) ->
@@ -25,7 +25,7 @@ internal object DeviceVaultShape {
         }
         localFields.forEach(payload::remove)
         payload.remove("attachments")
-        return JSONObject().put("title", title).put("folder", folder).put("entry_type", type).put("payload", payload).also(::validate)
+        return ExactJson.objectValue().put("title", title).put("folder", folder).put("entry_type", type).put("payload", payload).also(::validate)
     }
 
     fun validate(data: JSONObject) {
@@ -87,10 +87,10 @@ internal object DeviceVaultShape {
                 val value = node.get(name)
                 if(value is String) when(name) {
                     "image_paths", "imagePaths", "photoPaths" -> if(value == from) node.put(name,to) else if(value.startsWith("[")) {
-                        val paths = org.json.JSONArray(value); visit(paths,name); node.put(name,paths.toString())
+                        val paths = ExactJson.arrayValue(value); visit(paths,name); node.put(name,paths.toString())
                     }
                     "storagePath", "storage_path", "localPath", "local_path", "imagePath", "custom_icon_value", "customIconValue" -> if(value == from) node.put(name,to)
-                    "item_data" -> if(value.startsWith("{")) { val payload = JSONObject(value); visit(payload); node.put(name,payload.toString()) }
+                    "item_data" -> if(value.startsWith("{")) { val payload = ExactJson.objectValue(value); visit(payload); node.put(name,payload.toString()) }
                     "content" -> if(note) node.put(name,Regex("(!\\[[^\\]]*\\]\\()([^\\s)]+)(\\))").replace(value) { match ->
                         if(match.groupValues[2] == from) match.groupValues[1]+to+match.groupValues[3] else match.value })
                 } else if(value is JSONObject || value is org.json.JSONArray) visit(value,name)
@@ -115,7 +115,7 @@ internal object DeviceVaultShape {
     }
     fun icons(data: JSONObject): List<String> {
         val ext = data.optJSONObject("extensions")
-        val details = data.optJSONObject("payload")?.optString("item_data")?.takeIf { it.startsWith("{") }?.let { JSONObject(it) }
+        val details = data.optJSONObject("payload")?.optString("item_data")?.takeIf { it.startsWith("{") }?.let { ExactJson.objectValue(it) }
         return listOf(ext?.takeIf { it.optString("custom_icon_type") == "UPLOADED" }?.optString("custom_icon_value"),
             details?.takeIf { it.optString("customIconType") == "UPLOADED" }?.optString("customIconValue"))
             .filterNotNull().filter { it.isNotBlank() && it != "null" && !it.startsWith("device-asset:") && !it.startsWith("mdbx:") }.distinct()
@@ -172,7 +172,7 @@ internal object DeviceVaultShape {
     fun applyNative(data: JSONObject, previous: String?, id: String, folder: String?): JSONObject {
         validate(data)
         if (data.getString("entry_type") in listOf("login", "ssh-key")) return DevicePasswordShape.applyNative(data, previous, id, folder)
-        return JSONObject(data.getJSONObject("payload").toString()).apply {
+        return ExactJson.objectValue(data.getJSONObject("payload").toString()).apply {
             localFields.forEach(::remove)
             put("monica_entry_id", id); put("mdbx_folder_id", folder ?: JSONObject.NULL)
         }
@@ -180,7 +180,7 @@ internal object DeviceVaultShape {
 
     fun fromLocal(item: SecureItem, folder: String, security: SecurityManager): JSONObject {
         val type = when(item.itemType.name) { "BANK_CARD" -> "card"; "DOCUMENT" -> "document-ref"; "BILLING_ADDRESS" -> "billing-address"; "PAYMENT_ACCOUNT" -> "payment-account"; else -> item.itemType.name.lowercase() }
-        val payload = JSONObject().put("kind", item.itemType.name.lowercase()).put("notes", item.notes)
+        val payload = ExactJson.objectValue().put("kind", item.itemType.name.lowercase()).put("notes", item.notes)
             .put("item_data", security.decryptDataIfMonicaCiphertext(item.itemData)).put("image_paths", item.imagePaths)
             .put("sort_order", item.sortOrder).put("is_favorite", item.isFavorite).put("created_at", item.createdAt.time)
         return normalize(payload, item.title, folder, type).put("trashed", item.isDeleted)

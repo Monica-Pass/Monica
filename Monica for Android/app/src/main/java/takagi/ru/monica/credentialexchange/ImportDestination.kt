@@ -25,7 +25,7 @@ data class ImportDestination(val kind: ImportDestinationKind, val databaseId: Lo
     fun password(entry: PasswordEntry) = entry.copy(
         id = 0, keepassDatabaseId = keepassId, keepassGroupPath = null,
         keepassEntryUuid = keepassId?.let { UUID.randomUUID().toString() }, keepassGroupUuid = null,
-        mdbxDatabaseId = mdbxId, mdbxFolderId = null,
+        mdbxDatabaseId = mdbxId, mdbxFolderId = null, mdbxNativeRef = null,
         bitwardenVaultId = bitwardenId, bitwardenCipherId = null, bitwardenFolderId = null,
         bitwardenRevisionDate = null, bitwardenLocalModified = bitwardenId != null,
         categoryId = null,
@@ -36,21 +36,21 @@ data class ImportDestination(val kind: ImportDestinationKind, val databaseId: Lo
     fun secureItem(entry: SecureItem) = entry.copy(
         id = 0, keepassDatabaseId = keepassId, keepassGroupPath = null,
         keepassEntryUuid = keepassId?.let { UUID.randomUUID().toString() }, keepassGroupUuid = null,
-        mdbxDatabaseId = mdbxId, mdbxFolderId = null,
+        mdbxDatabaseId = mdbxId, mdbxFolderId = null, mdbxNativeRef = null,
         bitwardenVaultId = bitwardenId, bitwardenCipherId = null, bitwardenFolderId = null,
         bitwardenRevisionDate = null, bitwardenLocalModified = bitwardenId != null,
         bitwardenArchiveIntent = null,
         syncStatus = if (bitwardenId != null) "PENDING" else "NONE",
         categoryId = null,
         replicaGroupId = mdbxId?.let {
-            takagi.ru.monica.repository.mdbxSecureItemObjectId(entry.copy(id = 0, replicaGroupId = null))
+            takagi.ru.monica.repository.mdbxSecureItemObjectId(entry.copy(id = 0, replicaGroupId = null, mdbxNativeRef = null))
                 .substringBefore(':') + ":${UUID.randomUUID()}"
         },
     )
 
     fun passkey(entry: PasskeyEntry) = entry.copy(
         id = 0, keepassDatabaseId = keepassId, keepassGroupPath = null,
-        mdbxDatabaseId = mdbxId, mdbxFolderId = null,
+        mdbxDatabaseId = mdbxId, mdbxFolderId = null, mdbxNativeRef = null,
         bitwardenVaultId = bitwardenId, bitwardenCipherId = null, bitwardenFolderId = null,
         syncStatus = if (bitwardenId != null) "PENDING" else "NONE",
         passkeyMode = if (keepassId != null) PasskeyEntry.MODE_KEEPASS_COMPAT else PasskeyEntry.MODE_BW_COMPAT,

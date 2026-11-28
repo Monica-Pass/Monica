@@ -143,6 +143,35 @@ class DatabaseManagerPaneTest {
         compose.runOnIdle { assertEquals(setOf("folder"), left.selected); assertNull(left.folderId) }
         screenshot("landscape-dark-large")
     }
+    @Test fun publicationAndTreeRecoveryActionsRemainVisibleAtLargeFont() {
+        val pane = pane().apply { snapshot = snapshot!!.copy(pendingTransfer = true) }
+        var source by mutableStateOf(takagi.ru.monica.data.LocalMdbxDatabase(id = 123, name = "Synthetic vault", filePath = "synthetic",
+            sourceType = takagi.ru.monica.data.MdbxSourceType.LOCAL_EXTERNAL.name,
+            lastSyncStatus = takagi.ru.monica.data.MdbxSyncStatus.PENDING_UPLOAD.name))
+        var publications = 0; var resumes = 0
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 1.5f)) {
+                MaterialTheme { Surface { Column(Modifier.fillMaxSize().padding(12.dp)) {
+                    MdbxExternalPublicationStatus(source, false) { publications++ }
+                    DatabaseManagerPaneContent(pane, emptyList(), "recovery", false, true, true, {}, {},
+                        modifier = Modifier.weight(1f), onResumeTransfer = { resumes++ })
+                } } }
+            }
+        }
+        compose.onNodeWithTag("mdbx_publication_pending").assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(takagi.ru.monica.R.string.sync_now)).performClick()
+        compose.onNodeWithTag("manager-resume-transfer-recovery").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, publications); assertEquals(1, resumes)
+            source = source.copy(lastSyncStatus = takagi.ru.monica.data.MdbxSyncStatus.FAILED.name) }
+        compose.onNodeWithText(compose.activity.getString(takagi.ru.monica.R.string.mdbx_saved_sync_failed)).assertIsDisplayed()
+        screenshot("publication-recovery-large")
+        compose.runOnIdle { source = source.copy(lastSyncStatus = takagi.ru.monica.data.MdbxSyncStatus.IN_SYNC.name)
+            pane.snapshot = pane.snapshot!!.copy(pendingTransfer = false) }
+        compose.onNodeWithTag("mdbx_publication_pending").assertDoesNotExist()
+        compose.onNodeWithTag("manager-resume-transfer-recovery").assertDoesNotExist()
+    }
+
     private fun screenshot(name: String) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = java.io.File(context.filesDir, "database-manager-test").apply { mkdirs() }

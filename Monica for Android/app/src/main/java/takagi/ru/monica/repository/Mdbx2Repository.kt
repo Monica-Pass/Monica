@@ -82,11 +82,60 @@ class Mdbx2Repository(
     private val customFieldDao: CustomFieldDao? = null
 ) : MdbxRepository {
     private val appContext = context.applicationContext
+
+    internal suspend fun exportCompleteBackup(databaseId: Long, output: java.io.OutputStream,
+        expectedSource: String? = null, requestAuthorization: () -> Unit = {}) = withContext(Dispatchers.IO) {
+        val session = mdbxAttachmentAuthorization()
+        val request = kotlin.coroutines.coroutineContext
+        fun authorize() { request.ensureActive(); requestAuthorization(); session() }
+        val staging = File(appContext.cacheDir, "mdbx-backup-${UUID.randomUUID()}")
+        check(staging.mkdir())
+        try {
+            val identity = sessions.withNativeReadVault(databaseId) { source, vault ->
+                authorize()
+                check(expectedSource == null || expectedSource == MdbxOperationJournal.source(source))
+                vault.createBackup(File(staging, "vault.mdbx").absolutePath)
+                authorize()
+                MdbxOperationJournal.source(source) to vault.info().vaultId
+            }
+            sessions.withNativeReadVault(databaseId) { source, vault ->
+                authorize()
+                check(identity == (MdbxOperationJournal.source(source) to vault.info().vaultId))
+            }
+            MdbxCompleteBackupArchive.write(staging, output, ::authorize)
+        } finally { staging.deleteRecursively() }
+    }
+
+    internal suspend fun restoreCompleteBackup(input: java.io.InputStream, credential: MdbxVaultCredential): File = withContext(Dispatchers.IO) {
+        val session = mdbxAttachmentAuthorization()
+        val request = kotlin.coroutines.coroutineContext
+        fun authorize() { request.ensureActive(); session() }
+        val staging = File(appContext.cacheDir, "mdbx-restore-${UUID.randomUUID()}")
+        check(staging.mkdir())
+        val destination = File(File(appContext.filesDir, "mdbx2").also { check(it.mkdirs() || it.isDirectory) }, "${UUID.randomUUID()}.mdbx")
+        val working = credential.copy(keyFileBytes = credential.keyFileBytes?.clone(), deviceKeyBytes = credential.deviceKeyBytes?.clone())
+        try {
+            val file = MdbxCompleteBackupArchive.read(input, staging, ::authorize)
+            Mdbx2NativeRuntime.ensureLoaded()
+            val vault = sessions.openVaultWithCredential(file, working)
+            try { authorize(); vault.restoreCompleteBackup(destination.absolutePath); authorize() }
+            finally { vault.close() }
+            destination
+        } catch (error: Throwable) {
+            sessions.deleteOwnedVaultFile(destination)
+            throw error
+        } finally {
+            working.keyFileBytes?.fill(0); working.deviceKeyBytes?.fill(0)
+            staging.deleteRecursively()
+        }
+    }
     private val syncStateStore by lazy {
         MdbxSyncStateStore(PasswordDatabase.getDatabase(appContext).mdbxSyncStateDao())
     }
     private val strings = AppLocaleStringResolver(appContext)
     private val externalStorage = Mdbx2ExternalStorage(appContext)
+    internal val managerTree by lazy { MdbxNativeTreeTransfer(appContext, securityManager, sessions) }
+
     private val sessions = Mdbx2VaultSessionExecutor(
         context = appContext,
         databaseDao = databaseDao,
@@ -96,11 +145,28 @@ class Mdbx2Repository(
     private val attachmentStorage = AttachmentStorage(appContext)
     private val attachmentKeyVault = AttachmentKeyVault(securityManager)
 
+    private val passwordActions by lazy { MdbxPasswordActions(appContext, PasswordDatabase.getDatabase(appContext), securityManager) }
+    override suspend fun loadNativePassword(entry: PasswordEntry) = passwordActions.load(entry)
+    override suspend fun saveNativePasswords(entries: List<PasswordEntry>) = passwordActions.save(entries)
+    private val passkeyEditor by lazy { MdbxNativePasskeyEditor(appContext, PasswordDatabase.getDatabase(appContext), securityManager) }
+    override suspend fun loadNativePasskey(passkey: PasskeyEntry, request: (() -> Boolean)?) = passkeyEditor.load(passkey, request)
+    override suspend fun saveNativePasskeys(passkeys: List<PasskeyEntry>, delete: Boolean, request: (() -> Boolean)?) = passkeyEditor.save(passkeys, delete, request)
+
+    private val secureEditor by lazy { MdbxNativeSecureEditor(appContext, PasswordDatabase.getDatabase(appContext), securityManager) }
+    override suspend fun loadNativeSecureItem(item: SecureItem) = secureEditor.load(item)
+    override suspend fun saveNativeSecureItems(items: List<SecureItem>) = secureEditor.save(items)
+
     override suspend fun requiresStrictMutationConsistency(databaseId: Long): Boolean = true
 
     internal suspend fun readAutofillSnapshot(databaseId: Long, checkActive: () -> Unit): MdbxAutofillSnapshot =
         sessions.withAutofillReadVault(databaseId, checkActive) { _, vault, namespace, checkRequest ->
             MdbxAutofillReader.snapshot(vault, databaseId, namespace, securityManager::decryptDataIfMonicaCiphertext, checkRequest)
+        }
+
+    internal suspend fun readAutofillLoginSnapshot(databaseId: Long, checkActive: () -> Unit): MdbxAutofillSnapshot =
+        sessions.withAutofillReadVault(databaseId, checkActive) { _, vault, namespace, checkRequest ->
+            MdbxAutofillReader.snapshot(vault, databaseId, namespace,
+                securityManager::decryptDataIfMonicaCiphertext, checkRequest, loginOnly = true)
         }
 
     internal suspend fun readAutofillCredential(databaseId: Long, objectId: String, expectedRevision: String,
@@ -210,15 +276,24 @@ class Mdbx2Repository(
 
     internal suspend fun saveNativeObject(databaseId: Long, original: MdbxNativeObjectDetail?, title: String, type: String,
         payload: String, uploads: List<NativeApiTokenUpload> = emptyList(), removedAttachmentIds: Set<String> = emptySet(), targetCollectionId: String? = null): String =
-        sessions.withMutatingVault(databaseId) { _, vault -> saveMdbxNativeObject(vault, original, title, type, payload, uploads, removedAttachmentIds, targetCollectionId) }
+        MdbxNativeObjectEditor(appContext, securityManager, sessions).save(databaseId, original, title, type, payload, uploads, removedAttachmentIds, targetCollectionId)
+
+    internal suspend fun saveNativeObjectLocally(databaseId: Long, original: MdbxNativeObjectDetail?, title: String, type: String,
+        payload: String, uploads: List<NativeApiTokenUpload> = emptyList(), removedAttachmentIds: Set<String> = emptySet(), targetCollectionId: String? = null): String =
+        MdbxPublicationBoundary.local {
+            saveNativeObject(databaseId, original, title, type, payload, uploads, removedAttachmentIds, targetCollectionId)
+        }
 
     internal suspend fun deleteNativeObject(databaseId: Long, original: MdbxNativeObjectDetail) =
-        sessions.withMutatingVault(databaseId) { _, vault -> deleteMdbxNativeObject(vault, original) }
+        sessions.withUserMutatingVault(databaseId) { _, vault -> deleteMdbxNativeObject(vault, original) }
 
     internal suspend fun readNativeAttachment(databaseId: Long, original: MdbxNativeObjectDetail, attachmentId: String): ByteArray =
         sessions.withNativeReadVault(databaseId, MdbxTigaScope(MdbxTigaScopeType.ENTRY, original.summary.id)) { _, vault ->
             readMdbxNativeAttachment(vault, original, attachmentId)
         }
+
+    internal suspend fun <T> withPublishedRemoval(databaseId: Long, block: suspend () -> T): T =
+        sessions.withPublishedRemoval(databaseId, block)
 
     internal suspend fun refreshExternalWorkingCopy(databaseId: Long) {
         sessions.refreshExternalWorkingCopy(databaseId)
@@ -227,7 +302,7 @@ class Mdbx2Repository(
     internal suspend fun <T> withVaultForSync(
         databaseId: Long,
         block: suspend (LocalMdbxDatabase, MdbxVault) -> T
-    ): T = sessions.withVault(databaseId, block)
+    ): T = sessions.withPublicationVault(databaseId, block)
 
     internal suspend fun <T> withReadVaultForSync(
         databaseId: Long,
@@ -280,7 +355,8 @@ class Mdbx2Repository(
             NativeApiToken(summary.copy(title = entry.title,
                 isFavorite = NativeApiTokenFavorites.assignments(vault, entry.objectId, entry.collectionId).isNotEmpty()),
                 entry.payloadJson, NativeApiTokenExtrasStore.read(vault, entry.objectId),
-                nativeTokenAttachments(vault, entry.collectionId, entry.objectId))
+                nativeTokenAttachments(vault, entry.collectionId, entry.objectId), entry.payloadSchemaVersion,
+                MdbxNativeReference.from(database.id, vault.info().vaultId, requireNotNull(vault.getObjectSummary(entry.objectId))).encode())
         }
 
     /** Detail/editor navigation reads one object, not every token in the database. */
@@ -303,7 +379,8 @@ class Mdbx2Repository(
                 path, entry.title, ancestors.toList(),
                 isFavorite = NativeApiTokenFavorites.assignments(vault, entry.objectId, entry.collectionId).isNotEmpty()),
                 entry.payloadJson, NativeApiTokenExtrasStore.read(vault, entry.objectId),
-                nativeTokenAttachments(vault, entry.collectionId, entry.objectId))
+                nativeTokenAttachments(vault, entry.collectionId, entry.objectId), entry.payloadSchemaVersion,
+                MdbxNativeReference.from(database.id, vault.info().vaultId, requireNotNull(vault.getObjectSummary(entry.objectId))).encode())
         }
 
     suspend fun saveNativeApiToken(
@@ -324,13 +401,62 @@ class Mdbx2Repository(
         require(ApiTokenMetadata.isValid(metadata)) { "Invalid token custom fields" }
         val secret = ApiTokenPayload.text(ApiTokenPayload.decode(payload), "token")
         require(secret.length < 16 || !title.contains(secret))
-        val storedPayload = ApiTokenPayload.forStorage(payload, title)
+        val requestedPayload = ApiTokenPayload.forStorage(payload, title)
+        val storedPayload = if (original == null) requestedPayload else {
+            val baseline = Json.parseToJsonElement(original.payload).jsonObject
+            val fields = Json.parseToJsonElement(requestedPayload).jsonObject
+            val owned = setOf("schema", "provider", "api_base", "token", "note")
+            JsonObject(baseline + fields.filterKeys { it in owned }).toString()
+        }
         require(original == null || original.summary.databaseId == databaseId)
         require(original == null || createdEntryId == null)
-        require(original == null || ApiTokenPayload.decode(original.payload) != null) {
+        require(original == null || (original.payloadSchemaVersion == 1u && ApiTokenPayload.decode(original.payload) != null)) {
             "This native token format is read-only"
         }
-        val saved = sessions.withMutatingVault(databaseId) { _, vault ->
+        val journal = MdbxOperationJournal(appContext, securityManager, "token")
+        return journal.withLock(databaseId) {
+        val session = mdbxAttachmentAuthorization()
+        val request = kotlinx.coroutines.currentCoroutineContext()
+        fun authorize() { request.ensureActive(); session() }
+        val uploadBytes = mutableListOf<ByteArray>()
+        try {
+        var uploadTotal = 0L
+        for (upload in uploads) {
+            authorize()
+            val bytes = upload.open().use { NativeApiTokenAssets.readBounded(it, NativeApiTokenAssets.MAX_BYTES - uploadTotal) }
+            uploadBytes += bytes; uploadTotal += bytes.size
+            NativeApiTokenAssets.validate(bytes, upload.expectedSize, upload.expectedSha256)
+        }
+        val hash = MdbxOperationJournal.digest(JsonArray(listOf(databaseId.toString(), original?.summary?.entryId.orEmpty(),
+            original?.payload.orEmpty(), MdbxNativeReference.decode(original?.nativeRef)?.revision.orEmpty(), title, storedPayload, collectionId ?: "<default>",
+            isFavorite.toString(), metadata, createdEntryId.orEmpty(), removedAttachmentIds.sorted().toString())
+            .map(::JsonPrimitive) + uploads.mapIndexed { index, value -> JsonArray(listOf(value.fileName, value.mimeType,
+                NativeApiTokenAssets.digest(uploadBytes[index])).map(::JsonPrimitive)) }).toString())
+        sessions.flushExternalWorkingCopy(databaseId, onlyIfPending = true)
+        val saved = sessions.withMutatingVault(databaseId) { database, vault ->
+            authorize(); requireMdbxAppReplicaAllowed(database)
+            val revision = vault.getVaultRevision()
+            val sourceId = MdbxOperationJournal.source(database)
+            var previous = journal.readForWrite(databaseId)
+            previous?.let { pending ->
+                check(pending.source == sourceId && pending.vaultId == revision.vaultId) { "MDBX token source changed; preserve recovery materials" }
+                if (vault.getOperationReceipt(pending.operationId) != null) {
+                    if (pending.requestHash == hash) {
+                        val id = pending.targets.single().objectId
+                        val current = requireNotNull(vault.getObjectSummary(id))
+                        return@withMutatingVault NativeApiTokenSummary(databaseId, id, current.collectionId,
+                            vault.getCollectionSummary(current.collectionId)?.title.orEmpty(), current.title,
+                            isFavorite = NativeApiTokenFavorites.assignments(vault, id, current.collectionId).isNotEmpty())
+                    }
+                    journal.complete(databaseId, pending.operationId); previous = null
+                } else {
+                    check(pending.requestHash == hash && pending.revisionHash == MdbxOperationJournal.digest(revision.toString())) {
+                        "A previous MDBX token write is unresolved; retry it first"
+                    }
+                }
+            }
+            val operationId = previous?.operationId ?: UUID.randomUUID().toString()
+            fun identity(kind: String) = UUID.nameUUIDFromBytes("token:$operationId:$kind".toByteArray()).toString()
             val collections = vault.listAllProjects()
             val rootId = Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
             val targetId = collectionId?.takeIf { it.isNotBlank() }
@@ -338,7 +464,7 @@ class Mdbx2Repository(
                 ?: rootId
             val collection = collections.firstOrNull { it.collectionId == targetId }
             check(collection != null || targetId == rootId) { "Native token collection is no longer available" }
-            val entryId = original?.summary?.entryId ?: createdEntryId ?: UUID.randomUUID().toString()
+            val entryId = original?.summary?.entryId ?: createdEntryId ?: previous?.targets?.single()?.objectId ?: identity("entry")
             val favoriteAssignments = original?.let {
                 NativeApiTokenFavorites.assignments(vault, entryId, it.summary.collectionId)
             }.orEmpty()
@@ -346,6 +472,8 @@ class Mdbx2Repository(
                 check(vault.getObjectSummary(entryId) == null) { "A native object with this identity already exists in the destination" }
                 MdbxWriteCommand.CreateEntry(entryId, targetId, ApiTokenPayload.NATIVE_TYPE, title, storedPayload)
             } else {
+                requireNotNull(MdbxNativeReference.decode(original.nativeRef)) { "Reopen this token before editing" }
+                    .requireCurrent(databaseId, revision.vaultId, requireNotNull(vault.getObjectSummary(entryId)))
                 val current = vault.revealObjectWithLimits(entryId,
                     uniffi.mdbx_ffi.MdbxObjectDisclosureLimits(ApiTokenPayload.MAX_BYTES.toULong())).`object`
                     ?: error("Native token disclosure was not authorized")
@@ -354,6 +482,9 @@ class Mdbx2Repository(
                     favoriteAssignments.isNotEmpty() == original.summary.isFavorite) {
                     "Native token changed; reload before saving"
                 }
+                original.extras?.let { require(vault.getObjectLabelSummary(it.labelId)?.payloadSchemaVersion == 1u) {
+                    "This native token metadata is read-only"
+                } }
                 val currentExtras = NativeApiTokenExtrasStore.read(vault, entryId)
                 check(currentExtras?.labelId == original.extras?.labelId && currentExtras?.payload == original.extras?.payload &&
                     currentExtras?.assignmentId == original.extras?.assignmentId) {
@@ -380,35 +511,26 @@ class Mdbx2Repository(
                     original.extras?.let { add(MdbxWriteCommand.RemoveObjectLabelAssignment(it.assignmentId)) }
                     add(MdbxWriteCommand.MoveEntry(entryId, original.summary.collectionId, targetId))
                 }
-                add(command)
+                if (original == null || original.summary.title != title ||
+                    Json.parseToJsonElement(original.payload) != Json.parseToJsonElement(storedPayload)) add(command)
                 if (isFavorite && (favoriteAssignments.isEmpty() || moving)) {
-                    addAll(NativeApiTokenFavorites.addCommands(vault, entryId, targetId, collection != null))
+                    addAll(NativeApiTokenFavorites.addCommands(vault, entryId, targetId, collection != null, ::identity))
                 }
-                addAll(NativeApiTokenExtrasStore.writeCommands(entryId, targetId, original?.extras, metadata, moving))
+                addAll(NativeApiTokenExtrasStore.writeCommands(entryId, targetId, original?.extras, metadata, moving, ::identity))
             }
             val content = mutableListOf<ByteArray>()
             try {
                 val attachmentCommands = mutableListOf<uniffi.mdbx_ffi.MdbxAttachmentBatchCommand>()
                 val expected = retainedAttachments.toMutableList()
                 var total = 0L
-                // Move attachment ownership with the entry in the same commit. Never rewrite the
-                // original bytes in place: snapshots and a failed operation retain their originals.
-                if (moving) retainedAttachments.forEach { attachment ->
-                    val bytes = vault.readAttachmentContent(attachment.id, NativeApiTokenAssets.MAX_BYTES.toULong())
-                    content += bytes
-                    NativeApiTokenAssets.validate(bytes, attachment.size, attachment.sha256)
-                    total += bytes.size
-                    require(total <= NativeApiTokenAssets.MAX_BYTES)
-                    attachmentCommands += uniffi.mdbx_ffi.MdbxAttachmentBatchCommand.Create(
-                        UUID.randomUUID().toString(), targetId, entryId, attachment.fileName, attachment.mimeType, bytes)
-                }
-                uploads.forEach { upload ->
+                // The native MoveEntry transaction preserves attachment IDs and encrypted blobs.
+                uploads.forEachIndexed { index, upload ->
                     require(upload.fileName.isNotBlank() && upload.fileName.length <= 512)
-                    val bytes = upload.open().use { NativeApiTokenAssets.readBounded(it, NativeApiTokenAssets.MAX_BYTES - total) }
+                    val bytes = uploadBytes[index]
                     content += bytes
                     NativeApiTokenAssets.validate(bytes, upload.expectedSize, upload.expectedSha256)
                     total += bytes.size
-                    val id = UUID.randomUUID().toString()
+                    val id = identity("attachment:$index")
                     expected += NativeApiTokenAttachment(id, upload.fileName, upload.mimeType, bytes.size.toLong(), NativeApiTokenAssets.digest(bytes))
                     attachmentCommands += uniffi.mdbx_ffi.MdbxAttachmentBatchCommand.Create(
                         id, targetId, entryId, upload.fileName, upload.mimeType, bytes)
@@ -427,24 +549,42 @@ class Mdbx2Repository(
                         }
                     }
                 }
-                previousAttachments.filter { moving || it.id in removedAttachmentIds }.forEach {
+                previousAttachments.filter { it.id in removedAttachmentIds }.forEach {
                     attachmentCommands += uniffi.mdbx_ffi.MdbxAttachmentBatchCommand.Delete(it.id)
                 }
-                if (attachmentCommands.isEmpty()) vault.executeWriteOperation(UUID.randomUUID().toString(), "monica-save-api-token", commands)
-                else vault.executeCompositeWriteOperationWithLimits(UUID.randomUUID().toString(), "monica-save-api-token-assets", commands,
-                    attachmentCommands, uniffi.mdbx_ffi.MdbxCompositeWriteOperationLimits(defaultWriteOperationLimits(),
-                        uniffi.mdbx_ffi.MdbxAttachmentBatchLimits(256uL, NativeApiTokenAssets.MAX_BYTES.toULong(),
-                            NativeApiTokenAssets.MAX_BYTES.toULong(), ATTACHMENT_CHUNK_BYTES.toULong())))
+                if (commands.isNotEmpty() || attachmentCommands.isNotEmpty()) {
+                    val pending = previous ?: MdbxOperationJournal.Pending(sourceId, revision.vaultId, hash, operationId,
+                        listOf(MdbxOperationJournal.Target("token", 0, entryId)), MdbxOperationJournal.digest(revision.toString()), hash)
+                    if (previous == null) journal.writePrepared(databaseId, pending)
+                    journal.commit(databaseId, pending, previous == null, ::authorize) {
+                        vault.commitNativeOperation(revision, "monica-save-api-token", commands, attachmentCommands, operationId,
+                            limits = uniffi.mdbx_ffi.MdbxCompositeWriteOperationLimits(defaultWriteOperationLimits(),
+                                uniffi.mdbx_ffi.MdbxAttachmentBatchLimits(256uL, NativeApiTokenAssets.MAX_BYTES.toULong(),
+                                    NativeApiTokenAssets.MAX_BYTES.toULong(), ATTACHMENT_CHUNK_BYTES.toULong())))
+                    }
+                }
+                authorize()
             } finally { content.forEach { it.fill(0) } }
             NativeApiTokenSummary(databaseId, entryId, targetId, collection?.title ?: "Monica", title, isFavorite = isFavorite)
         }
-        return saved
+        sessions.flushExternalWorkingCopy(databaseId, onlyIfPending = true)
+        authorize()
+        // Keep the last receipt until a distinct request replaces it, including process death
+        // between native publication and the caller observing the result.
+        saved
+        } finally { uploadBytes.forEach { it.fill(0) } }
+        }
     }
 
     suspend fun deleteNativeApiToken(original: NativeApiToken) {
         val summary = original.summary
         requireRoomMirrorAllowed(summary.databaseId)
-        sessions.withMutatingVault(summary.databaseId) { _, vault ->
+        val ref = requireNotNull(MdbxNativeReference.decode(original.nativeRef))
+        val hash = MdbxOperationJournal.digest("delete-token:${summary.entryId}:${ref.revision}:${original.extras}:${original.attachments}")
+        journaledMdbxWrite(appContext, securityManager, sessions, summary.databaseId, "token", summary.entryId, hash) { vault, revision ->
+            require(original.payloadSchemaVersion == 1u)
+            requireNotNull(MdbxNativeReference.decode(original.nativeRef)).requireCurrent(summary.databaseId,
+                revision.vaultId, requireNotNull(vault.getObjectSummary(summary.entryId)))
             val current = vault.revealObjectWithLimits(summary.entryId,
                 uniffi.mdbx_ffi.MdbxObjectDisclosureLimits(ApiTokenPayload.MAX_BYTES.toULong())).`object`
                 ?: error("Native token disclosure was not authorized")
@@ -456,36 +596,30 @@ class Mdbx2Repository(
                 "Native attachments changed; reload before deleting"
             }
             val commands = listOf(MdbxWriteCommand.DeleteEntry(summary.entryId, summary.collectionId))
-            if (original.attachments.isEmpty()) vault.executeWriteOperation(UUID.randomUUID().toString(), "monica-delete-api-token", commands)
-            else vault.executeCompositeWriteOperation(UUID.randomUUID().toString(), "monica-delete-api-token-assets", commands,
+            MdbxNativeMutationPlan(commands,
                 original.attachments.map { uniffi.mdbx_ffi.MdbxAttachmentBatchCommand.Delete(it.id) })
         }
     }
 
     /** Copy commits first. A concurrent source edit prevents deletion rather than losing the newer data. */
-    suspend fun transferNativeApiToken(
-        summary: NativeApiTokenSummary, targetDatabaseId: Long, targetFolderId: String?, copy: Boolean,
-    ): NativeApiTokenSummary {
-        val original = readNativeApiToken(summary.databaseId, summary.entryId)
-        if (!copy && summary.databaseId == targetDatabaseId) {
-            return saveNativeApiToken(targetDatabaseId, original, original.summary.title, original.payload,
-                targetFolderId.orEmpty())
-        }
-        // Read under the source's entry disclosure scope before opening the destination lock.
-        val bytes = mutableListOf<ByteArray>()
-        val saved = try {
-            var total = 0L
-            val uploads = original.attachments.map { attachment ->
-                require(total + attachment.size <= NativeApiTokenAssets.MAX_BYTES)
-                val content = readNativeApiTokenAttachment(original, attachment.id).also { bytes += it; total += it.size }
-                NativeApiTokenUpload(attachment.fileName, attachment.mimeType, attachment.size, attachment.sha256) { content.inputStream() }
+    suspend fun transferNativeApiToken(summary: NativeApiTokenSummary, targetDatabaseId: Long,
+        targetFolderId: String?, copy: Boolean): NativeApiTokenSummary {
+        val captured = managerCapture(summary.databaseId, summary.entryId).copy(retainIdentity = !copy)
+        try {
+            if (!copy && summary.databaseId == targetDatabaseId) {
+                managerMove(targetDatabaseId, captured.summary, targetFolderId)
+                return readNativeApiToken(targetDatabaseId, summary.entryId).summary
             }
-            saveNativeApiToken(targetDatabaseId, null, original.summary.title, original.payload,
-                targetFolderId, original.summary.isFavorite, original.extras?.payload ?: ApiTokenMetadata.empty(),
-                createdEntryId = if (copy) null else original.summary.entryId, uploads = uploads)
-        } finally { bytes.forEach { it.fill(0) } }
-        if (!copy) deleteNativeApiToken(original)
-        return saved
+            val groups = mutableMapOf<String, String>()
+            val id = managerCopy(targetDatabaseId, captured, targetFolderId, groups)
+            if (!copy) {
+                managerVerifyCopy(targetDatabaseId, id, captured, targetFolderId, groups)
+                managerDeleteVerifiedSource(summary.databaseId, captured)
+            }
+            val saved = readNativeApiToken(targetDatabaseId, id).summary
+            managerCompleteCopy(targetDatabaseId, id)
+            return saved
+        } finally { captured.clear() }
     }
 
     private fun nativeTokenAttachments(vault: MdbxVault, collectionId: String, entryId: String): List<NativeApiTokenAttachment> =
@@ -517,28 +651,36 @@ class Mdbx2Repository(
     internal suspend fun deviceSyncPasswords(databaseId: Long): List<takagi.ru.monica.lansync.DevicePasswordSnapshot> =
         sessions.withNativeReadVault(databaseId) { database, vault ->
             requireMdbxAppReplicaAllowed(database)
+            readDeviceSyncPasswords(database.id, vault)
+        }
+
+    private fun readDeviceSyncPasswords(databaseId: Long, vault: MdbxVault, target: String? = null): List<takagi.ru.monica.lansync.DevicePasswordSnapshot> {
             val root = Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
-            buildList {
-                addAll(takagi.ru.monica.lansync.DeviceNativeRootMetadata(vault,databaseId).read().map { it.copy(localId="mdbx:$databaseId:${it.localId}",scope="mdbx:$databaseId") })
+            return buildList {
+                if(target == null || target.startsWith("metadata:")) addAll(takagi.ru.monica.lansync.DeviceNativeRootMetadata(vault,databaseId).read()
+                    .filter { target == null || it.localId == target }.map { it.copy(localId="mdbx:$databaseId:${it.localId}",scope="mdbx:$databaseId") })
                 val projects = vault.listAllProjects(includeDeleted = true)
                 val logicalTitles = projects.associate { it.collectionId to deviceSyncFolderTitle(vault,it.collectionId,it.title) }
+                val targetObject = target?.takeUnless { it.startsWith("folder:") || it.startsWith("metadata:") }?.let(vault::getObjectSummary)
                 projects.forEach { project ->
                     val folderPath = deviceSyncFolderPath(project.collectionId, projects, root,logicalTitles)
-                    if(folderPath.length() > 0) add(takagi.ru.monica.lansync.DeviceNativeFolderMetadata(vault,project.collectionId,databaseId).read(folderPath))
+                    if(folderPath.length() > 0 && (target == null || target == "folder:${project.collectionId}")) add(takagi.ru.monica.lansync.DeviceNativeFolderMetadata(vault,project.collectionId,databaseId).read(folderPath))
+                    if(target != null && targetObject?.collectionId != project.collectionId) return@forEach
                     var cursor: String? = null
                     val seen = mutableSetOf<String>()
                     do {
                         val page = vault.listObjectSummaries(project.collectionId, null, 100u, cursor)
                         page.items.forEach { item ->
+                            if(target != null && target != item.objectId) return@forEach
                             require(item.objectTypeId in takagi.ru.monica.lansync.DeviceVaultShape.types && item.payloadSchemaVersion == 1u) { "unsupported_vault_content" }
                             val payload = vault.getObject(item.collectionId, item.objectId)?.payloadJson ?: error("password_changed")
-                            if(JSONObject(payload).optBoolean("device_sync_staging")) return@forEach
+                            if(takagi.ru.monica.lansync.ExactJson.objectValue(payload).optBoolean("device_sync_staging")) return@forEach
                             // Third-party replicas remain owned by their existing connector.
-                            val source = if (item.objectTypeId in listOf("login", "ssh-key")) takagi.ru.monica.lansync.DevicePasswordShape.nativePayload(JSONObject(payload)) else JSONObject(payload)
+                            val source = if (item.objectTypeId in listOf("login", "ssh-key")) takagi.ru.monica.lansync.DevicePasswordShape.nativePayload(takagi.ru.monica.lansync.ExactJson.objectValue(payload)) else takagi.ru.monica.lansync.ExactJson.objectValue(payload)
                             if (source.optBoolean("bitwarden_mode") || source.optBoolean("keepass_mode")) return@forEach
                             val folder = if (project.collectionId == root) "" else logicalTitles[project.collectionId].orEmpty()
                             val purged = item.deleted && source.optLong("deleted_at", -1) == 0L
-                            var data = if (purged) JSONObject() else if(item.objectTypeId in listOf("login", "ssh-key"))
+                            var data = if (purged) takagi.ru.monica.lansync.ExactJson.objectValue() else if(item.objectTypeId in listOf("login", "ssh-key"))
                                 takagi.ru.monica.lansync.DevicePasswordShape.fromNative(source, item.title, folder, item.objectTypeId, securityManager)
                             else if (item.objectTypeId == "passkey") takagi.ru.monica.lansync.DevicePasskeyShape.withRecord(
                                 "native_${databaseId}_${sha256Hex(item.objectId.toByteArray()).take(12)}", item.title) {
@@ -551,12 +693,12 @@ class Mdbx2Repository(
                             val assets = mutableListOf<takagi.ru.monica.lansync.DeviceVaultAsset>()
                             if(!purged) {
                                 data.put("folder_path", folderPath).put("trashed", item.deleted)
-                                val descriptors = JSONArray()
+                                val descriptors = takagi.ru.monica.lansync.ExactJson.arrayValue()
                                 vault.listAttachments(project.collectionId, item.objectId).filterNot { it.deleted }.sortedWith(compareBy({it.contentHash}, {it.fileName})).forEach { attachment ->
                                     val hash = attachment.contentHash.lowercase()
-                                    val savedList = source.optJSONArray("device_sync_assets") ?: JSONArray()
+                                    val savedList = source.optJSONArray("device_sync_assets") ?: takagi.ru.monica.lansync.ExactJson.arrayValue()
                                     val saved = (0 until savedList.length()).map(savedList::getJSONObject).firstOrNull { it.optString("local_id") == attachment.attachmentId }
-                                    val descriptor = JSONObject().put("id", hash).put("attachment_id", saved?.optString("attachment_id", attachment.attachmentId) ?: attachment.attachmentId)
+                                    val descriptor = takagi.ru.monica.lansync.ExactJson.objectValue().put("id", hash).put("attachment_id", saved?.optString("attachment_id", attachment.attachmentId) ?: attachment.attachmentId)
                                         .put("file_name", attachment.fileName).put("media_type", attachment.mediaType ?: DEFAULT_MIME_TYPE).put("size", attachment.originalSize.toLong())
                                     if(saved?.has("image") == true) descriptor.put("image", saved.optBoolean("image"))
                                     if(saved?.has("icon") == true) descriptor.put("icon", saved.optBoolean("icon"))
@@ -568,7 +710,7 @@ class Mdbx2Repository(
                                 takagi.ru.monica.lansync.DeviceVaultShape.icons(data).forEachIndexed { index,value ->
                                     val bytes = takagi.ru.monica.lansync.DeviceVaultShape.readIcon(appContext,value)
                                     val hash = sha256Hex(bytes)
-                                    descriptors.put(JSONObject().put("id",hash).put("attachment_id","custom-icon:$index").put("file_name","icon-$index.png").put("media_type","image/png").put("size",bytes.size).put("icon",true))
+                                    descriptors.put(takagi.ru.monica.lansync.ExactJson.objectValue().put("id",hash).put("attachment_id","custom-icon:$index").put("file_name","icon-$index.png").put("media_type","image/png").put("size",bytes.size).put("icon",true))
                                     assets += takagi.ru.monica.lansync.DeviceVaultAsset(hash,"",databaseId,bytes.size.toLong(),icon=value)
                                     bytes.fill(0); takagi.ru.monica.lansync.DeviceVaultShape.remapAssetPath(data,value,"device-asset:$hash")
                                 }
@@ -586,37 +728,47 @@ class Mdbx2Repository(
             }
         }
 
+    private val deviceSyncWriter by lazy { MdbxDeviceSyncWriter(appContext, securityManager, sessions) }
+
     /** Compare and write under the same native lease used by ordinary edits. */
     internal suspend fun applyDeviceSyncPassword(databaseId: Long, nativeId: String?, globalId: String, expectedGuard: String?,
         deleted: Boolean, data: JSONObject, assetReader: (suspend (JSONObject) -> ByteArray)? = null): takagi.ru.monica.lansync.DevicePasswordSnapshot? =
-        sessions.withMutatingVault(databaseId) { database, vault ->
+        deviceSyncWriter.run(databaseId,
+            MdbxOperationJournal.digest(takagi.ru.monica.lansync.ExactJson.arrayValue(listOf(nativeId.orEmpty(), globalId, expectedGuard.orEmpty(), deleted.toString(), data.toString())).toString()),
+            nativeId ?: globalId,
+            recover = { database, vault ->
+                requireMdbxAppReplicaAllowed(database)
+                val target = if(nativeId?.startsWith("metadata:") == true || data.optString("entry_type") == "vault-metadata")
+                    "metadata:${nativeId?.removePrefix("metadata:") ?: globalId}"
+                else if(nativeId?.startsWith("folder:") == true || data.optString("entry_type") == "folder")
+                    "folder:${nativeId?.removePrefix("folder:") ?: globalId}" else nativeId ?: globalId
+                readDeviceSyncPasswords(databaseId, vault, target).singleOrNull { it.localId == "mdbx:$databaseId:$target" }?.copy(globalId=globalId)
+            }) { database, vault, mutation ->
             requireMdbxAppReplicaAllowed(database)
             check(takagi.ru.monica.security.SessionManager.isUnlocked.value) { "device_sync_locked" }
             val retainedTrash = deleted && data.optBoolean("trashed")
             if(nativeId?.startsWith("metadata:") == true || ((!deleted || retainedTrash) && data.optString("entry_type") == "vault-metadata")) {
                 if(!deleted) takagi.ru.monica.lansync.DeviceVaultShape.validate(data)
                 val owner = nativeId?.removePrefix("metadata:") ?: globalId
-                val guard = takagi.ru.monica.lansync.DeviceNativeRootMetadata(vault,databaseId).apply(owner,expectedGuard,nativeId == null,deleted,data,assetReader) ?: return@withMutatingVault null
-                markPendingUpload(databaseId)
-                return@withMutatingVault takagi.ru.monica.lansync.DevicePasswordSnapshot("mdbx:$databaseId:metadata:$owner",globalId,"mdbx:$databaseId",guard,deleted,data)
+                val guard = takagi.ru.monica.lansync.DeviceNativeRootMetadata(vault,databaseId).apply(owner,expectedGuard,nativeId == null,deleted,data,mutation,assetReader) ?: return@run null
+                return@run takagi.ru.monica.lansync.DevicePasswordSnapshot("mdbx:$databaseId:metadata:$owner",globalId,"mdbx:$databaseId",guard,deleted,data)
             }
             if(nativeId?.startsWith("folder:") == true || ((!deleted || retainedTrash) && data.optString("entry_type") == "folder")) {
                 val folderId = nativeId?.removePrefix("folder:") ?: globalId
                 val previous = vault.getCollectionSummary(folderId)
-                if(nativeId != null && deviceSyncFolderGuard(vault,folderId) != expectedGuard.orEmpty()) return@withMutatingVault null
+                if(nativeId != null && deviceSyncFolderGuard(vault,folderId) != expectedGuard.orEmpty()) return@run null
                 val purge = deleted && !retainedTrash
-                if(previous == null && purge) return@withMutatingVault takagi.ru.monica.lansync.DevicePasswordSnapshot("",globalId,"mdbx:$databaseId","",true,JSONObject())
+                if(previous == null && purge) return@run takagi.ru.monica.lansync.DevicePasswordSnapshot("",globalId,"mdbx:$databaseId","",true,takagi.ru.monica.lansync.ExactJson.objectValue())
                 val commands = if(purge) {
                     if(previous?.deleted == true) listOf(MdbxWriteCommand.RestoreProject(folderId,previous.groupId)) else emptyList()
                 } else {
-                    val path = JSONArray(data.getJSONObject("payload").getJSONArray("path").toString())
+                    val path = takagi.ru.monica.lansync.ExactJson.arrayValue(data.getJSONObject("payload").getJSONArray("path").toString())
                     require(path.length() > 0) { "invalid_folder" }
                     path.getJSONObject(path.length()-1).put("id",folderId).put("title",data.getString("title"))
-                    deviceSyncFolderCommands(vault,path,updateId=folderId)
+                    deviceSyncFolderCommands(vault,path,updateId=folderId,mutation=mutation)
                 }
-                takagi.ru.monica.lansync.DeviceNativeFolderMetadata(vault,folderId,databaseId).apply(data,deleted,commands,assetReader)
-                markPendingUpload(databaseId)
-                return@withMutatingVault takagi.ru.monica.lansync.DevicePasswordSnapshot("mdbx:$databaseId:folder:$folderId", globalId, "mdbx:$databaseId", deviceSyncFolderGuard(vault,folderId), deleted, data)
+                takagi.ru.monica.lansync.DeviceNativeFolderMetadata(vault,folderId,databaseId).apply(data,deleted,commands,mutation,assetReader)
+                return@run takagi.ru.monica.lansync.DevicePasswordSnapshot("mdbx:$databaseId:folder:$folderId", globalId, "mdbx:$databaseId", deviceSyncFolderGuard(vault,folderId), deleted, data)
             }
             if (!deleted || retainedTrash) {
                 takagi.ru.monica.lansync.DeviceVaultShape.validate(data)
@@ -626,24 +778,24 @@ class Mdbx2Repository(
             require(UUID.fromString(id).toString() == id) { "invalid_password_identity" }
             val before = vault.getObjectSummary(id)
             val candidate = before?.let { vault.getObject(it.collectionId, id)?.payloadJson }
-            val staging = candidate?.let { JSONObject(it).optBoolean("device_sync_staging") && JSONObject(it).optString("device_sync_record_id") == id } == true
+            val staging = candidate?.let { takagi.ru.monica.lansync.ExactJson.objectValue(it).optBoolean("device_sync_staging") && takagi.ru.monica.lansync.ExactJson.objectValue(it).optString("device_sync_record_id") == id } == true
             require(before == null || (before.objectTypeId in takagi.ru.monica.lansync.DeviceVaultShape.types && before.payloadSchemaVersion == 1u)) { "password_identity_collision" }
-            if (nativeId == null && before != null && !staging) return@withMutatingVault null
+            if (nativeId == null && before != null && !staging) return@run null
             val previousGuard = deviceSyncGuard(vault, id)
-            if (!staging && previousGuard != expectedGuard.orEmpty()) return@withMutatingVault null
+            if (!staging && previousGuard != expectedGuard.orEmpty()) return@run null
             val scope = "mdbx:$databaseId"
-            if (before == null && deleted && !retainedTrash) return@withMutatingVault takagi.ru.monica.lansync.DevicePasswordSnapshot("", globalId, scope, "", true, JSONObject())
+            if (before == null && deleted && !retainedTrash) return@run takagi.ru.monica.lansync.DevicePasswordSnapshot("", globalId, scope, "", true, takagi.ru.monica.lansync.ExactJson.objectValue())
             val existing = if(staging) null else candidate
-            if (before != null && candidate == null) return@withMutatingVault null
+            if (before != null && candidate == null) return@run null
             if (existing != null) {
-                val source = if (before?.objectTypeId in listOf("login", "ssh-key")) takagi.ru.monica.lansync.DevicePasswordShape.nativePayload(JSONObject(existing)) else JSONObject(existing)
+                val source = if (before?.objectTypeId in listOf("login", "ssh-key")) takagi.ru.monica.lansync.DevicePasswordShape.nativePayload(takagi.ru.monica.lansync.ExactJson.objectValue(existing)) else takagi.ru.monica.lansync.ExactJson.objectValue(existing)
                 require(!source.optBoolean("bitwarden_mode") && !source.optBoolean("keepass_mode")) { "password_source_unavailable" }
             }
             if (deleted && !retainedTrash) {
                 val previous = requireNotNull(before)
-                val empty = JSONObject().put("kind",if(previous.objectTypeId in listOf("login","ssh-key")) "password" else previous.objectTypeId)
+                val empty = takagi.ru.monica.lansync.ExactJson.objectValue().put("kind",if(previous.objectTypeId in listOf("login","ssh-key")) "password" else previous.objectTypeId)
                     .put("password_plain","").put("item_data","").put("deleted_at",0).put("monica_entry_id",id)
-                if(previous.objectTypeId == "passkey" && existing != null) JSONObject(existing).let { old ->
+                if(previous.objectTypeId == "passkey" && existing != null) takagi.ru.monica.lansync.ExactJson.objectValue(existing).let { old ->
                     empty.put("credential_id",old.optString("credential_id")).put("rp_id",old.optString("rp_id"))
                 }
                 val commands = mutableListOf<MdbxWriteCommand>()
@@ -653,26 +805,25 @@ class Mdbx2Repository(
                 vault.listObjectRelationsFrom(id,null).filterNot { it.deleted }.forEach { commands += MdbxWriteCommand.DeleteObjectRelation(it.relationId) }
                 commands += MdbxWriteCommand.DeleteEntry(id,previous.collectionId)
                 val removals = vault.listAttachments(previous.collectionId,id).filterNot { it.deleted }.map { MdbxAttachmentBatchCommand.Delete(it.attachmentId) }
-                if(removals.isEmpty()) vault.executeWriteOperation(UUID.randomUUID().toString(),"device-vault-purge",commands)
-                else vault.executeCompositeWriteOperation(UUID.randomUUID().toString(),"device-vault-purge",commands,removals)
-                markPendingUpload(databaseId)
+                mutation.execute("device-vault-purge",commands,removals)
             } else {
                 val root = Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
                 val projects = vault.listAllProjects()
                 val folder = data.getString("folder")
                 val path = data.optJSONArray("folder_path")
-                if(path != null && path.length() > 0) ensureDeviceSyncFolders(vault, path)
+                val folders = if(path != null && path.length() > 0) deviceSyncFolderCommands(vault, path, mutation = mutation) else emptyList()
                 val projectId = if(path != null && path.length() > 0) path.getJSONObject(path.length()-1).getString("id") else if (folder.isEmpty()) root else projects.firstOrNull { it.title == folder }?.collectionId
                     ?: UUID.nameUUIDFromBytes("device-folder:$root:$folder".toByteArray()).toString()
                 val payload = takagi.ru.monica.lansync.DeviceVaultShape.applyNative(data, existing, id, projectId.takeUnless { it == root })
                 if (data.getString("entry_type") == "passkey" && before?.objectTypeId == "passkey" && existing != null)
                     takagi.ru.monica.lansync.DevicePasskeyShape.withRecord(
                         "native_${databaseId}_${sha256Hex(id.toByteArray()).take(12)}", before.title) {
-                        takagi.ru.monica.lansync.DevicePasskeyShape.retainNativeKey(appContext, payload, JSONObject(existing))
+                        takagi.ru.monica.lansync.DevicePasskeyShape.retainNativeKey(appContext, payload, takagi.ru.monica.lansync.ExactJson.objectValue(existing))
                         payload
                     }
                 val commands = buildList {
-                    if (vault.getCollectionSummary(root) == null) add(MdbxWriteCommand.CreateProject(root, Mdbx2VaultSessionExecutor.ROOT_PROJECT_TITLE))
+                    addAll(folders)
+                    if (folders.isEmpty() && vault.getCollectionSummary(root) == null) add(MdbxWriteCommand.CreateProject(root, Mdbx2VaultSessionExecutor.ROOT_PROJECT_TITLE))
                     if ((path == null || path.length() == 0) && projectId != root && projects.none { it.collectionId == projectId }) add(MdbxWriteCommand.CreateProjectWithParent(projectId, folder, root))
                     if (before == null) add(MdbxWriteCommand.CreateEntry(id, projectId, data.getString("entry_type"), data.getString("title"), payload.toString()))
                     else {
@@ -683,29 +834,34 @@ class Mdbx2Repository(
                 }
                 val writes = mutableListOf<MdbxAttachmentBatchCommand>()
                 val buffers = mutableListOf<ByteArray>()
-                var materialized = JSONObject(payload.toString())
+                var materialized = takagi.ru.monica.lansync.ExactJson.objectValue(payload.toString())
                 data.optJSONArray("relations")?.let { materialized.put("device_sync_pending_relations",it) }
                 try {
                 data.optJSONArray("assets")?.let { descriptors ->
                     val attached = if(before == null) emptyList() else vault.listAttachments(before.collectionId, id).filterNot { it.deleted }
-                    val keep = mutableSetOf<String>(); val stored = JSONArray(); val imageMap = JSONObject()
+                    val keep = mutableSetOf<String>(); val stored = takagi.ru.monica.lansync.ExactJson.arrayValue(); val imageMap = takagi.ru.monica.lansync.ExactJson.objectValue()
+                    require(descriptors.length() <= 64) { "asset_limit" }
+                    var totalBytes = 0L
                     for(index in 0 until descriptors.length()) {
                         val descriptor = descriptors.getJSONObject(index)
                         val hash = descriptor.getString("id")
                         val name = descriptor.getString("file_name")
                         val attachment = attached.firstOrNull { it.attachmentId !in keep && it.contentHash == hash && it.fileName == name }
-                        val attachmentId = attachment?.attachmentId ?: UUID.randomUUID().toString()
+                        val attachmentId = attachment?.attachmentId ?: mutation.id("object-asset:$index")
                         var bytes: ByteArray? = null
                         if(attachment == null || descriptor.optBoolean("image") || descriptor.optBoolean("icon")) {
                             bytes = (assetReader ?: throw IllegalStateException("asset_unavailable"))(descriptor)
                             buffers += bytes
+                            takagi.ru.monica.lansync.DeviceMetadataAssets.validate(descriptor, bytes)
+                            totalBytes += bytes.size
+                            require(totalBytes <= MAX_ATTACHMENT_BYTES) { "asset_limit" }
                         }
                         if(attachment == null) writes += MdbxAttachmentBatchCommand.Create(attachmentId, projectId, id, name, descriptor.optString("media_type", DEFAULT_MIME_TYPE), bytes!!)
                         val localPath = if(descriptor.optBoolean("icon")) takagi.ru.monica.lansync.DeviceVaultShape.saveIcon(appContext,bytes!!,hash).also { imageMap.put(hash,it) }
                             else if(descriptor.optBoolean("image")) takagi.ru.monica.util.ImageManager(appContext).saveImageBytes(bytes!!, "device-sync-$hash")
                             ?.also { imageMap.put(hash,it) } ?: error("invalid_asset") else "mdbx:$attachmentId"
                         keep += attachmentId
-                        stored.put(JSONObject(descriptor.toString()).put("local_id", attachmentId))
+                        stored.put(takagi.ru.monica.lansync.ExactJson.objectValue(descriptor.toString()).put("local_id", attachmentId))
                         takagi.ru.monica.lansync.DeviceVaultShape.remapAssetPath(materialized,"device-asset:$hash",localPath)
                     }
                     attached.filter { it.attachmentId !in keep }.forEach { writes += MdbxAttachmentBatchCommand.Delete(it.attachmentId) }
@@ -719,40 +875,17 @@ class Mdbx2Repository(
                 data.optJSONArray("labels")?.let { labels ->
                     if(before != null) vault.listObjectLabelAssignments(id).filterNot { it.deleted }.forEach { finalCommands += MdbxWriteCommand.RemoveObjectLabelAssignment(it.assignmentId) }
                     for(index in 0 until labels.length()) {
-                        val label = labels.getJSONObject(index); val labelId = UUID.randomUUID().toString()
+                        val label = labels.getJSONObject(index); val labelId = mutation.id("object-label:$index")
                         finalCommands += MdbxWriteCommand.CreateObjectLabel(labelId, projectId, label.getString("name"), label.getString("payload"), label.getLong("version").toUInt())
-                        finalCommands += MdbxWriteCommand.AssignObjectLabel(UUID.randomUUID().toString(), id, labelId)
+                        finalCommands += MdbxWriteCommand.AssignObjectLabel(mutation.id("object-assignment:$index"), id, labelId)
                     }
                 }
                 if(retainedTrash) finalCommands += MdbxWriteCommand.DeleteEntry(id, projectId)
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                if(deviceSyncGuard(vault,id) != previousGuard) return@withMutatingVault null
-                val staged = mutableListOf<String>(); var placeholder = false
-                try {
-                    if(before == null && writes.any { it is MdbxAttachmentBatchCommand.Create }) {
-                        vault.executeWriteOperation(UUID.randomUUID().toString(), "device-vault-stage", listOf(MdbxWriteCommand.CreateEntry(id, projectId,
-                            data.getString("entry_type"), data.getString("title"), JSONObject().put("device_sync_staging",true).put("device_sync_record_id",id).toString())))
-                        placeholder = true
-                        val position = finalCommands.indexOfFirst { it is MdbxWriteCommand.CreateEntry }
-                        finalCommands[position] = MdbxWriteCommand.UpdateEntry(id, projectId, data.getString("entry_type"), data.getString("title"), materialized.toString())
-                    }
-                    writes.filterIsInstance<MdbxAttachmentBatchCommand.Create>().forEach { attachment ->
-                        vault.createAttachmentWithExternalContent(UUID.randomUUID().toString(), MdbxAttachmentCreateRequest(attachment.attachmentId,
-                            before?.collectionId ?: projectId, id, attachment.fileName, attachment.mediaType), attachment.content, attachmentLimits())
-                        staged += attachment.attachmentId
-                    }
-                    val removals = writes.filterIsInstance<MdbxAttachmentBatchCommand.Delete>()
-                    if(removals.isEmpty()) vault.executeWriteOperation(UUID.randomUUID().toString(), "device-vault-apply", finalCommands)
-                    else vault.executeCompositeWriteOperation(UUID.randomUUID().toString(), "device-vault-apply", finalCommands, removals)
-                } catch(failure: Throwable) {
-                    staged.forEach { vault.deleteAttachment(it) }
-                    if(placeholder) vault.executeWriteOperation(UUID.randomUUID().toString(), "device-vault-stage-discard", listOf(MdbxWriteCommand.DeleteEntry(id,projectId)))
-                    throw failure
-                }
+                if(deviceSyncGuard(vault,id) != previousGuard) return@run null
+                mutation.execute("device-vault-apply", finalCommands, writes)
                 } finally { buffers.forEach { it.fill(0) } }
-                markPendingUpload(databaseId)
             }
-            val after = requireNotNull(vault.getObjectSummary(id))
             takagi.ru.monica.lansync.DevicePasswordSnapshot("mdbx:$databaseId:$id", globalId, scope, deviceSyncGuard(vault, id), deleted, data)
         }
 
@@ -760,55 +893,63 @@ class Mdbx2Repository(
         val labels = vault.listObjectLabelAssignments(id).filterNot { it.deleted }.mapNotNull { assignment ->
             val label = vault.revealObjectLabelWithLimits(assignment.labelId, uniffi.mdbx_ffi.MdbxObjectMetadataDisclosureLimits(1024uL*1024uL)).label
                 ?: error("unsupported_vault_content")
-            if(label.deleted) null else JSONObject().put("name",label.name).put("payload",label.payloadJson).put("version",label.payloadSchemaVersion.toLong())
+            if(label.deleted) null else takagi.ru.monica.lansync.ExactJson.objectValue().put("name",label.name).put("payload",label.payloadJson).put("version",label.payloadSchemaVersion.toLong())
         }
-        return JSONArray(labels.sortedBy { it.toString() })
+        return takagi.ru.monica.lansync.ExactJson.arrayValue(labels.sortedBy { it.toString() })
     }
-    private fun deviceSyncRelations(vault: uniffi.mdbx_ffi.MdbxVault, id: String): JSONArray = JSONArray(vault.listObjectRelationsFrom(id,null).filterNot { it.deleted }
-        .map { r -> JSONObject().put("target",r.targetObjectId).put("kind",r.relationKind).put("payload",r.payloadJson).put("version",r.payloadSchemaVersion.toLong()) }.sortedBy { it.toString() })
+    private fun deviceSyncRelations(vault: uniffi.mdbx_ffi.MdbxVault, id: String): JSONArray = takagi.ru.monica.lansync.ExactJson.arrayValue(vault.listObjectRelationsFrom(id,null).filterNot { it.deleted }
+        .map { r -> takagi.ru.monica.lansync.ExactJson.objectValue().put("target",r.targetObjectId).put("kind",r.relationKind).put("payload",r.payloadJson).put("version",r.payloadSchemaVersion.toLong()) }.sortedBy { it.toString() })
 
     internal suspend fun deviceSyncRelationTargets(databaseId: Long): List<String> = deviceSyncPasswords(databaseId)
-        .flatMap { snapshot -> val list = snapshot.data.optJSONArray("relations") ?: JSONArray(); (0 until list.length()).map { list.getJSONObject(it).getString("target") } }.distinct()
+        .flatMap { snapshot -> val list = snapshot.data.optJSONArray("relations") ?: takagi.ru.monica.lansync.ExactJson.arrayValue(); (0 until list.length()).map { list.getJSONObject(it).getString("target") } }.distinct()
     internal suspend fun deviceSyncObjectExists(databaseId: Long,id: String): Boolean = sessions.withNativeReadVault(databaseId) { _,vault -> vault.getObjectSummary(id) != null }
-    internal suspend fun resolveDeviceSyncRelations(databaseId: Long,targets: Map<String,String> = emptyMap()) = sessions.withMutatingVault(databaseId) { _, vault ->
-        vault.listAllProjects(includeDeleted = true).forEach { collection ->
-            var cursor: String? = null
-            do {
-                val page = vault.listObjectSummaries(collection.collectionId,null,200u,cursor); cursor = page.nextCursor
-                page.items.forEach { item ->
-                    val stored = vault.getObject(item.collectionId,item.objectId) ?: return@forEach
-                    val payload = JSONObject(stored.payloadJson)
-                    val desired = payload.optJSONArray("device_sync_pending_relations") ?: return@forEach
-                    val commands = mutableListOf<MdbxWriteCommand>()
-                    vault.listObjectRelationsFrom(item.objectId,null).filterNot { it.deleted }.forEach { commands += MdbxWriteCommand.DeleteObjectRelation(it.relationId) }
-                    for(index in 0 until desired.length()) {
-                        val relation = desired.getJSONObject(index); val target = targets[relation.getString("target")] ?: relation.getString("target")
-                        check(vault.getObjectSummary(target) != null) { "reference_unavailable" }
-                        commands += MdbxWriteCommand.CreateObjectRelation(UUID.randomUUID().toString(),item.objectId,target,relation.getString("kind"),relation.getString("payload"),relation.getLong("version").toUInt())
-                    }
-                    payload.remove("device_sync_pending_relations")
-                    if(item.deleted) commands.add(0,MdbxWriteCommand.RestoreEntry(item.objectId,item.collectionId))
-                    commands += MdbxWriteCommand.UpdateEntry(item.objectId,item.collectionId,item.objectTypeId,item.title,payload.toString())
-                    if(item.deleted) commands += MdbxWriteCommand.DeleteEntry(item.objectId,item.collectionId)
-                    vault.executeWriteOperation(UUID.randomUUID().toString(),"device-vault-relations",commands)
-                }
-            } while(cursor != null)
+    internal suspend fun resolveDeviceSyncRelations(databaseId: Long, targets: Map<String,String> = emptyMap()) {
+        val pending = sessions.withNativeReadVault(databaseId) { source, vault ->
+            requireMdbxAppReplicaAllowed(source)
+            readMdbxNativeBrowser(vault).objects.values.map { it.id to it.revision }
         }
-        markPendingUpload(databaseId)
+        for ((id, head) in pending) {
+            // Re-read the payload inside the guarded planning lease. The input hash binds
+            // the mapping; an acknowledged retry observes the cleared pending marker.
+            val request = MdbxOperationJournal.digest("relations:$id:$head:" + takagi.ru.monica.lansync.ExactJson.objectValue().apply {
+                targets.toSortedMap().forEach { (key,value) -> put(key,value) }
+            }.toString())
+            deviceSyncWriter.run(databaseId, request, id, recover = { _, _ -> Unit }) { source, vault, mutation ->
+                requireMdbxAppReplicaAllowed(source)
+                val item = vault.getObjectSummary(id) ?: return@run
+                val stored = vault.getObject(item.collectionId,id) ?: return@run
+                val payload = takagi.ru.monica.lansync.ExactJson.objectValue(stored.payloadJson)
+                val desired = payload.optJSONArray("device_sync_pending_relations") ?: return@run
+                val commands = mutableListOf<MdbxWriteCommand>()
+                vault.listObjectRelationsFrom(id,null).filterNot { it.deleted }.forEach { commands += MdbxWriteCommand.DeleteObjectRelation(it.relationId) }
+                for(index in 0 until desired.length()) {
+                    val relation = desired.getJSONObject(index)
+                    val target = targets[relation.getString("target")] ?: relation.getString("target")
+                    check(vault.getObjectSummary(target) != null) { "reference_unavailable" }
+                    commands += MdbxWriteCommand.CreateObjectRelation(mutation.id("relation:$index"),id,target,
+                        relation.getString("kind"),relation.getString("payload"),relation.getLong("version").toUInt())
+                }
+                payload.remove("device_sync_pending_relations")
+                if(item.deleted) commands.add(0,MdbxWriteCommand.RestoreEntry(id,item.collectionId))
+                commands += MdbxWriteCommand.UpdateEntry(id,item.collectionId,item.objectTypeId,item.title,payload.toString())
+                if(item.deleted) commands += MdbxWriteCommand.DeleteEntry(id,item.collectionId)
+                mutation.execute("device-vault-relations",commands,emptyList())
+            }
+        }
     }
     private fun deviceSyncFolderGuard(vault: uniffi.mdbx_ffi.MdbxVault, id: String): String =
         takagi.ru.monica.lansync.DeviceNativeFolderMetadata(vault,id,0).guard()
     private fun deviceSyncGuard(vault: uniffi.mdbx_ffi.MdbxVault, id: String): String {
         val current = vault.getObjectSummary(id) ?: return ""
-        val attachments = JSONArray(vault.listAttachments(current.collectionId,id).sortedBy { it.attachmentId }.map { a ->
-            JSONObject().put("id",a.attachmentId).put("hash",a.contentHash).put("deleted",a.deleted).put("name",a.fileName).put("media",a.mediaType) })
-        val labels = JSONArray(vault.listObjectLabelAssignments(id).filterNot { it.deleted }.sortedBy { it.assignmentId }.map { a ->
-            JSONObject().put("id",a.assignmentId).put("label",a.labelId).put("head",vault.getObjectLabelSummary(a.labelId)?.headCommitId) })
-        return sha256Hex(JSONObject().put("head",current.headCommitId).put("attachments",attachments).put("labels",labels).put("relations",deviceSyncRelations(vault,id)).toString().toByteArray())
+        val attachments = takagi.ru.monica.lansync.ExactJson.arrayValue(vault.listAttachments(current.collectionId,id).sortedBy { it.attachmentId }.map { a ->
+            takagi.ru.monica.lansync.ExactJson.objectValue().put("id",a.attachmentId).put("hash",a.contentHash).put("deleted",a.deleted).put("name",a.fileName).put("media",a.mediaType) })
+        val labels = takagi.ru.monica.lansync.ExactJson.arrayValue(vault.listObjectLabelAssignments(id).filterNot { it.deleted }.sortedBy { it.assignmentId }.map { a ->
+            takagi.ru.monica.lansync.ExactJson.objectValue().put("id",a.assignmentId).put("label",a.labelId).put("head",vault.getObjectLabelSummary(a.labelId)?.headCommitId) })
+        return sha256Hex(takagi.ru.monica.lansync.ExactJson.objectValue().put("head",current.headCommitId).put("attachments",attachments).put("labels",labels).put("relations",deviceSyncRelations(vault,id)).toString().toByteArray())
     }
 
     private fun deviceSyncFolderTitle(vault: uniffi.mdbx_ffi.MdbxVault,id: String,title: String): String {
-        val marker = vault.listObjectLabels(id).filterNot { it.deleted }.mapNotNull { runCatching { JSONObject(it.payloadJson) }.getOrNull() }
+        val marker = vault.listObjectLabels(id).filterNot { it.deleted }.mapNotNull { runCatching { takagi.ru.monica.lansync.ExactJson.objectValue(it.payloadJson) }.getOrNull() }
             .firstOrNull { it.optString("kind") == "monica-device-folder-title-v2" && it.optString("local_title") == title }
         return marker?.getString("logical_title") ?: title
     }
@@ -816,16 +957,12 @@ class Mdbx2Repository(
         val path = mutableListOf<JSONObject>(); val seen = mutableSetOf<String>(); var current = projects.firstOrNull { it.collectionId == id }
         while(current != null && current.collectionId != root) {
             require(seen.add(current.collectionId) && path.size < 128) { "invalid_folder" }
-            path += JSONObject().put("id", current.collectionId).put("title", logicalTitles[current.collectionId] ?: current.title).put("parent", current.groupId?.takeUnless { it == root } ?: JSONObject.NULL)
+            path += takagi.ru.monica.lansync.ExactJson.objectValue().put("id", current.collectionId).put("title", logicalTitles[current.collectionId] ?: current.title).put("parent", current.groupId?.takeUnless { it == root } ?: JSONObject.NULL)
             current = projects.firstOrNull { it.collectionId == current?.groupId }
         }
-        return JSONArray(path.asReversed())
+        return takagi.ru.monica.lansync.ExactJson.arrayValue(path.asReversed())
     }
-    private fun ensureDeviceSyncFolders(vault: uniffi.mdbx_ffi.MdbxVault, path: JSONArray, updateId: String? = null) {
-        val commands = deviceSyncFolderCommands(vault,path,updateId)
-        if(commands.isNotEmpty()) vault.executeWriteOperation(UUID.randomUUID().toString(),"device-vault-folders",commands)
-    }
-    private fun deviceSyncFolderCommands(vault: uniffi.mdbx_ffi.MdbxVault, path: JSONArray, updateId: String? = null): List<MdbxWriteCommand> {
+    private fun deviceSyncFolderCommands(vault: uniffi.mdbx_ffi.MdbxVault, path: JSONArray, updateId: String? = null, mutation: takagi.ru.monica.lansync.DeviceNativeMutation): List<MdbxWriteCommand> {
         val result = mutableListOf<MdbxWriteCommand>()
         require(path.length() <= 128) { "invalid_folder" }
         val root = Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
@@ -856,7 +993,7 @@ class Mdbx2Repository(
             if((current==null || id==updateId) && title!=logicalTitle) {
                 val payload=JSONObject().put("kind","monica-device-folder-title-v2").put("logical_title",logicalTitle).put("local_title",title).toString()
                 val marker=if(current==null) null else vault.listObjectLabels(id).firstOrNull { !it.deleted && JSONObject(it.payloadJson).optString("kind")=="monica-device-folder-title-v2" }
-                if(marker==null) result+=MdbxWriteCommand.CreateObjectLabel(UUID.randomUUID().toString(),id,"monica-device-folder-title-v2",payload,1u)
+                if(marker==null) result+=MdbxWriteCommand.CreateObjectLabel(mutation.id("folder-title:$id"),id,"monica-device-folder-title-v2",payload,1u)
                 else if(marker.payloadJson!=payload) result+=MdbxWriteCommand.UpdateObjectLabel(marker.labelId,marker.name,payload,1u)
             }
         }
@@ -871,34 +1008,132 @@ class Mdbx2Repository(
             }
         }
 
+    internal val managerBatch by lazy { MdbxNativeManagerBatch(appContext, securityManager, sessions) }
+
     internal suspend fun managerCapture(databaseId: Long, id: String): MdbxManagerObject =
         sessions.withNativeReadVault(databaseId, MdbxTigaScope(MdbxTigaScopeType.ENTRY, id)) { database, vault ->
             requireMdbxAppReplicaAllowed(database)
             captureMdbxManagerObject(vault, id)
         }
 
-    internal suspend fun managerCopy(databaseId: Long, value: MdbxManagerObject, folder: String?, groups: MutableMap<String, String> = mutableMapOf()): String =
-        sessions.withMutatingVault(databaseId) { database, vault ->
-            requireMdbxAppReplicaAllowed(database)
-            try { copyMdbxManagerObject(vault, value, folder, groups) }
-            finally { markPendingUpload(databaseId) }
+    internal suspend fun managerCopy(databaseId: Long, value: MdbxManagerObject, folder: String?, groups: MutableMap<String, String> = mutableMapOf()): String {
+        val journal = MdbxOperationJournal(appContext, securityManager, "manager")
+        val authorize = sessions.userWriteAuthorization(databaseId)
+        return journal.withLock(databaseId) {
+            authorize()
+            sessions.flushExternalWorkingCopy(databaseId, onlyIfPending = true)
+            val hash = MdbxOperationJournal.digest(listOf(value.summary.toString(), value.payload, folder.orEmpty(), value.retainIdentity.toString(),
+                value.assets.map { listOf(it.name, it.mime, sha256Hex(it.content)) }.toString(),
+                value.labels.toString()).toString())
+            var completed: String? = null
+            val result = sessions.withMutatingVault(databaseId) { database, vault ->
+                authorize(); requireMdbxAppReplicaAllowed(database)
+                val source = MdbxOperationJournal.source(database)
+                val revision = vault.getVaultRevision()
+                var previous = journal.readForWrite(databaseId)
+                previous?.let {
+                    check(it.source == source && it.vaultId == revision.vaultId) {
+                        "A previous MDBX copy is unresolved; retry that operation first"
+                    }
+                    it.targets.filter { target -> target.kind.startsWith("group:") }.forEach { group ->
+                        groups[group.kind.removePrefix("group:")] = group.objectId
+                    }
+                    val committed = vault.getOperationReceipt(it.operationId) != null
+                    if (it.requestHash != hash && committed) {
+                        // Publication was retried above. A different user action can proceed
+                        // after retaining the prior committed copy and its history.
+                        journal.complete(databaseId, it.operationId)
+                        previous = null
+                    } else if (committed) {
+                        completed = it.operationId
+                        return@withMutatingVault it.targets.first { target -> target.kind == "manager" }.objectId
+                    } else {
+                        check(it.requestHash == hash) { "A previous MDBX copy is unresolved; retry that operation first" }
+                        check(it.revisionHash == MdbxOperationJournal.digest(revision.toString()))
+                        it.targets.filter { target -> target.kind.startsWith("group:") }.forEach { group ->
+                            groups[group.kind.removePrefix("group:")] = group.objectId
+                        }
+                    }
+                }
+                val operationId = previous?.operationId ?: UUID.randomUUID().toString()
+                val objectId = managerCopyIdentity(revision.vaultId, value, operationId)
+                val group = (Json.parseToJsonElement(value.payload) as? JsonObject)?.get("password_group_id")
+                    ?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() && it != "null" }
+                group?.let { groups.getOrPut(it) { UUID.nameUUIDFromBytes("manager-group:$operationId:$it".toByteArray()).toString() } }
+                val pending = previous ?: MdbxOperationJournal.Pending(source, revision.vaultId, hash, operationId,
+                    listOf(MdbxOperationJournal.Target("manager", 0, objectId)) + listOfNotNull(group?.let {
+                        MdbxOperationJournal.Target("group:$it", 0, groups.getValue(it)) }),
+                    MdbxOperationJournal.digest(revision.toString()), hash)
+                val plan = prepareMdbxManagerCopy(vault, value, folder, groups, operationId, revision)
+                if (previous == null) journal.writePrepared(databaseId, pending)
+                journal.commit(databaseId, pending, previous == null, authorize) {
+                    commitMdbxManagerCopy(vault, plan, operationId)
+                }.also { authorize(); completed = operationId }
+            }
+            // A publication failure leaves the exact native operation identity recoverable.
+            sessions.flushExternalWorkingCopy(databaseId, onlyIfPending = true)
+            authorize()
+            check(completed != null)
+            sessions.withNativeReadVault(databaseId) { _, vault ->
+                authorize()
+                val pending = checkNotNull(journal.read(databaseId))
+                check(pending.operationId == completed)
+                MdbxSourceLease.active()!!.verifyPending(pending)
+                val plan = prepareMdbxManagerCopy(vault, value, folder, groups, pending.operationId, verifyExisting = true)
+                verifyMdbxManagerObject(vault, result, plan.expected, plan.target)
+                val digest = mdbxManagerResultDigest(vault, result)
+                authorize()
+                journal.write(databaseId, pending.copy(verifiedTargets = mapOf(result to digest)))
+            }
+            result
         }
+    }
+
+    internal suspend fun managerVerifyCopy(databaseId: Long, objectId: String, source: MdbxManagerObject,
+        folder: String?, groups: MutableMap<String, String>) {
+        val journal = MdbxOperationJournal(appContext, securityManager, "manager")
+        journal.withLock(databaseId) {
+            val pending = requireNotNull(journal.readForWrite(databaseId))
+            check(pending.targets.any { it.kind == "manager" && it.objectId == objectId })
+            sessions.withNativeReadVault(databaseId) { database, vault ->
+                requireMdbxAppReplicaAllowed(database)
+                check(pending.source == MdbxOperationJournal.source(database))
+                val plan = prepareMdbxManagerCopy(vault, source, folder, groups, pending.operationId, verifyExisting = true)
+                verifyMdbxManagerObject(vault, objectId, plan.expected, plan.target)
+            }
+        }
+    }
+
+    internal suspend fun managerCompleteCopy(databaseId: Long, objectId: String) {
+        val authorize = sessions.userWriteAuthorization(databaseId)
+        val journal = MdbxOperationJournal(appContext, securityManager, "manager")
+        journal.withLock(databaseId) {
+            val pending = checkNotNull(journal.read(databaseId))
+            check(pending.targets.any { it.kind == "manager" && it.objectId == objectId })
+            journal.finish(sessions, databaseId, pending.operationId, authorize) { _, vault, current ->
+                check(current.verifiedTargets[objectId] == mdbxManagerResultDigest(vault, objectId)) {
+                    "Copied result changed or requires verification; recovery retained"
+                }
+            }
+        }
+    }
 
     internal suspend fun managerMove(databaseId: Long, value: MdbxNativeObjectSummary, folder: String?) {
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
             moveMdbxManagerObject(vault, value, folder)
             markPendingUpload(databaseId)
         }
     }
 
     internal suspend fun managerDeleteVerifiedSource(databaseId: Long, value: MdbxManagerObject) {
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
+            val revision = vault.getVaultRevision()
             check(takagi.ru.monica.security.SessionManager.isUnlocked.value) { "The vault is locked; both copies were retained." }
             check(vault.getObjectSummary(value.summary.id)?.nativeBrowserSummary() == value.summary) {
                 "The source changed while copying. Both copies were retained."
             }
             verifyMdbxManagerObject(vault, value.summary.id, value, value.summary.collectionId)
-            vault.executeWriteOperation(UUID.randomUUID().toString(), "manager-move-source", listOf(
+            vault.commitNativeOperation(revision, "manager-move-source", listOf(
                 MdbxWriteCommand.DeleteEntry(value.summary.id, value.summary.collectionId)))
             markPendingUpload(databaseId)
         }
@@ -908,7 +1143,8 @@ class Mdbx2Repository(
         sessions.withNativeReadVault(databaseId) { _, vault -> vault.getCollectionProfile(id) }
 
     internal suspend fun managerDeleteTree(databaseId: Long, folderId: String, expectedHead: String) {
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
+            val revision = vault.getVaultRevision()
             check(takagi.ru.monica.security.SessionManager.isUnlocked.value) { "The vault is locked; both copies were retained." }
             val branches = vault.listBranches()
             val head = branches.firstOrNull { it.branchName.equals("main", true) }?.headCommitId ?: branches.maxByOrNull { it.updatedAt }?.headCommitId
@@ -920,14 +1156,15 @@ class Mdbx2Repository(
                 val value = browser.objects.getValue(it.id)
                 MdbxWriteCommand.DeleteEntry(value.id, value.collectionId)
             } + tree.filter { it.type == MdbxStructureNodeType.FOLDER }.asReversed().map { MdbxWriteCommand.DeleteProject(it.id) }
-            vault.executeWriteOperation(UUID.randomUUID().toString(), "manager-move-tree", commands)
+            vault.commitNativeOperation(revision, "manager-move-tree", commands)
             markPendingUpload(databaseId)
         }
     }
 
     internal suspend fun managerDeleteSelection(databaseId: Long, ids: Set<String>, expectedHead: String) {
         require(ids.isNotEmpty())
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
+            val revision = vault.getVaultRevision()
             check(takagi.ru.monica.security.SessionManager.isUnlocked.value) { "The vault is locked." }
             val branches = vault.listBranches()
             val head = branches.firstOrNull { it.branchName.equals("main", true) }?.headCommitId ?: branches.maxByOrNull { it.updatedAt }?.headCommitId
@@ -939,13 +1176,14 @@ class Mdbx2Repository(
                 val value = browser.objects.getValue(it.id)
                 MdbxWriteCommand.DeleteEntry(value.id, value.collectionId)
             } + tree.filter { it.type == MdbxStructureNodeType.FOLDER }.asReversed().map { MdbxWriteCommand.DeleteProject(it.id) }
-            vault.executeWriteOperation(UUID.randomUUID().toString(), "manager-delete-selection", commands)
+            vault.commitNativeOperation(revision, "manager-delete-selection", commands)
             markPendingUpload(databaseId)
         }
     }
 
     internal suspend fun managerSetFolderProfile(databaseId: Long, id: String, profile: uniffi.mdbx_ffi.MdbxCollectionProfile) {
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
+            MdbxSourceLease.active()!!.beforeWrite()
             vault.setCollectionProfile(id, profile.collectionTypeId, profile.payload, profile.payloadSchemaVersion,
                 profile.allowedObjectTypeIds, profile.requiredCapabilityIds)
             markPendingUpload(databaseId)
@@ -959,7 +1197,7 @@ class Mdbx2Repository(
         }
 
     internal suspend fun renameNativeObject(databaseId: Long, expected: MdbxNativeObjectSummary, title: String) {
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
             renameMdbxNativeObject(vault, expected, title)
             if (title != expected.title) markPendingUpload(databaseId)
         }
@@ -984,16 +1222,23 @@ class Mdbx2Repository(
     override suspend fun readStoredEntries(databaseId: Long): List<MdbxStoredVaultEntry> =
         sessions.withNativeReadVault(databaseId) { database, vault ->
             requireMdbxAppReplicaAllowed(database)
-            buildList {
+            val revision = vault.getVaultRevision()
+            val entries = buildList {
                 vault.listAllProjects().forEach { project ->
                     vault.listEntries(project.collectionId, null).forEach { entry ->
-                        add(entry.toStoredEntry())
+                        val summary = requireNotNull(vault.getObjectSummary(entry.entryId))
+                        add(entry.toStoredEntry().copy(nativeRef = MdbxNativeReference.from(databaseId, revision.vaultId, summary).encode()))
                     }
                     vault.listDeletedEntries(project.collectionId, null).forEach { entry ->
-                        add(entry.toStoredEntry())
+                        val summary = requireNotNull(vault.getObjectSummary(entry.entryId))
+                        add(entry.toStoredEntry().copy(nativeRef = MdbxNativeReference.from(databaseId, revision.vaultId, summary).encode()))
                     }
                 }
-            }.distinctBy { it.entryId to it.deleted }
+            }
+            check(vault.getVaultRevision() == revision) { "MDBX changed during projection read; retry" }
+            val aliases = entries.groupingBy { it.entryId }.eachCount()
+            entries.map { entry -> if (aliases.getValue(entry.entryId) == 1) entry else
+                entry.copy(entryId = requireNotNull(MdbxNativeReference.decode(entry.nativeRef)).objectId) }
         }
 
     override suspend fun readStoredAttachments(databaseId: Long): List<MdbxStoredAttachment> =
@@ -1057,30 +1302,51 @@ class Mdbx2Repository(
             }
         }
 
-    override suspend fun createFolder(
-        databaseId: Long,
-        name: String,
-        parentFolderId: String?
-    ): MdbxStoredFolderEntry {
-        val title = name.trim().takeIf { it.isNotBlank() }
-            ?: throw IllegalArgumentException("Folder name cannot be empty")
-        return sessions.withMutatingVault(databaseId) { _, vault ->
-            val rootId = Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
-            val parentProjectId = normalizeFolderParentId(parentFolderId, rootId)
-            val folderId = UUID.randomUUID().toString()
-            vault.executeWriteOperation(
-                operationId = UUID.randomUUID().toString(),
-                operationKind = "monica-create-folder",
-                commands = listOf(
-                    MdbxWriteCommand.CreateProjectWithParent(
-                        projectId = folderId,
-                        title = title,
-                        parentProjectId = parentProjectId
-                    )
-                )
-            )
-            markPendingUpload(databaseId)
-            listFolderEntries(vault, rootId).first { it.folderId == folderId }
+    override suspend fun createFolder(databaseId: Long, name: String, parentFolderId: String?): MdbxStoredFolderEntry {
+        val authorize = sessions.userWriteAuthorization(databaseId)
+        val title = name.trim().takeIf(String::isNotBlank) ?: error("Folder name cannot be empty")
+        val journal = MdbxOperationJournal(appContext, securityManager, "folder")
+        val requestHash = MdbxOperationJournal.digest(JsonArray(listOf(title, parentFolderId.orEmpty()).map(::JsonPrimitive)).toString())
+        return journal.withLock(databaseId) {
+            authorize()
+            val operation = sessions.withMutatingVault(databaseId) { source, vault ->
+                authorize()
+                val revision = vault.getVaultRevision()
+                val fingerprint = MdbxOperationJournal.source(source)
+                var previous = journal.readForWrite(databaseId)
+                previous?.let { pending ->
+                    MdbxSourceLease.active()!!.verifyPending(pending)
+                    if (vault.getOperationReceipt(pending.operationId) != null) {
+                        if (pending.requestHash == requestHash) return@withMutatingVault pending
+                        journal.complete(databaseId, pending.operationId); previous = null
+                    } else check(pending.requestHash == requestHash &&
+                        pending.revisionHash == MdbxOperationJournal.digest(revision.toString())) {
+                        "Previous folder creation is unresolved; recovery retained"
+                    }
+                }
+                val operationId = previous?.operationId ?: UUID.randomUUID().toString()
+                val folderId = previous?.targets?.single()?.objectId
+                    ?: UUID.nameUUIDFromBytes("folder:$operationId".toByteArray()).toString()
+                val pending = previous ?: MdbxOperationJournal.Pending(fingerprint, revision.vaultId, requestHash,
+                    operationId, listOf(MdbxOperationJournal.Target("folder", 0, folderId)),
+                    MdbxOperationJournal.digest(revision.toString()), requestHash)
+                val root = Mdbx2VaultSessionExecutor.rootProjectId(revision.vaultId)
+                val parent = normalizeFolderParentId(parentFolderId, root)
+                if (previous == null) journal.writePrepared(databaseId, pending)
+                journal.commit(databaseId, pending, previous == null, authorize) {
+                    vault.commitNativeOperation(revision, "monica-create-folder",
+                        listOf(MdbxWriteCommand.CreateProjectWithParent(folderId, title, parent)), operationId = operationId)
+                }
+                pending
+            }
+            journal.finish(sessions, databaseId, operation.operationId, authorize) { _, vault, pending ->
+                val root = Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
+                val folder = listFolderEntries(vault, root).single { it.folderId == pending.targets.single().objectId }
+                check(folder.name == title && folder.parentFolderId == normalizeFolderParentId(parentFolderId, root)) {
+                    "Created folder changed; recovery retained"
+                }
+                folder
+            }
         }
     }
 
@@ -1097,9 +1363,10 @@ class Mdbx2Repository(
     ): MdbxStoredFolderEntry {
         val title = name.trim().takeIf { it.isNotBlank() }
             ?: throw IllegalArgumentException("Folder name cannot be empty")
-        return sessions.withMutatingVault(databaseId) { _, vault ->
+        return sessions.withUserMutatingVault(databaseId) { _, vault ->
             val rootId = Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
             requireMutableFolderId(folderId, rootId)
+            MdbxSourceLease.active()!!.beforeWrite()
             vault.executeWriteOperation(
                 operationId = UUID.randomUUID().toString(),
                 operationKind = "monica-rename-folder",
@@ -1114,10 +1381,11 @@ class Mdbx2Repository(
         databaseId: Long,
         folderId: String,
         parentFolderId: String?
-    ): MdbxStoredFolderEntry = sessions.withMutatingVault(databaseId) { _, vault ->
+    ): MdbxStoredFolderEntry = sessions.withUserMutatingVault(databaseId) { _, vault ->
         val rootId = Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
         requireMutableFolderId(folderId, rootId)
         val parentProjectId = normalizeFolderParentId(parentFolderId, rootId)
+        MdbxSourceLease.active()!!.beforeWrite()
         vault.executeWriteOperation(
             operationId = UUID.randomUUID().toString(),
             operationKind = "monica-move-folder",
@@ -1128,9 +1396,10 @@ class Mdbx2Repository(
     }
 
     override suspend fun deleteFolder(databaseId: Long, folderId: String) {
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
             val rootId = Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
             requireMutableFolderId(folderId, rootId)
+            MdbxSourceLease.active()!!.beforeWrite()
             vault.executeWriteOperation(
                 operationId = UUID.randomUUID().toString(),
                 operationKind = "monica-delete-folder",
@@ -1144,10 +1413,11 @@ class Mdbx2Repository(
         databaseId: Long,
         folderId: String,
         parentFolderId: String?
-    ): MdbxStoredFolderEntry = sessions.withMutatingVault(databaseId) { _, vault ->
+    ): MdbxStoredFolderEntry = sessions.withUserMutatingVault(databaseId) { _, vault ->
         val rootId = Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
         requireMutableFolderId(folderId, rootId)
         val parentProjectId = normalizeFolderParentId(parentFolderId, rootId)
+        MdbxSourceLease.active()!!.beforeWrite()
         vault.executeWriteOperation(
             operationId = UUID.randomUUID().toString(),
             operationKind = "monica-restore-folder",
@@ -1160,7 +1430,7 @@ class Mdbx2Repository(
     internal suspend fun createMigrationFolders(
         databaseId: Long,
         folders: List<MdbxMigrationFolderPlan>
-    ): Map<String, String> = sessions.withMutatingVault(databaseId) { _, vault ->
+    ): Map<String, String> = sessions.withUserMutatingVault(databaseId) { _, vault ->
         val vaultId = vault.info().vaultId
         val mapping = folders.associate { folder ->
             folder.sourceFolderId to UUID.nameUUIDFromBytes(
@@ -1235,6 +1505,7 @@ class Mdbx2Repository(
         attachments: List<MdbxMigrationAttachmentPlan>,
         onImported: (Int, Int) -> Unit = { _, _ -> }
     ) {
+        val authorize = sessions.userWriteAuthorization(databaseId)
         attachments.forEachIndexed { index, plan ->
             val plaintext = readPortableAttachmentPlaintext(plan.attachment)
             try {
@@ -1245,6 +1516,7 @@ class Mdbx2Repository(
                     }
                 }
                 sessions.withMutatingVault(databaseId) { _, vault ->
+                    authorize()
                     val vaultId = vault.info().vaultId
                     val physicalParentEntryId = mdbx2PhysicalEntryId(vaultId, plan.parentEntryId)
                     val parent = vault.getObjectSummary(physicalParentEntryId)
@@ -1252,6 +1524,7 @@ class Mdbx2Repository(
                     val attachmentId = mdbx2PhysicalAttachmentId(vaultId, plan.attachment.attachmentId)
                     val existing = vault.getAttachment(attachmentId)
                     if (existing == null) {
+                        authorize(); MdbxSourceLease.active()?.beforeWrite()
                         vault.createAttachmentWithExternalContent(
                             operationId = UUID.randomUUID().toString(),
                             request = MdbxAttachmentCreateRequest(
@@ -1269,12 +1542,14 @@ class Mdbx2Repository(
                             existing.fileName != plan.attachment.fileName ||
                             existing.mediaType != plan.attachment.mimeType
                         ) {
+                            authorize(); MdbxSourceLease.active()?.beforeWrite()
                             vault.renameAttachment(
                                 attachmentId = attachmentId,
                                 fileName = plan.attachment.fileName,
                                 mediaType = plan.attachment.mimeType.ifBlank { DEFAULT_MIME_TYPE }
                             )
                         }
+                        authorize(); MdbxSourceLease.active()?.beforeWrite()
                         vault.replaceAttachmentExternalContent(
                             operationId = UUID.randomUUID().toString(),
                             attachmentId = attachmentId,
@@ -1377,6 +1652,7 @@ class Mdbx2Repository(
             val plain = runCatching { decryptSensitiveValue(original, "password", 0) }.getOrNull() ?: continue
             if (plain == original) continue
             sessions.withMutatingVault(databaseId) { _, vault ->
+                val revision = vault.getVaultRevision()
                 val physicalId = mdbx2PhysicalEntryId(vault.info().vaultId, stored.entryId)
                 val current = vault.revealObjectWithLimits(physicalId,
                     uniffi.mdbx_ffi.MdbxObjectDisclosureLimits(4uL * 1024uL * 1024uL)).`object`
@@ -1386,11 +1662,23 @@ class Mdbx2Repository(
                 val repairedPayload = JsonObject(payload + mapOf("password_plain" to JsonPrimitive(plain), "monica_password_encoding" to JsonPrimitive("plaintext-v1")))
                 executeEntryCommandGroups(databaseId, vault, "monica-repair-portable-password",
                     listOf(listOf(MdbxWriteCommand.UpdateEntry(physicalId, current.collectionId,
-                        current.objectTypeId, current.title, repairedPayload.toString()))))
+                        current.objectTypeId, current.title, repairedPayload.toString()))), expectedRevision = revision)
                 repaired++
             }
         }
         return repaired
+    }
+
+    internal suspend fun completedImportObjects(databaseId: Long): Set<String> {
+        val journal = MdbxOperationJournal(appContext, securityManager, "import")
+        return journal.withLock(databaseId) {
+            val pending = journal.readForWrite(databaseId) ?: return@withLock emptySet()
+            sessions.withNativeReadVault(databaseId) { database, vault ->
+                check(pending.source == MdbxOperationJournal.source(database))
+                if (vault.getOperationReceipt(pending.operationId) == null) emptySet()
+                else pending.targets.mapTo(linkedSetOf()) { mdbx2PhysicalEntryId(vault.info().vaultId, it.objectId) }
+            }
+        }
     }
 
     override suspend fun upsertImportBatch(
@@ -1406,22 +1694,65 @@ class Mdbx2Repository(
         if (passwords.isEmpty() && secureItems.isEmpty() && passkeys.isEmpty()) return
         // Keep one unlock, but materialize plaintext payloads only for the current bounded
         // batch. A large vault must not become one giant Kotlin/JNI/Rust allocation.
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        val journal = MdbxOperationJournal(appContext, securityManager, "import")
+        journal.withLock(databaseId) {
+        val session = mdbxAttachmentAuthorization()
+        val request = kotlinx.coroutines.currentCoroutineContext()
+        fun authorize() { request.ensureActive(); session() }
+        sessions.flushExternalWorkingCopy(databaseId, onlyIfPending = true)
+        sessions.withMutatingVault(databaseId) { database, vault ->
+            authorize()
+            val source = MdbxOperationJournal.source(database)
             val limits = defaultWriteOperationLimits()
-            val payloadBudget = mdbx2ImportPayloadBudget(limits)
+            val payloadBudget = minOf(mdbx2ImportPayloadBudget(limits), 128uL * 1024uL)
             val pending = mutableListOf<EntryMutation>()
             var pendingBytes = 0L
             suspend fun flush() {
                 if (pending.isEmpty()) return
-                upsertMutationsInVault(databaseId, vault, pending, onCommitted, useDefaultBatchLimits = true)
+                authorize()
+                val revision = vault.getVaultRevision()
+                val hash = MdbxOperationJournal.digest(JsonArray(pending.map { mutation ->
+                    JsonArray(listOf(mutation.entryId, mutation.entryType, mutation.title, mutation.payloadJson,
+                        mutation.folderId.orEmpty(), mutation.deleted.toString()).map(::JsonPrimitive)) }).toString())
+                var previous = journal.readForWrite(databaseId)
+                previous?.let { prior ->
+                    check(prior.source == source && prior.vaultId == revision.vaultId)
+                    if (vault.getOperationReceipt(prior.operationId) != null) {
+                        if (prior.requestHash == hash) {
+                            onCommitted(pending.mapTo(linkedSetOf()) { it.entryId })
+                            pending.clear(); pendingBytes = 0L
+                            return
+                        }
+                        journal.complete(databaseId, prior.operationId); previous = null
+                    } else check(prior.requestHash == hash && prior.revisionHash == MdbxOperationJournal.digest(revision.toString())) {
+                        "A previous import batch is unresolved; retry that import first"
+                    }
+                }
+                val intent = previous ?: MdbxOperationJournal.Pending(source, revision.vaultId, hash, UUID.randomUUID().toString(),
+                    pending.map { MdbxOperationJournal.Target("import", 0, it.entryId) }, MdbxOperationJournal.digest(revision.toString()), hash)
+                if (previous == null) journal.writePrepared(databaseId, intent)
+                try {
+                    authorize()
+                    journal.markEntered(databaseId, intent.operationId)
+                    upsertMutationsInVault(databaseId, vault, pending, onCommitted,
+                        useDefaultBatchLimits = false, operationId = intent.operationId)
+                } catch (rejected: MdbxImportRejectedException) {
+                    journal.complete(databaseId, intent.operationId); throw rejected
+                } catch (rejected: MdbxNativeWriteNotApplied) {
+                    journal.complete(databaseId, intent.operationId); throw rejected
+                } catch (conflict: uniffi.mdbx_ffi.MdbxFfiException.RevisionConflict) {
+                    journal.complete(databaseId, intent.operationId); throw conflict
+                }
+                // Equal pre-existing rows need no receipt or new business commit.
+                if (vault.getOperationReceipt(intent.operationId) == null) journal.complete(databaseId, intent.operationId)
                 pending.clear()
                 pendingBytes = 0L
             }
             suspend fun append(mutation: EntryMutation?) {
                 if (mutation == null) return
-                val bytes = mutation.payloadJson.utf8Size()
+                val bytes = mutation.payloadJson.utf8Size() + mutation.title.utf8Size()
                 val largeEntry = bytes.toULong() > limits.maxPayloadBytesPerCommand
-                if (pending.isNotEmpty() && (pending.size.toULong() >= limits.maxCommands ||
+                if (pending.isNotEmpty() && (pending.size >= 64 ||
                         (pendingBytes + bytes).toULong() > payloadBudget || largeEntry)) {
                     flush()
                 }
@@ -1434,18 +1765,19 @@ class Mdbx2Repository(
             for (passkey in passkeys) append(passkeyMutation(passkey))
             flush()
         }
+        sessions.flushExternalWorkingCopy(databaseId, onlyIfPending = true)
+        authorize()
+        }
     }
 
     override suspend fun deletePassword(entry: PasswordEntry) {
         MdbxUnknownEntry.requireEditable(entry)
-        entry.mdbxDatabaseId?.let { deleteEntries(it, listOf(passwordObjectId(entry))) }
+        if (entry.mdbxDatabaseId != null) passwordActions.delete(listOf(entry))
     }
 
     override suspend fun deletePasswords(entries: List<PasswordEntry>) {
         entries.forEach(MdbxUnknownEntry::requireEditable)
-        entries.groupBy { it.mdbxDatabaseId }.forEach { (databaseId, values) ->
-            if (databaseId != null) deleteEntries(databaseId, values.map(::passwordObjectId))
-        }
+        entries.filter { it.mdbxDatabaseId != null }.groupBy { it.mdbxDatabaseId }.values.forEach { passwordActions.delete(it) }
     }
 
     override suspend fun upsertSecureItem(item: SecureItem) {
@@ -1528,6 +1860,25 @@ class Mdbx2Repository(
             )
         )
         return resolvedEntryId
+    }
+
+    override suspend fun saveSteamMaFileEntry(databaseId: Long, entryId: String, original: MdbxStoredVaultEntry?,
+        title: String, payloadJson: String, folderId: String?): String {
+        requireRoomMirrorAllowed(databaseId)
+        return MdbxNativeSteamEditor(appContext, sessions, securityManager)
+            .save(databaseId, entryId, original, title, payloadJson, folderId)
+    }
+
+    override suspend fun deleteSteamMaFileRecord(databaseId: Long, original: MdbxStoredVaultEntry) {
+        requireRoomMirrorAllowed(databaseId)
+        val ref = requireNotNull(MdbxNativeReference.decode(original.nativeRef))
+        val hash = MdbxOperationJournal.digest("delete-steam:${ref.objectId}:${ref.revision}")
+        journaledMdbxWrite(appContext, securityManager, sessions, databaseId, "steam", ref.objectId, hash) { vault, revision ->
+            val current = requireNotNull(vault.getObjectSummary(ref.objectId))
+            ref.requireCurrent(databaseId, revision.vaultId, current)
+            check(!current.deleted && current.objectTypeId == STEAM_MAFILE_ENTRY_TYPE)
+            MdbxNativeMutationPlan(listOf(MdbxWriteCommand.DeleteEntry(ref.objectId, current.collectionId)))
+        }
     }
 
     override suspend fun deleteSteamMaFileEntry(databaseId: Long, entryId: String) {
@@ -1619,10 +1970,12 @@ class Mdbx2Repository(
         }
         val nativeResult = if (decisions.any { it.choice == MdbxHealthRepairChoice.CANCEL }) {
             sessions.withVault(databaseId) { _, vault ->
+                MdbxSourceLease.active()!!.beforeWrite()
                 vault.applyHealthRepair(planToken, operationId, nativeDecisions)
             }
         } else {
-            sessions.withMutatingVault(databaseId) { _, vault ->
+            sessions.withUserMutatingVault(databaseId) { _, vault ->
+                MdbxSourceLease.active()!!.beforeWrite()
                 vault.applyHealthRepair(planToken, operationId, nativeDecisions)
             }
         }
@@ -1645,7 +1998,7 @@ class Mdbx2Repository(
 
     override suspend fun setProjectTags(databaseId: Long, projectId: String, tags: List<String>) {
         val desired = normalizeProjectTags(tags)
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
             val existing = projectTagRecords(vault, projectId)
             val existingByKey = existing.associateBy { it.name.normalizedProjectTagKey() }
             val desiredKeys = desired.map { it.normalizedProjectTagKey() }.toSet()
@@ -1681,6 +2034,7 @@ class Mdbx2Repository(
                 }
             }
             if (commands.isNotEmpty()) {
+                MdbxSourceLease.active()!!.beforeWrite()
                 vault.executeWriteOperation(
                     operationId = UUID.randomUUID().toString(),
                     operationKind = "monica-project-tags",
@@ -1841,7 +2195,8 @@ class Mdbx2Repository(
         }
 
     override suspend fun revertCommit(databaseId: Long, commitId: String): Int =
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
+            MdbxSourceLease.active()!!.beforeWrite()
             vault.revertCommit(
                 commitId = commitId,
                 operationId = UUID.randomUUID().toString(),
@@ -1870,20 +2225,23 @@ class Mdbx2Repository(
         autoPrune: Boolean
     ): MdbxSnapshotSummary {
         check(!autoPrune) { "Automatic MDBX2 snapshot creation is managed by retention policy" }
-        return sessions.withMutatingVault(databaseId) { _, vault ->
+        return sessions.withUserMutatingVault(databaseId) { _, vault ->
             // MDBX2 snapshots always capture the complete authenticated vault state.
+            MdbxSourceLease.active()!!.beforeWrite()
             vault.createManualSnapshot(name, snapshotDeviceContext()).toRepositorySummary()
         }
     }
 
     override suspend fun deleteSnapshot(databaseId: Long, snapshotId: String) {
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
+            MdbxSourceLease.active()!!.beforeWrite()
             vault.deleteSnapshot(snapshotId, snapshotDeviceContext())
         }
     }
 
     override suspend fun revertToSnapshot(databaseId: Long, snapshotId: String): Int =
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
+            MdbxSourceLease.active()!!.beforeWrite()
             vault.restoreSnapshot(snapshotId, snapshotDeviceContext()).affectedObjectCount.toInt()
         }
 
@@ -1891,12 +2249,13 @@ class Mdbx2Repository(
         databaseId: Long,
         keepCount: Int?,
         maxBytes: Long?
-    ): Int = sessions.withMutatingVault(databaseId) { _, vault ->
+    ): Int = sessions.withUserMutatingVault(databaseId) { _, vault ->
         val keepLatest = (keepCount ?: 0).coerceAtLeast(0).toUInt()
         val plan = vault.planAutomaticSnapshotPrune(keepLatest)
         if (plan.candidates.isEmpty()) {
             0
         } else {
+            MdbxSourceLease.active()!!.beforeWrite()
             vault.pruneAutomaticSnapshots(
                 planToken = plan.planToken,
                 keepLatest = keepLatest,
@@ -1943,7 +2302,7 @@ class Mdbx2Repository(
         }
 
     internal suspend fun applyLanSyncFile(databaseId: Long, file: File): Int =
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
             requireMdbxRemoteVaultAllowed(vault)
             requireLanAttachmentsPortable(vault)
             val result = vault.applyManualSyncBundle(file.absolutePath)
@@ -2056,7 +2415,7 @@ class Mdbx2Repository(
     internal suspend fun runBenchmark(
         databaseId: Long,
         operationCount: Int
-    ): MdbxBenchmarkResult = sessions.withMutatingVault(databaseId) { database, vault ->
+    ): MdbxBenchmarkResult = sessions.withUserMutatingVault(databaseId) { database, vault ->
         val count = operationCount.coerceIn(1, MAX_METADATA_BENCHMARK_OPERATIONS)
         val activeFile = File(database.resolvedActiveFilePath())
         val beforeBytes = vaultArtifactBytes(activeFile)
@@ -2124,7 +2483,8 @@ class Mdbx2Repository(
                 error("Custom MDBX2 conflict merge requires an explicit merged payload")
             }
         }
-        sessions.withMutatingVault(databaseId) { _, vault ->
+        sessions.withUserMutatingVault(databaseId) { _, vault ->
+            MdbxSourceLease.active()!!.beforeWrite()
             vault.resolveConflict(conflictId, choice)
         }
     }
@@ -2141,51 +2501,23 @@ class Mdbx2Repository(
             ?: throw IllegalArgumentException("Attachment has no local content")
         val wrappedCek = attachment.wrappedCek?.takeIf { it.isNotBlank() }
             ?: throw IllegalArgumentException("Attachment has no local content key")
+        val authorized = mdbxAttachmentAuthorization()
+        val request = kotlinx.coroutines.currentCoroutineContext()
         val cek = attachmentKeyVault.unwrap(wrappedCek)
         val plaintext = try {
             attachmentStorage.openDecryptedStream(localPath, cek).use { stream ->
-                stream.readBytesBounded(MAX_ATTACHMENT_BYTES)
+                stream.readMdbxAttachment(attachment.sizeBytes, MAX_ATTACHMENT_BYTES, attachment.sha256Hex) {
+                    request.ensureActive(); authorized()
+                }
             }
         } finally {
             cek.fill(0)
         }
-        sessions.withMutatingVault(databaseId) { _, vault ->
-            val vaultId = vault.info().vaultId
-            val physicalParentEntryId = mdbx2PhysicalEntryId(vaultId, parentEntryId)
-            val parent = vault.getObjectSummary(physicalParentEntryId)
-                ?: error("MDBX2 parent entry not found: $parentEntryId")
-            val logicalAttachmentId = attachmentObjectId(parentEntryId, attachment)
-            val attachmentId = mdbx2PhysicalAttachmentId(vaultId, logicalAttachmentId)
-            val existing = vault.getAttachment(attachmentId)
-            if (existing == null) {
-                vault.createAttachmentWithExternalContent(
-                    operationId = UUID.randomUUID().toString(),
-                    request = MdbxAttachmentCreateRequest(
-                        attachmentId = attachmentId,
-                        projectId = parent.collectionId,
-                        entryId = physicalParentEntryId,
-                        fileName = attachment.fileName,
-                        mediaType = attachment.mimeType.ifBlank { DEFAULT_MIME_TYPE }
-                    ),
-                    content = plaintext,
-                    limits = attachmentLimits()
-                )
-            } else {
-                if (existing.fileName != attachment.fileName || existing.mediaType != attachment.mimeType) {
-                    vault.renameAttachment(
-                        attachmentId = attachmentId,
-                        fileName = attachment.fileName,
-                        mediaType = attachment.mimeType.ifBlank { DEFAULT_MIME_TYPE }
-                    )
-                }
-                vault.replaceAttachmentExternalContent(
-                    operationId = UUID.randomUUID().toString(),
-                    attachmentId = attachmentId,
-                    content = plaintext,
-                    limits = attachmentLimits()
-                )
-            }
-        }
+        try {
+            nativeAttachments.mutate(databaseId, parentEntryId, attachment, { vaultId ->
+                attachment.mdbxAttachmentId ?: mdbx2PhysicalAttachmentId(vaultId, attachmentObjectId(parentEntryId, attachment))
+            }, plaintext)
+        } finally { plaintext.fill(0) }
         Unit
     }
 
@@ -2203,12 +2535,36 @@ class Mdbx2Repository(
         parentEntryId: String,
         attachment: Attachment
     ) {
-        sessions.withMutatingVault(databaseId) { _, vault ->
-            val logicalAttachmentId = attachmentObjectId(parentEntryId, attachment)
-            val attachmentId = mdbx2PhysicalAttachmentId(vault.info().vaultId, logicalAttachmentId)
-            if (vault.getAttachment(attachmentId) != null) {
-                vault.deleteAttachment(attachmentId)
-            }
+        nativeAttachments.mutate(databaseId, parentEntryId, attachment, { vaultId ->
+            attachment.mdbxAttachmentId ?: mdbx2PhysicalAttachmentId(vaultId, attachmentObjectId(parentEntryId, attachment))
+        }, null)
+    }
+
+    private val nativeAttachments by lazy { MdbxNativeAttachmentEditor(appContext, databaseDao, securityManager) }
+
+    override suspend fun refreshAttachmentProjection(databaseId: Long, parentEntryId: String, attachment: Attachment): Attachment? {
+        val active = mdbxAttachmentAuthorization()
+        return sessions.withAutofillReadVault(databaseId, active) { source, vault, _, check ->
+            requireMdbxAppReplicaAllowed(source)
+            val revision = vault.getVaultRevision()
+            val id = attachment.mdbxAttachmentId ?: mdbx2PhysicalAttachmentId(revision.vaultId, attachmentObjectId(parentEntryId, attachment))
+            val record = vault.getAttachment(id)?.takeUnless { it.deleted } ?: return@withAutofillReadVault null
+            check(record.entryId == mdbx2PhysicalEntryId(revision.vaultId, parentEntryId))
+            val bytes = vault.readAttachmentContent(id, MAX_ATTACHMENT_BYTES.toULong())
+            try {
+                val blob = attachmentStorage.writeEncrypted(bytes.inputStream())
+                try {
+                    check(vault.getVaultRevision() == revision); check()
+                    attachment.copy(mdbxAttachmentId = id, mdbxOperationId = null, mdbxPendingAction = null,
+                        fileName = record.fileName, mimeType = record.mediaType ?: DEFAULT_MIME_TYPE,
+                        sizeBytes = record.originalSize.toLong(), sha256Hex = record.contentHash,
+                        localPath = blob.relativePath, wrappedCek = attachmentKeyVault.wrap(blob.cek),
+                        downloadState = takagi.ru.monica.attachments.model.AttachmentDownloadState.DOWNLOADED.name)
+                } catch (error: Throwable) {
+                    attachmentStorage.delete(blob.relativePath)
+                    throw error
+                } finally { blob.cek.fill(0) }
+            } finally { bytes.fill(0) }
         }
     }
 
@@ -2226,8 +2582,10 @@ class Mdbx2Repository(
         grouped: List<EntryMutation>,
         onCommitted: ((Set<String>) -> Unit)? = null,
         useDefaultBatchLimits: Boolean = false,
+        operationId: String? = null,
     ) {
-        val vaultId = vault.info().vaultId
+        val revision = vault.getVaultRevision()
+        val vaultId = revision.vaultId
         val rootProjectId = Mdbx2VaultSessionExecutor.rootProjectId(vaultId)
         val mutationsWithPhysicalIds = grouped.map { mutation ->
             mutation to mdbx2PhysicalEntryId(vaultId, mutation.entryId)
@@ -2240,6 +2598,7 @@ class Mdbx2Repository(
             rootCollectionId = rootProjectId
         )
         val needsAndroidRoot = vault.getCollectionSummary(rootProjectId) == null
+        val unchanged = linkedSetOf<String>()
         val commandGroups = mutationsWithPhysicalIds.mapIndexed { index, (mutation, physicalEntryId) ->
             val desiredProjectId = mutation.folderId
                 ?.takeIf { it.isNotBlank() && it in snapshot.activeCollectionIds }
@@ -2247,6 +2606,17 @@ class Mdbx2Repository(
             val current = snapshot.objectsById[physicalEntryId]
             require(current == null || current.objectTypeId == mutation.entryType) {
                 "Cannot replace an MDBX object with a different entry type"
+            }
+            require(current == null || current.payloadSchemaVersion == 1u) { "This MDBX schema is read-only" }
+            if (current != null) {
+                require(!current.deleted) { "Restore the native tombstone explicitly" }
+                val original = requireNotNull(vault.revealObjectWithLimits(physicalEntryId,
+                    uniffi.mdbx_ffi.MdbxObjectDisclosureLimits(4uL * 1024uL * 1024uL)).`object`)
+                val same = current.title == mutation.title && current.collectionId == desiredProjectId &&
+                    Json.parseToJsonElement(original.payloadJson) == Json.parseToJsonElement(mutation.payloadJson) && !mutation.deleted
+                require(same) { "Reload the MDBX object in its native editor before replacing it" }
+                unchanged += mutation.entryId
+                return@mapIndexed emptyList<MdbxWriteCommand>()
             }
             buildList {
                 // CLI vaults need not contain Android's default collection. Create
@@ -2293,12 +2663,16 @@ class Mdbx2Repository(
                 }
             }
         }
+        check(vault.getVaultRevision() == revision) { "MDBX changed while checking the import" }
+        if (unchanged.isNotEmpty()) onCommitted?.invoke(unchanged)
         executeEntryCommandGroups(
             databaseId = databaseId,
             vault = vault,
             operationKind = "monica-upsert-entries",
             commandGroups = commandGroups,
+            expectedRevision = revision,
             useDefaultBatchLimits = useDefaultBatchLimits,
+            baseOperationId = operationId ?: UUID.randomUUID().toString(),
             onCommitted = { commands ->
                 if (onCommitted != null) {
                     val physicalIds = commands.mapNotNull { command ->
@@ -2317,7 +2691,8 @@ class Mdbx2Repository(
 
     private suspend fun deleteEntries(databaseId: Long, entryIds: List<String>) {
         sessions.withMutatingVault(databaseId) { _, vault ->
-            val vaultId = vault.info().vaultId
+            val revision = vault.getVaultRevision()
+            val vaultId = revision.vaultId
             val physicalEntryIds = entryIds.distinct().associateWith { entryId ->
                 mdbx2PhysicalEntryId(vaultId, entryId)
             }
@@ -2337,7 +2712,8 @@ class Mdbx2Repository(
                 databaseId = databaseId,
                 vault = vault,
                 operationKind = "monica-delete-entries",
-                commandGroups = commandGroups
+                commandGroups = commandGroups,
+                expectedRevision = revision
             )
         }
     }
@@ -2347,22 +2723,34 @@ class Mdbx2Repository(
         vault: MdbxVault,
         operationKind: String,
         commandGroups: List<List<MdbxWriteCommand>>,
+        expectedRevision: uniffi.mdbx_ffi.MdbxVaultRevision,
         useDefaultBatchLimits: Boolean = false,
+        baseOperationId: String = UUID.randomUUID().toString(),
         onCommitted: (List<MdbxWriteCommand>) -> Unit = {},
     ) {
-        val batches = planMdbx2WriteBatches(
+        val batches = try { planMdbx2WriteBatches(
             commandGroups = commandGroups,
-            baseOperationId = UUID.randomUUID().toString(),
+            baseOperationId = baseOperationId,
             defaultLimits = defaultWriteOperationLimits(),
             useDefaultBatchLimits = useDefaultBatchLimits,
-        )
+        ) } catch (invalid: IllegalArgumentException) {
+            // Planning has not entered a native mutation.
+            throw MdbxImportRejectedException(invalid)
+        }
+        var revision = expectedRevision
         fun execute(batch: Mdbx2WriteBatch) {
-            vault.executeWriteOperationWithLimits(
+            val receipt = try { vault.commitNativeOperation(revision, operationKind, batch.commands,
                 operationId = batch.operationId,
-                operationKind = operationKind,
-                commands = batch.commands,
-                limits = batch.limits
-            )
+                limits = uniffi.mdbx_ffi.defaultCompositeWriteOperationLimits().copy(writeLimits = batch.limits))
+            } catch (failure: MdbxNativeWriteNotApplied) {
+                if (!useDefaultBatchLimits && failure.code == uniffi.mdbx_ffi.MdbxNativeWriteFailureCode.RESOURCE_LIMIT)
+                    throw MdbxImportRejectedException(failure)
+                throw failure
+            }
+            // Advance only our own branch; an intervening independent commit must still conflict.
+            revision = revision.copy(branches = revision.branches.map {
+                if (it.branchName == "main") it.copy(headCommitId = receipt.operation.commitId) else it
+            })
         }
         suspend fun acknowledge(commands: List<MdbxWriteCommand>) {
             try { markPendingUpload(databaseId) }
@@ -2620,10 +3008,7 @@ class Mdbx2Repository(
     private fun passwordObjectId(entry: PasswordEntry): String =
         mdbxPasswordObjectId(entry)
 
-    private fun secureItemObjectId(item: SecureItem): String {
-        val prefix = secureItemPrefix(item)
-        return item.replicaGroupId?.takeIf { it.startsWith("$prefix:") } ?: "$prefix:${item.id}"
-    }
+    private fun secureItemObjectId(item: SecureItem): String = mdbxSecureItemObjectId(item)
 
     private fun secureItemPrefix(item: SecureItem): String = when (item.itemType) {
         ItemType.NOTE -> "note"

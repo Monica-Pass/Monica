@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scan_incomplete">Nie udało się sprawdzić części wpisów</string>
+    <string name="autofill_save_scan_incomplete_description">Pasujący wpis może już istnieć. Spróbuj ponownie, wybierz wczytany wpis lub świadomie wybierz utworzenie nowego.</string>
+</resources>

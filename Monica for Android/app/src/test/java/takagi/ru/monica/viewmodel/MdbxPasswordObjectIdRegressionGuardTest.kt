@@ -8,7 +8,7 @@ import org.junit.Test
 class MdbxPasswordObjectIdRegressionGuardTest {
 
     @Test
-    fun mdbxPasswordRowsNeverPersistBareReplicaUuidAsRemoteEntryId() {
+    fun mdbxPasswordRowsPreserveVerifiedNativeIdentityAndNormalizeLegacyRows() {
         val passwordRepositorySource = projectFile(
             "app/src/main/java/takagi/ru/monica/repository/PasswordRepository.kt"
         ).readText()
@@ -31,13 +31,13 @@ class MdbxPasswordObjectIdRegressionGuardTest {
             mdbxObjectIdBody.contains("?.takeIf { it.isNotBlank() }")
         )
         assertTrue(
-            "MDBX import must repair old bare UUID rows before orphan rescue can loop.",
+            "MDBX import must normalize legacy aliases while preserving identities actually present in the native vault.",
             mdbxViewModelSource.contains("normalizeLegacyMdbxPasswordRows(") &&
                 mdbxViewModelSource.contains("withNormalizedMdbxPasswordEntryId()") &&
                 mdbxViewModelSource.contains("remoteRoomIdsByEntryId[entryId]") &&
                 mdbxViewModelSource.contains("[MDBX][legacy-normalize]") &&
                 mdbxViewModelSource.contains("[MDBX][duplicate-local-delete]") &&
-                mdbxViewModelSource.contains(".map { it.withNormalizedMdbxPasswordEntryId() }")
+                mdbxViewModelSource.contains("if (row.replicaGroupId in nativeEntryIds) row else row.withNormalizedMdbxPasswordEntryId()")
         )
     }
 
@@ -73,9 +73,10 @@ class MdbxPasswordObjectIdRegressionGuardTest {
                 mdbxViewModelSource.contains("existingValue = existing?.appName.orEmpty()")
         )
         assertTrue(
-            "App association quick updates must mirror affected MDBX rows back into the MDBX file.",
-            passwordRepositorySource.contains("mdbxRepository?.upsertPasswords(passwordEntryDao.getActiveMdbxEntriesByWebsite(website))") &&
-                passwordRepositorySource.contains("mdbxRepository?.upsertPasswords(passwordEntryDao.getActiveMdbxEntriesByTitle(title))") &&
+            "App association quick updates must load native baselines and persist through the native editor.",
+            passwordRepositorySource.contains("val native = passwordEntryDao.getActiveMdbxEntriesByWebsite(website)") &&
+                passwordRepositorySource.contains("val native = passwordEntryDao.getActiveMdbxEntriesByTitle(title)") &&
+                passwordRepositorySource.contains("updatePasswordEntries(native.map { requireNotNull(mdbxRepository).loadNativePassword(it).copy(appPackageName = packageName, appName = appName) })") &&
                 passwordDaoSource.contains("updatedAt = :now WHERE website = :website") &&
                 passwordDaoSource.contains("updatedAt = :now WHERE title = :title") &&
                 passwordDaoSource.contains("suspend fun getActiveMdbxEntriesByWebsite(website: String): List<PasswordEntry>") &&

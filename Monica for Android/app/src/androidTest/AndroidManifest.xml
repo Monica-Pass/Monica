@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <queries>
+        <package android:name="takagi.ru.monica.folderbackupreleasemain20261126" />
+        <package android:name="takagi.ru.monica.folderbackupreleasefd20261126" />
+    </queries>
     <application android:label="Monica Icon Fixture" android:usesCleartextTraffic="true">
         <provider android:name="takagi.ru.monica.backup.FolderBackupTestProvider"
             android:authorities="${applicationId}.folder-backups" android:exported="true"
             android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
             <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter>
         </provider>
+        <activity android:name="takagi.ru.monica.security.RecoveryBackupGrantActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <provider android:name="takagi.ru.monica.security.RecoveryBackupDocumentsProvider"
             android:authorities="${applicationId}.recovery-backups" android:exported="true"
             android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">

@@ -11,6 +11,7 @@ internal fun SecureItem.asMdbxBatchCopy(
     now: Date = Date()
 ): SecureItem = copy(
     id = 0L,
+    mdbxNativeRef = null,
     sortOrder = 0,
     itemData = storedItemData,
     categoryId = null,

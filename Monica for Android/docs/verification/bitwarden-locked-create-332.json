@@ -1,0 +1,145 @@
+{
+  "status": "complete",
+  "date": "2026-11-29",
+  "version": "1.0.332 unreleased",
+  "scope": "Android and canonical F-Droid; no schema/KMP/MDBX engine changes",
+  "sharedFiles": [
+    {
+      "path": "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordHistoryStore.kt",
+      "sha256": "73872063188be395a77aee9be40959e04a604f8bed95753279a2c031128159ca"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt",
+      "sha256": "36216134f80279b41784df72d4b0add21d110e1b28cfb90d649a49b8b796a588"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/bitwarden/repository/BitwardenRepository.kt",
+      "sha256": "bfdfed08c1bd919d96799113d7139b6cef19ff39d36be7be7008bb4e9692a646"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AddEditPasswordScreen.kt",
+      "sha256": "7f22cc89d726905bb6cd0d2692888c315639d1d4408f1c83c37f258f68f2776d"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/credentialexchange/BitwardenAutofillEditorTest.kt",
+      "sha256": "00de6fb9fef3e66027b892681847db85b38bb5dfb7b43dd518a6a98d8bc435fe"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/data/PasswordEntryDao.kt",
+      "sha256": "46c4ff44257be202c09015d7b22786e0acd4c771f77502e7ce06a9b5dd98c57c"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/credentialexchange/BitwardenLockedCreateTest.kt",
+      "sha256": "468670c281799a11726b26e1dcdbb9a2b483a25d51a8cf86489da103c491222e"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/credentialexchange/BitwardenPendingCreateProcessTest.kt",
+      "sha256": "b6925b0f1c6d6ec26a129ef991f6bd0156b90cff1ccd46af57ed2ba8126d12ab"
+    }
+  ],
+  "validation": {
+    "buildSeconds": 189.74589150003158,
+    "jvm": [
+      {
+        "name": "takagi.ru.monica.bitwarden.service.BitwardenAccountSessionGuardTest",
+        "tests": "16",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0"
+      },
+      {
+        "name": "takagi.ru.monica.bitwarden.service.BitwardenPasswordHistoryTest",
+        "tests": "18",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0"
+      }
+    ],
+    "device": {
+      "core-final": {
+        "passed": true,
+        "tests": 33,
+        "runnerSeconds": 28.62
+      },
+      "pending-seed": {
+        "passed": true,
+        "tests": 1,
+        "runnerSeconds": 0.938
+      },
+      "pending-cold": {
+        "passed": true,
+        "tests": 1,
+        "runnerSeconds": 0.512
+      },
+      "old-cold-seed": {
+        "passed": true,
+        "tests": 1,
+        "runnerSeconds": 1.041
+      },
+      "old-cold-cold": {
+        "passed": true,
+        "tests": 1,
+        "runnerSeconds": 4.426
+      }
+    },
+    "uniqueDeviceMethods": 37,
+    "release": {
+      "buildSeconds": 420.81862059998093,
+      "sourceUnchanged": true,
+      "apk": {
+        "path": "D:\\MonicaEvidence\\20261128-bitwarden-locked-create\\release-main-332\\app\\Monica-Android-x86_64-1.0.332-26112912-99.APK",
+        "bytes": 41913140,
+        "sha256": "ad771ebf9067c5aa24e40cb7ae5319b5e9d4b23299227148765ae1df61d7315c"
+      },
+      "abi": [
+        "x86_64"
+      ],
+      "r8": true,
+      "upgrade": {
+        "edition": "main",
+        "version": "332",
+        "apk": "D:\\MonicaEvidence\\20261128-bitwarden-locked-create\\release-main-332\\app\\Monica-Android-x86_64-1.0.332-26112912-99.APK",
+        "certificate": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+        "before": {
+          "uid": "1910225",
+          "firstInstallTime": "2026-11-28 23:41:16",
+          "version": "1.0.331-26112612-99",
+          "sha256": "5b68a6fdb92f42541cc1b916e71368eaa6fe36c40f47d0d4d7c7702a9735b546"
+        },
+        "installed": {
+          "uid": "1910225",
+          "firstInstallTime": "2026-11-28 23:41:16",
+          "version": "1.0.332-26112912-99",
+          "sha256": "ad771ebf9067c5aa24e40cb7ae5319b5e9d4b23299227148765ae1df61d7315c"
+        }
+      },
+      "coldCreatePids": {
+        "seed": 14205,
+        "save": 14326
+      },
+      "probePassed": true,
+      "lockedAfterCreate": true,
+      "oldRecordCiphertextUnchanged": true,
+      "backupRestore": {
+        "passed": true,
+        "source": "Old331 UI record retained after upgrade, encrypted folder backup created on final332",
+        "mode": "Replace Monica Local Library; Keep Local Config",
+        "deletedBeforeRestore": true,
+        "coldReadbackPid": "20026",
+        "directDownloadExport": "EACCES on observed main retry; first attempts not counted"
+      }
+    }
+  },
+  "cleanup": {
+    "restoredUser": 0,
+    "removedOwnedUser": 19,
+    "mumuPreservedRunning": true,
+    "reclaimedHostBytes": 50932
+  },
+  "limitations": [
+    "MuMu API35 x86_64 synthetic data; no real server/OEM acceptance",
+    "Only new login creates; existing edits retain vault authorization",
+    "MDK passwords, existing field encoding, not full-database encryption",
+    "No full AutofillManager form-trigger chain or lost-server-response idempotency claim"
+  ]
+}

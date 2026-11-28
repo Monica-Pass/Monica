@@ -2342,7 +2342,7 @@
     <string name="custom_mnemonic_words_optional">Palabras mnemónicas personalizadas (opcional)</string>
     <string name="custom_mnemonic_words_placeholder">Ejemplo: arce de río nube</string>
     <string name="custom_mnemonic_words_hint">Separe las palabras con espacios o comas. La frase generada combinará estas palabras.</string>
-    <string name="generator_history_description">Las contraseñas generadas y utilizadas mediante autocompletar aparecerán aquí</string>
+    <string name="generator_history_description">Las contraseñas mostradas en el generador y el autocompletado se guardan aquí automáticamente. Se conservan hasta 50 entradas recientes.</string>
     <string name="character_types">Tipos de caracteres</string>
     <string name="include_uppercase">Incluir mayúsculas (A-Z)</string>
     <string name="include_lowercase">Incluir minúsculas (a-z)</string>

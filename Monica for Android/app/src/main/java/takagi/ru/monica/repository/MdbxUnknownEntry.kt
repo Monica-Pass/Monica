@@ -11,6 +11,8 @@ internal object MdbxUnknownEntry {
     )
 
     fun isUnknown(type: String): Boolean = type !in supportedTypes
+    fun isReadOnly(stored: MdbxStoredVaultEntry): Boolean = isUnknown(stored.entryType) ||
+        MdbxNativeReference.decode(stored.nativeRef)?.schema?.let { it != 1 } == true
     fun isProjection(entry: PasswordEntry): Boolean = entry.loginType.startsWith(LOGIN_TYPE_PREFIX)
     fun projectsAsPassword(type: String): Boolean = type == "login" || isUnknown(type)
     fun requireEditable(entry: PasswordEntry) {
@@ -24,6 +26,7 @@ internal object MdbxUnknownEntry {
             website = "", username = "", password = "", notes = "",
             mdbxDatabaseId = databaseId,
             mdbxFolderId = stored.collectionId,
+            mdbxNativeRef = stored.nativeRef,
             replicaGroupId = stored.entryId,
             loginType = LOGIN_TYPE_PREFIX + stored.entryType,
             createdAt = existing?.createdAt ?: java.util.Date(),

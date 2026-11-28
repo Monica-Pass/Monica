@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scan_incomplete">Beberapa entri tidak dapat diperiksa</string>
+    <string name="autofill_save_scan_incomplete_description">Entri yang cocok mungkin sudah ada. Coba lagi, pilih entri yang dimuat, atau pilih secara eksplisit untuk membuat entri baru.</string>
+</resources>

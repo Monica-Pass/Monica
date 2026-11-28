@@ -30,4 +30,7 @@
     <string name="manager_parent">上一級</string>
     <string name="manager_right_pane">右欄</string>
     <string name="manager_switch_pane">切換欄</string>
+    <string name="manager_resume_transfer">繼續資料夾傳輸</string>
+    <string name="mdbx_saved_pending_sync">已儲存於本機 · 等待同步</string>
+    <string name="mdbx_saved_sync_failed">已儲存於本機 · 同步失敗</string>
 </resources>

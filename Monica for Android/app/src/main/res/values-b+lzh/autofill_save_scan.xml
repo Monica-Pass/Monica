@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scan_incomplete">部分項目未能查畢</string>
+    <string name="autofill_save_scan_incomplete_description">或已有相合項目。可重試、擇已載項目，或明擇新建。</string>
+</resources>

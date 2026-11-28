@@ -140,6 +140,9 @@ data class PasskeyEntry(
     val mdbxDatabaseId: Long? = null,
     @ColumnInfo(name = "mdbx_folder_id", defaultValue = "NULL")
     val mdbxFolderId: String? = null,
+    // Native identity/revision carried by the loaded editor; never refreshed at save time.
+    @ColumnInfo(name = "mdbx_native_ref", defaultValue = "NULL")
+    val mdbxNativeRef: String? = null,
     
     // Bitwarden 同步字段（仅同步元数据，私钥无法导出）
     @ColumnInfo(name = "bitwarden_vault_id", defaultValue = "NULL")

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">Tümü</string>
+    <string name="generator_history_no_matches">Bu kategoride kayıt yok</string>
+    <string name="generator_history_show_all">Tümünü göster</string>
+    <string name="generator_history_vault_hint">Oluşturma geçmişi kasanın güncellendiği anlamına gelmez. Kasa kaydını kaydetmek veya güncellemek hâlâ onay gerektirir.</string>
+</resources>

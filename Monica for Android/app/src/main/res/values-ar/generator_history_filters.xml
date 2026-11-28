@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">الكل</string>
+    <string name="generator_history_no_matches">لا توجد إدخالات في هذه الفئة</string>
+    <string name="generator_history_show_all">عرض الكل</string>
+    <string name="generator_history_vault_hint">سجل التوليد لا يعني تحديث الخزنة. لا يزال حفظ إدخال في الخزنة أو تحديثه يتطلب التأكيد.</string>
+</resources>

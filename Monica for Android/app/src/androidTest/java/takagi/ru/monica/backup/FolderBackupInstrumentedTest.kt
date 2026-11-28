@@ -82,6 +82,62 @@ class FolderBackupInstrumentedTest {
         } finally { file.delete() }
     }
 
+    @Test fun folderRestoreRequiresOwnPasswordAndForwardsMergeAndReplacement() = runBlocking {
+        FolderBackupRunner.run(context, manual = true)
+        val record = FolderBackupStore(context).records().single()
+        assertTrue(readFolderBackup(context, record, null, false, false).exceptionOrNull() is WebDavHelper.PasswordRequiredException)
+        assertTrue(readFolderBackup(context, record, "wrong", false, false).isFailure)
+        for (replace in listOf(false, true)) {
+            val restored = readFolderBackup(context, record, password, replace, false).getOrThrow()
+            try {
+                assertEquals(replace, restored.overwriteLocal)
+                assertEquals("Synthetic record secret", restored.content.passwords.single { it.title == "Folder fixture" }.password)
+            } finally { restored.content.portableAttachments.close() }
+        }
+        assertEquals(record, FolderBackupStore(context).records().single())
+        assertTrue(context.contentResolver.openInputStream(Uri.parse(record.uri))!!.use { it.read() >= 0 })
+    }
+
+    @Test fun folderMergeKeepsNewLocalRowsAndReplacementKeepsExternalRows() = runBlocking {
+        FolderBackupRunner.run(context, manual = true)
+        val record = FolderBackupStore(context).records().single()
+        val local = db.secureItemDao().insertItem(SecureItem(itemType = ItemType.TOTP,
+            title = "After backup local", itemData = "JBSWY3DPEHPK3PXP"))
+        val external = SecureItem(itemType = ItemType.TOTP, title = "External untouched",
+            itemData = "JBSWY3DPEHPK3PXP", keepassDatabaseId = 332999)
+        val externalId = db.secureItemDao().insertItem(external)
+        try {
+            for (replace in listOf(false, true)) {
+                val parsed = readFolderBackup(context, record, password, replace, false).getOrThrow()
+                val stats = takagi.ru.monica.utils.BackupRestoreApplier.applyRestoreResult(context, parsed,
+                    takagi.ru.monica.repository.PasswordRepository(db.passwordEntryDao()),
+                    takagi.ru.monica.repository.SecureItemRepository(db.secureItemDao()),
+                    localOnlyDedup = true, logTag = "FolderRestoreTest")
+                assertEquals(0, stats.passwordFailed + stats.secureItemFailed)
+                assertEquals(!replace, db.secureItemDao().getItemById(local) != null)
+                assertEquals(external.copy(id = externalId), db.secureItemDao().getItemById(externalId))
+                val restored = db.passwordEntryDao().getAllPasswordEntries().first().single { it.title == "Folder fixture" }
+                assertEquals("Synthetic record secret", security.decryptData(restored.password))
+                entryId = restored.id
+            }
+        } finally {
+            db.secureItemDao().getItemById(local)?.let { db.secureItemDao().deleteItem(it) }
+            db.secureItemDao().getItemById(externalId)?.let { db.secureItemDao().deleteItem(it) }
+        }
+    }
+
+    @Test fun folderRestoreRejectsIncompleteAndLockedRequestsWithoutChangingOriginal() = runBlocking {
+        FolderBackupRunner.run(context, manual = true)
+        val record = FolderBackupStore(context).records().single()
+        assertTrue(runCatching { readFolderBackup(context, record.copy(complete = false), password, true, false).getOrThrow() }.isFailure)
+        SessionManager.markLocked()
+        assertTrue(runCatching { readFolderBackup(context, record, password, true, false).getOrThrow() }.isFailure)
+        assertTrue(security.unlockVaultWithPassword("Synthetic local master 332!"))
+        SessionManager.markUnlocked()
+        assertEquals(record, FolderBackupStore(context).records().single())
+        assertEquals("Synthetic record secret", security.decryptData(db.passwordEntryDao().getPasswordEntryById(entryId)!!.password))
+    }
+
     @Test fun writeFailurePreservesExistingBackupAndRecordsIncompleteAttempt() = runBlocking {
         FolderBackupRunner.run(context, manual = true)
         val old = FolderBackupStore(context).records().single()
@@ -251,11 +307,16 @@ class FolderBackupInstrumentedTest {
     }
 
     @Test fun completionDoesNotLoseMutationThatArrivedDuringBackup() {
-        FolderBackupScheduler.currentRevision(context) // Drain the setup insert before setting exact counter fixtures.
+        val backupRevision = FolderBackupScheduler.currentRevision(context)
         val prefs = context.getSharedPreferences("folder_backup_schedule", 0)
-        prefs.edit().putBoolean("automatic", true).putLong("revision", 4).putLong("completed", 2).commit()
-        FolderBackupScheduler.completed(context, 3)
-        assertTrue("Completion must preserve every later invalidation", FolderBackupScheduler.revision(context) >= 4)
+        check(prefs.edit().putBoolean("automatic", true).commit())
+        // Use the scheduler's synchronized mutation API; writing an exact revision directly
+        // races the real Room observer installed by setup and can overwrite its counter.
+        FolderBackupScheduler.changed(context)
+        val laterRevision = FolderBackupScheduler.revision(context)
+        assertTrue(laterRevision > backupRevision)
+        FolderBackupScheduler.completed(context, backupRevision)
+        assertTrue("Completion must preserve every later invalidation", FolderBackupScheduler.revision(context) >= laterRevision)
         assertNotNull(FolderBackupScheduler.dueDelay(context))
         FolderBackupScheduler.completed(context, FolderBackupScheduler.currentRevision(context))
         assertNull(FolderBackupScheduler.dueDelay(context))

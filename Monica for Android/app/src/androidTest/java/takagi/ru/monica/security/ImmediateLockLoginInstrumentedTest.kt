@@ -26,13 +26,14 @@ class ImmediateLockLoginInstrumentedTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private var scenario: ActivityScenario<MainActivity>? = null
-    private val password = "Synthetic-Immediate-Lock-329!"
+    private val password = InstrumentationRegistry.getArguments().getString("syntheticFixturePassword") ?: "Synthetic-Immediate-Lock-329!"
     private val title = "Synthetic immediate-lock retained record"
     private lateinit var security: SecurityManager
     private lateinit var settings: SettingsManager
 
     @Before fun prepareOwnedFixture() = runBlocking {
-        check(context.packageName in setOf("takagi.ru.monica.immediatedebugmain20261120", "takagi.ru.monica.immediatedebugfd20261120"))
+        check(context.packageName in setOf("takagi.ru.monica.immediatedebugmain20261120", "takagi.ru.monica.immediatedebugfd20261120",
+            "takagi.ru.monica.folderbackupmain33220261126.localedebug", "takagi.ru.monica.folderbackupfd33220261126.localedebug"))
         check(InstrumentationRegistry.getArguments().getString("immediateLockFixture") == "yes")
         check(Process.myUid() / 100000 > 0)
         check(SecureStorageStartup.prepareWithRetry(context) is SecureStartupResult.Ready)
@@ -78,6 +79,35 @@ class ImmediateLockLoginInstrumentedTest {
             SystemClock.sleep(50)
         }
         compose.onNodeWithText(title).assertIsDisplayed()
+    }
+
+    @Test fun explicitLockWhileSystemTreePickerIsOpenDiscardsReturn() {
+        scenario = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+        unlock()
+        compose.waitUntil(20_000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
+        scenario!!.onActivity { it.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 3412) }
+        val automation = instrumentation.uiAutomation
+        compose.waitUntil(15_000) {
+            automation.rootInActiveWindow?.packageName?.toString()?.endsWith(".documentsui") == true
+        }
+        val generation = SessionManager.lockGeneration.value
+        SessionManager.markLocked()
+        assertTrue(SessionManager.lockGeneration.value > generation)
+        // Back first navigates up if DocumentsUI restored a nested directory.
+        for (level in 0 until 8) {
+            if (automation.rootInActiveWindow?.packageName?.toString()?.endsWith(".documentsui") != true) break
+            assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            SystemClock.sleep(400)
+        }
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText(label(R.string.unlock))
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        compose.onNodeWithText(label(R.string.unlock)).assertIsDisplayed()
+        assertFalse(SessionManager.isUnlocked.value)
+        compose.onNodeWithText(title).assertDoesNotExist()
+        unlock()
+        compose.waitUntil(20_000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun realLoginSurvivesSyncAndReentryStillRequiresPassword() {

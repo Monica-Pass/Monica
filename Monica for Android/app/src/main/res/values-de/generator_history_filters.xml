@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">Alle</string>
+    <string name="generator_history_no_matches">Keine Einträge in dieser Kategorie</string>
+    <string name="generator_history_show_all">Alle anzeigen</string>
+    <string name="generator_history_vault_hint">Der Verlauf bedeutet nicht, dass der Tresor aktualisiert wurde. Speichern oder Aktualisieren eines Tresoreintrags erfordert weiterhin eine Bestätigung.</string>
+</resources>

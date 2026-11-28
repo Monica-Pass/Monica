@@ -23,11 +23,10 @@ internal data class FolderBackupUiState(
 internal class FolderBackupViewModel(application: Application) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(FolderBackupUiState(busy = true))
     val state = mutableState.asStateFlow()
-    init { refresh() }
 
     fun refresh() = operation { check -> load(check) }
 
-    fun save(tree: Uri?, password: String, automatic: Boolean, changes: Boolean, keep: Int) = operation { check ->
+    fun save(tree: Uri?, password: String, automatic: Boolean, changes: Boolean, keep: Int, onSaved: () -> Unit = {}) = operation { check ->
         val context = getApplication<Application>()
         val store = FolderBackupStore(context)
         val old = store.config()
@@ -44,6 +43,7 @@ internal class FolderBackupViewModel(application: Application) : AndroidViewMode
         store.configure(selected.toString(), label, newPassword, automatic, changes, keep)
         FolderBackupScheduler.configure(context, store.config())
         load(check)
+        withContext(Dispatchers.Main.immediate) { check(); onSaved() }
     }
 
     private var operation: kotlinx.coroutines.Job? = null

@@ -62,6 +62,15 @@ data class HistoryFilterSettings(
     val showPin: Boolean = true,
     val showAutofill: Boolean = true
 ) {
+    val isAll: Boolean get() = showSymbol && showPassword && showPassphrase && showPin && showAutofill
+
+    companion object {
+        fun only(type: String): HistoryFilterSettings = HistoryFilterSettings(
+            showSymbol = type == "SYMBOL", showPassword = type == "PASSWORD",
+            showPassphrase = type == "PASSPHRASE", showPin = type == "PIN", showAutofill = type == "AUTOFILL"
+        )
+    }
+
     /**
      * 检查是否应该显示指定类型的历史记录
      */
@@ -72,7 +81,7 @@ data class HistoryFilterSettings(
             "PASSPHRASE" -> showPassphrase
             "PIN" -> showPin
             "AUTOFILL" -> showAutofill
-            else -> true
+            else -> isAll
         }
     }
 }

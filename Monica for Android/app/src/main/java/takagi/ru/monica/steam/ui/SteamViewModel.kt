@@ -25,6 +25,13 @@ import takagi.ru.monica.attachments.AttachmentContainer
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.repository.MdbxRepository
+import takagi.ru.monica.steam.data.transferNativeSteam
+import takagi.ru.monica.steam.data.requirePortableSteam
+import takagi.ru.monica.steam.data.requireSteamMaFilePreserved
+import takagi.ru.monica.repository.mdbxAttachmentAuthorization
+import takagi.ru.monica.repository.Mdbx2NativeReadSessions
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import takagi.ru.monica.repository.MdbxRepositoryFactory
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.steam.core.SteamTotp
@@ -216,6 +223,15 @@ class SteamViewModel(
     private var marketQuoteGeneration: Long = 0L
     private var batchQuoteGeneration: Long = 0L
 
+    private val nativeRevocation = Mdbx2NativeReadSessions.onRevoke {
+        mdbxAccountRecords = emptyList()
+        if (_uiState.value.storageSource is SteamStorageSource.Mdbx) {
+            sourceLoadJob?.cancel()
+            updateForAccounts(emptyList(), System.currentTimeMillis(), _uiState.value.storageSource, clearAccountScopedState = true)
+        }
+    }
+    override fun onCleared() { nativeRevocation.close(); super.onCleared() }
+
     init {
         SteamDiagLogger.initialize(appContext.applicationContext)
         viewModelScope.launch {
@@ -301,9 +317,11 @@ class SteamViewModel(
                         inventoryMarket = SteamInventoryMarketUiState()
                     )
                     setLoading(true)
+                    val authorize = mdbxAttachmentAuthorization()
                     runCatching {
                         withContext(Dispatchers.IO) { store.loadAccounts(source.databaseId) }
                     }.onSuccess { records ->
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
                         mdbxAccountRecords = records
                         updateForAccounts(
                             accounts = records.map { it.account },
@@ -853,13 +871,26 @@ class SteamViewModel(
                     require(accounts.isNotEmpty()) {
                         appContext.getString(R.string.steam_transfer_mafile_failed)
                     }
+                    val authorize = if (source is SteamStorageSource.Mdbx || target.source is SteamStorageSource.Mdbx) mdbxAttachmentAuthorization() else ({})
                     withContext(Dispatchers.IO) {
+                        val nativeTarget = target.source as? SteamStorageSource.Mdbx
+                        if (source is SteamStorageSource.Mdbx && nativeTarget != null) {
+                            transferNativeSteam(appContext, source.databaseId, nativeTarget.databaseId, accounts,
+                                target.folderId, action == SteamMaFileTransferAction.COPY)
+                        } else {
+                        if (source is SteamStorageSource.Mdbx) requirePortableSteam(appContext, source.databaseId, accounts)
                         executeSteamTransfer(
                             sameDatabase = source == target.source, action = action,
                             writeTarget = { relocate -> writeAccountsToStorageSource(accounts, target, relocate) },
-                            deleteSource = { deleteAccountsFromStorageSource(source, accounts.map { it.id }) }
+                            deleteSource = {
+                                authorize()
+                                if (source is SteamStorageSource.Mdbx) verifyPortableSteamTarget(accounts, target)
+                                deleteAccountsFromStorageSource(source, accounts.map { it.id })
+                            }
                         )
+                        }
                     }
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
                     if (action == SteamMaFileTransferAction.MOVE || source == target.source) {
                         when (source) {
                             SteamStorageSource.Local -> Unit
@@ -2168,6 +2199,21 @@ class SteamViewModel(
         }
     }
 
+    private suspend fun verifyPortableSteamTarget(accounts: List<SteamAccount>, target: SteamStorageTarget) {
+        val saved = when (val source = target.source) {
+            SteamStorageSource.Local -> repository.observeAccounts().first()
+            is SteamStorageSource.KeePass -> requireNotNull(keepassAccountStore).loadAccounts(source.databaseId).map { it.account }
+            is SteamStorageSource.Bitwarden -> requireNotNull(bitwardenAccountStore).loadAccounts(source.vaultId).map { it.account }
+            is SteamStorageSource.Mdbx -> error("Native transfers use the shared manager")
+        }
+        accounts.forEach { original ->
+            check(saved.any { candidate -> candidate.steamId == original.steamId &&
+                runCatching { requireSteamMaFilePreserved(original.rawSteamGuardJson, candidate.rawSteamGuardJson) }.isSuccess }) {
+                "Steam transfer could not be verified; the original was retained."
+            }
+        }
+    }
+
     private suspend fun writeAccountsToStorageSource(
         accounts: List<SteamAccount>, target: SteamStorageTarget, relocate: Boolean
     ) {
@@ -2215,11 +2261,9 @@ class SteamViewModel(
                 val store = mdbxAccountStore
                     ?: throw IllegalStateException(appContext.getString(R.string.steam_cannot_load_mdbx_accounts))
                 val selectedIds = accountIds.toSet()
-                val entryIds = mdbxAccountRecords
-                    .filter { it.account.id in selectedIds }
-                    .map { it.entryId }
-                entryIds.forEach { entryId ->
-                    store.deleteAccount(source.databaseId, entryId)
+                val records = mdbxAccountRecords.filter { it.account.id in selectedIds }
+                records.forEach { record ->
+                    store.deleteAccount(source.databaseId, record)
                 }
             }
             is SteamStorageSource.KeePass -> {
@@ -2270,10 +2314,9 @@ class SteamViewModel(
             }
             is SteamStorageSource.Mdbx -> {
                 val store = mdbxAccountStore ?: return
-                val entryId = mdbxAccountRecords.firstOrNull { it.account.id == accountId }?.entryId
-                    ?: return
+                val record = mdbxAccountRecords.firstOrNull { it.account.id == accountId } ?: return
                 withContext(Dispatchers.IO) {
-                    store.deleteAccount(source.databaseId, entryId)
+                    store.deleteAccount(source.databaseId, record)
                 }
                 reloadMdbxAccounts(source, clearAccountScopedState = true)
             }
@@ -2300,9 +2343,9 @@ class SteamViewModel(
     ) {
         val store = mdbxAccountStore
             ?: throw IllegalStateException(appContext.getString(R.string.steam_cannot_load_mdbx_accounts))
-        val records = withContext(Dispatchers.IO) {
-            store.loadAccounts(source.databaseId)
-        }
+        val authorize = mdbxAttachmentAuthorization()
+        val records = withContext(Dispatchers.IO) { store.loadAccounts(source.databaseId) }
+        kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
         mdbxAccountRecords = records
         updateForAccounts(
             accounts = records.map { it.account },
@@ -2416,6 +2459,7 @@ class SteamViewModel(
     }
 
     private suspend fun ensureSteamSession(account: SteamAccount): SteamAccount? = withContext(Dispatchers.IO) {
+        val authorize = if (account.mdbxBaseline != null) mdbxAttachmentAuthorization() else ({})
         if (!account.hasRealSteamId) {
             SteamDiagLogger.append("session_refresh skipped missing_steamid")
             return@withContext null
@@ -2428,6 +2472,7 @@ class SteamViewModel(
             return@withContext account
         }
         val refreshResult = sessionRefreshService.refreshIfNeeded(account)
+        kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
         if (refreshResult == null) {
             SteamDiagLogger.append("session_refresh failed refresh_token_present=${!account.refreshToken.isNullOrBlank()}")
             if (account.accessToken.isNullOrBlank()) null else account
@@ -2438,6 +2483,7 @@ class SteamViewModel(
                 steamLoginSecure = "${account.steamId}||${refreshResult.accessToken}"
             )
             persistRefreshedSession(account, refreshedAccount)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
             _uiState.value = _uiState.value.copy(
                 accounts = _uiState.value.accounts.map { existing ->
                     if (existing.id == refreshedAccount.id) refreshedAccount else existing

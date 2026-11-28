@@ -30,4 +30,7 @@
     <string name="manager_parent">W górę</string>
     <string name="manager_right_pane">Prawy panel</string>
     <string name="manager_switch_pane">Przełącz panel</string>
+    <string name="manager_resume_transfer">Wznów przesyłanie folderu</string>
+    <string name="mdbx_saved_pending_sync">Zapisano lokalnie · Oczekiwanie na synchronizację</string>
+    <string name="mdbx_saved_sync_failed">Zapisano lokalnie · Błąd synchronizacji</string>
 </resources>

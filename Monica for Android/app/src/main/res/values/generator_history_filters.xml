@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">All</string>
+    <string name="generator_history_no_matches">No entries in this category</string>
+    <string name="generator_history_show_all">Show all</string>
+    <string name="generator_history_vault_hint">Generation history does not mean your vault was updated. Saving or updating a vault entry still requires confirmation.</string>
+</resources>

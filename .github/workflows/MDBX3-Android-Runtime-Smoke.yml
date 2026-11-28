@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/MDBX3-Android-Runtime-Smoke.yml'
       - '.github/scripts/prepare_mdbx_runtime_source.py'
+      - '.github/scripts/verify_mdbx3_bundled_runtime.py'
+      - '.github/scripts/test_verify_mdbx3_bundled_runtime.py'
       - 'Monica for Android/app/src/androidTest/**'
       - 'Monica for Android/app/src/main/java/takagi/ru/monica/ui/totp/**'
       - 'Monica for Android/app/src/main/java/takagi/ru/monica/ui/components/TotpCodeCard.kt'
@@ -19,7 +21,7 @@ permissions:
   contents: read
 
 env:
-  MDBX_COMMIT: 5cf8af697727095654884e0a76bec6ca12d0ce6b
+  MDBX_COMMIT: f004673ef07a04c31702eaf1015e062f29730537
   RUST_VERSION: 1.86.0
   CARGO_NDK_VERSION: 4.1.2
   NDK_VERSION: 28.2.13676358

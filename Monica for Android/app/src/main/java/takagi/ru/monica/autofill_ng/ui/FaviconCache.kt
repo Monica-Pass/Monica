@@ -78,7 +78,7 @@ object FaviconCache {
                             return@withContext imageBitmap
                         }
                     } catch (e: Exception) {
-                        Log.w(TAG, "Error reading favicon disk cache: ${e.message}")
+                        takagi.ru.monica.autofill_ng.core.AutofillLogger.e(TAG, "Error reading favicon disk cache", e)
                     }
                 }
 
@@ -101,7 +101,7 @@ object FaviconCache {
                                 out.flush()
                                 out.close()
                             } catch (e: Exception) {
-                                Log.w(TAG, "Error saving favicon disk cache: ${e.message}")
+                                takagi.ru.monica.autofill_ng.core.AutofillLogger.e(TAG, "Error saving favicon disk cache", e)
                             }
 
                             // Save to memory
@@ -131,7 +131,7 @@ object FaviconCache {
                 // Non-fatal and common on unstable networks/captive portals; avoid noisy red logs.
                 Log.w(TAG, "Favicon fetch skipped for $domain: ${e.javaClass.simpleName}")
             } else {
-                Log.w(TAG, "Unexpected favicon fetch failure for $domain", e)
+                takagi.ru.monica.autofill_ng.core.AutofillLogger.w(TAG, "Unexpected favicon fetch failure for $domain", e)
             }
             return null
         }

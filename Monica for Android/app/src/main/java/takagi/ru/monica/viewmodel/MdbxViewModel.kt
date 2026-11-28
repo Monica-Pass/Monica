@@ -13,6 +13,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,6 +102,7 @@ import takagi.ru.monica.repository.MdbxMigrationPlanner
 import takagi.ru.monica.repository.MdbxMigrationPreview
 import takagi.ru.monica.repository.MdbxMigrationVerification
 import takagi.ru.monica.repository.MdbxRepository
+import takagi.ru.monica.repository.MdbxNativeReference
 import takagi.ru.monica.repository.MdbxRepositoryRouter
 import takagi.ru.monica.repository.toPreview
 import takagi.ru.monica.security.SecurityManager
@@ -244,6 +246,57 @@ class MdbxViewModel(
     suspend fun nativeApiTokenFolders(databaseId: Long) = mdbx2Repository.listFolders(databaseId)
 
     internal suspend fun nativeBrowser(databaseId: Long) = mdbx2Repository.nativeBrowser(databaseId)
+    internal suspend fun exportCompleteMdbxBackup(databaseId: Long, uri: Uri,
+        expectedSource: String, authorize: () -> Unit) {
+        withContext(Dispatchers.IO) {
+            authorize()
+            check(takagi.ru.monica.repository.MdbxOperationJournal.source(
+                checkNotNull(databaseDao.getDatabaseById(databaseId))) == expectedSource)
+            context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                mdbx2Repository.exportCompleteBackup(databaseId, output, expectedSource, authorize)
+            } ?: error("Unable to write the selected backup")
+        }
+    }
+
+    fun restoreCompleteMdbxBackup(uri: Uri, password: String, method: MdbxUnlockMethod, keyFile: MdbxKeyFileSelection?) {
+        viewModelScope.launch {
+            _operationState.value = OperationState.Loading(strings.get(R.string.webdav_restore_backup_title))
+            try {
+                withContext(Dispatchers.IO) {
+                    require(method != MdbxUnlockMethod.DEVICE_KEY)
+                    val authorize = takagi.ru.monica.repository.mdbxAttachmentAuthorization()
+                    val credential = buildCredential(method, password, keyFile)
+                    var restored: File? = null
+                    var id: Long? = null
+                    try {
+                        val file = context.contentResolver.openInputStream(uri)?.use {
+                            mdbx2Repository.restoreCompleteBackup(it, credential)
+                        } ?: error("Unable to read the selected backup")
+                        restored = file
+                        val mode = mdbx2Repository.validateVaultFile(file, credential)
+                        authorize()
+                        id = databaseDao.insertDatabase(LocalMdbxDatabase(
+                            name = (queryDisplayName(uri) ?: "MDBX").removeSuffix(".zip"),
+                            filePath = file.absolutePath, workingCopyPath = file.absolutePath, cacheCopyPath = file.absolutePath,
+                            storageLocation = MdbxStorageLocation.INTERNAL.name, sourceType = MdbxSourceType.LOCAL_INTERNAL.name,
+                            engineType = MdbxEngineType.RUST_MDBX2.name, tigaMode = mode.name,
+                            encryptedPassword = protectMdbxCredential(mode, credential), unlockMethod = method.storedValue,
+                            kdfProfile = "argon2id-mdbx2", keyFileName = keyFile?.name, keyFileUri = keyFile?.uri,
+                            keyFileFingerprint = keyFile?.fingerprint, isOfflineAvailable = true,
+                            lastSyncStatus = MdbxSyncStatus.LOCAL_ONLY.name))
+                        importEntriesFromVault(id)
+                        authorize()
+                    } catch (error: Throwable) {
+                        id?.let { runCatching { clearImportedEntries(it) }; databaseDao.deleteDatabaseById(it) }
+                        restored?.let { mdbx2Repository.deleteOwnedVaultFile(it) }
+                        throw error
+                    } finally { credential.keyFileBytes?.fill(0); credential.deviceKeyBytes?.fill(0) }
+                }
+                _operationState.value = OperationState.Success(strings.get(R.string.import_data_success))
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) { _operationState.value = OperationState.Error(strings.get(R.string.import_data_error)) }
+        }
+    }
     internal suspend fun nativeObject(databaseId: Long, entryId: String) = mdbx2Repository.nativeObject(databaseId, entryId)
     internal suspend fun createNativeFolder(databaseId: Long, name: String, parentId: String?) {
         mdbx2Repository.createFolder(databaseId, name, parentId)
@@ -288,8 +341,9 @@ class MdbxViewModel(
         metadata: String = original?.extras?.payload ?: takagi.ru.monica.data.ApiTokenMetadata.empty(),
         uploads: List<takagi.ru.monica.data.NativeApiTokenUpload> = emptyList(),
         removedAttachmentIds: Set<String> = emptySet(),
+        createdEntryId: String? = null,
     ): NativeApiTokenSummary = mdbx2Repository.saveNativeApiToken(databaseId, original, title, payload, collectionId, isFavorite, metadata,
-        uploads = uploads, removedAttachmentIds = removedAttachmentIds)
+        uploads = uploads, removedAttachmentIds = removedAttachmentIds, createdEntryId = createdEntryId)
         .also { nativeApiTokenList.invalidate(databaseId) }
 
     private val vaultStore: MdbxRepository = MdbxRepositoryRouter(
@@ -342,6 +396,44 @@ class MdbxViewModel(
 
     private val _pendingSyncCounts = MutableStateFlow<Map<Long, Int>>(emptyMap())
     val pendingSyncCounts: StateFlow<Map<Long, Int>> = _pendingSyncCounts.asStateFlow()
+
+    private val _pendingImports = MutableStateFlow<Set<Long>>(emptySet())
+    val pendingImports = _pendingImports.asStateFlow()
+
+    suspend fun refreshPendingImport(databaseId: Long) {
+        val authorize = takagi.ru.monica.repository.mdbxAttachmentAuthorization()
+        val pending = withContext(Dispatchers.IO) {
+            takagi.ru.monica.credentialexchange.MdbxImportResumeStore(context).list(databaseId).isNotEmpty()
+        }
+        kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
+        _pendingImports.value = if (pending) _pendingImports.value + databaseId else _pendingImports.value - databaseId
+    }
+
+    suspend fun resumeImport(databaseId: Long) {
+        // A click can race with lock/background revocation before its coroutine starts.
+        val authorize = runCatching { takagi.ru.monica.repository.mdbxAttachmentAuthorization() }
+            .getOrNull() ?: return
+        if (_operationState.value is OperationState.Loading) return
+        val loading = OperationState.Loading(strings.get(R.string.import_data))
+        _operationState.value = loading
+        try {
+            takagi.ru.monica.credentialexchange.ImportDestinationWriter.resumePending(context, databaseId)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
+            refreshPendingImport(databaseId)
+            refreshSingleVaultState(databaseId)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
+            if (_operationState.value === loading)
+                _operationState.value = OperationState.Success(strings.get(R.string.import_data_success))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (_operationState.value === loading && runCatching { authorize() }.isSuccess)
+                _operationState.value = OperationState.Error(strings.get(R.string.import_data_error))
+        } finally {
+            // Leaving the detail page cancels its scope. Keep the durable intent retryable.
+            if (_operationState.value === loading) _operationState.value = OperationState.Idle
+        }
+    }
 
     private val _vaultDiagnostics = MutableStateFlow<Map<Long, MdbxVaultDiagnostics>>(emptyMap())
     val vaultDiagnostics: StateFlow<Map<Long, MdbxVaultDiagnostics>> =
@@ -420,7 +512,10 @@ class MdbxViewModel(
     internal suspend fun saveNativeObject(databaseId: Long, original: takagi.ru.monica.repository.MdbxNativeObjectDetail?,
         title: String, type: String, payload: String, uploads: List<takagi.ru.monica.data.NativeApiTokenUpload> = emptyList(),
         removedAttachmentIds: Set<String> = emptySet(), targetCollectionId: String? = null): String =
-        mdbx2Repository.saveNativeObject(databaseId, original, title, type, payload, uploads, removedAttachmentIds, targetCollectionId)
+        mdbx2Repository.saveNativeObjectLocally(databaseId, original, title, type, payload, uploads, removedAttachmentIds, targetCollectionId)
+
+    internal suspend fun publishExternalEdits(databaseId: Long): Boolean =
+        takagi.ru.monica.repository.MdbxExternalPublicationQueue(context, databaseDao, securityManager).flush(databaseId)
 
     internal suspend fun deleteNativeObject(databaseId: Long, original: takagi.ru.monica.repository.MdbxNativeObjectDetail) =
         mdbx2Repository.deleteNativeObject(databaseId, original)
@@ -776,7 +871,7 @@ class MdbxViewModel(
                                 folderCount = currentPlan.folders.size
                             )
                         },
-                        cleanupTarget = { target -> deleteVaultPersistence(target) },
+                        cleanupTarget = { target -> deleteVaultPersistence(target, allowUnpublishedCleanup = true) },
                         migrateAndVerify = { target ->
                             _migrationState.value = MdbxMigrationState.Running(
                                 sourceDatabaseId,
@@ -971,7 +1066,7 @@ class MdbxViewModel(
         mdbx2Repository.prepareLanSyncArtifacts(databaseId, directory, includeBootstrap)
 
     internal suspend fun refreshDeviceSyncProjection(databaseId: Long) {
-        importEntriesFromVault(databaseId,orphanPolicy = MdbxImportOrphanPolicy.APPLY_REMOTE_STATE)
+        importEntriesFromVault(databaseId)
         refreshAfterNativeManagement(databaseId)
     }
 
@@ -1495,6 +1590,20 @@ class MdbxViewModel(
         }
     }
 
+    private fun webDavVaultCredential(
+        unlockMethod: MdbxUnlockMethod, masterPassword: String, keyFile: MdbxKeyFileSelection?
+    ): MdbxVaultCredential {
+        require(unlockMethod != MdbxUnlockMethod.DEVICE_KEY)
+        val credential = buildCredential(unlockMethod, masterPassword, keyFile)
+        require(!credential.requiresPassword() || !credential.password.isNullOrBlank()) {
+            strings.get(R.string.error_password_required)
+        }
+        require(!credential.requiresKeyFile() || (keyFile != null && !keyFile.uri.isNullOrBlank() && keyFile.bytes.isNotEmpty())) {
+            strings.get(R.string.mdbx_ui_key_file_read_error)
+        }
+        return credential
+    }
+
     private suspend fun createMdbx2WebDavVault(
         name: String,
         masterPassword: String,
@@ -1510,7 +1619,7 @@ class MdbxViewModel(
         require(tigaMode != MdbxTigaMode.GLITTER) {
             strings.get(R.string.mdbx_client_mode_unsupported)
         }
-        require(masterPassword.isNotBlank()) { "MDBX2 requires a master password" }
+        val credential = webDavVaultCredential(unlockMethod, masterPassword, keyFile)
         val normalizedDir = WebDavKeePassFileSource.normalizeOptionalRemotePath(remoteDirectoryPath)
         val displayName = name.trim().ifBlank { throw IllegalArgumentException("Vault name cannot be empty") }
         val remoteFileName = if (displayName.endsWith(".mdbx", ignoreCase = true)) {
@@ -1522,8 +1631,6 @@ class MdbxViewModel(
             WebDavKeePassFileSource.buildChildPath(normalizedDir, remoteFileName, strings = strings)
         )
         val transport = WebDavMdbxRemoteTransport(serverUrl, username, webDavPassword, strings = strings)
-        transport.testConnection()
-        val credential = buildCredential(unlockMethod, masterPassword, keyFile)
         val encryptedMasterPassword = protectMdbxCredential(tigaMode, credential)
         val localVaultFile = mdbx2Repository.createInitializedVaultFile(tigaMode, credential)
         val sourceId = remoteSourceDao.insertSource(
@@ -1580,16 +1687,14 @@ class MdbxViewModel(
         remoteFilePath: String,
         description: String?
     ) {
-        require(masterPassword.isNotBlank()) { "MDBX2 requires a master password" }
+        val credential = webDavVaultCredential(unlockMethod, masterPassword, keyFile)
         val displayName = name.trim().ifBlank { throw IllegalArgumentException("Vault name cannot be empty") }
         val normalizedRemotePath = MdbxRemoteSyncPaths.normalizePath(remoteFilePath)
         val transport = WebDavMdbxRemoteTransport(serverUrl, username, webDavPassword, strings = strings)
-        transport.testConnection()
         val localVaultFile = File(
             File(context.filesDir, "mdbx2").also { check(it.exists() || it.mkdirs()) },
             "remote_${UUID.randomUUID()}.mdbx"
         )
-        val credential = buildCredential(unlockMethod, masterPassword, keyFile)
         val detectedMode = mdbx2Repository.downloadRemoteVaultFile(localVaultFile, credential) { destination ->
             mdbx2RemoteSyncCoordinator.downloadBootstrapTo(normalizedRemotePath, transport, destination)
         }
@@ -2579,6 +2684,8 @@ class MdbxViewModel(
                     .filter { database ->
                         val shouldPrune =
                             database.sourceTypeEnum != MdbxSourceType.REMOTE_WEBDAV &&
+                                !(database.engineTypeEnum == MdbxEngineType.RUST_MDBX2 &&
+                                    database.sourceTypeEnum != MdbxSourceType.LOCAL_INTERNAL) &&
                                 !database.hasAccessibleLocalSource()
                         if (shouldPrune) {
                             MdbxDiagLogger.append(
@@ -2897,8 +3004,7 @@ class MdbxViewModel(
                 val revertedCount = withContext(Dispatchers.IO) {
                     val count = vaultStore.revertCommit(databaseId, commitId)
                     importEntriesFromVault(
-                        databaseId,
-                        orphanPolicy = MdbxImportOrphanPolicy.APPLY_REMOTE_STATE
+                        databaseId
                     )
                     count
                 }
@@ -3104,7 +3210,7 @@ class MdbxViewModel(
                 invalidateMdbxViewCaches(databaseId)
                 val restoredCount = withContext(Dispatchers.IO) {
                     val count = vaultStore.revertToSnapshot(databaseId, snapshotId)
-                    importEntriesFromVault(databaseId, orphanPolicy = MdbxImportOrphanPolicy.APPLY_REMOTE_STATE)
+                    importEntriesFromVault(databaseId)
                     count
                 }
                 refreshDeltaDialogAfterSnapshotMutation(databaseId, current)
@@ -3195,7 +3301,7 @@ class MdbxViewModel(
                     vaultStore.resolveConflict(databaseId, conflictId, resolution)
                     // The chosen native deletion state is authoritative; never rescue
                     // stale Room entries back into the vault after resolving a deletion.
-                    importEntriesFromVault(databaseId, orphanPolicy = MdbxImportOrphanPolicy.APPLY_REMOTE_STATE)
+                    importEntriesFromVault(databaseId)
                 }
                 val refreshedConflicts = withContext(Dispatchers.IO) { vaultStore.listConflicts(databaseId) }
                 val refreshedDiagnostic = withContext(Dispatchers.IO) { vaultStore.getVaultDiagnostics(databaseId) }
@@ -3434,10 +3540,7 @@ class MdbxViewModel(
             keyFileFingerprint = keyFile?.fingerprint
         )
 
-    private enum class MdbxImportOrphanPolicy {
-        RESCUE_LOCAL_ACTIVE,
-        APPLY_REMOTE_STATE
-    }
+
 
     private fun protectMdbxCredential(
         mode: MdbxTigaMode,
@@ -3448,8 +3551,7 @@ class MdbxViewModel(
     }
 
     private suspend fun importEntriesFromVault(
-        databaseId: Long,
-        orphanPolicy: MdbxImportOrphanPolicy = MdbxImportOrphanPolicy.RESCUE_LOCAL_ACTIVE
+        databaseId: Long
     ) = withContext(Dispatchers.IO) {
         invalidateMdbxViewCaches(databaseId)
         val database = databaseDao.getDatabaseById(databaseId)
@@ -3488,17 +3590,21 @@ class MdbxViewModel(
             .dedupeMdbxPasswordRowsByEntryId()
             .mapNotNull { entry -> entry.replicaGroupId?.let { it to entry } }
             .toMap()
+        fun nativeKey(stored: MdbxStoredVaultEntry): String = MdbxNativeReference.decode(stored.nativeRef)?.objectId ?: stored.entryId
+        val nativeKeyByAlias = entries.groupBy { it.entryId }.mapNotNull { (alias, values) ->
+            values.singleOrNull()?.let { alias to nativeKey(it) }
+        }.toMap()
+        fun secureKey(item: SecureItem): String? = MdbxNativeReference.decode(item.mdbxNativeRef)?.objectId
+            ?: item.mdbxPrimaryImportEntryId()?.let { nativeKeyByAlias[it] ?: it }
         val existingSecureItemsByEntryId = secureItemDao.getByMdbxDatabaseIdSync(databaseId)
-            .dedupeMdbxSecureItemRowsByEntryId()
-            .mapNotNull { item -> item.mdbxPrimaryImportEntryId()?.let { entryId -> entryId to item } }
-            .toMap()
+            .groupBy(::secureKey).mapNotNull { (key, rows) -> key?.let { it to rows.maxBy { row -> row.updatedAt.time } } }.toMap()
+        val nativePasskeysByCredential = entries.filter { it.entryType == "passkey" }.groupBy {
+            runCatching { JSONObject(it.payloadJson).optString("credential_id") }.getOrDefault("")
+        }
+        fun passkeyKey(row: PasskeyEntry): String = MdbxNativeReference.decode(row.mdbxNativeRef)?.objectId
+            ?: nativePasskeysByCredential[row.credentialId]?.singleOrNull()?.let(::nativeKey) ?: "passkey:${row.credentialId}"
         val existingPasskeysByEntryId = passkeyDao.getByMdbxDatabaseId(databaseId)
-            .mapNotNull { passkey ->
-                passkey.credentialId.takeIf { it.isNotBlank() }?.let { credentialId ->
-                    "passkey:$credentialId" to passkey
-                }
-            }
-            .toMap()
+            .groupBy(::passkeyKey).mapNotNull { (key, rows) -> rows.singleOrNull()?.let { key to it } }.toMap()
         val activePasswordEntryIds = mutableSetOf<String>()
         val activeSecureItemEntryIds = mutableSetOf<String>()
         val activePasskeyEntryIds = mutableSetOf<String>()
@@ -3508,11 +3614,11 @@ class MdbxViewModel(
             .toSet()
         val deletedSecureItemEntryIds = entries
             .filter { it.deleted && it.entryType in mdbxSecureItemEntryTypes }
-            .map { it.entryId }
+            .map(::nativeKey)
             .toSet()
         val deletedPasskeyEntryIds = entries
             .filter { it.deleted && it.entryType == "passkey" }
-            .map { "passkey:${runCatching { JSONObject(it.payloadJson).optString("credential_id") }.getOrDefault("")}" }
+            .map(::nativeKey)
             .toSet()
         val vaultActivePasswordEntryIds = entries
             .filter { !it.deleted && MdbxUnknownEntry.projectsAsPassword(it.entryType) }
@@ -3529,7 +3635,7 @@ class MdbxViewModel(
             entries.filter { stored -> !stored.deleted || runCatching { JSONObject(stored.payloadJson).let {
                 !it.optBoolean("device_sync_staging") && it.optLong("deleted_at", -1) != 0L
             } }.getOrDefault(false) }.forEach { stored ->
-                if (MdbxUnknownEntry.isUnknown(stored.entryType)) {
+                if (MdbxUnknownEntry.isReadOnly(stored)) {
                     activePasswordEntryIds += stored.entryId
                     val existing = existingPasswordsByEntryId[stored.entryId]
                     val projection = MdbxUnknownEntry.project(databaseId, stored, existing)
@@ -3550,6 +3656,7 @@ class MdbxViewModel(
                         nativeFolderIds = nativeFolderIds
                     )
                     importedPasswordIds[stored.entryId] = passwordId
+                    importedPasswordIds[nativeKey(stored)] = passwordId
                 }
             }
 
@@ -3557,24 +3664,24 @@ class MdbxViewModel(
                 val payload = payloadByEntryId[stored.entryId] ?: return@forEach
                 when (stored.entryType) {
                     "note", "totp", "card", "document-ref", "billing-address", "payment-account" -> {
-                        activeSecureItemEntryIds += stored.entryId
+                        activeSecureItemEntryIds += nativeKey(stored)
                         importSecureItem(
                             databaseId = databaseId,
                             stored = stored,
                             payload = payload,
                             importedPasswordIds = importedPasswordIds,
-                            existing = existingSecureItemsByEntryId[stored.entryId]
+                            existing = existingSecureItemsByEntryId[nativeKey(stored)]
                         )
                             ?.let { secureItemId -> importedSecureItemIds[stored.entryId] = secureItemId }
                     }
                     "passkey" -> {
                         if(stored.deleted) return@forEach
-                        activePasskeyEntryIds += "passkey:${payload.optString("credential_id")}"
+                        activePasskeyEntryIds += nativeKey(stored)
                         importPasskey(
                             databaseId = databaseId,
                             stored = stored,
                             payload = payload,
-                            existing = existingPasskeysByEntryId["passkey:${payload.optString("credential_id")}"],
+                            existing = existingPasskeysByEntryId[nativeKey(stored)],
                             importedPasswordIds = importedPasswordIds
                         )
                     }
@@ -3604,80 +3711,41 @@ class MdbxViewModel(
                             "[MDBX][orphan-classify] type=password databaseId=$databaseId orphanCount=${orphanedRows.size} remoteDeletedCount=${remoteDeletedRows.size} missingRemoteCount=${missingRemoteRows.size} remoteDeleted=${summarizeDiagValues(remoteDeletedRows.map { it.mdbxPasswordDiagLabel() })} missingRemote=${summarizeDiagValues(missingRemoteRows.map { it.mdbxPasswordDiagLabel() })} deletedEntryIds=${summarizeDiagValues(deletedPasswordEntryIds)} activeEntryIds=${summarizeDiagValues(activePasswordEntryIds)} lastSyncedAt=${database.lastSyncedAt ?: "-"}"
                         )
                     }
-                    if (orphanPolicy == MdbxImportOrphanPolicy.RESCUE_LOCAL_ACTIVE) {
-                        rescueMissingRemoteMdbxPasswordRows(
-                            database = database,
-                            rows = missingRemoteRows
-                        )
-                        rescueRemoteDeletedMdbxPasswordRows(
-                            database = database,
-                            rows = remoteDeletedRows
-                        )
-                    } else {
-                        applyRemoteStateToOrphanedMdbxPasswordRows(
-                            database = database,
-                            rows = missingRemoteRows + remoteDeletedRows,
-                            reason = "snapshot_revert"
-                        )
-                    }
+                    // Missing rows are not deletion or recovery intent. Only authenticated
+                    // native tombstones change the projection; never write Room back here.
+                    applyRemoteStateToOrphanedMdbxPasswordRows(database, remoteDeletedRows, "native_tombstone")
                 }
             existingSecureItemsByEntryId
                 .filterKeys { it !in activeSecureItemEntryIds }
                 .values
                 .let { orphanedItems ->
                     val (remoteDeletedItems, missingRemoteItems) = orphanedItems.partition {
-                        it.mdbxPrimaryImportEntryId() in deletedSecureItemEntryIds
+                        secureKey(it) in deletedSecureItemEntryIds
                     }
                     if (orphanedItems.isNotEmpty()) {
                         MdbxDiagLogger.append(
                             "[MDBX][orphan-classify] type=secure_item databaseId=$databaseId orphanCount=${orphanedItems.size} remoteDeletedCount=${remoteDeletedItems.size} missingRemoteCount=${missingRemoteItems.size} remoteDeleted=${summarizeDiagValues(remoteDeletedItems.map { it.mdbxSecureItemDiagLabel() })} missingRemote=${summarizeDiagValues(missingRemoteItems.map { it.mdbxSecureItemDiagLabel() })} deletedEntryIds=${summarizeDiagValues(deletedSecureItemEntryIds)} activeEntryIds=${summarizeDiagValues(activeSecureItemEntryIds)} lastSyncedAt=${database.lastSyncedAt ?: "-"}"
                         )
                     }
-                    if (orphanPolicy == MdbxImportOrphanPolicy.RESCUE_LOCAL_ACTIVE) {
-                        rescueMissingRemoteMdbxSecureItemRows(
-                            database = database,
-                            items = missingRemoteItems
-                        )
-                        rescueRemoteDeletedMdbxSecureItemRows(
-                            database = database,
-                            items = remoteDeletedItems
-                        )
-                    } else {
-                        applyRemoteStateToOrphanedMdbxSecureItemRows(
-                            database = database,
-                            items = missingRemoteItems + remoteDeletedItems,
-                            reason = "snapshot_revert"
-                        )
-                    }
+                    // Missing rows are not deletion or recovery intent. Only authenticated
+                    // native tombstones change the projection; never write Room back here.
+                    applyRemoteStateToOrphanedMdbxSecureItemRows(database, remoteDeletedItems, "native_tombstone")
                 }
             existingPasskeysByEntryId
                 .filterKeys { it !in activePasskeyEntryIds }
                 .values
                 .let { orphanedPasskeys ->
                     val (remoteDeletedPasskeys, missingRemotePasskeys) = orphanedPasskeys.partition {
-                        "passkey:${it.credentialId}" in deletedPasskeyEntryIds
+                        passkeyKey(it) in deletedPasskeyEntryIds
                     }
                     if (orphanedPasskeys.isNotEmpty()) {
                         MdbxDiagLogger.append(
                             "[MDBX][orphan-classify] type=passkey databaseId=$databaseId orphanCount=${orphanedPasskeys.size} remoteDeletedCount=${remoteDeletedPasskeys.size} missingRemoteCount=${missingRemotePasskeys.size} remoteDeleted=${summarizeDiagValues(remoteDeletedPasskeys.map { it.mdbxPasskeyDiagLabel() })} missingRemote=${summarizeDiagValues(missingRemotePasskeys.map { it.mdbxPasskeyDiagLabel() })} deletedEntryIds=${summarizeDiagValues(deletedPasskeyEntryIds)} activeEntryIds=${summarizeDiagValues(activePasskeyEntryIds)} lastSyncedAt=${database.lastSyncedAt ?: "-"}"
                         )
                     }
-                    if (orphanPolicy == MdbxImportOrphanPolicy.RESCUE_LOCAL_ACTIVE) {
-                        rescueMissingRemoteMdbxPasskeyRows(
-                            database = database,
-                            passkeys = missingRemotePasskeys
-                        )
-                        rescueRemoteDeletedMdbxPasskeyRows(
-                            database = database,
-                            passkeys = remoteDeletedPasskeys
-                        )
-                    } else {
-                        applyRemoteStateToOrphanedMdbxPasskeys(
-                            database = database,
-                            passkeys = missingRemotePasskeys + remoteDeletedPasskeys,
-                            reason = "snapshot_revert"
-                        )
-                    }
+                    // Missing rows are not deletion or recovery intent. Only authenticated
+                    // native tombstones change the projection; never write Room back here.
+                    applyRemoteStateToOrphanedMdbxPasskeys(database, remoteDeletedPasskeys, "native_tombstone")
                 }
         }
         val attachmentMs = measureTimeMillis {
@@ -3784,164 +3852,18 @@ class MdbxViewModel(
         )
     }
 
-    private suspend fun rescueMissingRemoteMdbxPasswordRows(
-        database: LocalMdbxDatabase,
-        rows: Collection<PasswordEntry>
-    ) {
-        val rowsToRescue = rows
-            .filterNot { it.isDeleted }
-            .map { it.withNormalizedMdbxPasswordEntryId() }
-            .toList()
-        if (rowsToRescue.isEmpty()) return
-
-        try {
-            passwordEntryDao.updatePasswordEntries(rowsToRescue)
-            vaultStore.upsertPasswords(rowsToRescue)
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] type=password reason=missing_remote_entry databaseId=${database.id} count=${rowsToRescue.size} ids=${rowsToRescue.map { it.id }} entryIds=${rowsToRescue.map { it.replicaGroupId ?: "-" }} lastSyncedAt=${database.lastSyncedAt ?: "-"}"
-            )
-        } catch (e: Exception) {
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] failure type=password reason=missing_remote_entry databaseId=${database.id} count=${rowsToRescue.size} ids=${rowsToRescue.map { it.id }} entryIds=${rowsToRescue.map { it.replicaGroupId ?: "-" }} error=${e::class.java.simpleName}:${e.message}"
-            )
-            throw IllegalStateException(
-                "Active local MDBX password rows are missing from the vault and could not be written back; refusing to delete them during sync.",
-                e
-            )
-        }
-    }
-
-    private suspend fun rescueMissingRemoteMdbxSecureItemRows(
-        database: LocalMdbxDatabase,
-        items: Collection<SecureItem>
-    ) {
-        val itemsToRescue = items
-            .filterNot { it.isDeleted }
-            .toList()
-        if (itemsToRescue.isEmpty()) return
-
-        try {
-            vaultStore.upsertSecureItems(itemsToRescue)
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] type=secure_item reason=missing_remote_entry databaseId=${database.id} count=${itemsToRescue.size} ids=${itemsToRescue.map { it.id }} entryIds=${itemsToRescue.map { it.mdbxPrimaryImportEntryId() ?: "-" }} lastSyncedAt=${database.lastSyncedAt ?: "-"}"
-            )
-        } catch (e: Exception) {
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] failure type=secure_item reason=missing_remote_entry databaseId=${database.id} count=${itemsToRescue.size} ids=${itemsToRescue.map { it.id }} entryIds=${itemsToRescue.map { it.mdbxPrimaryImportEntryId() ?: "-" }} error=${e::class.java.simpleName}:${e.message}"
-            )
-            throw IllegalStateException(
-                "Active local MDBX secure-item rows are missing from the vault and could not be written back; refusing to delete them during sync.",
-                e
-            )
-        }
-    }
-
-    private suspend fun rescueRemoteDeletedMdbxPasswordRows(
-        database: LocalMdbxDatabase,
-        rows: Collection<PasswordEntry>
-    ) {
-        val rowsToRescue = rows
-            .filterNot { it.isDeleted }
-            .map { it.withNormalizedMdbxPasswordEntryId() }
-            .toList()
-        if (rowsToRescue.isEmpty()) return
-
-        try {
-            passwordEntryDao.updatePasswordEntries(rowsToRescue)
-            vaultStore.upsertPasswords(rowsToRescue)
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] type=password reason=remote_deleted_local_active databaseId=${database.id} count=${rowsToRescue.size} rows=${summarizeDiagValues(rowsToRescue.map { it.mdbxPasswordDiagLabel() })} lastSyncedAt=${database.lastSyncedAt ?: "-"}"
-            )
-        } catch (e: Exception) {
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] failure type=password reason=remote_deleted_local_active databaseId=${database.id} count=${rowsToRescue.size} rows=${summarizeDiagValues(rowsToRescue.map { it.mdbxPasswordDiagLabel() })} error=${e::class.java.simpleName}:${e.message}"
-            )
-            throw IllegalStateException(
-                "Active local MDBX password rows have remote tombstones and could not be written back; refusing to delete them during sync.",
-                e
-            )
-        }
-    }
-
-    private suspend fun rescueRemoteDeletedMdbxSecureItemRows(
-        database: LocalMdbxDatabase,
-        items: Collection<SecureItem>
-    ) {
-        val itemsToRescue = items
-            .filterNot { it.isDeleted }
-            .toList()
-        if (itemsToRescue.isEmpty()) return
-
-        try {
-            vaultStore.upsertSecureItems(itemsToRescue)
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] type=secure_item reason=remote_deleted_local_active databaseId=${database.id} count=${itemsToRescue.size} rows=${summarizeDiagValues(itemsToRescue.map { it.mdbxSecureItemDiagLabel() })} lastSyncedAt=${database.lastSyncedAt ?: "-"}"
-            )
-        } catch (e: Exception) {
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] failure type=secure_item reason=remote_deleted_local_active databaseId=${database.id} count=${itemsToRescue.size} rows=${summarizeDiagValues(itemsToRescue.map { it.mdbxSecureItemDiagLabel() })} error=${e::class.java.simpleName}:${e.message}"
-            )
-            throw IllegalStateException(
-                "Active local MDBX secure-item rows have remote tombstones and could not be written back; refusing to delete them during sync.",
-                e
-            )
-        }
-    }
-
-    private suspend fun rescueMissingRemoteMdbxPasskeyRows(
-        database: LocalMdbxDatabase,
-        passkeys: Collection<PasskeyEntry>
-    ) {
-        val passkeysToRescue = passkeys.toList()
-        if (passkeysToRescue.isEmpty()) return
-
-        try {
-            vaultStore.upsertPasskeys(passkeysToRescue)
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] type=passkey reason=missing_remote_entry databaseId=${database.id} count=${passkeysToRescue.size} rows=${summarizeDiagValues(passkeysToRescue.map { it.mdbxPasskeyDiagLabel() })} lastSyncedAt=${database.lastSyncedAt ?: "-"}"
-            )
-        } catch (e: Exception) {
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] failure type=passkey reason=missing_remote_entry databaseId=${database.id} count=${passkeysToRescue.size} rows=${summarizeDiagValues(passkeysToRescue.map { it.mdbxPasskeyDiagLabel() })} error=${e::class.java.simpleName}:${e.message}"
-            )
-            throw IllegalStateException(
-                "Active local MDBX passkey rows are missing from the vault and could not be written back; refusing to delete them during sync.",
-                e
-            )
-        }
-    }
-
-    private suspend fun rescueRemoteDeletedMdbxPasskeyRows(
-        database: LocalMdbxDatabase,
-        passkeys: Collection<PasskeyEntry>
-    ) {
-        val passkeysToRescue = passkeys.toList()
-        if (passkeysToRescue.isEmpty()) return
-
-        try {
-            vaultStore.upsertPasskeys(passkeysToRescue)
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] type=passkey reason=remote_deleted_local_active databaseId=${database.id} count=${passkeysToRescue.size} rows=${summarizeDiagValues(passkeysToRescue.map { it.mdbxPasskeyDiagLabel() })} lastSyncedAt=${database.lastSyncedAt ?: "-"}"
-            )
-        } catch (e: Exception) {
-            MdbxDiagLogger.append(
-                "[MDBX][orphan-rescue] failure type=passkey reason=remote_deleted_local_active databaseId=${database.id} count=${passkeysToRescue.size} rows=${summarizeDiagValues(passkeysToRescue.map { it.mdbxPasskeyDiagLabel() })} error=${e::class.java.simpleName}:${e.message}"
-            )
-            throw IllegalStateException(
-                "Active local MDBX passkey rows have remote tombstones and could not be written back; refusing to delete them during sync.",
-                e
-            )
-        }
-    }
-
     private suspend fun clearImportedEntries(databaseId: Long) {
         passwordEntryDao.deleteAllByMdbxDatabaseId(databaseId)
         secureItemDao.deleteAllByMdbxDatabaseId(databaseId)
         passkeyDao.deleteAllByMdbxDatabaseId(databaseId)
     }
 
-    private suspend fun deleteVaultPersistence(database: LocalMdbxDatabase) {
+    private suspend fun deleteVaultPersistence(database: LocalMdbxDatabase, allowUnpublishedCleanup: Boolean = false) {
         val databaseId = database.id
+        if (!allowUnpublishedCleanup && database.engineTypeEnum == MdbxEngineType.RUST_MDBX2)
+            return mdbx2Repository.withPublishedRemoval(databaseId) {
+                deleteVaultPersistence(database, allowUnpublishedCleanup = true)
+            }
         if (database.engineTypeEnum == MdbxEngineType.RUST_MDBX2) {
             runCatching { mdbx2RemoteSyncCoordinator.clearLocalState(databaseId) }
         }
@@ -4076,7 +3998,7 @@ class MdbxViewModel(
     }
 
     private fun SecureItem.mdbxPrimaryImportEntryId(): String? =
-        replicaGroupId?.takeIf(String::isNotBlank) ?: mdbxLegacyEntryId()
+        MdbxNativeReference.decode(mdbxNativeRef)?.objectId ?: replicaGroupId?.takeIf(String::isNotBlank) ?: mdbxLegacyEntryId()
 
     private fun SecureItem.mdbxLegacyEntryId(): String? {
         val prefix = when (itemType) {
@@ -4154,6 +4076,7 @@ class MdbxViewModel(
             ),
             categoryId = existing?.categoryId,
             mdbxDatabaseId = databaseId,
+            mdbxNativeRef = stored.nativeRef,
             mdbxFolderId = if (nativeFolderIds != null) stored.collectionId?.takeIf { it in nativeFolderIds }
                 else payload.optMdbxFolderId(),
             replicaGroupId = stored.entryId,
@@ -4316,7 +4239,8 @@ class MdbxViewModel(
             imagePaths = payload.optString("image_paths"),
             categoryId = existing?.categoryId,
             mdbxDatabaseId = databaseId,
-            mdbxFolderId = payload.optMdbxFolderId(),
+            mdbxNativeRef = stored.nativeRef,
+            mdbxFolderId = stored.collectionId ?: payload.optMdbxFolderId(),
             replicaGroupId = stored.entryId,
             syncStatus = existing?.syncStatus ?: "NONE",
             createdAt = Date(payload.optLong("created_at", existing?.createdAt?.time ?: System.currentTimeMillis())),
@@ -4445,7 +4369,8 @@ class MdbxViewModel(
             notes = payload.optString("notes"),
             passkeyMode = payload.optString("passkey_mode", PasskeyEntry.MODE_LEGACY),
             mdbxDatabaseId = databaseId,
-            mdbxFolderId = payload.optMdbxFolderId(),
+            mdbxNativeRef = stored.nativeRef,
+            mdbxFolderId = stored.collectionId ?: payload.optMdbxFolderId(),
             createdAt = payload.optLong("created_at",existing?.createdAt ?: System.currentTimeMillis()),
             lastUsedAt = maxOf(payload.optLong("last_used_at",0L),prior?.lastUsedAt ?: 0L),
             useCount = maxOf(payload.optInt("use_count",0),prior?.useCount ?: 0),
@@ -4483,6 +4408,7 @@ class MdbxViewModel(
         importedSecureItemIds: Map<String, Long>
     ) {
         if (importedPasswordIds.isEmpty() && importedSecureItemIds.isEmpty()) return
+        val native = databaseDao.getDatabaseById(databaseId)?.engineTypeEnum == MdbxEngineType.RUST_MDBX2
         val attachments = vaultStore.readStoredAttachments(databaseId)
         val dir = File(context.filesDir, "secure_attachments")
         dir.mkdirs()
@@ -4509,7 +4435,10 @@ class MdbxViewModel(
                 AttachmentOwner.Kind.PASSWORD -> attachmentDao.getActiveByParent(owner.id)
                 AttachmentOwner.Kind.SECURE_ITEM -> attachmentDao.getActiveBySecureItem(owner.id)
             }
-            if (localAttachments.matchesMdbxAttachments(remoteAttachments)) {
+            // An upload/delete recovery intent is not a disposable display projection.
+            if (localAttachments.any { it.mdbxPendingAction != null }) return@forEach
+            if ((!native || localAttachments.map { it.mdbxAttachmentId }.sortedBy { it } ==
+                    remoteAttachments.map { it.attachmentId }.sorted()) && localAttachments.matchesMdbxAttachments(remoteAttachments)) {
                 return@forEach
             }
 
@@ -4533,6 +4462,7 @@ class MdbxViewModel(
                         parentPasswordId = owner.passwordId,
                         parentSecureItemId = owner.secureItemId,
                         source = AttachmentSource.LOCAL.name,
+                        mdbxAttachmentId = if (native) stored.attachmentId else null,
                         fileName = stored.fileName,
                         mimeType = stored.mimeType.ifBlank { "application/octet-stream" },
                         sizeBytes = stored.originalSize,

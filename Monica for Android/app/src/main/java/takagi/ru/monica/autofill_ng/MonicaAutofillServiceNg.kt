@@ -168,7 +168,7 @@ class MonicaAutofillServiceNg : AutofillService() {
         screenOffReceiverRegistered = true
         scope.launch {
             runCatching { autofillPreferences.ensureBitwardenV2EngineMode() }
-                .onFailure { AutofillLogger.w("AF", "Failed to enforce V2 engine mode: ${it.message}") }
+                .onFailure { AutofillLogger.e("AF", "Failed to enforce V2 engine mode", it) }
         }
         scope.launch(Dispatchers.Default) {
             takagi.ru.monica.security.SessionManager.isUnlocked.collect { unlocked ->
@@ -265,8 +265,8 @@ class MonicaAutofillServiceNg : AutofillService() {
                         "elapsedMs" to (android.os.SystemClock.elapsedRealtime() - startedAt),
                     )
                 )
-                diagnostics.logError("AF", "Fill request failed: ${e.message}", e)
-                callback.onFailure(e.message ?: strings.get(R.string.legacy_ui_autofill_failed))
+                diagnostics.logError("AF", "Fill request failed", e)
+                callback.onFailure(strings.get(R.string.legacy_ui_autofill_failed))
             }
         }
         cancellationSignal.setOnCancelListener {

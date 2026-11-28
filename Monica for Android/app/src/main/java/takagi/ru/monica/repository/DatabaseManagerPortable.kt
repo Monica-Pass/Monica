@@ -16,6 +16,7 @@ import takagi.ru.monica.utils.CustomFieldBackupEntry
 import java.util.Date
 import java.util.UUID
 import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.data.bitwarden.BitwardenPendingOperation
 
 internal suspend fun managerLocalRevision(repo: DatabaseManagerRepository): String {
     val passwords = repo.db.passwordEntryDao().getDeviceSyncLocalPasswords().sortedBy { it.id }
@@ -38,7 +39,7 @@ internal suspend fun managerPreflightPortable(repo: DatabaseManagerRepository, s
                 check(value.summary.version == 1u && value.labels.isEmpty()) { "This native schema or label cannot be transferred losslessly to another format. Choose an MDBX destination." }
                 val allowed = setOf("kind", "monica_entry_id", "room_id", "password_group_id", "website", "username", "app_package_name", "app_name",
                     "password_plain", "monica_password_encoding", "notes", "sort_order", "is_favorite", "created_at", "category_id", "mdbx_folder_id", "bound_note_room_id", "bound_note_entry_id",
-                    "login_type", "ssh_key_data", "authenticator_key", "passkey_bindings", "custom_fields", "bitwarden_mode", "keepass_mode",
+                    "login_type", "sso_provider", "is_archived", "ssh_key_data", "authenticator_key", "passkey_bindings", "custom_fields", "bitwarden_mode", "keepass_mode",
                     "email", "wifi_metadata", "phone", "address_line", "city", "state", "zip_code", "country", "credit_card_number_plain",
                     "credit_card_holder", "credit_card_expiry", "credit_card_cvv_plain", "item_data", "image_paths", "bound_password_entry_id")
                 check(JSONObject(value.payload).keys().asSequence().all { it in allowed }) { "The entry contains fields unknown to the destination format. Its source is unchanged." }
@@ -100,12 +101,12 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
         JSONObject(repo.mdbx.nativeObject(source.database.databaseId, row.id).payload).optString("monica_entry_id").ifBlank { row.id }
     } else row.id
     fun passwordId(value: PasswordEntry) = when (source.database.kind) {
-        ImportDestinationKind.LOCAL -> "password:${value.id}"
+        ImportDestinationKind.LOCAL, ImportDestinationKind.BITWARDEN -> "password:${value.id}"
         ImportDestinationKind.MDBX -> value.replicaGroupId
         else -> value.keepassEntryUuid
     }
     fun itemId(value: SecureItem) = when (source.database.kind) {
-        ImportDestinationKind.LOCAL -> "item:${value.id}"
+        ImportDestinationKind.LOCAL, ImportDestinationKind.BITWARDEN -> "item:${value.id}"
         ImportDestinationKind.MDBX -> value.replicaGroupId
         else -> value.keepassEntryUuid
     }
@@ -217,6 +218,23 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
         check(expectedAssets == actualAssets) { "Attachment content differs. The source was retained." }
         check(SessionManager.isUnlocked.value) { "The vault is locked; both copies were retained." }
         if (!copy) when (source.database.kind) {
+            ImportDestinationKind.BITWARDEN -> {
+                // Queue remote removal only after the independent destination and all
+                // attachment bytes have been read back. This is not a cross-server transaction.
+                check(repo.browse(source).revision == sourceRevision) { "The source changed; both copies were retained." }
+                val cipherId = password?.bitwardenCipherId ?: item?.bitwardenCipherId
+                val type = password?.let { BitwardenPendingOperation.ITEM_TYPE_PASSWORD } ?: when (item!!.itemType) {
+                    ItemType.NOTE -> BitwardenPendingOperation.ITEM_TYPE_NOTE
+                    ItemType.TOTP -> BitwardenPendingOperation.ITEM_TYPE_TOTP
+                    ItemType.BANK_CARD -> BitwardenPendingOperation.ITEM_TYPE_CARD
+                    ItemType.DOCUMENT -> BitwardenPendingOperation.ITEM_TYPE_DOCUMENT
+                    ItemType.BILLING_ADDRESS -> BitwardenPendingOperation.ITEM_TYPE_BILLING_ADDRESS
+                    ItemType.PAYMENT_ACCOUNT -> BitwardenPendingOperation.ITEM_TYPE_PAYMENT_ACCOUNT
+                    else -> error("Unsupported Bitwarden source")
+                }
+                takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(repo.context)
+                    .queueCipherDelete(source.database.databaseId, requireNotNull(cipherId), password?.id ?: item!!.id, type).getOrThrow()
+            }
             ImportDestinationKind.MDBX -> repo.mdbx.managerDeleteVerifiedSource(source.database.databaseId, requireNotNull(nativeCapture))
             ImportDestinationKind.KEEPASS -> repo.keepass.deleteNativeEntries(source.database.databaseId, setOf(UUID.fromString(row.id)),
                 KeePassNativeDeleteMode.RECYCLE_BIN, requireNotNull(keepassRevision)).getOrThrow()
@@ -247,7 +265,7 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
 
 internal fun managerPasswordContent(value: PasswordEntry, plain: (String) -> String): PasswordEntry = value.copy(
     id = 0, createdAt = Date(0), updatedAt = Date(0), categoryId = null, keepassDatabaseId = null,
-    keepassEntryUuid = null, keepassGroupUuid = null, keepassGroupPath = null, mdbxDatabaseId = null, mdbxFolderId = null,
+    keepassEntryUuid = null, keepassGroupUuid = null, keepassGroupPath = null, mdbxDatabaseId = null, mdbxFolderId = null, mdbxNativeRef = null,
     bitwardenVaultId = null, bitwardenCipherId = null, bitwardenFolderId = null, bitwardenRevisionDate = null,
     bitwardenLocalModified = false, replicaGroupId = null, password = plain(value.password),
     authenticatorKey = plain(value.authenticatorKey), creditCardNumber = plain(value.creditCardNumber), creditCardCVV = plain(value.creditCardCVV),

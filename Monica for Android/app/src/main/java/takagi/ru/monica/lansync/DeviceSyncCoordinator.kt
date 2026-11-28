@@ -155,7 +155,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
             while (currentCoroutineContext().isActive) {
                 runCatching {
                     ensureCacheRoot()
-                    RustLanSync.request(JSONObject().put("operation", "resume_prune").put("root", File(root, "resume").absolutePath))
+                    RustLanSync.request(ExactJson.objectValue().put("operation", "resume_prune").put("root", File(root, "resume").absolutePath))
                 }
                 delay(60_000)
             }
@@ -470,7 +470,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
     }
 
     private fun request(operation: String, handle: Long): JSONObject =
-        transferControl(JSONObject().put("operation", operation).put("handle", handle))
+        transferControl(ExactJson.objectValue().put("operation", operation).put("handle", handle))
 
     private suspend fun ensureCacheRoot() {
         cacheGate.withLock {
@@ -491,7 +491,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
 
     private fun clearResume() {
         if (cacheLease == null) return
-        runCatching { RustLanSync.request(JSONObject().put("operation", "resume_clear").put("root", File(root, "resume").absolutePath)) }
+        runCatching { RustLanSync.request(ExactJson.objectValue().put("operation", "resume_clear").put("root", File(root, "resume").absolutePath)) }
     }
 
     private suspend fun currentSnapshot(): DevicePasswordExport {
@@ -525,14 +525,14 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
         val directory = File(root, "in-${UUID.randomUUID()}")
         val settings = settings()
         val advertisement = advertisement(outgoing.revision)
-        val device = JSONObject().put("device_id", settings.deviceId).put("name", Build.MODEL.take(64))
+        val device = ExactJson.objectValue().put("device_id", settings.deviceId).put("name", Build.MODEL.take(64))
             .put("pair_id", peer?.pairId.orEmpty()).put("interval_seconds", settings.intervalSeconds)
             .put("settings_version", settings.settingsVersion).put("settings_writer", settings.settingsWriter)
             .put("sync_request", settings.syncRequest).put("revision", outgoing.revision).put("content_type", "vault").put("vault_content_version", 2)
             .put("sync_mode", (if (enrollment) DeviceSyncMode.BIDIRECTIONAL else settings.mode).wireName)
             .put("incremental_sync", if (!enrollment && outgoing.contentKey.isNotEmpty()) 1 else 0)
             .put("resume_sync", if (!enrollment) 1 else 0)
-        val parameters = JSONObject().put("operation", if (invitation == null) "start" else "connect").put("protocol", 2)
+        val parameters = ExactJson.objectValue().put("operation", if (invitation == null) "start" else "connect").put("protocol", 2)
             .put("name", Build.MODEL.take(64)).put("device", device).put("revision", advertisement)
             .put("vault_id", "monica-passwords-v1").put("content_key", outgoing.contentKey)
             .put("outgoing_directory", if (!enrollment && settings.mode == DeviceSyncMode.RECEIVE_ONLY) JSONObject.NULL else outgoing.directory.absolutePath)
@@ -686,8 +686,8 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
                 continue
             }
             if (discovery == null) {
-                discovery = discoverPeers(DeviceSyncLocalNetwork.withNetworks(app, JSONObject().put("operation", "discover")
-                    .put("targets", org.json.JSONArray(DeviceSyncLocalNetwork.targets(app,
+                discovery = discoverPeers(DeviceSyncLocalNetwork.withNetworks(app, ExactJson.objectValue().put("operation", "discover")
+                    .put("targets", ExactJson.arrayValue(DeviceSyncLocalNetwork.targets(app,
                         presence.addresses + peers.map { it.address }.filter(String::isNotEmpty))))))
                 lastDiscoveryAt = System.currentTimeMillis()
                 val foundDevices = discovery.getJSONArray("devices")
@@ -778,10 +778,10 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
                 store.save(settings)
                 currentCoroutineContext().ensureActive()
                 check(SessionManager.isUnlocked.value) { "device_sync_locked" }
-                RustLanSync.request(JSONObject().put("operation", "acknowledge").put("handle", transfer.handle).put("success", true))
+                RustLanSync.request(ExactJson.objectValue().put("operation", "acknowledge").put("handle", transfer.handle).put("success", true))
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) {
-                val rejected = runCatching { RustLanSync.request(JSONObject().put("operation", "acknowledge").put("handle", transfer.handle).put("success", false)) }
+                val rejected = runCatching { RustLanSync.request(ExactJson.objectValue().put("operation", "acknowledge").put("handle", transfer.handle).put("success", false)) }
                 if (rejected.isFailure) throw failure
                 transfer.applyFailure = failure
                 transfer.rejectionDeadline = SystemClock.elapsedRealtime() + 10_000

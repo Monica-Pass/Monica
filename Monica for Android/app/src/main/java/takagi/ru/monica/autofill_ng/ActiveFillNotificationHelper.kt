@@ -92,7 +92,7 @@ object ActiveFillNotificationHelper {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
             true
         } catch (e: SecurityException) {
-            android.util.Log.w("ActiveFill", "Notification permission not granted", e)
+            takagi.ru.monica.autofill_ng.core.AutofillLogger.w("ActiveFill", "Notification permission not granted", e)
             false
         }
     }

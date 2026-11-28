@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">Semua</string>
+    <string name="generator_history_no_matches">Tidak ada entri dalam kategori ini</string>
+    <string name="generator_history_show_all">Tampilkan semua</string>
+    <string name="generator_history_vault_hint">Riwayat pembuatan tidak berarti brankas diperbarui. Menyimpan atau memperbarui entri brankas tetap memerlukan konfirmasi.</string>
+</resources>

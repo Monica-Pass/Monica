@@ -33,10 +33,15 @@ internal class BitwardenCipherSourceStore(context: Context) {
         return BitwardenVaultIdentity.buildAccountKey(vault.serverUrl, vault.userId, BitwardenVaultIdentity.resolveCanonicalEmail(vault))
     }
 
-    suspend fun read(vault: BitwardenVault, cipherId: String, revision: String, sessionIsCurrent: () -> Boolean): CipherApiResponse? {
+    suspend fun read(vault: BitwardenVault, cipherId: String, revision: String,
+        sessionIsCurrent: () -> Boolean): CipherApiResponse? =
+        read(vault, cipherId, revision, sessionIsCurrent, { SessionManager.isUnlocked.value })
+
+    suspend fun read(vault: BitwardenVault, cipherId: String, revision: String, sessionIsCurrent: () -> Boolean,
+        appIsAuthorized: () -> Boolean): CipherApiResponse? {
         val generation = SessionManager.lockGeneration.value
         fun requireSession() {
-            check(SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation && sessionIsCurrent()) {
+            check(appIsAuthorized() && SessionManager.lockGeneration.value == generation && sessionIsCurrent()) {
                 "Source session changed"
             }
         }

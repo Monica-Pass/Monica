@@ -16,7 +16,7 @@ internal object DevicePasskeyShape {
         return "${hex.take(8)}-${hex.substring(8,12)}-${hex.substring(12,16)}-${hex.substring(16,20)}-${hex.substring(20,32)}"
     }
     fun export(context: Context, entry: PasskeyEntry): JSONObject {
-        val p = JSONObject().put("kind", "passkey").put("credential_id", entry.credentialId).put("rp_id", entry.rpId).put("rp_name", entry.rpName)
+        val p = ExactJson.objectValue().put("kind", "passkey").put("credential_id", entry.credentialId).put("rp_id", entry.rpId).put("rp_name", entry.rpName)
             .put("user_id", entry.userId).put("user_name", entry.userName).put("user_display_name", entry.userDisplayName)
             .put("public_key_algorithm", entry.publicKeyAlgorithm).put("public_key", entry.publicKey).put("private_key_alias", entry.privateKeyAlias)
             .put("created_at", entry.createdAt).put("last_used_at", entry.lastUsedAt)
@@ -26,7 +26,7 @@ internal object DevicePasskeyShape {
             .put("backup_eligible", entry.backupEligible ?: JSONObject.NULL).put("backup_state", entry.backupState ?: JSONObject.NULL)
         preparePayload(context, p)
         return DeviceVaultShape.normalize(p, entry.rpName, "", "passkey")
-            .put("folder_path",org.json.JSONArray()).put("labels",org.json.JSONArray()).put("relations",org.json.JSONArray()).put("assets",org.json.JSONArray()).put("trashed",false).also(::verify)
+            .put("folder_path",ExactJson.arrayValue()).put("labels",ExactJson.arrayValue()).put("relations",ExactJson.arrayValue()).put("assets",ExactJson.arrayValue()).put("trashed",false).also(::verify)
     }
 
     /** Derive a missing cache from the original key, without editing the stored credential. */
@@ -98,14 +98,14 @@ internal object DevicePasskeyShape {
         try { Base64.getDecoder().decode(value) } catch (_: IllegalArgumentException) { invalid(reason) }
 
     fun matchesStoredPublicKey(context: Context, stored: PasskeyEntry, payload: JSONObject): Boolean {
-        val candidate = JSONObject(payload.toString())
+        val candidate = ExactJson.objectValue(payload.toString())
         if (!candidate.has("public_key_algorithm")) candidate.put("public_key_algorithm", stored.publicKeyAlgorithm)
         if (candidate.optString("public_key").isBlank() && candidate.optString("private_key_alias").isNotBlank())
             preparePayload(context, candidate)
         val algorithm = candidate.optInt("public_key_algorithm")
         if (stored.publicKeyAlgorithm != algorithm) return false
         val publicKey = if (stored.publicKey.isNotBlank()) stored.publicKey else {
-            val cache = JSONObject().put("public_key", "").put("public_key_algorithm", stored.publicKeyAlgorithm)
+            val cache = ExactJson.objectValue().put("public_key", "").put("public_key_algorithm", stored.publicKeyAlgorithm)
                 .put("private_key_alias", stored.privateKeyAlias)
             preparePayload(context, cache)
             cache.optString("public_key")
@@ -115,7 +115,7 @@ internal object DevicePasskeyShape {
 
     fun retainNativeKey(context: Context, incoming: JSONObject, previous: JSONObject) {
         val algorithm = incoming.getInt("public_key_algorithm")
-        val old = JSONObject(previous.toString())
+        val old = ExactJson.objectValue(previous.toString())
         if (!old.has("public_key_algorithm")) old.put("public_key_algorithm", algorithm)
         val oldCredential = old.optString("credential_id")
         val oldRp = old.optString("rp_id")
@@ -136,7 +136,7 @@ internal object DevicePasskeyShape {
         preparePayload(context, old)
         val normalized = old.optString("private_key_alias")
         if (normalized.isNotEmpty()) {
-            val check = JSONObject(incoming.toString()).put("private_key_alias", normalized).put("key_status", "portable")
+            val check = ExactJson.objectValue(incoming.toString()).put("private_key_alias", normalized).put("key_status", "portable")
             verify(DeviceVaultShape.normalize(check, "Passkey", "", "passkey"))
         } else if (old.optString("public_key").isBlank())
             throw LanSyncException("passkey_conflict", "passkey_public_key_unverifiable")

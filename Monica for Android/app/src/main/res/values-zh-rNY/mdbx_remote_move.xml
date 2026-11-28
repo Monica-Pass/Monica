@@ -1,0 +1,3 @@
+<resources>
+    <string name="mdbx_remote_move_hint">迁移增量同步库时，请一起复制 .mdbx 文件和对应的 .mdbx.sync 文件夹。后续修改和附件保存在该文件夹中。</string>
+</resources>

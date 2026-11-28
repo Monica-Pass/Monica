@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_enabled_hint">Téléchargement lors de la sauvegarde ; vérifier les mises à jour lorsque vous êtes déverrouillé au premier plan</string>
     <string name="mdbx_auto_sync_manual_hint">Désactivé · Synchroniser manuellement si nécessaire</string>
     <string name="mdbx_auto_sync_title">Synchronisation automatique</string>
+    <string name="mdbx_remote_move_hint">Pour déplacer un coffre à synchronisation incrémentale, copiez le fichier .mdbx et son dossier .mdbx.sync. Ce dossier contient les modifications ultérieures et les pièces jointes.</string>
 </resources>

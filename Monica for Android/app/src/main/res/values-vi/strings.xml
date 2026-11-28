@@ -1214,7 +1214,7 @@
     <string name="add_number_at_end">Thêm số ở cuối</string>
     <string name="custom_word_optional">Từ tùy chỉnh (Tùy chọn)</string>
     <string name="custom_word_placeholder">Từ tùy chỉnh để bao gồm trong cụm từ</string>
-    <string name="generator_history_description">Mật khẩu được tạo và sử dụng qua tự động điền sẽ xuất hiện ở đây</string>
+    <string name="generator_history_description">Mật khẩu hiển thị trong trình tạo và tự động điền được tự động lưu tại đây. Giữ lại tối đa 50 mục gần nhất.</string>
     <string name="character_types">Loại ký tự</string>
     <string name="include_uppercase">Bao gồm chữ hoa (A-Z)</string>
     <string name="include_lowercase">Bao gồm chữ thường (a-z)</string>

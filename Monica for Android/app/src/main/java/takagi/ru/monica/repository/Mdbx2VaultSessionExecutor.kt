@@ -42,6 +42,8 @@ internal class Mdbx2VaultSessionExecutor(
     private val externalStorage: Mdbx2ExternalStorage = Mdbx2ExternalStorage(context)
 ) {
     private val appContext = context.applicationContext
+    private val writers = MdbxWorkingCopyWriter(appContext, securityManager)
+    private val publicationState = MdbxPublicationState(appContext, securityManager)
 
     private val deviceId: String by lazy {
         val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -155,7 +157,8 @@ internal class Mdbx2VaultSessionExecutor(
         val sidecarsDeleted = blobStoreSidecars
             .map { sidecar -> !sidecar.exists() || sidecar.deleteRecursively() }
             .all { deleted -> deleted }
-        sidecarsDeleted && deleteVaultArtifacts(candidate)
+        val manifest = File(directory, "${candidate.name}.backup.json")
+        sidecarsDeleted && (!manifest.exists() || manifest.delete()) && deleteVaultArtifacts(candidate)
     }
 
     internal fun isOwnedVaultFile(file: File): Boolean {
@@ -173,17 +176,30 @@ internal class Mdbx2VaultSessionExecutor(
     suspend fun <T> withNativeReadVault(
         databaseId: Long,
         scope: MdbxTigaScope = MdbxTigaScope(MdbxTigaScopeType.VAULT, null),
-        block: (LocalMdbxDatabase, MdbxVault) -> T
+        block: suspend (LocalMdbxDatabase, MdbxVault) -> T
     ): T = withContext(Dispatchers.IO) {
         Mdbx2NativeRuntime.ensureLoaded()
         vaultLocks.getOrPut(databaseId) { Mutex() }.withLock {
             val database = requireDatabase(databaseId)
             val file = resolveLocalFile(database)
             if (!file.isFile) throw Mdbx2ErrorMapper.fileMissing()
+            writers.withLock(file) {
             Mdbx2NativeReadSessions.read(database, file,
                 open = { openVaultForRead(database, file) },
                 scope = scope,
-                block = { vault -> block(database, vault) })
+                block = { vault ->
+                    val lease = MdbxSourceLease(database, databaseDao, vault, kotlinx.coroutines.currentCoroutineContext())
+                    withContext(lease.context()) {
+                        lease.beforeWrite()
+                        val before = vault.incrementalSyncCheckpoint()
+                        block(database, vault).also {
+                            lease.verifySource()
+                            MdbxExternalPublicationBaselines.observedRead(MdbxOperationJournal.source(database),
+                                vault.info().vaultId, before, vault.incrementalSyncCheckpoint())
+                        }
+                    }
+                })
+            }
         }
     }
 
@@ -192,11 +208,51 @@ internal class Mdbx2VaultSessionExecutor(
         block: suspend (LocalMdbxDatabase, MdbxVault) -> T
     ): T = withVaultInternal(databaseId, mutating = true, block)
 
+    internal suspend fun <T> withReceiptVault(databaseId: Long,
+        block: suspend (LocalMdbxDatabase, MdbxVault) -> T): T =
+        if (MdbxPublicationBoundary.mode == MdbxPublicationBoundary.Mode.LOCAL_COMMIT)
+            withNativeReadVault(databaseId, block = block)
+        else withMutatingVault(databaseId, block)
+
+    internal suspend fun <T> withPublicationVault(databaseId: Long,
+        block: suspend (LocalMdbxDatabase, MdbxVault) -> T): T =
+        MdbxPublicationBoundary.transport { withMutatingVault(databaseId, block) }
+
+    internal fun <T> readPublicationFile(database: LocalMdbxDatabase, file: File, block: (MdbxVault) -> T): T {
+        val vault = openVaultForDatabase(database, file)
+        return try { block(vault) } finally { vault.close() }
+    }
+
+    internal fun mergePublicationFile(database: LocalMdbxDatabase, file: File, remote: File,
+        vault: MdbxVault? = null): Int = mergeExternalRevision(database, file, remote, vault)
+
+    /** Capture lifecycle and source before waiting on a journal, native lock or publication. */
+    suspend fun userWriteAuthorization(databaseId: Long): () -> Unit {
+        val session = mdbxAttachmentAuthorization()
+        val request = kotlinx.coroutines.currentCoroutineContext()
+        val source = withContext(Dispatchers.IO) { MdbxOperationJournal.source(requireDatabase(databaseId)) }
+        return {
+            request.ensureActive(); session()
+            val current = checkNotNull(databaseDao.getDatabaseByIdForNativeCheck(databaseId))
+            check(MdbxOperationJournal.source(current) == source) { "MDBX source changed; retry from the current database" }
+        }
+    }
+
+    suspend fun <T> withUserMutatingVault(databaseId: Long,
+        block: suspend (LocalMdbxDatabase, MdbxVault) -> T): T {
+        val authorize = userWriteAuthorization(databaseId)
+        return withMutatingVault(databaseId) { database, vault ->
+            authorize()
+            withContext(MdbxUserWriteIntent.context(authorize)) { block(database, vault) }
+                .also { authorize() }
+        }
+    }
+
     /** A fresh request-owned native handle; never opens the main UI or IME authorization session. */
     suspend fun <T> withAutofillReadVault(
         databaseId: Long,
         checkActive: () -> Unit,
-        block: (LocalMdbxDatabase, MdbxVault, String, () -> Unit) -> T,
+        block: suspend (LocalMdbxDatabase, MdbxVault, String, () -> Unit) -> T,
     ): T = withContext(Dispatchers.IO) {
         val generation = SecurityManager.dataReadGeneration.value
         val requestContext = kotlinx.coroutines.currentCoroutineContext()
@@ -224,7 +280,10 @@ internal class Mdbx2VaultSessionExecutor(
             }
             val namespace = identity(database)
             checkRequest()
-            val vault = openVaultForRead(database, file)
+            val credential = credentialForDatabase(database)
+            val vault = try { openVaultWithCredential(file, credential) } finally {
+                credential.keyFileBytes?.fill(0); credential.deviceKeyBytes?.fill(0)
+            }
             try {
                 checkRequest()
                 val result = block(database, vault, namespace, ::checkRequest)
@@ -245,6 +304,8 @@ internal class Mdbx2VaultSessionExecutor(
                 val database = requireDatabase(databaseId)
                 val file = resolveLocalFile(database)
                 if (!file.isFile) throw Mdbx2ErrorMapper.fileMissing()
+                writers.withLock(file) {
+                val source = MdbxOperationJournal.source(database)
                 val readCheckpoint: (MdbxVault) -> MdbxSyncCheckpointState = { vault ->
                     require(vault.info().vaultId == report.vaultId) {
                         "MDBX2 vault identity changed before synchronization completed"
@@ -263,9 +324,13 @@ internal class Mdbx2VaultSessionExecutor(
                     current.commitInventory != syncedCommitInventory -> MdbxSyncStatus.PENDING_UPLOAD
                     else -> MdbxSyncStatus.IN_SYNC
                 }
+                check(source == MdbxOperationJournal.source(requireDatabase(databaseId))) { "MDBX source changed before acknowledgement" }
+                publicationState.confirm(database, requireNotNull(report.vaultId),
+                    uniffi.mdbx_ffi.MdbxIncrementalSyncCheckpoint(published.commitInventory, published.deltaInventory))
                 // The checkpoint check and status update share the same lock as native edits.
                 databaseDao.updateRemoteSyncSuccess(databaseId, status.name, System.currentTimeMillis())
                 status
+                }
             }
         }
 
@@ -318,47 +383,58 @@ internal class Mdbx2VaultSessionExecutor(
             }
         }
 
-    suspend fun flushExternalWorkingCopy(databaseId: Long, onlyIfPending: Boolean) =
-        withContext(Dispatchers.IO) {
-            vaultLocks.getOrPut(databaseId) { Mutex() }.withLock {
+    internal suspend fun <T> withPublishedRemoval(databaseId: Long, block: suspend () -> T): T = withContext(Dispatchers.IO) {
+        val source = requireDatabase(databaseId)
+        val identity = if (resolveLocalFile(source).isFile) MdbxOperationJournal.source(source) else null
+        suspend fun remove(): T = vaultLocks.getOrPut(databaseId) { Mutex() }.withLock {
+            val row = requireDatabase(databaseId)
+            check(if (identity != null) MdbxOperationJournal.source(row) == identity else row == source) {
+                "Vault changed before removal; refresh and retry"
+            }
+            val file = resolveLocalFile(row)
+            writers.withLock(file) {
                 Mdbx2NativeReadSessions.invalidate(databaseId)
-                val database = requireDatabase(databaseId)
-                if (database.sourceTypeEnum != MdbxSourceType.LOCAL_EXTERNAL) return@withLock
-                if (onlyIfPending && database.lastSyncStatus != takagi.ru.monica.data.MdbxSyncStatus.PENDING_UPLOAD.name) {
-                    return@withLock
+                if (row.sourceTypeEnum != MdbxSourceType.LOCAL_INTERNAL) {
+                    val vault = openVaultForRead(row, file)
+                    try {
+                        val state = publicationState.read(row)
+                        check(state?.batch == null && state?.confirmed?.commits == vault.incrementalSyncCheckpoint().commitInventory) {
+                            "Local changes are not confirmed at their destination. Sync before removing this vault; local data was retained."
+                        }
+                    } finally { vault.close() }
                 }
-                val file = resolveLocalFile(database)
-                if (!file.isFile) throw Mdbx2ErrorMapper.fileMissing()
-                publishExternal(database, file)
+                block()
             }
         }
+        if (source.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL)
+            MdbxExternalPublicationQueue(appContext, databaseDao, securityManager).withRequiredWrite(databaseId) { remove() }
+        else remove()
+    }
 
-    suspend fun refreshExternalWorkingCopy(databaseId: Long) = withContext(Dispatchers.IO) {
-        vaultLocks.getOrPut(databaseId) { Mutex() }.withLock {
-            Mdbx2NativeReadSessions.invalidate(databaseId)
-            var database = requireDatabase(databaseId)
-            require(database.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL) {
-                "MDBX2 refresh requires an external local vault"
+    suspend fun flushExternalWorkingCopy(databaseId: Long, onlyIfPending: Boolean) {
+        val database = withContext(Dispatchers.IO) { requireDatabase(databaseId) }
+        if (database.sourceTypeEnum != MdbxSourceType.LOCAL_EXTERNAL) return
+        // Room flags are hints: the durable native checkpoint is the authority.
+        MdbxExternalPublicationQueue(appContext, databaseDao, securityManager).withRequiredWrite(databaseId) {
+            withPublicationVault(databaseId) { row, vault ->
+                val checkpoint = vault.incrementalSyncCheckpoint()
+                val baseline = publicationState.read(row)
+                if (!onlyIfPending || baseline?.confirmed?.commits != checkpoint.commitInventory ||
+                    row.lastSyncStatus != MdbxSyncStatus.IN_SYNC.name) {
+                    publishExternal(row, resolveLocalFile(row), vault, checkpoint)
+                }
             }
-            val workingCopy = resolveLocalFile(database)
-            // A failed publication still owns committed local edits. Never refresh over them.
-            if (database.lastSyncStatus in setOf(MdbxSyncStatus.PENDING_UPLOAD.name, MdbxSyncStatus.FAILED.name)) {
-                publishExternal(database, workingCopy)
-                database = requireDatabase(databaseId)
+        }
+    }
+
+    suspend fun refreshExternalWorkingCopy(databaseId: Long) {
+        val database = withContext(Dispatchers.IO) { requireDatabase(databaseId) }
+        require(database.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL)
+        // Merge under the native file lease. Never replace an independently committed working copy.
+        MdbxExternalPublicationQueue(appContext, databaseDao, securityManager).withRequiredWrite(databaseId) {
+            withPublicationVault(databaseId) { row, vault ->
+                publishExternal(row, resolveLocalFile(row), vault)
             }
-            externalStorage.replaceWorkingCopyFromDocument(
-                sourceUri = Uri.parse(database.filePath),
-                sourceTreeUri = database.externalTreeUri?.takeIf(String::isNotBlank)?.let(Uri::parse),
-                workingCopy = workingCopy
-            ) { staged ->
-                val vault = openVaultForDatabase(database, staged)
-                vault.close()
-            }
-            databaseDao.updateSyncSuccess(
-                databaseId = databaseId,
-                status = takagi.ru.monica.data.MdbxSyncStatus.IN_SYNC.name,
-                time = System.currentTimeMillis()
-            )
         }
     }
 
@@ -368,28 +444,98 @@ internal class Mdbx2VaultSessionExecutor(
         block: suspend (LocalMdbxDatabase, MdbxVault) -> T
     ): T = withContext(Dispatchers.IO) {
         Mdbx2NativeRuntime.ensureLoaded()
+        val row = requireDatabase(databaseId)
+        if (mutating && MdbxPublicationBoundary.mode == MdbxPublicationBoundary.Mode.REQUIRED &&
+            row.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL) {
+            MdbxExternalPublicationQueue(appContext, databaseDao, securityManager).withRequiredWrite(databaseId) {
+                withVaultLocked(databaseId, mutating, block)
+            }
+        } else withVaultLocked(databaseId, mutating, block)
+    }
+
+    private suspend fun <T> withVaultLocked(databaseId: Long, mutating: Boolean,
+        block: suspend (LocalMdbxDatabase, MdbxVault) -> T): T =
         vaultLocks.getOrPut(databaseId) { Mutex() }.withLock {
             val database = requireDatabase(databaseId)
             val file = resolveLocalFile(database)
             if (!file.isFile) throw Mdbx2ErrorMapper.fileMissing()
-            Mdbx2NativeReadSessions.invalidate(databaseId)
-            val vault = openVaultForRead(database, file)
-            var failure: Throwable? = null
-            val before = try { if (mutating) vault.incrementalSyncCheckpoint().commitInventory else null }
-                catch (error: Throwable) { vault.close(); throw error }
-            try { block(database, vault) }
-            catch (error: Throwable) { failure = error; throw error }
-            finally {
-                // A successful native commit must remain pending for publication even if
-                // subsequent readback or coroutine cancellation fails the caller.
-                try {
-                    val changed = try { mutating && before != vault.incrementalSyncCheckpoint().commitInventory }
-                        finally { vault.close() }
-                    if (changed) withContext(kotlinx.coroutines.NonCancellable) { finalizeMutation(database, file) }
-                } catch (finalizeError: Throwable) {
-                    if (failure != null) failure.addSuppressed(finalizeError) else throw finalizeError
+            writers.withLock(file) {
+            if (mutating) {
+                // Editing already authenticated this source. Reuse that handle only while
+                // the native policy, lifecycle, credentials and file revision still allow it.
+                // The guarded native operation remains responsible for write authorization
+                // and the transaction's expected revision; retention grants neither.
+                Mdbx2NativeReadSessions.read(database, file,
+                    open = { openVaultForRead(database, file) }) { vault ->
+                    executeWithVault(database, file, vault, mutating = true, borrowed = true, block)
+                }
+            } else {
+                Mdbx2NativeReadSessions.invalidate(databaseId)
+                executeWithVault(database, file, openVaultForRead(database, file),
+                    mutating = false, borrowed = false, block)
+            }
+            }
+        }
+
+    private suspend fun <T> executeWithVault(
+        database: LocalMdbxDatabase,
+        file: File,
+        vault: MdbxVault,
+        mutating: Boolean,
+        borrowed: Boolean,
+        block: suspend (LocalMdbxDatabase, MdbxVault) -> T,
+    ): T {
+        var writerStarted = false
+        try {
+            if (mutating) { writers.begin(file, vault); writerStarted = true }
+            val lease = MdbxSourceLease(database, databaseDao, vault, kotlinx.coroutines.currentCoroutineContext())
+            return withContext(lease.context()) {
+                lease.beforeWrite()
+                // A receipt only proves the local commit. Recover a failed/pending SAF publication
+                // before reading a result or clearing any recovery intent on this connection.
+                if (mutating && MdbxPublicationBoundary.mode == MdbxPublicationBoundary.Mode.REQUIRED &&
+                    database.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL &&
+                    database.lastSyncStatus in setOf(MdbxSyncStatus.PENDING_UPLOAD.name, MdbxSyncStatus.FAILED.name)) {
+                    publishExternal(database, file, vault)
+                }
+                val before = if (mutating) vault.incrementalSyncCheckpoint() else null
+                val statusBefore = requireDatabase(database.id)
+                if (mutating && database.sourceTypeEnum != MdbxSourceType.LOCAL_INTERNAL)
+                    publicationState.ensure(database, vault.info().vaultId)
+                // Persist before entering native, so a failed post-commit checkpoint or process
+                // termination cannot leave a remote/external vault falsely marked IN_SYNC.
+                if (mutating && MdbxPublicationBoundary.mode != MdbxPublicationBoundary.Mode.TRANSPORT &&
+                    database.sourceTypeEnum != MdbxSourceType.LOCAL_INTERNAL) {
+                    lease.verifySource()
+                    databaseDao.updateSyncStatus(database.id, MdbxSyncStatus.PENDING_UPLOAD.name, null)
+                }
+                var failure: Throwable? = null
+                try { block(database, vault).also { lease.verifySource() } }
+                catch (error: Throwable) { failure = error; throw error }
+                finally {
+                    try {
+                        lease.verifySource()
+                        val changed = mutating && before != vault.incrementalSyncCheckpoint()
+                        if (MdbxPublicationBoundary.mode == MdbxPublicationBoundary.Mode.TRANSPORT) {
+                            // The publication coordinator owns confirmation and the visible state.
+                        } else if (changed) withContext(kotlinx.coroutines.NonCancellable) {
+                            finalizeMutation(database, file, vault, before)
+                        } else if (mutating && database.sourceTypeEnum != MdbxSourceType.LOCAL_INTERNAL) {
+                            withContext(kotlinx.coroutines.NonCancellable) {
+                                lease.verifySource()
+                                databaseDao.updateSyncStatus(database.id, statusBefore.lastSyncStatus, statusBefore.lastSyncError)
+                            }
+                        }
+                    } catch (finalizeError: Throwable) {
+                        Mdbx2NativeReadSessions.invalidate(database.id)
+                        if (failure != null) failure.addSuppressed(finalizeError) else throw finalizeError
+                    }
                 }
             }
+        } finally {
+            try { if (writerStarted) writers.finish(file, vault) }
+            catch (error: Throwable) { Mdbx2NativeReadSessions.invalidate(database.id); throw error }
+            finally { if (!borrowed) vault.close() }
         }
     }
 
@@ -422,16 +568,19 @@ internal class Mdbx2VaultSessionExecutor(
         MdbxClientModePolicy.requireSupported(appContext, database)
         val credential = credentialForDatabase(database)
         return try {
-            openVaultWithCredential(file, credential)
+            if (file.canonicalPath == resolveLocalFile(database).canonicalPath)
+                writers.open(file) { actor -> openVaultWithCredential(file, credential, actor) }
+            else openVaultWithCredential(file, credential, "$deviceId-${MdbxOperationJournal.digest(file.canonicalPath).take(24)}")
         } finally {
             credential.keyFileBytes?.fill(0)
             credential.deviceKeyBytes?.fill(0)
         }
     }
 
-    private fun openVaultWithCredential(
+    internal fun openVaultWithCredential(
         file: File,
-        credential: MdbxVaultCredential
+        credential: MdbxVaultCredential,
+        writerId: String = deviceId
     ): MdbxVault {
         MdbxClientModePolicy.requireSupportedFile(appContext, file)
         validateCredential(credential)
@@ -441,19 +590,19 @@ internal class Mdbx2VaultSessionExecutor(
             MdbxUnlockMethod.MASTER_PASSWORD -> openVault(
                 path = file.absolutePath,
                 password = password,
-                deviceId = deviceId
+                deviceId = writerId
             )
             MdbxUnlockMethod.KEY_FILE,
             MdbxUnlockMethod.DEVICE_KEY -> openVaultWithSecurityKey(
                 path = file.absolutePath,
                 keyMaterial = keyMaterial ?: error("MDBX security key is missing"),
-                deviceId = deviceId
+                deviceId = writerId
             )
             MdbxUnlockMethod.MASTER_PASSWORD_AND_KEY_FILE -> openVaultWithPasswordSecurityKey(
                 path = file.absolutePath,
                 password = password,
                 keyMaterial = keyMaterial ?: error("MDBX security key is missing"),
-                deviceId = deviceId
+                deviceId = writerId
             )
         }
     }
@@ -549,7 +698,9 @@ internal class Mdbx2VaultSessionExecutor(
         secureTempFilesAvailable = true
     )
 
-    private suspend fun finalizeMutation(database: LocalMdbxDatabase, file: File, localVault: MdbxVault? = null) {
+    private suspend fun finalizeMutation(database: LocalMdbxDatabase, file: File, localVault: MdbxVault? = null,
+        beforeMutation: uniffi.mdbx_ffi.MdbxIncrementalSyncCheckpoint? = null) {
+        MdbxSourceLease.active()?.verifySource()
         when (database.sourceTypeEnum) {
             MdbxSourceType.LOCAL_INTERNAL -> databaseDao.updateSyncStatus(
                 database.id,
@@ -562,7 +713,11 @@ internal class Mdbx2VaultSessionExecutor(
                     takagi.ru.monica.data.MdbxSyncStatus.PENDING_UPLOAD.name,
                     null
                 )
-                publishExternal(database, file, localVault)
+                if (MdbxPublicationBoundary.mode == MdbxPublicationBoundary.Mode.LOCAL_COMMIT) {
+                    if (localVault != null) MdbxExternalPublicationBaselines.observedLocalCommit(
+                        MdbxOperationJournal.source(database), localVault.info().vaultId, beforeMutation, localVault.incrementalSyncCheckpoint())
+                    runCatching { takagi.ru.monica.workers.MdbxExternalPublishWorker.enqueue(appContext, database.id) }
+                } else publishExternal(database, file, localVault, beforeMutation)
             }
             MdbxSourceType.REMOTE_WEBDAV,
             MdbxSourceType.REMOTE_ONEDRIVE -> {
@@ -574,11 +729,26 @@ internal class Mdbx2VaultSessionExecutor(
         }
     }
 
-    private suspend fun publishExternal(database: LocalMdbxDatabase, file: File, localVault: MdbxVault? = null) {
+    private suspend fun publishExternal(database: LocalMdbxDatabase, file: File, localVault: MdbxVault? = null,
+        beforeMutation: uniffi.mdbx_ffi.MdbxIncrementalSyncCheckpoint? = null) {
+        val source = MdbxOperationJournal.source(database)
+        suspend fun verify() {
+            check(MdbxOperationJournal.source(requireDatabase(database.id)) == source) { "MDBX source changed; publication recovery retained" }
+            MdbxSourceLease.active()?.verifySource()
+        }
+        verify()
         try {
+            val vaultId = localVault?.info()?.vaultId
+            // A cached main-file proof never substitutes for reconciling external asset bytes.
+            val hasNoExternalAssets = localVault?.listExternalBlobReferences(null, 1u)?.let {
+                it.items.isEmpty() && it.nextCursor == null
+            } == true
+            val included = if (vaultId != null && hasNoExternalAssets)
+                MdbxExternalPublicationBaselines.matching(source, vaultId, beforeMutation) else null
             val publication = externalStorage.publishWithMerge(
                 database = database,
-                workingCopy = file
+                workingCopy = file,
+                knownIncludedFingerprint = included
             ) { stagedRemote ->
                 mergeExternalRevision(
                     database = database,
@@ -593,12 +763,20 @@ internal class Mdbx2VaultSessionExecutor(
                         "databaseId=${database.id} conflicts=${publication.conflictCount}"
                 )
             }
+            verify()
+            if (localVault != null && vaultId != null && hasNoExternalAssets) {
+                MdbxExternalPublicationBaselines.verified(source, vaultId,
+                    localVault.incrementalSyncCheckpoint(), publication.fingerprint)
+            } else MdbxExternalPublicationBaselines.invalidate(source)
+            if (localVault != null) publicationState.confirm(database, localVault.info().vaultId, localVault.incrementalSyncCheckpoint())
             databaseDao.updateSyncSuccess(
                 databaseId = database.id,
                 status = takagi.ru.monica.data.MdbxSyncStatus.IN_SYNC.name,
                 time = System.currentTimeMillis()
             )
         } catch (error: Throwable) {
+            MdbxExternalPublicationBaselines.invalidate(source)
+            verify()
             databaseDao.updateSyncStatus(
                 database.id,
                 takagi.ru.monica.data.MdbxSyncStatus.FAILED.name,
@@ -625,7 +803,6 @@ internal class Mdbx2VaultSessionExecutor(
                 require(localVault.info().vaultId == remoteVault.info().vaultId) {
                     "External MDBX2 vault identity does not match the local working copy"
                 }
-                externalStorage.mergeSidecarIntoWorkingCopy(stagedRemote, workingCopy)
                 val bundleDirectory = File(appContext.cacheDir, "mdbx2-external-merge")
                     .also { directory ->
                         check(directory.exists() || directory.mkdirs()) {

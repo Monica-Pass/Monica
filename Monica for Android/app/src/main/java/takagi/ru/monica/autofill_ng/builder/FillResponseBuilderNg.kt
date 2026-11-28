@@ -80,7 +80,7 @@ class FillResponseBuilderNg(
                 }
             }.onFailure { error ->
                 failedCipherDatasetCount++
-                android.util.Log.w(TAG, "Failed to build cipher dataset index=$index", error)
+                takagi.ru.monica.autofill_ng.core.AutofillLogger.w(TAG, "Failed to build cipher dataset index=$index", error)
                 AutofillLogger.w(
                     "FILLING",
                     "Failed to build cipher dataset",

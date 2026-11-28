@@ -309,7 +309,8 @@ data class MdbxStoredVaultEntry(
     val title: String,
     val payloadJson: String,
     val deleted: Boolean,
-    val collectionId: String? = null
+    val collectionId: String? = null,
+    val nativeRef: String? = null
 )
 
 private data class MdbxEntryMutation(

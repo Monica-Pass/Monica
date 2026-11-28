@@ -1,6 +1,7 @@
 package takagi.ru.monica.utils
 
 import takagi.ru.monica.R
+import takagi.ru.monica.webdav.WebDavUrlBuilder
 
 import android.content.Context
 import com.thegrizzlylabs.sardineandroid.DavResource
@@ -184,8 +185,7 @@ class WebDavKeePassFileSource internal constructor(
         }
         sardine.list(targetUrl)
             .filterNot { resource ->
-                normalizeResourceUrl(resource.href?.toString())
-                    .equals(normalizeResourceUrl(targetUrl), ignoreCase = true)
+                WebDavUrlBuilder.isCollectionItself(targetUrl, resource.href?.toString())
             }
             .map { resource ->
                 FileSourceEntry(

@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">未完成或未經驗證，不計為成功備份</string>
     <string name="folder_backup_permanent">手動備份 · 永久保留</string>
     <string name="folder_backup_restore">還原備份</string>
+    <string name="folder_backup_new_password_hint">使用獨立密碼加密備份，還原時需要此密碼。</string>
+    <string name="folder_backup_rules">備份規則</string>
 </resources>

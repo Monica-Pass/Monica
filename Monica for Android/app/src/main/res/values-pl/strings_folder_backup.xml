@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">Niekompletna lub niezweryfikowana — nie jest udaną kopią</string>
     <string name="folder_backup_permanent">Kopia ręczna · przechowywana trwale</string>
     <string name="folder_backup_restore">Przywróć kopię</string>
+    <string name="folder_backup_new_password_hint">Użyj osobnego hasła i zachowaj je do przywracania kopii.</string>
+    <string name="folder_backup_rules">Zasady tworzenia kopii</string>
 </resources>

@@ -30,4 +30,7 @@
     <string name="manager_parent">Lên</string>
     <string name="manager_right_pane">Khung bên phải</string>
     <string name="manager_switch_pane">Khung chuyển đổi</string>
+    <string name="manager_resume_transfer">Tiếp tục chuyển thư mục</string>
+    <string name="mdbx_saved_pending_sync">Đã lưu trên thiết bị · Đang chờ đồng bộ</string>
+    <string name="mdbx_saved_sync_failed">Đã lưu trên thiết bị · Đồng bộ thất bại</string>
 </resources>

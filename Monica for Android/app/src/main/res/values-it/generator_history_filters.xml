@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">Tutto</string>
+    <string name="generator_history_no_matches">Nessuna voce in questa categoria</string>
+    <string name="generator_history_show_all">Mostra tutto</string>
+    <string name="generator_history_vault_hint">La cronologia non indica che la cassaforte sia stata aggiornata. Salvare o aggiornare una voce richiede comunque conferma.</string>
+</resources>

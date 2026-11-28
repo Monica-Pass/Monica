@@ -61,6 +61,7 @@ internal fun PasswordListMainPane(
     quickStatusBitwardenSyncState: QuickStatusBitwardenSyncState? = null,
     quickStatusKeePassSyncState: QuickStatusKeePassSyncState? = null,
     keePassFileActions: KeePassFileActions? = null,
+    databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus? = null,
     allVaultLoadingState: AllVaultLoadingState? = null,
     currentFilter: CategoryFilter,
     onNavigateFilter: (CategoryFilter) -> Unit,
@@ -141,7 +142,8 @@ internal fun PasswordListMainPane(
                     bitwardenSyncState = quickStatusBitwardenSyncState,
                     keePassSyncState = quickStatusKeePassSyncState,
                     allVaultLoadingState = allVaultLoadingState,
-                    keePassFileActions = keePassFileActions
+                    keePassFileActions = keePassFileActions,
+                    databaseLockStatus = databaseLockStatus
                 )
             }
 

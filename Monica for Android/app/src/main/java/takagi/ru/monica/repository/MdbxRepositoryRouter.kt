@@ -72,6 +72,15 @@ class MdbxRepositoryRouter(
     ): MdbxStoredFolderEntry =
         repositoryFor(databaseId).restoreFolder(databaseId, folderId, parentFolderId)
 
+    override suspend fun loadNativePassword(entry: PasswordEntry): PasswordEntry =
+        repositoryForEntry(entry.mdbxDatabaseId).loadNativePassword(entry)
+    override suspend fun saveNativePasswords(entries: List<PasswordEntry>): List<PasswordEntry> {
+        if (entries.isEmpty()) return emptyList()
+        val databaseId = requireNotNull(entries.first().mdbxDatabaseId)
+        require(entries.all { it.mdbxDatabaseId == databaseId })
+        return repositoryFor(databaseId).saveNativePasswords(entries)
+    }
+
     override suspend fun upsertPassword(entry: PasswordEntry) =
         repositoryForEntry(entry.mdbxDatabaseId).upsertPassword(entry)
 
@@ -90,6 +99,15 @@ class MdbxRepositoryRouter(
         }
     }
 
+    override suspend fun loadNativeSecureItem(item: SecureItem): SecureItem =
+        repositoryForEntry(item.mdbxDatabaseId).loadNativeSecureItem(item)
+    override suspend fun saveNativeSecureItems(items: List<SecureItem>): List<SecureItem> {
+        if (items.isEmpty()) return emptyList()
+        val databaseId = requireNotNull(items.first().mdbxDatabaseId)
+        require(items.all { it.mdbxDatabaseId == databaseId })
+        return repositoryFor(databaseId).saveNativeSecureItems(items)
+    }
+
     override suspend fun upsertSecureItem(item: SecureItem) =
         repositoryForEntry(item.mdbxDatabaseId).upsertSecureItem(item)
 
@@ -106,6 +124,15 @@ class MdbxRepositoryRouter(
         dispatchGrouped(items, SecureItem::mdbxDatabaseId) { repository, values ->
             repository.deleteSecureItems(values)
         }
+    }
+
+    override suspend fun loadNativePasskey(passkey: PasskeyEntry, request: (() -> Boolean)?): PasskeyEntry =
+        repositoryForEntry(passkey.mdbxDatabaseId).loadNativePasskey(passkey, request)
+    override suspend fun saveNativePasskeys(passkeys: List<PasskeyEntry>, delete: Boolean, request: (() -> Boolean)?): List<PasskeyEntry> {
+        if (passkeys.isEmpty()) return emptyList()
+        val databaseId = requireNotNull(passkeys.first().mdbxDatabaseId)
+        require(passkeys.all { it.mdbxDatabaseId == databaseId })
+        return repositoryFor(databaseId).saveNativePasskeys(passkeys, delete, request)
     }
 
     override suspend fun upsertPasskey(passkey: PasskeyEntry) =
@@ -144,6 +171,13 @@ class MdbxRepositoryRouter(
     override suspend fun upsertSteamMaFileEntryInFolder(
         databaseId: Long, entryId: String?, title: String, maFileJson: String, folderId: String?
     ): String = repositoryFor(databaseId).upsertSteamMaFileEntryInFolder(databaseId, entryId, title, maFileJson, folderId)
+
+    override suspend fun saveSteamMaFileEntry(databaseId: Long, entryId: String, original: MdbxStoredVaultEntry?,
+        title: String, payloadJson: String, folderId: String?): String =
+        repositoryFor(databaseId).saveSteamMaFileEntry(databaseId, entryId, original, title, payloadJson, folderId)
+
+    override suspend fun deleteSteamMaFileRecord(databaseId: Long, original: MdbxStoredVaultEntry) =
+        repositoryFor(databaseId).deleteSteamMaFileRecord(databaseId, original)
 
     override suspend fun deleteSteamMaFileEntry(databaseId: Long, entryId: String) =
         repositoryFor(databaseId).deleteSteamMaFileEntry(databaseId, entryId)
@@ -268,6 +302,9 @@ class MdbxRepositoryRouter(
         attachment,
         externalUri
     )
+
+    override suspend fun refreshAttachmentProjection(databaseId: Long, parentEntryId: String, attachment: Attachment): Attachment? =
+        repositoryFor(databaseId).refreshAttachmentProjection(databaseId, parentEntryId, attachment)
 
     override suspend fun deleteAttachment(
         databaseId: Long,

@@ -58,7 +58,7 @@ internal object DeviceSyncLocalNetwork {
     }?.first
 
     fun withNetworks(context: Context, request: JSONObject): JSONObject {
-        val handles = JSONObject()
+        val handles = ExactJson.objectValue()
         wifiNetworks(context).forEach { (network, links) ->
             links.mapNotNull { it.address as? Inet4Address }.filter(::local).forEach {
                 handles.put(it.hostAddress!!, network.networkHandle)
@@ -68,7 +68,7 @@ internal object DeviceSyncLocalNetwork {
     }
 
     fun signature(context: Context): String {
-        val handles = withNetworks(context, JSONObject()).getJSONObject("network_handles")
+        val handles = withNetworks(context, ExactJson.objectValue()).getJSONObject("network_handles")
         return handles.keys().asSequence().toList().sorted().joinToString { "$it:${handles.getLong(it)}" } +
             "/" + targets(context).sorted().joinToString()
     }

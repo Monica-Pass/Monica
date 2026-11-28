@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scan_incomplete">Không thể kiểm tra một số mục</string>
+    <string name="autofill_save_scan_incomplete_description">Có thể đã có mục phù hợp. Hãy thử lại, chọn một mục đã tải hoặc chủ động chọn tạo mục mới.</string>
+</resources>

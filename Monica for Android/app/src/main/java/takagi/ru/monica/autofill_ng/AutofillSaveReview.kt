@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -20,7 +21,9 @@ internal data class AutofillSaveCandidate(val id: Long, val title: String, val a
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AutofillSaveReview(candidates: List<AutofillSaveCandidate>, target: String,
-                               onSelect: (Long?) -> Unit, onCancel: () -> Unit) {
+                               onSelect: (Long?) -> Unit, onCancel: () -> Unit,
+                               incomplete: Boolean = false, unavailableSources: List<String> = emptyList(),
+                               onRetry: () -> Unit = {}) {
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.autofill_save_review_title)) },
         navigationIcon = { IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, stringResource(R.string.cancel)) } }) },
         bottomBar = {
@@ -33,6 +36,19 @@ internal fun AutofillSaveReview(candidates: List<AutofillSaveCandidate>, target:
         }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (incomplete) item {
+                Surface(Modifier.fillMaxWidth().testTag("autofill_save_scan_incomplete"),
+                    shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.autofill_save_scan_incomplete), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.autofill_save_scan_incomplete_description), style = MaterialTheme.typography.bodyMedium)
+                        unavailableSources.forEach { Text(it, style = MaterialTheme.typography.labelLarge) }
+                        TextButton(onClick = onRetry, modifier = Modifier.testTag("autofill_save_scan_retry")) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                }
+            }
             item {
                 Column(Modifier.padding(12.dp)) {
                     Text(target, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

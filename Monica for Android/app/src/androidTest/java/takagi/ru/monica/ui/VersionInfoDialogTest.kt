@@ -49,7 +49,7 @@ class VersionInfoDialogTest {
     @Test fun chineseDialogShowsVersionCodenameAndFourDestinations() {
         show(1f)
         compose.onNodeWithText("1.0.329-26111812-03").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("内部代号：SengokuNadeko").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("内部代号：Hanekawa Tsubasa").performScrollTo().assertIsDisplayed()
         capture("standard")
         listOf("GitHub", "官方网站", "图标来源", "图标版本").forEach {
             compose.onNodeWithText(it).performScrollTo().performClick()

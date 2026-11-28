@@ -271,6 +271,7 @@ fun BillingAddressDetailScreen(
                         try {
                             val updated = data.copy(cardFace = edit.config)
                             viewModel.updateAddress(
+                                expectedMdbxRef = item.mdbxNativeRef,
                                 id = item.id, title = item.title, addressData = updated,
                                 notes = item.notes, isFavorite = item.isFavorite, imagePaths = item.imagePaths,
                                 categoryId = item.categoryId, mdbxDatabaseId = item.mdbxDatabaseId,

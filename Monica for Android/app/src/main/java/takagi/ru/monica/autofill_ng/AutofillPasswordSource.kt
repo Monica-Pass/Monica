@@ -53,6 +53,7 @@ class AutofillPasswordSource(
     private val isAuthorized: () -> Boolean,
     private val database: PasswordDatabase = PasswordDatabase.getDatabase(context.applicationContext),
     private val allowLockedDatabases: Boolean = false,
+    private val loginCandidatesOnly: Boolean = false,
 ) {
     private data class NativeRows(
         val revision: String,
@@ -71,9 +72,11 @@ class AutofillPasswordSource(
     private data class MdbxRows(
         val credentials: Map<Long, MdbxAutofillCredential>,
         val wallets: Map<Long, MdbxAutofillWallet>,
+        val complete: Boolean = true,
     )
 
     private val service = KeePassKdbxService(context.applicationContext, database.localKeePassDatabaseDao(), security)
+    private val appContext = context.applicationContext
     private val repository = PasswordRepository(database.passwordEntryDao())
     private val mdbxRepository = Mdbx2Repository(context.applicationContext, database.localMdbxDatabaseDao(), security)
     private val mutex = Mutex()
@@ -155,7 +158,8 @@ class AutofillPasswordSource(
         for (registration in mdbxRegistrations) {
             if (!authorized()) break
             val snapshot = readMdbx(registration.id)
-            if (snapshot == null) failedMdbx += registration.id else nextMdbx[registration.id] = snapshot
+            if (snapshot == null || !snapshot.complete) failedMdbx += registration.id
+            if (snapshot != null) nextMdbx[registration.id] = snapshot
         }
         synchronized(this@AutofillPasswordSource) {
             if (!authorized()) {
@@ -199,6 +203,20 @@ class AutofillPasswordSource(
     }
 
     suspend fun resolve(entry: PasswordEntry): PasswordEntry? = mutex.withLock { resolveLocked(entry) }
+
+    /** Only a selected, freshly revalidated native candidate becomes an editor projection.
+     * The negative request-local autofill ID must never be passed to a Room editor. */
+    internal suspend fun materializeMdbxSaveCandidate(entry: PasswordEntry): Long? = mutex.withLock {
+        if (!isMdbx(entry)) return@withLock null
+        val current = resolveLocked(entry) ?: return@withLock null
+        val editor = takagi.ru.monica.repository.MdbxPasswordEditor(appContext, database, security)
+        val lease = editor.begin(::authorized)
+        try {
+            val projected = editor.load(current.copy(id = 0))
+            if (resolveLocked(entry) == null || !authorized()) return@withLock null
+            projected.id.takeIf { it > 0 }
+        } finally { lease.close() }
+    }
 
     /** Editor result IDs are Room IDs. Match a native UUID or a verified legacy logical identity. */
     suspend fun getSavedRoomEntry(id: Long): PasswordEntry? = mutex.withLock {
@@ -422,7 +440,7 @@ class AutofillPasswordSource(
             if (!authorized()) return@synchronized null
             val previous = mdbxRows[expected.databaseId]
             mdbxRows = mdbxRows + (expected.databaseId to MdbxRows(
-                previous?.credentials.orEmpty() + (id to credential), previous?.wallets.orEmpty()))
+                previous?.credentials.orEmpty() + (id to credential), previous?.wallets.orEmpty(), previous?.complete ?: false))
             credential.entry.takeIf { matchesSelection(it, expected) }
         }
     }
@@ -443,7 +461,9 @@ class AutofillPasswordSource(
         BoundedSecureDataRead.readChecked(isCurrent = ::authorized) {
             val scope = this
             val (snapshot, hidden) = runBlocking {
-                val snapshot = mdbxRepository.readAutofillSnapshot(databaseId) { checkLoadActive(scope) }
+                val snapshot = if (loginCandidatesOnly)
+                    mdbxRepository.readAutofillLoginSnapshot(databaseId) { checkLoadActive(scope) }
+                else mdbxRepository.readAutofillSnapshot(databaseId) { checkLoadActive(scope) }
                 val vaultIds = (snapshot.credentials.map { it.nativeVaultId } + snapshot.walletItems.map { it.nativeVaultId }).distinct()
                 check(vaultIds.isEmpty() || (vaultIds.size == 1 && !vaultIds.single().isNullOrBlank()))
                 val vaultId = vaultIds.firstOrNull()
@@ -462,7 +482,7 @@ class AutofillPasswordSource(
             }
             check(credentials.map { it.entry.id }.distinct().size == credentials.size) { "Ambiguous native autofill identity" }
             check(wallets.map { it.item.id }.distinct().size == wallets.size) { "Ambiguous native wallet identity" }
-            MdbxRows(credentials.associateBy { it.entry.id }, wallets.associateBy { it.item.id })
+            MdbxRows(credentials.associateBy { it.entry.id }, wallets.associateBy { it.item.id }, snapshot.complete)
         }
 
     private fun authorized(): Boolean = !revoked && security.isDataReadCurrent(generation) && isAuthorized()

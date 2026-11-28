@@ -169,12 +169,15 @@ class BillingAddressViewModel(
         mdbxDatabaseId: Long? = null,
         mdbxFolderId: String? = null,
         replicaGroupId: String? = null,
+        expectedMdbxRef: String? = null,
         cardFaceImageBytes: ByteArray? = null
     ): Deferred<Long> {
         var ownedImageBytes = cardFaceImageBytes?.copyOf()
         return viewModelScope.async {
             try {
-                val existingItem = repository.getItemById(id) ?: error("Billing address no longer exists")
+                val latest = repository.getItemById(id) ?: error("Billing address no longer exists")
+                require(latest.mdbxDatabaseId == null || expectedMdbxRef != null) { "Reload the MDBX editor before saving" }
+                val existingItem = if (latest.mdbxDatabaseId != null) latest.copy(mdbxNativeRef = expectedMdbxRef) else latest
                 val oldData = parseAddressData(existingItem.itemData)
                 val backendChanged = existingItem.mdbxDatabaseId != mdbxDatabaseId
                 if (ownedImageBytes == null && addressData.cardFace != null && backendChanged) {
@@ -211,7 +214,7 @@ class BillingAddressViewModel(
                         ).getOrThrow()
                     }
                 } catch (error: Exception) {
-                    repository.updateItem(existingItem)
+                    if (existingItem.mdbxDatabaseId == null) repository.updateItem(existingItem)
                     throw error
                 }
 
@@ -319,6 +322,7 @@ class BillingAddressViewModel(
         val data = parseAddressData(item.itemData) ?: return false
         return try {
             updateAddress(
+                expectedMdbxRef = item.mdbxNativeRef,
                 id = id, title = item.title, addressData = data,
                 notes = item.notes, isFavorite = item.isFavorite, imagePaths = item.imagePaths,
                 categoryId = if (mdbxDatabaseId == null) categoryId else null,

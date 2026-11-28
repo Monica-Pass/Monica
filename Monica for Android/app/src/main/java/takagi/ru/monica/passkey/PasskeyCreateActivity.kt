@@ -4,6 +4,8 @@ import takagi.ru.monica.security.showSecureStorageBlocked
 
 import takagi.ru.monica.security.launchWithSecureStorage
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.content.Context
 import takagi.ru.monica.utils.LocaleHelper
 import takagi.ru.monica.utils.StartupLanguageCache
@@ -209,6 +211,12 @@ class PasskeyCreateActivity : FragmentActivity() {
     private val showMasterPasswordDialog = mutableStateOf(false)
     
     // 存储待处理的请求数据
+    private var nativeCreateStopped = false
+    private var creatingCredential = false
+    override fun onStop() {
+        if (creatingCredential) nativeCreateStopped = true
+        super.onStop()
+    }
     private var pendingRequestJson: String = ""
     private var pendingRpId: String = ""
     private var pendingUserName: String = ""
@@ -768,6 +776,14 @@ class PasskeyCreateActivity : FragmentActivity() {
         userName: String,
         userDisplayName: String
     ) {
+        if (creatingCredential || isFinishing || isDestroyed) return
+        creatingCredential = true
+        val generation = SecurityManager.dataReadGeneration.value
+        val lock = takagi.ru.monica.security.SessionManager.lockGeneration.value
+        val authorized = { !nativeCreateStopped && !isFinishing && !isDestroyed && pendingRequestJson == requestJson &&
+            generation == SecurityManager.dataReadGeneration.value && lock == takagi.ru.monica.security.SessionManager.lockGeneration.value }
+        lifecycleScope.launch {
+        var nativeCreation = false
         var createdCredentialIdForRollback: String? = null
         var boundPasswordIdForRollback: Long? = null
         try {
@@ -906,16 +922,17 @@ class PasskeyCreateActivity : FragmentActivity() {
             )
             
             // 在协程中保存
-            kotlinx.coroutines.runBlocking {
+            nativeCreation = passkeyEntry.mdbxDatabaseId != null
+            withContext(Dispatchers.IO) {
                 val created = keepassPasskeyCreateExecutor.create(
                     passkey = passkeyEntry,
-                    insertPasskey = repository::savePasskey,
+                    insertPasskey = { repository.saveCredentialRequest(it, authorized) },
                     rollbackPasskey = ::rollbackPasskeyByCredentialId
                 )
                 if (!created) {
                     throw IllegalStateException(getString(R.string.passkey_keepass_create_failed))
                 }
-                createdCredentialIdForRollback = credentialIdB64
+                if (!nativeCreation) createdCredentialIdForRollback = credentialIdB64
                 boundPasswordIdForRollback = pendingBoundPasswordId
 
                 // 同步写入密码条目的通行密钥绑定（用于备份/恢复）
@@ -976,6 +993,7 @@ class PasskeyCreateActivity : FragmentActivity() {
                 credentialId = credentialIdB64,
             )
             
+            check(authorized())
             // 返回结果
             val credentialResponse = CreatePublicKeyCredentialResponse(responseJson.toString())
             val resultIntent = Intent()
@@ -983,9 +1001,11 @@ class PasskeyCreateActivity : FragmentActivity() {
             setResult(Activity.RESULT_OK, resultIntent)
             finish()
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to create passkey", e)
-            rollbackCreatedPasskeyIfNeeded(
+            if (!nativeCreation) rollbackCreatedPasskeyIfNeeded(
                 credentialId = createdCredentialIdForRollback,
                 boundPasswordId = boundPasswordIdForRollback
             )
@@ -1005,6 +1025,7 @@ class PasskeyCreateActivity : FragmentActivity() {
             )
             setResult(Activity.RESULT_OK, resultIntent)
             finish()
+        }
         }
     }
 

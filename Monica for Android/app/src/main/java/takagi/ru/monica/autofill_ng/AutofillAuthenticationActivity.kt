@@ -302,8 +302,8 @@ class AutofillAuthenticationActivity : AppCompatActivity() {
             finish()
             
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to create dataset", e)
-            onAuthenticationFailed("创建填充数据失败: ${e.message}")
+            takagi.ru.monica.autofill_ng.core.AutofillLogger.e(TAG, "Failed to create dataset", e)
+            onAuthenticationFailed("创建填充数据失败")
         }
     }
     
@@ -311,7 +311,7 @@ class AutofillAuthenticationActivity : AppCompatActivity() {
      * 验证失败
      */
     private fun onAuthenticationFailed(message: String) {
-        Log.d(TAG, "Authentication failed: $message")
+        Log.d(TAG, "Authentication failed")
         setResult(Activity.RESULT_CANCELED)
         finish()
     }

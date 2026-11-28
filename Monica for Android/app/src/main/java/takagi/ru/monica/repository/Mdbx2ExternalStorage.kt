@@ -37,7 +37,6 @@ internal data class Mdbx2ExternalDocument(
 internal class Mdbx2ExternalStorage(context: Context) {
     private val appContext = context.applicationContext
     private val resolver = appContext.contentResolver
-    private val lastPublishedFingerprints = ConcurrentHashMap<String, StreamFingerprint>()
 
     suspend fun createDocument(
         treeUri: Uri,
@@ -58,7 +57,6 @@ internal class Mdbx2ExternalStorage(context: Context) {
                 targetDirectory = directory,
                 sidecarName = "${target.name ?: displayName}$SIDECAR_SUFFIX"
             )
-            lastPublishedFingerprints[target.uri.toString()] = fingerprintUri(target.uri)
         } catch (error: Throwable) {
             runCatching { target.delete() }
             runCatching { directory.findFile("$displayName$SIDECAR_SUFFIX")?.delete() }
@@ -79,7 +77,6 @@ internal class Mdbx2ExternalStorage(context: Context) {
             val targetUri = Uri.parse(database.filePath)
             withTargetLease(targetUri) {
                 publishLocked(database, targetUri, workingCopy)
-                lastPublishedFingerprints[targetUri.toString()] = fingerprintUri(targetUri)
             }
         }
 
@@ -92,6 +89,8 @@ internal class Mdbx2ExternalStorage(context: Context) {
     suspend fun publishWithMerge(
         database: LocalMdbxDatabase,
         workingCopy: File,
+        knownIncludedFingerprint: StreamFingerprint? = null,
+        onPrepared: suspend (File, StreamFingerprint) -> Unit = { _, _ -> },
         mergeRemote: suspend (File) -> Int
     ): Mdbx2ExternalPublishResult = withContext(Dispatchers.IO) {
         require(workingCopy.isFile) {
@@ -107,31 +106,17 @@ internal class Mdbx2ExternalStorage(context: Context) {
                     ".mdbx2-external-merge-${UUID.randomUUID()}.mdbx"
                 )
                 try {
-                    copyDocumentToOwnedFile(
-                        sourceUri = targetUri,
-                        targetFile = staged,
-                        sourceTreeUri = database.externalTreeUri
-                            ?.takeIf(String::isNotBlank)
-                            ?.let(Uri::parse)
-                    )
-                    val stagedFingerprint = staged.inputStream().buffered().use(::fingerprint)
-                    val beforeMerge = fingerprintUri(targetUri)
-                    if (!beforeMerge.sameAs(stagedFingerprint)) {
-                        MdbxDiagLogger.append(
-                            "[MDBX2][external-merge] target changed while staging " +
-                                "attempt=${attempt + 1}"
-                        )
-                        return@repeat
-                    }
-
-                    val cacheKey = targetUri.toString()
-                    val needsMerge = lastPublishedFingerprints[cacheKey]
-                        ?.sameAs(stagedFingerprint) != true
-                    if (needsMerge) {
+                    val observed = fingerprintUri(targetUri)
+                    val needsMerge = knownIncludedFingerprint?.sameAs(observed) != true
+                    val stagedFingerprint = if (needsMerge) {
+                        val copied = copyDocumentAndFingerprint(targetUri, staged,
+                            database.externalTreeUri?.takeIf(String::isNotBlank)?.let(Uri::parse))
+                        if (!fingerprintUri(targetUri).sameAs(copied)) return@repeat
                         mergeSidecarIntoWorkingCopy(staged, workingCopy)
                         conflictCount += mergeRemote(staged)
                         mergedRemote = true
-                    }
+                        copied
+                    } else observed
 
                     val beforePublish = fingerprintUri(targetUri)
                     if (!beforePublish.sameAs(stagedFingerprint)) {
@@ -141,12 +126,13 @@ internal class Mdbx2ExternalStorage(context: Context) {
                         )
                         return@repeat
                     }
-                    publishLocked(database, targetUri, workingCopy)
-                    val published = fingerprintUri(targetUri)
-                    lastPublishedFingerprints[cacheKey] = published
+                    val published = publishLocked(database, targetUri, workingCopy) { material ->
+                        onPrepared(material, beforePublish)
+                    }
                     return@withTargetLease Mdbx2ExternalPublishResult(
                         mergedRemote = mergedRemote,
-                        conflictCount = conflictCount
+                        conflictCount = conflictCount,
+                        fingerprint = published
                     )
                 } finally {
                     staged.delete()
@@ -169,11 +155,44 @@ internal class Mdbx2ExternalStorage(context: Context) {
         mergeLocalDirectory(source, target)
     }
 
+    /** A lost response may be retried only against the exact previous bytes or the verified uploaded bytes. */
+    suspend fun publishPrepared(database: LocalMdbxDatabase, material: File, sidecarSource: File,
+        previousTarget: String, authorize: () -> Unit): StreamFingerprint = withContext(Dispatchers.IO) {
+        val uri = Uri.parse(database.filePath)
+        withTargetLease(uri) {
+            val expected = material.inputStream().buffered().use(::fingerprint)
+            val observed = fingerprintUri(uri)
+            authorize()
+            if (!observed.sameAs(expected)) {
+                check(fingerprintKey(observed) == previousTarget) {
+                    "External publication is uncertain or changed; both local recovery copies were retained"
+                }
+                resolver.openOutputStream(uri, "rwt")?.use { output ->
+                    material.inputStream().buffered().use { it.copyTo(output) }
+                } ?: error("Cannot open publication target")
+                check(fingerprintUri(uri).sameAs(expected)) { "External publication verification failed" }
+            }
+            database.externalTreeUri?.takeIf(String::isNotBlank)?.let { tree ->
+                val directory = checkNotNull(DocumentFile.fromTreeUri(appContext, Uri.parse(tree)))
+                val name = queryDisplayName(uri) ?: database.name.asMdbxFileName()
+                mirrorLocalSidecar(sidecarFor(sidecarSource), directory, "$name$SIDECAR_SUFFIX")
+            }
+            authorize()
+            expected
+        }
+    }
+
+    internal fun fingerprintKey(value: StreamFingerprint): String =
+        "${value.length}:" + value.digest.joinToString("") { "%02x".format(it) }
+
     suspend fun copyDocumentToOwnedFile(
         sourceUri: Uri,
         targetFile: File,
         sourceTreeUri: Uri? = null
-    ) = withContext(Dispatchers.IO) {
+    ) { copyDocumentAndFingerprint(sourceUri, targetFile, sourceTreeUri) }
+
+    private suspend fun copyDocumentAndFingerprint(sourceUri: Uri, targetFile: File,
+        sourceTreeUri: Uri?): StreamFingerprint = withContext(Dispatchers.IO) {
         check(!targetFile.exists()) { "MDBX2 import target already exists" }
         targetFile.parentFile?.let { parent ->
             check(parent.exists() || parent.mkdirs()) {
@@ -181,8 +200,8 @@ internal class Mdbx2ExternalStorage(context: Context) {
             }
         }
         try {
-            resolver.openInputStream(sourceUri)?.use { input ->
-                targetFile.outputStream().buffered().use { output -> input.copyTo(output) }
+            val copied = resolver.openInputStream(sourceUri)?.use { input ->
+                targetFile.outputStream().buffered().use { output -> copyFingerprint(input, output) }
             } ?: throw IllegalArgumentException("Unable to read selected MDBX2 file")
             check(targetFile.isFile && targetFile.length() > 0L) {
                 "Selected MDBX2 file is empty"
@@ -198,6 +217,7 @@ internal class Mdbx2ExternalStorage(context: Context) {
                         copyDocumentDirectoryToFile(sourceSidecar, sidecarFor(targetFile))
                     }
             }
+            copied
         } catch (error: Throwable) {
             runCatching { targetFile.delete() }
             runCatching { sidecarFor(targetFile).deleteRecursively() }
@@ -240,7 +260,6 @@ internal class Mdbx2ExternalStorage(context: Context) {
 
     suspend fun deleteCreatedDocument(document: Mdbx2ExternalDocument) =
         withContext(Dispatchers.IO) {
-            lastPublishedFingerprints.remove(document.fileUri.toString())
             runCatching { DocumentFile.fromSingleUri(appContext, document.fileUri)?.delete() }
             runCatching {
                 DocumentFile.fromTreeUri(appContext, document.treeUri)
@@ -249,12 +268,13 @@ internal class Mdbx2ExternalStorage(context: Context) {
             }
         }
 
-    private fun publishLocked(
+    private suspend fun publishLocked(
         database: LocalMdbxDatabase,
         targetUri: Uri,
-        workingCopy: File
-    ) {
-        publishMainFile(targetUri, workingCopy)
+        workingCopy: File,
+        onPrepared: suspend (File) -> Unit = {}
+    ): StreamFingerprint {
+        val published = publishMainFile(targetUri, workingCopy, onPrepared)
         database.externalTreeUri
             ?.takeIf(String::isNotBlank)
             ?.let(Uri::parse)
@@ -269,6 +289,7 @@ internal class Mdbx2ExternalStorage(context: Context) {
                     sidecarName = "$targetName$SIDECAR_SUFFIX"
                 )
             }
+        return published
     }
 
     private suspend fun <T> withTargetLease(
@@ -385,7 +406,8 @@ internal class Mdbx2ExternalStorage(context: Context) {
         resolver.openInputStream(uri)?.buffered()?.use(::fingerprint)
             ?: throw IllegalStateException("Cannot read external MDBX2 file")
 
-    private fun publishMainFile(targetUri: Uri, workingCopy: File) {
+    private suspend fun publishMainFile(targetUri: Uri, workingCopy: File,
+        onPrepared: suspend (File) -> Unit = {}): StreamFingerprint {
         val backupDirectory = File(appContext.cacheDir, "mdbx2-external-publish").also { directory ->
             check(directory.exists() || directory.mkdirs()) {
                 "Cannot create MDBX2 publication directory"
@@ -397,12 +419,12 @@ internal class Mdbx2ExternalStorage(context: Context) {
                 sourcePath = workingCopy.absolutePath,
                 destination = portableBackup.absolutePath
             )
-            val expected = portableBackup.inputStream().buffered().use(::fingerprint)
-            resolver.openOutputStream(targetUri, "rwt")?.use { output ->
-                portableBackup.inputStream().buffered().use { input -> input.copyTo(output) }
-                output.flush()
+            onPrepared(portableBackup)
+            val expected = resolver.openOutputStream(targetUri, "rwt")?.use { output ->
+                portableBackup.inputStream().buffered().use { input -> copyFingerprint(input, output) }
+                    .also { output.flush() }
             } ?: throw IllegalStateException("Cannot open external MDBX2 file for writing")
-            verifyPublishedMainFile(targetUri, expected)
+            return verifyPublishedMainFile(targetUri, expected)
         } finally {
             portableBackup.delete()
         }
@@ -494,7 +516,7 @@ internal class Mdbx2ExternalStorage(context: Context) {
         }
     }
 
-    private fun verifyPublishedMainFile(targetUri: Uri, expected: StreamFingerprint) {
+    private fun verifyPublishedMainFile(targetUri: Uri, expected: StreamFingerprint): StreamFingerprint {
         var actual: StreamFingerprint? = null
         var readFailure: Throwable? = null
         for (attempt in 0 until PUBLISH_VERIFY_ATTEMPTS) {
@@ -508,7 +530,7 @@ internal class Mdbx2ExternalStorage(context: Context) {
                 value.length == expected.length &&
                     MessageDigest.isEqual(expected.digest, value.digest)
             } == true
-            if (verified) return
+            if (verified) return checkNotNull(actual)
 
             MdbxDiagLogger.append(
                 "[MDBX2][external-publish] verifyAttempt=${attempt + 1} " +
@@ -536,6 +558,7 @@ internal class Mdbx2ExternalStorage(context: Context) {
         check(MessageDigest.isEqual(expected.digest, finalActual.digest)) {
             "External MDBX2 file digest verification failed"
         }
+        return finalActual
     }
 
     private fun replaceFile(staged: File, target: File) {
@@ -571,7 +594,9 @@ internal class Mdbx2ExternalStorage(context: Context) {
                 if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
             }
 
-    private fun fingerprint(input: InputStream): StreamFingerprint {
+    private fun fingerprint(input: InputStream): StreamFingerprint = copyFingerprint(input, null)
+
+    private fun copyFingerprint(input: InputStream, output: java.io.OutputStream?): StreamFingerprint {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(COPY_BUFFER_BYTES)
         var length = 0L
@@ -579,6 +604,7 @@ internal class Mdbx2ExternalStorage(context: Context) {
             val count = input.read(buffer)
             if (count < 0) break
             digest.update(buffer, 0, count)
+            output?.write(buffer, 0, count)
             length += count
         }
         return StreamFingerprint(length = length, digest = digest.digest())
@@ -608,10 +634,11 @@ internal class Mdbx2ExternalStorage(context: Context) {
 
 internal data class Mdbx2ExternalPublishResult(
     val mergedRemote: Boolean,
-    val conflictCount: Int
+    val conflictCount: Int,
+    val fingerprint: StreamFingerprint
 )
 
-private data class StreamFingerprint(
+internal data class StreamFingerprint(
     val length: Long,
     val digest: ByteArray
 ) {

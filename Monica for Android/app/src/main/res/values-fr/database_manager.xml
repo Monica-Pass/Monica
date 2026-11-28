@@ -30,4 +30,7 @@
     <string name="manager_parent">Haut</string>
     <string name="manager_right_pane">Volet droit</string>
     <string name="manager_switch_pane">Volet de commutation</string>
+    <string name="manager_resume_transfer">Reprendre le transfert du dossier</string>
+    <string name="mdbx_saved_pending_sync">Enregistré localement · Synchronisation en attente</string>
+    <string name="mdbx_saved_sync_failed">Enregistré localement · Échec de synchronisation</string>
 </resources>

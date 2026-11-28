@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">Tout</string>
+    <string name="generator_history_no_matches">Aucune entrée dans cette catégorie</string>
+    <string name="generator_history_show_all">Tout afficher</string>
+    <string name="generator_history_vault_hint">Cet historique ne signifie pas que le coffre a été mis à jour. Enregistrer ou modifier une entrée nécessite toujours une confirmation.</string>
+</resources>

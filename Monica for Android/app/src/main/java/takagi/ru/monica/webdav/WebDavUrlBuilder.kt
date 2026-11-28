@@ -11,6 +11,15 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  */
 object WebDavUrlBuilder {
 
+    /** Depth-one responses include the requested collection as well as its children. */
+    internal fun isCollectionItself(requestUrl: String, href: String?): Boolean {
+        val target = requestUrl.toHttpUrlOrNull() ?: return false
+        val collection = if (target.encodedPath.endsWith('/')) target else target.newBuilder().addPathSegment("").build()
+        val resource = href?.let(collection::resolve) ?: return false
+        return resource.scheme == target.scheme && resource.host == target.host && resource.port == target.port &&
+            resource.pathSegments.dropLastWhile(String::isEmpty) == target.pathSegments.dropLastWhile(String::isEmpty)
+    }
+
     private const val DAV_SEGMENT = "dav"
 
     /**

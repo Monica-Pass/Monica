@@ -299,6 +299,10 @@ class AttachmentFacade(
                 }
             }
 
+            if (attachment.sourceEnum == AttachmentSource.LOCAL && isStrictMdbxAttachment(attachment)) {
+                return@withContext stageNativeAttachment(attachment)
+            }
+
             // 4. 持久化（executor 返回的 Attachment 已经是完整记录，Room 只负责 insert）
             var id: Long? = null
             try {
@@ -436,6 +440,10 @@ class AttachmentFacade(
                         sourceBytes = bytes
                     ) } finally { bytes.fill(0) }
                 }
+            }
+
+            if (attachment.sourceEnum == AttachmentSource.LOCAL && isStrictMdbxAttachment(attachment)) {
+                return@withContext stageNativeAttachment(attachment)
             }
 
             var insertedId: Long? = null
@@ -815,6 +823,10 @@ class AttachmentFacade(
     /** Drop a superseded local record without deleting the binary in its former backend. */
     suspend fun forgetLocalAttachment(attachmentId: Long) = withContext(Dispatchers.IO) {
         val existing = repository.getById(attachmentId) ?: return@withContext
+        if (isStrictMdbxAttachment(existing)) {
+            deleteAttachment(attachmentId)
+            return@withContext
+        }
         mirrorAttachmentDeleteToMdbx(existing)
         repository.deleteById(attachmentId)
         existing.localPath?.let { storage.delete(it) }
@@ -827,22 +839,14 @@ class AttachmentFacade(
     ) = withContext(Dispatchers.IO) {
         val existing = repository.getById(attachmentId) ?: return@withContext
         if (existing.sourceEnum == AttachmentSource.LOCAL && isStrictMdbxAttachment(existing)) {
-            mirrorAttachmentDeleteToMdbx(existing)
-            try {
-                check(repository.deleteById(attachmentId) == 1) {
-                    "MDBX2 attachment metadata was not deleted"
-                }
-            } catch (error: Throwable) {
-                mirrorAttachmentToMdbx(existing)
-                throw error
-            }
-            existing.localPath?.let { path ->
-                if (!storage.delete(path)) {
-                    repository.insert(existing)
-                    mirrorAttachmentToMdbx(existing)
-                    error("MDBX2 attachment metadata was restored because its local blob could not be deleted")
-                }
-            }
+            val pending = if (existing.mdbxPendingAction == "delete") existing else existing.copy(
+                mdbxOperationId = java.util.UUID.randomUUID().toString(), mdbxPendingAction = "delete")
+            if (pending != existing) check(repository.update(pending) == 1)
+            mirrorAttachmentDeleteToMdbx(pending)
+            // Keep the deletion intent and encrypted bytes until projection removal succeeds.
+            // A retry uses the same native receipt even if a peer has since restored the asset.
+            check(repository.deleteById(attachmentId) == 1) { "MDBX attachment projection was not deleted" }
+            pending.localPath?.let { storage.delete(it) }
             return@withContext
         }
         mirrorAttachmentDeleteToMdbx(existing)
@@ -895,6 +899,11 @@ class AttachmentFacade(
         keepassContext: KeePassContext? = null
     ): Attachment {
         val existing = repository.getById(attachmentId) ?: throw AttachmentError.IoError
+        if (existing.mdbxPendingAction == "upload") return finishNativeAttachment(existing)
+        if (existing.mdbxPendingAction == "delete") {
+            deleteAttachment(attachmentId)
+            return existing.copy(isDeleted = true)
+        }
         if (existing.downloadStateEnum == AttachmentDownloadState.DOWNLOADED &&
             existing.localPath != null && storage.exists(existing.localPath)
         ) {
@@ -1050,6 +1059,7 @@ class AttachmentFacade(
                     parentPasswordId = targetOwner.passwordId,
                     parentSecureItemId = targetOwner.secureItemId,
                     source = AttachmentSource.LOCAL.name,
+                    mdbxAttachmentId = null, mdbxOperationId = null, mdbxPendingAction = null,
                     localPath = blob.relativePath,
                     wrappedCek = wrapped,
                     sizeBytes = blob.sizeBytes.takeIf { it > 0 } ?: ready.sizeBytes,
@@ -1064,6 +1074,11 @@ class AttachmentFacade(
                     isDeleted = false,
                     deletedAt = null
                 )
+                if (isStrictMdbxAttachment(cloned)) {
+                    sourceBw?.requireCurrent()
+                    created += stageNativeAttachment(cloned) to sourceBw
+                    return@forEach
+                }
                 val insertedId = try {
                     publishBitwarden(sourceBw) {
                         check(repository.getById(ready.id) == ready) { "Source attachment changed during copying" }
@@ -1088,6 +1103,8 @@ class AttachmentFacade(
         } catch (error: Throwable) {
             withContext(NonCancellable) {
                 created.asReversed().forEach { (cloned, sourceBw) ->
+                    // Cross-store copies can partially succeed; never undo committed native data.
+                    if (isStrictMdbxAttachment(cloned)) return@forEach
                     runCatching {
                         sourceBw?.requireCurrent()
                         mirrorAttachmentDeleteToMdbx(cloned)
@@ -1405,29 +1422,13 @@ class AttachmentFacade(
         val sourceParentId = sourceDatabaseId?.let { mdbxPasswordObjectId(sourceEntry) }
         val targetParentId = targetDatabaseId?.let { mdbxPasswordObjectId(targetEntry) }
 
-        try {
-            if (targetDatabaseId != null && targetParentId != null) {
-                readyAttachments.forEach { attachment ->
-                    vaultStore.upsertAttachment(targetDatabaseId, targetParentId, attachment)
-                }
-            }
-            if (sourceDatabaseId != null && sourceParentId != null) {
-                readyAttachments.forEach { attachment ->
-                    vaultStore.deleteAttachment(sourceDatabaseId, sourceParentId, attachment)
-                }
-            }
-        } catch (error: Throwable) {
-            if (sourceDatabaseId != null && sourceParentId != null) {
-                readyAttachments.forEach { attachment ->
-                    runCatching { vaultStore.upsertAttachment(sourceDatabaseId, sourceParentId, attachment) }
-                }
-            }
-            if (targetDatabaseId != null && targetParentId != null) {
-                readyAttachments.forEach { attachment ->
-                    runCatching { vaultStore.deleteAttachment(targetDatabaseId, targetParentId, attachment) }
-                }
-            }
-            throw error
+        // Cross-vault operations can partially commit. Never compensate by overwriting
+        // the source or deleting an already committed destination.
+        if (targetDatabaseId != null && targetParentId != null) {
+            readyAttachments.forEach { vaultStore.upsertAttachment(targetDatabaseId, targetParentId, it) }
+        }
+        if (sourceDatabaseId != null && sourceParentId != null) {
+            readyAttachments.forEach { vaultStore.deleteAttachment(sourceDatabaseId, sourceParentId, it) }
         }
         readyAttachments.size
     }
@@ -1438,17 +1439,8 @@ class AttachmentFacade(
             val vaultStore = mdbxVaultStore ?: return@withContext 0
             val parentEntryId = mdbxPasswordObjectId(sourceEntry)
             val attachments = repository.listByPassword(sourceEntry.id)
-            val deleted = mutableListOf<Attachment>()
-            try {
-                attachments.forEach { attachment ->
-                    vaultStore.deleteAttachment(databaseId, parentEntryId, attachment)
-                    deleted += attachment
-                }
-            } catch (error: Throwable) {
-                deleted.forEach { attachment ->
-                    runCatching { vaultStore.upsertAttachment(databaseId, parentEntryId, attachment) }
-                }
-                throw error
+            attachments.forEach { attachment ->
+                vaultStore.deleteAttachment(databaseId, parentEntryId, attachment)
             }
             attachments.size
         }
@@ -1691,6 +1683,45 @@ class AttachmentFacade(
         }
     }
 
+    private suspend fun stageNativeAttachment(attachment: Attachment): Attachment {
+        val staged = attachment.copy(mdbxAttachmentId = java.util.UUID.randomUUID().toString(),
+            mdbxOperationId = java.util.UUID.randomUUID().toString(), mdbxPendingAction = "upload",
+            downloadState = AttachmentDownloadState.PENDING.name)
+        val id = try { repository.insert(staged) } catch (failure: Throwable) {
+            staged.localPath?.let { storage.delete(it) }
+            throw failure
+        }
+        return finishNativeAttachment(staged.copy(id = id))
+    }
+
+    private suspend fun finishNativeAttachment(staged: Attachment): Attachment {
+        val active = takagi.ru.monica.repository.mdbxAttachmentAuthorization()
+        val owner = requireNotNull(resolveMdbxAttachmentOwner(staged))
+        val store = requireNotNull(mdbxVaultStore)
+        try {
+            store.upsertAttachment(owner.databaseId, owner.entryId, staged)
+            // Read the current native result: a peer may have edited it after our receipt.
+            val projected = store.refreshAttachmentProjection(owner.databaseId, owner.entryId, staged)
+                ?: error("Native attachment was removed after upload; refresh the vault")
+            try {
+                active()
+                check(repository.getById(staged.id)?.mdbxOperationId == staged.mdbxOperationId)
+                check(repository.update(projected) == 1)
+                active()
+            } catch (failure: Throwable) {
+                if (projected.localPath != staged.localPath) projected.localPath?.let { storage.delete(it) }
+                throw failure
+            }
+            if (staged.localPath != projected.localPath) staged.localPath?.let { storage.delete(it) }
+            return projected
+        } catch (failure: Throwable) {
+            withContext(NonCancellable) {
+                runCatching { repository.markDownloadState(staged.id, AttachmentDownloadState.FAILED) }
+            }
+            throw failure
+        }
+    }
+
     private suspend fun mirrorAttachmentToMdbx(
         attachment: Attachment,
         requireSuccess: Boolean = false
@@ -1698,6 +1729,14 @@ class AttachmentFacade(
         val vaultStore = mdbxVaultStore ?: return
         if (attachment.localPath.isNullOrBlank() || attachment.wrappedCek.isNullOrBlank()) return
         val owner = resolveMdbxAttachmentOwner(attachment) ?: return
+        if (vaultStore.requiresStrictMutationConsistency(owner.databaseId)) {
+            check(attachment.mdbxPendingAction != "delete") { "Finish the pending attachment deletion first" }
+            val staged = if (attachment.mdbxPendingAction == "upload") attachment else attachment.copy(
+                mdbxOperationId = java.util.UUID.randomUUID().toString(), mdbxPendingAction = "upload")
+            if (staged != attachment) check(repository.update(staged) == 1)
+            finishNativeAttachment(staged)
+            return
+        }
         try {
             vaultStore.upsertAttachment(owner.databaseId, owner.entryId, attachment)
         } catch (error: Throwable) {

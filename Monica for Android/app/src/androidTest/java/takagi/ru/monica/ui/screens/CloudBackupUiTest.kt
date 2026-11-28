@@ -6,7 +6,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.view.ContextThemeWrapper
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import takagi.ru.monica.localization.LocaleTestActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -51,7 +51,7 @@ import java.util.Locale
 /** Production backup components and an isolated disconnected WebDAV route; no cloud account is used. */
 @RunWith(AndroidJUnit4::class)
 class CloudBackupUiTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose = createAndroidComposeRule<LocaleTestActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val targetContext get() = instrumentation.targetContext
     private val events = mutableListOf<String>()
@@ -59,7 +59,6 @@ class CloudBackupUiTest {
     private var fontScale = 1f
     private var locale = Locale.SIMPLIFIED_CHINESE
     private var dark = false
-    private var originalConfiguration: Configuration? = null
     private var room: PasswordDatabase? = null
     private val preferenceNames = mutableSetOf<String>()
     private val preferencePrefix = "cloud_backup_ui_${System.nanoTime()}_"
@@ -84,15 +83,7 @@ class CloudBackupUiTest {
         }).getString(id)
 
     private fun show(content: @Composable () -> Unit) {
-        compose.activityRule.scenario.onActivity { activity ->
-            originalConfiguration = Configuration(activity.resources.configuration)
-            val configuration = Configuration(activity.resources.configuration).apply {
-                setLocale(this@CloudBackupUiTest.locale)
-                fontScale = this@CloudBackupUiTest.fontScale
-            }
-            @Suppress("DEPRECATION")
-            activity.resources.updateConfiguration(configuration, activity.resources.displayMetrics)
-        }
+        // Keep overrides local: restoring an Activity Configuration can replay stale rotation.
         compose.setContent {
             val config = Configuration(targetContext.resources.configuration).apply {
                 setLocale(this@CloudBackupUiTest.locale)
@@ -447,7 +438,7 @@ class CloudBackupUiTest {
 
     private fun capture(name: String, wait: Boolean = true) {
         if (wait) compose.waitForIdle()
-        val directory = File(targetContext.getExternalFilesDir(null), "cloud-backup-ui").apply { mkdirs() }
+        val directory = File(targetContext.filesDir, "cloud-backup-ui").apply { mkdirs() }
         val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: kotlin.error("Screenshot unavailable")
         File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
@@ -458,11 +449,6 @@ class CloudBackupUiTest {
         Espresso.closeSoftKeyboard()
         room?.close()
         preferenceNames.forEach { targetContext.deleteSharedPreferences(it) }
-        originalConfiguration?.let { config ->
-            compose.activityRule.scenario.onActivity { activity ->
-                @Suppress("DEPRECATION")
-                activity.resources.updateConfiguration(config, activity.resources.displayMetrics)
-            }
-        }
+
     }
 }

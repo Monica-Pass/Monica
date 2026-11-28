@@ -53,7 +53,8 @@ data class SteamAccount(
     val createdAt: Long,
     val updatedAt: Long,
     val categoryId: Long? = null,
-    val storageFolderId: String? = null
+    val storageFolderId: String? = null,
+    val mdbxBaseline: takagi.ru.monica.repository.MdbxStoredVaultEntry? = null
 ) {
     val hasRealSteamId: Boolean
         get() = steamId.matches(Regex("""7656119\d{10}"""))

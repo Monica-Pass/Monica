@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scan_incomplete">Einige Einträge konnten nicht geprüft werden</string>
+    <string name="autofill_save_scan_incomplete_description">Ein passender Eintrag könnte bereits vorhanden sein. Erneut versuchen, einen geladenen Eintrag wählen oder ausdrücklich einen neuen erstellen.</string>
+</resources>

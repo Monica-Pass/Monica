@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">Wszystkie</string>
+    <string name="generator_history_no_matches">Brak wpisów w tej kategorii</string>
+    <string name="generator_history_show_all">Pokaż wszystkie</string>
+    <string name="generator_history_vault_hint">Historia generowania nie oznacza aktualizacji sejfu. Zapisanie lub aktualizacja wpisu w sejfie nadal wymaga potwierdzenia.</string>
+</resources>

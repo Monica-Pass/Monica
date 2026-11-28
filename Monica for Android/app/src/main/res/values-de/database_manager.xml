@@ -30,4 +30,7 @@
     <string name="manager_parent">Oben</string>
     <string name="manager_right_pane">Rechter Bereich</string>
     <string name="manager_switch_pane">Bereich wechseln</string>
+    <string name="manager_resume_transfer">Ordnerübertragung fortsetzen</string>
+    <string name="mdbx_saved_pending_sync">Lokal gespeichert · Synchronisierung ausstehend</string>
+    <string name="mdbx_saved_sync_failed">Lokal gespeichert · Synchronisierung fehlgeschlagen</string>
 </resources>

@@ -113,6 +113,17 @@ data class Attachment(
     @ColumnInfo(name = "keepass_binary_ref")
     val keepassBinaryRef: String? = null,
 
+    /** Native identity, never derived from the cache path or presentation name. */
+    @ColumnInfo(name = "mdbx_attachment_id", defaultValue = "NULL")
+    val mdbxAttachmentId: String? = null,
+
+    /** Durable upload/delete intent; retained until the local projection is published. */
+    @ColumnInfo(name = "mdbx_operation_id", defaultValue = "NULL")
+    val mdbxOperationId: String? = null,
+
+    @ColumnInfo(name = "mdbx_pending_action", defaultValue = "NULL")
+    val mdbxPendingAction: String? = null,
+
     /** [AttachmentDownloadState] 的 DB 存储形式（字符串）。 */
     @ColumnInfo(name = "download_state")
     val downloadState: String,

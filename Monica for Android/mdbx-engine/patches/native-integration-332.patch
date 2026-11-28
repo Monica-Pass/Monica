@@ -1,0 +1,2121 @@
+diff --git a/crates/mdbx-ffi/src/attachment_facade.rs b/crates/mdbx-ffi/src/attachment_facade.rs
+--- a/crates/mdbx-ffi/src/attachment_facade.rs
++++ b/crates/mdbx-ffi/src/attachment_facade.rs
+@@ -182,7 +182,7 @@
+     operation_id: &str,
+     commands: &[MdbxAttachmentBatchCommand],
+     limits: MdbxAttachmentBatchLimits,
+-) -> Result<usize, MdbxFfiError> {
++) -> Result<usize, super::operation_outcome::NativeWriteFailure> {
+     if operation_id.trim().is_empty() {
+         return Err(StorageError::Validation("operation_id must not be empty".to_string()).into());
+     }
+@@ -295,7 +295,7 @@
+     Ok(chunk_size)
+ }
+ 
+-fn validate_attachment_batch_text(value: &str, field: &str) -> Result<(), MdbxFfiError> {
++fn validate_attachment_batch_text(value: &str, field: &str) -> Result<(), super::operation_outcome::NativeWriteFailure> {
+     if value.trim().is_empty() || value.len() > 512 {
+         return Err(StorageError::Validation(format!(
+             "attachment {field} must contain 1 to 512 UTF-8 bytes"
+@@ -310,7 +310,7 @@
+     actual: usize,
+     per_command_limit: usize,
+     total_limit: usize,
+-) -> Result<(), MdbxFfiError> {
++) -> Result<(), super::operation_outcome::NativeWriteFailure> {
+     if actual > per_command_limit {
+         return Err(StorageError::ResourceLimit {
+             resource: "attachment batch command plaintext bytes".to_string(),
+@@ -514,6 +514,17 @@
+     chunk_size: usize,
+     attachment_ids: &[String],
+ ) -> StorageResult<Vec<Attachment>> {
++    execute_attachment_batch_commands_with_storage(conn,ctx,commands,chunk_size,attachment_ids,false)
++}
++
++pub(crate) fn execute_attachment_batch_commands_with_storage(
++    conn: &VaultConnection,
++    ctx: &CommitContext,
++    commands: Vec<MdbxAttachmentBatchCommand>,
++    chunk_size: usize,
++    attachment_ids: &[String],
++    external_content: bool,
++) -> StorageResult<Vec<Attachment>> {
+     for command in commands {
+         match command {
+             MdbxAttachmentBatchCommand::Create {
+@@ -539,13 +550,16 @@
+                     },
+                 )?;
+                 let mut reader = Cursor::new(content);
+-                AttachmentRepo::write_content_from_reader_with_options(
++                if external_content {
++                    AttachmentRepo::write_external_content_from_reader_with_options(conn,ctx,&attachment_id,
++                        &mut reader,AttachmentWriteOptions::exact(chunk_size, original_size),&vault_blob_store(conn)?)?;
++                } else { AttachmentRepo::write_content_from_reader_with_options(
+                     conn,
+                     ctx,
+                     &attachment_id,
+                     &mut reader,
+                     AttachmentWriteOptions::exact(chunk_size, original_size),
+-                )?;
++                )?; }
+             }
+             MdbxAttachmentBatchCommand::Replace {
+                 attachment_id,
+@@ -553,13 +567,16 @@
+             } => {
+                 let original_size = content.len() as u64;
+                 let mut reader = Cursor::new(content);
+-                AttachmentRepo::write_content_from_reader_with_options(
++                if external_content {
++                    AttachmentRepo::write_external_content_from_reader_with_options(conn,ctx,&attachment_id,
++                        &mut reader,AttachmentWriteOptions::exact(chunk_size, original_size),&vault_blob_store(conn)?)?;
++                } else { AttachmentRepo::write_content_from_reader_with_options(
+                     conn,
+                     ctx,
+                     &attachment_id,
+                     &mut reader,
+                     AttachmentWriteOptions::exact(chunk_size, original_size),
+-                )?;
++                )?; }
+             }
+             MdbxAttachmentBatchCommand::Rename {
+                 attachment_id,
+@@ -1171,7 +1188,7 @@
+         limits: MdbxAttachmentBatchLimits,
+     ) -> Result<MdbxAttachmentBatchResult, MdbxFfiError> {
+         let chunk_size =
+-            validate_attachment_batch_operation_inputs(&operation_id, &commands, limits)?;
++            validate_attachment_batch_operation_inputs(&operation_id, &commands, limits).map_err(|failure| failure.error)?;
+         let intent_hash = hash_attachment_batch_intent(&operation_id, &commands, limits);
+         let attachment_ids = attachment_batch_ids(&commands);
+         execute_attachment_batch_operation(
+diff --git a/crates/mdbx-ffi/src/guarded_write_facade.rs b/crates/mdbx-ffi/src/guarded_write_facade.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/mdbx-ffi/src/guarded_write_facade.rs
+@@ -0,0 +1,260 @@
++//! Optimistic editor writes. The causal frontier is checked inside the same
++//! IMMEDIATE transaction as objects, history, branch heads and sync deltas.
++use std::collections::BTreeMap;
++
++use mdbx_storage::error::StorageError;
++use mdbx_storage::repo::{
++    BranchRepo, CommitContext, CommitOperation, OperationCoordinator, OperationExecution,
++    WriteOperationRequest,
++};
++use sha2::{Digest, Sha256};
++
++use super::{MdbxBranchInfo, MdbxFfiError, MdbxVault, MdbxWriteCommand, MdbxWriteOperationResult};
++
++/// The complete causal frontier, captured before the reads used to edit.
++/// Names are display metadata; immutable IDs select the write branch.
++#[derive(Debug, Clone, uniffi::Record)]
++pub struct MdbxVaultRevision {
++    pub vault_id: String,
++    pub branches: Vec<MdbxBranchInfo>,
++}
++
++pub(crate) struct PreparedRevision {
++    vault_id: String,
++    branch_id: String,
++    heads: BTreeMap<String, String>,
++}
++
++impl PreparedRevision {
++    pub(crate) fn new(
++        vault: &MdbxVault,
++        revision: MdbxVaultRevision,
++        branch_id: String,
++    ) -> Result<Self, MdbxFfiError> {
++        if revision.vault_id != vault.vault_id
++            || revision.branches.is_empty()
++            || revision.branches.len() > 256
++        {
++            return Err(StorageError::Validation("invalid vault revision".into()).into());
++        }
++        let mut heads = BTreeMap::new();
++        for branch in revision.branches {
++            super::validate_uuid(&branch.branch_id, "branch_id")?;
++            super::validate_uuid(&branch.head_commit_id, "head_commit_id")?;
++            if heads
++                .insert(branch.branch_id, branch.head_commit_id)
++                .is_some()
++            {
++                return Err(StorageError::Validation("duplicate revision branch".into()).into());
++            }
++        }
++        if !heads.contains_key(&branch_id) {
++            return Err(
++                StorageError::Validation("write branch missing from revision".into()).into(),
++            );
++        }
++        Ok(Self {
++            vault_id: revision.vault_id,
++            branch_id,
++            heads,
++        })
++    }
++
++    pub(crate) fn guard_intent(&self, intent: &[u8]) -> Vec<u8> {
++        let mut hash = Sha256::new();
++        let mut part = |bytes: &[u8]| {
++            hash.update((bytes.len() as u64).to_le_bytes());
++            hash.update(bytes);
++        };
++        part(b"mdbx-guarded-native-operation-v1");
++        part(self.vault_id.as_bytes());
++        part(self.branch_id.as_bytes());
++        for (id, head) in &self.heads {
++            part(id.as_bytes());
++            part(head.as_bytes());
++        }
++        part(intent);
++        hash.finalize().to_vec()
++    }
++
++    pub(crate) fn check(
++        &self,
++        conn: &mdbx_storage::connection::VaultConnection,
++    ) -> mdbx_storage::error::StorageResult<()> {
++        let actual: BTreeMap<_, _> = BranchRepo::list(conn)?
++            .into_iter()
++            .map(|branch| (branch.branch_id, branch.head_commit_id))
++            .collect();
++        if actual != self.heads || conn.vault_id()? != self.vault_id {
++            return Err(StorageError::RevisionConflict);
++        }
++        Ok(())
++    }
++}
++
++#[uniffi::export]
++impl MdbxVault {
++    /// The same guarded atomic operation, with content-addressed external ciphertext.
++    /// Object/attachment references, receipt and sync delta commit together. Rolled-back
++    /// immutable ciphertext may remain unreferenced for the existing lease-aware GC.
++    pub fn execute_guarded_external_native_operation_reported(
++        &self, revision: MdbxVaultRevision, branch_id: String, operation_id: String,
++        operation_kind: String, commands: Vec<MdbxWriteCommand>,
++        attachment_commands: Vec<super::MdbxAttachmentBatchCommand>,
++        limits: super::MdbxCompositeWriteOperationLimits,
++    ) -> super::MdbxNativeWriteOutcome {
++        let recovery_id=operation_id.clone();
++        let execute=|| -> Result<_,super::operation_outcome::NativeWriteFailure> {
++            let guard=PreparedRevision::new(self,revision,branch_id.clone())?;
++            super::write_facade::execute_native_write_operation_reported_with_storage(self,
++                super::write_facade::CompositeWriteOperation { branch_id:Some(branch_id),operation_id,
++                    operation_kind,commands,attachment_commands,write_limits:limits.write_limits.into_internal()?,
++                    attachment_limits:limits.attachment_limits },Some(guard),true)
++        };
++        super::operation_outcome::outcome(self,recovery_id,execute())
++    }
++    /// Report a checked rejection/rollback separately from an uncertain failure.
++    /// The legacy throwing API and on-disk operation identities are unchanged.
++    pub fn execute_guarded_native_operation_reported(
++        &self,
++        revision: MdbxVaultRevision,
++        branch_id: String,
++        operation_id: String,
++        operation_kind: String,
++        commands: Vec<MdbxWriteCommand>,
++        attachment_commands: Vec<super::MdbxAttachmentBatchCommand>,
++        limits: super::MdbxCompositeWriteOperationLimits,
++    ) -> super::MdbxNativeWriteOutcome {
++        let recovery_id = operation_id.clone();
++        let execute = || -> Result<_, super::operation_outcome::NativeWriteFailure> {
++            let guard = PreparedRevision::new(self, revision, branch_id.clone())?;
++            super::write_facade::execute_native_write_operation_reported(self,
++                super::write_facade::CompositeWriteOperation {
++                    branch_id: Some(branch_id), operation_id, operation_kind, commands, attachment_commands,
++                    write_limits: limits.write_limits.into_internal()?, attachment_limits: limits.attachment_limits,
++                }, Some(guard))
++        };
++        super::operation_outcome::outcome(self, recovery_id, execute())
++    }
++
++    /// Read before and after a group of native reads; matching frontiers establish
++    /// a stable editor baseline. The write checks it again inside its transaction.
++    pub fn get_vault_revision(&self) -> Result<MdbxVaultRevision, MdbxFfiError> {
++        Ok(MdbxVaultRevision {
++            vault_id: self.vault_id.clone(),
++            branches: self.list_branches()?,
++        })
++    }
++
++    /// Object-only, attachment-only or combined native mutation. Returns only
++    /// committed identities: projection/disclosure is a separate, retryable read.
++    pub fn execute_guarded_native_operation(
++        &self,
++        revision: MdbxVaultRevision,
++        branch_id: String,
++        operation_id: String,
++        operation_kind: String,
++        commands: Vec<MdbxWriteCommand>,
++        attachment_commands: Vec<super::MdbxAttachmentBatchCommand>,
++        limits: super::MdbxCompositeWriteOperationLimits,
++    ) -> Result<super::MdbxNativeWriteResult, MdbxFfiError> {
++        let guard = PreparedRevision::new(self, revision, branch_id.clone())?;
++        super::write_facade::execute_native_write_operation(
++            self,
++            super::write_facade::CompositeWriteOperation {
++                branch_id: Some(branch_id),
++                operation_id,
++                operation_kind,
++                commands,
++                attachment_commands,
++                write_limits: limits.write_limits.into_internal()?,
++                attachment_limits: limits.attachment_limits,
++            },
++            Some(guard),
++        )
++    }
++
++    /// A stale editor never overwrites an intervening commit, including a commit
++    /// on another branch. Replaying the same operation ID and intent is idempotent.
++    pub fn execute_guarded_write_operation(
++        &self,
++        expected_vault_id: String,
++        expected_branches: Vec<MdbxBranchInfo>,
++        operation_id: String,
++        commands: Vec<MdbxWriteCommand>,
++    ) -> Result<MdbxWriteOperationResult, MdbxFfiError> {
++        if expected_vault_id != self.vault_id
++            || expected_branches.is_empty()
++            || expected_branches.len() > 256
++        {
++            return Err(StorageError::Validation("invalid editor revision".into()).into());
++        }
++        let mut expected = BTreeMap::new();
++        for branch in &expected_branches {
++            super::validate_uuid(&branch.branch_id, "branch_id")?;
++            super::validate_uuid(&branch.head_commit_id, "head_commit_id")?;
++            if expected
++                .insert(branch.branch_id.clone(), branch.head_commit_id.clone())
++                .is_some()
++            {
++                return Err(StorageError::Validation("duplicate editor branch".into()).into());
++            }
++        }
++        let main: Vec<_> = expected_branches
++            .iter()
++            .filter(|b| b.branch_name == "main")
++            .collect();
++        if main.len() != 1 {
++            return Err(StorageError::Validation("editor branch is ambiguous".into()).into());
++        }
++        let prepared = OperationCoordinator::prepare(
++            WriteOperationRequest::new(
++                operation_id,
++                "native-password-editor",
++                commands.into_iter().map(Into::into).collect(),
++            )
++            .with_branch_id(main[0].branch_id.clone()),
++        )?;
++        let mut hash = Sha256::new();
++        hash.update(b"mdbx-guarded-editor-v1");
++        hash.update(expected_vault_id.as_bytes());
++        for (id, head) in &expected {
++            hash.update(id.as_bytes());
++            hash.update(head.as_bytes());
++        }
++        hash.update(prepared.intent_hash());
++        let operation = CommitOperation::new(
++            prepared.operation_id(),
++            prepared.operation_kind(),
++            "",
++            prepared.commit_kind(),
++            prepared.change_scope(),
++            prepared.changed_objects().to_vec(),
++        )
++        .with_branch_id(main[0].branch_id.clone())
++        .with_intent_hash(hash.finalize().to_vec());
++        let conn = self.conn.lock().map_err(MdbxFfiError::from)?;
++        let ctx = CommitContext::new(self.device_id.clone());
++        let execution = ctx.run_operation(&conn, operation, |scoped| {
++            let actual: BTreeMap<_, _> = BranchRepo::list(&conn)?
++                .into_iter()
++                .map(|b| (b.branch_id, b.head_commit_id))
++                .collect();
++            if actual != expected || conn.vault_id()? != expected_vault_id {
++                return Err(StorageError::ConstraintViolation(
++                    "editor revision changed; reload before saving".into(),
++                ));
++            }
++            prepared.apply(&conn, scoped)
++        })?;
++        let (commit_id, already_committed) = match execution {
++            OperationExecution::Applied { commit_id, .. } => (commit_id, false),
++            OperationExecution::AlreadyCommitted { commit_id } => (commit_id, true),
++        };
++        Ok(super::write_facade::write_operation_result(
++            prepared.changed_objects(),
++            commit_id,
++            already_committed,
++        ))
++    }
++}
+diff --git a/crates/mdbx-ffi/src/history_facade.rs b/crates/mdbx-ffi/src/history_facade.rs
+--- a/crates/mdbx-ffi/src/history_facade.rs
++++ b/crates/mdbx-ffi/src/history_facade.rs
+@@ -56,6 +56,17 @@
+ 
+ #[uniffi::export]
+ impl MdbxVault {
++    /// Authenticated durable receipt for recovery after losing a write response.
++    /// None means absent in this copy, not a global proof of non-commit.
++    pub fn get_operation_receipt(
++        &self,
++        operation_id: String,
++    ) -> Result<Option<MdbxCommitHistoryItemV2>, MdbxFfiError> {
++        let conn = self.conn.lock().map_err(MdbxFfiError::from)?;
++        Ok(CommitHistoryRepo::get_operation(&conn, &operation_id)?
++            .map(commit_history_item_v2_from_storage))
++    }
++
+     pub fn list_branches(&self) -> Result<Vec<MdbxBranchInfo>, MdbxFfiError> {
+         let conn = self.conn.lock().map_err(MdbxFfiError::from)?;
+         Ok(BranchRepo::list(&conn)?
+diff --git a/crates/mdbx-ffi/src/lib.rs b/crates/mdbx-ffi/src/lib.rs
+--- a/crates/mdbx-ffi/src/lib.rs
++++ b/crates/mdbx-ffi/src/lib.rs
+@@ -9,11 +9,13 @@
+ mod collection_facade;
+ mod conflict_facade;
+ mod extension_facade;
++mod guarded_write_facade;
+ mod history_action_facade;
+ mod history_facade;
+ mod integrity_root_facade;
+ mod lifecycle_facade;
+ mod object_facade;
++mod operation_outcome;
+ mod runtime_facade;
+ mod security_facade;
+ mod session_facade;
+@@ -30,11 +32,13 @@
+ pub use collection_facade::*;
+ pub use conflict_facade::*;
+ pub use extension_facade::*;
++pub use guarded_write_facade::*;
+ pub use history_action_facade::*;
+ pub use history_facade::*;
+ pub use integrity_root_facade::*;
+ pub use lifecycle_facade::*;
+ pub use object_facade::*;
++pub use operation_outcome::*;
+ pub(crate) use object_facade::{parse_object_type_id, parse_payload_json, parse_relation_kind};
+ pub use runtime_facade::*;
+ #[cfg(test)]
+@@ -92,12 +96,17 @@
+     InvalidExtensionId { extension_id: String },
+     #[error("invalid extension feature ID: {feature_id}")]
+     InvalidExtensionFeatureId { feature_id: String },
++    #[error("vault revision changed; reload before saving")]
++    RevisionConflict,
+ }
+ 
+ impl From<StorageError> for MdbxFfiError {
+     fn from(value: StorageError) -> Self {
+-        MdbxFfiError::Storage {
+-            message: value.to_string(),
++        match value {
++            StorageError::RevisionConflict => MdbxFfiError::RevisionConflict,
++            value => MdbxFfiError::Storage {
++                message: value.to_string(),
++            },
+         }
+     }
+ }
+diff --git a/crates/mdbx-ffi/src/lifecycle_facade.rs b/crates/mdbx-ffi/src/lifecycle_facade.rs
+--- a/crates/mdbx-ffi/src/lifecycle_facade.rs
++++ b/crates/mdbx-ffi/src/lifecycle_facade.rs
+@@ -391,7 +391,7 @@
+ use std::path::Path;
+ 
+ use mdbx_core::model::Tombstone;
+-use mdbx_storage::backup::{BackupService, VaultBackupInfo};
++use mdbx_storage::backup::VaultBackupInfo;
+ use mdbx_storage::health_repair::{
+     HealthRepairApplyResult, HealthRepairBlocker, HealthRepairChoice, HealthRepairDecision,
+     HealthRepairItem, HealthRepairItemKind, HealthRepairPlan, HealthRepairService,
+@@ -417,7 +417,14 @@
+ 
+     pub fn create_backup(&self, destination: String) -> Result<MdbxBackupInfo, MdbxFfiError> {
+         let conn = self.conn.lock().map_err(MdbxFfiError::from)?;
+-        Ok(BackupService::create_portable_copy(&conn, Path::new(&destination))?.into())
++        Ok(mdbx_storage::complete_backup::create_complete_copy(&conn, Path::new(&destination))?.into())
++    }
++
++    /// Restore an opened, unlocked complete backup into a new independent location.
++    /// Verifies the manifest against native current/history/snapshot references first.
++    pub fn restore_complete_backup(&self, destination: String) -> Result<MdbxBackupInfo, MdbxFfiError> {
++        let conn=self.conn.lock().map_err(MdbxFfiError::from)?;
++        Ok(mdbx_storage::complete_backup::restore_complete_copy(&conn,Path::new(&destination))?.into())
+     }
+ 
+     pub fn health_check(&self) -> Result<MdbxHealthCheckResult, MdbxFfiError> {
+diff --git a/crates/mdbx-ffi/src/operation_outcome.rs b/crates/mdbx-ffi/src/operation_outcome.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/mdbx-ffi/src/operation_outcome.rs
+@@ -0,0 +1,70 @@
++use mdbx_storage::error::StorageError;
++use mdbx_storage::repo::OperationCoordinatorError;
++use super::{MdbxFfiError, MdbxNativeWriteResult, MdbxVault};
++
++/// Stable categories, without payloads, paths or engine exception strings.
++#[derive(Debug, Clone, Copy, uniffi::Enum)]
++pub enum MdbxNativeWriteFailureCode { Validation, ResourceLimit, RevisionConflict, Storage }
++
++/// NotApplied describes this invocation in this opened copy. Callers must still
++/// verify their durable source identity and retain material for unknown results.
++#[derive(Debug, Clone, uniffi::Enum)]
++pub enum MdbxNativeWriteOutcome {
++    Committed { result: MdbxNativeWriteResult },
++    NotApplied { code: MdbxNativeWriteFailureCode },
++    Unknown { code: MdbxNativeWriteFailureCode },
++}
++
++pub(crate) struct NativeWriteFailure {
++    pub error: MdbxFfiError,
++    pub code: MdbxNativeWriteFailureCode,
++    pub not_applied: bool,
++}
++
++impl From<MdbxFfiError> for NativeWriteFailure {
++    fn from(error: MdbxFfiError) -> Self {
++        let code = match &error {
++            MdbxFfiError::RevisionConflict => MdbxNativeWriteFailureCode::RevisionConflict,
++            MdbxFfiError::Serialization { .. } => MdbxNativeWriteFailureCode::Validation,
++            _ => MdbxNativeWriteFailureCode::Storage,
++        };
++        Self { error, code, not_applied: true }
++    }
++}
++
++impl From<StorageError> for NativeWriteFailure {
++    fn from(error: StorageError) -> Self {
++        let code = match &error {
++            StorageError::ResourceLimit { .. } => MdbxNativeWriteFailureCode::ResourceLimit,
++            StorageError::RevisionConflict => MdbxNativeWriteFailureCode::RevisionConflict,
++            StorageError::Validation(_) => MdbxNativeWriteFailureCode::Validation,
++            _ => MdbxNativeWriteFailureCode::Storage,
++        };
++        Self { error: error.into(), code, not_applied: true }
++    }
++}
++
++impl From<OperationCoordinatorError> for NativeWriteFailure {
++    fn from(error: OperationCoordinatorError) -> Self {
++        match error {
++            OperationCoordinatorError::Storage(error) => error.into(),
++            other => MdbxFfiError::from(other).into(),
++        }
++    }
++}
++
++pub(crate) fn outcome(vault: &MdbxVault, operation_id: String,
++    result: Result<MdbxNativeWriteResult, NativeWriteFailure>) -> MdbxNativeWriteOutcome {
++    match result {
++        Ok(result) => MdbxNativeWriteOutcome::Committed { result },
++        Err(failure) => {
++            // A changed retry may fail preflight although this ID already committed.
++            // An absent receipt alone never promotes an unknown result.
++            if failure.not_applied && matches!(vault.get_operation_receipt(operation_id), Ok(None)) {
++                MdbxNativeWriteOutcome::NotApplied { code: failure.code }
++            } else {
++                MdbxNativeWriteOutcome::Unknown { code: failure.code }
++            }
++        }
++    }
++}
+diff --git a/crates/mdbx-ffi/src/runtime_facade.rs b/crates/mdbx-ffi/src/runtime_facade.rs
+--- a/crates/mdbx-ffi/src/runtime_facade.rs
++++ b/crates/mdbx-ffi/src/runtime_facade.rs
+@@ -55,6 +55,15 @@
+     }
+ }
+ 
++/// Additive feature negotiation: old manifest wire layouts and disk formats stay unchanged.
++#[uniffi::export]
++pub fn mdbx_runtime_capabilities() -> Vec<String> {
++    ["guarded-native-operation-v1", "durable-operation-receipt-v1", "reported-write-outcome-v1",
++     "guarded-external-native-operation-v1", "complete-backup-current-history-snapshot-v1",
++     "verified-complete-backup-restore-v1", "lossless-payload-json-v1"]
++        .into_iter().map(str::to_owned).collect()
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/mdbx-ffi/src/tests.rs b/crates/mdbx-ffi/src/tests.rs
+--- a/crates/mdbx-ffi/src/tests.rs
++++ b/crates/mdbx-ffi/src/tests.rs
+@@ -26,6 +26,44 @@
+         device_id: "ffi-attachment-device".to_string(),
+         vault_id: init.vault_id,
+     }
++}
++
++#[test]
++fn guarded_editor_commit_is_atomic_stale_safe_and_idempotent() {
++    let vault = ffi_test_vault();
++    let project = Uuid::new_v4().to_string();
++    let entry = Uuid::new_v4().to_string();
++    let branches = vault.list_branches().unwrap();
++    let operation = Uuid::new_v4().to_string();
++    let commands = vec![
++        MdbxWriteCommand::CreateProject { project_id: project.clone(), title: "fixture".into() },
++        MdbxWriteCommand::CreateEntry { entry_id: entry.clone(), project_id: project.clone(),
++            entry_type: "login".into(), title: "before".into(), payload_json: r#"{"password_plain":"synthetic","future":9007199254740993}"#.into() },
++    ];
++    let saved = vault.execute_guarded_write_operation(vault.vault_id.clone(), branches.clone(),
++        operation.clone(), commands.clone()).unwrap();
++    assert!(!saved.already_committed);
++    let replay = vault.execute_guarded_write_operation(vault.vault_id.clone(), branches.clone(),
++        operation, commands).unwrap();
++    assert!(replay.already_committed);
++    assert_eq!(saved.commit_id, replay.commit_id);
++    let update = MdbxWriteCommand::UpdateEntry { entry_id: entry.clone(), project_id: project.clone(),
++        entry_type: "login".into(), title: "after".into(), payload_json: r#"{"password_plain":"changed"}"#.into() };
++    assert!(vault.execute_guarded_write_operation(vault.vault_id.clone(), branches,
++        Uuid::new_v4().to_string(), vec![update.clone()]).is_err());
++    assert_eq!(vault.get_object_summary(entry.clone()).unwrap().unwrap().title, "before");
++    let current = vault.list_branches().unwrap();
++    let missing = MdbxWriteCommand::DeleteEntry { entry_id: Uuid::new_v4().to_string(), project_id: project };
++    assert!(vault.execute_guarded_write_operation(vault.vault_id.clone(), current.clone(),
++        Uuid::new_v4().to_string(), vec![update.clone(), missing]).is_err());
++    assert_eq!(vault.get_object_summary(entry.clone()).unwrap().unwrap().title, "before");
++    assert_eq!(vault.list_branches().unwrap()[0].head_commit_id, saved.commit_id);
++    let final_save = vault.execute_guarded_write_operation(vault.vault_id.clone(), current,
++        Uuid::new_v4().to_string(), vec![update]).unwrap();
++    let history = vault.get_commit_history(final_save.commit_id.clone()).unwrap().unwrap();
++    assert!(history.parent_ids.contains(&saved.commit_id));
++    assert_eq!(history.changes.len(), 1);
++    assert_eq!(history.operation_kind.as_deref(), Some("native-password-editor"));
+ }
+ 
+ fn ffi_test_extension_profile(namespace: &str) -> MdbxExtensionProfile {
+diff --git a/crates/mdbx-ffi/src/write_facade.rs b/crates/mdbx-ffi/src/write_facade.rs
+--- a/crates/mdbx-ffi/src/write_facade.rs
++++ b/crates/mdbx-ffi/src/write_facade.rs
+@@ -116,6 +116,15 @@
+     },
+     RemoveObjectLabelAssignment {
+         assignment_id: String,
++    },
++    /// Create a native object without downgrading its payload schema.
++    CreateObject {
++        object_id: String,
++        collection_id: String,
++        object_type_id: String,
++        title: String,
++        payload_json: String,
++        payload_schema_version: u32,
+     },
+ }
+ 
+@@ -217,7 +226,7 @@
+ 
+ use super::attachment_facade::{
+     attachment_batch_changes, attachment_batch_ids, attachment_record_from_core,
+-    execute_attachment_batch_commands, hash_attachment_batch_intent, update_attachment_intent_part,
++    hash_attachment_batch_intent, update_attachment_intent_part,
+     validate_attachment_batch_operation_inputs,
+ };
+ use super::{
+@@ -257,6 +266,11 @@
+             } => Self::RestoreProject {
+                 project_id,
+                 parent_project_id,
++            },
++            MdbxWriteCommand::CreateObject {
++                object_id, collection_id, object_type_id, title, payload_json, payload_schema_version,
++            } => Self::CreateObject {
++                object_id, collection_id, object_type_id, title, payload_json, payload_schema_version,
+             },
+             MdbxWriteCommand::CreateEntry {
+                 entry_id,
+@@ -455,6 +469,59 @@
+     vault: &MdbxVault,
+     request: CompositeWriteOperation,
+ ) -> Result<MdbxCompositeWriteOperationResult, MdbxFfiError> {
++    if request.commands.is_empty() || request.attachment_commands.is_empty() {
++        return Err(StorageError::Validation(
++            "composite write operation requires generic and attachment commands".into(),
++        )
++        .into());
++    }
++    let result = execute_native_write_operation(vault, request, None)?;
++    let conn = vault.conn.lock().map_err(MdbxFfiError::from)?;
++    let attachments = result
++        .attachment_ids
++        .iter()
++        .map(|id| {
++            AttachmentRepo::get_by_id(&conn, id)?.ok_or_else(|| StorageError::NotFound(id.clone()))
++        })
++        .collect::<StorageResult<Vec<_>>>()?
++        .iter()
++        .map(attachment_record_from_core)
++        .collect::<Result<Vec<_>, _>>()?;
++    Ok(MdbxCompositeWriteOperationResult {
++        operation: result.operation,
++        attachments,
++    })
++}
++
++/// Receipt-only result: no fallible object disclosure after the commit boundary.
++#[derive(Debug, Clone, uniffi::Record)]
++pub struct MdbxNativeWriteResult {
++    pub operation: MdbxWriteOperationResult,
++    pub attachment_ids: Vec<String>,
++}
++
++pub(crate) fn execute_native_write_operation(
++    vault: &MdbxVault,
++    request: CompositeWriteOperation,
++    guard: Option<super::guarded_write_facade::PreparedRevision>,
++) -> Result<MdbxNativeWriteResult, MdbxFfiError> {
++    execute_native_write_operation_reported(vault, request, guard).map_err(|failure| failure.error)
++}
++
++pub(crate) fn execute_native_write_operation_reported(
++    vault: &MdbxVault,
++    request: CompositeWriteOperation,
++    guard: Option<super::guarded_write_facade::PreparedRevision>,
++) -> Result<MdbxNativeWriteResult, super::operation_outcome::NativeWriteFailure> {
++    execute_native_write_operation_reported_with_storage(vault, request, guard, false)
++}
++
++pub(crate) fn execute_native_write_operation_reported_with_storage(
++    vault: &MdbxVault,
++    request: CompositeWriteOperation,
++    guard: Option<super::guarded_write_facade::PreparedRevision>,
++    external_content: bool,
++) -> Result<MdbxNativeWriteResult, super::operation_outcome::NativeWriteFailure> {
+     let CompositeWriteOperation {
+         branch_id,
+         operation_id,
+@@ -464,90 +531,113 @@
+         write_limits,
+         attachment_limits,
+     } = request;
+-    if commands.is_empty() || attachment_commands.is_empty() {
+-        return Err(StorageError::Validation(
+-            "composite write operation requires generic and attachment commands".to_string(),
+-        )
+-        .into());
+-    }
+-    let storage_commands = commands.into_iter().map(Into::into).collect();
+-    let mut generic_request = WriteOperationRequest::new(
+-        operation_id.clone(),
+-        operation_kind.clone(),
+-        storage_commands,
+-    )
+-    .with_limits(write_limits);
+-    if let Some(branch_id) = &branch_id {
+-        generic_request = generic_request.with_branch_id(branch_id.clone());
+-    }
+-    let prepared = OperationCoordinator::prepare(generic_request)?;
+-    let chunk_size = validate_attachment_batch_operation_inputs(
+-        &operation_id,
+-        &attachment_commands,
+-        attachment_limits,
+-    )?;
+-    let attachment_intent_hash =
++    if commands.is_empty() && attachment_commands.is_empty() {
++        return Err(StorageError::Validation("native operation requires commands".into()).into());
++    }
++    let prepared = if commands.is_empty() {
++        None
++    } else {
++        let mut request = WriteOperationRequest::new(
++            operation_id.clone(),
++            operation_kind.clone(),
++            commands.into_iter().map(Into::into).collect(),
++        )
++        .with_limits(write_limits);
++        if let Some(branch) = &branch_id {
++            request = request.with_branch_id(branch.clone());
++        }
++        Some(OperationCoordinator::prepare(request)?)
++    };
++    let chunk_size = if attachment_commands.is_empty() {
++        0
++    } else {
++        validate_attachment_batch_operation_inputs(
++            &operation_id,
++            &attachment_commands,
++            attachment_limits,
++        )?
++    };
++    let attachment_intent =
+         hash_attachment_batch_intent(&operation_id, &attachment_commands, attachment_limits);
+-    let intent_hash = hash_composite_write_intent(
++    let generic_intent = prepared.as_ref().map(|p| p.intent_hash()).unwrap_or(&[]);
++    let mut intent = hash_composite_write_intent(
+         &operation_id,
+         &operation_kind,
+-        prepared.intent_hash(),
+-        &attachment_intent_hash,
++        generic_intent,
++        &attachment_intent,
+     );
++    if external_content {
++        let mut hasher = Sha256::new();
++        hasher.update(b"mdbx-external-native-operation-v1");
++        hasher.update(&intent);
++        intent = hasher.finalize().to_vec();
++    }
++    if let Some(guard) = &guard {
++        intent = guard.guard_intent(&intent);
++    }
+     let attachment_ids = attachment_batch_ids(&attachment_commands);
+-    let mut changed_objects = prepared.changed_objects().to_vec();
+-    changed_objects.extend(attachment_batch_changes(&attachment_commands));
+-    // Attachment mutations have the `change` kind. Combining them with a
+-    // generic move/restore needs the aggregate kind, exactly as mixed generic
+-    // commands do. The operation still owns one transaction and one commit.
+-    let commit_kind = if prepared.commit_kind() == "change" {
+-        "change"
++    let mut changes = prepared
++        .as_ref()
++        .map(|p| p.changed_objects().to_vec())
++        .unwrap_or_default();
++    changes.extend(attachment_batch_changes(&attachment_commands));
++    let generic_kind = prepared
++        .as_ref()
++        .map(|p| p.commit_kind())
++        .unwrap_or_else(|| "change".into());
++    let commit_kind = if attachment_commands.is_empty() || generic_kind == "change" {
++        generic_kind.as_str()
+     } else {
+         "multi"
+     };
+     let mut operation = CommitOperation::new(
+-        prepared.operation_id(),
+-        prepared.operation_kind(),
+-        prepared.branch_id().map(|_| "").unwrap_or("main"),
++        &operation_id,
++        &operation_kind,
++        if branch_id.is_some() { "" } else { "main" },
+         commit_kind,
+-        storage_write_operation_scope(&changed_objects),
+-        changed_objects,
++        storage_write_operation_scope(&changes),
++        changes.clone(),
+     )
+-    .with_intent_hash(intent_hash);
+-    if let Some(branch_id) = prepared.branch_id() {
+-        operation = operation.with_branch_id(branch_id);
+-    }
+-
+-    let conn = vault.conn.lock().map_err(MdbxFfiError::from)?;
++    .with_intent_hash(intent);
++    if let Some(branch) = branch_id {
++        operation = operation.with_branch_id(branch);
++    }
++    let conn = vault.conn.lock().map_err(|error| {
++        let mut failure = super::operation_outcome::NativeWriteFailure::from(MdbxFfiError::from(error));
++        failure.not_applied = false;
++        failure
++    })?;
+     let ctx = CommitContext::new(vault.device_id.clone());
+-    let ids_for_action = attachment_ids.clone();
+-    let execution = ctx.run_operation(&conn, operation, |scoped| {
+-        prepared.apply(&conn, scoped)?;
+-        execute_attachment_batch_commands(
+-            &conn,
+-            scoped,
+-            attachment_commands,
+-            chunk_size,
+-            &ids_for_action,
+-        )
++    let execution = ctx.run_operation_reported(&conn, operation, |scoped| {
++        if let Some(guard) = &guard {
++            guard.check(&conn)?;
++        }
++        if let Some(prepared) = &prepared {
++            prepared.apply(&conn, scoped)?;
++        }
++        if !attachment_commands.is_empty() {
++            super::attachment_facade::execute_attachment_batch_commands_with_storage(
++                &conn,
++                scoped,
++                attachment_commands,
++                chunk_size,
++                &attachment_ids,
++                external_content,
++            )?;
++        }
++        Ok(())
++    }).map_err(|error| {
++        let mut failure = super::operation_outcome::NativeWriteFailure::from(error.error);
++        failure.not_applied = error.not_applied;
++        failure
+     })?;
+     let (commit_id, already_committed) = match execution {
+         OperationExecution::Applied { commit_id, .. } => (commit_id, false),
+         OperationExecution::AlreadyCommitted { commit_id } => (commit_id, true),
+     };
+-    let attachments = attachment_ids
+-        .iter()
+-        .map(|attachment_id| {
+-            AttachmentRepo::get_by_id(&conn, attachment_id)?
+-                .ok_or_else(|| StorageError::NotFound(attachment_id.clone()))
+-        })
+-        .collect::<StorageResult<Vec<_>>>()?
+-        .iter()
+-        .map(attachment_record_from_core)
+-        .collect::<Result<Vec<_>, _>>()?;
+-    Ok(MdbxCompositeWriteOperationResult {
+-        operation: write_operation_result(prepared.changed_objects(), commit_id, already_committed),
+-        attachments,
++    Ok(MdbxNativeWriteResult {
++        operation: write_operation_result(&changes, commit_id, already_committed),
++        attachment_ids,
+     })
+ }
+ 
+@@ -566,7 +656,7 @@
+     hasher.finalize().to_vec()
+ }
+ 
+-fn write_operation_result(
++pub(crate) fn write_operation_result(
+     changes: &[CommitChange],
+     commit_id: String,
+     already_committed: bool,
+diff --git a/crates/mdbx-ffi/tests/complete_backup.rs b/crates/mdbx-ffi/tests/complete_backup.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/mdbx-ffi/tests/complete_backup.rs
+@@ -0,0 +1,51 @@
++use mdbx_ffi::*;
++use uuid::Uuid;
++
++fn id() -> String { Uuid::new_v4().to_string() }
++fn device() -> MdbxDeviceContext {
++    MdbxDeviceContext { assurance: MdbxDeviceAssurance::Standard, secure_clipboard_available: true,
++        screen_capture_protection_available: true, secure_temp_files_available: true }
++}
++
++#[test]
++fn complete_backup_restores_current_and_snapshot_blobs_without_original_files() {
++    let dir=tempfile::tempdir().unwrap();
++    let source=dir.path().join("source.mdbx");
++    let backup=dir.path().join("backup.mdbx");
++    let vault=create_vault_with_tiga_mode(source.to_string_lossy().into(),"synthetic-backup".into(),"backup-test".into(),MdbxTigaMode::Sky).unwrap();
++    let folder=id(); let object=id(); let attachment=id();
++    vault.execute_write_operation(id(),"fixture".into(),vec![
++        MdbxWriteCommand::CreateProject { project_id:folder.clone(),title:"Synthetic".into() },
++        MdbxWriteCommand::CreateEntry { entry_id:object.clone(),project_id:folder.clone(),entry_type:"com.example.future".into(),title:"Opaque".into(),payload_json:r#"{"exact":900719925474099312345,"future":[null,false,{"x":1.234567890123456789}]}"#.into() }
++    ]).unwrap();
++    let old=b"synthetic old attachment".to_vec(); let new=b"synthetic new attachment".to_vec();
++    vault.create_attachment_with_external_content(id(),MdbxAttachmentCreateRequest {
++        attachment_id:attachment.clone(),project_id:folder,entry_id:Some(object),file_name:"synthetic.bin".into(),media_type:None
++    },old.clone(),default_attachment_content_limits()).unwrap();
++    let snapshot=vault.create_manual_snapshot("before replacement".into(),device()).unwrap();
++    vault.replace_attachment_external_content(id(),attachment.clone(),new.clone(),default_attachment_content_limits()).unwrap();
++    vault.create_backup(backup.to_string_lossy().into()).unwrap();
++    drop(vault);
++    // The backup must stand on its own even when the original namespace is unavailable.
++    std::fs::rename(&source,dir.path().join("hidden-source")).unwrap();
++    std::fs::rename(dir.path().join("source.mdbx.blobs"),dir.path().join("hidden-blobs")).unwrap();
++    let restored=open_vault(backup.to_string_lossy().into(),"synthetic-backup".into(),"independent-restore".into()).unwrap();
++    let independent=dir.path().join("restored.mdbx");
++    restored.restore_complete_backup(independent.to_string_lossy().into()).unwrap();
++    assert!(restored.restore_complete_backup(independent.to_string_lossy().into()).is_err());
++    assert_eq!(restored.read_attachment_content(attachment.clone(),1024).unwrap(),new);
++    restored.restore_snapshot(snapshot.snapshot_id,device()).unwrap();
++    assert_eq!(restored.read_attachment_content(attachment,1024).unwrap(),old);
++}
++
++#[test]
++fn missing_ciphertext_fails_before_backup_is_published_and_existing_output_is_retained() {
++    let dir=tempfile::tempdir().unwrap();let source=dir.path().join("source.mdbx");let backup=dir.path().join("backup.mdbx");
++    let v=create_vault_with_tiga_mode(source.to_string_lossy().into(),"synthetic".into(),"test".into(),MdbxTigaMode::Sky).unwrap();
++    let folder=id();v.execute_write_operation(id(),"fixture".into(),vec![MdbxWriteCommand::CreateProject{project_id:folder.clone(),title:"Synthetic".into()}]).unwrap();
++    v.create_attachment_with_external_content(id(),MdbxAttachmentCreateRequest{attachment_id:id(),project_id:folder,entry_id:None,file_name:"x".into(),media_type:None},vec![4;1024],default_attachment_content_limits()).unwrap();
++    std::fs::rename(dir.path().join("source.mdbx.blobs"),dir.path().join("hidden")).unwrap();
++    assert!(v.create_backup(backup.to_string_lossy().into()).is_err());assert!(!backup.exists());assert!(!dir.path().join("backup.mdbx.blobs").exists());
++    std::fs::write(&backup,b"keep").unwrap();
++    assert!(v.create_backup(backup.to_string_lossy().into()).is_err());assert_eq!(std::fs::read(backup).unwrap(),b"keep");
++}
+diff --git a/crates/mdbx-ffi/tests/external_native_operations.rs b/crates/mdbx-ffi/tests/external_native_operations.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/mdbx-ffi/tests/external_native_operations.rs
+@@ -0,0 +1,56 @@
++use mdbx_ffi::*;
++use uuid::Uuid;
++
++fn id() -> String { Uuid::new_v4().to_string() }
++fn limits() -> MdbxCompositeWriteOperationLimits {
++    let mut limits=default_composite_write_operation_limits();
++    limits.attachment_limits.max_plaintext_bytes_per_command=64*1024*1024;
++    limits.attachment_limits.max_plaintext_bytes=64*1024*1024;
++    limits
++}
++#[test]
++fn external_content_boundaries_are_one_guarded_commit_and_replay_is_idempotent() {
++    for bytes in [8,9,64].map(|m|m*1024*1024) {
++        let dir=tempfile::tempdir().unwrap(); let path=dir.path().join("source.mdbx");
++        let v=create_vault_with_tiga_mode(path.to_string_lossy().into(),"synthetic".into(),"test".into(),MdbxTigaMode::Sky).unwrap();
++        let folder=id();let object=id();let attachment=id();let operation=id();
++        let revision=v.get_vault_revision().unwrap();let branch=revision.branches.iter().find(|b|b.branch_name=="main").unwrap().branch_id.clone();
++        let commands=vec![MdbxWriteCommand::CreateProject{project_id:folder.clone(),title:"Synthetic".into()},
++            MdbxWriteCommand::CreateEntry{entry_id:object.clone(),project_id:folder.clone(),entry_type:"login".into(),title:"With attachment".into(),payload_json:"{}".into()}];
++        let content=(0..bytes).map(|n|(n%251) as u8).collect::<Vec<_>>();
++        let assets=vec![MdbxAttachmentBatchCommand::Create{attachment_id:attachment.clone(),project_id:folder,entry_id:Some(object),file_name:"synthetic.bin".into(),media_type:None,content:content.clone()}];
++        let count=v.diagnostics_summary().unwrap().commit_count;
++        for already in [false,true] {
++            let outcome=v.execute_guarded_external_native_operation_reported(revision.clone(),branch.clone(),operation.clone(),"external-native".into(),commands.clone(),assets.clone(),limits());
++            let MdbxNativeWriteOutcome::Committed { result }=outcome else { panic!("external write failed: {outcome:?}") };
++            assert_eq!(result.operation.already_committed,already);
++            assert_eq!(v.diagnostics_summary().unwrap().commit_count,count+1);
++        }
++        assert_eq!(v.get_attachment(attachment.clone()).unwrap().unwrap().storage_mode,"external-hash-ref");
++        drop(v);
++        let peer=open_vault(path.to_string_lossy().into(),"synthetic".into(),"independent".into()).unwrap();
++        assert_eq!(peer.read_attachment_content(attachment,bytes as u64).unwrap(),content);
++    }
++}
++
++#[test]
++fn external_stale_revision_and_oversize_leave_objects_and_receipts_unchanged() {
++    let dir=tempfile::tempdir().unwrap();let path=dir.path().join("source.mdbx");
++    let v=create_vault_with_tiga_mode(path.to_string_lossy().into(),"synthetic".into(),"test".into(),MdbxTigaMode::Sky).unwrap();
++    let folder=id();v.execute_write_operation(id(),"fixture".into(),vec![MdbxWriteCommand::CreateProject{project_id:folder.clone(),title:"Synthetic".into()}]).unwrap();
++    let stale=v.get_vault_revision().unwrap();let branch=stale.branches.iter().find(|b|b.branch_name=="main").unwrap().branch_id.clone();
++    let peer=open_vault(path.to_string_lossy().into(),"synthetic".into(),"peer".into()).unwrap();
++    peer.execute_write_operation(id(),"peer".into(),vec![MdbxWriteCommand::CreateProject{project_id:id(),title:"Peer change".into()}]).unwrap();
++    let count=v.diagnostics_summary().unwrap().commit_count;
++    for (revision,bytes,expected) in [(stale,9*1024*1024,MdbxNativeWriteFailureCode::RevisionConflict),
++        (v.get_vault_revision().unwrap(),64*1024*1024+1,MdbxNativeWriteFailureCode::ResourceLimit)] {
++        let object=id();let attachment=id();let operation=id();
++        let outcome=v.execute_guarded_external_native_operation_reported(revision,branch.clone(),operation.clone(),"reject".into(),
++            vec![MdbxWriteCommand::CreateEntry{entry_id:object.clone(),project_id:folder.clone(),entry_type:"login".into(),title:"Must not exist".into(),payload_json:"{}".into()}],
++            vec![MdbxAttachmentBatchCommand::Create{attachment_id:attachment.clone(),project_id:folder.clone(),entry_id:Some(object.clone()),file_name:"synthetic.bin".into(),media_type:None,content:vec![42;bytes]}],limits());
++        let MdbxNativeWriteOutcome::NotApplied { code }=outcome else { panic!("unexpected outcome: {outcome:?}") };
++        assert_eq!(std::mem::discriminant(&code),std::mem::discriminant(&expected));assert!(v.get_object_summary(object).unwrap().is_none());
++        assert!(v.get_attachment(attachment).unwrap().is_none());assert!(v.get_operation_receipt(operation).unwrap().is_none());
++        assert_eq!(v.diagnostics_summary().unwrap().commit_count,count);
++    }
++}
+diff --git a/crates/mdbx-ffi/tests/guarded_editor.rs b/crates/mdbx-ffi/tests/guarded_editor.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/mdbx-ffi/tests/guarded_editor.rs
+@@ -0,0 +1,89 @@
++use mdbx_ffi::*;
++use std::sync::{Arc, Barrier};
++use uuid::Uuid;
++
++#[test]
++fn independent_native_connections_cannot_both_commit_the_same_editor_baseline() {
++    let dir = tempfile::tempdir().unwrap();
++    let path = dir
++        .path()
++        .join("guarded.mdbx")
++        .to_string_lossy()
++        .into_owned();
++    let password = "guarded-editor-synthetic".to_string();
++    let first = create_vault_with_tiga_mode(
++        path.clone(),
++        password.clone(),
++        "first".into(),
++        MdbxTigaMode::Sky,
++    )
++    .unwrap();
++    let folder = Uuid::new_v4().to_string();
++    let id = Uuid::new_v4().to_string();
++    first
++        .execute_write_operation(
++            Uuid::new_v4().to_string(),
++            "fixture".into(),
++            vec![
++                MdbxWriteCommand::CreateProject {
++                    project_id: folder.clone(),
++                    title: "fixture".into(),
++                },
++                MdbxWriteCommand::CreateEntry {
++                    entry_id: id.clone(),
++                    project_id: folder.clone(),
++                    entry_type: "login".into(),
++                    title: "old".into(),
++                    payload_json: "{}".into(),
++                },
++            ],
++        )
++        .unwrap();
++    let second = open_vault(path, password, "second".into()).unwrap();
++    let expected = first.list_branches().unwrap();
++    let vault_id = first.info().vault_id;
++    let barrier = Arc::new(Barrier::new(2));
++    let handles: Vec<_> = [first.clone(), second.clone()]
++        .into_iter()
++        .enumerate()
++        .map(|(index, vault)| {
++            let expected = expected.clone();
++            let vault_id = vault_id.clone();
++            let barrier = barrier.clone();
++            let id = id.clone();
++            let folder = folder.clone();
++            std::thread::spawn(move || {
++                barrier.wait();
++                vault.execute_guarded_write_operation(
++                    vault_id,
++                    expected,
++                    Uuid::new_v4().to_string(),
++                    vec![MdbxWriteCommand::UpdateEntry {
++                        entry_id: id,
++                        project_id: folder,
++                        entry_type: "login".into(),
++                        title: format!("writer-{index}"),
++                        payload_json: "{}".into(),
++                    }],
++                )
++            })
++        })
++        .collect();
++    let outcomes: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
++    assert_eq!(outcomes.iter().filter(|r| r.is_ok()).count(), 1);
++    let history = first.list_commit_history(100, None).unwrap();
++    assert_eq!(
++        history
++            .items
++            .iter()
++            .filter(|h| h.operation_kind.as_deref() == Some("native-password-editor"))
++            .count(),
++        1
++    );
++    assert!(first
++        .get_object_summary(id)
++        .unwrap()
++        .unwrap()
++        .title
++        .starts_with("writer-"));
++}
+diff --git a/crates/mdbx-ffi/tests/native_operations.rs b/crates/mdbx-ffi/tests/native_operations.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/mdbx-ffi/tests/native_operations.rs
+@@ -0,0 +1,414 @@
++use mdbx_ffi::*;
++use std::sync::{Arc, Barrier};
++use uuid::Uuid;
++
++struct Fixture {
++    dir: tempfile::TempDir,
++    vault: Arc<MdbxVault>,
++    collection: String,
++    object: String,
++}
++
++impl Fixture {
++    fn new() -> Self {
++        let dir = tempfile::tempdir().unwrap();
++        let path = dir
++            .path()
++            .join("native.mdbx")
++            .to_string_lossy()
++            .into_owned();
++        let vault = create_vault_with_tiga_mode(
++            path,
++            "synthetic-native".into(),
++            "first".into(),
++            MdbxTigaMode::Sky,
++        )
++        .unwrap();
++        let collection = Uuid::new_v4().to_string();
++        let object = Uuid::new_v4().to_string();
++        vault
++            .execute_write_operation(
++                Uuid::new_v4().to_string(),
++                "fixture".into(),
++                vec![
++                    MdbxWriteCommand::CreateProject {
++                        project_id: collection.clone(),
++                        title: "fixture".into(),
++                    },
++                    MdbxWriteCommand::CreateEntry {
++                        entry_id: object.clone(),
++                        project_id: collection.clone(),
++                        entry_type: "com.example.native".into(),
++                        title: "before".into(),
++                        payload_json: "{}".into(),
++                    },
++                ],
++            )
++            .unwrap();
++        Self {
++            dir,
++            vault,
++            collection,
++            object,
++        }
++    }
++
++    fn open(&self) -> Arc<MdbxVault> {
++        open_vault(
++            self.dir
++                .path()
++                .join("native.mdbx")
++                .to_string_lossy()
++                .into_owned(),
++            "synthetic-native".into(),
++            "second".into(),
++        )
++        .unwrap()
++    }
++
++    fn update(&self, title: &str) -> MdbxWriteCommand {
++        MdbxWriteCommand::UpdateEntry {
++            entry_id: self.object.clone(),
++            project_id: self.collection.clone(),
++            entry_type: "com.example.native".into(),
++            title: title.into(),
++            payload_json:
++                r#"{"precise":900719925474099312345,"nested":{"future":null},"array":[1,null,""]}"#
++                    .into(),
++        }
++    }
++
++    fn attachment(&self, id: &str) -> MdbxAttachmentBatchCommand {
++        MdbxAttachmentBatchCommand::Create {
++            attachment_id: id.into(),
++            project_id: self.collection.clone(),
++            entry_id: Some(self.object.clone()),
++            file_name: "synthetic.txt".into(),
++            media_type: None,
++            content: b"synthetic attachment".to_vec(),
++        }
++    }
++}
++
++fn write(
++    vault: &MdbxVault,
++    revision: MdbxVaultRevision,
++    id: &str,
++    commands: Vec<MdbxWriteCommand>,
++    attachments: Vec<MdbxAttachmentBatchCommand>,
++) -> Result<MdbxNativeWriteResult, MdbxFfiError> {
++    let branch = revision
++        .branches
++        .iter()
++        .find(|b| b.branch_name == "main")
++        .unwrap()
++        .branch_id
++        .clone();
++    vault.execute_guarded_native_operation(
++        revision,
++        branch,
++        id.into(),
++        "native-fixture".into(),
++        commands,
++        attachments,
++        default_composite_write_operation_limits(),
++    )
++}
++
++#[test]
++fn future_schema_object_and_attachment_share_one_recoverable_commit() {
++    let f = Fixture::new();
++    let object = Uuid::new_v4().to_string();
++    let attachment = Uuid::new_v4().to_string();
++    let operation = Uuid::new_v4().to_string();
++    let command = MdbxWriteCommand::CreateObject {
++        object_id: object.clone(), collection_id: f.collection.clone(),
++        object_type_id: "com.example.future".into(), title: "future".into(),
++        payload_json: r#"{"number":900719925474099312345,"unknown":[null,""]}"#.into(),
++        payload_schema_version: 17,
++    };
++    let content = MdbxAttachmentBatchCommand::Create {
++        attachment_id: attachment.clone(), project_id: f.collection.clone(),
++        entry_id: Some(object.clone()), file_name: "future.bin".into(), media_type: None,
++        content: b"future content".to_vec(),
++    };
++    let revision = f.vault.get_vault_revision().unwrap();
++    let count = f.vault.list_commit_history(100, None).unwrap().items.len();
++    // An invalid owner after object creation must roll back the entire operation.
++    let invalid = MdbxAttachmentBatchCommand::Create {
++        attachment_id: Uuid::new_v4().to_string(), project_id: f.collection.clone(),
++        entry_id: Some(Uuid::new_v4().to_string()), file_name: "invalid.bin".into(), media_type: None,
++        content: vec![1],
++    };
++    assert!(write(&f.vault, revision.clone(), &Uuid::new_v4().to_string(), vec![command.clone()], vec![invalid]).is_err());
++    assert!(f.vault.get_object_summary(object.clone()).unwrap().is_none());
++    assert_eq!(count, f.vault.list_commit_history(100, None).unwrap().items.len());
++    let saved = write(&f.vault, revision.clone(), &operation, vec![command.clone()], vec![content.clone()]).unwrap();
++    let reopened = f.open();
++    assert_eq!(count + 1, reopened.list_commit_history(100, None).unwrap().items.len());
++    let summary = reopened.get_object_summary(object).unwrap().unwrap();
++    assert_eq!(17, summary.payload_schema_version);
++    assert_eq!(saved.operation.commit_id, summary.head_commit_id);
++    assert_eq!(b"future content", reopened.read_attachment_content(attachment, 1024).unwrap().as_slice());
++    assert!(write(&reopened, revision, &operation, vec![command], vec![content]).unwrap().operation.already_committed);
++    assert_eq!(count + 1, reopened.list_commit_history(100, None).unwrap().items.len());
++}
++
++#[test]
++fn native_combined_commit_reopens_and_retries_without_repeating_or_disclosing() {
++    let f = Fixture::new();
++    let revision = f.vault.get_vault_revision().unwrap();
++    let id = Uuid::new_v4().to_string();
++    let attachment = Uuid::new_v4().to_string();
++    let count = f.vault.list_commit_history(100, None).unwrap().items.len();
++    let saved = write(
++        &f.vault,
++        revision.clone(),
++        &id,
++        vec![f.update("saved")],
++        vec![f.attachment(&attachment)],
++    )
++    .unwrap();
++    assert!(!saved.operation.already_committed);
++    assert_eq!(saved.attachment_ids, vec![attachment.clone()]);
++    assert_eq!(
++        f.vault.list_commit_history(100, None).unwrap().items.len(),
++        count + 1
++    );
++    assert_eq!(
++        f.vault
++            .get_object_summary(f.object.clone())
++            .unwrap()
++            .unwrap()
++            .head_commit_id,
++        saved.operation.commit_id
++    );
++    let reopened = f.open();
++    let receipt = reopened.get_operation_receipt(id.clone()).unwrap().unwrap();
++    assert_eq!(receipt.item.commit_id, saved.operation.commit_id);
++    assert_eq!(receipt.item.changes.len(), 2);
++    assert_eq!(
++        reopened
++            .read_attachment_content(attachment.clone(), 1024)
++            .unwrap(),
++        b"synthetic attachment"
++    );
++    // A later edit must survive recovery of the earlier, already committed operation.
++    write(
++        &reopened,
++        reopened.get_vault_revision().unwrap(),
++        &Uuid::new_v4().to_string(),
++        vec![f.update("later")],
++        vec![],
++    )
++    .unwrap();
++    let retry = write(
++        &reopened,
++        revision.clone(),
++        &id,
++        vec![f.update("saved")],
++        vec![f.attachment(&attachment)],
++    )
++    .unwrap();
++    assert!(retry.operation.already_committed);
++    assert_eq!(retry.operation.commit_id, saved.operation.commit_id);
++    assert_eq!(
++        reopened
++            .get_object_summary(f.object.clone())
++            .unwrap()
++            .unwrap()
++            .title,
++        "later"
++    );
++    assert!(write(
++        &reopened,
++        revision,
++        &id,
++        vec![f.update("different intent")],
++        vec![f.attachment(&attachment)]
++    )
++    .is_err());
++}
++
++#[test]
++fn failed_attachment_rolls_back_objects_receipt_history_and_frontier() {
++    let f = Fixture::new();
++    let revision = f.vault.get_vault_revision().unwrap();
++    let id = Uuid::new_v4().to_string();
++    let attachment = Uuid::new_v4().to_string();
++    let result = write(
++        &f.vault,
++        revision.clone(),
++        &id,
++        vec![f.update("must rollback")],
++        vec![
++            f.attachment(&attachment),
++            MdbxAttachmentBatchCommand::Delete {
++                attachment_id: Uuid::new_v4().to_string(),
++            },
++        ],
++    );
++    assert!(result.is_err());
++    assert!(f.vault.get_operation_receipt(id).unwrap().is_none());
++    assert_eq!(
++        f.vault.get_vault_revision().unwrap().branches[0].head_commit_id,
++        revision.branches[0].head_commit_id
++    );
++    assert_eq!(
++        f.vault
++            .get_object_summary(f.object.clone())
++            .unwrap()
++            .unwrap()
++            .title,
++        "before"
++    );
++    assert!(f.vault.read_attachment_content(attachment, 1024).is_err());
++}
++
++#[test]
++fn move_keeps_attachment_identity_and_rolls_back_with_the_entry() {
++    let f = Fixture::new();
++    let attachment = Uuid::new_v4().to_string();
++    write(&f.vault, f.vault.get_vault_revision().unwrap(), &Uuid::new_v4().to_string(),
++        vec![], vec![f.attachment(&attachment)]).unwrap();
++    let target = Uuid::new_v4().to_string();
++    let revision = f.vault.get_vault_revision().unwrap();
++    let commands = vec![
++        MdbxWriteCommand::CreateProject { project_id: target.clone(), title: "destination".into() },
++        MdbxWriteCommand::MoveEntry { entry_id: f.object.clone(), project_id: f.collection.clone(), target_project_id: target.clone() },
++    ];
++    let failed = write(&f.vault, revision.clone(), &Uuid::new_v4().to_string(), commands.clone(),
++        vec![MdbxAttachmentBatchCommand::Delete { attachment_id: Uuid::new_v4().to_string() }]);
++    assert!(failed.is_err());
++    assert_eq!(f.vault.get_object_summary(f.object.clone()).unwrap().unwrap().collection_id, f.collection);
++    assert_eq!(f.vault.get_attachment(attachment.clone()).unwrap().unwrap().project_id, f.collection);
++    assert!(f.vault.get_collection_summary(target.clone()).unwrap().is_none());
++    let saved = write(&f.vault, revision, &Uuid::new_v4().to_string(), commands, vec![]).unwrap();
++    let moved = f.vault.get_attachment(attachment.clone()).unwrap().unwrap();
++    assert_eq!(moved.project_id, target);
++    let history = f.vault.list_commit_history(100, None).unwrap();
++    let commit = history.items.iter().find(|c| c.commit_id == saved.operation.commit_id).unwrap();
++    assert!(commit.changes.iter().any(|c| c.object_id == attachment));
++    assert!(commit.changes.iter().any(|c| c.object_id == f.object));
++    assert_eq!(f.vault.read_attachment_content(attachment.clone(), 1024).unwrap(), b"synthetic attachment");
++    let reopened = f.open();
++    assert_eq!(reopened.get_attachment(attachment).unwrap().unwrap().project_id, target);
++}
++
++#[test]
++fn stale_attachment_only_write_is_rejected_and_same_receipt_can_be_replayed() {
++    let f = Fixture::new();
++    let revision = f.vault.get_vault_revision().unwrap();
++    let id = Uuid::new_v4().to_string();
++    let attachment = Uuid::new_v4().to_string();
++    let saved = write(
++        &f.vault,
++        revision.clone(),
++        &id,
++        vec![],
++        vec![f.attachment(&attachment)],
++    )
++    .unwrap();
++    let retry = write(
++        &f.vault,
++        revision.clone(),
++        &id,
++        vec![],
++        vec![f.attachment(&attachment)],
++    )
++    .unwrap();
++    assert_eq!(retry.operation.commit_id, saved.operation.commit_id);
++    assert!(retry.operation.already_committed);
++    assert!(matches!(
++        write(
++            &f.vault,
++            revision,
++            &Uuid::new_v4().to_string(),
++            vec![],
++            vec![MdbxAttachmentBatchCommand::Delete {
++                attachment_id: attachment.clone()
++            },]
++        ),
++        Err(MdbxFfiError::RevisionConflict)
++    ));
++    assert_eq!(
++        f.vault.read_attachment_content(attachment, 1024).unwrap(),
++        b"synthetic attachment"
++    );
++}
++
++#[test]
++fn independent_connections_with_same_frontier_allow_exactly_one_combined_commit() {
++    let f = Fixture::new();
++    let revision = f.vault.get_vault_revision().unwrap();
++    let barrier = Arc::new(Barrier::new(2));
++    let jobs: Vec<_> = [f.vault.clone(), f.open()]
++        .into_iter()
++        .enumerate()
++        .map(|(index, vault)| {
++            let revision = revision.clone();
++            let barrier = barrier.clone();
++            let command = f.update(&format!("writer-{index}"));
++            let attachment = f.attachment(&Uuid::new_v4().to_string());
++            std::thread::spawn(move || {
++                barrier.wait();
++                write(
++                    &vault,
++                    revision,
++                    &Uuid::new_v4().to_string(),
++                    vec![command],
++                    vec![attachment],
++                )
++            })
++        })
++        .collect();
++    let outcomes: Vec<_> = jobs.into_iter().map(|j| j.join().unwrap()).collect();
++    assert_eq!(outcomes.iter().filter(|r| r.is_ok()).count(), 1);
++    assert_eq!(
++        outcomes
++            .iter()
++            .filter(|r| matches!(r, Err(MdbxFfiError::RevisionConflict)))
++            .count(),
++        1
++    );
++}
++
++#[test]
++fn receipt_rejects_tampered_operation_and_commit_metadata() {
++    for column in ["request_hash", "integrity_tag"] {
++        let f = Fixture::new();
++        let id = Uuid::new_v4().to_string();
++        write(
++            &f.vault,
++            f.vault.get_vault_revision().unwrap(),
++            &id,
++            vec![f.update("saved")],
++            vec![],
++        )
++        .unwrap();
++        let raw = rusqlite::Connection::open(f.dir.path().join("native.mdbx")).unwrap();
++        raw.execute(
++            &format!("UPDATE commit_operations SET {column} = X'00' WHERE operation_id = ?1"),
++            [&id],
++        )
++        .unwrap();
++        assert!(f.vault.get_operation_receipt(id).is_err());
++    }
++    let f = Fixture::new();
++    let id = Uuid::new_v4().to_string();
++    let saved = write(
++        &f.vault,
++        f.vault.get_vault_revision().unwrap(),
++        &id,
++        vec![f.update("saved")],
++        vec![],
++    )
++    .unwrap();
++    let raw = rusqlite::Connection::open(f.dir.path().join("native.mdbx")).unwrap();
++    raw.execute(
++        "UPDATE commits SET integrity_tag = X'00' WHERE commit_id = ?1",
++        [&saved.operation.commit_id],
++    )
++    .unwrap();
++    assert!(f.vault.get_operation_receipt(id).is_err());
++}
+diff --git a/crates/mdbx-ffi/tests/native_write_outcomes.rs b/crates/mdbx-ffi/tests/native_write_outcomes.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/mdbx-ffi/tests/native_write_outcomes.rs
+@@ -0,0 +1,76 @@
++use mdbx_ffi::*;
++use uuid::Uuid;
++
++fn id() -> String { Uuid::new_v4().to_string() }
++
++#[test]
++fn rejected_operation_reports_not_applied_and_next_write_can_commit() {
++    let dir = tempfile::tempdir().unwrap();
++    let vault = create_vault_with_tiga_mode(dir.path().join("outcome.mdbx").display().to_string(),
++        "synthetic-outcome".into(), "test".into(), MdbxTigaMode::Sky).unwrap();
++    let revision = vault.get_vault_revision().unwrap();
++    let branch = revision.branches.iter().find(|b| b.branch_name == "main").unwrap().branch_id.clone();
++    let operation = id();
++    let commands = (0..257).map(|_| MdbxWriteCommand::CreateProject { project_id: id(), title: "test".into() }).collect();
++    let result = vault.execute_guarded_native_operation_reported(revision.clone(), branch.clone(), operation.clone(),
++        "test".into(), commands, vec![], default_composite_write_operation_limits());
++    assert!(matches!(result, MdbxNativeWriteOutcome::NotApplied { .. }), "{result:?}");
++    assert!(vault.get_operation_receipt(operation).unwrap().is_none());
++    let accepted = id();
++    let project = id();
++    let command = MdbxWriteCommand::CreateProject { project_id: project.clone(), title: "test".into() };
++    let result = vault.execute_guarded_native_operation_reported(revision.clone(), branch.clone(), accepted.clone(),
++        "test".into(), vec![command.clone()], vec![], default_composite_write_operation_limits());
++    let MdbxNativeWriteOutcome::Committed { result } = result else { panic!("{result:?}") };
++    assert!(!result.operation.already_committed);
++    let replay = vault.execute_guarded_native_operation_reported(revision, branch, accepted,
++        "test".into(), vec![command], vec![], default_composite_write_operation_limits());
++    let MdbxNativeWriteOutcome::Committed { result: replay } = replay else { panic!("{replay:?}") };
++    assert!(replay.operation.already_committed);
++    assert_eq!(replay.operation.commit_id, result.operation.commit_id);
++    assert!(vault.get_collection_summary(project).unwrap().is_some());
++}
++
++#[test]
++fn changed_retry_of_committed_id_is_never_reported_as_not_applied() {
++    let dir = tempfile::tempdir().unwrap();
++    let vault = create_vault_with_tiga_mode(dir.path().join("retry.mdbx").display().to_string(),
++        "synthetic-outcome".into(), "test".into(), MdbxTigaMode::Sky).unwrap();
++    let revision = vault.get_vault_revision().unwrap();
++    let branch = revision.branches.iter().find(|b| b.branch_name == "main").unwrap().branch_id.clone();
++    let operation = id();
++    let result = vault.execute_guarded_native_operation_reported(revision.clone(), branch.clone(), operation.clone(),
++        "test".into(), vec![MdbxWriteCommand::CreateProject { project_id: id(), title: "test".into() }],
++        vec![], default_composite_write_operation_limits());
++    assert!(matches!(result, MdbxNativeWriteOutcome::Committed { .. }));
++    let result = vault.execute_guarded_native_operation_reported(revision, branch, operation.clone(),
++        "test".into(), vec![], vec![], default_composite_write_operation_limits());
++    assert!(matches!(result, MdbxNativeWriteOutcome::Unknown { .. }), "{result:?}");
++    assert!(vault.get_operation_receipt(operation).unwrap().is_some());
++}
++
++#[test]
++fn rolled_back_batch_reports_not_applied_and_preserves_future_fields() {
++    let dir = tempfile::tempdir().unwrap();
++    let vault = create_vault_with_tiga_mode(dir.path().join("rollback.mdbx").display().to_string(),
++        "synthetic-outcome".into(), "test".into(), MdbxTigaMode::Sky).unwrap();
++    let project = vault.create_project("test".into()).unwrap().project_id;
++    let revision = vault.get_vault_revision().unwrap();
++    let branch = revision.branches.iter().find(|b| b.branch_name == "main").unwrap().branch_id.clone();
++    let object = id();
++    let create = MdbxWriteCommand::CreateObject { object_id: object.clone(), collection_id: project.clone(),
++        object_type_id: "com.example.future".into(), title: "test".into(), payload_schema_version: 7,
++        payload_json: r#"{"future":{"precise":900719925474099312345,"null":null,"empty":""},"$serde_json::private::Number":"ordinary"}"#.into() };
++    let result = vault.execute_guarded_native_operation_reported(revision.clone(), branch.clone(), id(), "rollback".into(),
++        vec![create.clone(), MdbxWriteCommand::DeleteEntry { entry_id: id(), project_id: project.clone() }],
++        vec![], default_composite_write_operation_limits());
++    assert!(matches!(result, MdbxNativeWriteOutcome::NotApplied { .. }), "{result:?}");
++    assert!(vault.get_object_summary(object.clone()).unwrap().is_none());
++    let result = vault.execute_guarded_native_operation_reported(revision, branch, id(), "future".into(),
++        vec![create], vec![], default_composite_write_operation_limits());
++    assert!(matches!(result, MdbxNativeWriteOutcome::Committed { .. }), "{result:?}");
++    let record = vault.get_object(project, object).unwrap().unwrap();
++    assert_eq!(record.payload_schema_version, 7);
++    assert!(record.payload_json.contains("900719925474099312345"));
++    assert!(record.payload_json.contains("$serde_json::private::Number"));
++}
+diff --git a/crates/mdbx-storage/src/backup.rs b/crates/mdbx-storage/src/backup.rs
+--- a/crates/mdbx-storage/src/backup.rs
++++ b/crates/mdbx-storage/src/backup.rs
+@@ -27,7 +27,9 @@
+ pub struct BackupService;
+ 
+ impl BackupService {
+-    /// Create a transactionally consistent, self-contained copy of a live vault.
++    /// Create a transactionally consistent database file (including committed WAL pages).
++    /// External ciphertext is intentionally separate for transport/bootstrap callers.
++    /// Use `complete_backup::create_complete_copy` for an independent user backup.
+     ///
+     /// The destination and its SQLite sidecars must not already exist. The copy
+     /// is verified before it is published and is never allowed to replace an
+diff --git a/crates/mdbx-storage/src/blob_lifecycle.rs b/crates/mdbx-storage/src/blob_lifecycle.rs
+--- a/crates/mdbx-storage/src/blob_lifecycle.rs
++++ b/crates/mdbx-storage/src/blob_lifecycle.rs
+@@ -373,6 +373,42 @@
+     Ok(())
+ }
+ 
++/// Backup also retains historical chunks embedded in the immutable sync delta log.
++/// A live/snapshot-only inventory is insufficient after an attachment replacement.
++pub(crate) fn collect_backup_blob_references(
++    conn: &VaultConnection,
++    limits: BlobLifecycleLimits,
++) -> StorageResult<ExternalBlobReferenceInventory> {
++    use crate::sync_delta::{load_sync_delta_envelope, decode_sync_delta_body, SyncDeltaLimits,
++        HARD_MAX_SYNC_DELTA_PAYLOAD_BYTES, HARD_MAX_SYNC_DELTA_ROWS, HARD_MAX_SYNC_DELTA_COMMITS};
++    let mut inventory = collect_external_blob_references(conn, limits)?;
++    let delta_limits = SyncDeltaLimits::new(HARD_MAX_SYNC_DELTA_PAYLOAD_BYTES,
++        HARD_MAX_SYNC_DELTA_ROWS, HARD_MAX_SYNC_DELTA_COMMITS)?;
++    let mut statement = conn.inner().prepare("SELECT batch_id, length(payload) FROM sync_delta_batches ORDER BY batch_id")?;
++    let rows = statement.query_map([], |row| Ok((row.get::<_, String>(0)?,row.get::<_, u64>(1)?)))?;
++    for (index, row) in rows.enumerate() {
++        let (id, size) = row?;
++        if index >= MAX_BLOB_LIFECYCLE_ITEMS || size > HARD_MAX_SYNC_DELTA_PAYLOAD_BYTES as u64 {
++            return Err(StorageError::Validation("backup delta inventory exceeds its resource limit".into()));
++        }
++        let envelope = load_sync_delta_envelope(conn, &id, delta_limits)?
++            .ok_or_else(|| StorageError::Validation("backup delta disappeared".into()))?;
++        envelope.verify(conn, delta_limits)?;
++        let body = decode_sync_delta_body(&envelope, delta_limits)?;
++        for chunk in body.state.attachment_chunks {
++            if let Some(reference) = chunk.external_uri_ct {
++                if chunk.chunk_ct.is_some() {
++                    return Err(StorageError::Validation("backup chunk has mixed storage modes".into()));
++                }
++                add_reference(conn, &mut inventory.blobs, &mut inventory.raw_reference_count,
++                    limits.max_references, &chunk.attachment_id, i64::from(chunk.chunk_index),
++                    &reference, i64::try_from(chunk.stored_size).map_err(|_| StorageError::Validation("backup chunk size overflow".into()))?)?;
++            }
++        }
++    }
++    Ok(inventory)
++}
++
+ pub(crate) fn collect_provider_inventory<S>(
+     blob_store: &S,
+     limits: BlobLifecycleLimits,
+diff --git a/crates/mdbx-storage/src/complete_backup.rs b/crates/mdbx-storage/src/complete_backup.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/mdbx-storage/src/complete_backup.rs
+@@ -0,0 +1,136 @@
++//! Independent backups preserve the database plus its authenticated ciphertext references.
++//! The database is published last. Existing output artifacts are never overwritten.
++use std::{fs, io::{self, Read, Write}, path::{Path, PathBuf}};
++use serde::{Deserialize, Serialize};
++use sha2::{Digest, Sha256};
++use crate::{backup::{BackupService, VaultBackupInfo}, blob_lifecycle::{collect_backup_blob_references, BlobLifecycleLimits},
++    blob_store::{EncryptedBlobStore, FileSystemBlobStore}, connection::VaultConnection, error::{StorageError, StorageResult}};
++
++#[derive(Serialize, Deserialize)]
++struct Manifest {
++    format: String,
++    vault_id: String,
++    database_sha256: String,
++    database_bytes: u64,
++    content_checkpoint: Vec<u8>,
++    blobs: Vec<Blob>,
++}
++#[derive(Serialize, Deserialize)]
++struct Blob { id: String, bytes: u64 }
++
++fn suffix(path: &Path, value: &str) -> PathBuf {
++    let mut name=path.as_os_str().to_os_string(); name.push(value); PathBuf::from(name)
++}
++fn absent(path: &Path) -> StorageResult<()> {
++    match fs::symlink_metadata(path) {
++        Ok(_) => Err(io::Error::new(io::ErrorKind::AlreadyExists,"backup destination exists").into()),
++        Err(e) if e.kind()==io::ErrorKind::NotFound => Ok(()),
++        Err(e) => Err(e.into()),
++    }
++}
++fn digest_file(path: &Path) -> StorageResult<String> {
++    let mut input=fs::File::open(path)?; let mut hash=Sha256::new(); let mut buffer=[0u8;65536];
++    loop { let n=input.read(&mut buffer)?; if n==0 { break; } hash.update(&buffer[..n]); }
++    Ok(format!("{:x}",hash.finalize()))
++}
++
++/// Verify the sealed backup before restoring. The unlocked database is authoritative
++/// for required references; editing the JSON manifest cannot hide a missing blob.
++pub fn restore_complete_copy(conn: &VaultConnection, destination: &Path) -> StorageResult<VaultBackupInfo> {
++    let source:String=conn.inner().query_row("SELECT file FROM pragma_database_list WHERE name='main'",[],|r|r.get(0))?;
++    let source=Path::new(&source); let manifest=suffix(source,".backup.json");
++    let metadata=fs::symlink_metadata(&manifest)?;
++    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len()>64*1024*1024 {
++        return Err(StorageError::Validation("invalid complete backup manifest".into()));
++    }
++    let document:Manifest=serde_json::from_reader(fs::File::open(manifest)?.take(64*1024*1024+1))
++        .map_err(|_|StorageError::Validation("invalid complete backup manifest".into()))?;
++    if document.format!="mdbx-complete-backup-v1" || document.vault_id!=conn.vault_id()? {
++        return Err(StorageError::Validation("complete backup database does not match manifest".into()));
++    }
++    conn.with_read_transaction(|| {
++        // Opening a SQLite file can legitimately change header/WAL bytes. Authenticate
++        // the exact logical content instead of comparing mutable physical layout.
++        crate::vault_content_manifest::VaultContentManifestService::verify(conn,&document.content_checkpoint)?;
++        let inventory=collect_backup_blob_references(conn,BlobLifecycleLimits::default())?;
++        let declared:std::collections::BTreeMap<_,_>=document.blobs.iter().map(|b|(b.id.as_str(),b.bytes)).collect();
++        if declared.len()!=document.blobs.len() || declared.len()!=inventory.blobs.len() {
++            return Err(StorageError::Validation("complete backup reference count mismatch".into()));
++        }
++        let store=conn.external_blob_store()?;
++        for (id,maximum) in inventory.blobs {
++            let bytes=store.get(&id,maximum)?;
++            if declared.get(id.as_str())!=Some(&(bytes.len() as u64)) {
++                return Err(StorageError::Validation("complete backup reference mismatch".into()));
++            }
++        }
++        create_complete_copy(conn,destination)
++    })
++}
++
++/// The returned file size describes the database; the adjacent `.backup.json` lists every blob.
++/// No total 1-GiB ceiling: memory is bounded per encrypted chunk, with a bounded reference count.
++pub fn create_complete_copy(conn: &VaultConnection, destination: &Path) -> StorageResult<VaultBackupInfo> {
++    let parent=fs::canonicalize(destination.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new(".")))?;
++    let destination=parent.join(destination.file_name().ok_or_else(|| StorageError::Validation("invalid backup path".into()))?);
++    let blobs=suffix(&destination,".blobs"); let manifest=suffix(&destination,".backup.json");
++    for path in [&destination,&blobs,&manifest,&suffix(&destination,"-wal"),&suffix(&destination,"-shm")] { absent(path)?; }
++    // Stage all members in one private directory; final database publication is no-clobber.
++    let staging=tempfile::tempdir_in(&parent)?;
++    let staged_database=staging.path().join("vault.mdbx");
++    let staged_blobs=staging.path().join("vault.mdbx.blobs");
++    let staged_manifest=staging.path().join("manifest.json");
++    let (info, has_blobs)=conn.with_read_transaction(|| {
++        let inventory=collect_backup_blob_references(conn,BlobLifecycleLimits::default())?;
++        let source=conn.external_blob_store()?; let target=FileSystemBlobStore::new(&staged_blobs);
++        let mut copied=Vec::with_capacity(inventory.blobs.len());
++        for (id, maximum) in inventory.blobs {
++            let file=source.blob_path(&id)?;
++            for directory in [source.root(),file.parent().unwrap().parent().unwrap(),file.parent().unwrap()] {
++                let metadata=fs::symlink_metadata(directory)?;
++                if !metadata.is_dir() || metadata.file_type().is_symlink() {
++                    return Err(StorageError::Validation("invalid backup blob directory".into()));
++                }
++            }
++            let bytes=source.get(&id,maximum)?;
++            target.put(&id,&bytes)?;
++            target.get(&id,maximum)?;
++            copied.push(Blob { id,bytes:bytes.len() as u64 });
++        }
++        let info=BackupService::create_portable_copy(conn,&staged_database)?;
++        let has_blobs=!copied.is_empty();
++        let document=Manifest { format:"mdbx-complete-backup-v1".into(),vault_id:info.vault_id.clone(),
++            database_sha256:digest_file(&staged_database)?,database_bytes:info.file_size_bytes,
++            content_checkpoint:crate::vault_content_manifest::VaultContentManifestService::issue(conn)?,blobs:copied };
++        let mut output=fs::OpenOptions::new().write(true).create_new(true).open(&staged_manifest)?;
++        serde_json::to_writer(&mut output,&document).map_err(|e| StorageError::Validation(e.to_string()))?;
++        output.flush()?; output.sync_all()?;
++        Ok((info,has_blobs))
++    })?;
++    let mut own_blobs=false; let mut own_manifest=false;
++    let published=(|| {
++        // Reserve the final directory exclusively. Copy ciphertext without replacing foreign paths.
++        if has_blobs {
++            fs::create_dir(&blobs)?; own_blobs=true;
++            let staged=FileSystemBlobStore::new(&staged_blobs); let target=FileSystemBlobStore::new(&blobs);
++            let document:Manifest=serde_json::from_reader(fs::File::open(&staged_manifest)?)
++                .map_err(|e| StorageError::Validation(e.to_string()))?;
++            for blob in document.blobs {
++                let source=staged.blob_path(&blob.id)?; let destination=target.blob_path(&blob.id)?;
++                fs::create_dir_all(destination.parent().unwrap())?;
++                // Link only our newly written staging bytes, never the source vault's blobs.
++                fs::hard_link(source,destination)?;
++            }
++        } else { absent(&blobs)?; }
++        // Hard links publish complete synced files atomically and fail if a destination exists.
++        fs::hard_link(&staged_manifest,&manifest)?; own_manifest=true;
++        absent(&suffix(&destination,"-wal"))?; absent(&suffix(&destination,"-shm"))?;
++        fs::hard_link(&staged_database,&destination)?;
++        Ok(info)
++    })();
++    if published.is_err() {
++        if own_manifest { let _=fs::remove_file(&manifest); }
++        if own_blobs { let _=fs::remove_dir_all(&blobs); }
++    }
++    published
++}
+diff --git a/crates/mdbx-storage/src/error.rs b/crates/mdbx-storage/src/error.rs
+--- a/crates/mdbx-storage/src/error.rs
++++ b/crates/mdbx-storage/src/error.rs
+@@ -54,6 +54,9 @@
+ 
+     #[error("reader generation is stale: expected {expected}, actual {actual}")]
+     StaleReaderGeneration { expected: u64, actual: u64 },
++
++    #[error("vault revision changed; reload before saving")]
++    RevisionConflict,
+ }
+ 
+ pub type StorageResult<T> = Result<T, StorageError>;
+diff --git a/crates/mdbx-storage/src/lib.rs b/crates/mdbx-storage/src/lib.rs
+--- a/crates/mdbx-storage/src/lib.rs
++++ b/crates/mdbx-storage/src/lib.rs
+@@ -1,4 +1,5 @@
+ pub mod backup;
++pub mod complete_backup;
+ #[cfg(feature = "benchmarks")]
+ pub mod benchmark;
+ pub mod blob_lifecycle;
+diff --git a/crates/mdbx-storage/src/repo/attachment.rs b/crates/mdbx-storage/src/repo/attachment.rs
+--- a/crates/mdbx-storage/src/repo/attachment.rs
++++ b/crates/mdbx-storage/src/repo/attachment.rs
+@@ -542,6 +542,44 @@
+     // -----------------------------------------------------------------------
+     // SOFT DELETE
+     // -----------------------------------------------------------------------
++
++    /// Reparent metadata with its entry without replacing attachment IDs or encrypted blobs.
++    /// The caller has already moved the entry inside the same write transaction.
++    pub(crate) fn move_with_entry(
++        conn: &VaultConnection,
++        ctx: &CommitContext,
++        entry_id: &str,
++        source_project_id: &str,
++        target_project_id: &str,
++    ) -> StorageResult<()> {
++        CollectionProfileRepo::ensure_collection_write_capabilities(conn, source_project_id)?;
++        CollectionProfileRepo::ensure_collection_write_capabilities(conn, target_project_id)?;
++        let ids: Vec<String> = {
++            let mut stmt = conn.inner().prepare(
++                "SELECT attachment_id FROM attachments WHERE entry_id = ?1 AND deleted = 0 LIMIT 257",
++            )?;
++            let rows = stmt.query_map(params![entry_id], |row| row.get(0))?;
++            rows.collect::<Result<Vec<_>, _>>()?
++        };
++        if ids.len() > 256 {
++            return Err(StorageError::Validation("entry move exceeds 256 attachments".into()));
++        }
++        for id in ids {
++            let attachment = Self::get_by_id(conn, &id)?
++                .ok_or_else(|| StorageError::NotFound(id.clone()))?;
++            if attachment.project_id != source_project_id {
++                return Err(StorageError::ConstraintViolation("attachment collection differs from its entry".into()));
++            }
++            let commit_id = ctx.commit_object_change(conn, "attachments", &id, "move", "attachment")?;
++            conn.inner().execute(
++                "UPDATE attachments SET project_id = ?2, head_commit_id = ?3, updated_at = ?4,
++                 updated_by_device_id = ?5 WHERE attachment_id = ?1",
++                params![id, target_project_id, commit_id, chrono::Utc::now().to_rfc3339(), ctx.device_id],
++            )?;
++            ObjectVersionRepo::record_attachment_current(conn, &commit_id, &id)?;
++        }
++        Ok(())
++    }
+ 
+     pub fn soft_delete(
+         conn: &VaultConnection,
+diff --git a/crates/mdbx-storage/src/repo/commit_ctx.rs b/crates/mdbx-storage/src/repo/commit_ctx.rs
+--- a/crates/mdbx-storage/src/repo/commit_ctx.rs
++++ b/crates/mdbx-storage/src/repo/commit_ctx.rs
+@@ -101,6 +101,14 @@
+     AlreadyCommitted { commit_id: String },
+ }
+ 
++/// Outcome of this invocation only. Unknown never authorizes discarding an
++/// earlier intent. The error remains available to legacy callers unchanged.
++#[derive(Debug)]
++pub struct OperationFailure {
++    pub error: StorageError,
++    pub not_applied: bool,
++}
++
+ struct ActiveOperation {
+     operation: CommitOperation,
+     request_identity: Vec<u8>,
+@@ -131,18 +139,33 @@
+         operation: CommitOperation,
+         action: impl FnOnce(&CommitContext) -> StorageResult<T>,
+     ) -> StorageResult<OperationExecution<T>> {
+-        Self::validate_operation(&operation)?;
++        self.run_operation_reported(conn, operation, action).map_err(|failure| failure.error)
++    }
++
++    /// Additive result surface; a successful rollback is required before a
++    /// failed mutation is reported as not applied. Failed COMMIT stays unknown.
++    pub fn run_operation_reported<T>(
++        &self,
++        conn: &VaultConnection,
++        operation: CommitOperation,
++        action: impl FnOnce(&CommitContext) -> StorageResult<T>,
++    ) -> Result<OperationExecution<T>, OperationFailure> {
++        let rejected = |error| OperationFailure { error, not_applied: true };
++        let uncertain = |error| OperationFailure { error, not_applied: false };
++        Self::validate_operation(&operation).map_err(rejected)?;
+         if !conn.inner().is_autocommit() {
+-            return Err(StorageError::ConstraintViolation(
++            return Err(uncertain(StorageError::ConstraintViolation(
+                 "run_operation requires an autocommit connection".to_string(),
+-            ));
+-        }
+-
+-        conn.inner().execute_batch("BEGIN IMMEDIATE TRANSACTION;")?;
++            )));
++        }
++
++        conn.inner().execute_batch("BEGIN IMMEDIATE TRANSACTION;")
++            .map_err(|error| uncertain(StorageError::Database(error)))?;
+         let result = self.run_operation_in_transaction(conn, operation, action);
+         match result {
+             Ok(OperationExecution::AlreadyCommitted { commit_id }) => {
+-                conn.inner().execute_batch("ROLLBACK;")?;
++                conn.inner().execute_batch("ROLLBACK;")
++                    .map_err(|error| uncertain(StorageError::Database(error)))?;
+                 Ok(OperationExecution::AlreadyCommitted { commit_id })
+             }
+             Ok(OperationExecution::Applied { value, commit_id }) => {
+@@ -150,18 +173,18 @@
+                     conn,
+                     crate::sync_delta::SyncDeltaLimits::default(),
+                 ) {
+-                    let _ = conn.inner().execute_batch("ROLLBACK;");
+-                    return Err(error);
++                    let rolled_back = conn.inner().execute_batch("ROLLBACK;").is_ok();
++                    return Err(OperationFailure { error, not_applied: rolled_back });
+                 }
+                 if let Err(error) = conn.inner().execute_batch("COMMIT;") {
+                     let _ = conn.inner().execute_batch("ROLLBACK;");
+-                    return Err(StorageError::Database(error));
++                    return Err(uncertain(StorageError::Database(error)));
+                 }
+                 Ok(OperationExecution::Applied { value, commit_id })
+             }
+             Err(error) => {
+-                let _ = conn.inner().execute_batch("ROLLBACK;");
+-                Err(error)
++                let rolled_back = conn.inner().execute_batch("ROLLBACK;").is_ok();
++                Err(OperationFailure { error, not_applied: rolled_back })
+             }
+         }
+     }
+diff --git a/crates/mdbx-storage/src/repo/commit_history.rs b/crates/mdbx-storage/src/repo/commit_history.rs
+--- a/crates/mdbx-storage/src/repo/commit_history.rs
++++ b/crates/mdbx-storage/src/repo/commit_history.rs
+@@ -41,6 +41,44 @@
+ pub struct CommitHistoryRepo;
+ 
+ impl CommitHistoryRepo {
++    /// Find an operation receipt without trusting the SQLite index alone. The
++    /// normal history decoder authenticates both commit and operation metadata.
++    /// Missing receipts are not proof that a remote/older copy never committed.
++    pub fn get_operation(
++        conn: &VaultConnection,
++        operation_id: &str,
++    ) -> StorageResult<Option<CommitHistoryItem>> {
++        conn.with_read_transaction(|| Self::get_operation_inner(conn, operation_id))
++    }
++
++    fn get_operation_inner(
++        conn: &VaultConnection,
++        operation_id: &str,
++    ) -> StorageResult<Option<CommitHistoryItem>> {
++        if operation_id.trim().is_empty() || operation_id.len() > 256 {
++            return Err(StorageError::Validation("invalid operation ID".into()));
++        }
++        let commit_id: Option<String> = conn
++            .inner()
++            .query_row(
++                "SELECT commit_id FROM commit_operations WHERE operation_id = ?1",
++                rusqlite::params![operation_id],
++                |row| row.get(0),
++            )
++            .optional()?;
++        let Some(commit_id) = commit_id else {
++            return Ok(None);
++        };
++        let item = Self::get(conn, &commit_id)?
++            .ok_or_else(|| StorageError::Validation("operation receipt has no commit".into()))?;
++        if item.operation_id.as_deref() != Some(operation_id) {
++            return Err(StorageError::Validation(
++                "operation receipt identity mismatch".into(),
++            ));
++        }
++        Ok(Some(item))
++    }
++
+     pub fn list(
+         conn: &VaultConnection,
+         page_size: usize,
+diff --git a/crates/mdbx-storage/src/repo/entry.rs b/crates/mdbx-storage/src/repo/entry.rs
+--- a/crates/mdbx-storage/src/repo/entry.rs
++++ b/crates/mdbx-storage/src/repo/entry.rs
+@@ -618,6 +618,9 @@
+             )?;
+ 
+             ObjectVersionRepo::record_entry_current(conn, &commit_id, entry_id)?;
++            crate::repo::AttachmentRepo::move_with_entry(
++                conn, ctx, entry_id, &entry.project_id, target_project_id,
++            )?;
+ 
+             EntryRepo::get_by_id(conn, entry_id)?
+                 .ok_or_else(|| StorageError::NotFound(entry_id.to_string()))
+diff --git a/crates/mdbx-storage/src/repo/operation_coordinator.rs b/crates/mdbx-storage/src/repo/operation_coordinator.rs
+--- a/crates/mdbx-storage/src/repo/operation_coordinator.rs
++++ b/crates/mdbx-storage/src/repo/operation_coordinator.rs
+@@ -125,12 +125,22 @@
+     RemoveObjectLabelAssignment {
+         assignment_id: String,
+     },
++    /// Create a native object without downgrading its payload schema.
++    CreateObject {
++        object_id: String,
++        collection_id: String,
++        object_type_id: String,
++        title: String,
++        payload_json: String,
++        payload_schema_version: u32,
++    },
+ }
+ 
+ impl WriteCommand {
+     fn payload_json(&self) -> Option<&str> {
+         match self {
+             Self::CreateEntry { payload_json, .. }
++            | Self::CreateObject { payload_json, .. }
+             | Self::UpdateEntry { payload_json, .. }
+             | Self::CreateObjectRelation { payload_json, .. }
+             | Self::UpdateObjectRelation { payload_json, .. }
+@@ -576,6 +586,10 @@
+             WriteCommand::RestoreProject { project_id, .. } => {
+                 ("project", project_id, "restore", &["deleted", "group_id"])
+             }
++            WriteCommand::CreateObject { object_id, .. } => (
++                "entry", object_id, "create",
++                &["project_id", "entry_type", "title", "payload", "payload_schema_version"],
++            ),
+             WriteCommand::CreateEntry { entry_id, .. } => (
+                 "entry",
+                 entry_id,
+@@ -713,6 +727,7 @@
+         project_id: String,
+         entry_type: ObjectTypeId,
+         title: String,
++        payload_schema_version: u32,
+         payload: serde_json::Value,
+     },
+     UpdateEntry {
+@@ -864,6 +879,21 @@
+                     parent_project_id: parent_project_id.clone(),
+                 })
+             }
++            WriteCommand::CreateObject {
++                object_id, collection_id, object_type_id, title, payload_json, payload_schema_version,
++            } => {
++                validate_uuid(object_id, "object_id")?;
++                validate_uuid(collection_id, "collection_id")?;
++                if *payload_schema_version == 0 {
++                    return Err(StorageError::Validation("payload_schema_version must be greater than zero".into()).into());
++                }
++                Ok(Self::CreateEntry {
++                    entry_id: object_id.clone(), project_id: collection_id.clone(),
++                    entry_type: parse_object_type_id(object_type_id)?, title: title.clone(),
++                    payload_schema_version: *payload_schema_version,
++                    payload: mdbx_core::json::from_str(payload_json)?,
++                })
++            }
+             WriteCommand::CreateEntry {
+                 entry_id,
+                 project_id,
+@@ -878,6 +908,7 @@
+                     project_id: project_id.clone(),
+                     entry_type: parse_object_type_id(entry_type)?,
+                     title: title.clone(),
++                    payload_schema_version: 1,
+                     payload: mdbx_core::json::from_str(payload_json)?,
+                 })
+             }
+@@ -1184,21 +1215,12 @@
+                 ProjectRepo::restore(conn, ctx, project_id, parent_project_id.as_deref())?;
+             }
+             PreparedWriteCommand::CreateEntry {
+-                entry_id,
+-                project_id,
+-                entry_type,
+-                title,
+-                payload,
+-            } => {
+-                EntryRepo::create_with_id(
+-                    conn,
+-                    ctx,
+-                    entry_id,
+-                    project_id,
+-                    entry_type.clone(),
+-                    Some(title),
+-                    payload,
+-                )?;
++                entry_id, project_id, entry_type, title, payload, payload_schema_version,
++            } => {
++                EntryRepo::create_with_request(conn, ctx, super::entry::EntryCreateRequest {
++                    entry_id, project_id, entry_type: entry_type.clone(), title: Some(title),
++                    payload, payload_schema_version: *payload_schema_version,
++                })?;
+             }
+             PreparedWriteCommand::UpdateEntry {
+                 entry_id,

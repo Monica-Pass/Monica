@@ -419,6 +419,7 @@ fun AddEditPasswordScreen(
         onSwitchToSshKey = onSwitchToSshKey,
         onNavigateBack = onNavigateBack,
         creationTargets = creationTargets,
+        deferReferenceLoading = nativeEditorAuthorization != null,
         onSwitchToGpg = { selectedTemplate = "GPG_KEY" },
         onSwitchToApiKey = { selectedTemplate = "API_KEY" }
     )
@@ -456,6 +457,7 @@ private fun PasswordEntryEditor(
     onSwitchToWifi: ((Long?) -> Unit)? = null,
     onSwitchToSshKey: ((Long?) -> Unit)? = null,
     creationTargets: List<StorageTarget>,
+    deferReferenceLoading: Boolean = false,
     onSwitchToGpg: () -> Unit,
     onSwitchToApiKey: (StorageTarget) -> Unit,
     onNavigateBack: () -> Unit
@@ -764,7 +766,13 @@ private fun PasswordEntryEditor(
     }
     
     // 获取所有密码条目用于SSO关联选择；只需要元数据，避免打开编辑页时解密全量密码。
-    val allPasswordsForRef by viewModel.allPasswordsForUi.collectAsState(initial = emptyList())
+    // A standalone autofill save already owns its candidate scan. Only subscribe to
+    // optional cross-entry suggestions when their control is actually in use.
+    val needsReferenceEntries = !deferReferenceLoading || loginType.equals("SSO", ignoreCase = true) ||
+        isUsernameFieldFocused || isSeparatedUsernameFieldFocused || focusedCredentialUsernameIndex != null ||
+        showPasswordGenerator || showCommonAccountSelector
+    val allPasswordsForRef by (if (needsReferenceEntries) viewModel.allPasswordsForUi
+        else remember { flowOf(emptyList<PasswordEntry>()) }).collectAsState(initial = emptyList())
     val allNotes by (noteViewModel?.allNotes ?: flowOf(emptyList())).collectAsState(initial = emptyList())
     val selectableNotes = remember(allNotes) { allNotes.filter { !it.isDeleted } }
     val selectedBoundNote = remember(credentialScopedBoundNoteId, selectableNotes) {
@@ -2860,8 +2868,12 @@ private fun PasswordEntryEditor(
                     isSaving = true
                     coroutineScope.launch {
                         try {
+                            var awaitingBitwardenUnlock = false
                             for (targetId in savedPasswordIds.ifEmpty { listOf(primaryPasswordId) }) {
-                                val target = requireNotNull(viewModel.getPasswordEntryById(targetId))
+                                val target = requireNotNull(viewModel.getRawPasswordEntryById(targetId)).copy(password = "")
+                                if (!isEditing && target.bitwardenVaultId != null && target.bitwardenCipherId.isNullOrEmpty() &&
+                                    !takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context)
+                                        .isVaultUnlocked(target.bitwardenVaultId)) awaitingBitwardenUnlock = true
                                 val commit = deferredEmbeddedSave.commit(targetId)
                                 val snapshots = commit?.fields.orEmpty().mapNotNull { field ->
                                     if (!EmbeddedWalletContent.isMetadata(field.title)) null else
@@ -2898,10 +2910,17 @@ private fun PasswordEntryEditor(
                             check(pendingAttachmentOwners.all { it.second.isEmpty() })
                             hasSavedSuccessfully = true
                             retryWalletSave = null
+                            if (awaitingBitwardenUnlock) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                                runCatching { Toast.makeText(context,
+                                    context.getString(R.string.mdbx_saved_pending_sync), Toast.LENGTH_LONG).show() }
+                            }
                             onSaveCompleted?.invoke(primaryPasswordId)
                             onNavigateBack()
                         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
-                        } catch (_: Exception) {
+                        } catch (error: Exception) {
+                            // Report only a fixed category and code location, never values/messages.
+                            val site = error.stackTrace.firstOrNull { it.className.startsWith("takagi.ru.monica.") }
+                            android.util.Log.w("AddEditPassword", "Post-save content failed: ${error.javaClass.simpleName} at ${site?.fileName}:${site?.lineNumber}")
                             walletCopyError = currentTitle
                         } finally { isSaving = false }
                     }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">Todo</string>
+    <string name="generator_history_no_matches">No hay entradas en esta categoría</string>
+    <string name="generator_history_show_all">Mostrar todo</string>
+    <string name="generator_history_vault_hint">El historial no significa que la bóveda se haya actualizado. Guardar o actualizar una entrada aún requiere confirmación.</string>
+</resources>

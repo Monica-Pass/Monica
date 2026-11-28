@@ -19,6 +19,18 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class NativeApiTokenAssetsInstrumentedTest {
+    private var previousUnlocked = false
+    private var previousForeground = false
+    @org.junit.Before fun authorizeFixture() {
+        previousUnlocked = takagi.ru.monica.security.SessionManager.isUnlocked.value
+        previousForeground = Mdbx2NativeReadSessions.isForeground
+        Mdbx2NativeReadSessions.updateForeground(true)
+        takagi.ru.monica.security.SessionManager.markUnlocked()
+    }
+    @org.junit.After fun restoreAuthorization() {
+        Mdbx2NativeReadSessions.updateForeground(previousForeground)
+        if (!previousUnlocked) takagi.ru.monica.security.SessionManager.markLocked()
+    }
     private val payload = """{"schema":"monica.gateway.credential.v1","provider":"gitlab","api_base":"https://example.test/api/v4/","token":"synthetic-native-assets-token"}"""
 
     @Test fun completeWalletBytesSurviveCopyMoveReopenBackupAndManualSync() = runBlocking<Unit> {

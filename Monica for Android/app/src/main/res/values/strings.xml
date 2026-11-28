@@ -2378,7 +2378,7 @@
     <string name="custom_mnemonic_words_optional">Custom Mnemonic Words (Optional)</string>
     <string name="custom_mnemonic_words_placeholder">Example: cloud river maple</string>
     <string name="custom_mnemonic_words_hint">Separate words with spaces or commas. Generated phrase will mix these words in.</string>
-    <string name="generator_history_description">Passwords generated and used through autofill will appear here</string>
+    <string name="generator_history_description">Passwords shown in the generator and autofill are saved here automatically. Up to 50 recent entries are kept.</string>
     <string name="character_types">Character Types</string>
     <string name="include_uppercase">Include Uppercase (A-Z)</string>
     <string name="include_lowercase">Include Lowercase (a-z)</string>

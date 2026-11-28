@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generator_history_all">Tudo</string>
+    <string name="generator_history_no_matches">Nenhum registro nesta categoria</string>
+    <string name="generator_history_show_all">Mostrar tudo</string>
+    <string name="generator_history_vault_hint">O histórico de geração não significa que o cofre foi atualizado. Salvar ou atualizar um item ainda exige confirmação.</string>
+</resources>

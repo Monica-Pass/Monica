@@ -80,6 +80,9 @@ data class PasswordEntry(
     val mdbxDatabaseId: Long? = null, // 归属的 MDBX 数据库ID
     @ColumnInfo(name = "mdbx_folder_id", defaultValue = "NULL")
     val mdbxFolderId: String? = null, // 归属的 MDBX 文件夹ID
+    // Native identity/revision carried by the loaded editor; never refreshed at save time.
+    @ColumnInfo(name = "mdbx_native_ref", defaultValue = "NULL")
+    val mdbxNativeRef: String? = null,
     
     // 关联的验证器密钥 (TOTP Secret)
     val authenticatorKey: String = "",  // 用于存储绑定的TOTP验证器密钥

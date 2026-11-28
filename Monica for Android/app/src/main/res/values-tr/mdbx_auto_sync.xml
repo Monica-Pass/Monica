@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_title">Otomatik senkronizasyon</string>
     <string name="mdbx_auto_sync_manual_hint">Kapalı · Gerektiğinde manuel olarak senkronize edin</string>
     <string name="mdbx_auto_sync_enabled_hint">Kaydedildiğinde yükle; ön planda kilit açıkken güncellemeleri kontrol edin</string>
+    <string name="mdbx_remote_move_hint">Artımlı eşitleme kullanan bir kasayı taşırken .mdbx dosyasını ilgili .mdbx.sync klasörüyle birlikte kopyalayın. Sonraki değişiklikler ve ekler bu klasörde tutulur.</string>
 </resources>

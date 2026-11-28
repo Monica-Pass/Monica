@@ -43,10 +43,13 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
         check(SessionManager.isUnlocked.value)
         val source = location.database
         if (source.kind == ImportDestinationKind.MDBX) mdbx.requireRoomMirrorAllowed(source.databaseId)
-        val title = stores().firstOrNull { it.key == source }?.title ?: error("Database unavailable")
+        val title = stores().firstOrNull { it.key == source }?.title
+            ?: source.bitwardenId?.let { db.bitwardenVaultDao().getVaultById(it)?.displayName ?: "Bitwarden" }
+            ?: error("Database unavailable")
         when (source.kind) {
             ImportDestinationKind.MDBX -> mdbx.nativeBrowser(source.databaseId).let {
-                DatabaseManagerSnapshot(location, title, it.nodes, mdbx.getCurrentHeadCommitId(source.databaseId).orEmpty())
+                DatabaseManagerSnapshot(location, title, it.nodes, mdbx.getCurrentHeadCommitId(source.databaseId).orEmpty(),
+                    mdbx.managerTree.hasPending(source.databaseId))
             }
             ImportDestinationKind.KEEPASS -> {
                 val native = keepass.openNativeBrowser(source.databaseId).getOrThrow()
@@ -73,8 +76,23 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
                     }
                 DatabaseManagerSnapshot(location, title, nodes, managerLocalRevision(this@DatabaseManagerRepository))
             }
-            else -> error("Unsupported database")
+            ImportDestinationKind.BITWARDEN -> {
+                // Used by the existing list transfer action. The manager does not expose
+                // Bitwarden as an editable filesystem or invent native folder semantics.
+                val data = takagi.ru.monica.transfer.DatabaseExportSnapshotLoader(context).load(source, BackupPreferences(includeImages = false))
+                val nodes = data.passwords.filterNot { it.isDeleted }.map {
+                    node("password:${it.id}", null, it.title, false, it.loginType.lowercase())
+                } + data.secureItems.filterNot { it.isDeleted }.map {
+                    node("item:${it.id}", null, it.title, false, it.itemType.name.lowercase())
+                }
+                DatabaseManagerSnapshot(location, title, nodes, MdbxOperationJournal.digest(listOf(data.passwords, data.secureItems, data.fields).toString()))
+            }
         }
+    }
+
+    suspend fun resumeFolderTransfer(location: DatabaseManagerLocation) = transferMutex.withLock {
+        require(location.database.kind == ImportDestinationKind.MDBX)
+        mdbx.managerTree.resume(location.database.databaseId)
     }
 
     suspend fun createFolder(location: DatabaseManagerLocation, name: String): String = withContext(Dispatchers.IO) {
@@ -145,6 +163,10 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
             val resolvedTarget = target.copy(folderId = destination.resolveLocalFolderId(target.folderId))
             check(resolvedTarget.folderId == null || resolvedTarget.folderId in destination.index.folders) { "Destination folder missing" }
             val roots = databaseManagerSelectionRoots(snapshot.nodes, selected)
+            if (roots.isNotEmpty() && roots.all { it.type == MdbxStructureNodeType.ENTRY } &&
+                source.database.kind == ImportDestinationKind.MDBX && target.database.kind == ImportDestinationKind.MDBX) {
+                return@withContext transferMdbxSelection(this@DatabaseManagerRepository, source, resolvedTarget, snapshot, roots, copy, onProgress)
+            }
             val failures = mutableListOf<DatabaseManagerFailure>()
             val batch = DatabaseManagerTransferContext()
             var completed = 0
@@ -192,6 +214,11 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
             }
             return
         }
+        if (folder && from.kind == ImportDestinationKind.MDBX && to.kind == ImportDestinationKind.MDBX) {
+            mdbx.managerTree.transfer(from.databaseId, row.id, snapshot.revision,
+                to.databaseId, target.folderId, copy)
+            return
+        }
         if (folder) {
             val descendants = databaseManagerDescendants(snapshot.nodes, row)
             if (to.kind == ImportDestinationKind.LOCAL) check(target.folderId == null && descendants.count { it.type == MdbxStructureNodeType.FOLDER } == 1) {
@@ -231,11 +258,15 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
             from.kind == ImportDestinationKind.MDBX && to.kind == ImportDestinationKind.MDBX -> {
                 if (!copy && from == to) mdbx.managerMove(from.databaseId, mdbx.nativeBrowser(from.databaseId).objects.getValue(row.id), target.folderId)
                 else {
-                    val capture = mdbx.managerCapture(from.databaseId, row.id)
+                    val capture = mdbx.managerCapture(from.databaseId, row.id).copy(retainIdentity = !copy)
                     try {
-                        mdbx.managerCopy(to.databaseId, capture, target.folderId, batch.passwordGroups)
+                        val copiedId = mdbx.managerCopy(to.databaseId, capture, target.folderId, batch.passwordGroups)
                         mdbx.flushPendingWorkingCopy(to.databaseId)
-                        if (!copy) mdbx.managerDeleteVerifiedSource(from.databaseId, capture)
+                        if (!copy) {
+                            mdbx.managerVerifyCopy(to.databaseId, copiedId, capture, target.folderId, batch.passwordGroups)
+                            mdbx.managerDeleteVerifiedSource(from.databaseId, capture)
+                        }
+                        mdbx.managerCompleteCopy(to.databaseId, copiedId)
                     } finally { capture.clear() }
                 }
             }
