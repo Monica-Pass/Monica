@@ -93,3 +93,9 @@
 - With immediate locking, verifying your identity after choosing a file or folder resumes the original operation. Cancelling the picker also returns to the original screen after verification.
 
 - Fixes generator password-strength labels remaining in Chinese. All five levels follow the selected language, with corrections to the middle rating in Arabic, French, Indonesian, Italian and Turkish.
+
+## Passkey 附近同步补丁提示 / Passkey Nearby sync patch notice
+
+普通版构建 `26112912-01` 的两份 APK 通过 Wi-Fi 从浏览器扩展接收通行密钥时，可能把有效的签名计数器（包括 0）误判为无效，导致同步失败。Android 源码已修复，但这两份 APK 不含补丁。请保留扩展中的原通行密钥，等安装修复版并确认可用后再移除原件。仅更新扩展不能修复手机端。
+
+Both standard Android APKs for build `26112912-01` can reject a valid passkey signature counter (including zero) when receiving a passkey from the browser extension over Wi-Fi. The Android source has been fixed; those two APKs do not include the fix. Keep the original passkey in the extension until you have installed a patched Android build and verified that the passkey works. Updating the extension alone does not fix the phone.

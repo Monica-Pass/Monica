@@ -74,7 +74,13 @@ internal object DevicePasskeyShape {
         val eligibility = backupFlag(payload, "backup_eligible")
         val state = backupFlag(payload, "backup_state")
         if (eligibility == false && state == true) invalid("backup_flags_invalid")
-        if (payload.has("sign_count") && (payload.opt("sign_count") !is Long && payload.opt("sign_count") !is Int || payload.optLong("sign_count") < 0)) invalid("sign_count_invalid")
+        if (payload.has("sign_count")) {
+            // ExactJson retains integer tokens in its own Number implementation.
+            // Parse the original token exactly; floats, strings and overflow remain invalid.
+            val number = payload.opt("sign_count") as? Number ?: invalid("sign_count_invalid")
+            val count = number.toString().toLongOrNull() ?: invalid("sign_count_invalid")
+            if (count < 0) invalid("sign_count_invalid")
+        }
     }
 
     private fun invalid(reason: String): Nothing = throw LanSyncException("invalid_passkey_material", "passkey_$reason")
