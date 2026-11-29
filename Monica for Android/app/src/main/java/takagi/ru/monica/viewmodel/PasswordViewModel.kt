@@ -3479,16 +3479,25 @@ class PasswordViewModel internal constructor(
         onResult: (Long?) -> Unit = {}
     ) {
         viewModelScope.launch {
-            val id = withContext(Dispatchers.IO) {
-                createPasswordEntryInternal(
-                    entry = entry,
+            try {
+                val id = withContext(Dispatchers.IO) {
+                    createPasswordEntryInternal(
+                        entry = entry,
 
-                    skipCategoryBinding = skipCategoryBinding,
-                    passwordAlreadyEncrypted = passwordAlreadyEncrypted,
-                    onEntryPersisted = onEntryPersisted
-                )
+                        skipCategoryBinding = skipCategoryBinding,
+                        passwordAlreadyEncrypted = passwordAlreadyEncrypted,
+                        onEntryPersisted = onEntryPersisted
+                    )
+                }
+                onResult(id)
+            } catch (cancellation: kotlin.coroutines.cancellation.CancellationException) {
+                throw cancellation
+            } catch (error: Throwable) {
+                // 评审 F2：创建失败必须完成回调（null = 该条失败）——否则复制漏斗的
+                // CompletableDeferred await 永久挂起；失败经结果面按计数呈现。
+                Log.e("PasswordViewModel", "addPasswordEntry failed", error)
+                onResult(null)
             }
-            onResult(id)
         }
     }
 

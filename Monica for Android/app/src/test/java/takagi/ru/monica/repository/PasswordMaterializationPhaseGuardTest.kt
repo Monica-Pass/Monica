@@ -47,6 +47,24 @@ class PasswordMaterializationPhaseGuardTest {
     }
 
     @Test
+    fun `materialization hook failure purges the inserted rows before propagating`() {
+        // F1（评审）：挂点抛出视同镜像失败——先清除本相位刚落的行再上抛（零孤儿，KTD-5/R13）。
+        listOf(
+            "onEntryPersisted?.invoke(id)" to "deletePasswordEntryById(id)",
+            "onEntriesPersisted?.invoke(ids)" to "deletePasswordEntryById(id)",
+        ).forEach { (hook, purgeMarker) ->
+            val body = functionBodyAround(hook)
+            val invokeIndex = body.indexOf(hook)
+            val catchIndex = body.indexOf("} catch (hookError: Throwable) {", invokeIndex)
+            val purgeIndex = body.indexOf(purgeMarker, catchIndex)
+            val throwIndex = body.indexOf("throw hookError", catchIndex)
+            assertTrue("$hook 挂点必须带 hookError 捕获回滚", catchIndex > invokeIndex)
+            assertTrue("$hook 挂点失败必须清除刚落的行", purgeIndex > catchIndex)
+            assertTrue("$hook 挂点失败必须在清除后上抛", throwIndex > purgeIndex)
+        }
+    }
+
+    @Test
     fun `mirror failure after materialization rolls back room purge`() = runBlocking {
         // commitRoomThenMirror 顺序模拟：roomCommit(含物化) → mirrorCommit 抛出 →
         // rollbackMirror → rollbackRoom。物化副作用由 rollbackRoom 一并清除（CASCADE）。

@@ -939,11 +939,16 @@ internal fun PasswordBatchMoveSheet(
                         // 附件本身不会被 buildCopiedEntryForTarget 带进 Bitwarden
                         if (action == UnifiedMoveAction.MOVE) {
                             // U7/R8：附件拆分移动路径的批量级确认门——任何源删除之前。
-                            val splitMoveReport = collectPasswordMappingDegradationReport(
-                                viewModel = viewModel,
-                                writeTarget = vaultWriteTargetFor(target),
-                                sources = selectedEntries,
-                            )
+                            // 门已作继续决策时跳过报告计算（纯读取，结局不变；同 VM 先例）。
+                            val splitMoveReport = if (sourceDeleteGate?.isSatisfied == true) {
+                                MappingDegradationReport.EMPTY
+                            } else {
+                                collectPasswordMappingDegradationReport(
+                                    viewModel = viewModel,
+                                    writeTarget = vaultWriteTargetFor(target),
+                                    sources = selectedEntries,
+                                )
+                            }
                             if (!sourceDeleteGate.confirmSourceDeletionOrAbort(splitMoveReport)) {
                                 // 取消/dismissal 一律中止整批：尚未执行任何变更，源保留。
                                 abortMoveWithSourcesPreserved()
@@ -990,7 +995,11 @@ internal fun PasswordBatchMoveSheet(
                                                 targetOverrides = passwordTargetOverrides
                                             )
                                         )
-                                        viewModel.addPasswordEntryWithResultAwait(copied)
+                                        viewModel.addPasswordEntryWithResultAwait(copied) { persistedId ->
+                                            // U6/KTD-5：附件拆分的复制分支与内联分支同口径，
+                                            // 在 Room 提交相位内物化源侧字段行/历史行（R13）。
+                                            viewModel.materializeEntryCopySideTables(entry.id, persistedId)
+                                        }
                                     }
                                 }
                                 successCount = selectedEntries.size
@@ -1314,8 +1323,11 @@ internal fun PasswordBatchMoveSheet(
                                 else -> {
                                     // U7/R8：passwords-only 内联移动分支的批量级确认门——
                                     // 任何源删除（含 KeePass 目标移动的内嵌删源 callee）之前。
+                                    // 门已作继续决策时跳过报告计算（纯读取，结局不变；同 VM 先例）。
                                     val inlineMoveReport =
-                                        if (target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget ||
+                                        if (sourceDeleteGate?.isSatisfied == true) {
+                                            MappingDegradationReport.EMPTY
+                                        } else if (target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget ||
                                             target is UnifiedMoveCategoryTarget.MdbxFolderTarget
                                         ) {
                                             collectPasswordMappingDegradationReport(

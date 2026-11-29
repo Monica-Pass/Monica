@@ -57,8 +57,10 @@ class BitwardenMappingDegradationSinkTest {
             "服务层挂点必须咨询降级汇",
             source.contains("degradationSink?.onDegradation")
         )
+        // 评审 C1 核实：服务端上传路径的 sink 尚未接线（BitwardenSyncService 构造本
+        // 处理器时未传 degradationSink）——守护注释与事实一致，接线另行跟踪。
         assertTrue(
-            source.contains("// U7 接线：降级记录汇入移动/复制漏斗")
+            source.contains("sink 尚未接线")
         )
         val hook = source
             .substringAfter("degradationSink?.onDegradation")

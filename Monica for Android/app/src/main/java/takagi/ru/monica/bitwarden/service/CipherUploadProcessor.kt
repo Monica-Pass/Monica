@@ -470,7 +470,9 @@ class CipherUploadProcessor(
         }
         if (hasPendingLocalImage && !BitwardenVaultPremiumStore.isPremium(context, vault.id)) {
             // U5：门禁判断与跳过行为保留，只补降级记录（不含附件文件名/内容）。
-            // U7 接线：降级记录汇入移动/复制漏斗
+            // 评审 C1 核实：服务端上传路径的 sink 尚未接线（BitwardenSyncService 构造本
+            // 处理器时未传 degradationSink，记录暂为 no-op）；接线完成前不得声称
+            // "已汇入移动/复制漏斗"。接线工作另行跟踪。
             degradationSink?.onDegradation(
                 MappingDegradation(
                     entryId = item.id,

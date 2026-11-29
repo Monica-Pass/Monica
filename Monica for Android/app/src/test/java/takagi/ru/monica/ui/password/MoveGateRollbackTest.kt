@@ -320,13 +320,23 @@ class MoveGateRollbackTest {
             "移动流必须接 PasswordMoveSourceDeleteGate 确认点",
             viewModel.contains("sourceDeleteGate: PasswordMoveSourceDeleteGate?"),
         )
-        // 四个删源点标签齐备。
-        listOf("\"category\"", "\"monica_local\"", "\"mdbx\"", "\"bitwarden\"").forEach { tag ->
-            assertTrue(
-                "deleteMovedKeePassPasswordSources 调用点缺失: $tag",
-                viewModel.contains("deleteMovedKeePassPasswordSources("),
-            )
-        }
+        // 四个删源点标签齐备（逐调用点按实际 receiver 形态钉住）。
+        assertTrue(
+            "deleteMovedKeePassPasswordSources 调用点缺失: category",
+            viewModel.contains("deleteMovedKeePassPasswordSources(entries, \"category\")"),
+        )
+        assertTrue(
+            "deleteMovedKeePassPasswordSources 调用点缺失: monica_local",
+            viewModel.contains("deleteMovedKeePassPasswordSources(keepassEntries, \"monica_local\")"),
+        )
+        assertTrue(
+            "deleteMovedKeePassPasswordSources 调用点缺失: mdbx",
+            viewModel.contains("deleteMovedKeePassPasswordSources(entries, \"mdbx\")"),
+        )
+        assertTrue(
+            "deleteMovedKeePassPasswordSources 调用点缺失: bitwarden",
+            viewModel.contains("deleteMovedKeePassPasswordSources(entries, \"bitwarden\")"),
+        )
     }
 
     private suspend fun withPolling(condition: () -> Boolean) {

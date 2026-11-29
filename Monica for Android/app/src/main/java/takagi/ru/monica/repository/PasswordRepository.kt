@@ -322,7 +322,8 @@ class PasswordRepository(
      * 复制物化挂点（KTD-5）：在 Room 行落库之后、镜像读取侧表字段之前调用，
      * 供跨库复制把源条目的自定义字段行/历史行物化到新条目 id 上——使镜像与
      * cipher 构建按新 id 读到真实数据。物化行随回滚级联清除
-     * （CustomField/PasswordHistoryEntry 均为 ForeignKey.CASCADE）。
+     * （CustomField/PasswordHistoryEntry 均为 ForeignKey.CASCADE）；挂点自身抛出时
+     * 同样先清除刚落的行再上抛（零孤儿）。
      * 严格限定于 commitRoomThenMirror 相位，不暴露给 commitMirrorThenRoom 流。
      */
     suspend fun insertPasswordEntry(
@@ -347,8 +348,15 @@ class PasswordRepository(
             if (persistedEntry.replicaGroupId != normalizedEntry.replicaGroupId) {
                 passwordEntryDao.updatePasswordEntry(persistedEntry)
             }
+            try {
                 onEntryPersisted?.invoke(id)
-                id to persistedEntry
+            } catch (hookError: Throwable) {
+                // 挂点失败视同镜像失败（KTD-5/R13 零孤儿）：先清除本相位刚落的行再上抛，
+                // 交由 commitRoomThenMirror 的失败语义接管（错误不被掩盖）。
+                passwordEntryDao.deletePasswordEntryById(id)
+                throw hookError
+            }
+            id to persistedEntry
             },
             mirrorCommit = { (_, persistedEntry) ->
                 mdbxRepository?.upsertPassword(persistedEntry)
@@ -397,7 +405,13 @@ class PasswordRepository(
                 if (entriesNeedingReplicaUpdate.isNotEmpty()) {
                     passwordEntryDao.updatePasswordEntries(entriesNeedingReplicaUpdate)
                 }
-                onEntriesPersisted?.invoke(ids)
+                try {
+                    onEntriesPersisted?.invoke(ids)
+                } catch (hookError: Throwable) {
+                    // 挂点失败视同镜像失败（KTD-5/R13 零孤儿）：逐条清除本相位刚落的行再上抛。
+                    ids.forEach { id -> passwordEntryDao.deletePasswordEntryById(id) }
+                    throw hookError
+                }
                 ids to persistedEntries
             },
             mirrorCommit = { (_, persistedEntries) ->

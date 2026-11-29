@@ -172,12 +172,17 @@ internal suspend fun executeMixedPasswordBatchMove(
         )
         // U7/R8：多目标拆分批量——跨全部部分收集报告后、任何源删除之前呈现单个门。
         if (action == UnifiedMoveAction.MOVE) {
-            val combinedMoveReport = passwordGroups.fold(MappingDegradationReport.EMPTY) { acc, (partTarget, partEntries) ->
-                acc + collectPasswordMappingDegradationReport(
-                    viewModel = viewModel,
-                    writeTarget = vaultWriteTargetFor(partTarget),
-                    sources = partEntries,
-                )
+            // 门已作继续决策时跳过报告计算（纯读取，结局不变；同 VM confirmPasswordMoveSourceDeletionOrThrow 先例）。
+            val combinedMoveReport = if (sourceDeleteGate?.isSatisfied == true) {
+                MappingDegradationReport.EMPTY
+            } else {
+                passwordGroups.fold(MappingDegradationReport.EMPTY) { acc, (partTarget, partEntries) ->
+                    acc + collectPasswordMappingDegradationReport(
+                        viewModel = viewModel,
+                        writeTarget = vaultWriteTargetFor(partTarget),
+                        sources = partEntries,
+                    )
+                }
             }
             if (!sourceDeleteGate.confirmSourceDeletionOrAbort(combinedMoveReport)) {
                 throw PasswordMoveAbortedSourcesPreservedException(
@@ -287,11 +292,16 @@ internal suspend fun executeMixedPasswordBatchMove(
     // U7/R8：分发前的批量级确认门——本漏斗任何源删除（含原库直移 callee 的内嵌删源）
     // 之前完成；降级为空直达。取消 → 中止整批（此刻尚未执行任何变更，源保留）。
     if (effectiveAction == UnifiedMoveAction.MOVE) {
-        val moveReport = collectPasswordMappingDegradationReport(
-            viewModel = viewModel,
-            writeTarget = vaultWriteTargetFor(target),
-            sources = selectedEntries,
-        )
+        // 门已作继续决策时跳过报告计算（纯读取，结局不变；同 VM 先例）。
+        val moveReport = if (sourceDeleteGate?.isSatisfied == true) {
+            MappingDegradationReport.EMPTY
+        } else {
+            collectPasswordMappingDegradationReport(
+                viewModel = viewModel,
+                writeTarget = vaultWriteTargetFor(target),
+                sources = selectedEntries,
+            )
+        }
         if (!sourceDeleteGate.confirmSourceDeletionOrAbort(moveReport)) {
             throw PasswordMoveAbortedSourcesPreservedException(
                 "Batch move cancelled before source deletion; originals preserved"
