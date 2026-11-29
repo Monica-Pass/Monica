@@ -204,7 +204,8 @@ fun PasswordDetailScreen(
     onOpenPassword: (Long) -> Unit = {},
     onCreateSend: ((title: String, text: String) -> Unit)? = null,
     onEditPassword: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialSnapshot: takagi.ru.monica.repository.PasswordDetailSnapshot? = null,
 ) {
     val context = LocalContext.current
     val securityManager = takagi.ru.monica.ui.rememberUiSecurityManager()
@@ -343,6 +344,11 @@ fun PasswordDetailScreen(
                 }
             }
             .toList()
+    }
+    val userCustomFields = remember(displayCustomFields) {
+        takagi.ru.monica.ui.password.PasswordDetailFieldVisibility.visibleFields(displayCustomFields)
+            .filterNot { it.title == takagi.ru.monica.data.model.EntryContentFields.ORDER ||
+                takagi.ru.monica.ui.components.EntrySupplementalSpecs.spec(it.title) != null }
     }
     val currentBitwardenSnapshotPreview = remember(
         passwordEntry,
@@ -491,10 +497,15 @@ fun PasswordDetailScreen(
         onDispose { listener.close() }
     }
 
-    LaunchedEffect(mdbxDatabaseState, detailSnapshots[passwordId]?.sourceIdentity) {
-        val snapshot = detailSnapshots[passwordId] ?: return@LaunchedEffect
-        val source = snapshot.entry.mdbxDatabaseId?.let { id -> mdbxDatabases.firstOrNull { it.id == id } }
-        if (mdbxDatabaseState != null && snapshot.sourceIdentity != null &&
+    // Capture both inputs from this composition. Reading live delegated state inside the effect
+    // can pair a newly loaded flag/snapshot with the previous composition's empty database list.
+    val observedMdbxDatabases = mdbxDatabaseState
+    val observedDetailSnapshot = detailSnapshots[passwordId]
+    LaunchedEffect(observedMdbxDatabases, observedDetailSnapshot?.sourceIdentity) {
+        val sources = observedMdbxDatabases ?: return@LaunchedEffect
+        val snapshot = observedDetailSnapshot ?: return@LaunchedEffect
+        val source = snapshot.entry.mdbxDatabaseId?.let { id -> sources.firstOrNull { it.id == id } }
+        if (snapshot.sourceIdentity != null &&
             (source == null || snapshot.sourceIdentity != withContext(Dispatchers.IO) {
                 runCatching { takagi.ru.monica.repository.MdbxOperationJournal.source(source) }.getOrNull()
             })) {
@@ -566,7 +577,10 @@ fun PasswordDetailScreen(
         displayPasswords = emptyMap(); unavailablePasswordSources = emptyMap()
         passwordReadFailures = emptyMap(); customFields = emptyList()
         val snapshot = try {
-            withContext(Dispatchers.IO) { viewModel.readPasswordDetail(passwordId) }
+            initialSnapshot?.also {
+                require(it.entry.id == passwordId) { "Detail snapshot belongs to another entry" }
+                it.requireCurrent()
+            } ?: withContext(Dispatchers.IO) { viewModel.readPasswordDetail(passwordId) }
                 ?: throw IllegalStateException("Entry unavailable")
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { detailUnavailable(error); return@LaunchedEffect }
@@ -1026,13 +1040,10 @@ fun PasswordDetailScreen(
                             }
                         }
                         "CUSTOM_FIELDS" -> {
-                if (displayCustomFields.any { it.title != takagi.ru.monica.data.model.EntryContentFields.ORDER && takagi.ru.monica.ui.components.EntrySupplementalSpecs.spec(it.title) == null }) {
+                if (userCustomFields.isNotEmpty()) {
                     item("custom_fields") {
                         takagi.ru.monica.ui.components.CustomFieldDisplayCard(
-                            fields = displayCustomFields.filterNot { it.title == takagi.ru.monica.data.model.EntryContentFields.ORDER || takagi.ru.monica.ui.components.EntrySupplementalSpecs.spec(it.title) != null }.map { field ->
-                                val spec = takagi.ru.monica.ui.components.EntrySupplementalSpecs.spec(field.title)
-                                if (spec == null) field else field.copy(title = if (spec.label != 0) stringResource(spec.label) else spec.literal)
-                            },
+                            fields = userCustomFields,
                             onCreateSend = onCreateSend,
                         )
                     }

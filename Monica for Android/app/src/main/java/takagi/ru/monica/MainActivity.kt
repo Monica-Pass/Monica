@@ -2569,11 +2569,15 @@ fun MonicaContent(
             val scope = rememberCoroutineScope()
 
             if (passwordId > 0) {
-                // WIFI / SSH_KEY 条目走独立详情页；快速探测 loginType 后重定向，避免打开复杂的密码详情屏。
-                var redirectChecked by androidx.compose.runtime.saveable.rememberSaveable(passwordId) {
+                // Routing and display share one authorized read. Never prepare an editor just to inspect type.
+                // Keep this only in the live composition, never in saved state or a cross-navigation payload cache.
+                var initialDetailSnapshot by remember(passwordId) {
+                    mutableStateOf<takagi.ru.monica.repository.PasswordDetailSnapshot?>(null)
+                }
+                var redirectChecked by remember(passwordId) {
                     androidx.compose.runtime.mutableStateOf(false)
                 }
-                var redirectedToSpecialized by androidx.compose.runtime.saveable.rememberSaveable(passwordId) {
+                var redirectedToSpecialized by remember(passwordId) {
                     androidx.compose.runtime.mutableStateOf(false)
                 }
                 val navigateBackFromPasswordDetail = {
@@ -2586,9 +2590,20 @@ fun MonicaContent(
                     }
                 }
                 androidx.compose.runtime.LaunchedEffect(passwordId) {
-                    val entry = withContext(Dispatchers.IO) {
-                        viewModel.getRawPasswordEntryById(passwordId)
+                    val snapshot = try {
+                        withContext(Dispatchers.IO) {
+                            requireNotNull(viewModel.readPasswordDetail(passwordId)).also { it.requireCurrent() }
+                        }.also { it.requireCurrent() }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        android.util.Log.w("PasswordDetailRoute", "Detail unavailable: ${error::class.simpleName}")
+                        android.widget.Toast.makeText(context, R.string.legacy_ui_view_load_failed, android.widget.Toast.LENGTH_SHORT).show()
+                        navigateBackFromPasswordDetail()
+                        return@LaunchedEffect
                     }
+                    initialDetailSnapshot = snapshot
+                    val entry = snapshot.entry
                     when {
                         entry?.isWifiEntry() == true -> {
                             redirectedToSpecialized = true
@@ -2629,6 +2644,7 @@ fun MonicaContent(
                         passkeyViewModel = passkeyViewModel,
                         noteViewModel = noteViewModel,
                         passwordId = passwordId,
+                        initialSnapshot = initialDetailSnapshot,
                         biometricEnabled = settings.biometricEnabled,
                         iconCardsEnabled = settings.iconCardsEnabled && settings.passwordPageIconEnabled,
                         unmatchedIconHandlingStrategy = settings.unmatchedIconHandlingStrategy,

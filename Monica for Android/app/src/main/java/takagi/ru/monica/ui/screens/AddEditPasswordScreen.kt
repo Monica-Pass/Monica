@@ -2914,8 +2914,11 @@ private fun PasswordEntryEditor(
                                 runCatching { Toast.makeText(context,
                                     context.getString(R.string.mdbx_saved_pending_sync), Toast.LENGTH_LONG).show() }
                             }
-                            onSaveCompleted?.invoke(primaryPasswordId)
-                            onNavigateBack()
+                            // Navigation and its saved-state callbacks must run on the Android UI thread.
+                            withContext(Dispatchers.Main.immediate) {
+                                onSaveCompleted?.invoke(primaryPasswordId)
+                                onNavigateBack()
+                            }
                         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
                         } catch (error: Exception) {
                             // Report only a fixed category and code location, never values/messages.

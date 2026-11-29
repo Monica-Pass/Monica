@@ -1,0 +1,174 @@
+{
+  "status": "verified",
+  "scope": "Monica Android and canonical F-Droid only",
+  "results": {
+    "main": {
+      "navigation": {
+        "passed": true,
+        "runnerSeconds": 15.462,
+        "tests": 1,
+        "timings": [
+          {
+            "sample": 0,
+            "cold": true,
+            "contentMs": 1050.456374,
+            "retained": "null"
+          },
+          {
+            "sample": 1,
+            "cold": false,
+            "contentMs": 683.582755,
+            "retained": "true"
+          },
+          {
+            "sample": 2,
+            "cold": false,
+            "contentMs": 566.839246,
+            "retained": "true"
+          }
+        ],
+        "logSha256": "15ebcdbc7077c923e1d39b1c933fe16728a6f1239ac256ffd9cb8e35dd8e5adb"
+      },
+      "regression": {
+        "passed": true,
+        "runnerSeconds": 55.132,
+        "tests": 22,
+        "timings": [],
+        "logSha256": "be1f45f931c4de535ec8f5687112969239b2bc3a83c7d8d07c1a6ea0adf46012"
+      },
+      "largeFont": {
+        "passed": true,
+        "runnerSeconds": 14.574,
+        "tests": 1,
+        "timings": [
+          {
+            "sample": 0,
+            "cold": true,
+            "contentMs": 899.890819,
+            "retained": "null"
+          },
+          {
+            "sample": 1,
+            "cold": false,
+            "contentMs": 549.731742,
+            "retained": "true"
+          },
+          {
+            "sample": 2,
+            "cold": false,
+            "contentMs": 533.722941,
+            "retained": "true"
+          }
+        ],
+        "logSha256": "7f4f4d7dc47affc36b1c81e35869a001f7f57914da862990bcc4ba52315e8bad"
+      },
+      "buildSeconds": 146.4978880000417,
+      "jvmTests": 32,
+      "installed": [
+        {
+          "path": "D:\\MonicaEvidence\\20261129-mdbx-detail-navigation\\main\\app\\Monica-Android-x86_64-1.0.332-26112912-99.APK",
+          "sha256": "5e1506ac6c5fc70895baad13ac2490f1801900695e4fd05f31dbfb72d5c22979"
+        },
+        {
+          "path": "D:\\MonicaEvidence\\20261129-mdbx-detail-navigation\\main\\test\\app-debug-androidTest.apk",
+          "sha256": "f3a67ce185d968ae58e1d67f691a203ce84966fe36c713634b58ab89243c773a"
+        }
+      ]
+    },
+    "fd": {
+      "navigation": {
+        "passed": true,
+        "runnerSeconds": 11.587,
+        "tests": 1,
+        "timings": [
+          {
+            "sample": 0,
+            "cold": true,
+            "contentMs": 699.542704,
+            "retained": "null"
+          },
+          {
+            "sample": 1,
+            "cold": false,
+            "contentMs": 483.134836,
+            "retained": "true"
+          },
+          {
+            "sample": 2,
+            "cold": false,
+            "contentMs": 466.872165,
+            "retained": "true"
+          }
+        ],
+        "logSha256": "b210625368cc4ce1595d37187303aabc70e1c330cf2fa708795bec31a2a53527"
+      },
+      "regression": {
+        "passed": true,
+        "runnerSeconds": 62.117,
+        "tests": 22,
+        "timings": [],
+        "logSha256": "c19dceb9eb2dcafa6f2bdcc0bc3afc1a9ebe20e81e942687a92269260e2b559c"
+      },
+      "largeFont": {
+        "passed": true,
+        "runnerSeconds": 16.409,
+        "tests": 1,
+        "timings": [
+          {
+            "sample": 0,
+            "cold": true,
+            "contentMs": 1094.198509,
+            "retained": "null"
+          },
+          {
+            "sample": 1,
+            "cold": false,
+            "contentMs": 633.145402,
+            "retained": "true"
+          },
+          {
+            "sample": 2,
+            "cold": false,
+            "contentMs": 816.281047,
+            "retained": "true"
+          }
+        ],
+        "logSha256": "ef08673cde281ac63be4f8c3f898c13fec6383169acb673e9491f466d7fd8bc3"
+      },
+      "buildSeconds": 191.13369470002363,
+      "jvmTests": 32,
+      "installed": [
+        {
+          "path": "D:\\MonicaEvidence\\20261129-mdbx-detail-navigation\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+          "sha256": "cd680c8de52877ca480d01ef26a9f43c365d42c71ad0ea7c307e93bfda90fd83"
+        },
+        {
+          "path": "D:\\MonicaEvidence\\20261129-mdbx-detail-navigation\\fd\\test\\app-debug-androidTest.apk",
+          "sha256": "78fbb5780c38dc73dbeabe64e4542347abcac78ec3bb60fa2c766c34640bf3b6"
+        }
+      ]
+    }
+  },
+  "sources": {
+    "main": {
+      "app/src/main/java/takagi/ru/monica/MainActivity.kt": "f390f7454e4f5b105aa69882fb899db947bcb082d7784a0222e019bd659a4027",
+      "app/src/main/java/takagi/ru/monica/ui/screens/PasswordDetailScreen.kt": "dcc4880a35ddbab453e138ccadd36cc63b070b2a5e455d42a33e4b823fd72fe1",
+      "app/src/main/java/takagi/ru/monica/ui/screens/AddEditPasswordScreen.kt": "958fc398af15bc7207a3053e83637a05c8a006a9a7f3cc44c2f03bdd5d4c99b6",
+      "app/src/androidTest/java/takagi/ru/monica/ui/MdbxMainNavigationTest.kt": "eca2a11331b1fa2b3ef9d7bf0d46cd0c5c900204b16e545ef9c15643c838856d"
+    },
+    "fd": {
+      "app/src/main/java/takagi/ru/monica/MainActivity.kt": "72cdadba0f55adb46dd5a682661ffbf0ad081fcc987dbac961c01f80467ba527",
+      "app/src/main/java/takagi/ru/monica/ui/screens/PasswordDetailScreen.kt": "dcc4880a35ddbab453e138ccadd36cc63b070b2a5e455d42a33e4b823fd72fe1",
+      "app/src/main/java/takagi/ru/monica/ui/screens/AddEditPasswordScreen.kt": "958fc398af15bc7207a3053e83637a05c8a006a9a7f3cc44c2f03bdd5d4c99b6",
+      "app/src/androidTest/java/takagi/ru/monica/ui/MdbxMainNavigationTest.kt": "eca2a11331b1fa2b3ef9d7bf0d46cd0c5c900204b16e545ef9c15643c838856d"
+    }
+  },
+  "nativeCacheUnchanged": true,
+  "limitations": [
+    "MuMu Android35 x86_64 Debug synthetic data",
+    "No physical/OEM/user-vault/cloud/R8 validation",
+    "Small timing samples with visible baseline variability; no universal KDBX comparison"
+  ],
+  "previousFailures": "Preserved in local evidence; described in markdown report",
+  "commitPushDelivery": false
+}
