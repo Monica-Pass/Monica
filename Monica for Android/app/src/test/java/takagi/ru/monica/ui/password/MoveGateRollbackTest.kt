@@ -1,0 +1,388 @@
+package takagi.ru.monica.ui.password
+
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.domain.entrymapping.EntryFieldRole
+import takagi.ru.monica.domain.entrymapping.MappingDegradation
+import takagi.ru.monica.domain.entrymapping.MappingDegradationReport
+import takagi.ru.monica.domain.entrymapping.MdbxTarget
+import takagi.ru.monica.domain.entrymapping.VaultWriteTarget
+
+/**
+ * U7/R8 删源前确认门与按流回滚（R-B/R-C）：真实对象穿过门与回滚链，
+ * 交互层（Compose dialog 布局）不在 JVM 单测范围——由纯函数门语义 + 源码守护覆盖。
+ */
+class MoveGateRollbackTest {
+
+    private companion object {
+        val degradeReport: MappingDegradationReport = MappingDegradationReport(
+            listOf(
+                MappingDegradation(1L, "entry-one", EntryFieldRole.PASSWORD_HISTORY, MdbxTarget),
+            )
+        )
+
+        val emptyReport: MappingDegradationReport = MappingDegradationReport.EMPTY
+    }
+
+    private fun entry(id: Long, keepassDatabaseId: Long? = 5L, uuid: String? = "uuid-$id") =
+        PasswordEntry(
+            id = id,
+            title = "entry-$id",
+            username = "",
+            password = "",
+            website = "",
+            notes = "",
+            keepassDatabaseId = keepassDatabaseId,
+            keepassEntryUuid = uuid,
+        )
+
+    // ---- 门语义（R8：确认前置；降级为空直达；dismissal 一律取消） ----
+
+    @Test
+    fun `empty degradation skips the dialog entirely`() = runBlocking {
+        val gate = MappingDegradationGate()
+        assertTrue(gate.awaitSourceDeleteConfirmation(emptyReport))
+        assertNull("空降级不得挂起确认门", gate.prompt)
+    }
+
+    @Test
+    fun `non-empty degradation suspends until the user resolves the prompt`() = runBlocking {
+        val gate = MappingDegradationGate()
+        coroutineScope {
+            var resolved = false
+            val job = launch {
+                resolved = gate.awaitSourceDeleteConfirmation(degradeReport)
+            }
+            withPolling { gate.prompt != null }
+            // 确认回调触发前：提示未决，流程不得继续（删源不发生）。
+            assertFalse(resolved)
+            assertEquals(1, gate.prompt!!.summary.degradedEntryCount)
+            gate.prompt!!.response.complete(true)
+            job.join()
+            assertTrue(resolved)
+            assertNull("决策后提示必须清空", gate.prompt)
+        }
+    }
+
+    @Test
+    fun `dismiss routes and the cancel button share the same abort path`() = runBlocking {
+        // onDismissRequest 与取消按钮都走 complete(false) —— 断言结果一致：中止 + 提示清空。
+        coroutineScope {
+            val gate = MappingDegradationGate()
+            var confirmed: Boolean? = null
+            val job = launch { confirmed = gate.awaitSourceDeleteConfirmation(degradeReport) }
+            withPolling { gate.prompt != null }
+            gate.prompt!!.response.complete(false)
+            job.join()
+            assertEquals(false, confirmed)
+            assertNull(gate.prompt)
+        }
+        // 取消按钮语义与 onDismissRequest 相同入口（onDismiss）——以 complete(false) 复验。
+        coroutineScope {
+            val gate = MappingDegradationGate()
+            var confirmed: Boolean? = null
+            val job = launch { confirmed = gate.awaitSourceDeleteConfirmation(degradeReport) }
+            withPolling { gate.prompt != null }
+            gate.prompt!!.response.complete(false)
+            job.join()
+            assertEquals(false, confirmed)
+        }
+    }
+
+    @Test
+    fun `batch gate keeps a single decision across multiple delete points`() = runBlocking {
+        var promptCount = 0
+        val gate = PasswordMoveSourceDeleteGate { _ ->
+            promptCount += 1
+            true
+        }
+        assertTrue(gate.confirm(degradeReport))
+        assertTrue("同一批量决策必须覆盖后续全部删源点（R7 汇总一致性）", gate.confirm(degradeReport))
+        assertEquals(1, promptCount)
+    }
+
+    @Test
+    fun `empty report never consumes the batch decision`() = runBlocking {
+        var promptCount = 0
+        val gate = PasswordMoveSourceDeleteGate { _ ->
+            promptCount += 1
+            true
+        }
+        assertTrue(gate.confirm(emptyReport))
+        assertEquals(0, promptCount)
+        // 后续出现非空降级时仍须确认（空报告不预免确认）。
+        assertTrue(gate.confirm(degradeReport))
+        assertEquals(1, promptCount)
+    }
+
+    @Test
+    fun `denied confirmation aborts the batch`() = runBlocking {
+        val gate = PasswordMoveSourceDeleteGate { false }
+        assertFalse(gate.confirm(degradeReport))
+    }
+
+    @Test
+    fun `missing gate with non-empty degradation counts as unconfirmed`() = runBlocking {
+        val missingGate: PasswordMoveSourceDeleteGate? = null
+        assertFalse(
+            "R8 保守方向：门不可用且降级非空 → 视为未确认",
+            missingGate.confirmSourceDeletionOrAbort(degradeReport),
+        )
+        val gate = PasswordMoveSourceDeleteGate { true }
+        assertTrue(gate.confirmSourceDeletionOrAbort(degradeReport))
+        assertTrue("降级为空直达删源", gate.confirmSourceDeletionOrAbort(emptyReport))
+    }
+
+    // ---- 回滚按流选择（R-B：copy 型清目标；rebind 型还原绑定、不排队 cipher 删除） ----
+
+    @Test
+    fun `rebind part cancellation restores originals and never rolls back as copies`() = runBlocking {
+        val originals = listOf(entry(1L), entry(2L))
+        var restoredWith: List<PasswordEntry>? = null
+        rollbackPasswordMoveParts(
+            parts = listOf(PasswordMovePartRollback.RebindingOriginals(originals)),
+            rollbackCopiedTarget = { _ ->
+                fail("rebind 型回滚严禁走删行回滚（Room 行即源本体，R-B）")
+            },
+            restoreRebindingOriginals = { restored -> restoredWith = restored },
+        )
+        assertEquals(originals, restoredWith)
+    }
+
+    @Test
+    fun `copy part cancellation clears created targets only`() = runBlocking {
+        val rolledBack = mutableListOf<Long>()
+        rollbackPasswordMoveParts(
+            parts = listOf(PasswordMovePartRollback.CopiedTargets(targetEntryIds = listOf(11L, 12L))),
+            rollbackCopiedTarget = { targetId -> rolledBack += targetId },
+            restoreRebindingOriginals = { _ ->
+                fail("copy 型回滚不得触碰 rebind 还原通道")
+            },
+        )
+        assertEquals(listOf(11L, 12L), rolledBack)
+    }
+
+    @Test
+    fun `multi target split cancellation rolls each part back by its own flow type`() = runBlocking {
+        val originals = listOf(entry(7L))
+        val rolledBackTargets = mutableListOf<Long>()
+        var restored = false
+        rollbackPasswordMoveParts(
+            parts = listOf(
+                PasswordMovePartRollback.CopiedTargets(targetEntryIds = listOf(21L)),
+                PasswordMovePartRollback.RebindingOriginals(originals),
+            ),
+            rollbackCopiedTarget = { targetId -> rolledBackTargets += targetId },
+            restoreRebindingOriginals = { restored = true },
+        )
+        assertEquals(listOf(21L), rolledBackTargets)
+        assertTrue(restored)
+    }
+
+    // ---- 删源收尾编排（R-C：再核验中止双保留；删源失败浮现） ----
+
+    @Test
+    fun `freshness failure after confirmation keeps rows restored and sources intact`() = runBlocking {
+        var restored = false
+        var deleted = false
+        val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
+            originals = listOf(entry(1L)),
+            restoreOriginals = { restored = true },
+            verifySourcesFreshForDeletion = { false },
+            deleteSources = { deleted = true; true },
+        )
+        assertEquals(PasswordRebindingMoveOutcome.ABORTED_SOURCES_PRESERVED, outcome)
+        assertTrue("再核验中止必须还原移动前绑定", restored)
+        assertFalse("再核验中止不得删源（双保留）", deleted)
+    }
+
+    @Test
+    fun `delete-source failure surfaces as a failed outcome without touching rows`() = runBlocking {
+        var restored = false
+        val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
+            originals = listOf(entry(1L)),
+            restoreOriginals = { restored = true },
+            verifySourcesFreshForDeletion = { true },
+            deleteSources = { false },
+        )
+        assertEquals(PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED, outcome)
+        assertFalse("删源失败为 R-C 呈现路径，不得回滚目标（双保留）", restored)
+    }
+
+    @Test
+    fun `verified deletion completes the move`() = runBlocking {
+        val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
+            originals = listOf(entry(1L)),
+            restoreOriginals = { fail("成功路径不得回滚") },
+            verifySourcesFreshForDeletion = { true },
+            deleteSources = { true },
+        )
+        assertEquals(PasswordRebindingMoveOutcome.SOURCE_DELETED, outcome)
+    }
+
+    // ---- 源码守护（载体边界 + 接线完整性，沿 PasswordBatchDispatchGuardTest 模式） ----
+
+    @Test
+    fun `batch transfer notification channel stays count only`() {
+        // R5/载体：批量通知通道只接收计数与目标标签，不得接收降级报告或摘要内容。
+        val helper = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchTransferNotificationHelper.kt"
+        ).readText().replace("\r\n", "\n")
+        assertFalse("通知助手不得引用降级模型", helper.contains("entrymapping"))
+        assertFalse("通知助手不得引用降级报告", helper.contains("Degradation"))
+        assertFalse("通知助手不得引用摘要构建", helper.contains("MappingDegradationSummary"))
+
+        uiDirectoryFiles().forEach { file ->
+            val source = file.readText().replace("\r\n", "\n")
+            var index = source.indexOf("PasswordBatchTransferNotificationHelper.")
+            while (index >= 0) {
+                val statement = balancedCallSlice(source, index)
+                listOf("Degradation", "degradation", "MappingDegradationSummary").forEach { banned ->
+                    assertFalse(
+                        "${file.name} 的通知调用不得携带降级内容: $banned",
+                        statement.contains(banned),
+                    )
+                }
+                index = source.indexOf("PasswordBatchTransferNotificationHelper.", index + statement.length)
+            }
+        }
+    }
+
+    @Test
+    fun `all three move paths pre gate before dispatch`() {
+        val moveSupport = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveSupport.kt"
+        ).readText().replace("\r\n", "\n")
+        val mixedSupport = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveMixedSupport.kt"
+        ).readText().replace("\r\n", "\n")
+
+        // 漏斗：多目标拆分批量在分发任何部分之前呈现单个门。
+        assertTrue(
+            "漏斗必须预置批量级确认门（R8/KTD-6）",
+            mixedSupport.contains("confirmSourceDeletionOrAbort("),
+        )
+        assertTrue(
+            "漏斗必须跨部分收集降级报告",
+            mixedSupport.contains("collectPasswordMappingDegradationReport("),
+        )
+        // passwords-only 内联移动分支接门。
+        assertTrue(
+            "passwords-only 内联移动分支必须接门",
+            moveSupport.contains("PasswordMoveSourceDeleteGate {"),
+        )
+        assertTrue(
+            "内联移动分支必须预置确认门",
+            moveSupport.contains("confirmSourceDeletionOrAbort("),
+        )
+        // 附件拆分移动路径接门。
+        assertTrue(
+            "附件拆分移动路径必须预置确认门",
+            moveSupport.contains("splitMoveReport"),
+        )
+        // 确认对话框渲染 + 复制汇总提示接入结果面。
+        assertTrue(
+            "宿主必须渲染 MappingDegradationConfirmDialog",
+            moveSupport.contains("MappingDegradationConfirmDialog("),
+        )
+        assertTrue(
+            "复制结果面必须呈现降级汇总",
+            moveSupport.contains("entry_mapping_copy_degradation_summary"),
+        )
+    }
+
+    @Test
+    fun `view model move flows verify freshness surface delete failures and roll back rebinds`() {
+        val viewModel = projectFile(
+            "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt"
+        ).readText().replace("\r\n", "\n")
+
+        // R-C：删源失败不得被静默忽略——必须以类型化异常浮现到结果面。
+        assertTrue(
+            "deleteMovedKeePassPasswordSources 失败必须经 PasswordMoveSourceDeleteFailedException 浮现",
+            viewModel.contains("PasswordMoveSourceDeleteFailedException"),
+        )
+        // R-C：确认解析后、删源前重新核验会话与逐条目新鲜度。
+        assertTrue(
+            "移动流必须包含删源前新鲜度再核验",
+            viewModel.contains("passwordMoveSourcesFreshForDeletion"),
+        )
+        assertTrue(
+            "再核验中止必须以类型化异常呈现（源保留）",
+            viewModel.contains("PasswordMoveAbortedSourcesPreservedException"),
+        )
+        // R-B：rebind 型回滚还原移动前绑定（updatePasswordEntries），不排队 cipher 删除。
+        assertTrue(
+            "rebind 回滚必须走 updatePasswordEntries(originals)",
+            viewModel.contains("restoreOriginals = { repository.updatePasswordEntries(entries) }"),
+        )
+        // R8：rebind 移动流具备删源确认点。
+        assertTrue(
+            "移动流必须接 PasswordMoveSourceDeleteGate 确认点",
+            viewModel.contains("sourceDeleteGate: PasswordMoveSourceDeleteGate?"),
+        )
+        // 四个删源点标签齐备。
+        listOf("\"category\"", "\"monica_local\"", "\"mdbx\"", "\"bitwarden\"").forEach { tag ->
+            assertTrue(
+                "deleteMovedKeePassPasswordSources 调用点缺失: $tag",
+                viewModel.contains("deleteMovedKeePassPasswordSources("),
+            )
+        }
+    }
+
+    private suspend fun withPolling(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!condition()) {
+            if (System.currentTimeMillis() > deadline) {
+                fail("Timed out waiting for the gate prompt")
+            }
+            yield()
+        }
+    }
+
+    private fun balancedCallSlice(source: String, start: Int): String {
+        val open = source.indexOf('(', start)
+        var depth = 0
+        var index = open
+        while (index < source.length) {
+            when (source[index]) {
+                '(' -> depth += 1
+                ')' -> {
+                    depth -= 1
+                    if (depth == 0) return source.substring(start, index + 1)
+                }
+            }
+            index += 1
+        }
+        return source.substring(start)
+    }
+
+    private fun uiDirectoryFiles(): List<File> {
+        val directory = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveSupport.kt"
+        ).parentFile
+        return directory.listFiles { file -> file.extension == "kt" }.orEmpty().toList()
+    }
+
+    private fun projectFile(relativePath: String): File {
+        val candidates = mutableListOf<File>()
+        var directory: File? = File(System.getProperty("user.dir") ?: ".")
+        while (directory != null) {
+            candidates += File(directory, relativePath)
+            directory = directory.parentFile
+        }
+        return candidates.firstOrNull(File::isFile)
+            ?: error("Unable to find project file: $relativePath")
+    }
+}

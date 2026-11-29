@@ -1683,6 +1683,8 @@ fun VaultV2Pane(
 	var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 	var categoryFolderTransferRunning by remember { mutableStateOf(false) }
 	var categoryFolderTransferFailure by remember { mutableStateOf<Triple<Int, Int, String>?>(null) }
+	// U7/R8：删源前降级确认门宿主状态（本窗格全部批量移动路径共享渲染）。
+	val mappingDegradationGate = remember { takagi.ru.monica.ui.password.MappingDegradationGate() }
 	var pendingFolderScrollRestore by remember {
 		mutableStateOf<VaultV2FolderNavigationEntry?>(null)
 	}
@@ -1839,6 +1841,9 @@ fun VaultV2Pane(
 							total = total,
 						)
 					},
+					sourceDeleteGate = takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate { report ->
+						mappingDegradationGate.awaitSourceDeleteConfirmation(report)
+					},
 				)
 				if (result.isCompleteSuccess) {
 					PasswordBatchTransferProgressTracker.complete(
@@ -1865,10 +1870,18 @@ fun VaultV2Pane(
 				}
 			} catch (error: Exception) {
 				PasswordBatchTransferProgressTracker.clear()
+				// U7/R8/R-C：确认取消/再核验中止与删源失败呈现"源保留"类文案。
+				val failureDetail = when (error) {
+					is takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException ->
+						context.getString(R.string.entry_mapping_move_aborted_sources_preserved)
+					is takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException ->
+						context.getString(R.string.entry_mapping_move_source_delete_failed)
+					else -> error.message ?: error::class.java.simpleName
+				}
 				categoryFolderTransferFailure = Triple(
 					0,
 					0,
-					error.message ?: error::class.java.simpleName,
+					failureDetail,
 				)
 			} finally {
 				categoryFolderTransferRunning = false
@@ -4489,7 +4502,10 @@ fun VaultV2Pane(
                             plan.passwordEntries, plan.aggregateSelection, categories, keepassDatabases,
                             localKeePassViewModel, securityManager, passwordViewModel,
                             PasswordBatchMoveViewModels(totpViewModel, bankCardViewModel, documentViewModel,
-                                billingAddressViewModel, noteViewModel, passkeyViewModel), bitwardenRepository)
+                                billingAddressViewModel, noteViewModel, passkeyViewModel), bitwardenRepository,
+                            sourceDeleteGate = takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate { report ->
+                                mappingDegradationGate.awaitSourceDeleteConfirmation(report)
+                            })
                         result.successCount to result.failedCount
                     })
             }
@@ -4584,6 +4600,12 @@ fun VaultV2Pane(
 									aggregateViewModels = aggregateViewModels,
 									bitwardenRepository = bitwardenRepository,
 									onProgress = onProgressUpdate,
+									sourceDeleteGate = takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate { report ->
+										mappingDegradationGate.awaitSourceDeleteConfirmation(report)
+									},
+									onCopyDegradations = { report ->
+										takagi.ru.monica.ui.showPasswordBatchCopyDegradationToast(context, report)
+									},
 								)
 							}.onSuccess { result ->
 								if (result.successCount > 0) {
@@ -4616,28 +4638,50 @@ fun VaultV2Pane(
 							}.onFailure { error ->
 								Log.e("VaultV2BatchMove", "Unified vault move failed", error)
 								PasswordBatchTransferProgressTracker.clear()
-								PasswordBatchTransferNotificationHelper.showCompleted(
-									context = context,
-									notificationId = notificationId,
-									action = effectiveAction,
-									successCount = 0,
-									failedCount = movePlan.totalCount,
-								)
+								// U7/R8/R-C：确认取消/再核验中止走取消呈现；删源失败呈现"源保留"。
+								val abortedSourcesPreserved =
+									error is takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException
+								if (abortedSourcesPreserved) {
+									PasswordBatchTransferNotificationHelper.cancel(context, notificationId)
+								} else {
+									PasswordBatchTransferNotificationHelper.showCompleted(
+										context = context,
+										notificationId = notificationId,
+										action = effectiveAction,
+										successCount = 0,
+										failedCount = movePlan.totalCount,
+									)
+								}
 								Toast.makeText(
 									context,
-									context.getString(
-										R.string.webdav_operation_failed,
-										error.message.orEmpty(),
-									),
+									when (error) {
+										is takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException ->
+											context.getString(R.string.entry_mapping_move_aborted_sources_preserved)
+										is takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException ->
+											context.getString(R.string.entry_mapping_move_source_delete_failed)
+										else -> context.getString(
+											R.string.webdav_operation_failed,
+											error.message.orEmpty(),
+										)
+									},
 									Toast.LENGTH_SHORT,
 								).show()
 							}
 						}
 					}
 				}
-			)
-		}
+				)
+			}
 
+	}
+
+	// U7/R8：降级确认门对话框宿主（onDismissRequest 与取消按钮都 complete(false)）。
+	mappingDegradationGate.prompt?.let { gatePrompt ->
+		takagi.ru.monica.ui.password.MappingDegradationConfirmDialog(
+			prompt = gatePrompt,
+			onConfirm = { gatePrompt.response.complete(true) },
+			onDismiss = { gatePrompt.response.complete(false) },
+		)
 	}
 
 	if (showCreateCategoryDialog) {

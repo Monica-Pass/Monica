@@ -81,6 +81,17 @@ import takagi.ru.monica.data.model.applyToPasswordEntry
 import takagi.ru.monica.data.model.toStorageTarget
 import takagi.ru.monica.ui.model.SecretValueState
 import takagi.ru.monica.ui.model.plainValueOrEmpty
+import takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException
+import takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException
+import takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate
+import takagi.ru.monica.ui.password.PasswordRebindingMoveOutcome
+import takagi.ru.monica.ui.password.collectPasswordMappingDegradationReport
+import takagi.ru.monica.ui.password.confirmSourceDeletionOrAbort
+import takagi.ru.monica.ui.password.finishRebindingPasswordMoveWithVerifiedSourceDelete
+import takagi.ru.monica.domain.entrymapping.BitwardenTarget
+import takagi.ru.monica.domain.entrymapping.MdbxTarget
+import takagi.ru.monica.domain.entrymapping.MonicaLocalTarget
+import takagi.ru.monica.domain.entrymapping.VaultWriteTarget
 import takagi.ru.monica.sync.SyncDiagnostics
 import takagi.ru.monica.sync.SyncItemKind
 import takagi.ru.monica.sync.SyncMode
@@ -2757,26 +2768,99 @@ class PasswordViewModel internal constructor(
         }
     }
 
-    suspend fun movePasswordsToCategoryAwait(ids: List<Long>, categoryId: Long?) {
+    suspend fun movePasswordsToCategoryAwait(
+        ids: List<Long>,
+        categoryId: Long?,
+        sourceDeleteGate: PasswordMoveSourceDeleteGate? = null
+    ) {
         if (ids.isEmpty()) return
         val nativeIds = ids.filter(takagi.ru.monica.keepass.KeePassMonicaPasswordStore::isUiId)
         if (nativeIds.isNotEmpty()) {
-            moveKeePassPasswordsToMonicaCategoryAwait(nativeIds, categoryId).getOrThrow()
-            movePasswordsToCategoryAwait(ids - nativeIds.toSet(), categoryId)
+            moveKeePassPasswordsToMonicaCategoryAwait(nativeIds, categoryId, sourceDeleteGate).getOrThrow()
+            movePasswordsToCategoryAwait(ids - nativeIds.toSet(), categoryId, sourceDeleteGate)
             return
         }
         val entries = repository.getPasswordsByIds(ids)
+        // U7/R8 确认点：本流将删除的 KDBX 源之前确认降级；取消 → 中止（尚未执行任何变更）。
+        confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, entries, MonicaLocalTarget, "category move")
         repository.updateCategoryForPasswords(ids, categoryId)
         // Moving a password to a Monica category must stay local-only.
         // Category linkage may be used by other sync workflows, but it must not
         // silently convert password ownership during a local move action.
         repository.updateKeePassDatabaseForPasswords(ids, null)
-        deleteMovedKeePassPasswordSources(entries, "category")
+        // U7/R-C：删源收尾——再核验 + 按流回滚 + 失败浮现（此前返回值被忽略）。
+        finishCategoryMoveSourceDeletion(entries)
+    }
+
+    /** U7/R-C：rebind 收尾结局 → 结果面类型化异常（中止 = 双保留；删源失败 = 双保留）。 */
+    private suspend fun finishCategoryMoveSourceDeletion(entries: List<PasswordEntry>) {
+        val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
+            originals = entries,
+            restoreOriginals = { repository.updatePasswordEntries(entries) },
+            verifySourcesFreshForDeletion = {
+                passwordMoveSourcesFreshForDeletion(entries) { it.keepassDatabaseId == null }
+            },
+            deleteSources = { deleteMovedKeePassPasswordSources(entries, "category") },
+        )
+        when (outcome) {
+            PasswordRebindingMoveOutcome.SOURCE_DELETED -> Unit
+            PasswordRebindingMoveOutcome.ABORTED_SOURCES_PRESERVED ->
+                throw PasswordMoveAbortedSourcesPreservedException(
+                    "Category move aborted before KeePass source deletion; originals preserved"
+                )
+            PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED ->
+                throw PasswordMoveSourceDeleteFailedException(
+                    "KeePass source delete failed after category move; originals preserved"
+                )
+        }
+    }
+
+    /**
+     * U7/R8 确认点：任何源删除（含原库直移 callee 的内嵌删源）之前，按注册中心目标映射
+     * 声明计算降级报告并经门确认。降级为空 → 直达；取消或门缺失且报告非空 → 中止
+     * （调用点保证此刻尚未执行任何变更，源天然保留）。
+     */
+    private suspend fun confirmPasswordMoveSourceDeletionOrThrow(
+        sourceDeleteGate: PasswordMoveSourceDeleteGate?,
+        sources: List<PasswordEntry>,
+        writeTarget: VaultWriteTarget,
+        flowTag: String,
+    ) {
+        val confirmed = collectPasswordMoveMappingDegradationReport(sources, writeTarget)
+            .let { report -> sourceDeleteGate.confirmSourceDeletionOrAbort(report) }
+        if (!confirmed) {
+            throw PasswordMoveAbortedSourcesPreservedException(
+                "$flowTag cancelled before source deletion; originals preserved"
+            )
+        }
+    }
+
+    private suspend fun collectPasswordMoveMappingDegradationReport(
+        sources: List<PasswordEntry>,
+        writeTarget: VaultWriteTarget,
+    ) = collectPasswordMappingDegradationReport(this, writeTarget, sources)
+
+    /**
+     * U7/R-C 删源前再核验（既有先例 `check(store.get(source.id) == source)`）：
+     * 会话有效 + 每条源行仍存在且符合本流预期的移动后绑定（检测确认窗口内的
+     * 并发改写/自动锁定漂移）。
+     */
+    private suspend fun passwordMoveSourcesFreshForDeletion(
+        entries: List<PasswordEntry>,
+        expectMovedBinding: (PasswordEntry) -> Boolean = { true },
+    ): Boolean {
+        if (!SessionManager.isUnlocked.value) return false
+        val byId = repository.getPasswordsByIds(entries.map(PasswordEntry::id)).associateBy(PasswordEntry::id)
+        return entries.all { entry ->
+            val current = byId[entry.id] ?: return@all false
+            expectMovedBinding(current)
+        }
     }
 
     suspend fun moveKeePassPasswordsToMonicaCategoryAwait(
         ids: List<Long>,
-        categoryId: Long?
+        categoryId: Long?,
+        sourceDeleteGate: PasswordMoveSourceDeleteGate? = null
     ): Result<Int> {
         if (ids.isEmpty()) return Result.success(0)
         return runCatching {
@@ -2784,19 +2868,39 @@ class PasswordViewModel internal constructor(
             val keepassEntries = entries.filter { it.keepassDatabaseId != null }
             if (keepassEntries.isEmpty()) return@runCatching 0
 
+            // U7/R8 确认点：原库直移 callee 删源内嵌，确认必须先于该分支。
+            confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, keepassEntries, MonicaLocalTarget, "KeePass move to Monica local")
+
             val nativeEntries = keepassEntries.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.id) }
             if (nativeEntries.isNotEmpty()) {
                 transferOriginalKeePassPasswords(nativeEntries) { buildMonicaLocalCopy(it, categoryId) }
                 val remaining = keepassEntries - nativeEntries.toSet()
-                return@runCatching nativeEntries.size + moveKeePassPasswordsToMonicaCategoryAwait(remaining.map { it.id }, categoryId).getOrThrow()
+                return@runCatching nativeEntries.size + moveKeePassPasswordsToMonicaCategoryAwait(remaining.map { it.id }, categoryId, sourceDeleteGate).getOrThrow()
             }
 
+            val originals = repository.getPasswordsByIds(keepassEntries.map { it.id })
             repository.updateCategoryForPasswords(keepassEntries.map { it.id }, categoryId)
             repository.updateKeePassDatabaseForPasswords(keepassEntries.map { it.id }, null)
 
-            val sourceDeleted = deleteMovedKeePassPasswordSources(keepassEntries, "monica_local")
-            if (!sourceDeleted) {
-                throw IllegalStateException("KeePass source cleanup failed after moving password to Monica local")
+            // U7/R-C：删源收尾——再核验 + 按流回滚（此前仅布尔检查、无还原）。
+            val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
+                originals = originals,
+                restoreOriginals = { repository.updatePasswordEntries(originals) },
+                verifySourcesFreshForDeletion = {
+                    passwordMoveSourcesFreshForDeletion(keepassEntries) { it.keepassDatabaseId == null }
+                },
+                deleteSources = { deleteMovedKeePassPasswordSources(keepassEntries, "monica_local") },
+            )
+            when (outcome) {
+                PasswordRebindingMoveOutcome.SOURCE_DELETED -> Unit
+                PasswordRebindingMoveOutcome.ABORTED_SOURCES_PRESERVED ->
+                    throw PasswordMoveAbortedSourcesPreservedException(
+                        "Move to Monica local aborted before KeePass source deletion; originals preserved"
+                    )
+                PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED ->
+                    throw PasswordMoveSourceDeleteFailedException(
+                        "KeePass source cleanup failed after moving password to Monica local; originals preserved"
+                    )
             }
             keepassEntries.size
         }
@@ -2941,27 +3045,41 @@ class PasswordViewModel internal constructor(
         }
     }
 
-    suspend fun movePasswordsToMdbxDatabaseAwait(ids: List<Long>, databaseId: Long?, folderId: String? = null) {
+    suspend fun movePasswordsToMdbxDatabaseAwait(
+        ids: List<Long>,
+        databaseId: Long?,
+        folderId: String? = null,
+        sourceDeleteGate: PasswordMoveSourceDeleteGate? = null
+    ) {
         if (ids.isEmpty()) return
         val targetId = databaseId ?: return
         movePasswordsToMdbxFoldersAwait(
             databaseId = targetId,
-            folderIdsByPasswordId = ids.associateWith { folderId }
+            folderIdsByPasswordId = ids.associateWith { folderId },
+            sourceDeleteGate = sourceDeleteGate
         )
     }
 
     suspend fun movePasswordsToMdbxFoldersAwait(
         databaseId: Long,
-        folderIdsByPasswordId: Map<Long, String?>
+        folderIdsByPasswordId: Map<Long, String?>,
+        sourceDeleteGate: PasswordMoveSourceDeleteGate? = null
     ) {
         if (folderIdsByPasswordId.isEmpty()) return
         val ids = folderIdsByPasswordId.keys.toList()
         val entries = repository.getPasswordsByIds(ids)
+        // U7/R8 确认点：原库直移 callee 删源内嵌，确认必须先于该分支；
+        // 递归复用同一门（单决策覆盖整批，R7 汇总一致性）。
+        confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, entries, MdbxTarget, "MDBX move")
         val native = entries.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.id) }
         if (native.isNotEmpty()) {
             transferOriginalKeePassPasswords(native) { source -> buildMonicaLocalCopy(source, null).copy(
                 mdbxDatabaseId = databaseId, mdbxFolderId = folderIdsByPasswordId[source.id]) }
-            movePasswordsToMdbxFoldersAwait(databaseId, folderIdsByPasswordId - native.map { it.id }.toSet())
+            movePasswordsToMdbxFoldersAwait(
+                databaseId = databaseId,
+                folderIdsByPasswordId = folderIdsByPasswordId - native.map { it.id }.toSet(),
+                sourceDeleteGate = sourceDeleteGate
+            )
             return
         }
         val now = Date()
@@ -2996,9 +3114,28 @@ class PasswordViewModel internal constructor(
             repository.updatePasswordEntries(entries)
             throw error
         }
-        deleteMovedKeePassPasswordSources(entries, "mdbx")
-        check(deleteMovedBitwardenPasswordSources(entries, "mdbx")) {
-            "Bitwarden source delete could not be queued"
+        // U7/R-C：删源收尾——再核验 + 按流回滚 + 失败浮现（此前 KeePass 源返回值被忽略）。
+        val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
+            originals = entries,
+            restoreOriginals = { repository.updatePasswordEntries(entries) },
+            verifySourcesFreshForDeletion = {
+                passwordMoveSourcesFreshForDeletion(entries) { it.mdbxDatabaseId == databaseId }
+            },
+            deleteSources = {
+                deleteMovedKeePassPasswordSources(entries, "mdbx") &&
+                    deleteMovedBitwardenPasswordSources(entries, "mdbx")
+            },
+        )
+        when (outcome) {
+            PasswordRebindingMoveOutcome.SOURCE_DELETED -> Unit
+            PasswordRebindingMoveOutcome.ABORTED_SOURCES_PRESERVED ->
+                throw PasswordMoveAbortedSourcesPreservedException(
+                    "MDBX move aborted before source deletion; originals preserved"
+                )
+            PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED ->
+                throw PasswordMoveSourceDeleteFailedException(
+                    "Source delete failed after MDBX move; originals preserved"
+                )
         }
     }
 
@@ -3117,14 +3254,26 @@ class PasswordViewModel internal constructor(
         }
     }
 
-    suspend fun movePasswordsToBitwardenFolderAwait(ids: List<Long>, vaultId: Long, folderId: String) {
+    suspend fun movePasswordsToBitwardenFolderAwait(
+        ids: List<Long>,
+        vaultId: Long,
+        folderId: String,
+        sourceDeleteGate: PasswordMoveSourceDeleteGate? = null
+    ) {
         if (ids.isEmpty()) return
         val entries = repository.getPasswordsByIds(ids)
+        // U7/R8 确认点：原库直移 callee 删源内嵌，确认必须先于该分支。
+        confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, entries, BitwardenTarget, "Bitwarden move")
         val native = entries.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.id) }
         if (native.isNotEmpty()) {
             transferOriginalKeePassPasswords(native) { source -> buildMonicaLocalCopy(source, null).copy(
                 bitwardenVaultId = vaultId, bitwardenFolderId = folderId) }
-            movePasswordsToBitwardenFolderAwait(ids - native.map { it.id }.toSet(), vaultId, folderId)
+            movePasswordsToBitwardenFolderAwait(
+                ids = ids - native.map { it.id }.toSet(),
+                vaultId = vaultId,
+                folderId = folderId,
+                sourceDeleteGate = sourceDeleteGate
+            )
             return
         }
         val now = Date()
@@ -3151,7 +3300,26 @@ class PasswordViewModel internal constructor(
             )
         }
         repository.updatePasswordEntries(targetEntries)
-        deleteMovedKeePassPasswordSources(entries, "bitwarden")
+        // U7/R-C：删源收尾——再核验 + 按流回滚 + 失败浮现（此前返回值被忽略）。
+        val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
+            originals = entries,
+            restoreOriginals = { repository.updatePasswordEntries(entries) },
+            verifySourcesFreshForDeletion = {
+                passwordMoveSourcesFreshForDeletion(entries) { it.bitwardenVaultId == vaultId }
+            },
+            deleteSources = { deleteMovedKeePassPasswordSources(entries, "bitwarden") },
+        )
+        when (outcome) {
+            PasswordRebindingMoveOutcome.SOURCE_DELETED -> Unit
+            PasswordRebindingMoveOutcome.ABORTED_SOURCES_PRESERVED ->
+                throw PasswordMoveAbortedSourcesPreservedException(
+                    "Bitwarden move aborted before source deletion; originals preserved"
+                )
+            PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED ->
+                throw PasswordMoveSourceDeleteFailedException(
+                    "KeePass source delete failed after Bitwarden move; originals preserved"
+                )
+        }
         bitwardenRepository?.requestLocalMutationSync(vaultId)
     }
 

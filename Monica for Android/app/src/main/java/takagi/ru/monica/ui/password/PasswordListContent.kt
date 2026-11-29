@@ -730,6 +730,8 @@ fun PasswordListContent(
     val bitwardenRepository = remember { takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context) }
     val categoryFolderTransferMutex = remember { Mutex() }
     var categoryFolderTransferFailure by remember { mutableStateOf<Triple<Int, Int, String>?>(null) }
+    // U7/R8：删源前降级确认门宿主状态（跨本窗格全部批量移动路径共享渲染）。
+    val mappingDegradationGate = remember { takagi.ru.monica.ui.password.MappingDegradationGate() }
 
     fun transferCategoryFolder(
         category: Category,
@@ -779,6 +781,9 @@ fun PasswordListContent(
                                 total = total,
                             )
                         },
+                        sourceDeleteGate = takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate { report ->
+                            mappingDegradationGate.awaitSourceDeleteConfirmation(report)
+                        },
                     )
                     if (result.isCompleteSuccess) {
                         PasswordBatchTransferProgressTracker.complete(
@@ -805,10 +810,18 @@ fun PasswordListContent(
                     }
                 } catch (error: Exception) {
                     PasswordBatchTransferProgressTracker.clear()
+                    // U7/R8/R-C：确认取消/再核验中止与删源失败呈现"源保留"类文案。
+                    val failureDetail = when (error) {
+                        is takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException ->
+                            context.getString(R.string.entry_mapping_move_aborted_sources_preserved)
+                        is takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException ->
+                            context.getString(R.string.entry_mapping_move_source_delete_failed)
+                        else -> error.message ?: error::class.java.simpleName
+                    }
                     categoryFolderTransferFailure = Triple(
                         0,
                         0,
-                        error.message ?: error::class.java.simpleName,
+                        failureDetail,
                     )
                 }
             }
@@ -1786,9 +1799,21 @@ fun PasswordListContent(
                     categories = categories, keepassDatabases = keepassDatabases,
                     localKeePassViewModel = localKeePassViewModel, securityManager = securityManager,
                     viewModel = viewModel, aggregateViewModels = aggregateUiState.toPasswordBatchMoveViewModels(),
-                    bitwardenRepository = bitwardenRepository)
+                    bitwardenRepository = bitwardenRepository,
+                    sourceDeleteGate = takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate { report ->
+                        mappingDegradationGate.awaitSourceDeleteConfirmation(report)
+                    })
                 result.successCount to result.failedCount
             },
+        )
+    }
+
+    // U7/R8：降级确认门对话框宿主（onDismissRequest 与取消按钮都 complete(false)）。
+    mappingDegradationGate.prompt?.let { gatePrompt ->
+        takagi.ru.monica.ui.password.MappingDegradationConfirmDialog(
+            prompt = gatePrompt,
+            onConfirm = { gatePrompt.response.complete(true) },
+            onDismiss = { gatePrompt.response.complete(false) },
         )
     }
 

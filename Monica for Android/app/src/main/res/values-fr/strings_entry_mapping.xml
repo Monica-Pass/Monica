@@ -1,0 +1,35 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">Confirmer avant la suppression des originaux</string>
+    <string name="entry_mapping_degradation_dialog_message">%1$d entrées comportent des sémantiques sans canal dans le coffre de destination. Les entrées originales ne seront supprimées qu\u2019après votre confirmation.</string>
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">Afficher les entrées concernées</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <string name="entry_mapping_degradation_dialog_overflow">%1$d entrées supplémentaires</string>
+    <string name="entry_mapping_degradation_dialog_confirm">Déplacer quand même</string>
+    <string name="entry_mapping_degradation_dialog_cancel">Annuler et conserver les originaux</string>
+    <string name="entry_mapping_copy_degradation_summary">Copié. %1$d entrées comportent des sémantiques sans canal dans le coffre de destination.</string>
+    <string name="entry_mapping_move_aborted_sources_preserved">Déplacement annulé — les entrées originales ont été conservées.</string>
+    <string name="entry_mapping_move_source_delete_failed">Déplacement terminé, mais la suppression des entrées originales a échoué — les originaux ont été conservés avec les copies.</string>
+    <string name="entry_mapping_role_title">Titre</string>
+    <string name="entry_mapping_role_username">Nom d\u2019utilisateur</string>
+    <string name="entry_mapping_role_password">Mot de passe</string>
+    <string name="entry_mapping_role_url">Adresse web</string>
+    <string name="entry_mapping_role_notes">Notes</string>
+    <string name="entry_mapping_role_totp">Authentificateur (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">Champs personnalisés</string>
+    <string name="entry_mapping_role_content_extensions">Contenu étendu</string>
+    <string name="entry_mapping_role_attachment">Pièces jointes</string>
+    <string name="entry_mapping_role_password_history">Historique des mots de passe</string>
+    <string name="entry_mapping_role_ssh_key">Clé SSH</string>
+    <string name="entry_mapping_role_wifi">Paramètres Wi-Fi</string>
+    <string name="entry_mapping_role_sso">Fournisseur SSO</string>
+    <string name="entry_mapping_role_passkey">Liaisons Passkey</string>
+    <string name="entry_mapping_role_icon">Icône personnalisée</string>
+    <string name="entry_mapping_role_favorite">Favori</string>
+    <string name="entry_mapping_role_sort_order">Ordre de tri</string>
+    <string name="entry_mapping_role_archived">État d\u2019archivage</string>
+    <string name="entry_mapping_role_category">Catégorie</string>
+    <string name="entry_mapping_role_entry_uuid">Identifiant d\u2019entrée (UUID)</string>
+    <string name="entry_mapping_role_link_refs">Liens d\u2019entrée</string>
+    <string name="entry_mapping_role_bound_relations">Éléments liés</string>
+</resources>

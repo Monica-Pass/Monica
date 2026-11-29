@@ -18,6 +18,7 @@ import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.components.UnifiedMoveAction
 import takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget
+import takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate
 import takagi.ru.monica.util.TotpDataResolver
 import takagi.ru.monica.utils.buildLocalCategoryPath
 import takagi.ru.monica.utils.getLocalCategoryParentPath
@@ -224,6 +225,7 @@ internal suspend fun executePasswordCategoryFolderTransfer(
     aggregateViewModels: PasswordBatchMoveViewModels,
     bitwardenRepository: BitwardenRepository,
     onProgress: (processed: Int, total: Int) -> Unit = { _, _ -> },
+    sourceDeleteGate: PasswordMoveSourceDeleteGate? = null,
 ): PasswordCategoryFolderTransferResult {
     val nodes = buildPasswordCategoryFolderTransferNodes(categories, sourceCategory)
     if (nodes.isEmpty()) {
@@ -452,6 +454,7 @@ internal suspend fun executePasswordCategoryFolderTransfer(
                         totalWork,
                     )
                 },
+                sourceDeleteGate = sourceDeleteGate,
             )
             var nodeSuccess = result.successCount
             var nodeFailed = result.failedCount

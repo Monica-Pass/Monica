@@ -19,6 +19,7 @@ import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.bitwarden.BitwardenPendingOperation
 import takagi.ru.monica.data.isKeePassOwned
 import takagi.ru.monica.data.isLocalOnlyItem
+import takagi.ru.monica.domain.entrymapping.MappingDegradationReport
 import takagi.ru.monica.notes.domain.NoteContentCodec
 import takagi.ru.monica.passkey.PasskeyPrivateKeyStore
 import takagi.ru.monica.passkey.PasskeyBatchMoveExecutor
@@ -35,6 +36,10 @@ import takagi.ru.monica.viewmodel.PasskeyViewModel
 import takagi.ru.monica.viewmodel.TotpViewModel
 import takagi.ru.monica.ui.password.PasswordAggregateListItemUi
 import takagi.ru.monica.ui.password.PasswordAggregateWalletItemType
+import takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException
+import takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate
+import takagi.ru.monica.ui.password.collectPasswordMappingDegradationReport
+import takagi.ru.monica.ui.password.confirmSourceDeletionOrAbort
 
 internal data class PasswordBatchAggregateSelection(
     val bankCards: List<SecureItem> = emptyList(),
@@ -90,6 +95,8 @@ internal data class MixedPasswordBatchMoveResult(
     val copiedPasswordIds: List<Long>,
     val copiedPasswordIdPairs: List<Pair<Long, Long>> = emptyList(),
     val keepassFailureMessages: List<String> = emptyList(),
+    /** 复制部分按注册中心声明派生的降级报告（仅 Notice、无值，U6/U7）。 */
+    val degradations: MappingDegradationReport = MappingDegradationReport.EMPTY,
 )
 
 internal fun PasswordListAggregateUiState.resolveBatchAggregateSelection(
@@ -151,7 +158,9 @@ internal suspend fun executeMixedPasswordBatchMove(
     aggregateViewModels: PasswordBatchMoveViewModels,
     bitwardenRepository: BitwardenRepository,
     passwordTargetOverrides: Map<Long, UnifiedMoveCategoryTarget> = emptyMap(),
-    onProgress: ((Int, Int) -> Unit)? = null
+    onProgress: ((Int, Int) -> Unit)? = null,
+    sourceDeleteGate: PasswordMoveSourceDeleteGate? = null,
+    onCopyDegradations: (MappingDegradationReport) -> Unit = {}
 ): MixedPasswordBatchMoveResult {
     if (
         passwordTargetOverrides.isNotEmpty() &&
@@ -163,6 +172,21 @@ internal suspend fun executeMixedPasswordBatchMove(
             selectedTarget = target,
             targetOverrides = passwordTargetOverrides
         )
+        // U7/R8：多目标拆分批量——跨全部部分收集报告后、任何源删除之前呈现单个门。
+        if (action == UnifiedMoveAction.MOVE) {
+            val combinedMoveReport = passwordGroups.fold(MappingDegradationReport.EMPTY) { acc, (partTarget, partEntries) ->
+                acc + collectPasswordMappingDegradationReport(
+                    viewModel = viewModel,
+                    writeTarget = vaultWriteTargetFor(partTarget),
+                    sources = partEntries,
+                )
+            }
+            if (!sourceDeleteGate.confirmSourceDeletionOrAbort(combinedMoveReport)) {
+                throw PasswordMoveAbortedSourcesPreservedException(
+                    "Split batch move cancelled before source deletion; originals preserved"
+                )
+            }
+        }
         val totalCount = aggregateSelection.totalItemCount(selectedEntries.size)
         var completedCount = 0
         var successCount = 0
@@ -170,6 +194,7 @@ internal suspend fun executeMixedPasswordBatchMove(
         var blockedPasskeyCount = 0
         val copiedPasswordIds = mutableListOf<Long>()
         val copiedPasswordIdPairs = mutableListOf<Pair<Long, Long>>()
+        var combinedDegradations = MappingDegradationReport.EMPTY
 
         suspend fun executePart(
             partTarget: UnifiedMoveCategoryTarget,
@@ -198,7 +223,10 @@ internal suspend fun executeMixedPasswordBatchMove(
                         (baseCompleted + processed).coerceAtMost(totalCount),
                         totalCount
                     )
-                }
+                },
+                // 单决策门复用：各部分流内删源点不再重复弹门。
+                sourceDeleteGate = sourceDeleteGate,
+                onCopyDegradations = onCopyDegradations,
             )
             completedCount += partSize
             successCount += result.successCount
@@ -206,6 +234,7 @@ internal suspend fun executeMixedPasswordBatchMove(
             blockedPasskeyCount += result.blockedPasskeyCount
             copiedPasswordIds += result.copiedPasswordIds
             copiedPasswordIdPairs += result.copiedPasswordIdPairs
+            combinedDegradations += result.degradations
         }
 
         passwordGroups.forEach { (partTarget, partPasswords) ->
@@ -228,7 +257,8 @@ internal suspend fun executeMixedPasswordBatchMove(
             failedCount = failedCount,
             blockedPasskeyCount = blockedPasskeyCount,
             copiedPasswordIds = copiedPasswordIds,
-            copiedPasswordIdPairs = copiedPasswordIdPairs
+            copiedPasswordIdPairs = copiedPasswordIdPairs,
+            degradations = combinedDegradations,
         )
     }
 
@@ -257,6 +287,21 @@ internal suspend fun executeMixedPasswordBatchMove(
         UnifiedMoveAction.COPY
     } else {
         action
+    }
+
+    // U7/R8：分发前的批量级确认门——本漏斗任何源删除（含原库直移 callee 的内嵌删源）
+    // 之前完成；降级为空直达。取消 → 中止整批（此刻尚未执行任何变更，源保留）。
+    if (effectiveAction == UnifiedMoveAction.MOVE) {
+        val moveReport = collectPasswordMappingDegradationReport(
+            viewModel = viewModel,
+            writeTarget = vaultWriteTargetFor(target),
+            sources = selectedEntries,
+        )
+        if (!sourceDeleteGate.confirmSourceDeletionOrAbort(moveReport)) {
+            throw PasswordMoveAbortedSourcesPreservedException(
+                "Batch move cancelled before source deletion; originals preserved"
+            )
+        }
     }
 
     if (
@@ -600,7 +645,8 @@ internal suspend fun executeMixedPasswordBatchMove(
                         val keepassIds = keepassEntries.map { it.id }
                         val result = viewModel.moveKeePassPasswordsToMonicaCategoryAwait(
                             ids = keepassIds,
-                            categoryId = null
+                            categoryId = null,
+                            sourceDeleteGate = sourceDeleteGate
                         )
                         if (result.isSuccess) {
                             viewModel.unarchivePasswordsAwait(keepassIds)
@@ -649,7 +695,8 @@ internal suspend fun executeMixedPasswordBatchMove(
                         val keepassIds = keepassEntries.map { it.id }
                         val result = viewModel.moveKeePassPasswordsToMonicaCategoryAwait(
                             ids = keepassIds,
-                            categoryId = target.categoryId
+                            categoryId = target.categoryId,
+                            sourceDeleteGate = sourceDeleteGate
                         )
                         if (result.isSuccess) {
                             viewModel.unarchivePasswordsAwait(keepassIds)
@@ -693,7 +740,7 @@ internal suspend fun executeMixedPasswordBatchMove(
             target is UnifiedMoveCategoryTarget.BitwardenVaultTarget -> {
                 if (selectedIds.isNotEmpty()) {
                     viewModel.unarchivePasswordsAwait(selectedIds)
-                    viewModel.movePasswordsToBitwardenFolderAwait(selectedIds, target.vaultId, "")
+                    viewModel.movePasswordsToBitwardenFolderAwait(selectedIds, target.vaultId, "", sourceDeleteGate)
                     successCount += selectedEntries.size
                 }
             }
@@ -701,7 +748,7 @@ internal suspend fun executeMixedPasswordBatchMove(
             target is UnifiedMoveCategoryTarget.BitwardenFolderTarget -> {
                 if (selectedIds.isNotEmpty()) {
                     viewModel.unarchivePasswordsAwait(selectedIds)
-                    viewModel.movePasswordsToBitwardenFolderAwait(selectedIds, target.vaultId, target.folderId)
+                    viewModel.movePasswordsToBitwardenFolderAwait(selectedIds, target.vaultId, target.folderId, sourceDeleteGate)
                     successCount += selectedEntries.size
                 }
             }
@@ -814,7 +861,8 @@ internal suspend fun executeMixedPasswordBatchMove(
                     viewModel.unarchivePasswordsAwait(selectedIds)
                     viewModel.movePasswordsToMdbxFoldersAwait(
                         databaseId = target.databaseId,
-                        folderIdsByPasswordId = folderIdsByPasswordId
+                        folderIdsByPasswordId = folderIdsByPasswordId,
+                        sourceDeleteGate = sourceDeleteGate
                     )
                     successCount += selectedEntries.size
                 }
@@ -836,7 +884,8 @@ internal suspend fun executeMixedPasswordBatchMove(
                     viewModel.unarchivePasswordsAwait(selectedIds)
                     viewModel.movePasswordsToMdbxFoldersAwait(
                         databaseId = target.databaseId,
-                        folderIdsByPasswordId = folderIdsByPasswordId
+                        folderIdsByPasswordId = folderIdsByPasswordId,
+                        sourceDeleteGate = sourceDeleteGate
                     )
                     successCount += selectedEntries.size
                 }
@@ -1156,6 +1205,20 @@ internal suspend fun executeMixedPasswordBatchMove(
 
     }
 
+    // U7/R5：复制漏斗的汇总提示数据——按注册中心目标映射声明为实际复制成功的源条目
+    // 收集降级报告（仅 Notice、无值），经 onCopyDegradations 呈现到结果面。
+    val copyDegradations = if (effectiveAction == UnifiedMoveAction.COPY && copiedPasswordIdPairs.isNotEmpty()) {
+        val copiedSourceIds = copiedPasswordIdPairs.map { it.first }.toSet()
+        collectPasswordMappingDegradationReport(
+            viewModel = viewModel,
+            writeTarget = vaultWriteTargetFor(target),
+            sources = selectedEntries.filter { it.id in copiedSourceIds },
+        )
+    } else {
+        MappingDegradationReport.EMPTY
+    }
+    onCopyDegradations(copyDegradations)
+
     return MixedPasswordBatchMoveResult(
         successCount = successCount,
         failedCount = failedCount,
@@ -1163,6 +1226,7 @@ internal suspend fun executeMixedPasswordBatchMove(
         copiedPasswordIds = copiedPasswordIds,
         copiedPasswordIdPairs = copiedPasswordIdPairs,
         keepassFailureMessages = keepassFailureMessages.distinct(),
+        degradations = copyDegradations,
     )
 }
 

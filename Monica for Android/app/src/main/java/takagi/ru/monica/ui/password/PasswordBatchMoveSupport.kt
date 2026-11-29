@@ -34,9 +34,16 @@ import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.LocalMdbxDatabase
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.domain.entrymapping.MappingDegradationReport
+import takagi.ru.monica.ui.password.MappingDegradationConfirmDialog
+import takagi.ru.monica.ui.password.MappingDegradationGate
 import takagi.ru.monica.ui.password.PasswordAggregateListItemUi
 import takagi.ru.monica.ui.password.PasswordBatchTransferGlobalProgressState
 import takagi.ru.monica.ui.password.PasswordBatchTransferProgressTracker
+import takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException
+import takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException
+import takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate
+import takagi.ru.monica.ui.password.collectPasswordMappingDegradationReport
+import takagi.ru.monica.ui.password.confirmSourceDeletionOrAbort
 import takagi.ru.monica.ui.components.UNIFIED_MOVE_ARCHIVE_SENTINEL_CATEGORY_ID
 import takagi.ru.monica.ui.components.UnifiedMoveToCategoryBottomSheet
 import takagi.ru.monica.ui.components.UnifiedMoveAction
@@ -729,6 +736,8 @@ internal fun PasswordBatchMoveSheet(
     var keepassFailurePrompt by remember {
         mutableStateOf<KeePassBatchTransferFailurePrompt?>(null)
     }
+    // U7：删源前降级确认门状态（沿 AttachmentAwareMovePrompt 的挂起模式）。
+    val mappingDegradationGate = remember { MappingDegradationGate() }
 
     UnifiedMoveToCategoryBottomSheet(
         visible = visible,
@@ -845,6 +854,10 @@ internal fun PasswordBatchMoveSheet(
                 var successCount = 0
                 var failedCount = 0
                 var completedCleanly = false
+                // U7/R8：每批一个新的批量级删源确认门（决策不跨批泄漏）。
+                val sourceDeleteGate = PasswordMoveSourceDeleteGate { report ->
+                    mappingDegradationGate.awaitSourceDeleteConfirmation(report)
+                }
                 val passwordTargetOverrides = if (preserveSourceCategories) {
                     try {
                         resolvePasswordBatchPreservedCategoryTargets(
@@ -914,6 +927,26 @@ internal fun PasswordBatchMoveSheet(
                         // action == COPY（例如 KeePass 选中集被强转）时走原 COPY 主流程，
                         // 附件本身不会被 buildCopiedEntryForTarget 带进 Bitwarden
                         if (action == UnifiedMoveAction.MOVE) {
+                            // U7/R8：附件拆分移动路径的批量级确认门——任何源删除之前。
+                            val splitMoveReport = collectPasswordMappingDegradationReport(
+                                viewModel = viewModel,
+                                writeTarget = vaultWriteTargetFor(target),
+                                sources = selectedEntries,
+                            )
+                            if (!sourceDeleteGate.confirmSourceDeletionOrAbort(splitMoveReport)) {
+                                // 取消/dismissal 一律中止整批：尚未执行任何变更，源保留。
+                                showProgressDialog = false
+                                transferProgress = null
+                                PasswordBatchTransferProgressTracker.clear()
+                                PasswordBatchTransferNotificationHelper.cancel(context, notificationId)
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.entry_mapping_move_aborted_sources_preserved),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                onSelectionCleared()
+                                return@launch
+                            }
                             try {
                                 val targetFolderId = when (target) {
                                     is UnifiedMoveCategoryTarget.BitwardenFolderTarget -> target.folderId
@@ -938,7 +971,8 @@ internal fun PasswordBatchMoveSheet(
                                             viewModel.movePasswordsToBitwardenFolderAwait(
                                                 ids,
                                                 bitwardenMoveTargetVaultId,
-                                                folderId
+                                                folderId,
+                                                sourceDeleteGate
                                             )
                                         }
                                 }
@@ -1034,7 +1068,11 @@ internal fun PasswordBatchMoveSheet(
                             aggregateViewModels = aggregateUiState.toPasswordBatchMoveViewModels(),
                             bitwardenRepository = bitwardenRepository,
                             passwordTargetOverrides = passwordTargetOverrides,
-                            onProgress = onProgressUpdate
+                            onProgress = onProgressUpdate,
+                            sourceDeleteGate = sourceDeleteGate,
+                            onCopyDegradations = { report ->
+                                showPasswordBatchCopyDegradationToast(context, report)
+                            },
                         )
                         successCount = result.successCount
                         failedCount = result.failedCount
@@ -1150,12 +1188,22 @@ internal fun PasswordBatchMoveSheet(
                                     val addedCount = addResult.getOrThrow().coerceIn(0, selectedEntries.size)
                                     successCount = addedCount
                                     failedCount = (selectedEntries.size - addedCount).coerceAtLeast(0)
+                                    // U7/R5：KeePass 复制同样按注册中心声明呈现降级汇总（无值）。
+                                    showPasswordBatchCopyDegradationToast(
+                                        context,
+                                        collectPasswordMappingDegradationReport(
+                                            viewModel = viewModel,
+                                            writeTarget = vaultWriteTargetFor(target),
+                                            sources = selectedEntries,
+                                        )
+                                    )
 
                                 }
 
                                 else -> {
                                     val copiedEntryIds = mutableListOf<Long>()
                                     val copiedIdPairs = mutableListOf<Pair<Long, Long>>()
+                                    var inlineCopyDegradations = MappingDegradationReport.EMPTY
                                     var processedBeforeGroup = 0
                                     val copyGroups = if (
                                         target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget ||
@@ -1233,7 +1281,10 @@ internal fun PasswordBatchMoveSheet(
                                         failedCount += copyResult.failedCount
                                         copiedEntryIds += copyResult.copiedEntryIds
                                         copiedIdPairs += copyResult.idPairs
+                                        inlineCopyDegradations += copyResult.degradations
                                     }
+                                    // U7/R5：复制结果面的降级汇总提示（应用内 Toast，无值）。
+                                    showPasswordBatchCopyDegradationToast(context, inlineCopyDegradations)
 
                                     if (copiedIdPairs.isNotEmpty() && target.passwordBatchStorageKey()?.startsWith("mdbx:") == true) {
                                         viewModel.copyBoundTotpsForPasswordCopies(copiedIdPairs)
@@ -1266,6 +1317,31 @@ internal fun PasswordBatchMoveSheet(
                                 }
 
                                 else -> {
+                                    // U7/R8：passwords-only 内联移动分支的批量级确认门——
+                                    // 任何源删除（含 KeePass 目标移动的内嵌删源 callee）之前。
+                                    val inlineMoveReport =
+                                        if (target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget ||
+                                            target is UnifiedMoveCategoryTarget.MdbxFolderTarget
+                                        ) {
+                                            collectPasswordMappingDegradationReport(
+                                                viewModel = viewModel,
+                                                writeTarget = vaultWriteTargetFor(target),
+                                                sources = selectedEntries,
+                                            )
+                                        } else {
+                                            passwordGroups.fold(MappingDegradationReport.EMPTY) { acc, (groupTarget, groupEntries) ->
+                                                acc + collectPasswordMappingDegradationReport(
+                                                    viewModel = viewModel,
+                                                    writeTarget = vaultWriteTargetFor(groupTarget),
+                                                    sources = groupEntries,
+                                                )
+                                            }
+                                        }
+                                    if (!sourceDeleteGate.confirmSourceDeletionOrAbort(inlineMoveReport)) {
+                                        throw PasswordMoveAbortedSourcesPreservedException(
+                                            "Inline batch move cancelled before source deletion; originals preserved"
+                                        )
+                                    }
                                     if (
                                         target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget ||
                                         target is UnifiedMoveCategoryTarget.MdbxFolderTarget
@@ -1288,7 +1364,8 @@ internal fun PasswordBatchMoveSheet(
                                         viewModel.unarchivePasswordsAwait(selectedIds)
                                         viewModel.movePasswordsToMdbxFoldersAwait(
                                             databaseId = databaseId,
-                                            folderIdsByPasswordId = folderIdsByPasswordId
+                                            folderIdsByPasswordId = folderIdsByPasswordId,
+                                            sourceDeleteGate = sourceDeleteGate
                                         )
                                         onProgressUpdate(selectedEntries.size, selectedEntries.size)
                                     } else {
@@ -1311,7 +1388,8 @@ internal fun PasswordBatchMoveSheet(
                                                     val keepassIds = keepassEntries.map(PasswordEntry::id)
                                                     val result = viewModel.moveKeePassPasswordsToMonicaCategoryAwait(
                                                         ids = keepassIds,
-                                                        categoryId = categoryId
+                                                        categoryId = categoryId,
+                                                        sourceDeleteGate = sourceDeleteGate
                                                     )
                                                     if (result.isFailure) {
                                                         throw result.exceptionOrNull()
@@ -1338,7 +1416,7 @@ internal fun PasswordBatchMoveSheet(
                                                 }
                                                 if (localIds.isNotEmpty()) {
                                                     viewModel.unarchivePasswordsAwait(localIds)
-                                                    viewModel.movePasswordsToCategoryAwait(localIds, categoryId)
+                                                    viewModel.movePasswordsToCategoryAwait(localIds, categoryId, sourceDeleteGate)
                                                 }
                                             }
 
@@ -1353,7 +1431,7 @@ internal fun PasswordBatchMoveSheet(
                                                     ?.folderId
                                                     .orEmpty()
                                                 viewModel.unarchivePasswordsAwait(groupIds)
-                                                viewModel.movePasswordsToBitwardenFolderAwait(groupIds, vaultId, folderId)
+                                                viewModel.movePasswordsToBitwardenFolderAwait(groupIds, vaultId, folderId, sourceDeleteGate)
                                             }
 
                                             is UnifiedMoveCategoryTarget.KeePassDatabaseTarget,
@@ -1423,7 +1501,8 @@ internal fun PasswordBatchMoveSheet(
                                                 viewModel.movePasswordsToMdbxDatabaseAwait(
                                                     groupIds,
                                                     databaseId,
-                                                    folderId
+                                                    folderId,
+                                                    sourceDeleteGate
                                                 )
                                             }
                                         }
@@ -1472,6 +1551,20 @@ internal fun PasswordBatchMoveSheet(
                     completedCleanly = true
                     onSelectionCleared()
                 } catch (e: Exception) {
+                    if (e is PasswordMoveAbortedSourcesPreservedException) {
+                        // U7/R8/R-C：确认取消或删源前再核验中止——源保留（双保留），结果面呈现。
+                        transferProgress = null
+                        showProgressDialog = false
+                        PasswordBatchTransferProgressTracker.clear()
+                        PasswordBatchTransferNotificationHelper.cancel(context, notificationId)
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.entry_mapping_move_aborted_sources_preserved),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        onSelectionCleared()
+                        return@launch
+                    }
                     val normalizedTotal = lastKnownTotal.coerceAtLeast(totalCount)
                     val attachmentFailureCount = (e as? PasswordBatchAttachmentTransferException)
                         ?.failedPasswordCount
@@ -1519,13 +1612,18 @@ internal fun PasswordBatchMoveSheet(
                     } else {
                         Toast.makeText(
                             context,
-                            if (e is PasswordBatchAttachmentTransferException) {
-                                context.getString(
-                                    R.string.password_batch_attachment_failure,
-                                    e.failedPasswordCount,
-                                    attachmentErrorMessage(context, e.cause ?: e)
-                                )
-                            } else context.getString(R.string.webdav_operation_failed, e.message ?: ""),
+                            // U7/R-C：删源失败必须呈现"源保留"，不得只记日志。
+                            when {
+                                e is PasswordBatchAttachmentTransferException ->
+                                    context.getString(
+                                        R.string.password_batch_attachment_failure,
+                                        e.failedPasswordCount,
+                                        attachmentErrorMessage(context, e.cause ?: e)
+                                    )
+                                e is PasswordMoveSourceDeleteFailedException ->
+                                    context.getString(R.string.entry_mapping_move_source_delete_failed)
+                                else -> context.getString(R.string.webdav_operation_failed, e.message ?: "")
+                            },
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -1567,6 +1665,16 @@ internal fun PasswordBatchMoveSheet(
             onDismiss = {
                 prompt.response.complete(false)
             }
+        )
+    }
+
+    // U7/R8：删源前降级确认门。onDismissRequest 与取消按钮都走 complete(false)，
+    // 与宿主因自动锁定离开组合时的 DisposableEffect 兜底同一条取消/回滚路径。
+    mappingDegradationGate.prompt?.let { gatePrompt ->
+        MappingDegradationConfirmDialog(
+            prompt = gatePrompt,
+            onConfirm = { gatePrompt.response.complete(true) },
+            onDismiss = { gatePrompt.response.complete(false) }
         )
     }
 
@@ -1644,6 +1752,26 @@ private data class AttachmentAwareMovePrompt(
     val titles: List<String>,
     val response: kotlinx.coroutines.CompletableDeferred<Boolean>
 )
+
+/**
+ * U7/R5：复制结果面的降级汇总提示（应用内 Toast，仅计数 + 语义提示，无字段值）。
+ * 批量通知通道保持仅计数（KTD-6 载体边界），降级内容不进通知。
+ */
+internal fun showPasswordBatchCopyDegradationToast(
+    context: Context,
+    report: MappingDegradationReport
+) {
+    if (report.isEmpty) return
+    val degradedEntryCount = report.degradations
+        .map(takagi.ru.monica.domain.entrymapping.MappingDegradation::entryId)
+        .distinct()
+        .size
+    Toast.makeText(
+        context,
+        context.getString(R.string.entry_mapping_copy_degradation_summary, degradedEntryCount),
+        Toast.LENGTH_SHORT
+    ).show()
+}
 
 private suspend fun PasswordViewModel.addPasswordEntryWithResultAwait(
     entry: PasswordEntry,
