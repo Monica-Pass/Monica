@@ -43,7 +43,7 @@ class PasswordBatchDispatchGuardTest {
         assertTrue(source.contains("val copiedEntries = selectedEntries.map { entry -> buildCopiedEntryForTarget(entry, target) }"))
         assertTrue(source.contains("val copiedEntry = buildCopiedEntryForTarget(entry, target)"))
         // 降级报告经注册中心派生（目标映射查询在报告收集器内完成，不在漏斗内做格式分发）。
-        assertTrue(source.contains("collectEntryMappingDegradationReport("))
+        assertTrue(source.contains("collectPasswordMappingDegradationReport("))
         assertTrue(source.contains("vaultWriteTargetFor(groupTarget)"))
         // R-G 回滚必填：executePasswordBatchCopy 的回滚参数没有默认空实现。
         assertTrue(source.contains("rollbackCopiedEntry: suspend (Long) -> Unit,"))

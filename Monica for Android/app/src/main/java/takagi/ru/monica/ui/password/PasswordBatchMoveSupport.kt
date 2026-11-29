@@ -34,14 +34,14 @@ import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.LocalMdbxDatabase
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.domain.entrymapping.MappingDegradationReport
-import takagi.ru.monica.ui.password.MappingDegradationConfirmDialog
 import takagi.ru.monica.ui.password.MappingDegradationGate
+import takagi.ru.monica.ui.password.MappingDegradationGateHost
 import takagi.ru.monica.ui.password.PasswordAggregateListItemUi
 import takagi.ru.monica.ui.password.PasswordBatchTransferGlobalProgressState
 import takagi.ru.monica.ui.password.PasswordBatchTransferProgressTracker
 import takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException
 import takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException
-import takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate
+import takagi.ru.monica.ui.password.asSourceDeleteGate
 import takagi.ru.monica.ui.password.collectPasswordMappingDegradationReport
 import takagi.ru.monica.ui.password.confirmSourceDeletionOrAbort
 import takagi.ru.monica.ui.components.UNIFIED_MOVE_ARCHIVE_SENTINEL_CATEGORY_ID
@@ -855,8 +855,19 @@ internal fun PasswordBatchMoveSheet(
                 var failedCount = 0
                 var completedCleanly = false
                 // U7/R8：每批一个新的批量级删源确认门（决策不跨批泄漏）。
-                val sourceDeleteGate = PasswordMoveSourceDeleteGate { report ->
-                    mappingDegradationGate.awaitSourceDeleteConfirmation(report)
+                val sourceDeleteGate = mappingDegradationGate.asSourceDeleteGate()
+                // U7/R8/R-C：中止清理——进度面复位 + 通知撤销 + "源已保留"呈现 + 清空选择。
+                fun abortMoveWithSourcesPreserved() {
+                    showProgressDialog = false
+                    transferProgress = null
+                    PasswordBatchTransferProgressTracker.clear()
+                    PasswordBatchTransferNotificationHelper.cancel(context, notificationId)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.entry_mapping_move_aborted_sources_preserved),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    onSelectionCleared()
                 }
                 val passwordTargetOverrides = if (preserveSourceCategories) {
                     try {
@@ -935,16 +946,7 @@ internal fun PasswordBatchMoveSheet(
                             )
                             if (!sourceDeleteGate.confirmSourceDeletionOrAbort(splitMoveReport)) {
                                 // 取消/dismissal 一律中止整批：尚未执行任何变更，源保留。
-                                showProgressDialog = false
-                                transferProgress = null
-                                PasswordBatchTransferProgressTracker.clear()
-                                PasswordBatchTransferNotificationHelper.cancel(context, notificationId)
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.entry_mapping_move_aborted_sources_preserved),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                onSelectionCleared()
+                                abortMoveWithSourcesPreserved()
                                 return@launch
                             }
                             try {
@@ -1254,18 +1256,11 @@ internal fun PasswordBatchMoveSheet(
                                             rollbackCopiedEntry = viewModel::rollbackPasswordTransferTargetAwait,
                                             degradationCollector = { copiedSources ->
                                                 // U6/R5：按注册中心目标映射声明收集降级记录
-                                                // （仅 Notice、无值）；侧表出现集合经 VM 加载，
-                                                // UI 层不触 DAO。
-                                                collectEntryMappingDegradationReport(
-                                                    registry = viewModel.entryFieldMappingRegistry,
-                                                    writeTarget = vaultWriteTargetFor(groupTarget),
-                                                    sources = copiedSources,
-                                                    customFieldsBySource = viewModel.getCustomFieldsByEntryIds(
-                                                        copiedSources.map(PasswordEntry::id)
-                                                    ),
-                                                    historyBySource = copiedSources.associate { source ->
-                                                        source.id to viewModel.getPasswordHistoryRowsForMappingReport(source.id)
-                                                    },
+                                                // （仅 Notice、无值）；零 Notice 目标直接空报告。
+                                                collectPasswordMappingDegradationReport(
+                                                    viewModel,
+                                                    vaultWriteTargetFor(groupTarget),
+                                                    copiedSources,
                                                 )
                                             },
                                             onProgress = { processed, _ ->
@@ -1553,16 +1548,7 @@ internal fun PasswordBatchMoveSheet(
                 } catch (e: Exception) {
                     if (e is PasswordMoveAbortedSourcesPreservedException) {
                         // U7/R8/R-C：确认取消或删源前再核验中止——源保留（双保留），结果面呈现。
-                        transferProgress = null
-                        showProgressDialog = false
-                        PasswordBatchTransferProgressTracker.clear()
-                        PasswordBatchTransferNotificationHelper.cancel(context, notificationId)
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.entry_mapping_move_aborted_sources_preserved),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        onSelectionCleared()
+                        abortMoveWithSourcesPreserved()
                         return@launch
                     }
                     val normalizedTotal = lastKnownTotal.coerceAtLeast(totalCount)
@@ -1668,15 +1654,8 @@ internal fun PasswordBatchMoveSheet(
         )
     }
 
-    // U7/R8：删源前降级确认门。onDismissRequest 与取消按钮都走 complete(false)，
-    // 与宿主因自动锁定离开组合时的 DisposableEffect 兜底同一条取消/回滚路径。
-    mappingDegradationGate.prompt?.let { gatePrompt ->
-        MappingDegradationConfirmDialog(
-            prompt = gatePrompt,
-            onConfirm = { gatePrompt.response.complete(true) },
-            onDismiss = { gatePrompt.response.complete(false) }
-        )
-    }
+    // U7/R8：删源前降级确认门宿主（渲染与 dismissal 路由统一在 MappingDegradationGateHost）。
+    MappingDegradationGateHost(mappingDegradationGate)
 
     preserveCategoriesPrompt?.let { prompt ->
         PasswordBatchPreserveCategoriesDialog(
@@ -1762,10 +1741,7 @@ internal fun showPasswordBatchCopyDegradationToast(
     report: MappingDegradationReport
 ) {
     if (report.isEmpty) return
-    val degradedEntryCount = report.degradations
-        .map(takagi.ru.monica.domain.entrymapping.MappingDegradation::entryId)
-        .distinct()
-        .size
+    val degradedEntryCount = report.distinctEntryCount
     Toast.makeText(
         context,
         context.getString(R.string.entry_mapping_copy_degradation_summary, degradedEntryCount),

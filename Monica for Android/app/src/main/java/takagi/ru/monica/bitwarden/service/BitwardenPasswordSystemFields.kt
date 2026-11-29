@@ -41,20 +41,23 @@ internal fun buildPasswordSystemFields(entry: PasswordEntry): List<PasswordPlain
         }
     }
 
+    // monica_ssh_* 家族（两个分支字节同序；私钥保护位统一 TYPE_HIDDEN，KTD-4）。
+    fun addSshKeyFields(ssh: takagi.ru.monica.data.model.SshKeyData) {
+        addField("monica_ssh_algorithm", ssh.algorithm)
+        addField("monica_ssh_key_size", ssh.keySize.takeIf { it > 0 }?.toString().orEmpty())
+        addField("monica_ssh_public_key", ssh.publicKeyOpenSsh)
+        addField(
+            "monica_ssh_private_key",
+            ssh.privateKeyOpenSsh,
+            BitwardenPasswordCustomFieldAdapter.TYPE_HIDDEN
+        )
+        addField("monica_ssh_fingerprint", ssh.fingerprintSha256)
+        addField("monica_ssh_comment", ssh.comment)
+        addField("monica_ssh_format", ssh.format)
+    }
+
     if (entry.loginType.equals(LOGIN_TYPE_SSH_KEY, ignoreCase = true)) {
-        SshKeyDataCodec.decode(entry.sshKeyData)?.let { ssh ->
-            addField("monica_ssh_algorithm", ssh.algorithm)
-            addField("monica_ssh_key_size", ssh.keySize.takeIf { it > 0 }?.toString().orEmpty())
-            addField("monica_ssh_public_key", ssh.publicKeyOpenSsh)
-            addField(
-                "monica_ssh_private_key",
-                ssh.privateKeyOpenSsh,
-                BitwardenPasswordCustomFieldAdapter.TYPE_HIDDEN
-            )
-            addField("monica_ssh_fingerprint", ssh.fingerprintSha256)
-            addField("monica_ssh_comment", ssh.comment)
-            addField("monica_ssh_format", ssh.format)
-        }
+        SshKeyDataCodec.decode(entry.sshKeyData)?.let(::addSshKeyFields)
         addField("monica_login_type", LOGIN_TYPE_SSH_KEY)
         return fields
     }
@@ -80,20 +83,7 @@ internal fun buildPasswordSystemFields(entry: PasswordEntry): List<PasswordPlain
         addField("monica_login_type", "SSO")
         addField("monica_sso_provider", entry.ssoProvider)
     }
-    SshKeyDataCodec.decode(entry.sshKeyData)?.let { ssh ->
-        addField("monica_ssh_algorithm", ssh.algorithm)
-        addField("monica_ssh_key_size", ssh.keySize.takeIf { it > 0 }?.toString().orEmpty())
-        addField("monica_ssh_public_key", ssh.publicKeyOpenSsh)
-        addField(
-            "monica_ssh_private_key",
-            ssh.privateKeyOpenSsh,
-            // KTD-4：type-1 兼容分支私钥保护位与 SSH 早返回分支对齐为 TYPE_HIDDEN。
-            BitwardenPasswordCustomFieldAdapter.TYPE_HIDDEN
-        )
-        addField("monica_ssh_fingerprint", ssh.fingerprintSha256)
-        addField("monica_ssh_comment", ssh.comment)
-        addField("monica_ssh_format", ssh.format)
-    }
+    SshKeyDataCodec.decode(entry.sshKeyData)?.let(::addSshKeyFields)
 
     val legacyAddress = listOf(entry.addressLine, entry.city, entry.state, entry.zipCode, entry.country)
         .filter { it.isNotBlank() }

@@ -6,13 +6,8 @@ import org.junit.Test
 
 class EntryFieldRoleComparabilityTest {
 
-    @Test
-    fun `every role declares a complete comparability triple`() {
-        EntryFieldRole.entries.forEach { role ->
-            assertTrue("角色 ${role.name} 缺少可比类型", role.comparableType != null)
-            assertTrue("角色 ${role.name} 缺少多重性", role.multiplicity != null)
-        }
-    }
+    // 可比类型/多重性为非空类型属性（R3），完备性由编译期保证；
+    // 本文件钉住的是声明值上的不变量。
 
     @Test
     fun `single-multiplicity roles are never declared ordered`() {

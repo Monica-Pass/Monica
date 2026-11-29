@@ -3,10 +3,13 @@ package takagi.ru.monica.ui
 import takagi.ru.monica.data.CustomField
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.PasswordHistoryEntry
+import takagi.ru.monica.domain.entrymapping.BitwardenTarget
 import takagi.ru.monica.domain.entrymapping.EntryFieldMappingRegistry
 import takagi.ru.monica.domain.entrymapping.EntryFieldPresence
 import takagi.ru.monica.domain.entrymapping.EntryFieldRole
+import takagi.ru.monica.domain.entrymapping.KeePassTarget
 import takagi.ru.monica.domain.entrymapping.MappingDegradationReport
+import takagi.ru.monica.domain.entrymapping.MdbxTarget
 import takagi.ru.monica.domain.entrymapping.MonicaLocalTarget
 import takagi.ru.monica.domain.entrymapping.VaultWriteTarget
 import takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget
@@ -21,13 +24,13 @@ internal fun vaultWriteTargetFor(target: UnifiedMoveCategoryTarget): VaultWriteT
     is UnifiedMoveCategoryTarget.MonicaCategory -> MonicaLocalTarget
 
     is UnifiedMoveCategoryTarget.KeePassDatabaseTarget,
-    is UnifiedMoveCategoryTarget.KeePassGroupTarget -> takagi.ru.monica.domain.entrymapping.KeePassTarget
+    is UnifiedMoveCategoryTarget.KeePassGroupTarget -> KeePassTarget
 
     is UnifiedMoveCategoryTarget.MdbxDatabaseTarget,
-    is UnifiedMoveCategoryTarget.MdbxFolderTarget -> takagi.ru.monica.domain.entrymapping.MdbxTarget
+    is UnifiedMoveCategoryTarget.MdbxFolderTarget -> MdbxTarget
 
     is UnifiedMoveCategoryTarget.BitwardenVaultTarget,
-    is UnifiedMoveCategoryTarget.BitwardenFolderTarget -> takagi.ru.monica.domain.entrymapping.BitwardenTarget
+    is UnifiedMoveCategoryTarget.BitwardenFolderTarget -> BitwardenTarget
 }
 
 /**

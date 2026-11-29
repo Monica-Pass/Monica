@@ -2795,24 +2795,17 @@ class PasswordViewModel internal constructor(
     /** U7/R-C：rebind 收尾结局 → 结果面类型化异常（中止 = 双保留；删源失败 = 双保留）。 */
     private suspend fun finishCategoryMoveSourceDeletion(entries: List<PasswordEntry>) {
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            originals = entries,
             restoreOriginals = { repository.updatePasswordEntries(entries) },
             verifySourcesFreshForDeletion = {
                 passwordMoveSourcesFreshForDeletion(entries) { it.keepassDatabaseId == null }
             },
             deleteSources = { deleteMovedKeePassPasswordSources(entries, "category") },
         )
-        when (outcome) {
-            PasswordRebindingMoveOutcome.SOURCE_DELETED -> Unit
-            PasswordRebindingMoveOutcome.ABORTED_SOURCES_PRESERVED ->
-                throw PasswordMoveAbortedSourcesPreservedException(
-                    "Category move aborted before KeePass source deletion; originals preserved"
-                )
-            PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED ->
-                throw PasswordMoveSourceDeleteFailedException(
-                    "KeePass source delete failed after category move; originals preserved"
-                )
-        }
+        requireRebindingMoveClosedOrThrow(
+            outcome,
+            abortedMessage = "Category move aborted before KeePass source deletion; originals preserved",
+            deleteFailedMessage = "KeePass source delete failed after category move; originals preserved",
+        )
     }
 
     /**
@@ -2826,6 +2819,9 @@ class PasswordViewModel internal constructor(
         writeTarget: VaultWriteTarget,
         flowTag: String,
     ) {
+        // 门已作出继续决策（批量级单决策复用）：任何报告都会被放行，
+        // 跳过本次纯读取的报告计算（报告无副作用，结局不变）。
+        if (sourceDeleteGate?.isSatisfied == true) return
         val confirmed = collectPasswordMoveMappingDegradationReport(sources, writeTarget)
             .let { report -> sourceDeleteGate.confirmSourceDeletionOrAbort(report) }
         if (!confirmed) {
@@ -2839,6 +2835,21 @@ class PasswordViewModel internal constructor(
         sources: List<PasswordEntry>,
         writeTarget: VaultWriteTarget,
     ) = collectPasswordMappingDegradationReport(this, writeTarget, sources)
+
+    /** U7/R-C：rebind 收尾结局 → 结果面类型化异常（中止 = 双保留；删源失败 = 双保留）。 */
+    private fun requireRebindingMoveClosedOrThrow(
+        outcome: PasswordRebindingMoveOutcome,
+        abortedMessage: String,
+        deleteFailedMessage: String,
+    ) {
+        when (outcome) {
+            PasswordRebindingMoveOutcome.SOURCE_DELETED -> Unit
+            PasswordRebindingMoveOutcome.ABORTED_SOURCES_PRESERVED ->
+                throw PasswordMoveAbortedSourcesPreservedException(abortedMessage)
+            PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED ->
+                throw PasswordMoveSourceDeleteFailedException(deleteFailedMessage)
+        }
+    }
 
     /**
      * U7/R-C 删源前再核验（既有先例 `check(store.get(source.id) == source)`）：
@@ -2884,24 +2895,17 @@ class PasswordViewModel internal constructor(
 
             // U7/R-C：删源收尾——再核验 + 按流回滚（此前仅布尔检查、无还原）。
             val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-                originals = originals,
                 restoreOriginals = { repository.updatePasswordEntries(originals) },
                 verifySourcesFreshForDeletion = {
                     passwordMoveSourcesFreshForDeletion(keepassEntries) { it.keepassDatabaseId == null }
                 },
                 deleteSources = { deleteMovedKeePassPasswordSources(keepassEntries, "monica_local") },
             )
-            when (outcome) {
-                PasswordRebindingMoveOutcome.SOURCE_DELETED -> Unit
-                PasswordRebindingMoveOutcome.ABORTED_SOURCES_PRESERVED ->
-                    throw PasswordMoveAbortedSourcesPreservedException(
-                        "Move to Monica local aborted before KeePass source deletion; originals preserved"
-                    )
-                PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED ->
-                    throw PasswordMoveSourceDeleteFailedException(
-                        "KeePass source cleanup failed after moving password to Monica local; originals preserved"
-                    )
-            }
+            requireRebindingMoveClosedOrThrow(
+                outcome,
+                abortedMessage = "Move to Monica local aborted before KeePass source deletion; originals preserved",
+                deleteFailedMessage = "KeePass source cleanup failed after moving password to Monica local; originals preserved",
+            )
             keepassEntries.size
         }
     }
@@ -3116,7 +3120,6 @@ class PasswordViewModel internal constructor(
         }
         // U7/R-C：删源收尾——再核验 + 按流回滚 + 失败浮现（此前 KeePass 源返回值被忽略）。
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            originals = entries,
             restoreOriginals = { repository.updatePasswordEntries(entries) },
             verifySourcesFreshForDeletion = {
                 passwordMoveSourcesFreshForDeletion(entries) { it.mdbxDatabaseId == databaseId }
@@ -3126,17 +3129,11 @@ class PasswordViewModel internal constructor(
                     deleteMovedBitwardenPasswordSources(entries, "mdbx")
             },
         )
-        when (outcome) {
-            PasswordRebindingMoveOutcome.SOURCE_DELETED -> Unit
-            PasswordRebindingMoveOutcome.ABORTED_SOURCES_PRESERVED ->
-                throw PasswordMoveAbortedSourcesPreservedException(
-                    "MDBX move aborted before source deletion; originals preserved"
-                )
-            PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED ->
-                throw PasswordMoveSourceDeleteFailedException(
-                    "Source delete failed after MDBX move; originals preserved"
-                )
-        }
+        requireRebindingMoveClosedOrThrow(
+            outcome,
+            abortedMessage = "MDBX move aborted before source deletion; originals preserved",
+            deleteFailedMessage = "Source delete failed after MDBX move; originals preserved",
+        )
     }
 
     suspend fun moveMdbxPasswordsToMonicaCategoryAwait(
@@ -3302,24 +3299,17 @@ class PasswordViewModel internal constructor(
         repository.updatePasswordEntries(targetEntries)
         // U7/R-C：删源收尾——再核验 + 按流回滚 + 失败浮现（此前返回值被忽略）。
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            originals = entries,
             restoreOriginals = { repository.updatePasswordEntries(entries) },
             verifySourcesFreshForDeletion = {
                 passwordMoveSourcesFreshForDeletion(entries) { it.bitwardenVaultId == vaultId }
             },
             deleteSources = { deleteMovedKeePassPasswordSources(entries, "bitwarden") },
         )
-        when (outcome) {
-            PasswordRebindingMoveOutcome.SOURCE_DELETED -> Unit
-            PasswordRebindingMoveOutcome.ABORTED_SOURCES_PRESERVED ->
-                throw PasswordMoveAbortedSourcesPreservedException(
-                    "Bitwarden move aborted before source deletion; originals preserved"
-                )
-            PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED ->
-                throw PasswordMoveSourceDeleteFailedException(
-                    "KeePass source delete failed after Bitwarden move; originals preserved"
-                )
-        }
+        requireRebindingMoveClosedOrThrow(
+            outcome,
+            abortedMessage = "Bitwarden move aborted before source deletion; originals preserved",
+            deleteFailedMessage = "KeePass source delete failed after Bitwarden move; originals preserved",
+        )
         bitwardenRepository?.requestLocalMutationSync(vaultId)
     }
 
@@ -3568,11 +3558,7 @@ class PasswordViewModel internal constructor(
             // 复制物化挂点（KTD-5/U6）：随 insertPasswordEntry 在 Room 提交相位内转发；
             // 未传挂点时保持单参插入（普通新建路径不变）。
             insertEntry = { candidate ->
-                if (onEntryPersisted == null) {
-                    repository.insertPasswordEntry(candidate)
-                } else {
-                    repository.insertPasswordEntry(candidate, onEntryPersisted)
-                }
+                repository.insertPasswordEntry(candidate, onEntryPersisted)
             },
             rollbackEntry = repository::deletePasswordEntryById,
             resolvePassword = { it.password },
@@ -3688,15 +3674,17 @@ class PasswordViewModel internal constructor(
                 // 修复此前"字段保存晚于 mirror 写出"导致目标载荷 custom_fields 为空。
                 // 挂点内先登记回滚 id 再保存字段：保存抛出仍由既有 catch 按原顺序
                 // 回滚（含当前条目），明文校验与回滚语义保持不变。
+                var registeredByHook = false
                 val id = createPasswordEntryInternal(target(source).copy(id = 0L),
                     skipCategoryBinding = true, passwordAlreadyEncrypted = false, customFieldsOverride = fields,
                     onEntryPersisted = { newId ->
+                        registeredByHook = true
                         created += newId
                         saveCustomFieldsForEntry(newId, fields)
                     })
                     ?: error("Destination password could not be saved; source retained")
                 // 挂点未触达的创建分支（编辑器会话/原库直写）沿用旧登记时机。
-                if (id !in created) created += id
+                if (!registeredByHook) created += id
                 val saved = requireNotNull(repository.getPasswordEntryById(id))
                 copyProjectCredentialAttachments(source, saved)
                 check(inspectSecretState(saved).plainValueOrEmpty() == source.password) { "Destination password validation failed; source retained" }
@@ -6368,11 +6356,7 @@ class PasswordViewModel internal constructor(
                 updatedAt = Date()
             )
         }
-        return if (onEntriesPersisted == null) {
-            repository.insertPasswordEntries(encryptedEntries)
-        } else {
-            repository.insertPasswordEntries(encryptedEntries, onEntriesPersisted)
-        }
+        return repository.insertPasswordEntries(encryptedEntries, onEntriesPersisted)
     }
     
     // =============== 自定义字段相关方法 ===============

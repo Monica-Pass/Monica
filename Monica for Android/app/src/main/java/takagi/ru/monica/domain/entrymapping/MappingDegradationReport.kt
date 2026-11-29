@@ -18,6 +18,9 @@ data class MappingDegradationReport(val degradations: List<MappingDegradation>) 
 
     val isEmpty: Boolean get() = degradations.isEmpty()
 
+    /** 报告涉及的去重条目数（呈现层计数口径：条目标识去重）。 */
+    val distinctEntryCount: Int get() = degradations.map(MappingDegradation::entryId).distinct().size
+
     operator fun plus(other: MappingDegradationReport): MappingDegradationReport =
         MappingDegradationReport(degradations + other.degradations)
 

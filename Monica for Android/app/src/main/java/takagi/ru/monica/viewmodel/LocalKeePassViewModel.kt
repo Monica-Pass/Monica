@@ -3225,12 +3225,6 @@ class LocalKeePassViewModel(
     }
 
     /**
-     * 按 `KeePassKdbxService.addOrUpdatePasswordEntries` 的 id 键契约装载字段：
-     * 服务端以写入目标条目的 `entry.id` 取字段，因此按源↔目标位置对齐把源字段
-     * 重键到目标 id 上（移动路径目标保留真实 id，无键冲突）。
-     * id 归零的批量复制副本不适用本助手——走 [loadPasswordCustomFieldsByPosition]。
-     */
-    /**
      * 位置对齐的自定义字段装载：与 [sources] 下标一一对应（含空列表占位），
      * 供 id 归零的批量复制副本经 `customFieldsByPosition` 通道携带字段——
      * 多条带字段的副本互不串写（键 0 冲突问题在服务端按位置解析）。
@@ -3244,6 +3238,12 @@ class LocalKeePassViewModel(
         return sources.map { source -> sourceFields[source.id].orEmpty() }
     }
 
+    /**
+     * 按 `KeePassKdbxService.addOrUpdatePasswordEntries` 的 id 键契约装载字段：
+     * 服务端以写入目标条目的 `entry.id` 取字段，因此按源↔目标位置对齐把源字段
+     * 重键到目标 id 上（移动路径目标保留真实 id，无键冲突）。
+     * id 归零的批量复制副本不适用本助手——走 [loadPasswordCustomFieldsByPosition]。
+     */
     private suspend fun loadPasswordCustomFieldsForTargets(
         sources: List<PasswordEntry>,
         targets: List<PasswordEntry>

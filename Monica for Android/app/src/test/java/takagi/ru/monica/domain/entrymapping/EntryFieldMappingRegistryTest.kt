@@ -64,9 +64,9 @@ class EntryFieldMappingRegistryTest {
     }
 
     @Test
-    fun `missing-role lookup fails loudly instead of silently defaulting`() {
+    fun `outcome reads declared values via getValue semantics`() {
         val error = runCatching { MonicaLocalWriteMapping.outcome(EntryFieldRole.entries.first()) }
-        // 全量声明的映射不会失败；该断言钉住 outcome() 的 getValue 语义。
+        // 全量声明的映射上 outcome() 即 getValue 直读声明值，不静默默认。
         assertTrue(error.isSuccess)
     }
 

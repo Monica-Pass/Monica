@@ -77,7 +77,8 @@ class MoveGateRollbackTest {
 
     @Test
     fun `dismiss routes and the cancel button share the same abort path`() = runBlocking {
-        // onDismissRequest 与取消按钮都走 complete(false) —— 断言结果一致：中止 + 提示清空。
+        // onDismissRequest 与取消按钮都走 onDismiss = complete(false) 同一入口 ——
+        // 断言结果一致：中止 + 提示清空。
         coroutineScope {
             val gate = MappingDegradationGate()
             var confirmed: Boolean? = null
@@ -87,16 +88,6 @@ class MoveGateRollbackTest {
             job.join()
             assertEquals(false, confirmed)
             assertNull(gate.prompt)
-        }
-        // 取消按钮语义与 onDismissRequest 相同入口（onDismiss）——以 complete(false) 复验。
-        coroutineScope {
-            val gate = MappingDegradationGate()
-            var confirmed: Boolean? = null
-            val job = launch { confirmed = gate.awaitSourceDeleteConfirmation(degradeReport) }
-            withPolling { gate.prompt != null }
-            gate.prompt!!.response.complete(false)
-            job.join()
-            assertEquals(false, confirmed)
         }
     }
 
@@ -197,7 +188,6 @@ class MoveGateRollbackTest {
         var restored = false
         var deleted = false
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            originals = listOf(entry(1L)),
             restoreOriginals = { restored = true },
             verifySourcesFreshForDeletion = { false },
             deleteSources = { deleted = true; true },
@@ -211,7 +201,6 @@ class MoveGateRollbackTest {
     fun `delete-source failure surfaces as a failed outcome without touching rows`() = runBlocking {
         var restored = false
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            originals = listOf(entry(1L)),
             restoreOriginals = { restored = true },
             verifySourcesFreshForDeletion = { true },
             deleteSources = { false },
@@ -223,7 +212,6 @@ class MoveGateRollbackTest {
     @Test
     fun `verified deletion completes the move`() = runBlocking {
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            originals = listOf(entry(1L)),
             restoreOriginals = { fail("成功路径不得回滚") },
             verifySourcesFreshForDeletion = { true },
             deleteSources = { true },
@@ -277,10 +265,10 @@ class MoveGateRollbackTest {
             "漏斗必须跨部分收集降级报告",
             mixedSupport.contains("collectPasswordMappingDegradationReport("),
         )
-        // passwords-only 内联移动分支接门。
+        // passwords-only 内联移动分支接门（门经 asSourceDeleteGate 工厂构造）。
         assertTrue(
             "passwords-only 内联移动分支必须接门",
-            moveSupport.contains("PasswordMoveSourceDeleteGate {"),
+            moveSupport.contains("asSourceDeleteGate()"),
         )
         assertTrue(
             "内联移动分支必须预置确认门",
@@ -293,8 +281,8 @@ class MoveGateRollbackTest {
         )
         // 确认对话框渲染 + 复制汇总提示接入结果面。
         assertTrue(
-            "宿主必须渲染 MappingDegradationConfirmDialog",
-            moveSupport.contains("MappingDegradationConfirmDialog("),
+            "宿主必须接入降级确认门对话框宿主（统一渲染 MappingDegradationConfirmDialog）",
+            moveSupport.contains("MappingDegradationGateHost("),
         )
         assertTrue(
             "复制结果面必须呈现降级汇总",

@@ -35,6 +35,9 @@ import takagi.ru.monica.data.model.SecureCustomField
 import takagi.ru.monica.data.model.SecureCustomFieldType
 import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.data.model.formatForDisplay
+import takagi.ru.monica.domain.entrymapping.BitwardenTarget
+import takagi.ru.monica.domain.entrymapping.EntryFieldRole
+import takagi.ru.monica.domain.entrymapping.MappingDegradation
 import takagi.ru.monica.notes.domain.NoteContentCodec
 import takagi.ru.monica.passkey.PasskeyPrivateKeyStore
 import takagi.ru.monica.security.SecurityManager
@@ -53,9 +56,8 @@ class CipherUploadProcessor(
     private val apiManager: BitwardenApiManager = BitwardenApiManager(),
     private val sessionIsActive: ((Long, SymmetricCryptoKey) -> Boolean)? = null,
     private val transportIsActive: ((BitwardenVault) -> Boolean)? = null,
-    degradationSink: BitwardenMappingDegradationSink? = null
+    private val degradationSink: BitwardenMappingDegradationSink? = null,
 ) {
-    private val degradationSink: BitwardenMappingDegradationSink? = degradationSink
     private val cipherSourceStore = BitwardenCipherSourceStore(context)
     private fun requireActive(vault: BitwardenVault, key: SymmetricCryptoKey) {
         check(sessionIsActive?.invoke(vault.id, key) != false && transportIsActive?.invoke(vault) != false) { "Vault session changed; local data retained" }
@@ -470,11 +472,11 @@ class CipherUploadProcessor(
             // U5：门禁判断与跳过行为保留，只补降级记录（不含附件文件名/内容）。
             // U7 接线：降级记录汇入移动/复制漏斗
             degradationSink?.onDegradation(
-                takagi.ru.monica.domain.entrymapping.MappingDegradation(
+                MappingDegradation(
                     entryId = item.id,
                     entryTitle = item.title,
-                    role = takagi.ru.monica.domain.entrymapping.EntryFieldRole.ATTACHMENT,
-                    target = takagi.ru.monica.domain.entrymapping.BitwardenTarget,
+                    role = EntryFieldRole.ATTACHMENT,
+                    target = BitwardenTarget,
                 )
             )
             return Result.failure(IllegalStateException("Bitwarden attachment entitlement unavailable"))

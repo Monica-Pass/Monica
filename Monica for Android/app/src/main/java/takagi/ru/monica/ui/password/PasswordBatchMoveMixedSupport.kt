@@ -95,8 +95,6 @@ internal data class MixedPasswordBatchMoveResult(
     val copiedPasswordIds: List<Long>,
     val copiedPasswordIdPairs: List<Pair<Long, Long>> = emptyList(),
     val keepassFailureMessages: List<String> = emptyList(),
-    /** 复制部分按注册中心声明派生的降级报告（仅 Notice、无值，U6/U7）。 */
-    val degradations: MappingDegradationReport = MappingDegradationReport.EMPTY,
 )
 
 internal fun PasswordListAggregateUiState.resolveBatchAggregateSelection(
@@ -194,7 +192,6 @@ internal suspend fun executeMixedPasswordBatchMove(
         var blockedPasskeyCount = 0
         val copiedPasswordIds = mutableListOf<Long>()
         val copiedPasswordIdPairs = mutableListOf<Pair<Long, Long>>()
-        var combinedDegradations = MappingDegradationReport.EMPTY
 
         suspend fun executePart(
             partTarget: UnifiedMoveCategoryTarget,
@@ -234,7 +231,6 @@ internal suspend fun executeMixedPasswordBatchMove(
             blockedPasskeyCount += result.blockedPasskeyCount
             copiedPasswordIds += result.copiedPasswordIds
             copiedPasswordIdPairs += result.copiedPasswordIdPairs
-            combinedDegradations += result.degradations
         }
 
         passwordGroups.forEach { (partTarget, partPasswords) ->
@@ -258,7 +254,6 @@ internal suspend fun executeMixedPasswordBatchMove(
             blockedPasskeyCount = blockedPasskeyCount,
             copiedPasswordIds = copiedPasswordIds,
             copiedPasswordIdPairs = copiedPasswordIdPairs,
-            degradations = combinedDegradations,
         )
     }
 
@@ -1226,7 +1221,6 @@ internal suspend fun executeMixedPasswordBatchMove(
         copiedPasswordIds = copiedPasswordIds,
         copiedPasswordIdPairs = copiedPasswordIdPairs,
         keepassFailureMessages = keepassFailureMessages.distinct(),
-        degradations = copyDegradations,
     )
 }
 

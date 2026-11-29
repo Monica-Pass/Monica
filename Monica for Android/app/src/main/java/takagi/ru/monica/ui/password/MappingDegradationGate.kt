@@ -1,10 +1,14 @@
 package takagi.ru.monica.ui.password
 
+import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CompletableDeferred
+import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.domain.entrymapping.FieldOutcome
 import takagi.ru.monica.domain.entrymapping.MappingDegradationReport
 import takagi.ru.monica.domain.entrymapping.VaultWriteTarget
 import takagi.ru.monica.ui.collectEntryMappingDegradationReport
@@ -62,6 +66,12 @@ class PasswordMoveSourceDeleteGate(
 ) {
     private var satisfied = false
 
+    /**
+     * 门已作出"继续删源"决策（单决策复用，R7 汇总一致性）：决策后任何报告都会
+     * 被忽略并放行，调用方可据此短路报告计算（报告本身无副作用，纯读取）。
+     */
+    val isSatisfied: Boolean get() = satisfied
+
     suspend fun confirm(report: MappingDegradationReport): Boolean {
         if (satisfied || report.isEmpty) return true
         val decided = confirmDecision(report)
@@ -82,6 +92,9 @@ internal suspend fun PasswordMoveSourceDeleteGate?.confirmSourceDeletionOrAbort(
  * 注册中心降级报告计算（U6 纯函数的 VM 装配）：侧表出现集合经 [PasswordViewModel]
  * 加载（自定义字段行 + 历史行，UI/VM 层不触 DAO 细节）。仅 Notice 结局收录、
  * 记录无值（R5）；复制漏斗与三条移动路径统一调用，保证同一语义同结局（R7）。
+ *
+ * 目标映射声明不含任何 Notice 结局时（如 Monica 本地），报告恒为空——提前返回
+ * 空报告，避免为可判定为空的报告做逐条目侧表读取。
  */
 suspend fun collectPasswordMappingDegradationReport(
     viewModel: PasswordViewModel,
@@ -89,6 +102,10 @@ suspend fun collectPasswordMappingDegradationReport(
     sources: List<PasswordEntry>,
 ): MappingDegradationReport {
     if (sources.isEmpty()) return MappingDegradationReport.EMPTY
+    val mapping = viewModel.entryFieldMappingRegistry.requireMappingFor(writeTarget)
+    if (mapping.declarations.values.none { it is FieldOutcome.Notice }) {
+        return MappingDegradationReport.EMPTY
+    }
     return collectEntryMappingDegradationReport(
         registry = viewModel.entryFieldMappingRegistry,
         writeTarget = writeTarget,
@@ -98,6 +115,33 @@ suspend fun collectPasswordMappingDegradationReport(
             source.id to viewModel.getPasswordHistoryRowsForMappingReport(source.id)
         },
     )
+}
+
+/** 执行流持有的删源确认门与组合宿主门状态的桥接（宿主侧统一经此构造）。 */
+fun MappingDegradationGate.asSourceDeleteGate(): PasswordMoveSourceDeleteGate =
+    PasswordMoveSourceDeleteGate { report -> awaitSourceDeleteConfirmation(report) }
+
+/** 降级确认门对话框宿主：三处宿主（Sheet/ListContent/VaultV2Pane）统一渲染。 */
+@Composable
+fun MappingDegradationGateHost(gate: MappingDegradationGate) {
+    gate.prompt?.let { gatePrompt ->
+        // onDismissRequest 与取消按钮都走 complete(false)，与宿主因自动锁定离开
+        // 组合时的 DisposableEffect 兜底同一条取消/回滚路径（R8）。
+        MappingDegradationConfirmDialog(
+            prompt = gatePrompt,
+            onConfirm = { gatePrompt.response.complete(true) },
+            onDismiss = { gatePrompt.response.complete(false) },
+        )
+    }
+}
+
+/** 结果面失败文案映射（R-C）：中止与删源失败呈现"源保留"类文案，其余浮现原始消息。 */
+fun passwordMoveFailureDetail(context: Context, error: Exception): String = when (error) {
+    is PasswordMoveAbortedSourcesPreservedException ->
+        context.getString(R.string.entry_mapping_move_aborted_sources_preserved)
+    is PasswordMoveSourceDeleteFailedException ->
+        context.getString(R.string.entry_mapping_move_source_delete_failed)
+    else -> error.message ?: error::class.java.simpleName
 }
 
 /** 取消/中止后的按流回滚记录（KTD-6：回滚按流选择，R-B）。 */
@@ -150,7 +194,6 @@ internal enum class PasswordRebindingMoveOutcome {
  * [PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED]（目标保留、源保留，不回滚目标）。
  */
 internal suspend fun finishRebindingPasswordMoveWithVerifiedSourceDelete(
-    originals: List<PasswordEntry>,
     restoreOriginals: suspend () -> Unit,
     verifySourcesFreshForDeletion: suspend () -> Boolean,
     deleteSources: suspend () -> Boolean,
