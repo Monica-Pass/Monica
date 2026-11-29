@@ -318,7 +318,17 @@ class PasswordRepository(
             .withoutExternalSteamMaFileEntries()
     }
     
-    suspend fun insertPasswordEntry(entry: PasswordEntry): Long {
+    /**
+     * 复制物化挂点（KTD-5）：在 Room 行落库之后、镜像读取侧表字段之前调用，
+     * 供跨库复制把源条目的自定义字段行/历史行物化到新条目 id 上——使镜像与
+     * cipher 构建按新 id 读到真实数据。物化行随回滚级联清除
+     * （CustomField/PasswordHistoryEntry 均为 ForeignKey.CASCADE）。
+     * 严格限定于 commitRoomThenMirror 相位，不暴露给 commitMirrorThenRoom 流。
+     */
+    suspend fun insertPasswordEntry(
+        entry: PasswordEntry,
+        onEntryPersisted: (suspend (persistedId: Long) -> Unit)? = null,
+    ): Long {
         require(!takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(entry.id)) { "KeePass UI identity cannot be persisted in Room" }
         entry.mdbxDatabaseId?.let { mdbxRepository?.requireRoomMirrorAllowed(it) }
         MdbxUnknownEntry.requireEditable(entry)
@@ -337,6 +347,7 @@ class PasswordRepository(
             if (persistedEntry.replicaGroupId != normalizedEntry.replicaGroupId) {
                 passwordEntryDao.updatePasswordEntry(persistedEntry)
             }
+                onEntryPersisted?.invoke(id)
                 id to persistedEntry
             },
             mirrorCommit = { (_, persistedEntry) ->
@@ -349,7 +360,18 @@ class PasswordRepository(
         ).first
     }
 
-    suspend fun insertPasswordEntries(entries: List<PasswordEntry>): List<Long> {
+    suspend fun insertPasswordEntries(entries: List<PasswordEntry>): List<Long> =
+        insertPasswordEntries(entries, onEntriesPersisted = null)
+
+    /**
+     * 批量复制物化挂点（KTD-5）：语义同 [insertPasswordEntry] 的
+     * [onEntryPersisted]——在新 id 生成后、镜像读取侧表字段前回调，
+     * 顺序与 [entries] 一致；镜像失败时物化行随 rollbackRoom 级联清除。
+     */
+    suspend fun insertPasswordEntries(
+        entries: List<PasswordEntry>,
+        onEntriesPersisted: (suspend (persistedIds: List<Long>) -> Unit)?,
+    ): List<Long> {
         requireRoomIds(entries.map { it.id })
         entries.mapNotNull { it.mdbxDatabaseId }.distinct().forEach { mdbxRepository?.requireRoomMirrorAllowed(it) }
         entries.forEach(MdbxUnknownEntry::requireEditable)
@@ -375,6 +397,7 @@ class PasswordRepository(
                 if (entriesNeedingReplicaUpdate.isNotEmpty()) {
                     passwordEntryDao.updatePasswordEntries(entriesNeedingReplicaUpdate)
                 }
+                onEntriesPersisted?.invoke(ids)
                 ids to persistedEntries
             },
             mirrorCommit = { (_, persistedEntries) ->
