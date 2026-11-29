@@ -94,8 +94,16 @@
 
 - Fixes generator password-strength labels remaining in Chinese. All five levels follow the selected language, with corrections to the middle rating in Arabic, French, Indonesian, Italian and Turkish.
 
-## Passkey 附近同步补丁提示 / Passkey Nearby sync patch notice
+## 浏览器扩展用户的可选补丁 / Optional patch for browser extension users
 
-普通版构建 `26112912-01` 的两份 APK 通过 Wi-Fi 从浏览器扩展接收通行密钥时，可能把有效的签名计数器（包括 0）误判为无效，导致同步失败。Android 源码已修复，但这两份 APK 不含补丁。请保留扩展中的原通行密钥，等安装修复版并确认可用后再移除原件。仅更新扩展不能修复手机端。
+在测试 Monica 浏览器扩展更新时，我们发现 Android 的 Wi-Fi 附近同步有一个问题：手机可能拒绝接收在浏览器扩展中创建的通行密钥（Passkey），导致本次同步失败。我们为普通版 **1.0.332** 追加了两份已修复的 APK，版本号保持不变。只有使用这项跨端同步功能的用户需要安装补丁；原版 1.0.332 的其他使用场景不受此次问题影响。给大家带来的不便，我们深表歉意。
 
-Both standard Android APKs for build `26112912-01` can reject a valid passkey signature counter (including zero) when receiving a passkey from the browser extension over Wi-Fi. The Android source has been fixed; those two APKs do not include the fix. Keep the original passkey in the extension until you have installed a patched Android build and verified that the passkey works. Updating the extension alone does not fix the phone.
+While testing an update to the Monica browser extension, we found an Android Wi-Fi Nearby sync issue: the phone could reject a passkey created in the extension, causing the sync to fail. We’ve added two patched APKs to the standard **1.0.332** release without changing the version number. This update is optional and only needed if you use this sync feature; other uses of the original 1.0.332 release are unaffected by this issue. We’re sorry for the inconvenience.
+
+**补丁下载 / Patched APKs:** [arm64-v8a](https://github.com/Monica-Pass/Monica/releases/download/V1.0.332/Monica-Android-arm64-v8a-1.0.332-26112912-01-passkey-patch.APK) · [armeabi-v7a](https://github.com/Monica-Pass/Monica/releases/download/V1.0.332/Monica-Android-armeabi-v7a-1.0.332-26112912-01-passkey-patch.APK)
+
+请选择与设备架构匹配、文件名以 `-passkey-patch.APK` 结尾的附件，直接覆盖安装，无需卸载或清除数据。原 APK 仍保留，仅更新浏览器扩展不会修复手机端。
+
+Download the asset for your device ending in `-passkey-patch.APK` and install it over your current app. There is no need to uninstall or clear your data. The original APKs remain available; updating the extension alone does not fix the phone.
+
+[Android 源码修复 / Android source fix](https://github.com/Monica-Pass/Monica/commit/e75fcb9b6b1df0a895c59b7ff3f3cbbad1fbc971)
