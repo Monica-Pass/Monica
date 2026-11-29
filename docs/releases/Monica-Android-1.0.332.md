@@ -1,5 +1,14 @@
 # Monica Android 1.0.332 · Hanekawa Tsubasa
 
+> [!IMPORTANT]
+> **关于 Android 通行密钥同步的声明 / A note about Android passkey sync**
+>
+> 在测试 Monica 浏览器扩展更新时，我们发现 Android 的 Wi-Fi 附近同步可能无法接收在扩展中创建的通行密钥（Passkey），导致同步失败。本页的两个 APK 均已修复此问题，普通版版本号仍为 **1.0.332**。如果你使用这项同步功能，请选择与手机架构匹配的 APK 直接覆盖安装，无需卸载或清除数据。如果你不使用这项功能，无需为此更新。给大家带来的不便，我们深表歉意。
+>
+> While testing an update to the Monica browser extension, we found that Android could fail to receive passkeys created in the extension over Wi-Fi, causing Nearby sync to fail. Both APKs on this page include the fix. The standard release remains **1.0.332**. If you use this feature, install the APK for your device over the existing app; there is no need to uninstall or clear your data. If you don’t use this feature, you can skip this update. We’re sorry for the inconvenience.
+
+**修复版下载 / Patched APKs:** [arm64-v8a](https://github.com/Monica-Pass/Monica/releases/download/V1.0.332/Monica-Android-arm64-v8a-1.0.332-26112912-01-passkey-patch.APK) · [armeabi-v7a](https://github.com/Monica-Pass/Monica/releases/download/V1.0.332/Monica-Android-armeabi-v7a-1.0.332-26112912-01-passkey-patch.APK) · [源码修复 / Source fix](https://github.com/Monica-Pass/Monica/commit/e75fcb9b6b1df0a895c59b7ff3f3cbbad1fbc971)
+
 发布日期 / Released: 2026-11-29
 
 ## 中文
@@ -93,17 +102,3 @@
 - With immediate locking, verifying your identity after choosing a file or folder resumes the original operation. Cancelling the picker also returns to the original screen after verification.
 
 - Fixes generator password-strength labels remaining in Chinese. All five levels follow the selected language, with corrections to the middle rating in Arabic, French, Indonesian, Italian and Turkish.
-
-## 浏览器扩展用户的可选补丁 / Optional patch for browser extension users
-
-在测试 Monica 浏览器扩展更新时，我们发现 Android 的 Wi-Fi 附近同步有一个问题：手机可能拒绝接收在浏览器扩展中创建的通行密钥（Passkey），导致本次同步失败。我们为普通版 **1.0.332** 追加了两份已修复的 APK，版本号保持不变。只有使用这项跨端同步功能的用户需要安装补丁；原版 1.0.332 的其他使用场景不受此次问题影响。给大家带来的不便，我们深表歉意。
-
-While testing an update to the Monica browser extension, we found an Android Wi-Fi Nearby sync issue: the phone could reject a passkey created in the extension, causing the sync to fail. We’ve added two patched APKs to the standard **1.0.332** release without changing the version number. This update is optional and only needed if you use this sync feature; other uses of the original 1.0.332 release are unaffected by this issue. We’re sorry for the inconvenience.
-
-**补丁下载 / Patched APKs:** [arm64-v8a](https://github.com/Monica-Pass/Monica/releases/download/V1.0.332/Monica-Android-arm64-v8a-1.0.332-26112912-01-passkey-patch.APK) · [armeabi-v7a](https://github.com/Monica-Pass/Monica/releases/download/V1.0.332/Monica-Android-armeabi-v7a-1.0.332-26112912-01-passkey-patch.APK)
-
-请选择与设备架构匹配、文件名以 `-passkey-patch.APK` 结尾的附件，直接覆盖安装，无需卸载或清除数据。原 APK 仍保留，仅更新浏览器扩展不会修复手机端。
-
-Download the asset for your device ending in `-passkey-patch.APK` and install it over your current app. There is no need to uninstall or clear your data. The original APKs remain available; updating the extension alone does not fix the phone.
-
-[Android 源码修复 / Android source fix](https://github.com/Monica-Pass/Monica/commit/e75fcb9b6b1df0a895c59b7ff3f3cbbad1fbc971)
