@@ -17,9 +17,12 @@ import androidx.lifecycle.viewModelScope
 import takagi.ru.monica.bitwarden.BitwardenMutationStateHelper
 import takagi.ru.monica.bitwarden.cache.BitwardenOfflineSecretCache
 import takagi.ru.monica.bitwarden.service.BitwardenSyncSnapshotPreviewParser
+import takagi.ru.monica.bitwarden.service.BitwardenWriteMapping
 import takagi.ru.monica.attachments.AttachmentContainer
 import takagi.ru.monica.attachments.model.AttachmentSource
 import takagi.ru.monica.data.bitwarden.BitwardenVault
+import takagi.ru.monica.domain.entrymapping.EntryFieldMappingRegistry
+import takagi.ru.monica.domain.entrymapping.MonicaLocalWriteMapping
 import takagi.ru.monica.domain.provider.BitwardenPasswordProvider
 import takagi.ru.monica.domain.provider.DefaultPasswordProvider
 import takagi.ru.monica.domain.provider.KeePassPasswordProvider
@@ -28,6 +31,7 @@ import takagi.ru.monica.domain.provider.PasswordProviderRegistry
 import takagi.ru.monica.domain.provider.PasswordSource
 import takagi.ru.monica.domain.provider.MdbxPasswordProvider
 import takagi.ru.monica.keepass.KeePassPasswordCreateExecutor
+import takagi.ru.monica.keepass.KeePassWriteMapping
 import takagi.ru.monica.keepass.KeePassCrossDatabaseTransfer
 import takagi.ru.monica.keepass.KeePassPasswordUpdateExecutor
 import takagi.ru.monica.keepass.KeePassPasswordDeleteExecutor
@@ -53,6 +57,7 @@ import takagi.ru.monica.repository.KeePassCompatibilityBridge
 import takagi.ru.monica.repository.KeePassWorkspaceRepository
 import takagi.ru.monica.repository.CustomFieldRepository
 import takagi.ru.monica.repository.MdbxStoredFolderEntry
+import takagi.ru.monica.repository.MdbxWriteMapping
 import takagi.ru.monica.repository.PasswordRepository
 import takagi.ru.monica.repository.SecureItemRepository
 import takagi.ru.monica.steam.data.SteamExternalMaFileContract
@@ -425,6 +430,21 @@ class PasswordViewModel internal constructor(
             )
         ),
         fallbackProvider = defaultPasswordProvider
+    )
+
+    /**
+     * 条目字段映射注册中心（U6/R1）：生产四个写目标映射的唯一装配点，与
+     * [passwordProviderRegistry] 同为 VM 内 val 构造（随 VM 实例实例化，无独立单例，
+     * 见 KTD-1）。复制漏斗的降级报告收集与语义结局查询经
+     * [entryFieldMappingRegistry.requireMappingFor] 驱动，不在调用方做格式分发。
+     */
+    internal val entryFieldMappingRegistry: EntryFieldMappingRegistry = EntryFieldMappingRegistry(
+        listOf(
+            KeePassWriteMapping,
+            MdbxWriteMapping,
+            BitwardenWriteMapping,
+            MonicaLocalWriteMapping,
+        )
     )
 
     private fun decryptStoredSensitiveValue(value: String): String {
@@ -3297,6 +3317,7 @@ class PasswordViewModel internal constructor(
 
         skipCategoryBinding: Boolean = false,
         passwordAlreadyEncrypted: Boolean = false,
+        onEntryPersisted: (suspend (persistedId: Long) -> Unit)? = null,
         onResult: (Long?) -> Unit = {}
     ) {
         viewModelScope.launch {
@@ -3305,7 +3326,8 @@ class PasswordViewModel internal constructor(
                     entry = entry,
 
                     skipCategoryBinding = skipCategoryBinding,
-                    passwordAlreadyEncrypted = passwordAlreadyEncrypted
+                    passwordAlreadyEncrypted = passwordAlreadyEncrypted,
+                    onEntryPersisted = onEntryPersisted
                 )
             }
             onResult(id)
@@ -3317,7 +3339,8 @@ class PasswordViewModel internal constructor(
 
         skipCategoryBinding: Boolean = false,
         passwordAlreadyEncrypted: Boolean = false,
-        customFieldsOverride: List<CustomFieldDraft>? = null
+        customFieldsOverride: List<CustomFieldDraft>? = null,
+        onEntryPersisted: (suspend (persistedId: Long) -> Unit)? = null
     ): Long? {
         if (entry.mdbxDatabaseId != null && entry.keepassDatabaseId == null && entry.bitwardenVaultId == null &&
             mdbxPasswordEditor?.isOpen == true) {
@@ -3374,7 +3397,15 @@ class PasswordViewModel internal constructor(
         val id = keepassPasswordCreateExecutor.create(
             localEntry = encryptedEntry,
             syncEntry = normalizedBoundEntry,
-            insertEntry = repository::insertPasswordEntry,
+            // 复制物化挂点（KTD-5/U6）：随 insertPasswordEntry 在 Room 提交相位内转发；
+            // 未传挂点时保持单参插入（普通新建路径不变）。
+            insertEntry = { candidate ->
+                if (onEntryPersisted == null) {
+                    repository.insertPasswordEntry(candidate)
+                } else {
+                    repository.insertPasswordEntry(candidate, onEntryPersisted)
+                }
+            },
             rollbackEntry = repository::deletePasswordEntryById,
             resolvePassword = { it.password },
             customFields = resolveKeePassCustomFieldsForSync(
@@ -3402,7 +3433,13 @@ class PasswordViewModel internal constructor(
 
             skipCategoryBinding = true,
             // 源条目的 password 已经是 Monica SecurityManager 加密过的密文，直接复用
-            passwordAlreadyEncrypted = !takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(entry.id)
+            passwordAlreadyEncrypted = !takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(entry.id),
+            // 历史行随物化挂点在 Room 提交相位内复制（U6）；Monica 本地目标无相位内镜像
+            // 读取器，挂点仅为与其他复制目标同相位。字段行仍走创建后的
+            // copyCustomFieldsForEntryCopy（保留其空标题/空值过滤），避免双重复制。
+            onEntryPersisted = { persistedId ->
+                materializeEntryHistoryRowsCopy(sourceId = entry.id, targetId = persistedId)
+            }
         )
         if (newId != null) {
             copyCustomFieldsForEntryCopy(
@@ -3411,6 +3448,54 @@ class PasswordViewModel internal constructor(
             )
         }
         return newId
+    }
+
+    /**
+     * 复制侧表物化（KTD-5 / U6）：把源条目的自定义字段行与密码历史行复制到新条目 id 上，
+     * 供 [PasswordRepository.insertPasswordEntry] / `insertPasswordEntries` 的物化挂点在
+     * Room 提交相位内调用（行落库之后、镜像读出之前），使 MDBX 载荷构建与 Bitwarden
+     * cipher 构建按新 id 读到真实侧表数据。
+     *
+     * - 字段行保真：保留 title/value/isProtected/sortOrder（含空值字段——不套
+     *   `copyPasswordToMonicaLocal` 的空标题/空值过滤，该过滤是 Monica 本地复制管道的
+     *   既有行为，保持原位）；源为 KDBX 原库条目时经 store 读取字段。
+     * - 历史行保真：Room 历史行密文与 lastUsedAt 原样随行（R11：不解密）。KDBX 原库
+     *   历史不在 Room，不物化——按语义归位表该来源维持复制提示（Notice）。
+     * - sourceId == targetId（rebind 移动保持原 id）时跳过；镜像失败时物化行随
+     *   rollbackRoom 级联清除（ForeignKey.CASCADE），零孤儿。
+     *
+     * 可见性 internal：PBM 复制漏斗把它作为 Bitwarden 单条复制的挂点传入
+     * （经 addPasswordEntryWithResultAwait 的 onEntryPersisted）。
+     */
+    internal suspend fun materializeEntryCopySideTables(sourceId: Long, targetId: Long) {
+        materializeEntryCustomFieldsCopy(sourceId, targetId)
+        materializeEntryHistoryRowsCopy(sourceId, targetId)
+    }
+
+    /** 字段行保真复制（含空值字段，保序）；源读取经 [getCustomFieldsByEntryIdSync]（KDBX 原库条目走 store）。 */
+    private suspend fun materializeEntryCustomFieldsCopy(sourceId: Long, targetId: Long) {
+        if (sourceId <= 0 || targetId <= 0 || sourceId == targetId) return
+        val fieldRepository = customFieldRepository ?: return
+        val fields = getCustomFieldsByEntryIdSync(sourceId)
+            .sortedWith(compareBy<CustomField> { it.sortOrder }.thenBy { it.id })
+            .mapIndexed { index, field ->
+                field.copy(
+                    id = 0,
+                    entryId = targetId,
+                    sortOrder = index
+                )
+            }
+        if (fields.isNotEmpty()) {
+            fieldRepository.saveFieldsForEntries(mapOf(targetId to fields))
+        }
+    }
+
+    /** 历史行保真复制：Room 行密文与 lastUsedAt 原样随行（KDBX 原库历史不在 Room，不物化）。 */
+    private suspend fun materializeEntryHistoryRowsCopy(sourceId: Long, targetId: Long) {
+        if (sourceId <= 0 || targetId <= 0 || sourceId == targetId) return
+        repository.getPasswordHistoryByEntryIdSync(sourceId).forEach { row ->
+            repository.insertPasswordHistory(row.copy(id = 0, entryId = targetId))
+        }
     }
 
     internal fun buildEncryptedPasswordCopy(source: PasswordEntry, target: takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget): PasswordEntry {
@@ -3431,11 +3516,19 @@ class PasswordViewModel internal constructor(
             entries.forEach { source ->
                 check(store.get(source.id) == source) { "KeePass selection changed; reload before moving" }
                 val fields = store.fields(source.id).map(CustomFieldDraft::fromCustomField)
+                // 字段保存随物化挂点提前到 Room 提交相位内、镜像写出之前（U6/KTD-5）：
+                // 修复此前"字段保存晚于 mirror 写出"导致目标载荷 custom_fields 为空。
+                // 挂点内先登记回滚 id 再保存字段：保存抛出仍由既有 catch 按原顺序
+                // 回滚（含当前条目），明文校验与回滚语义保持不变。
                 val id = createPasswordEntryInternal(target(source).copy(id = 0L),
-                    skipCategoryBinding = true, passwordAlreadyEncrypted = false, customFieldsOverride = fields)
+                    skipCategoryBinding = true, passwordAlreadyEncrypted = false, customFieldsOverride = fields,
+                    onEntryPersisted = { newId ->
+                        created += newId
+                        saveCustomFieldsForEntry(newId, fields)
+                    })
                     ?: error("Destination password could not be saved; source retained")
-                created += id
-                saveCustomFieldsForEntry(id, fields)
+                // 挂点未触达的创建分支（编辑器会话/原库直写）沿用旧登记时机。
+                if (id !in created) created += id
                 val saved = requireNotNull(repository.getPasswordEntryById(id))
                 copyProjectCredentialAttachments(source, saved)
                 check(inspectSecretState(saved).plainValueOrEmpty() == source.password) { "Destination password validation failed; source retained" }
@@ -4364,6 +4457,18 @@ class PasswordViewModel internal constructor(
         }
     }
 
+    /**
+     * 复制降级报告的源侧历史行读取（U6）：返回原始行（密文与 lastUsedAt 原样，
+     * 不解密——R11，非展示通道）。KDBX 原库条目经 store 投影其原生历史——该历史
+     * 不被复制管道物化，仅在降级报告中记 PASSWORD_HISTORY Notice（语义归位表）。
+     */
+    suspend fun getPasswordHistoryRowsForMappingReport(entryId: Long): List<PasswordHistoryEntry> {
+        if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(entryId)) {
+            return monicaKeePassStore?.history(entryId)?.first().orEmpty()
+        }
+        return repository.getPasswordHistoryByEntryIdSync(entryId)
+    }
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun getPasswordHistoryFlow(passwordId: Long): Flow<List<PasswordHistoryEntry>> {
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(passwordId))
@@ -4682,6 +4787,24 @@ class PasswordViewModel internal constructor(
         ItemType.NOTE -> BitwardenPendingOperation.ITEM_TYPE_NOTE
     }
 
+    /**
+     * 复制绑定 TOTP 到新密码（U6 口径声明）。
+     *
+     * 通道口径（语义归位表"绑定 SecureItem / Passkey 反向引用"行）：
+     * - 本函数仅服务 MDBX 目标复制（`newPassword.mdbxDatabaseId == null` 即跳过，
+     *   见下 MDBX-only 守卫）；KeePass/Monica 本地/Bitwarden 目标复制不克隆绑定 TOTP，
+     *   条目上 authenticatorKey 仍随基础字段通道随行。
+     * - 删源结局核实结论（U6 首项，声明不盲改）：
+     *   - rebind 型移动（`movePasswordsToMdbxFoldersAwait` 的 Room 行原 id 更新、
+     *     `finalizePasswordsWrittenToKeePassAwait` 的投影重绑、分类内移动）保持
+     *     Room 行 id 不变——SecureItem（TOTP/笔记，itemData JSON `boundPasswordId`）
+     *     与 PasskeyEntry（`boundPasswordId` 列，无外键）的反向引用继续有效，无孤儿。
+     *   - 复制后删源型移动（`moveBitwardenPasswordToMonicaLocal` 源行硬删、KDBX 原库
+     *     源移动经 `transferOriginalKeePassPasswords` 新建后删 KDBX 原条目）不会重绑/
+     *     清理指向源 id 的 SecureItem/PasskeyEntry——引用静默悬空（无外键、无删除级联）。
+     *     按边界声明为 BOUND_RELATIONS 的 Notice 候选结局，本轮不修复（重绑/提示归
+     *     U7 删源前确认门与回滚口径），此处仅作口径记录。
+     */
     suspend fun copyBoundTotpsForPasswordCopies(idPairs: List<Pair<Long, Long>>): Int {
         val secureRepository = secureItemRepository ?: return 0
         if (idPairs.isEmpty()) return 0
@@ -6037,13 +6160,38 @@ class PasswordViewModel internal constructor(
         return repository.insertPasswordEntries(encryptedEntries)
     }
 
-    suspend fun createMdbxPasswordEntriesBatchAlreadyEncrypted(entries: List<PasswordEntry>): List<Long> {
+    /**
+     * MDBX 批量复制（已加密密文直存）：默认随 [createMdbxPasswordEntriesBatchAlreadyEncrypted]
+     * 的两参形态在 Room 提交相位内物化源条目的自定义字段行/历史行（U6/KTD-5），
+     * 使镜像载荷按新 id 读到 `custom_fields`。条目与 id 按位对应。
+     */
+    suspend fun createMdbxPasswordEntriesBatchAlreadyEncrypted(entries: List<PasswordEntry>): List<Long> =
+        createMdbxPasswordEntriesBatchAlreadyEncrypted(entries) { ids ->
+            ids.forEachIndexed { index, newId ->
+                entries.getOrNull(index)?.let { source ->
+                    materializeEntryCopySideTables(source.id, newId)
+                }
+            }
+        }
+
+    /**
+     * MDBX 批量复制（挂点形态，U6/KTD-5）：[onEntriesPersisted] 在新 id 生成后、镜像
+     * 读取侧表字段前按序回调（语义同 [PasswordRepository.insertPasswordEntries]）。
+     *
+     * 归属冲突（ownership conflict）不再静默整批失败为空列表：检测到冲突即抛出
+     * [IllegalStateException]（未插入任何行，调用方既有 catch 会把失败浮现到结果面），
+     * 避免零提示的全部失败。
+     */
+    suspend fun createMdbxPasswordEntriesBatchAlreadyEncrypted(
+        entries: List<PasswordEntry>,
+        onEntriesPersisted: (suspend (persistedIds: List<Long>) -> Unit)?,
+    ): List<Long> {
         if (entries.isEmpty()) return emptyList()
         val encryptedEntries = entries.map { entry ->
             val normalizedEntry = BitwardenMutationStateHelper.normalizePasswordInsert(entry)
             if (normalizedEntry.hasOwnershipConflict()) {
                 Log.w("PasswordViewModel", "Blocked MDBX batch copy because of ownership conflict")
-                return emptyList()
+                throw IllegalStateException("MDBX batch copy blocked by entry ownership conflict")
             }
             normalizedEntry.copy(
                 password = normalizedEntry.password,
@@ -6052,7 +6200,11 @@ class PasswordViewModel internal constructor(
                 updatedAt = Date()
             )
         }
-        return repository.insertPasswordEntries(encryptedEntries)
+        return if (onEntriesPersisted == null) {
+            repository.insertPasswordEntries(encryptedEntries)
+        } else {
+            repository.insertPasswordEntries(encryptedEntries, onEntriesPersisted)
+        }
     }
     
     // =============== 自定义字段相关方法 ===============

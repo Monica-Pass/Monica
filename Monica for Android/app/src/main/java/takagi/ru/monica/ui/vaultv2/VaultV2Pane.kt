@@ -4477,6 +4477,8 @@ fun VaultV2Pane(
 			}
 
             val selectedNativeTokens = selectedItems.mapNotNull { it.nativeToken }
+            // NativeTokenBatchMoveSheet 仅承载 MDBX 原生令牌的同格式移动/复制（目标限定 RUST_MDBX2 库/文件夹），
+            // 经 U6 审计有意不入条目字段映射注册中心范围（语义归位表"绑定 SecureItem / Passkey 反向引用"行）。
             if (mdbxViewModel != null) {
                 takagi.ru.monica.ui.screens.NativeTokenBatchMoveSheet(
                     visible = showVaultMoveSheet && selectedNativeTokens.isNotEmpty(), viewModel = mdbxViewModel, entries = selectedNativeTokens,

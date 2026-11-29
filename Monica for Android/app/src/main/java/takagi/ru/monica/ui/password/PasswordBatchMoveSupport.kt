@@ -33,6 +33,7 @@ import takagi.ru.monica.data.Category
 import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.LocalMdbxDatabase
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.domain.entrymapping.MappingDegradationReport
 import takagi.ru.monica.ui.password.PasswordAggregateListItemUi
 import takagi.ru.monica.ui.password.PasswordBatchTransferGlobalProgressState
 import takagi.ru.monica.ui.password.PasswordBatchTransferProgressTracker
@@ -482,7 +483,9 @@ internal data class PasswordBatchCopyResult(
     val failedCount: Int,
     val copiedEntryIds: List<Long>,
     /** 源 password id → 新 password id 的映射，便于调用方做级联复制（附件、TOTP 等）。 */
-    val idPairs: List<Pair<Long, Long>> = emptyList()
+    val idPairs: List<Pair<Long, Long>> = emptyList(),
+    /** 目标映射声明派生的降级记录（仅 Notice 结局；无值，R5）。收集器未注入时为空报告。 */
+    val degradations: MappingDegradationReport = MappingDegradationReport.EMPTY
 )
 
 internal suspend fun executePasswordBatchCopy(
@@ -491,11 +494,12 @@ internal suspend fun executePasswordBatchCopy(
     target: UnifiedMoveCategoryTarget,
     targetRouting: PasswordBatchMoveTargetRouting,
     copyPasswordToMonicaLocal: suspend (PasswordEntry, Long?) -> Long?,
-    addCopiedEntry: suspend (PasswordEntry) -> Long?,
+    addCopiedEntry: suspend (source: PasswordEntry, copiedEntry: PasswordEntry) -> Long?,
     addMdbxCopiedEntriesBatch: suspend (List<PasswordEntry>) -> List<Long>,
     buildCopiedEntryForTarget: (PasswordEntry, UnifiedMoveCategoryTarget) -> PasswordEntry,
-    rollbackCopiedEntry: suspend (Long) -> Unit = {},
-    onProgress: ((Int, Int) -> Unit)? = null
+    rollbackCopiedEntry: suspend (Long) -> Unit,
+    onProgress: ((Int, Int) -> Unit)? = null,
+    degradationCollector: (suspend (List<PasswordEntry>) -> MappingDegradationReport)? = null
 ): PasswordBatchCopyResult {
     val copiedIds = mutableListOf<Long>()
     val idPairs = mutableListOf<Pair<Long, Long>>()
@@ -533,7 +537,7 @@ internal suspend fun executePasswordBatchCopy(
     } else {
         selectedEntries.forEach { entry ->
             val copiedEntry = buildCopiedEntryForTarget(entry, target)
-            val createdId = addCopiedEntry(copiedEntry)
+            val createdId = addCopiedEntry(entry, copiedEntry)
             if (createdId != null && createdId > 0) {
                 copiedIds += createdId
                 idPairs += entry.id to createdId
@@ -570,11 +574,21 @@ internal suspend fun executePasswordBatchCopy(
         }
     }
 
+    // 降级报告（U6/R5）：对实际复制成功的源条目按注册中心目标映射声明收集一次；
+    // 仅 Notice 结局收录，记录无值。附件失败已回滚的条目不再进入报告。
+    val copiedSourceIds = idPairs.map { it.first }.toSet()
+    val degradations = if (degradationCollector != null && copiedSourceIds.isNotEmpty()) {
+        degradationCollector.invoke(selectedEntries.filter { it.id in copiedSourceIds })
+    } else {
+        MappingDegradationReport.EMPTY
+    }
+
     return PasswordBatchCopyResult(
         successCount = copiedIds.size,
         failedCount = failedCount,
         copiedEntryIds = copiedIds.toList(),
-        idPairs = idPairs.toList()
+        idPairs = idPairs.toList(),
+        degradations = degradations
     )
 }
 
@@ -1163,8 +1177,13 @@ internal fun PasswordBatchMoveSheet(
                                                     categoryId = categoryId
                                                 )
                                             },
-                                            addCopiedEntry = { entry ->
-                                                viewModel.addPasswordEntryWithResultAwait(entry)
+                                            addCopiedEntry = { source, copiedEntry ->
+                                                // U6/KTD-5：Bitwarden 等云/库目标的单条复制在
+                                                // Room 提交相位内物化源侧字段行/历史行，
+                                                // 先于 cipher 构建流读取侧表。
+                                                viewModel.addPasswordEntryWithResultAwait(copiedEntry) { persistedId ->
+                                                    viewModel.materializeEntryCopySideTables(source.id, persistedId)
+                                                }
                                             },
                                             addMdbxCopiedEntriesBatch = { entries ->
                                                 viewModel.createMdbxPasswordEntriesBatchAlreadyEncrypted(entries)
@@ -1185,6 +1204,22 @@ internal fun PasswordBatchMoveSheet(
                                                 viewModel.buildEncryptedPasswordCopy(entry, resolvedTarget)
                                             },
                                             rollbackCopiedEntry = viewModel::rollbackPasswordTransferTargetAwait,
+                                            degradationCollector = { copiedSources ->
+                                                // U6/R5：按注册中心目标映射声明收集降级记录
+                                                // （仅 Notice、无值）；侧表出现集合经 VM 加载，
+                                                // UI 层不触 DAO。
+                                                collectEntryMappingDegradationReport(
+                                                    registry = viewModel.entryFieldMappingRegistry,
+                                                    writeTarget = vaultWriteTargetFor(groupTarget),
+                                                    sources = copiedSources,
+                                                    customFieldsBySource = viewModel.getCustomFieldsByEntryIds(
+                                                        copiedSources.map(PasswordEntry::id)
+                                                    ),
+                                                    historyBySource = copiedSources.associate { source ->
+                                                        source.id to viewModel.getPasswordHistoryRowsForMappingReport(source.id)
+                                                    },
+                                                )
+                                            },
                                             onProgress = { processed, _ ->
                                                 onProgressUpdate(
                                                     (processedBeforeGroup + processed)
@@ -1611,7 +1646,8 @@ private data class AttachmentAwareMovePrompt(
 )
 
 private suspend fun PasswordViewModel.addPasswordEntryWithResultAwait(
-    entry: PasswordEntry
+    entry: PasswordEntry,
+    onEntryPersisted: (suspend (persistedId: Long) -> Unit)? = null
 ): Long? {
     val deferred = CompletableDeferred<Long?>()
     addPasswordEntryWithResult(
@@ -1622,7 +1658,9 @@ private suspend fun PasswordViewModel.addPasswordEntryWithResultAwait(
         // batch copy 的 target 已经在 buildCopiedEntryForTarget 里明确指定；不能再被当前 UI
         // categoryFilter 二次绑定（否则 KeePass 视图下复制到 Bitwarden 会被强塞
         // keepassDatabaseId，触发 ownership conflict 直接 block）
-        skipCategoryBinding = true
+        skipCategoryBinding = true,
+        // U6/KTD-5：复制物化挂点在 Room 提交相位内、cipher 构建流读取侧表前回调。
+        onEntryPersisted = onEntryPersisted
     ) { createdId ->
         deferred.complete(createdId)
     }
