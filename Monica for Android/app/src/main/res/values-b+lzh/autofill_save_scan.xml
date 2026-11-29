@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">部分項目未能查畢</string>
     <string name="autofill_save_scan_incomplete_description">或已有相合項目。可重試、擇已載項目，或明擇新建。</string>
+    <string name="autofill_save_scan_loading">正尋舊有帳號</string>
+    <string name="autofill_save_scan_loading_description">餘來源猶在查驗。可選已得帳號，亦可另存新項。</string>
+    <string name="autofill_save_scan_progress_count">已驗來源 %1$d / %2$d</string>
 </resources>

@@ -72,6 +72,12 @@ class MdbxRepositoryRouter(
     ): MdbxStoredFolderEntry =
         repositoryFor(databaseId).restoreFolder(databaseId, folderId, parentFolderId)
 
+    override suspend fun readPasswordDetail(entry: PasswordEntry): PasswordDetailSnapshot =
+        repositoryForEntry(entry.mdbxDatabaseId).readPasswordDetail(entry)
+
+    override suspend fun readPasswordDetailGroup(primary: PasswordDetailSnapshot): PasswordDetailGroupSnapshot =
+        repositoryForEntry(primary.entry.mdbxDatabaseId).readPasswordDetailGroup(primary)
+
     override suspend fun loadNativePassword(entry: PasswordEntry): PasswordEntry =
         repositoryForEntry(entry.mdbxDatabaseId).loadNativePassword(entry)
     override suspend fun saveNativePasswords(entries: List<PasswordEntry>): List<PasswordEntry> {

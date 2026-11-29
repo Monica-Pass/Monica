@@ -20,56 +20,60 @@ import takagi.ru.monica.viewmodel.MdbxViewModel
 
 /** Durable delivery; manual and automatic jobs share SyncTaskRunner's per-vault lock. */
 class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        // Dirty state remains in Room; foreground/unlock recovery re-enqueues it.
-        // Do not park a retry chain (and delay the next unlock) or open a locked vault.
-        if (!SessionManager.isUnlocked.value) return Result.success()
-        val id = inputData.getLong("database", -1)
-        if (id <= 0) return Result.failure()
-        val preferences = MdbxAutoSyncPreferences(applicationContext)
-        if (!preferences.isEnabled(id)) return Result.success()
-        val db = PasswordDatabase.getDatabase(applicationContext)
-        val row = db.localMdbxDatabaseDao().getDatabaseById(id) ?: return Result.success()
-        if (!eligible(row)) return Result.success()
-        if (!inputData.getBoolean("pull", false) && row.lastSyncStatus == MdbxSyncStatus.IN_SYNC.name) return Result.success()
-        val states = MdbxSyncStateStore(db.mdbxSyncStateDao())
-        val before = states.read(id).syncedCommitInventory
-        // Reuse the existing projection importer; scope is explicitly owned/cleared by this job.
-        val store = ViewModelStore()
-        return try {
-            val vm = withContext(Dispatchers.Main) {
-                ViewModelProvider(store, object : ViewModelProvider.Factory {
-                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                        modelClass.cast(MdbxViewModel(applicationContext as Application, db.localMdbxDatabaseDao(),
-                    db.mdbxRemoteSourceDao(), db.passwordEntryDao(), db.secureItemDao(),
-                    db.passkeyDao(), db.attachmentDao(), db.customFieldDao(),
-                    SecurityManager(applicationContext), backgroundOnly = true))
-                })["sync", MdbxViewModel::class.java]
-            }
-            when (vm.syncAutomatically(id)) {
-                is SyncTaskAwaitResult.Completed -> {
-                    val after = db.localMdbxDatabaseDao().getDatabaseById(id)
-                    if (after?.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name) Result.retry() else {
-                        if (after?.lastSyncStatus == MdbxSyncStatus.IN_SYNC.name) {
-                            preferences.recordSuccess(id, before != states.read(id).syncedCommitInventory)
-                        }
-                        Result.success()
-                    }
-                }
-                is SyncTaskAwaitResult.Skipped -> Result.success()
-                else -> if (runAttemptCount < 6) Result.retry() else Result.failure()
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            if (runAttemptCount < 6) Result.retry() else Result.failure()
-        } finally {
-            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { store.clear() }
-        }
-    }
+    override suspend fun doWork(): Result = synchronize(applicationContext,
+        inputData.getLong("database", -1), inputData.getBoolean("pull", false), runAttemptCount)
 
     companion object {
+        private suspend fun synchronize(applicationContext: Context, id: Long, pull: Boolean, attempt: Int, localMutation: Boolean = false): Result {
+            // Dirty state remains in Room; foreground/unlock recovery re-enqueues it.
+            // Do not park a retry chain (and delay the next unlock) or open a locked vault.
+            if (!SessionManager.isUnlocked.value) return Result.success()
+            if (id <= 0) return Result.failure()
+            val preferences = MdbxAutoSyncPreferences(applicationContext)
+            if (!preferences.isEnabled(id)) return Result.success()
+            val db = PasswordDatabase.getDatabase(applicationContext)
+            val row = db.localMdbxDatabaseDao().getDatabaseById(id) ?: return Result.success()
+            if (!eligible(row)) return Result.success()
+            if (!pull && row.lastSyncStatus == MdbxSyncStatus.IN_SYNC.name) return Result.success()
+            val states = MdbxSyncStateStore(db.mdbxSyncStateDao())
+            val before = states.read(id).syncedCommitInventory
+            // Reuse the existing projection importer; scope is explicitly owned/cleared by this job.
+            val store = ViewModelStore()
+            return try {
+                val vm = withContext(Dispatchers.Main) {
+                    ViewModelProvider(store, object : ViewModelProvider.Factory {
+                        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                            modelClass.cast(MdbxViewModel(applicationContext as Application, db.localMdbxDatabaseDao(),
+                        db.mdbxRemoteSourceDao(), db.passwordEntryDao(), db.secureItemDao(),
+                        db.passkeyDao(), db.attachmentDao(), db.customFieldDao(),
+                        SecurityManager(applicationContext), backgroundOnly = true))
+                    })["sync", MdbxViewModel::class.java]
+                }
+                when (vm.syncAutomatically(id, localMutation)) {
+                    is SyncTaskAwaitResult.Completed -> {
+                        val after = db.localMdbxDatabaseDao().getDatabaseById(id)
+                        if (after?.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name) Result.retry() else {
+                            if (after?.lastSyncStatus == MdbxSyncStatus.IN_SYNC.name) {
+                                preferences.recordSuccess(id, before != states.read(id).syncedCommitInventory)
+                            }
+                            Result.success()
+                        }
+                    }
+                    is SyncTaskAwaitResult.Skipped -> Result.success()
+                    else -> if (attempt < 6) Result.retry() else Result.failure()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (attempt < 6) Result.retry() else Result.failure()
+            } finally {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { store.clear() }
+            }
+        }
+
+
         private val schedulerScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+        private val foreground = MdbxForegroundSyncQueue(schedulerScope)
         private val schedulerMutex = kotlinx.coroutines.sync.Mutex()
         internal fun eligible(row: LocalMdbxDatabase) = row.isUsable &&
             row.supports(MdbxCapability.REMOTE_SYNC) && row.isRemoteSource()
@@ -78,7 +82,22 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
             val app = context.applicationContext
             val preferences = MdbxAutoSyncPreferences(app)
             if (!preferences.isEnabled(id)) return
-            if (!pull) preferences.resetIdle(id)
+            if (!pull) {
+                preferences.resetIdle(id)
+                // Foreground edits should not queue behind an old WorkManager backoff.
+                // Keep that durable job intact: never cancel an in-flight publication.
+                if (SessionManager.isUnlocked.value && takagi.ru.monica.repository.Mdbx2NativeReadSessions.isForeground) {
+                    val generation = SessionManager.lockGeneration.value
+                    val foregroundGeneration = takagi.ru.monica.repository.Mdbx2NativeReadSessions.foregroundGeneration
+                    foreground.enqueue(id) {
+                        if (SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+                            takagi.ru.monica.repository.Mdbx2NativeReadSessions.isForeground &&
+                            takagi.ru.monica.repository.Mdbx2NativeReadSessions.foregroundGeneration == foregroundGeneration) {
+                            synchronize(app, id, pull = false, attempt = 0, localMutation = true)
+                        }
+                    }
+                }
+            }
             schedulerScope.launch {
               try { schedulerMutex.withLock {
                 if (!preferences.isEnabled(id) || (pull && !preferences.isPollDue(id))) return@withLock

@@ -147,6 +147,9 @@ class Mdbx2Repository(
 
     private val passwordActions by lazy { MdbxPasswordActions(appContext, PasswordDatabase.getDatabase(appContext), securityManager) }
     override suspend fun loadNativePassword(entry: PasswordEntry) = passwordActions.load(entry)
+    private val passwordDetails by lazy { MdbxPasswordDetailReader(appContext, PasswordDatabase.getDatabase(appContext), securityManager) }
+    override suspend fun readPasswordDetail(entry: PasswordEntry) = passwordDetails.load(entry)
+    override suspend fun readPasswordDetailGroup(primary: PasswordDetailSnapshot) = passwordDetails.group(primary)
     override suspend fun saveNativePasswords(entries: List<PasswordEntry>) = passwordActions.save(entries)
     private val passkeyEditor by lazy { MdbxNativePasskeyEditor(appContext, PasswordDatabase.getDatabase(appContext), securityManager) }
     override suspend fun loadNativePasskey(passkey: PasskeyEntry, request: (() -> Boolean)?) = passkeyEditor.load(passkey, request)
@@ -611,13 +614,11 @@ class Mdbx2Repository(
                 return readNativeApiToken(targetDatabaseId, summary.entryId).summary
             }
             val groups = mutableMapOf<String, String>()
-            val id = managerCopy(targetDatabaseId, captured, targetFolderId, groups)
-            if (!copy) {
-                managerVerifyCopy(targetDatabaseId, id, captured, targetFolderId, groups)
-                managerDeleteVerifiedSource(summary.databaseId, captured)
-            }
-            val saved = readNativeApiToken(targetDatabaseId, id).summary
-            managerCompleteCopy(targetDatabaseId, id)
+            val ids = managerBatch.copy(targetDatabaseId, listOf(captured), targetFolderId, groups)
+            if (!copy) managerBatch.deleteAfterCopy(summary.databaseId, targetDatabaseId,
+                ids, listOf(captured), targetFolderId, groups)
+            val saved = readNativeApiToken(targetDatabaseId, ids.single()).summary
+            managerBatch.complete(targetDatabaseId, ids)
             return saved
         } finally { captured.clear() }
     }
@@ -1013,7 +1014,7 @@ class Mdbx2Repository(
     internal suspend fun managerCapture(databaseId: Long, id: String): MdbxManagerObject =
         sessions.withNativeReadVault(databaseId, MdbxTigaScope(MdbxTigaScopeType.ENTRY, id)) { database, vault ->
             requireMdbxAppReplicaAllowed(database)
-            captureMdbxManagerObject(vault, id)
+            captureMdbxManagerObject(vault, id).copy(sourceIdentity = MdbxOperationJournal.source(database))
         }
 
     internal suspend fun managerCopy(databaseId: Long, value: MdbxManagerObject, folder: String?, groups: MutableMap<String, String> = mutableMapOf()): String {
@@ -1223,6 +1224,7 @@ class Mdbx2Repository(
         sessions.withNativeReadVault(databaseId) { database, vault ->
             requireMdbxAppReplicaAllowed(database)
             val revision = vault.getVaultRevision()
+            val indexEpoch = MdbxPasswordGroupIndex.epoch()
             val entries = buildList {
                 vault.listAllProjects().forEach { project ->
                     vault.listEntries(project.collectionId, null).forEach { entry ->
@@ -1236,6 +1238,10 @@ class Mdbx2Repository(
                 }
             }
             check(vault.getVaultRevision() == revision) { "MDBX changed during projection read; retry" }
+            MdbxPasswordGroupIndex.complete(database, revision, entries.filter { !it.deleted && it.entryType == "login" }.map { entry ->
+                val ref = requireNotNull(MdbxNativeReference.decode(entry.nativeRef))
+                Triple(ref.objectId, ref.schema.toUInt(), entry.payloadJson)
+            }, indexEpoch)
             val aliases = entries.groupingBy { it.entryId }.eachCount()
             entries.map { entry -> if (aliases.getValue(entry.entryId) == 1) entry else
                 entry.copy(entryId = requireNotNull(MdbxNativeReference.decode(entry.nativeRef)).objectId) }

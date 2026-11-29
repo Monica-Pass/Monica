@@ -49,7 +49,7 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
         when (source.kind) {
             ImportDestinationKind.MDBX -> mdbx.nativeBrowser(source.databaseId).let {
                 DatabaseManagerSnapshot(location, title, it.nodes, mdbx.getCurrentHeadCommitId(source.databaseId).orEmpty(),
-                    mdbx.managerTree.hasPending(source.databaseId))
+                    mdbx.managerTree.hasPending(source.databaseId) || PasskeyMdbxTransfer(context).hasPending(source.databaseId))
             }
             ImportDestinationKind.KEEPASS -> {
                 val native = keepass.openNativeBrowser(source.databaseId).getOrThrow()
@@ -92,7 +92,9 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
 
     suspend fun resumeFolderTransfer(location: DatabaseManagerLocation) = transferMutex.withLock {
         require(location.database.kind == ImportDestinationKind.MDBX)
-        mdbx.managerTree.resume(location.database.databaseId)
+        val targetId = location.database.databaseId
+        if (mdbx.managerTree.hasPending(targetId)) mdbx.managerTree.resume(targetId)
+        PasskeyMdbxTransfer(context).resumePending(targetId)
     }
 
     suspend fun createFolder(location: DatabaseManagerLocation, name: String): String = withContext(Dispatchers.IO) {
@@ -260,13 +262,10 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
                 else {
                     val capture = mdbx.managerCapture(from.databaseId, row.id).copy(retainIdentity = !copy)
                     try {
-                        val copiedId = mdbx.managerCopy(to.databaseId, capture, target.folderId, batch.passwordGroups)
-                        mdbx.flushPendingWorkingCopy(to.databaseId)
-                        if (!copy) {
-                            mdbx.managerVerifyCopy(to.databaseId, copiedId, capture, target.folderId, batch.passwordGroups)
-                            mdbx.managerDeleteVerifiedSource(from.databaseId, capture)
-                        }
-                        mdbx.managerCompleteCopy(to.databaseId, copiedId)
+                        val ids = mdbx.managerBatch.copy(to.databaseId, listOf(capture), target.folderId, batch.passwordGroups)
+                        if (!copy) mdbx.managerBatch.deleteAfterCopy(from.databaseId, to.databaseId,
+                            ids, listOf(capture), target.folderId, batch.passwordGroups)
+                        mdbx.managerBatch.complete(to.databaseId, ids)
                     } finally { capture.clear() }
                 }
             }

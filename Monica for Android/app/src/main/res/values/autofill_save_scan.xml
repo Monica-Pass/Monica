@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">Some entries could not be checked</string>
     <string name="autofill_save_scan_incomplete_description">A matching entry may already exist. Retry, choose a loaded entry, or explicitly create a new one.</string>
+    <string name="autofill_save_scan_loading">Checking for existing accounts</string>
+    <string name="autofill_save_scan_loading_description">You can choose an available account or save as a new entry while other sources are still being checked.</string>
+    <string name="autofill_save_scan_progress_count">Checked %1$d of %2$d sources</string>
 </resources>

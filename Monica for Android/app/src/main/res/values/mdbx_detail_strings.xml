@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mdbx_detail_group_loading">Loading related credentials…</string>
+    <string name="mdbx_detail_group_incomplete">Some related credentials are unavailable. Open the editor to review the complete project.</string>
+</resources>

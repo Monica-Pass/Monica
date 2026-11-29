@@ -49,6 +49,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.ThemeMode
@@ -114,6 +116,9 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        setContent {
+            MonicaTheme { AutofillSaveLoading(onCancel = { closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED) }) }
+        }
         launchWithSecureStorage { onSecureCreate(savedInstanceState) }
     }
 
@@ -266,47 +271,6 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
                 }
             }
 
-            val passwordViewModel: PasswordViewModel = viewModel(
-                factory = remember(repository, securityManager, secureItemRepository, customFieldRepository, database) {
-                    object : ViewModelProvider.Factory {
-                        @Suppress("UNCHECKED_CAST")
-                        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                            if (modelClass.isAssignableFrom(PasswordViewModel::class.java)) {
-                                return PasswordViewModel(
-                                    repository = repository,
-                                    securityManager = securityManager,
-                                    secureItemRepository = secureItemRepository,
-                                    customFieldRepository = customFieldRepository,
-                                    context = applicationContext,
-                                    localKeePassDatabaseDao = database.localKeePassDatabaseDao(),
-                                    strings = AppLocaleStringResolver(this@AutofillSaveTransparentActivity),
-                                    runStartupMaintenance = false,
-                                ) as T
-                            }
-                            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
-                        }
-                    }
-                }
-            )
-
-            val localKeePassViewModel: LocalKeePassViewModel = viewModel(
-                factory = remember(database, securityManager, application) {
-                    object : ViewModelProvider.Factory {
-                        @Suppress("UNCHECKED_CAST")
-                        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                            if (modelClass.isAssignableFrom(LocalKeePassViewModel::class.java)) {
-                                return LocalKeePassViewModel(
-                                    application = application,
-                                    dao = database.localKeePassDatabaseDao(),
-                                    securityManager = securityManager,
-                                ) as T
-                            }
-                            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
-                        }
-                    }
-                }
-            )
-
             val saveRequestAuthorized = {
                 authorized && !requestRevoked && !isFinishing && !isDestroyed &&
                     SessionManager.lockGeneration.value == lockGenerationAtOpen &&
@@ -322,7 +286,10 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
             }
             DisposableEffect(nativeSaveSource) { onDispose { nativeSaveSource.clear() } }
             var resolvingCandidate by remember { mutableStateOf(false) }
-            val scan by produceState<AutofillSaveCandidateScan?>(initialValue = null, key1 = nativeSaveSource) {
+            var reviewed by remember { mutableStateOf(false) }
+            val scan by produceState<AutofillSaveCandidateScan?>(initialValue = null, key1 = nativeSaveSource,
+                key2 = reviewed || resolvingCandidate) {
+                if (reviewed || resolvingCandidate) return@produceState
                 value = null
                 // Install no candidate state until this Activity owns a resumed request.
                 lifecycle.withStateAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) { }
@@ -330,13 +297,19 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
                 try {
                     value = loadAutofillSaveCandidates(database, repository, securityManager, nativeSaveSource,
                         username, packageName, website, getString(R.string.autofill_save_local_source),
-                        { number -> getString(R.string.project_credential_password_number, number) }, saveRequestAuthorized)
+                        { number -> getString(R.string.project_credential_password_number, number) }, saveRequestAuthorized,
+                        scopes = autofillPreferences.effectiveSaveCheckScopes.first(),
+                        onProgress = { progress ->
+                            withContext(Dispatchers.Main.immediate) {
+                                if (!saveRequestAuthorized()) throw CancellationException("Autofill save request revoked")
+                                value = progress
+                            }
+                        })
                 } catch (cancelled: CancellationException) {
                     if (!saveRequestAuthorized()) closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED)
                     throw cancelled
                 }
             }
-            var reviewed by remember { mutableStateOf(false) }
             var updateId by remember { mutableStateOf<Long?>(null) }
 
             takagi.ru.monica.utils.ScreenshotProtection(enabled = settings.screenshotProtectionEnabled)
@@ -350,17 +323,14 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
                 customNeutralColor = settings.customNeutralColor,
                 customNeutralVariantColor = settings.customNeutralVariantColor,
             ) {
-                val currentScan = scan
-                val matches = currentScan?.candidates
-                if (matches == null || resolvingCandidate) {
-                    Box(Modifier.then(Modifier.padding(24.dp)), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.loading))
-                    }
+                val currentScan = scan ?: AutofillSaveCandidateScan(loading = true)
+                if (resolvingCandidate || (reviewed && initialTarget == null)) {
+                    AutofillSaveLoading(onCancel = { closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED) })
                     return@MonicaTheme
                 }
-                if (currentScan!!.requiresReview && !reviewed) {
+                if (currentScan.requiresReview && !reviewed) {
                     LaunchedEffect(Unit) { recordSaveEvent(AutofillSaveDiagnostics.Event.REVIEW_READY) }
-                    AutofillSaveReview(matches, listOf(website.ifBlank { appName }, username).filter { it.isNotBlank() }.joinToString(" · "),
+                    AutofillSaveReview(currentScan.candidates, listOf(website.ifBlank { appName }, username).filter { it.isNotBlank() }.joinToString(" · "),
                         onSelect = { selected ->
                             if (!saveRequestAuthorized()) { closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED); return@AutofillSaveReview }
                             val entry = currentScan.nativeEntries[selected]
@@ -379,10 +349,57 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
                             }
                         }, onCancel = { closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED) },
                         incomplete = currentScan.incomplete, unavailableSources = currentScan.unavailableSources,
+                        loading = currentScan.loading, checkedSources = currentScan.checkedSources,
+                        totalSources = currentScan.totalSources,
                         onRetry = {
                             if (saveRequestAuthorized()) { reviewed = false; updateId = null; scanAttempt++ }
                             else closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED)
                         })
+                    return@MonicaTheme
+                }
+                val passwordViewModel: PasswordViewModel = viewModel(
+                    factory = remember(repository, securityManager, secureItemRepository, customFieldRepository, database) {
+                        object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                if (modelClass.isAssignableFrom(PasswordViewModel::class.java)) {
+                                    return PasswordViewModel(
+                                        repository = repository,
+                                        securityManager = securityManager,
+                                        secureItemRepository = secureItemRepository,
+                                        customFieldRepository = customFieldRepository,
+                                        context = applicationContext,
+                                        localKeePassDatabaseDao = database.localKeePassDatabaseDao(),
+                                        strings = AppLocaleStringResolver(this@AutofillSaveTransparentActivity),
+                                        runStartupMaintenance = false,
+                                    ) as T
+                                }
+                                throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+                            }
+                        }
+                    }
+                )
+
+                val localKeePassViewModel: LocalKeePassViewModel = viewModel(
+                    factory = remember(database, securityManager, application) {
+                        object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                if (modelClass.isAssignableFrom(LocalKeePassViewModel::class.java)) {
+                                    return LocalKeePassViewModel(
+                                        application = application,
+                                        dao = database.localKeePassDatabaseDao(),
+                                        securityManager = securityManager,
+                                    ) as T
+                                }
+                                throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+                            }
+                        }
+                    }
+                )
+
+                if (initialTarget == null) {
+                    AutofillSaveLoading(onCancel = { closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED) })
                     return@MonicaTheme
                 }
                 Column(Modifier.fillMaxSize()) {

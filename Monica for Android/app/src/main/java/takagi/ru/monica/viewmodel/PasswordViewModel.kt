@@ -1386,6 +1386,14 @@ class PasswordViewModel internal constructor(
 
     fun hasOwnershipConflict(entry: PasswordEntry): Boolean = entry.hasOwnershipConflict()
 
+    internal suspend fun readPasswordDetail(id: Long): takagi.ru.monica.repository.PasswordDetailSnapshot? {
+        repository.readMdbxPasswordDetail(id)?.let { return it }
+        val entry = getRawPasswordEntryById(id) ?: return null
+        return takagi.ru.monica.repository.PasswordDetailSnapshot(entry, getCustomFieldsByEntryIdSync(id))
+    }
+    internal suspend fun readMdbxPasswordDetailGroup(primary: takagi.ru.monica.repository.PasswordDetailSnapshot) =
+        repository.readMdbxPasswordDetailGroup(primary)
+
     suspend fun getRawPasswordEntryById(id: Long, forEdit: Boolean = false): PasswordEntry? {
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(id)) return monicaKeePassStore?.get(id, forEdit)
         mdbxPasswordEditor?.takeIf { it.isOpen }?.let { editor ->
@@ -1676,7 +1684,7 @@ class PasswordViewModel internal constructor(
     }
 
     private suspend fun decodeHistoryPasswordForDisplay(entry: PasswordHistoryEntry): String {
-        val parent = repository.getPasswordEntryById(entry.entryId)
+        val parent = repository.readPasswordHistoryOwner(entry.entryId)
         val vaultId = parent?.bitwardenVaultId
         if (vaultId != null) {
             val store = requireNotNull(bitwardenPasswordHistoryStore)
@@ -4332,7 +4340,7 @@ class PasswordViewModel internal constructor(
             return monicaKeePassStore?.history(passwordId) ?: flowOf(emptyList())
         val ownerFlow = appContext?.let {
             takagi.ru.monica.data.PasswordDatabase.getDatabase(it).passwordHistoryDao().observeOwningEntry(passwordId)
-        } ?: flow { emit(repository.getPasswordEntryById(passwordId)) }
+        } ?: flow { emit(repository.readPasswordHistoryOwner(passwordId)) }
         return ownerFlow.flatMapLatest { owner ->
             if (owner == null) return@flatMapLatest flowOf(emptyList())
             val vaultId = owner.bitwardenVaultId
@@ -4359,7 +4367,7 @@ class PasswordViewModel internal constructor(
                     return@combine emptyList()
                 }
                 if (!SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != globalGeneration ||
-                    repository.getPasswordEntryById(passwordId) != owner ||
+                    repository.readPasswordHistoryOwner(passwordId) != owner ||
                     (session != null && store?.isSessionCurrent(session) != true)) emptyList() else decoded
             }
         }.flowOn(Dispatchers.IO)
@@ -5713,7 +5721,7 @@ class PasswordViewModel internal constructor(
             val previous = source?.let { editor.fields(it.id)?.map(CustomFieldDraft::fromCustomField) }.orEmpty()
             val finalFields = embeddedContentSave?.initialFields(requestedCustomFields, previous) ?: requestedCustomFields
             val values = passwords.ifEmpty { listOf("") }
-            val groupId = source?.passwordGroupId ?: requestedEntry.passwordGroupId ?: UUID.randomUUID().toString()
+            val groupId = source?.passwordGroupId ?: requestedEntry.passwordGroupId ?: if (values.size > 1) UUID.randomUUID().toString() else null
             val rows = values.mapIndexed { index, value ->
                 val original = originalIds.getOrNull(index)?.let { requireNotNull(editor.entry(it)) }
                 requestedEntry.copy(id = original?.id ?: 0L, password = value,

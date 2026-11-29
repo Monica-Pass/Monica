@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">Einige Einträge konnten nicht geprüft werden</string>
     <string name="autofill_save_scan_incomplete_description">Ein passender Eintrag könnte bereits vorhanden sein. Erneut versuchen, einen geladenen Eintrag wählen oder ausdrücklich einen neuen erstellen.</string>
+    <string name="autofill_save_scan_loading">Vorhandene Konten werden gesucht</string>
+    <string name="autofill_save_scan_loading_description">Während weitere Quellen geprüft werden, kannst du ein gefundenes Konto auswählen oder einen neuen Eintrag speichern.</string>
+    <string name="autofill_save_scan_progress_count">%1$d von %2$d Quellen geprüft</string>
 </resources>

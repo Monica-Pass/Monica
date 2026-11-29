@@ -192,6 +192,8 @@ enum class Setting(
         listOf(R.string.settings_title, R.string.autofill_passkey_settings_title)),
     AUTOFILL_SAVE_BLOCKED_TARGETS_MANAGE(R.string.autofill_save_blocked_targets_manage, Screen.AutofillSettings.route,
         listOf(R.string.settings_title, R.string.autofill_passkey_settings_title)),
+    AUTOFILL_SAVE_CHECK_SCOPE(R.string.autofill_save_scope_title, Screen.AutofillSettings.route,
+        listOf(R.string.settings_title, R.string.autofill_passkey_settings_title), summaryRes = R.string.autofill_save_scope_description),
     AUTOFILL_V2_DEFAULT_SCOPE_TITLE(R.string.autofill_v2_default_scope_title, Screen.AutofillSettings.route,
         listOf(R.string.settings_title, R.string.autofill_passkey_settings_title), summaryRes = R.string.autofill_v2_default_scope_desc),
     PASSWORD_CARD_DISPLAY_MODE_TITLE(R.string.password_card_display_mode_title, Screen.Extensions.route,

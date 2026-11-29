@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">儲存所查之庫</string>
+    <string name="autofill_save_scope_description">於所選庫尋既有帳號以供更新，不限新項所存之處。</string>
+    <string name="autofill_save_scope_follow">依預設列表之範圍</string>
+    <string name="autofill_save_scope_custom">自選多庫</string>
+    <string name="autofill_save_scope_count">已選 %1$d 庫</string>
+</resources>

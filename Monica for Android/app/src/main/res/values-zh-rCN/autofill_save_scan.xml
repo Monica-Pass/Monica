@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">部分项目未能完成检查</string>
     <string name="autofill_save_scan_incomplete_description">可能已有匹配项目。请重试、选择已加载的项目，或明确选择新建。</string>
+    <string name="autofill_save_scan_loading">正在查找已有账号</string>
+    <string name="autofill_save_scan_loading_description">其他来源仍在检查中。你可以选择已找到的账号，也可以保存为新项目。</string>
+    <string name="autofill_save_scan_progress_count">已检查 %1$d / %2$d 个来源</string>
 </resources>

@@ -153,6 +153,7 @@ fun AutofillSettingsV2Screen(
     val blacklistPackages by preferences.blacklistPackages.collectAsState(initial = emptySet())
     val saveBlockedTargetRecords by preferences.saveBlockedTargetRecords.collectAsState(initial = emptyList())
     val blockedFieldSignatureRecords by preferences.blockedFieldSignatureRecords.collectAsState(initial = emptyList())
+    val saveCheckScope by preferences.saveCheckScope.collectAsState(initial = null)
     val defaultScope by preferences.v2DefaultScope.collectAsState(initial = null)
     val defaultSourceFilter = defaultScope?.toDefaultSourceFilter() ?: AutofillPreferences.AutofillDefaultSourceFilter.ALL
     val defaultKeepassDatabaseId = (defaultScope as? AutofillScope.KeePass)?.databaseId
@@ -473,6 +474,8 @@ fun AutofillSettingsV2Screen(
                         scope.launch { preferences.setRequestSaveDataEnabled(enabled) }
                     },
                 )
+                AutofillSaveScopeSetting(saveCheckScope, keepassDatabases, bitwardenVaults, mdbxDatabases,
+                    onSave = { value -> scope.launch { preferences.setSaveCheckScope(value) } })
                 SwitchSettingItem(
                     icon = Icons.Outlined.Refresh,
                     setting = Setting.AUTOFILL_SAVE_UPDATE_DUPLICATE,

@@ -2,6 +2,8 @@ package takagi.ru.monica.repository
 
 import takagi.ru.monica.data.explicitPasswordGroupId
 import android.util.Log
+import takagi.ru.monica.autofill_ng.AutofillScope
+import takagi.ru.monica.autofill_ng.includesKeePass
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
@@ -61,12 +63,27 @@ class PasswordRepository(
     private fun Iterable<PasswordEntry>.withoutExternalSteamMaFileEntries(): List<PasswordEntry> =
         filterNot { it.isExternalSteamMaFileEntry() }
     
-    internal suspend fun getAutofillSaveMatchEntries(): List<PasswordEntry> {
-        val room = passwordEntryDao.getAutofillSaveMatchRows().map { it.toMatchEntry() }
+    internal suspend fun getAutofillSaveMatchEntries(
+        scopes: Set<AutofillScope> = setOf(AutofillScope.All),
+        targetPackage: String? = null, webTarget: Boolean = false,
+    ): List<PasswordEntry> {
+        val keepass = scopes.filterIsInstance<AutofillScope.KeePass>()
+        val bitwarden = scopes.filterIsInstance<AutofillScope.Bitwarden>()
+        // Delimited numeric IDs avoid SQLite's bind limit for large multi-selections.
+        fun ids(values: List<Long>) = values.joinToString(",", prefix = ",", postfix = ",")
+        val room = passwordEntryDao.getAutofillSaveMatchRows(
+            AutofillScope.All in scopes, AutofillScope.Local in scopes,
+            keepass.any { it.databaseId == null }, ids(keepass.mapNotNull { it.databaseId }),
+            bitwarden.any { it.vaultId == null }, ids(bitwarden.mapNotNull { it.vaultId }),
+            targetPackage, webTarget,
+        ).map { it.toMatchEntry() }
             .withoutExternalSteamMaFileEntries()
         val native = monicaKeePassStore?.activeRows?.first() ?: return room
         return room.filterNot { it.keepassDatabaseId in native.keys } +
-            native.values.flatten().filterNot { it.isArchived || it.isDeleted }
+            native.filterKeys { scopes.includesKeePass(it) }.values.flatten().filterNot {
+                it.isArchived || it.isDeleted || (targetPackage != null && it.appPackageName != targetPackage) ||
+                    (webTarget && it.website.isEmpty())
+            }
     }
 
     fun getAllPasswordEntries(): Flow<List<PasswordEntry>> {
@@ -264,6 +281,14 @@ class PasswordRepository(
             .withoutExternalSteamMaFileEntries()
     }
     
+    /** Room history ownership check; does not open or mutate the owning native vault. */
+    internal suspend fun readPasswordHistoryOwner(id: Long): PasswordEntry? = passwordEntryDao.getPasswordEntryById(id)
+
+    internal suspend fun readMdbxPasswordDetail(id: Long): PasswordDetailSnapshot? =
+        getMdbxEditorIdentity(id)?.let { requireNotNull(mdbxRepository).readPasswordDetail(it) }
+    internal suspend fun readMdbxPasswordDetailGroup(primary: PasswordDetailSnapshot): PasswordDetailGroupSnapshot =
+        requireNotNull(mdbxRepository).readPasswordDetailGroup(primary)
+
     /** Identity-only lookup for an already authorized native editor; never expose this as content. */
     internal suspend fun getMdbxEditorIdentity(id: Long): PasswordEntry? =
         passwordEntryDao.getPasswordEntryById(id)?.takeIf {

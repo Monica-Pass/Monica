@@ -1,26 +1,34 @@
-# Monica Локальное хранилище паролей
+<h1 align="center">Monica Локальное хранилище паролей</h1>
 
 <div align="center">
 
 [中文](README.md) | [English](README_EN.md) | [日本語](README_JA.md) | [Tiếng Việt](README_VI.md) | **Русский** | [黑羽川](彩蛋语言备份/README_Nya.md)
 
-<img src="image/themepng.png" alt="Monica App Icon" width="500" />
+<img src="image/themepng.png" alt="Monica App Icon" width="420" />
 
 <p><strong>Локально‑ориентированное хранилище паролей, объединяющее Bitwarden и KeePass</strong></p>
 <p>Android · Local Vault · TOTP · WebDAV Backup</p>
 
-[![Release](https://img.shields.io/github/v/release/Monica-Pass/Monica?style=flat-square)](https://github.com/Monica-Pass/Monica/releases)
-[![Downloads](https://img.shields.io/github/downloads/Monica-Pass/Monica/total?style=flat-square)](https://github.com/Monica-Pass/Monica/releases)
-[![Last Commit](https://img.shields.io/github/last-commit/Monica-Pass/Monica?style=flat-square)](https://github.com/Monica-Pass/Monica/commits)
-[![QQ Group](https://img.shields.io/badge/QQ%20Group-1087865010-12B7F5?style=flat-square&logo=tencentqq&logoColor=white)](https://qm.qq.com/q/2vTdTkHV3u)
-[![Telegram](https://img.shields.io/badge/Telegram-Monica%20Community-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/+IZUDLL-vWOA1Y2U1)
+[![Release](https://img.shields.io/github/v/release/Monica-Pass/Monica?style=for-the-badge&logo=github&color=6750A4)](https://github.com/Monica-Pass/Monica/releases) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#getting-started) [![GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-546E7A?style=for-the-badge)](LICENSE)
 
-[![Afdian](https://img.shields.io/badge/Afdian-JoyinJoester-ea4aaa?style=flat-square)](https://afdian.com/a/JoyinJoester)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-joyinjoester-29ABE0?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/joyinjoester)
-[![PayPal](https://img.shields.io/badge/PayPal-Support%20Monica-FFD140?style=flat-square&logo=paypal&logoColor=00457C)](https://www.paypal.com/ncp/payment/BHSYWK73CA8FW)
-[![Liberapay · EUR](https://img.shields.io/badge/Liberapay-EUR-F6C915?style=flat-square&logo=liberapay&logoColor=black)](https://liberapay.com/JoyinJoester)
-<br>
-<a href="https://trendshift.io/repositories/27059" target="_blank"><img src="https://trendshift.io/api/badge/repositories/27059" alt="JoyinJoester%2FMonica | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+[![Stars](https://img.shields.io/github/stars/Monica-Pass/Monica?style=flat-square&color=6750A4)](https://github.com/Monica-Pass/Monica/stargazers) [![Downloads](https://img.shields.io/github/downloads/Monica-Pass/Monica/total?style=flat-square&color=2E7D6F)](https://github.com/Monica-Pass/Monica/releases) [![Last commit](https://img.shields.io/github/last-commit/Monica-Pass/Monica?style=flat-square&color=5C6BC0)](https://github.com/Monica-Pass/Monica/commits)
+
+[![Telegram](https://img.shields.io/badge/Telegram-Monica-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+IZUDLL-vWOA1Y2U1) [![QQ 1087865010](https://img.shields.io/badge/QQ-1087865010-12B7F5?style=for-the-badge&logo=qq&logoColor=white)](https://qm.qq.com/q/2vTdTkHV3u)
+
+<p align="center">
+  <a href="https://afdian.com/a/JoyinJoester"><img src="https://img.shields.io/badge/Afdian-JoyinJoester-EA4AAA?style=for-the-badge" alt="Afdian" /></a>
+  <a href="https://ko-fi.com/joyinjoester"><img src="https://img.shields.io/badge/Ko--fi-Support-29ABE0?style=for-the-badge&amp;logo=kofi&amp;logoColor=white" alt="Ko-fi" /></a>
+  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW">
+    <img src="https://img.shields.io/badge/PayPal-Support%20Monica-FFD140?style=for-the-badge&amp;logo=paypal&amp;logoColor=003087" alt="Поддержать Monica через PayPal" />
+  </a>
+  <a href="https://liberapay.com/JoyinJoester">
+    <img src="https://img.shields.io/badge/Liberapay-EUR-F6C915?style=for-the-badge&amp;logo=liberapay&amp;logoColor=black" alt="Liberapay · EUR (€)" />
+  </a>
+</p>
+
+<a href="https://trendshift.io/repositories/27059"><img src="https://trendshift.io/api/badge/repositories/27059" alt="Monica | Trendshift" width="250" height="55" /></a>
+
+[Документация](https://monica-pass.github.io/MonicaDocs/) · [Спонсорство и поддержка](#support) · [Начало работы](#getting-started) · [Разработка](#development) · [Сообщество и поддержка](#community) · [Благодарности и источники](#credits) · [Участники](#contributors)
 
 </div>
 
@@ -30,6 +38,8 @@ Monica — это локальное хранилище паролей, кото
 Сайт: https://monica-pass.github.io/MonicaDocs/
 
 ---
+
+<a id="getting-started"></a>
 
 ## Пользователю прежде всего
 
@@ -87,7 +97,9 @@ MDBX — это разрабатываемый Monica локально-орие�
 
 ---
 
-## Поддержка
+<a id="support"></a>
+
+## Спонсорство и поддержка
 
 Если Monica помогает в работе, рассмотрите поддержку разработки и улучшений безопасности.
 
@@ -99,21 +111,19 @@ MDBX — это разрабатываемый Monica локально-орие�
 
 <br/>
 
-<p align="center">
-  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW">
-    <img src="https://img.shields.io/badge/PayPal-Support%20Monica-FFD140?style=for-the-badge&amp;logo=paypal&amp;logoColor=003087" alt="Поддержать Monica через PayPal" />
-  </a>
-  <a href="https://liberapay.com/JoyinJoester">
-    <img src="https://img.shields.io/badge/Liberapay-EUR-F6C915?style=for-the-badge&amp;logo=liberapay&amp;logoColor=black" alt="Liberapay · EUR (€)" />
-  </a>
-</p>
+[Afdian](https://afdian.com/a/JoyinJoester) · [Ko-fi](https://ko-fi.com/joyinjoester) · [PayPal](https://www.paypal.com/ncp/payment/BHSYWK73CA8FW) · [Liberapay](https://liberapay.com/JoyinJoester)
 
 Поддержка в первую очередь идет на:
+
 - Усиление безопасности и аудиты.
+
 - Улучшение UX и стабильности Android.
+
 - Кроссплатформенную согласованность и поддержку документации.
 
 ---
+
+<a id="development"></a>
 
 ## Заметки для разработчиков
 
@@ -168,25 +178,52 @@ cd "Monica for Android"
 
 ---
 
-## Благодарности
+<a id="community"></a>
 
-Дизайн Monica, адаптация совместимости и ряд функциональных направлений вдохновлены и поддержаны следующими открытыми проектами и программами:
+## Сообщество и поддержка
 
-- [Keyguard](https://github.com/AChep/keyguard-app) — референс по взаимодействию и UX Android‑менеджера паролей.
-- [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer) — образец оформления полосы прокрутки хранилища паролей в Android‑версии.
-- [Bitwarden](https://bitwarden.com/) — важный ориентир по open-source экосистеме управления паролями, модели vault и синхронизации.
-- [KeePass](https://keepass.info/) — основа философии локального хранилища и совместимости с `.kdbx`.
-- [Stratum Auth](https://github.com/stratumauth/app) — референс по опыту аутентификатора, иконкам и связанным аспектам совместимости.
-- [Steam Desktop Authenticator](https://github.com/Jessecar96/SteamDesktopAuthenticator) — референс по формату Steam maFile, Steam Guard и совместимости подтверждений обмена.
-- [steamguard-cli](https://github.com/dyc3/steamguard-cli) — референс по Steam Guard login, переносу аутентификатора и реализации протокола подтверждений.
-- [AnotherVaporAuth](https://github.com/freefrank/AnotherVaporAuth) — референс по мобильному Steam-аутентификатору, подтверждению входа и UX подтверждений.
+[Telegram](https://t.me/+IZUDLL-vWOA1Y2U1) · [QQ · 1087865010](https://qm.qq.com/q/2vTdTkHV3u)
+
+- Ошибки и предложения：[Основной репозиторий Monica](https://github.com/Monica-Pass/Monica/issues)
+- [Поддержка](#support)
+
+### Сборка F-Droid и контакты
+
+For F-Droid metadata or packaging issues, contact: [joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
+
+**Дружественные ссылки** · [Linux.do](https://linux.do) · [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
 
 ---
 
-## Дружественные ссылки
+<a id="credits"></a>
 
-- [Linux.do](https://linux.do)
-- [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
+## Благодарности и источники
+
+Дизайн Monica, адаптация совместимости и ряд функциональных направлений вдохновлены и поддержаны следующими проектами и программами:
+
+| Проект | Использование и заимствования | Лицензия / источник |
+| --- | --- | --- |
+| [Keyguard](https://github.com/AChep/keyguard-app) | референс по взаимодействию и UX Android‑менеджера паролей. | [All Rights Reserved](https://github.com/AChep/keyguard-app/blob/master/LICENSE) |
+| [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer) | образец оформления полосы прокрутки хранилища паролей в Android‑версии. | [Proprietary License](https://github.com/PixelPlayerHQ/PixelPlayer/blob/master/LICENSE) |
+| [Bitwarden](https://bitwarden.com/) | важный ориентир по open-source экосистеме управления паролями, модели vault и синхронизации. | Клиенты: [GPL-3.0](https://github.com/bitwarden/clients/blob/main/LICENSE.txt); Сервер: [AGPL-3.0](https://github.com/bitwarden/server/blob/main/LICENSE.txt); Отдельные компоненты: [Bitwarden License](https://github.com/bitwarden/clients/blob/main/LICENSE_BITWARDEN.txt) |
+| [KeePass](https://keepass.info/) | основа философии локального хранилища и совместимости с `.kdbx`. | [GPL-2.0-or-later](https://keepass.info/help/v2/license.html) |
+| [Stratum Auth](https://github.com/stratumauth/app) | Иконки аутентификатора из v1.4.0: icons / extraicons. | GPL-3.0 · [v1.4.0](https://github.com/stratumauth/app/releases/tag/v1.4.0) · [icons](https://github.com/stratumauth/app/tree/v1.4.0/icons) / [extraicons](https://github.com/stratumauth/app/tree/v1.4.0/extraicons) |
+| [Steam Desktop Authenticator](https://github.com/Jessecar96/SteamDesktopAuthenticator) | референс по формату Steam maFile, Steam Guard и совместимости подтверждений обмена. | [MIT](https://github.com/Jessecar96/SteamDesktopAuthenticator/blob/master/LICENSE) |
+| [steamguard-cli](https://github.com/dyc3/steamguard-cli) | референс по Steam Guard login, переносу аутентификатора и реализации протокола подтверждений. | [GPL-3.0](https://github.com/dyc3/steamguard-cli/blob/master/LICENSE) |
+| [AnotherVaporAuth](https://github.com/freefrank/AnotherVaporAuth) | референс по мобильному Steam-аутентификатору, подтверждению входа и UX подтверждений. | [MIT](https://github.com/freefrank/AnotherVaporAuth/blob/main/LICENSE) |
+| [SVG Credit Card & Payment Icons](https://github.com/aaronfagan/svg-credit-card-payment-icons) | Иконки банковских карт и платёжных систем. | [Apache-2.0](https://github.com/aaronfagan/svg-credit-card-payment-icons/blob/main/LICENSE) |
+| [HyperPasskey](https://github.com/Howard20181/HyperPasskey) | Часть хуков необязательного модуля HyperOS. | [GPL-3.0](Monica%20for%20Android/app/src/main/assets/licenses/HyperPasskey-GPL-3.0.txt) · [Сведения об источнике](Monica%20for%20Android/app/src/main/assets/licenses/hyperos-builtins.txt) |
+| [CredentialProviderManager](https://github.com/dingwen07/CredentialProviderManager) | Референс для диагностики провайдеров учётных данных и системных настроек. | GPL-3.0 · [Сведения об источнике](Monica%20for%20Android/app/src/main/assets/licenses/hyperos-builtins.txt) |
+| [password-manager-switch](https://github.com/cr-zhichen/password-manager-switch) | Логика Shizuku для выбора менеджера паролей по умолчанию. | [MIT](Monica%20for%20Android/app/src/main/assets/licenses/password-manager-switch.txt) |
+| [ImageToolbox](https://github.com/T8RIN/ImageToolbox) | Дорожка слайдера и цветочный ползунок, адаптированные из T8RIN. | [Apache-2.0](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox-Apache-2.0.txt) · [Сведения об источнике](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox.txt) |
+
+Названия брендов и логотипы принадлежат соответствующим правообладателям.
+
+### Лицензия
+
+Copyright (c) 2025 JoyinJoester
+
+Monica распространяется по лицензии [GNU General Public License v3.0](LICENSE).
 
 ---
 
@@ -194,33 +231,44 @@ cd "Monica for Android"
 
 [![Star History Chart](https://api.star-history.com/svg?repos=Monica-Pass/Monica&type=Date)](https://star-history.com/#Monica-Pass/Monica&Date)
 
----
+[Trendshift](https://trendshift.io/repositories/27059)
+
+<a id="contributors"></a>
 
 ## Участники
 
-![Участники](.github/assets/contributor-flag.svg)
+Спасибо всем, кто помогает с кодом, переводами, тестированием, сообщениями об ошибках и документацией.
 
----
+<p align="center">
+  <img src=".github/assets/contributor-flag.svg" alt="Участники" width="660" />
+</p>
 
-## Сообщество и поддержка
+Аккаунты участников GitHub из основного репозитория Monica и F-Droid, без повторов.
 
-- Группа Telegram: [войти в сообщество Monica](https://t.me/+IZUDLL-vWOA1Y2U1)
+<!-- contributors:start -->
+<table align="center">
+<tbody>
+<tr>
+  <td align="center"><a href="https://github.com/JoyinJoester"><img src="https://avatars.githubusercontent.com/u/87232423?v=4&amp;s=96" width="64" height="64" alt="JoyinJoester" /><br /><sub><b>JoyinJoester</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Junyxor"><img src="https://avatars.githubusercontent.com/u/130233273?v=4&amp;s=96" width="64" height="64" alt="Junyxor" /><br /><sub><b>Junyxor</b></sub></a></td>
+  <td align="center"><a href="https://github.com/aiguozhi123456"><img src="https://avatars.githubusercontent.com/u/126325311?v=4&amp;s=96" width="64" height="64" alt="aiguozhi123456" /><br /><sub><b>aiguozhi123456</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Mrmiaomrzh"><img src="https://avatars.githubusercontent.com/u/189438881?v=4&amp;s=96" width="64" height="64" alt="Mrmiaomrzh" /><br /><sub><b>Mrmiaomrzh</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Chaniug"><img src="https://avatars.githubusercontent.com/u/35595273?v=4&amp;s=96" width="64" height="64" alt="Chaniug" /><br /><sub><b>Chaniug</b></sub></a></td>
+  <td align="center"><a href="https://github.com/claude"><img src="https://avatars.githubusercontent.com/u/81847?v=4&amp;s=96" width="64" height="64" alt="claude" /><br /><sub><b>claude</b></sub></a></td>
+</tr>
+<tr>
+  <td align="center"><a href="https://github.com/buzhidao10068"><img src="https://avatars.githubusercontent.com/u/200157145?v=4&amp;s=96" width="64" height="64" alt="buzhidao10068" /><br /><sub><b>buzhidao10068</b></sub></a></td>
+  <td align="center"><a href="https://github.com/tommynok"><img src="https://avatars.githubusercontent.com/u/69355171?v=4&amp;s=96" width="64" height="64" alt="tommynok" /><br /><sub><b>tommynok</b></sub></a></td>
+  <td align="center"><a href="https://github.com/qisumi"><img src="https://avatars.githubusercontent.com/u/29310111?v=4&amp;s=96" width="64" height="64" alt="qisumi" /><br /><sub><b>qisumi</b></sub></a></td>
+  <td align="center"><a href="https://github.com/1parado"><img src="https://avatars.githubusercontent.com/u/98088789?v=4&amp;s=96" width="64" height="64" alt="1parado" /><br /><sub><b>1parado</b></sub></a></td>
+  <td align="center"><a href="https://github.com/XMZO"><img src="https://avatars.githubusercontent.com/u/50775621?v=4&amp;s=96" width="64" height="64" alt="XMZO" /><br /><sub><b>XMZO</b></sub></a></td>
+  <td align="center"><a href="https://github.com/wzcv"><img src="https://avatars.githubusercontent.com/u/16702445?v=4&amp;s=96" width="64" height="64" alt="wzcv" /><br /><sub><b>wzcv</b></sub></a></td>
+</tr>
+<tr>
+  <td align="center"><a href="https://github.com/wan-ans"><img src="https://avatars.githubusercontent.com/u/104829459?v=4&amp;s=96" width="64" height="64" alt="wan-ans" /><br /><sub><b>wan-ans</b></sub></a></td>
+</tr>
+</tbody>
+</table>
+<!-- contributors:end -->
 
----
-
-## Лицензия
-
-Copyright (c) 2025 JoyinJoester
-
-Monica распространяется по лицензии [GNU General Public License v3.0](LICENSE).
-
-## Указание сторонних иконок
-
-- Проект локально включает ресурсы иконок из [Stratum Auth app](https://github.com/stratumauth/app) (версия [v1.4.0](https://github.com/stratumauth/app/releases/tag/v1.4.0), каталоги [icons](https://github.com/stratumauth/app/tree/v1.4.0/icons) / [extraicons](https://github.com/stratumauth/app/tree/v1.4.0/extraicons), GPL-3.0).
-- Источник иконок банковских/платежных карт: [SVG Credit Card & Payment Icons](https://github.com/aaronfagan/svg-credit-card-payment-icons) (Apache-2.0).
-- Названия брендов и логотипы принадлежат соответствующим правообладателям.
-
-## F-Droid contact
-
-For F-Droid metadata or packaging issues, contact: joyin8888@foxmail.com
-
+Полная история вкладов：[Monica](https://github.com/Monica-Pass/Monica/graphs/contributors) · [F-Droid](https://github.com/Monica-Pass/Monica-Fdroid/graphs/contributors)

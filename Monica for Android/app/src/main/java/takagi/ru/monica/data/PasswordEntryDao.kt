@@ -22,9 +22,20 @@ interface PasswordEntryDao {
             bitwarden_local_modified AS bitwardenLocalModified
         FROM password_entries
         WHERE mdbx_database_id IS NULL AND isDeleted = 0 AND isArchived = 0
+          AND (:allSources OR
+            (:localSource AND keepassDatabaseId IS NULL AND bitwarden_vault_id IS NULL) OR
+            (keepassDatabaseId IS NOT NULL AND (:allKeePass OR instr(:keepassIds, ',' || keepassDatabaseId || ',') > 0)) OR
+            (bitwarden_vault_id IS NOT NULL AND (:allBitwarden OR instr(:bitwardenIds, ',' || bitwarden_vault_id || ',') > 0)))
+          AND (:targetPackage IS NULL OR appPackageName = :targetPackage)
+          AND (NOT :webTarget OR website <> '')
         ORDER BY id
     """)
-    suspend fun getAutofillSaveMatchRows(): List<AutofillSaveMatchRow>
+    suspend fun getAutofillSaveMatchRows(
+        allSources: Boolean = true, localSource: Boolean = false,
+        allKeePass: Boolean = false, keepassIds: String = "",
+        allBitwarden: Boolean = false, bitwardenIds: String = "",
+        targetPackage: String? = null, webTarget: Boolean = false,
+    ): List<AutofillSaveMatchRow>
 
     @Query("SELECT * FROM password_entries WHERE keepassDatabaseId IS NULL AND mdbx_database_id IS NULL AND bitwarden_vault_id IS NULL ORDER BY id")
     suspend fun getDeviceSyncLocalPasswords(): List<PasswordEntry>

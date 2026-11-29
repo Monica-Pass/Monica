@@ -30,7 +30,7 @@
     <string name="manager_parent">Up</string>
     <string name="manager_open_item">Open</string>
     <string name="manager_clear_selection">Clear selection</string>
-    <string name="manager_resume_transfer">Resume folder transfer</string>
+    <string name="manager_resume_transfer">Resume transfer</string>
     <string name="mdbx_saved_pending_sync">Saved locally · Waiting to sync</string>
     <string name="mdbx_saved_sync_failed">Saved locally · Sync failed</string>
 </resources>

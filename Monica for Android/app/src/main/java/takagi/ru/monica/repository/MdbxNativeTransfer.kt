@@ -7,7 +7,7 @@ import kotlinx.serialization.json.*
 
 internal data class MdbxManagerAsset(val name: String, val mime: String?, val content: ByteArray, val id: String? = null)
 internal data class MdbxManagerObject(val summary: MdbxNativeObjectSummary, val payload: String,
-    val assets: List<MdbxManagerAsset>, val labels: List<MdbxObjectLabelRecord>, val retainIdentity: Boolean = false) {
+    val assets: List<MdbxManagerAsset>, val labels: List<MdbxObjectLabelRecord>, val retainIdentity: Boolean = false, val sourceIdentity: String? = null, val copyOperationIdentity: Boolean = false) {
     fun clear() = assets.forEach { it.content.fill(0) }
 }
 
@@ -63,6 +63,7 @@ internal fun copyMdbxManagerObject(vault: MdbxVault, source: MdbxManagerObject, 
 
 internal fun managerCopyIdentity(vaultId: String, source: MdbxManagerObject, operationId: String): String {
     if (source.retainIdentity) return source.summary.id
+    if (source.copyOperationIdentity) return UUID.nameUUIDFromBytes("passkey-transfer:$operationId".toByteArray()).toString()
     val payload = Json.parseToJsonElement(source.payload) as? JsonObject
     val logical = payload?.get("monica_entry_id")?.jsonPrimitive?.contentOrNull
     return if (source.summary.type == "passkey" && !logical.isNullOrBlank()) mdbx2PhysicalEntryId(vaultId, logical)
@@ -100,7 +101,16 @@ internal fun prepareMdbxManagerCopy(vault: MdbxVault, source: MdbxManagerObject,
     check(verifyExisting || vault.getObjectSummary(id) == null) { "This credential already exists in the destination." }
     val parsed = Json.parseToJsonElement(source.payload) as? JsonObject
     if (source.summary.type == "passkey") {
-        val credential = requireNotNull(parsed?.get("credential_id")?.jsonPrimitive?.contentOrNull)
+        require(source.summary.version == 1u) { "This Passkey schema is read-only for transfer" }
+        val payload = requireNotNull(parsed)
+        require(payload["key_status"] == null || payload["key_status"] == JsonPrimitive("portable")) {
+            "The native Passkey is not declared portable"
+        }
+        val base = takagi.ru.monica.data.PasskeyEntry(credentialId = "", rpId = "", rpName = "", userId = "",
+            userName = "", userDisplayName = "", publicKey = "", privateKeyAlias = "", publicKeyAlgorithm = -7)
+        val key = MdbxPasskeyPayload.decode(payload, base)
+        takagi.ru.monica.passkey.PasskeyTransferMaterial.requirePortable(key, key.privateKeyAlias)
+        val credential = requireNotNull(payload["credential_id"]?.jsonPrimitive?.contentOrNull)
         fun normalized(value: String) = takagi.ru.monica.passkey.PasskeyCredentialIdCodec.normalize(value) ?: value
         readMdbxNativeBrowser(vault).objects.values.filter { it.type == "passkey" && (!verifyExisting || it.id != id) }.forEach { existing ->
             val other = Json.parseToJsonElement(readMdbxNativeObject(vault, existing.id).payload).jsonObject

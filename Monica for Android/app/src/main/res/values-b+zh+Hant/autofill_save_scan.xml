@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">部分項目未能完成檢查</string>
     <string name="autofill_save_scan_incomplete_description">可能已有相符項目。請重試、選擇已載入的項目，或明確選擇新增。</string>
+    <string name="autofill_save_scan_loading">正在尋找現有帳號</string>
+    <string name="autofill_save_scan_loading_description">其他來源仍在檢查中。你可以選擇已找到的帳號，也可以儲存為新項目。</string>
+    <string name="autofill_save_scan_progress_count">已檢查 %1$d / %2$d 個來源</string>
 </resources>

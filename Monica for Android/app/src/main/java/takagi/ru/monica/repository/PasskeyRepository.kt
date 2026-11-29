@@ -308,50 +308,18 @@ class PasskeyRepository(
         return migrated
     }
 
-    suspend fun updateMdbxDatabaseForPasskeys(
-        recordIds: List<Long>,
-        databaseId: Long?,
-        folderId: String? = null
-    ) {
-        if (recordIds.isEmpty()) return
-        val existingPasskeys = recordIds.mapNotNull { passkeyDao.getPasskeyByRecordId(it) }
-        val passkeysForMdbx = if (databaseId != null) {
-            existingPasskeys.map { passkey ->
-                passkey.copy(
-                    categoryId = null,
-                    mdbxDatabaseId = databaseId,
-                    mdbxFolderId = folderId,
-                    keepassDatabaseId = null,
-                    keepassGroupPath = null,
-                    bitwardenVaultId = null,
-                    bitwardenFolderId = null,
-                    bitwardenCipherId = null,
-                    syncStatus = "NONE"
-                )
-            }
-        } else {
-            emptyList()
+    suspend fun transferToMdbx(recordId: Long, databaseId: Long, folderId: String? = null,
+        copy: Boolean = false, transferId: String? = null, acknowledgeResult: Boolean = false): PasskeyEntry = PasskeyMdbxTransfer(requireNotNull(context))
+        .transfer(recordId, databaseId, folderId, copy, expectedOperation = transferId, acknowledgeResult = acknowledgeResult)
+
+    suspend fun acknowledgeMdbxTransfer(recordId: Long, databaseId: Long, transferId: String, folderId: String? = null, copy: Boolean = false) =
+        PasskeyMdbxTransfer(requireNotNull(context)).acknowledge(recordId, databaseId, folderId, copy, transferId)
+
+    suspend fun updateMdbxDatabaseForPasskeys(recordIds: List<Long>, databaseId: Long?, folderId: String? = null) {
+        requireNotNull(databaseId) { "Use a verified cross-format transfer to leave MDBX; source retained" }
+        for (id in recordIds.distinct()) {
+            transferToMdbx(id, databaseId, folderId, copy = false, acknowledgeResult = true)
         }
-        val previousMdbxPasskeys = existingPasskeys.filter { it.mdbxDatabaseId != null }
-        commitMirrorThenRoom(
-            mirrorCommit = {
-                mdbxRepository?.upsertPasskeys(passkeysForMdbx)
-                mdbxRepository?.deletePasskeys(
-                    previousMdbxPasskeys.filter { it.mdbxDatabaseId != databaseId }
-                )
-            },
-            roomCommit = {
-                passkeyDao.updateMdbxDatabaseForPasskeys(
-                    recordIds,
-                    databaseId,
-                    folderId.takeIf { databaseId != null }
-                )
-            },
-            rollbackMirror = {
-                mdbxRepository?.deletePasskeys(passkeysForMdbx)
-                mdbxRepository?.upsertPasskeys(previousMdbxPasskeys)
-            }
-        )
     }
 
     suspend fun syncKeePassPasskeys(

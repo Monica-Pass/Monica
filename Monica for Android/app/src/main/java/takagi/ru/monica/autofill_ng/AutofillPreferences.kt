@@ -66,6 +66,9 @@ class AutofillPreferences(private val context: Context) {
         private val KEY_V2_DEFAULT_BITWARDEN_VAULT_ID = longPreferencesKey("v2_default_bitwarden_vault_id")
         private val KEY_V2_DEFAULT_MDBX_DATABASE_ID = longPreferencesKey("v2_default_mdbx_database_id")
 
+        private val KEY_SAVE_SCOPE_FOLLOW_DEFAULT = booleanPreferencesKey("save_scope_follow_default")
+        private val KEY_SAVE_SCOPE_SOURCES = stringSetPreferencesKey("save_scope_sources")
+
         // 内联建议（输入法候选栏内嵌自动填充）
         private val KEY_INLINE_SUGGESTIONS_ENABLED = booleanPreferencesKey("inline_suggestions_enabled")
 
@@ -324,6 +327,26 @@ class AutofillPreferences(private val context: Context) {
 
     /** Read source and its ID from one DataStore version, including legacy keys. */
     val v2DefaultScope: Flow<AutofillScope> = context.dataStore.data.map(::readV2DefaultScope)
+
+    val saveCheckScope: Flow<AutofillSaveScope> = context.dataStore.data.map(::readSaveCheckScope)
+
+    // Resolve both settings atomically. Following the default remains dynamic.
+    val effectiveSaveCheckScopes: Flow<Set<AutofillScope>> = context.dataStore.data.map {
+        readSaveCheckScope(it).resolve(readV2DefaultScope(it))
+    }
+
+    private fun readSaveCheckScope(preferences: Preferences) = AutofillSaveScope(
+        preferences[KEY_SAVE_SCOPE_FOLLOW_DEFAULT] ?: true,
+        preferences[KEY_SAVE_SCOPE_SOURCES].orEmpty(),
+    )
+
+    suspend fun setSaveCheckScope(scope: AutofillSaveScope) {
+        require(scope.followDefault || scope.sources.isNotEmpty())
+        context.dataStore.edit {
+            it[KEY_SAVE_SCOPE_FOLLOW_DEFAULT] = scope.followDefault
+            it[KEY_SAVE_SCOPE_SOURCES] = scope.sources
+        }
+    }
 
     private fun readV2DefaultScope(preferences: Preferences): AutofillScope {
         val source = runCatching {

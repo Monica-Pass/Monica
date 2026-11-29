@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">Не удалось проверить некоторые записи</string>
     <string name="autofill_save_scan_incomplete_description">Подходящая запись уже может существовать. Повторите попытку, выберите загруженную запись или явно выберите создание новой.</string>
+    <string name="autofill_save_scan_loading">Поиск существующих аккаунтов</string>
+    <string name="autofill_save_scan_loading_description">Пока проверяются другие источники, можно выбрать найденный аккаунт или сохранить новую запись.</string>
+    <string name="autofill_save_scan_progress_count">Проверено источников: %1$d из %2$d</string>
 </resources>

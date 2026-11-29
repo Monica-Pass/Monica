@@ -49,10 +49,15 @@ class MdbxSchema88MigrationTest {
                 if (table == "timeline_targets") row.put("eventId", "synthetic-event")
                 sql.insertOrThrow(table, null, row)
             }
-            if (version == 87) {
+            if (version >= 87) {
                 listOf("password_entries", "secure_items", "passkeys").forEach { table ->
                     sql.execSQL("ALTER TABLE $table ADD COLUMN mdbx_native_ref TEXT DEFAULT NULL")
                     sql.execSQL("UPDATE $table SET mdbx_native_ref='opaque-existing-native-reference'")
+                }
+            }
+            if (version >= 88) {
+                listOf("mdbx_attachment_id", "mdbx_operation_id", "mdbx_pending_action").forEach {
+                    sql.execSQL("ALTER TABLE attachments ADD COLUMN $it TEXT DEFAULT NULL")
                 }
             }
             sql.version = version
@@ -63,7 +68,7 @@ class MdbxSchema88MigrationTest {
         val names = sql.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name != 'room_master_table' ORDER BY name", null).use {
             buildList { while (it.moveToNext()) add(it.getString(0)) }
         }
-        return names.associateWith { table ->
+        return names.filter { columns == null || it in columns }.associateWith { table ->
             sql.rawQuery("SELECT ${columns?.get(table)?.joinToString(",") { "`$it`" } ?: "*"} FROM `$table` ORDER BY rowid", null).use { cursor ->
                 buildList { while (cursor.moveToNext()) add((0 until cursor.columnCount).map { column ->
                     when (cursor.getType(column)) {
@@ -78,7 +83,7 @@ class MdbxSchema88MigrationTest {
 
     private fun raw(name: String) = SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE)
     private fun current(name: String, migration: Boolean = true) = Room.databaseBuilder(context, PasswordDatabase::class.java, name)
-        .apply { if (migration) addMigrations(PasswordDatabase.MIGRATION_85_87, PasswordDatabase.MIGRATION_86_87, PasswordDatabase.MIGRATION_87_88) }.build()
+        .apply { if (migration) addMigrations(PasswordDatabase.MIGRATION_85_87, PasswordDatabase.MIGRATION_86_87, PasswordDatabase.MIGRATION_87_88, PasswordDatabase.MIGRATION_88_89) }.build()
     private fun columns(sql: SQLiteDatabase) = rows(sql).keys.associateWith { table ->
         sql.rawQuery("PRAGMA table_info(`$table`)", null).use { cursor -> buildList { while(cursor.moveToNext()) add(cursor.getString(1)) } }
     }
@@ -91,11 +96,12 @@ class MdbxSchema88MigrationTest {
             assertTrue(before.size >= 30)
             current(name).use { db ->
                 val sql = db.openHelper.writableDatabase
-                assertEquals(88, sql.version)
+                assertEquals(89, sql.version)
+                sql.query("SELECT COUNT(*) FROM passkey_transfer_states").use { assertTrue(it.moveToFirst()); assertEquals(0,it.getInt(0)) }
                 for (table in listOf("password_entries", "secure_items", "passkeys")) {
                     sql.query("SELECT mdbx_native_ref FROM $table").use {
                         assertTrue(it.moveToFirst())
-                        if (version == 87) assertEquals("opaque-existing-native-reference", it.getString(0)) else assertTrue(it.isNull(0))
+                        if (version >= 87) assertEquals("opaque-existing-native-reference", it.getString(0)) else assertTrue(it.isNull(0))
                     }
                 }
                 sql.query("SELECT mdbx_attachment_id,mdbx_operation_id,mdbx_pending_action FROM attachments").use {
@@ -114,6 +120,7 @@ class MdbxSchema88MigrationTest {
     @Test fun schema85PreservesEveryLegacyColumn() = runBlocking { migrate(85) }
     @Test fun schema86PreservesEveryLegacyColumn() = runBlocking { migrate(86) }
     @Test fun schema87PreservesNativeReferences() = runBlocking { migrate(87) }
+    @Test fun schema88PreservesEveryLegacyColumn() = runBlocking { migrate(88) }
     @Test fun missingMigrationKeepsOriginal() {
         val name="mdbx-schema88-no-migration-${UUID.randomUUID()}"
         try {
@@ -135,9 +142,9 @@ class MdbxSchema88MigrationTest {
     @Test fun futureSchemaRefusesDestructiveDowngrade() {
         val name="mdbx-schema88-future-${UUID.randomUUID()}"
         try {
-            fixture(name,89); val before=raw(name).use { rows(it) }
+            fixture(name,90); val before=raw(name).use { rows(it) }
             current(name).use { assertTrue(runCatching { it.openHelper.writableDatabase }.isFailure) }
-            raw(name).use { assertEquals(89,it.version); assertEquals(before,rows(it)) }
+            raw(name).use { assertEquals(90,it.version); assertEquals(before,rows(it)) }
         } finally { context.deleteDatabase(name) }
     }
 }

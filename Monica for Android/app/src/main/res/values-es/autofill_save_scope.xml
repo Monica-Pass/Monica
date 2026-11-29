@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">Bases de datos que comprobar al guardar</string>
+    <string name="autofill_save_scope_description">Busca cuentas existentes en estas bases de datos para ofrecer actualizaciones. No limita dónde crear una entrada nueva.</string>
+    <string name="autofill_save_scope_follow">Seguir el alcance de lista predeterminado</string>
+    <string name="autofill_save_scope_custom">Seleccionar varias bases de datos</string>
+    <string name="autofill_save_scope_count">%1$d seleccionadas</string>
+</resources>

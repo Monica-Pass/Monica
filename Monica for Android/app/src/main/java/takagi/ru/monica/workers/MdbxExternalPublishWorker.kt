@@ -29,10 +29,32 @@ class MdbxExternalPublishWorker(context: Context, params: WorkerParameters) : Co
     companion object {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val mutex = Mutex()
+        private val foreground = MdbxForegroundSyncQueue(scope)
         internal fun eligible(row: LocalMdbxDatabase) = row.isUsable &&
             row.engineTypeEnum == MdbxEngineType.RUST_MDBX2 && row.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL
         fun enqueue(context: Context, id: Long) {
             val app = context.applicationContext
+            if (SessionManager.isUnlocked.value && Mdbx2NativeReadSessions.isForeground) {
+                val generation = SessionManager.lockGeneration.value
+                val foregroundGeneration = Mdbx2NativeReadSessions.foregroundGeneration
+                foreground.enqueue(id) {
+                    if (SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+                        Mdbx2NativeReadSessions.isForeground && Mdbx2NativeReadSessions.foregroundGeneration == foregroundGeneration) {
+                        val dao = PasswordDatabase.getDatabase(app).localMdbxDatabaseDao()
+                        val row = dao.getDatabaseById(id)
+                        if (row != null && eligible(row)) {
+                            val queue = MdbxExternalPublicationQueue(app, dao, SecurityManager(app))
+                            // Recovery may first settle an older frozen batch. Drain the newer
+                            // local commit promptly too; sustained edits retain a queued successor.
+                            for (pass in 0 until 3) {
+                                if (SessionManager.lockGeneration.value != generation ||
+                                    Mdbx2NativeReadSessions.foregroundGeneration != foregroundGeneration) break
+                                if (queue.flush(id)) break
+                            }
+                        }
+                    }
+                }
+            }
             scope.launch {
                 try { mutex.withLock {
                     val row = PasswordDatabase.getDatabase(app).localMdbxDatabaseDao().getDatabaseById(id) ?: return@withLock

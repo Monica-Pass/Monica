@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">Database da controllare al salvataggio</string>
+    <string name="autofill_save_scope_description">Cerca account esistenti in questi database per proporre aggiornamenti. Non limita la destinazione delle nuove voci.</string>
+    <string name="autofill_save_scope_follow">Segui l’ambito predefinito dell’elenco</string>
+    <string name="autofill_save_scope_custom">Scegli più database</string>
+    <string name="autofill_save_scope_count">%1$d selezionati</string>
+</resources>

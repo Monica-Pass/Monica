@@ -4,24 +4,31 @@
 
 **中文** | [English](README_EN.md) | [日本語](README_JA.md) | [Tiếng Việt](README_VI.md) | [Русский](README_RU.md) | [黑羽川](彩蛋语言备份/README_Nya.md)
 
-<img src="image/themepng.png" alt="Monica App Icon" width="500" />
+<img src="image/themepng.png" alt="Monica App Icon" width="420" />
 
 <p><strong>聚合 Bitwarden 与 KeePass 的本地优先密码库</strong></p>
 <p>Android · Local Vault · TOTP · WebDAV Backup</p>
 
+[![Release](https://img.shields.io/github/v/release/Monica-Pass/Monica?style=for-the-badge&logo=github&color=6750A4)](https://github.com/Monica-Pass/Monica/releases) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#getting-started) [![GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-546E7A?style=for-the-badge)](LICENSE)
 
-[![Release](https://img.shields.io/github/v/release/Monica-Pass/Monica?style=flat-square)](https://github.com/Monica-Pass/Monica/releases)
-[![Downloads](https://img.shields.io/github/downloads/Monica-Pass/Monica/total?style=flat-square)](https://github.com/Monica-Pass/Monica/releases)
-[![Last Commit](https://img.shields.io/github/last-commit/Monica-Pass/Monica?style=flat-square)](https://github.com/Monica-Pass/Monica/commits)
-[![QQ群](https://img.shields.io/badge/QQ群-1087865010-12B7F5?style=flat-square&logo=tencentqq&logoColor=white)](https://qm.qq.com/q/2vTdTkHV3u)
-[![Telegram](https://img.shields.io/badge/Telegram-Monica%20Community-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/+IZUDLL-vWOA1Y2U1)
+[![Stars](https://img.shields.io/github/stars/Monica-Pass/Monica?style=flat-square&color=6750A4)](https://github.com/Monica-Pass/Monica/stargazers) [![Downloads](https://img.shields.io/github/downloads/Monica-Pass/Monica/total?style=flat-square&color=2E7D6F)](https://github.com/Monica-Pass/Monica/releases) [![Last commit](https://img.shields.io/github/last-commit/Monica-Pass/Monica?style=flat-square&color=5C6BC0)](https://github.com/Monica-Pass/Monica/commits)
 
-[![爱发电](https://img.shields.io/badge/爱发电-JoyinJoester-ea4aaa?style=flat-square)](https://afdian.com/a/JoyinJoester)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-joyinjoester-29ABE0?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/joyinjoester)
-[![PayPal](https://img.shields.io/badge/PayPal-Support%20Monica-FFD140?style=flat-square&logo=paypal&logoColor=00457C)](https://www.paypal.com/ncp/payment/BHSYWK73CA8FW)
-[![Liberapay · EUR](https://img.shields.io/badge/Liberapay-EUR-F6C915?style=flat-square&logo=liberapay&logoColor=black)](https://liberapay.com/JoyinJoester)
-<br>
-<a href="https://trendshift.io/repositories/27059" target="_blank"><img src="https://trendshift.io/api/badge/repositories/27059" alt="JoyinJoester%2FMonica | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+[![Telegram](https://img.shields.io/badge/Telegram-Monica-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+IZUDLL-vWOA1Y2U1) [![QQ 1087865010](https://img.shields.io/badge/QQ-1087865010-12B7F5?style=for-the-badge&logo=qq&logoColor=white)](https://qm.qq.com/q/2vTdTkHV3u)
+
+<p align="center">
+  <a href="https://afdian.com/a/JoyinJoester"><img src="https://img.shields.io/badge/Afdian-JoyinJoester-EA4AAA?style=for-the-badge" alt="Afdian" /></a>
+  <a href="https://ko-fi.com/joyinjoester"><img src="https://img.shields.io/badge/Ko--fi-Support-29ABE0?style=for-the-badge&amp;logo=kofi&amp;logoColor=white" alt="Ko-fi" /></a>
+  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW">
+    <img src="https://img.shields.io/badge/PayPal-Support%20Monica-FFD140?style=for-the-badge&amp;logo=paypal&amp;logoColor=003087" alt="通过 PayPal 支持 Monica" />
+  </a>
+  <a href="https://liberapay.com/JoyinJoester">
+    <img src="https://img.shields.io/badge/Liberapay-EUR-F6C915?style=for-the-badge&amp;logo=liberapay&amp;logoColor=black" alt="Liberapay · EUR (€)" />
+  </a>
+</p>
+
+<a href="https://trendshift.io/repositories/27059"><img src="https://trendshift.io/api/badge/repositories/27059" alt="Monica | Trendshift" width="250" height="55" /></a>
+
+[使用文档](https://monica-pass.github.io/MonicaDocs/) · [赞助与支持](#support) · [快速开始](#getting-started) · [开发指南](#development) · [社区与支持](#community) · [致谢与来源](#credits) · [贡献者](#contributors)
 
 </div>
 
@@ -34,10 +41,12 @@ Monica 是一个聚合 **Bitwarden** 与 **KeePass** 的本地密码库（Local 
 
 > [!IMPORTANT]
 > **Android 密钥环境与备份**：在已有数据的设备上使用或切换 OMK / OhMyKeymint、Keystore / KeyMint 替换模块，或刷机、迁移系统前，请先导出独立的加密备份，并在不覆盖原库的环境中验证恢复。仅记住主密码或复制应用数据目录，不能保证所有历史数据都能在密钥环境变化后解密。
-
-1.0.331 增加需原主密码和明确确认的独立恢复路径：已有恢复材料有效时，即使 Android Keystore 不可用，也可恢复原 MDK 和加密配置。正常使用不自动切换后端，原文件与系统 alias 保留。它不补造永久丢失的旧密钥，也不代表硬件绑定项目或未迁移历史数据已全部可恢复。
+>
+> 1.0.331 增加需原主密码和明确确认的独立恢复路径：已有恢复材料有效时，即使 Android Keystore 不可用，也可恢复原 MDK 和加密配置。正常使用不自动切换后端，原文件与系统 alias 保留。它不补造永久丢失的旧密钥，也不代表硬件绑定项目或未迁移历史数据已全部可恢复。
 >
 > 若已出现读取失败，请保留原应用数据与恢复材料，避免清除数据、卸载应用或重建密钥。说明与处理边界见[Android 密钥环境与数据恢复](Monica%20for%20Android/docs/security/keystore-environment.md)。
+
+<a id="getting-started"></a>
 
 ## 用户先看
 
@@ -104,7 +113,9 @@ MDBX 是 Monica 正在推进的本地优先加密 vault 格式。它不是简单
 
 ---
 
-## 赞助支持
+<a id="support"></a>
+
+## 赞助与支持
 
 如果 Monica 对你有帮助，欢迎支持持续开发与安全投入。
 
@@ -116,18 +127,14 @@ MDBX 是 Monica 正在推进的本地优先加密 vault 格式。它不是简单
 
 <br/>
 
-<p align="center">
-  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW">
-    <img src="https://img.shields.io/badge/PayPal-Support%20Monica-FFD140?style=for-the-badge&amp;logo=paypal&amp;logoColor=003087" alt="通过 PayPal 支持 Monica" />
-  </a>
-  <a href="https://liberapay.com/JoyinJoester">
-    <img src="https://img.shields.io/badge/Liberapay-EUR-F6C915?style=for-the-badge&amp;logo=liberapay&amp;logoColor=black" alt="Liberapay · EUR (€)" />
-  </a>
-</p>
+[爱发电 / Afdian](https://afdian.com/a/JoyinJoester) · [Ko-fi](https://ko-fi.com/joyinjoester) · [PayPal](https://www.paypal.com/ncp/payment/BHSYWK73CA8FW) · [Liberapay](https://liberapay.com/JoyinJoester)
 
 你的支持将优先用于:
+
 - 安全审计与加密方案强化。
+
 - Android 体验优化与稳定性改进。
+
 - 跨端功能统一与文档维护。
 
 <!-- afdian-sponsors:start -->
@@ -152,6 +159,8 @@ MDBX 是 Monica 正在推进的本地优先加密 vault 格式。它不是简单
 <!-- afdian-sponsors:end -->
 
 ---
+
+<a id="development"></a>
 
 ## 开发者信息
 
@@ -211,26 +220,53 @@ cd "Monica for Android"
 
 ---
 
-## 致谢
+<a id="community"></a>
 
-Monica 的设计、兼容性适配与部分功能方向，受到了以下优秀开源项目和软件的启发与帮助：
+## 社区与支持
 
-- [AtomGit](https://atomgit.com/Monica-Pass/Monica) - 在国内托管 Monica，帮助中国大陆用户更快访问项目。
-- [Keyguard](https://github.com/AChep/keyguard-app) - Android 端密码管理器的交互设计与体验参考。
-- [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer) - Android 端密码库滚动条样式参考。
-- [Bitwarden](https://bitwarden.com/) - 开源密码管理生态、Vault 模型与同步能力的重要参考。
-- [KeePass](https://keepass.info/) - 本地密码库理念与 `.kdbx` 生态兼容的重要基础。
-- [Stratum Auth](https://github.com/stratumauth/app) - 身份验证器体验、图标资源与相关兼容支持参考。
-- [Steam Desktop Authenticator](https://github.com/Jessecar96/SteamDesktopAuthenticator) - Steam maFile 格式、Steam Guard 与交易确认兼容性的参考。
-- [steamguard-cli](https://github.com/dyc3/steamguard-cli) - Steam Guard 登录、令牌迁移与确认协议实现的参考。
-- [AnotherVaporAuth](https://github.com/freefrank/AnotherVaporAuth) - Steam 移动验证器、登录批准与确认流程体验的参考。
+[Telegram](https://t.me/+IZUDLL-vWOA1Y2U1) · [QQ · 1087865010](https://qm.qq.com/q/2vTdTkHV3u)
+
+- 问题反馈与功能建议：[Monica 主仓库](https://github.com/Monica-Pass/Monica/issues)
+- [赞助支持](#support)
+
+### F-Droid 打包与联系
+
+F-Droid 元数据或打包问题： [joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
+
+**友情链接** · [Linux.do](https://linux.do) · [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
 
 ---
 
-## 友情链接
+<a id="credits"></a>
 
-- [Linux.do](https://linux.do)
-- [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
+## 致谢与来源
+
+Monica 的设计、兼容性适配与部分功能方向，受到了以下项目与软件的启发与帮助：
+
+| 项目 | 参考与使用范围 | 许可证 / 来源 |
+| --- | --- | --- |
+| [AtomGit](https://atomgit.com/Monica-Pass/Monica) | 在国内托管 Monica，帮助中国大陆用户更快访问项目。 | 托管平台，不适用 |
+| [Keyguard](https://github.com/AChep/keyguard-app) | Android 端密码管理器的交互设计与体验参考。 | [All Rights Reserved](https://github.com/AChep/keyguard-app/blob/master/LICENSE) |
+| [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer) | Android 端密码库滚动条样式参考。 | [Proprietary License](https://github.com/PixelPlayerHQ/PixelPlayer/blob/master/LICENSE) |
+| [Bitwarden](https://bitwarden.com/) | 开源密码管理生态、Vault 模型与同步能力的重要参考。 | 客户端: [GPL-3.0](https://github.com/bitwarden/clients/blob/main/LICENSE.txt); 服务器: [AGPL-3.0](https://github.com/bitwarden/server/blob/main/LICENSE.txt); 部分组件: [Bitwarden License](https://github.com/bitwarden/clients/blob/main/LICENSE_BITWARDEN.txt) |
+| [KeePass](https://keepass.info/) | 本地密码库理念与 `.kdbx` 生态兼容的重要基础。 | [GPL-2.0-or-later](https://keepass.info/help/v2/license.html) |
+| [Stratum Auth](https://github.com/stratumauth/app) | 验证器图标：v1.4.0 的 icons / extraicons。 | GPL-3.0 · [v1.4.0](https://github.com/stratumauth/app/releases/tag/v1.4.0) · [icons](https://github.com/stratumauth/app/tree/v1.4.0/icons) / [extraicons](https://github.com/stratumauth/app/tree/v1.4.0/extraicons) |
+| [Steam Desktop Authenticator](https://github.com/Jessecar96/SteamDesktopAuthenticator) | Steam maFile 格式、Steam Guard 与交易确认兼容性的参考。 | [MIT](https://github.com/Jessecar96/SteamDesktopAuthenticator/blob/master/LICENSE) |
+| [steamguard-cli](https://github.com/dyc3/steamguard-cli) | Steam Guard 登录、令牌迁移与确认协议实现的参考。 | [GPL-3.0](https://github.com/dyc3/steamguard-cli/blob/master/LICENSE) |
+| [AnotherVaporAuth](https://github.com/freefrank/AnotherVaporAuth) | Steam 移动验证器、登录批准与确认流程体验的参考。 | [MIT](https://github.com/freefrank/AnotherVaporAuth/blob/main/LICENSE) |
+| [SVG Credit Card & Payment Icons](https://github.com/aaronfagan/svg-credit-card-payment-icons) | 银行卡与支付方式图标。 | [Apache-2.0](https://github.com/aaronfagan/svg-credit-card-payment-icons/blob/main/LICENSE) |
+| [HyperPasskey](https://github.com/Howard20181/HyperPasskey) | HyperOS 可选模块的部分 Hook 实现。 | [GPL-3.0](Monica%20for%20Android/app/src/main/assets/licenses/HyperPasskey-GPL-3.0.txt) · [来源说明](Monica%20for%20Android/app/src/main/assets/licenses/hyperos-builtins.txt) |
+| [CredentialProviderManager](https://github.com/dingwen07/CredentialProviderManager) | 凭据提供方与系统配置诊断参考。 | GPL-3.0 · [来源说明](Monica%20for%20Android/app/src/main/assets/licenses/hyperos-builtins.txt) |
+| [password-manager-switch](https://github.com/cr-zhichen/password-manager-switch) | Shizuku 默认密码管理器设置逻辑。 | [MIT](Monica%20for%20Android/app/src/main/assets/licenses/password-manager-switch.txt) |
+| [ImageToolbox](https://github.com/T8RIN/ImageToolbox) | 圆润轨道与花形滑钮，改编自 T8RIN。 | [Apache-2.0](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox-Apache-2.0.txt) · [来源说明](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox.txt) |
+
+品牌名称与 Logo 的商标权归各自权利人所有。
+
+### 许可证
+
+Copyright (c) 2025 JoyinJoester
+
+Monica 基于 [GNU General Public License v3.0](LICENSE) 开源发布。
 
 ---
 
@@ -238,60 +274,44 @@ Monica 的设计、兼容性适配与部分功能方向，受到了以下优秀�
 
 [![Star History Chart](https://api.star-history.com/svg?repos=Monica-Pass/Monica&type=Date)](https://star-history.com/#Monica-Pass/Monica&Date)
 
----
+[Trendshift](https://trendshift.io/repositories/27059)
+
+<a id="contributors"></a>
 
 ## 贡献者
 
-![贡献者](.github/assets/contributor-flag.svg)
+感谢每一位参与代码、翻译、测试、问题反馈和文档改进的朋友。
 
----
+<p align="center">
+  <img src=".github/assets/contributor-flag.svg" alt="贡献者" width="660" />
+</p>
 
-## 社区与支持
+以下为 Monica 主仓库与 F-Droid 仓库的 GitHub 贡献账号，按账号去重。
 
-- Telegram 群组：[加入 Monica 社区](https://t.me/+IZUDLL-vWOA1Y2U1)
+<!-- contributors:start -->
+<table align="center">
+<tbody>
+<tr>
+  <td align="center"><a href="https://github.com/JoyinJoester"><img src="https://avatars.githubusercontent.com/u/87232423?v=4&amp;s=96" width="64" height="64" alt="JoyinJoester" /><br /><sub><b>JoyinJoester</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Junyxor"><img src="https://avatars.githubusercontent.com/u/130233273?v=4&amp;s=96" width="64" height="64" alt="Junyxor" /><br /><sub><b>Junyxor</b></sub></a></td>
+  <td align="center"><a href="https://github.com/aiguozhi123456"><img src="https://avatars.githubusercontent.com/u/126325311?v=4&amp;s=96" width="64" height="64" alt="aiguozhi123456" /><br /><sub><b>aiguozhi123456</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Mrmiaomrzh"><img src="https://avatars.githubusercontent.com/u/189438881?v=4&amp;s=96" width="64" height="64" alt="Mrmiaomrzh" /><br /><sub><b>Mrmiaomrzh</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Chaniug"><img src="https://avatars.githubusercontent.com/u/35595273?v=4&amp;s=96" width="64" height="64" alt="Chaniug" /><br /><sub><b>Chaniug</b></sub></a></td>
+  <td align="center"><a href="https://github.com/claude"><img src="https://avatars.githubusercontent.com/u/81847?v=4&amp;s=96" width="64" height="64" alt="claude" /><br /><sub><b>claude</b></sub></a></td>
+</tr>
+<tr>
+  <td align="center"><a href="https://github.com/buzhidao10068"><img src="https://avatars.githubusercontent.com/u/200157145?v=4&amp;s=96" width="64" height="64" alt="buzhidao10068" /><br /><sub><b>buzhidao10068</b></sub></a></td>
+  <td align="center"><a href="https://github.com/tommynok"><img src="https://avatars.githubusercontent.com/u/69355171?v=4&amp;s=96" width="64" height="64" alt="tommynok" /><br /><sub><b>tommynok</b></sub></a></td>
+  <td align="center"><a href="https://github.com/qisumi"><img src="https://avatars.githubusercontent.com/u/29310111?v=4&amp;s=96" width="64" height="64" alt="qisumi" /><br /><sub><b>qisumi</b></sub></a></td>
+  <td align="center"><a href="https://github.com/1parado"><img src="https://avatars.githubusercontent.com/u/98088789?v=4&amp;s=96" width="64" height="64" alt="1parado" /><br /><sub><b>1parado</b></sub></a></td>
+  <td align="center"><a href="https://github.com/XMZO"><img src="https://avatars.githubusercontent.com/u/50775621?v=4&amp;s=96" width="64" height="64" alt="XMZO" /><br /><sub><b>XMZO</b></sub></a></td>
+  <td align="center"><a href="https://github.com/wzcv"><img src="https://avatars.githubusercontent.com/u/16702445?v=4&amp;s=96" width="64" height="64" alt="wzcv" /><br /><sub><b>wzcv</b></sub></a></td>
+</tr>
+<tr>
+  <td align="center"><a href="https://github.com/wan-ans"><img src="https://avatars.githubusercontent.com/u/104829459?v=4&amp;s=96" width="64" height="64" alt="wan-ans" /><br /><sub><b>wan-ans</b></sub></a></td>
+</tr>
+</tbody>
+</table>
+<!-- contributors:end -->
 
----
-
-## 许可证
-
-Copyright (c) 2025 JoyinJoester
-
-Monica 基于 [GNU General Public License v3.0](LICENSE) 开源发布。
-
-## 第三方图标标注
-
-- 本项目本地打包了来自 [Stratum Auth app](https://github.com/stratumauth/app) 的图标资源（版本 [v1.4.0](https://github.com/stratumauth/app/releases/tag/v1.4.0)，目录 [icons](https://github.com/stratumauth/app/tree/v1.4.0/icons) / [extraicons](https://github.com/stratumauth/app/tree/v1.4.0/extraicons)，GPL-3.0）。
-- 银行卡/支付卡图标来源：[SVG Credit Card & Payment Icons](https://github.com/aaronfagan/svg-credit-card-payment-icons)（Apache-2.0）。
-- 品牌名称与 Logo 的商标权归各自权利人所有。
-
-## F-Droid contact
-
-For F-Droid metadata or packaging issues, contact: joyin8888@foxmail.com
-
-
-## HyperOS 参考项目与致谢
-
-感谢以下开源项目对 Monica 的 HyperOS 兼容适配提供帮助：
-
-- [Howard20181/HyperPasskey](https://github.com/Howard20181/HyperPasskey)（GPL-3.0）：内置可选模块的部分 Hook 实现来源，包括安全中心配置重置拦截、系统设置页、凭据选择界面及跨设备兼容。
-- [dingwen07/CredentialProviderManager](https://github.com/dingwen07/CredentialProviderManager)（GPL-3.0）：凭据提供方、自动填充服务及系统配置诊断的设计参考。
-- [cr-zhichen/password-manager-switch](https://github.com/cr-zhichen/password-manager-switch)（MIT）：默认密码管理器配置工具的系统设置读写、校验与恢复逻辑来源。
-
-具体参考版本与适配范围见[HyperOS 来源说明](Monica%20for%20Android/app/src/main/assets/licenses/hyperos-builtins.txt)；随包保留 [HyperPasskey GPL-3.0 许可证](Monica%20for%20Android/app/src/main/assets/licenses/HyperPasskey-GPL-3.0.txt)及 [password-manager-switch MIT 声明](Monica%20for%20Android/app/src/main/assets/licenses/password-manager-switch.txt)。1.0.328 的内置模块为实验功能，默认关闭，需要兼容的模块框架，尚未经过 HyperOS 实体机验证。
-
-### Shizuku default password manager / 默认密码管理器
-
-The Android 14+ helper in developer and autofill settings adapts the secure-settings transaction logic from [cr-zhichen/password-manager-switch](https://github.com/cr-zhichen/password-manager-switch) (MIT, copyright 2026 cr-zhichen). It targets the installed Monica edition for the current Android user, verifies writes, and supports restoring the previous configuration. The original MIT notice is included in [MIT notice](Monica%20for%20Android/app/src/main/assets/licenses/password-manager-switch.txt).
-
-开发者设置与自动填充设置中的 Shizuku 入口参考上述原项目（MIT），用于 HyperOS 隐藏第三方密码管理器设置入口的情况。仅设置当前 Monica 版本，不导入原项目的自更新等功能；系统设置读回成功不代表所有 HyperOS 通行密钥流程均已验证。
-
-On multi-user devices, Shizuku may also require Monica to be installed for the owner user before starting the helper for a secondary user. Only the calling user settings are changed.
-多用户设备上，Shizuku 可能需要主用户也安装 Monica 才能启动副用户的辅助服务；实际更改仍限定于调用用户。
-
-## ImageToolbox 滑块来源
-
-滑块的圆润填充轨道与旋转花形滑钮改编自 [T8RIN/ImageToolbox](https://github.com/T8RIN/ImageToolbox)（Apache-2.0），使用 `FancySlider.kt` 和 `MaterialStarShape.kt`，原作者为 T8RIN（Malik Mukhametzyanov）。Monica 适配了 Material3 交互、按移动距离正反滚动、拖动轻触觉反馈与应用／系统设置。参考版本、文件及修改范围见[来源说明](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox.txt)，完整 [Apache-2.0 许可证](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox-Apache-2.0.txt)随应用保留。
-
-交互强度另参考 ImageToolbox 的 1 轻（CONTEXT_CLICK）／2 强（LONG_PRESS）档位。Monica 在调节强度时直接反馈，提供请求被拒时的一次触摸用途短震兼容处理；由应用内开关和强度控制，不要求预先开启系统触觉。
-
-多选菜单采用紧凑的无背景图标按钮；主题对比度与窄屏布局由 Monica 独立实现。
+完整贡献记录：[Monica](https://github.com/Monica-Pass/Monica/graphs/contributors) · [F-Droid](https://github.com/Monica-Pass/Monica-Fdroid/graphs/contributors)

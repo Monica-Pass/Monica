@@ -241,16 +241,15 @@ internal fun PasswordQuickFolderBreadcrumbBanner(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (mdbxSyncState != null) {
-                    MdbxPathSyncActions(state = mdbxSyncState)
-                }
-
                 PasswordQuickFolderBreadcrumbPath(
                     breadcrumbs = breadcrumbs,
                     currentFilter = currentFilter,
                     onNavigate = onNavigate,
                     modifier = Modifier.weight(1f)
                 )
+                if (mdbxSyncState != null) {
+                    MdbxPathSyncActions(state = mdbxSyncState)
+                }
             }
         }
     }
@@ -585,8 +584,7 @@ internal fun MdbxPathSyncActions(state: MdbxPathSyncState) {
     }
     Row(
         modifier = Modifier
-            .height(36.dp)
-            .animateContentSize(animationSpec = tween(durationMillis = 220)),
+            .height(36.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

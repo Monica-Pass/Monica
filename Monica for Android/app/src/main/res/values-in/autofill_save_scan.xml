@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">Beberapa entri tidak dapat diperiksa</string>
     <string name="autofill_save_scan_incomplete_description">Entri yang cocok mungkin sudah ada. Coba lagi, pilih entri yang dimuat, atau pilih secara eksplisit untuk membuat entri baru.</string>
+    <string name="autofill_save_scan_loading">Memeriksa akun yang ada</string>
+    <string name="autofill_save_scan_loading_description">Anda dapat memilih akun yang ditemukan atau menyimpan entri baru saat sumber lain masih diperiksa.</string>
+    <string name="autofill_save_scan_progress_count">%1$d dari %2$d sumber diperiksa</string>
 </resources>

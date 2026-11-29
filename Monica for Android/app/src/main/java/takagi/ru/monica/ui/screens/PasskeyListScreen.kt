@@ -665,7 +665,7 @@ fun PasskeyListScreen(
             )
         }
         val moved = updateResult.getOrThrow()
-        val persisted = if (action == UnifiedMoveAction.COPY) viewModel.copyPasskey(moved) else viewModel.updatePasskey(moved)
+        val persisted = viewModel.transferPasskey(moved, copy = action == UnifiedMoveAction.COPY)
         if (persisted.isFailure) {
             return Result.failure(
                 persisted.exceptionOrNull()

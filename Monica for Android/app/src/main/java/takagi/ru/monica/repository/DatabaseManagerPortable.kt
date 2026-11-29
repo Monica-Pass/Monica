@@ -89,6 +89,13 @@ internal suspend fun managerMoveLocal(repo: DatabaseManagerRepository, row: Mdbx
 /** Shared backup/import codecs keep extended credentials and attachment handling consistent. */
 internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, source: DatabaseManagerLocation,
     target: DatabaseManagerLocation, row: MdbxStructureNode, copy: Boolean, batch: DatabaseManagerTransferContext) {
+    if (source.database == ImportDestination.Local && target.database.kind == ImportDestinationKind.MDBX &&
+        row.id.startsWith("passkey:")) {
+        val transfer = PasskeyMdbxTransfer(repo.context)
+        val recordId = row.id.substringAfter(':').toLong()
+        transfer.transfer(recordId, target.database.databaseId, target.folderId, copy, acknowledgeResult = true)
+        return
+    }
     managerPreflightPortable(repo, source, row)
     val loader = DatabaseExportSnapshotLoader(repo.context)
     val sourceRevision = repo.browse(source).revision

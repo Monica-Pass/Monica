@@ -47,9 +47,10 @@ import takagi.ru.monica.keepass.KeePassPendingChangeDao
         MdbxSyncStateEntity::class,
         // KeePass entry-level pending changes
         KeePassPendingChange::class,
-        LegacyDedupRecoveryEntity::class
+        LegacyDedupRecoveryEntity::class,
+        PasskeyTransferState::class
     ],
-    version = 88,
+    version = 89,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -78,6 +79,7 @@ abstract class PasswordDatabase : RoomDatabase() {
     abstract fun passwordPageAggregateStackDao(): PasswordPageAggregateStackDao
     abstract fun passwordArchiveSyncMetaDao(): PasswordArchiveSyncMetaDao
     abstract fun passwordHistoryDao(): PasswordHistoryDao
+    abstract fun passkeyTransferStateDao(): PasskeyTransferStateDao
     abstract fun passkeyDao(): PasskeyDao  // Passkey DAO
     
     // Bitwarden DAOs
@@ -113,6 +115,13 @@ abstract class PasswordDatabase : RoomDatabase() {
         }
         internal val MIGRATION_86_87 = object : androidx.room.migration.Migration(86, 87) {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) = addMdbxNativeReferences(database)
+        }
+
+        internal val MIGRATION_88_89 = object : androidx.room.migration.Migration(88, 89) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL("CREATE TABLE IF NOT EXISTS passkey_transfer_states (operation_id TEXT NOT NULL PRIMARY KEY, request_key TEXT NOT NULL, target_database_id INTEGER NOT NULL, completed INTEGER NOT NULL, encrypted_intent TEXT NOT NULL)")
+                database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_passkey_transfer_states_request_key ON passkey_transfer_states(request_key)")
+            }
         }
 
         internal val MIGRATION_87_88 = object : androidx.room.migration.Migration(87, 88) {
@@ -2564,7 +2573,8 @@ abstract class PasswordDatabase : RoomDatabase() {
                         MIGRATION_86_85,
                         MIGRATION_85_87,
                         MIGRATION_86_87,
-                        MIGRATION_87_88
+                        MIGRATION_87_88,
+                        MIGRATION_88_89
                     )
                     // 启用多进程失效通知：IME 跑在 :ime 独立进程，主进程需要
                     // 感知 IME 进程对数据库的修改（例如最近填充时间戳等）。

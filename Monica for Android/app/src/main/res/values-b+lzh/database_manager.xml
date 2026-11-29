@@ -30,7 +30,7 @@
     <string name="manager_parent">上层</string>
     <string name="manager_right_pane">右栏</string>
     <string name="manager_switch_pane">换栏</string>
-    <string name="manager_resume_transfer">續傳資料夾</string>
+    <string name="manager_resume_transfer">續未竟之遷</string>
     <string name="mdbx_saved_pending_sync">已存本機 · 待同步</string>
     <string name="mdbx_saved_sync_failed">已存本機 · 同步未成</string>
 </resources>

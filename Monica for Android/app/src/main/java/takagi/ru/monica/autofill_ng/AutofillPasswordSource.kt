@@ -117,6 +117,26 @@ class AutofillPasswordSource(
 
     suspend fun load(scope: AutofillScope): List<PasswordEntry> = mutex.withLock { loadLocked(scope) }
 
+    /** Save review publishes one vault at a time. Keep earlier candidates revalidatable
+     * until an explicit selection, cancellation or lock revokes this request. */
+    internal suspend fun loadSaveMdbxDatabase(databaseId: Long): List<PasswordEntry> = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            if (!authorized()) return@withContext emptyList()
+            val registration = database.localMdbxDatabaseDao().getAvailableDatabasesSnapshot()
+                .singleOrNull { it.id == databaseId && it.isUsable }
+            val snapshot = if (registration == null) null else readMdbx(databaseId)
+            synchronized(this@AutofillPasswordSource) {
+                if (!authorized()) return@withContext emptyList()
+                mdbxRows = (mdbxRows - databaseId) +
+                    (snapshot?.let { mapOf(databaseId to it) } ?: emptyMap())
+                unavailableMdbx = (unavailableMdbx - databaseId) +
+                    if (snapshot == null || !snapshot.complete) setOf(databaseId) else emptySet()
+                loaded = true
+                snapshot?.credentials?.values?.map { it.entry }.orEmpty()
+            }
+        }
+    }
+
     private suspend fun loadLocked(scope: AutofillScope = AutofillScope.All): List<PasswordEntry> = withContext(Dispatchers.IO) {
         if (!authorized()) {
             clear()

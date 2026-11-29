@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">Certaines entrées n’ont pas pu être vérifiées</string>
     <string name="autofill_save_scan_incomplete_description">Une entrée correspondante existe peut-être déjà. Réessayez, choisissez une entrée chargée ou choisissez explicitement d’en créer une.</string>
+    <string name="autofill_save_scan_loading">Recherche de comptes existants</string>
+    <string name="autofill_save_scan_loading_description">Pendant la vérification des autres sources, vous pouvez choisir un compte trouvé ou enregistrer une nouvelle entrée.</string>
+    <string name="autofill_save_scan_progress_count">%1$d sources vérifiées sur %2$d</string>
 </resources>

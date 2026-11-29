@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">Không thể kiểm tra một số mục</string>
     <string name="autofill_save_scan_incomplete_description">Có thể đã có mục phù hợp. Hãy thử lại, chọn một mục đã tải hoặc chủ động chọn tạo mục mới.</string>
+    <string name="autofill_save_scan_loading">Đang tìm tài khoản hiện có</string>
+    <string name="autofill_save_scan_loading_description">Bạn có thể chọn tài khoản đã tìm thấy hoặc lưu mục mới trong khi các nguồn khác vẫn đang được kiểm tra.</string>
+    <string name="autofill_save_scan_progress_count">Đã kiểm tra %1$d / %2$d nguồn</string>
 </resources>

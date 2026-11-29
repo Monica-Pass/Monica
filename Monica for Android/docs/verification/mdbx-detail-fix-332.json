@@ -1,0 +1,370 @@
+{
+  "scope": "Monica Android and canonical F-Droid 1.0.332; password details only",
+  "device": {
+    "emulator": "existing MuMu",
+    "api": 35,
+    "abi": "x86_64",
+    "data": "isolated synthetic data only"
+  },
+  "shared": {
+    "files": {
+      "app/src/main/java/takagi/ru/monica/repository/MdbxRepository.kt": "e6d744bbceebd3460240fbea72a251791fbb4b3e0d6252938874e4cbbc1f9bfb",
+      "app/src/main/java/takagi/ru/monica/repository/Mdbx2Repository.kt": "bd493ddfac76e1178a62faff9861cf8cf2486f64ac17d1539195e4d6df7fb1d1",
+      "app/src/main/java/takagi/ru/monica/repository/PasswordRepository.kt": "4059e21bd8a10649e774135e2813bfd9f0aa42baa056a330bf973852a011c293",
+      "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditor.kt": "749be339ddce0a7f0669aa86c7e5d2e8b27f7d61ab7f88759e49082a5debc248",
+      "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordDetailReader.kt": "bfbe151d9fa636920e6f4e2b60d8c245f5c2026cfd8cdb45da9e1293d6319143",
+      "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordGroupIndex.kt": "ad445bf6c7f4fb45f3d9c69acbf9a93a5126e0537b046dc840ba06ab9aa6fc05",
+      "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt": "b82b72b631712711c512702caa6e7e9ca0c18009d70661c69cad2eda53d9af70",
+      "app/src/main/java/takagi/ru/monica/ui/screens/PasswordDetailScreen.kt": "81b839cd3cfb0181f256857dbce20350137d626908ff9c2f0fa0fd6fd4ca66e8",
+      "app/src/main/java/takagi/ru/monica/ui/components/ActionStrip.kt": "5a426d10e4c405fbac3c034bfdd4c39ff5c727c73e773cef476ee40fb305a808",
+      "app/src/androidTest/java/takagi/ru/monica/ui/MdbxPasswordDetailPathTimingTest.kt": "44ed0e022c3af7e2ec0195f1ef9d4a33564798b911dd079813626f60fa4ccc97",
+      "app/src/androidTest/java/takagi/ru/monica/ui/KeePassPasswordDetailTimingTest.kt": "7f87f257fbe7990da13eca48ce0fc8bd7986cabfc75604afb111b6316a4c9290",
+      "app/src/androidTest/java/takagi/ru/monica/repository/MdbxPasswordDetailReaderTest.kt": "03c283a304f615a1f995dc4eb27e0c6575862f97253ed13d2a9e29968384738d",
+      "app/src/main/res/values/mdbx_detail_strings.xml": "73c73e327b8de19cc9161c65acbcf4a99d37a38de9da00a9e304223e49b6fb2e",
+      "app/src/main/res/values-ar/mdbx_detail_strings.xml": "a0cdd7191de4cee5670e35534c53d26f559dc9582b9371cef7d3b1529ec06439",
+      "app/src/main/res/values-b+lzh/mdbx_detail_strings.xml": "376840853ffbdf4e8e641b164bb39873c7892e655b9c486f5c25f89a0f0cf204",
+      "app/src/main/res/values-b+zh+Hant/mdbx_detail_strings.xml": "57e23b6f3fcee8d2f32701a1db94b35fa78e2187ea0eecd09bcc40e2df6f74c3",
+      "app/src/main/res/values-b+zh+Hant+TW/mdbx_detail_strings.xml": "57e23b6f3fcee8d2f32701a1db94b35fa78e2187ea0eecd09bcc40e2df6f74c3",
+      "app/src/main/res/values-de/mdbx_detail_strings.xml": "e6445ee4e4cf92353832e1296c609ef80bec346da6c422be9b2ef3b486600b2e",
+      "app/src/main/res/values-es/mdbx_detail_strings.xml": "d906921ef76d32b6eab05191b5b9976fc8ae136b1e3dd8cd493454548e1544e5",
+      "app/src/main/res/values-fr/mdbx_detail_strings.xml": "0c10614578c8e5a16f9e12d667d75aad75a09bb39f7ede965e0ec6cd0ac8c196",
+      "app/src/main/res/values-in/mdbx_detail_strings.xml": "5698d14290f5e89365843d6ab9fe59e820d0744db3775db94ce9d09fa21b6867",
+      "app/src/main/res/values-it/mdbx_detail_strings.xml": "1f692c757457b1049f12286dea91466e7936d1c70c3f6b1c8df13d3acd64b5c7",
+      "app/src/main/res/values-ja/mdbx_detail_strings.xml": "9e5e38ca3bbca9f67ea6ecc415b70f9b764a56600227c93fad918a0f6894b33f",
+      "app/src/main/res/values-ko/mdbx_detail_strings.xml": "0d69e49c3278c0cea42f14211eac7865634c93a8274b15b7e12b4c080013102e",
+      "app/src/main/res/values-pl/mdbx_detail_strings.xml": "04675ef4333838e5df11fd821b42bd7b3feba7f03c43f3379429ce61317bee49",
+      "app/src/main/res/values-pt/mdbx_detail_strings.xml": "40c3eca4e9b2fafec75a3f566d1fee155c5f6e77e371d264baadc6873b8b8490",
+      "app/src/main/res/values-pt-rBR/mdbx_detail_strings.xml": "172c4ee6fce609a53434bb82473c80866eaff6875994c74d5f15171efabb943a",
+      "app/src/main/res/values-ru/mdbx_detail_strings.xml": "9089bf5fe94f9600194cbc44909b20dc9613d4e85958473e4cfd28c64f8cd7bc",
+      "app/src/main/res/values-tr/mdbx_detail_strings.xml": "fa4e920a0726939e3564072783bac3122cbe0d6251647ff82a026dbfc3f86a42",
+      "app/src/main/res/values-vi/mdbx_detail_strings.xml": "eb0af484876f014f57398b82a2669d791fb81722aa2ddc0846432488a47abaf0",
+      "app/src/main/res/values-zh/mdbx_detail_strings.xml": "e292d0ff3bbd49a790d3796a446cb05ec40e3d0c6bfd08834cf044d2c3569d1e",
+      "app/src/main/res/values-zh-rCN/mdbx_detail_strings.xml": "e292d0ff3bbd49a790d3796a446cb05ec40e3d0c6bfd08834cf044d2c3569d1e",
+      "app/src/main/res/values-zh-rNY/mdbx_detail_strings.xml": "e292d0ff3bbd49a790d3796a446cb05ec40e3d0c6bfd08834cf044d2c3569d1e",
+      "app/src/main/res/values-zh-rXB/mdbx_detail_strings.xml": "e292d0ff3bbd49a790d3796a446cb05ec40e3d0c6bfd08834cf044d2c3569d1e",
+      "app/src/main/java/takagi/ru/monica/repository/MdbxRepositoryRouter.kt": "5493936bf6322c78a10e2f4836b545672bb5ccc4b155fb936551fb55a6f3dedc",
+      "app/src/androidTest/java/takagi/ru/monica/attachments/PasswordDetailM3eTest.kt": "5ada6419f1af0ce64166d74c1e3209199fe0fed8bca4713c18d49bd5ee539612"
+    },
+    "localeFiles": 22,
+    "resourceValues": 44,
+    "r8InputsUnchanged": {
+      "main": 5467,
+      "fd": 5473
+    }
+  },
+  "timings": {
+    "main": {
+      "ordinaryDetailWithoutGroup": {
+        "samplesMs": [
+          842.05384,
+          410.305562,
+          396.042933,
+          411.366577,
+          392.950315
+        ],
+        "medianMs": 410.305562
+      },
+      "ordinaryDetailWithSingleMemberGroup": {
+        "samplesMs": [
+          310.321555,
+          290.15605,
+          412.576367,
+          448.462472,
+          443.974035
+        ],
+        "medianMs": 412.576367
+      },
+      "ordinaryDetailWithSingleMemberGroupAfterFullVaultLoad": {
+        "samplesMs": [
+          362.041788,
+          244.908595,
+          245.823996,
+          278.287461,
+          245.515211
+        ],
+        "medianMs": 245.823996
+      },
+      "warmNativeKdbxDetailWithFiveHundredUnrelatedEntries": {
+        "samplesMs": [
+          380.165553,
+          378.831271,
+          376.369651,
+          362.186411,
+          379.657686
+        ],
+        "medianMs": 378.831271
+      }
+    },
+    "fd": {
+      "ordinaryDetailWithoutGroup": {
+        "samplesMs": [
+          944.280546,
+          620.779886,
+          488.291352,
+          551.213862,
+          441.724588
+        ],
+        "medianMs": 551.213862
+      },
+      "ordinaryDetailWithSingleMemberGroup": {
+        "samplesMs": [
+          559.354617,
+          591.377139,
+          607.775515,
+          575.98757,
+          560.474949
+        ],
+        "medianMs": 575.98757
+      },
+      "ordinaryDetailWithSingleMemberGroupAfterFullVaultLoad": {
+        "samplesMs": [
+          406.950261,
+          311.207704,
+          343.28101,
+          345.858642,
+          309.725051
+        ],
+        "medianMs": 343.28101
+      },
+      "warmNativeKdbxDetailWithFiveHundredUnrelatedEntries": {
+        "samplesMs": [
+          390.463304,
+          444.468226,
+          522.64403,
+          392.680621,
+          394.342167
+        ],
+        "medianMs": 394.342167
+      }
+    }
+  },
+  "earlierMainSameProductionTimings": {
+    "ordinaryDetailWithoutGroup": {
+      "samplesMs": [
+        1000.738266,
+        590.5661,
+        494.35909,
+        492.475843,
+        341.995988
+      ],
+      "medianMs": 494.35909
+    },
+    "ordinaryDetailWithSingleMemberGroup": {
+      "samplesMs": [
+        491.937368,
+        391.626063,
+        527.367492,
+        436.160572,
+        459.363802
+      ],
+      "medianMs": 459.363802
+    },
+    "ordinaryDetailWithSingleMemberGroupAfterFullVaultLoad": {
+      "samplesMs": [
+        305.03404,
+        346.43626,
+        283.46496,
+        327.667393,
+        343.892154
+      ],
+      "medianMs": 327.667393
+    },
+    "warmNativeKdbxDetailWithFiveHundredUnrelatedEntries": {
+      "samplesMs": [
+        525.246493,
+        476.119979,
+        458.381095,
+        427.2443,
+        408.418396
+      ],
+      "medianMs": 458.381095
+    }
+  },
+  "deviceTests": [
+    {
+      "label": "main-ui-final",
+      "tests": 14,
+      "runnerSeconds": 43.886,
+      "sha256": "ce8fcb2dd559ea38f8bcfdd74b321cf92e1bdbc6b77e77ec7de6e6d334ca36a6"
+    },
+    {
+      "label": "main-native-final",
+      "tests": 38,
+      "runnerSeconds": 53.317,
+      "sha256": "bd78c8bdf3b335c73fdb82e7d2738ac5604194d76a46d4708c4b1a1f8339b42c"
+    },
+    {
+      "label": "fd-ui-final",
+      "tests": 7,
+      "runnerSeconds": 43.108,
+      "sha256": "6f5c0acdb358ec1c887b22dc288881661ca9a1abbd0204be3d0248ac21f13031"
+    },
+    {
+      "label": "fd-regression-final",
+      "tests": 38,
+      "runnerSeconds": 58.803,
+      "sha256": "121a4b0354dc88c8afa34ba2df28fac1e14f98318e0a2acbf110a14bb3b9568e"
+    },
+    {
+      "label": "fd-layout-portrait",
+      "tests": 7,
+      "runnerSeconds": 12.798,
+      "sha256": "9721145c5513c4c89f503f2eef9f911a0209726850b0a303d8742fccedab35a2"
+    },
+    {
+      "label": "main-layout-actual-large",
+      "tests": 7,
+      "runnerSeconds": 8.733,
+      "sha256": "81cff6f746d27c3faf4839302fc34d94252a3a0720b6070b3f534b4fb2600530"
+    },
+    {
+      "label": "fd-layout-actual-large",
+      "tests": 7,
+      "runnerSeconds": 9.411,
+      "sha256": "336193cdbda2848815726ad35352d76cf57bfaceadf5b8dcc939c2cba1f7469e"
+    }
+  ],
+  "releases": {
+    "main": {
+      "oldApkSha256": "a56475188da8b59cb943d669e881275fe685e8d6f888e63c8cb2ad808c318fbe",
+      "newApkSha256": "de8c7d3173b37fe3516971e9d2dc93f029acbe14e405255349bab666f4706b95",
+      "certificateSha256": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+      "mappingSha256": "c22bca0fae562aabc0a6f7f33995ac772b046a213886efa2849a171f6d8820d7",
+      "buildSeconds": 668.8765219000052,
+      "unchangedInputs": true,
+      "samePackageSameSignatureUpgrade": true,
+      "clearedOrUninstalled": false,
+      "originalMasterUnlockAndOldRead": true,
+      "editExistingAndRead": true,
+      "newEntryAndColdRead": true,
+      "oldSnapshotRestoreAndColdRead": true,
+      "pids": [
+        5811,
+        7153,
+        7848
+      ]
+    },
+    "fd": {
+      "oldApkSha256": "25c86875c3273fe7399a49f46d9279d7d52f165b4428398dd579a103fa864436",
+      "newApkSha256": "d13c4b49fdbca9d1c68b5b6be83aedc33426defb257fd047b716efe79fe397f7",
+      "certificateSha256": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+      "mappingSha256": "d4a2080f5fecc664e7437eca829b2fcf6d2a5519d1a14aceaf850b45c9f962b5",
+      "buildSeconds": 716.8219881000114,
+      "unchangedInputs": true,
+      "samePackageSameSignatureUpgrade": true,
+      "clearedOrUninstalled": false,
+      "originalMasterUnlockAndOldRead": true,
+      "editExistingAndRead": true,
+      "newEntryAndColdRead": true,
+      "oldSnapshotRestoreAndColdRead": true,
+      "pids": [
+        8686,
+        9903,
+        10652
+      ]
+    }
+  },
+  "jvm": {
+    "main": {
+      "tests": 39,
+      "suites": [
+        {
+          "name": "takagi.ru.monica.repository.Mdbx2ReadSessionCacheTest",
+          "tests": "11",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.repository.MdbxPasswordContentFieldsTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.repository.MdbxPasswordEditorPayloadTest",
+          "tests": "8",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.ui.password.MdbxPasswordMenuQuickActionsTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.ui.screens.PasswordDetailScreenUrlNormalizationTest",
+          "tests": "10",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.viewmodel.MdbxPasswordObjectIdRegressionGuardTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        }
+      ]
+    },
+    "fd": {
+      "tests": 39,
+      "suites": [
+        {
+          "name": "takagi.ru.monica.repository.Mdbx2ReadSessionCacheTest",
+          "tests": "11",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.repository.MdbxPasswordContentFieldsTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.repository.MdbxPasswordEditorPayloadTest",
+          "tests": "8",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.ui.password.MdbxPasswordMenuQuickActionsTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.ui.screens.PasswordDetailScreenUrlNormalizationTest",
+          "tests": "10",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.viewmodel.MdbxPasswordObjectIdRegressionGuardTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        }
+      ]
+    }
+  },
+  "limits": [
+    "Five opens per mode, Debug instrumentation observations; not p95 or an OEM guarantee.",
+    "Cold group relationships may enumerate up to 20000 native login objects after primary content.",
+    "R8 recovery uses the pre-upgrade native full snapshot, not a portable external-attachment backup.",
+    "Initial broad JVM batch had four unrelated source-text guard failures; it was not all green.",
+    "No KMP, database format, cryptographic algorithm, KDF or engine changes."
+  ]
+}

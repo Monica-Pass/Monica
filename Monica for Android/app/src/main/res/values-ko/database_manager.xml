@@ -30,7 +30,7 @@
     <string name="manager_parent">위로</string>
     <string name="manager_right_pane">오른쪽 창</string>
     <string name="manager_switch_pane">스위치 창</string>
-    <string name="manager_resume_transfer">폴더 전송 계속</string>
+    <string name="manager_resume_transfer">전송 계속</string>
     <string name="mdbx_saved_pending_sync">기기에 저장됨 · 동기화 대기</string>
     <string name="mdbx_saved_sync_failed">기기에 저장됨 · 동기화 실패</string>
 </resources>

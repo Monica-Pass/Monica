@@ -25,9 +25,8 @@ internal suspend fun transferMdbxSelection(repository: DatabaseManagerRepository
             currentCoroutineContext().ensureActive(); authorize()
             val ids=native.managerBatch.copy(target.database.databaseId,batch,target.folderId,groups)
             if(!copy) {
-                native.managerBatch.verify(target.database.databaseId,ids,batch,target.folderId,groups)
-                currentCoroutineContext().ensureActive(); authorize()
-                native.managerBatch.delete(source.database.databaseId,batch)
+                native.managerBatch.deleteAfterCopy(source.database.databaseId,target.database.databaseId,
+                    ids,batch,target.folderId,groups)
             }
             native.managerBatch.complete(target.database.databaseId,ids)
             completed+=batch.size

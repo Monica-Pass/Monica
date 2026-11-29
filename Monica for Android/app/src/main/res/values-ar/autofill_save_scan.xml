@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">تعذّر التحقق من بعض العناصر</string>
     <string name="autofill_save_scan_incomplete_description">قد يوجد عنصر مطابق بالفعل. أعد المحاولة أو اختر عنصرًا تم تحميله أو اختر صراحةً إنشاء عنصر جديد.</string>
+    <string name="autofill_save_scan_loading">جارٍ البحث عن حسابات موجودة</string>
+    <string name="autofill_save_scan_loading_description">يمكنك اختيار حساب متاح أو حفظ إدخال جديد أثناء متابعة فحص المصادر الأخرى.</string>
+    <string name="autofill_save_scan_progress_count">تم فحص %1$d من %2$d مصادر</string>
 </resources>

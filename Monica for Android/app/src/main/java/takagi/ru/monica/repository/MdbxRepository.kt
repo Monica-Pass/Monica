@@ -59,6 +59,10 @@ interface MdbxRepository {
 
     suspend fun loadNativePassword(entry: PasswordEntry): PasswordEntry =
         throw UnsupportedOperationException("Native MDBX password editor is unavailable")
+    suspend fun readPasswordDetail(entry: PasswordEntry): PasswordDetailSnapshot =
+        throw UnsupportedOperationException("Native MDBX password details are unavailable")
+    suspend fun readPasswordDetailGroup(primary: PasswordDetailSnapshot): PasswordDetailGroupSnapshot =
+        throw UnsupportedOperationException("Native MDBX password groups are unavailable")
     suspend fun saveNativePasswords(entries: List<PasswordEntry>): List<PasswordEntry> =
         throw UnsupportedOperationException("Native MDBX password editor is unavailable")
     suspend fun upsertPassword(entry: PasswordEntry)

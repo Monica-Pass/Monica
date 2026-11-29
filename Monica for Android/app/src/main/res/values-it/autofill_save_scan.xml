@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">Impossibile verificare alcune voci</string>
     <string name="autofill_save_scan_incomplete_description">Potrebbe già esistere una voce corrispondente. Riprova, scegli una voce caricata o scegli esplicitamente di crearne una nuova.</string>
+    <string name="autofill_save_scan_loading">Ricerca di account esistenti</string>
+    <string name="autofill_save_scan_loading_description">Puoi scegliere un account disponibile o salvare una nuova voce mentre vengono controllate le altre fonti.</string>
+    <string name="autofill_save_scan_progress_count">%1$d fonti controllate su %2$d</string>
 </resources>

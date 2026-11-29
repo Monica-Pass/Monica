@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">Bazy sprawdzane przy zapisie</string>
+    <string name="autofill_save_scope_description">Szukaj istniejących kont w tych bazach, aby proponować aktualizacje. Nie ogranicza miejsca tworzenia nowych wpisów.</string>
+    <string name="autofill_save_scope_follow">Zgodnie z domyślnym zakresem listy</string>
+    <string name="autofill_save_scope_custom">Wybierz kilka baz danych</string>
+    <string name="autofill_save_scope_count">Wybrano: %1$d</string>
+</resources>

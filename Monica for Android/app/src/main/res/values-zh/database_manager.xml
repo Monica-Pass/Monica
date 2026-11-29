@@ -30,7 +30,7 @@
     <string name="manager_parent">上一级</string>
     <string name="manager_open_item">打开</string>
     <string name="manager_clear_selection">取消选择</string>
-    <string name="manager_resume_transfer">继续文件夹传输</string>
+    <string name="manager_resume_transfer">继续未完成转移</string>
     <string name="mdbx_saved_pending_sync">本地已保存 · 待同步</string>
     <string name="mdbx_saved_sync_failed">本地已保存 · 同步失败</string>
 </resources>

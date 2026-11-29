@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">Beim Speichern zu prüfende Datenbanken</string>
+    <string name="autofill_save_scope_description">In diesen Datenbanken nach bestehenden Konten für Aktualisierungen suchen. Der Speicherort neuer Einträge bleibt frei wählbar.</string>
+    <string name="autofill_save_scope_follow">Standardbereich der Liste verwenden</string>
+    <string name="autofill_save_scope_custom">Mehrere Datenbanken auswählen</string>
+    <string name="autofill_save_scope_count">%1$d ausgewählt</string>
+</resources>

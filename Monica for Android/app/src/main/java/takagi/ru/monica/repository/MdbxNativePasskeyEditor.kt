@@ -74,6 +74,10 @@ internal class MdbxNativePasskeyEditor(private val context: Context, private val
             check(); result
         }
     }
+    internal suspend fun projectTransferred(source: LocalMdbxDatabase, vault: MdbxVault, ids: List<String>,
+        authorize: () -> Unit): List<PasskeyEntry> = project(source, vault,
+        ids.map { MdbxOperationJournal.Target("passkey", 0, it) }, authorize)
+
     private suspend fun project(source: LocalMdbxDatabase, vault: MdbxVault, targets: List<MdbxOperationJournal.Target>,
         check: () -> Unit): List<PasskeyEntry> {
         val revision = vault.getVaultRevision()

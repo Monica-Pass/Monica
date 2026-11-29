@@ -93,7 +93,16 @@ class MdbxSaveCandidateRetryUiTest : MdbxAutofillFixture() {
     private fun saveSelected(f: Fixture) {
         compose.onNodeWithText("Native source record").performClick()
         waitTag("password_editor_heading")
-        compose.onNodeWithTag("password_editor_save").performClick()
+        // The heading appears before the selected native record finishes loading.
+        // Only the enabled save action means the editor is ready to submit.
+        val readyAtHeading = compose.onAllNodesWithTag("password_editor_save").filter(isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+            putString("stream", "SAVE_RETRY332 enabledAtHeading=$readyAtHeading\n")
+        })
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("password_editor_save").filter(isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("password_editor_save").assertIsEnabled().performClick()
         compose.waitUntil(15_000) { scenario!!.state == Lifecycle.State.DESTROYED }
         assertEquals(AutofillSaveTransparentActivity.RESULT_SAVED, scenario!!.result.resultCode)
         assertUnchanged(f, updatedPassword)
@@ -123,7 +132,13 @@ class MdbxSaveCandidateRetryUiTest : MdbxAutofillFixture() {
         unavailable(unreadable)
         launch()
         waitTag("autofill_save_scan_incomplete")
-        compose.onNodeWithText("Native source record").assertExists()
+        // Partial progress can show the warning before the final list is laid out.
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("autofill_save_scan_retry").fetchSemanticsNodes().singleOrNull()
+                ?.config?.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == false
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Native source record"))
+        compose.onNodeWithText("Native source record").assertIsDisplayed()
         saveSelected(readable)
         assertUnchanged(unreadable)
     }

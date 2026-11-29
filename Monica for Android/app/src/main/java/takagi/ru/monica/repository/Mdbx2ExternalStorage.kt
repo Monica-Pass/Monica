@@ -298,49 +298,43 @@ internal class Mdbx2ExternalStorage(context: Context) {
     ): T {
         var lastError: Throwable? = null
         for (attempt in 0 until LEASE_ATTEMPTS) {
-            val descriptor = runCatching {
-                resolver.openFileDescriptor(targetUri, "rw")
+            // Failure to open is not file-lock contention. Let the durable publication
+            // retry later instead of hammering an unavailable/denying provider for 30s.
+            val descriptor = resolver.openFileDescriptor(targetUri, "rw")
+                ?: throw IOException("Cannot open external MDBX2 file for locking")
+            val stream = runCatching {
+                ParcelFileDescriptor.AutoCloseOutputStream(descriptor)
             }.getOrElse { error ->
+                descriptor.close()
                 lastError = error
                 null
             }
-            if (descriptor != null) {
-                val stream = runCatching {
-                    ParcelFileDescriptor.AutoCloseOutputStream(descriptor)
-                }.getOrElse { error ->
-                    descriptor.close()
-                    lastError = error
-                    null
-                }
-                if (stream != null) {
-                    try {
-                        val lock = try {
-                            stream.channel.tryLock()
-                        } catch (error: OverlappingFileLockException) {
-                            lastError = error
-                            null
-                        } catch (error: IOException) {
-                            lastError = error
-                            null
-                        } catch (error: RuntimeException) {
-                            lastError = error
-                            null
-                        }
-                        if (lock != null) {
-                            try {
-                                return block()
-                            } finally {
-                                releaseLock(lock)
-                            }
-                        } else if (lastError == null) {
-                            lastError = IOException("External MDBX2 file lease is held")
-                        }
-                    } finally {
-                        runCatching { stream.close() }
+            if (stream != null) {
+                try {
+                    val lock = try {
+                        stream.channel.tryLock()
+                    } catch (error: OverlappingFileLockException) {
+                        lastError = error
+                        null
+                    } catch (error: IOException) {
+                        lastError = error
+                        null
+                    } catch (error: RuntimeException) {
+                        lastError = error
+                        null
                     }
+                    if (lock != null) {
+                        try {
+                            return block()
+                        } finally {
+                            releaseLock(lock)
+                        }
+                    } else if (lastError == null) {
+                        lastError = IOException("External MDBX2 file lease is held")
+                    }
+                } finally {
+                    runCatching { stream.close() }
                 }
-            } else {
-                lastError = IOException("Cannot open external MDBX2 file for locking")
             }
             if (attempt + 1 < LEASE_ATTEMPTS) delay(LEASE_RETRY_DELAY_MS)
         }

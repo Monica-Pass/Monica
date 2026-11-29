@@ -26,6 +26,33 @@ class AutofillSaveReviewLayoutTest {
     @Test fun lightReviewKeepsAllActionsReachable() = verify(false, 1f)
     @Test fun darkLargeTextReviewKeepsAllActionsReachable() = verify(true, 1.5f)
 
+    @Test fun lightProgressKeepsNewAndCancelReachable() = verifyProgress(false, 1f)
+    @Test fun darkLargeProgressKeepsNewAndCancelReachable() = verifyProgress(true, 1.5f)
+
+    private fun verifyProgress(dark: Boolean, scale: Float) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var created = false
+        var cancelled = false
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                MonicaTheme(darkTheme = dark) {
+                    Box(Modifier.width(360.dp).fillMaxHeight()) {
+                        AutofillSaveReview(emptyList(), "https://synthetic.example", { created = it == null },
+                            { cancelled = true }, loading = true, checkedSources = 1, totalSources = 5)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("autofill_save_scan_progress").assertIsDisplayed()
+        File(context.filesDir, "candidate-progress-${if (dark) "dark-large" else "light"}.png").outputStream().use {
+            compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        compose.onNodeWithText(context.getString(R.string.autofill_save_as_new)).assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.cancel)).assertIsDisplayed().performClick()
+        assertTrue(created)
+        assertTrue(cancelled)
+    }
+
     private fun verify(dark: Boolean, scale: Float) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         var retries = 0

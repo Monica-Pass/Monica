@@ -173,6 +173,8 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
             checkSession(token)
             requireMdbxAppReplicaAllowed(source)
             val before = vault.listBranches()
+            val groupRevision = vault.getVaultRevision()
+            val indexEpoch = MdbxPasswordGroupIndex.epoch()
             val vaultId = vault.info().vaultId
             val root = Mdbx2VaultSessionExecutor.rootProjectId(vaultId)
             val original = readObject(vault, physicalId(vault, owner))
@@ -180,11 +182,21 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
             val group = primary.passwordGroupId
             val details = mutableListOf(original)
             if (!group.isNullOrBlank()) {
-                readMdbxNativeBrowser(vault).objects.values.filter { it.type == "login" && it.id != original.summary.id }.forEach { summary ->
-                    val detail = readObject(vault, summary.id)
+                val members = MdbxPasswordGroupIndex.members(source, groupRevision, group)
+                val relationships = mutableListOf(Triple(original.summary.id, original.summary.version, original.payload))
+                val candidates = members?.filter { it != original.summary.id }
+                    ?: readMdbxNativeBrowser(vault).objects.values.filter { it.type == "login" && it.id != original.summary.id }.map { it.id }
+                candidates.forEach { objectId ->
+                    currentCoroutineContext().ensureActive(); checkSession(token)
+                    val detail = readObject(vault, objectId)
                     val payload = Json.parseToJsonElement(detail.payload).jsonObject
-                    if (payload["password_group_id"]?.jsonPrimitive?.contentOrNull == group) details += detail
+                    val sameGroup = payload["password_group_id"]?.jsonPrimitive?.contentOrNull == group
+                    check(members == null || sameGroup) { "MDBX group changed; reload" }
+                    if (sameGroup) details += detail
+                    if (members == null) relationships += Triple(detail.summary.id, detail.summary.version, detail.payload)
                 }
+                check(groupRevision == vault.getVaultRevision()) { "MDBX group changed; reload" }
+                if (members == null) MdbxPasswordGroupIndex.complete(source, groupRevision, relationships, indexEpoch)
             }
             val knownIds = room.associateBy { physicalId(vault, it) }
             val result = details.map { detail ->

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mdbx_detail_group_loading">Загрузка связанных учётных данных…</string>
+    <string name="mdbx_detail_group_incomplete">Некоторые связанные данные недоступны. Откройте редактор для проверки всей записи.</string>
+</resources>

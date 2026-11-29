@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">Nie udało się sprawdzić części wpisów</string>
     <string name="autofill_save_scan_incomplete_description">Pasujący wpis może już istnieć. Spróbuj ponownie, wybierz wczytany wpis lub świadomie wybierz utworzenie nowego.</string>
+    <string name="autofill_save_scan_loading">Wyszukiwanie istniejących kont</string>
+    <string name="autofill_save_scan_loading_description">Podczas sprawdzania pozostałych źródeł możesz wybrać znalezione konto lub zapisać nowy wpis.</string>
+    <string name="autofill_save_scan_progress_count">Sprawdzono %1$d z %2$d źródeł</string>
 </resources>

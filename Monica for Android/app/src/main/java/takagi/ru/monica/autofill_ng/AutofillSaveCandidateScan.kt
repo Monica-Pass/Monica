@@ -11,9 +11,12 @@ internal data class AutofillSaveCandidateScan(
     val nativeEntries: Map<Long, PasswordEntry> = emptyMap(),
     val unavailableSources: List<String> = emptyList(),
     val failed: Boolean = false,
+    val loading: Boolean = false,
+    val checkedSources: Int = 0,
+    val totalSources: Int = 0,
 ) {
     val incomplete: Boolean get() = failed || unavailableSources.isNotEmpty()
-    val requiresReview: Boolean get() = incomplete || candidates.isNotEmpty()
+    val requiresReview: Boolean get() = loading || incomplete || candidates.isNotEmpty()
 }
 
 /** Cancellation and revoked requests must never turn into an empty or failed UI result. */

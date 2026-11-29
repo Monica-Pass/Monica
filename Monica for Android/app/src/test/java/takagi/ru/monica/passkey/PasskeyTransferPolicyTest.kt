@@ -41,4 +41,10 @@ class PasskeyTransferPolicyTest {
             assertEquals(PasskeyMoveIssueReason.SAME_DATABASE_COPY, plan.issues.single().reason)
         }
     }
+    @Test fun nativeFolderMoveDoesNotExportRestrictedKeys() = runBlocking {
+        val entry = row(1).copy(mdbxDatabaseId = 5, signCount = 7, backupEligible = false)
+        val plan = PasskeyTransferPolicy.plan(listOf(entry), UnifiedMoveCategoryTarget.MdbxFolderTarget(5, "other"),
+            UnifiedMoveAction.MOVE) { fail("Same-vault organization must not export a key"); PasskeyPortability.UNKNOWN }
+        assertEquals(listOf(entry), plan.eligible)
+    }
 }

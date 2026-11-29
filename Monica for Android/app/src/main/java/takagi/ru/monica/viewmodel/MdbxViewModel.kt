@@ -1949,9 +1949,10 @@ class MdbxViewModel(
         }
     }
 
-    internal suspend fun syncAutomatically(databaseId: Long): SyncTaskAwaitResult<Unit> {
+    internal suspend fun syncAutomatically(databaseId: Long, localMutation: Boolean = false): SyncTaskAwaitResult<Unit> {
         if (!takagi.ru.monica.security.SessionManager.isUnlocked.value) return SyncTaskAwaitResult.Skipped("locked")
-        return runMdbxSyncThroughCoordinator(databaseId, "mdbx-auto", SyncTrigger.WORKER_RECOVERY,
+        return runMdbxSyncThroughCoordinator(databaseId, "mdbx-auto",
+            if (localMutation) SyncTrigger.LOCAL_MUTATION else SyncTrigger.WORKER_RECOVERY,
             SyncPriority.BACKGROUND, SyncMode.SILENT)
     }
 
@@ -2008,7 +2009,7 @@ class MdbxViewModel(
             throttleMs = throttleMs,
             operationName = "sync"
         ) {
-            if (trigger == SyncTrigger.WORKER_RECOVERY &&
+            if (trigger in setOf(SyncTrigger.WORKER_RECOVERY, SyncTrigger.LOCAL_MUTATION) &&
                 (!takagi.ru.monica.security.SessionManager.isUnlocked.value ||
                     !takagi.ru.monica.workers.MdbxAutoSyncPreferences(context).isEnabled(databaseId))) {
                 return@runMdbxTaskThroughCoordinator

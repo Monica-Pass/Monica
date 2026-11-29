@@ -259,6 +259,24 @@ class PasskeyViewModel internal constructor(
     /**
      * 更新 Passkey
      */
+    /** All list transfers preserve COPY semantics; MDBX uses native snapshots, never a Room rebuild. */
+    suspend fun transferPasskey(passkey: PasskeyEntry, copy: Boolean, transferId: String? = null): Result<PasskeyEntry> = try {
+        if (passkey.mdbxDatabaseId != null) {
+            val transferred = repository.transferToMdbx(passkey.id, passkey.mdbxDatabaseId, passkey.mdbxFolderId, copy, transferId, acknowledgeResult = true)
+            Result.success(transferred)
+        } else {
+            val source = requireNotNull(repository.getPasskeyByRecordId(passkey.id))
+            require(source.mdbxDatabaseId == null) { "This destination cannot preserve the native Passkey; source retained" }
+            require(copy || source.bitwardenVaultId == null || source.bitwardenVaultId == passkey.bitwardenVaultId) {
+                "Moving this provider's Passkey requires a verified cipher transfer; use Copy to retain the source"
+            }
+            if (copy) copyPasskey(passkey) else updatePasskey(passkey)
+        }
+    } catch (error: Exception) {
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        Result.failure(error)
+    }
+
     suspend fun copyPasskey(passkey: PasskeyEntry): Result<PasskeyEntry> {
         val copy = passkey.copy(id = 0, boundPasswordId = null, bitwardenCipherId = null,
             syncStatus = if (passkey.bitwardenVaultId == null) "NONE" else "PENDING")

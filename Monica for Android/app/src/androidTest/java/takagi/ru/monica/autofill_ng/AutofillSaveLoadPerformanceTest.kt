@@ -119,6 +119,52 @@ class AutofillSaveLoadPerformanceTest : MdbxAutofillFixture() {
         }
     }
 
+    @Test fun progressiveMatchesKeepEarlierVaultSelectionsValid() = runBlocking {
+        val first = fixture()
+        fixture()
+        val local = database.passwordEntryDao().insertPasswordEntry(PasswordEntry(title = "Local first",
+            username = security.encryptData("native-user"), password = "synthetic", website = "https://native.example"))
+        val source = AutofillPasswordSource(context, security,
+            takagi.ru.monica.security.SecurityManager.dataReadGeneration.value, active::get, database, loginCandidatesOnly = true)
+        val updates = mutableListOf<AutofillSaveCandidateScan>()
+        val result = loadAutofillSaveCandidates(database, PasswordRepository(database.passwordEntryDao()), security,
+            source, "native-user", "", "https://native.example", "Local", { "Credential $it" }, active::get,
+            onProgress = { updates += it })
+        assertEquals(listOf(local), updates.first().candidates.map { it.id })
+        assertTrue(updates.first().loading)
+        assertEquals(listOf(1, 2, 3), updates.map { it.checkedSources })
+        assertEquals(listOf(1, 2, 3), updates.map { it.candidates.size })
+        assertFalse(result.loading)
+        val original = result.nativeEntries.values.single { it.mdbxDatabaseId == first.databaseId }
+        assertTrue(source.isCurrent(original))
+        assertNotNull(source.resolve(original))
+        source.clear()
+        assertNull(source.resolve(original))
+    }
+
+    @Test fun emptyAccountSkipsUnreadableNativeSources() = runBlocking {
+        val f = fixture()
+        f.file.writeText("synthetic unreadable vault")
+        var updates = 0
+        val result = loadAutofillSaveCandidates(database, PasswordRepository(database.passwordEntryDao()), security,
+            source(), "", "", "https://native.example", "Local", { "Credential $it" }, active::get,
+            onProgress = { updates++ })
+        assertFalse(result.requiresReview)
+        assertEquals(0, updates)
+    }
+
+    @Test fun revokedAfterFirstProgressCannotPublishNativeResults() = runBlocking {
+        fixture()
+        var updates = 0
+        try {
+            loadAutofillSaveCandidates(database, PasswordRepository(database.passwordEntryDao()), security,
+                source(), "native-user", "", "https://native.example", "Local", { "Credential $it" }, active::get,
+                onProgress = { updates++; active.set(false) })
+            fail("Revoked scan must cancel")
+        } catch (_: kotlinx.coroutines.CancellationException) { }
+        assertEquals(1, updates)
+    }
+
     private suspend fun scan(): AutofillSaveCandidateScan = loadAutofillSaveCandidates(
         database, PasswordRepository(database.passwordEntryDao()), security, AutofillPasswordSource(context, security,
             takagi.ru.monica.security.SecurityManager.dataReadGeneration.value, active::get, database,

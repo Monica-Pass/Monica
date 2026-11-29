@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">Bazı kayıtlar denetlenemedi</string>
     <string name="autofill_save_scan_incomplete_description">Eşleşen bir kayıt zaten mevcut olabilir. Yeniden deneyin, yüklenmiş bir kaydı seçin veya açıkça yeni kayıt oluşturmayı seçin.</string>
+    <string name="autofill_save_scan_loading">Mevcut hesaplar aranıyor</string>
+    <string name="autofill_save_scan_loading_description">Diğer kaynaklar denetlenirken bulunan bir hesabı seçebilir veya yeni bir kayıt olarak kaydedebilirsiniz.</string>
+    <string name="autofill_save_scan_progress_count">%2$d kaynaktan %1$d tanesi denetlendi</string>
 </resources>

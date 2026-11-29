@@ -319,5 +319,12 @@ internal fun mdbxAutofillDigest(parts: List<String?>): String {
         digest.update(0.toByte())
         if (bytes != null) digest.update(bytes)
     }
-    return digest.digest().joinToString("") { "%02x".format(it) }
+    val bytes = digest.digest()
+    val hex = "0123456789abcdef"
+    return buildString(bytes.size * 2) {
+        bytes.forEach { byte ->
+            val value = byte.toInt() and 0xff
+            append(hex[value ushr 4]); append(hex[value and 0x0f])
+        }
+    }
 }

@@ -2,4 +2,7 @@
 <resources>
     <string name="autofill_save_scan_incomplete">Não foi possível verificar algumas entradas</string>
     <string name="autofill_save_scan_incomplete_description">Uma entrada correspondente pode já existir. Tente novamente, escolha uma entrada carregada ou escolha explicitamente criar uma nova.</string>
+    <string name="autofill_save_scan_loading">Procurando contas existentes</string>
+    <string name="autofill_save_scan_loading_description">Você pode escolher uma conta disponível ou salvar uma nova entrada enquanto as outras fontes são verificadas.</string>
+    <string name="autofill_save_scan_progress_count">%1$d de %2$d fontes verificadas</string>
 </resources>

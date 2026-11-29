@@ -7,19 +7,28 @@ import takagi.ru.monica.utils.PasswordWebsiteCodec
 
 /** Suggestions only; an explicit choice and the ordinary editor are still required. */
 internal object AutofillSaveMatchPolicy {
-    fun matches(entry: PasswordEntry, account: String?, username: String, packageName: String, website: String): Boolean {
-        if (entry.isDeleted || entry.isArchived || entry.hasOwnershipConflict() ||
-            !entry.loginType.equals("PASSWORD", ignoreCase = true) || username.isBlank() || account != username) return false
-        return matchesTarget(entry, packageName, website)
-    }
+    fun canMatch(username: String, packageName: String, website: String): Boolean =
+        username.isNotBlank() && if (website.isNotBlank()) host(website) != null else packageName.isNotBlank()
 
-    fun matchesTarget(entry: PasswordEntry, packageName: String, website: String): Boolean {
+    fun matches(entry: PasswordEntry, account: String?, username: String, packageName: String, website: String): Boolean =
+        matchesAccount(entry, account, username) && matchesTarget(entry, packageName, website)
+
+    fun matchesAccount(entry: PasswordEntry, account: String?, username: String): Boolean =
+        !entry.isDeleted && !entry.isArchived && !entry.hasOwnershipConflict() &&
+            entry.loginType.equals("PASSWORD", ignoreCase = true) && username.isNotBlank() && account == username
+
+    fun matchesTarget(entry: PasswordEntry, packageName: String, website: String): Boolean =
+        targetMatcher(packageName, website)(entry)
+
+    /** Parse the request once and reuse URL results only for this scan. */
+    fun targetMatcher(packageName: String, website: String): (PasswordEntry) -> Boolean {
+        if (website.isBlank()) return { packageName.isNotBlank() && it.appPackageName == packageName }
         // A browser package is never evidence that two websites belong to the same account.
-        if (website.isNotBlank()) {
-            val host = host(website) ?: return false
-            return PasswordWebsiteCodec.parse(entry.website).any { host(it) == host }
-        }
-        return packageName.isNotBlank() && entry.appPackageName == packageName
+        val requestedHost = host(website) ?: return { false }
+        val websites = mutableMapOf<String, Boolean>()
+        return { entry -> websites.getOrPut(entry.website) {
+            PasswordWebsiteCodec.parse(entry.website).any { host(it) == requestedHost }
+        } }
     }
 
     private fun host(value: String): String? = runCatching {

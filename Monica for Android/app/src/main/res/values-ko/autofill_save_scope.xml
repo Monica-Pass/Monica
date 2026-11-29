@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">저장 시 확인할 데이터베이스</string>
+    <string name="autofill_save_scope_description">이 데이터베이스에서 기존 계정을 찾아 업데이트를 제안합니다. 새 항목의 저장 위치는 제한하지 않습니다.</string>
+    <string name="autofill_save_scope_follow">기본 목록 범위 따르기</string>
+    <string name="autofill_save_scope_custom">여러 데이터베이스 선택</string>
+    <string name="autofill_save_scope_count">%1$d개 선택됨</string>
+</resources>

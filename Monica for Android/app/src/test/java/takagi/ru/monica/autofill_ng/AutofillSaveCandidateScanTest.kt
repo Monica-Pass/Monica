@@ -5,6 +5,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AutofillSaveCandidateScanTest {
+    @Test fun pendingEmptyScanIsNotAConclusiveNoMatch() {
+        assertTrue(AutofillSaveCandidateScan(loading = true).requiresReview)
+        assertFalse(AutofillSaveCandidateScan().requiresReview)
+    }
+
+    @Test fun impossibleMatchRequestsDoNotNeedVaultReads() {
+        assertFalse(AutofillSaveMatchPolicy.canMatch("", "app", "https://native.example"))
+        assertFalse(AutofillSaveMatchPolicy.canMatch("user", "app", "file:///invalid"))
+        assertFalse(AutofillSaveMatchPolicy.canMatch("user", "", ""))
+        assertTrue(AutofillSaveMatchPolicy.canMatch("user", "app", ""))
+        assertTrue(AutofillSaveMatchPolicy.canMatch("user", "", "https://native.example"))
+    }
+
     @Test fun failedScanCannotMeanNoMatchAndRetryCanRecover() = runBlocking {
         val failed = scanAutofillSaveCandidates({ true }) { throw IllegalStateException("synthetic failure") }
         assertTrue(failed.requiresReview)

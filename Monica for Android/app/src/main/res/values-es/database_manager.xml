@@ -30,7 +30,7 @@
     <string name="manager_parent">Arriba</string>
     <string name="manager_right_pane">Panel derecho</string>
     <string name="manager_switch_pane">Cambiar panel</string>
-    <string name="manager_resume_transfer">Reanudar transferencia de carpeta</string>
+    <string name="manager_resume_transfer">Reanudar transferencia</string>
     <string name="mdbx_saved_pending_sync">Guardado localmente · Sincronización pendiente</string>
     <string name="mdbx_saved_sync_failed">Guardado localmente · Error de sincronización</string>
 </resources>

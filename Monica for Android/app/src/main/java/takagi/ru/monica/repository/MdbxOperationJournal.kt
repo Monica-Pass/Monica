@@ -22,7 +22,7 @@ import kotlinx.coroutines.sync.withLock
 
 /** Encrypted recovery metadata, persisted before entering the native transaction. No vault copy. */
 internal class MdbxOperationJournal(context: Context, private val security: SecurityManager, kind: String = "secure") {
-    init { require(kind in setOf("secure", "passkey", "password", "attachment", "manager", "native-editor", "token", "steam", "import", "import-resume", "manager-batch", "manager-delete", "manager-move", "device-sync", "folder", "manager-tree", "external-publish")) }
+    init { require(kind in setOf("secure", "passkey", "password", "attachment", "manager", "native-editor", "token", "steam", "import", "import-resume", "manager-batch", "manager-delete", "manager-move", "device-sync", "folder", "manager-tree", "external-publish", "passkey-transfer")) }
     private val directory = File(context.noBackupFilesDir, "mdbx-operation-journal/$kind")
     @Serializable data class Target(val kind: String, val roomId: Long, val objectId: String)
     @Serializable data class Pending(val source: String, val vaultId: String, val requestHash: String,
