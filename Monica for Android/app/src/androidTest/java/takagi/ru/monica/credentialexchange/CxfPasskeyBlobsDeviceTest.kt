@@ -11,6 +11,81 @@ import takagi.ru.monica.passkey.*
 import takagi.ru.monica.utils.KeePassKdbxService
 
 class CxfPasskeyBlobsDeviceTest {
+    @Test fun independentWireBatchImportsIntoNativeMdbxAndExportsEveryKey() = runBlocking {
+        val fixture = TransferFixture()
+        try { with(fixture) {
+            val plainKey = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(pair.private.encoded)
+            val fields = listOf(null, """{"credBlob":"AP/+","largeBlob":{"data":"","uncompressedSize":0}}""",
+                """{"largeBlob":{"uncompressedSize":5,"data":"eJzLSM3JyQcABiwCFQ=="}}""",
+                """{"largeBlob":{"uncompressedSize":"5","data":"y0jNyckHAA"},"hmacCredentials":${PrfMigrationFixture.material}}""")
+            val items = org.json.JSONArray()
+            fun addItem(i: Int, credential: JSONObject) {
+                items.put(JSONObject().put("id", CxfCredentialCodec.base64Url("item-$i".toByteArray()))
+                    .put("title", "$prefix-$i").put("credentials", org.json.JSONArray().put(credential)))
+            }
+            repeat(247) { i ->
+                addItem(i, JSONObject("""{"type":"basic-auth","username":{"fieldType":"string","value":"user-$i"},"password":{"fieldType":"concealed-string","value":"fixture-$i"}}"""))
+            }
+            val ids = fields.indices.map { CxfCredentialCodec.base64Url("$prefix-key-$it".toByteArray()) }
+            fields.forEachIndexed { i, ext ->
+                val credential = JSONObject().put("type", "passkey").put("username", "test-$i")
+                    .put("userDisplayName", "Fixture").put("credentialId", ids[i]).put("rpId", rpId)
+                    .put("userHandle", userHandle).put("key", plainKey)
+                if (ext != null) credential.put("fido2Extensions", JSONObject(ext))
+                addItem(247 + i, credential)
+            }
+            val account = JSONObject().put("id","AQ").put("username","fixture").put("email","")
+                .put("collections",org.json.JSONArray()).put("items",items)
+            val wire = JSONObject("""{"version":{"major":1,"minor":0},"exporterRpId":"fixture.invalid","exporterDisplayName":"Independent fixture","timestamp":1700000000}""")
+                .put("accounts", org.json.JSONArray().put(account))
+            val target = mdbx()
+            val source = CxfCredentialCodec.decode(wire.toString())
+            val preview = target.eligibleExchange(source)
+            assertEquals(247, preview.passwordCount)
+            assertEquals(4, preview.passkeyCount)
+            assertEquals(0, preview.skippedCount)
+            val result = importer.importExchange(source, target)
+            assertEquals(0, result.failed)
+            assertEquals(0, result.skipped)
+            assertEquals(251, result.imported)
+            takagi.ru.monica.repository.Mdbx2NativeReadSessions.clear()
+            val output = JSONObject(CredentialExchangeExporter(context).prepare(target, setOf("basic-auth", "passkey")).json)
+                .getJSONArray("accounts").getJSONObject(0).getJSONArray("items")
+            val exported = (0 until output.length()).flatMap { i ->
+                val a = output.getJSONObject(i).getJSONArray("credentials")
+                (0 until a.length()).map(a::getJSONObject)
+            }
+            assertEquals(247, exported.count { it.getString("type") == "basic-auth" })
+            val keys = exported.filter { it.getString("type") == "passkey" }.associateBy { it.getString("credentialId") }
+            assertEquals(ids.toSet(), keys.keys)
+            val nativeKeys = mdbx.readStoredEntries(target.databaseId).filter { it.entryType == "passkey" }
+            ids.forEachIndexed { i, id ->
+                val key = keys.getValue(id)
+                assertEquals(plainKey, key.getString("key"))
+                assertKeySigns(key.getString("key"))
+                val extension = key.optJSONObject("fido2Extensions")?.let { Json.parseToJsonElement(it.toString()).jsonObject }
+                val nativeEntry = nativeKeys.single {
+                    it.entryType == "passkey" && JSONObject(it.payloadJson).optString("credential_id") == id
+                }
+                val stored = Json.parseToJsonElement(nativeEntry.payloadJson).jsonObject["fido2_extensions"]
+                assertEquals(fields[i]?.let { Json.parseToJsonElement(it) }, stored)
+                if (i == 1) assertEquals("AP_-", extension!!.getValue("credBlob").jsonPrimitive.content)
+                if (i >= 2) assertEquals(Json.parseToJsonElement("""{"uncompressedSize":5,"data":"y0jNyckHAA"}"""),
+                    extension!!.getValue("largeBlob"))
+                if (i == 3) assertEquals(PrfMigrationFixture.prfOnly["hmacCredentials"], extension!!["hmacCredentials"])
+                if (extension != null) {
+                    val blobs = PasskeyBlobs.parse(extension)
+                    if (i == 1) {
+                        assertArrayEquals(byteArrayOf(0, -1, -2), blobs.credentialBytes())
+                        assertArrayEquals(byteArrayOf(), blobs.largeBytes())
+                        assertEquals("AwA", extension.getValue("largeBlob").jsonObject.getValue("data").jsonPrimitive.content)
+                    }
+                    else assertArrayEquals("hello".toByteArray(), blobs.largeBytes())
+                }
+            }
+        } } finally { fixture.close() }
+    }
+
     @Test fun portableExtensionsSurviveListCopyAndEncryptedBackupRestore() = runBlocking {
         val fixture = TransferFixture()
         try { with(fixture) {
@@ -76,7 +151,7 @@ class CxfPasskeyBlobsDeviceTest {
                 if (target.bitwardenId != null) {
                     assertEquals(0, preview.passkeyCount)
                     assertEquals(1, result.imported)
-                    assertEquals(mapOf(CxfCredentialCodec.SkipReason.BITWARDEN_BLOB to 1), result.skippedDuringDecode)
+                    assertEquals(mapOf(CxfCredentialCodec.SkipReason.BW_PRF_CRED_LARGE to 1), result.skippedDuringDecode)
                     assertTrue(importedKeys(target).isEmpty())
                     continue
                 }

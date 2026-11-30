@@ -1,5 +1,6 @@
 package takagi.ru.monica.credentialexchange
 
+import takagi.ru.monica.passkey.decodeTransferBytes
 import takagi.ru.monica.passkey.PasskeyBlobs
 
 import kotlinx.serialization.json.*
@@ -12,9 +13,73 @@ object CxfCredentialCodec {
     private const val MAX_ITEMS = 50_000
     private val json = Json { ignoreUnknownKeys = true }
 
-    enum class SkipReason {
+    enum class FieldProblem { OBJECT, UNKNOWN_FIELD, BOOLEAN, STRING, BASE64, LIMIT, MISSING, UINT, DEFLATE, TRUNCATED, TRAILING, SIZE_MISMATCH, DICTIONARY, BATCH_LIMIT, ALGORITHM, SEED_SIZE, INVALID, EMPTY, TARGET_UNSUPPORTED }
+
+    enum class SkipReason(val field: String = "", val problem: FieldProblem? = null, val limit: Int = 0) {
         UNSUPPORTED_CREDENTIAL, UNSUPPORTED_TOTP, INVALID_CREDENTIAL,
-        PASSKEY_EXTENSION, PASSKEY_PRF, PASSKEY_BLOB, BITWARDEN_BLOB, PASSKEY_PAYMENT, PRIVATE_KEY, NONZERO_COUNTER
+        PASSKEY_PAYMENT, PRIVATE_KEY, NONZERO_COUNTER,
+        BW_RS256("RS256", FieldProblem.TARGET_UNSUPPORTED), BW_EDDSA("EdDSA", FieldProblem.TARGET_UNSUPPORTED),
+        BW_OTHER_ALGORITHM("COSE ≠ ES256", FieldProblem.TARGET_UNSUPPORTED),
+        BW_PRF("PRF", FieldProblem.TARGET_UNSUPPORTED), BW_CRED("credBlob", FieldProblem.TARGET_UNSUPPORTED),
+        BW_LARGE("largeBlob", FieldProblem.TARGET_UNSUPPORTED), BW_PRF_CRED("PRF / credBlob", FieldProblem.TARGET_UNSUPPORTED),
+        BW_PRF_LARGE("PRF / largeBlob", FieldProblem.TARGET_UNSUPPORTED), BW_CRED_LARGE("credBlob / largeBlob", FieldProblem.TARGET_UNSUPPORTED),
+        BW_PRF_CRED_LARGE("PRF / credBlob / largeBlob", FieldProblem.TARGET_UNSUPPORTED),
+        LEGACY_HMAC_SECRET("hmacSecret", FieldProblem.UNKNOWN_FIELD),
+        RP_INVALID("rpId", FieldProblem.INVALID),
+        ID_EMPTY("credentialId", FieldProblem.EMPTY),
+        HANDLE_EMPTY("userHandle", FieldProblem.EMPTY),
+        KEY_EMPTY("key", FieldProblem.EMPTY),
+        ID_MISSING("credentialId", FieldProblem.MISSING),
+        ID_TYPE("credentialId", FieldProblem.STRING),
+        ID_ENCODING("credentialId", FieldProblem.BASE64),
+        ID_LIMIT("credentialId", FieldProblem.LIMIT, 1023),
+        HANDLE_MISSING("userHandle", FieldProblem.MISSING),
+        HANDLE_TYPE("userHandle", FieldProblem.STRING),
+        HANDLE_ENCODING("userHandle", FieldProblem.BASE64),
+        HANDLE_LIMIT("userHandle", FieldProblem.LIMIT, 64),
+        KEY_MISSING("key", FieldProblem.MISSING),
+        KEY_TYPE("key", FieldProblem.STRING),
+        KEY_ENCODING("key", FieldProblem.BASE64),
+        KEY_LIMIT("key", FieldProblem.LIMIT, 16384),
+        RP_MISSING("rpId", FieldProblem.MISSING),
+        RP_TYPE("rpId", FieldProblem.STRING),
+        USERNAME_MISSING("username", FieldProblem.MISSING),
+        USERNAME_TYPE("username", FieldProblem.STRING),
+        DISPLAY_MISSING("userDisplayName", FieldProblem.MISSING),
+        DISPLAY_TYPE("userDisplayName", FieldProblem.STRING),
+        EXT_OBJECT("fido2Extensions", FieldProblem.OBJECT),
+        EXT_UNKNOWN_FIELD("fido2Extensions", FieldProblem.UNKNOWN_FIELD),
+        PAYMENT_BOOLEAN("payments", FieldProblem.BOOLEAN),
+        CRED_TYPE("credBlob", FieldProblem.STRING),
+        CRED_ENCODING("credBlob", FieldProblem.BASE64),
+        CRED_LIMIT("credBlob", FieldProblem.LIMIT, 255),
+        LARGE_OBJECT("largeBlob", FieldProblem.OBJECT),
+        LARGE_UNKNOWN_FIELD("largeBlob", FieldProblem.UNKNOWN_FIELD),
+        LARGE_SIZE_MISSING("largeBlob.uncompressedSize", FieldProblem.MISSING),
+        LARGE_SIZE_INVALID("largeBlob.uncompressedSize", FieldProblem.UINT),
+        LARGE_SIZE_LIMIT("largeBlob.uncompressedSize", FieldProblem.LIMIT, 65536),
+        LARGE_DATA_MISSING("largeBlob.data", FieldProblem.MISSING),
+        LARGE_DATA_TYPE("largeBlob.data", FieldProblem.STRING),
+        LARGE_DATA_ENCODING("largeBlob.data", FieldProblem.BASE64),
+        LARGE_DATA_LIMIT("largeBlob.data", FieldProblem.LIMIT, 65664),
+        LARGE_CORRUPT("largeBlob.data", FieldProblem.DEFLATE),
+        LARGE_TRUNCATED("largeBlob.data", FieldProblem.TRUNCATED),
+        LARGE_TRAILING("largeBlob.data", FieldProblem.TRAILING),
+        LARGE_SIZE_MISMATCH("largeBlob", FieldProblem.SIZE_MISMATCH),
+        LARGE_DICTIONARY("largeBlob.data", FieldProblem.DICTIONARY),
+        LARGE_BATCH_LIMIT("largeBlob", FieldProblem.BATCH_LIMIT),
+        PRF_OBJECT("hmacCredentials", FieldProblem.OBJECT),
+        PRF_UNKNOWN_FIELD("hmacCredentials", FieldProblem.UNKNOWN_FIELD),
+        PRF_ALGORITHM_MISSING("hmacCredentials.algorithm", FieldProblem.MISSING),
+        PRF_ALGORITHM("hmacCredentials.algorithm", FieldProblem.ALGORITHM),
+        PRF_UV_MISSING("credWithUV", FieldProblem.MISSING),
+        PRF_UV_TYPE("credWithUV", FieldProblem.STRING),
+        PRF_UV_ENCODING("credWithUV", FieldProblem.BASE64),
+        PRF_UV_SIZE("credWithUV", FieldProblem.SEED_SIZE),
+        PRF_NO_UV_MISSING("credWithoutUV", FieldProblem.MISSING),
+        PRF_NO_UV_TYPE("credWithoutUV", FieldProblem.STRING),
+        PRF_NO_UV_ENCODING("credWithoutUV", FieldProblem.BASE64),
+        PRF_NO_UV_SIZE("credWithoutUV", FieldProblem.SEED_SIZE),
     }
 
     data class Login(val username: String, val password: String) {
@@ -119,23 +184,21 @@ object CxfCredentialCodec {
                                 it.key in setOf("credBlob", "largeBlob", "hmacCredentials") && it.value != JsonNull
                             }.orEmpty()
                             val blobs = if (blobFields.isEmpty()) null else try {
-                                val claimed = ((blobFields["largeBlob"] as? JsonObject)?.get("uncompressedSize") as? JsonPrimitive)?.longOrNull ?: 0L
-                                require(claimed in 0..minOf(65536L, remainingBlobBytes))
-                                PasskeyBlobs.parse(JsonObject(blobFields)).also { remainingBlobBytes -= claimed }
-                            } catch (_: takagi.ru.monica.passkey.PasskeyPrf.InvalidMaterial) {
-                                skip(SkipReason.PASSKEY_PRF)
-                                continue
-                            } catch (_: Exception) {
-                                skip(SkipReason.PASSKEY_BLOB)
+                                PasskeyBlobs.parse(JsonObject(blobFields), remainingBlobBytes).also {
+                                    remainingBlobBytes -= it.uncompressedSize
+                                }
+                            } catch (error: InvalidPasskeyField) {
+                                skip(error.reason)
                                 continue
                             }
                             try {
-                                val id = requireBase64Url(credential.requiredText("credentialId"), 1, 1023)
-                                val handle = requireBase64Url(credential.requiredText("userHandle"), 1, 64)
-                                val rpId = credential.requiredText("rpId")
-                                require(rpId.isNotBlank() && rpId.length <= 253 &&
-                                    !rpId.any { it.isWhitespace() || it == '/' || it == ':' || it == '\\' })
-                                val key = requireBase64Url(credential.requiredText("key"), 16, 16_384)
+                                val id = credential.binary(SkipReason.ID_MISSING, SkipReason.ID_TYPE, SkipReason.ID_ENCODING, SkipReason.ID_LIMIT, SkipReason.ID_EMPTY)
+                                val handle = credential.binary(SkipReason.HANDLE_MISSING, SkipReason.HANDLE_TYPE, SkipReason.HANDLE_ENCODING, SkipReason.HANDLE_LIMIT, SkipReason.HANDLE_EMPTY)
+                                val rpId = credential.text(SkipReason.RP_MISSING, SkipReason.RP_TYPE)
+                                if (rpId.isBlank() || rpId.length > 253 ||
+                                    rpId.any { it.isWhitespace() || it == '/' || it == ':' || it == '\\' })
+                                    throw InvalidPasskeyField(SkipReason.RP_INVALID)
+                                val key = credential.binary(SkipReason.KEY_MISSING, SkipReason.KEY_TYPE, SkipReason.KEY_ENCODING, SkipReason.KEY_LIMIT, SkipReason.KEY_EMPTY)
                                 val keyBytes = Base64.getUrlDecoder().decode(key)
                                 val material = try { CxfPasskeyMaterial.decode(keyBytes) } finally { keyBytes.fill(0) }
                                 if (material == null) {
@@ -144,14 +207,14 @@ object CxfCredentialCodec {
                                 }
                                 passkeys += Passkey(
                                     credentialId = id, rpId = rpId,
-                                    username = credential.requiredText("username"),
-                                    userDisplayName = credential.requiredText("userDisplayName"),
+                                    username = credential.text(SkipReason.USERNAME_MISSING, SkipReason.USERNAME_TYPE),
+                                    userDisplayName = credential.text(SkipReason.DISPLAY_MISSING, SkipReason.DISPLAY_TYPE),
                                     userHandle = handle, key = key,
                                     algorithm = material.algorithm, publicKey = material.cosePublicKey,
                                     signCount = 0, blobs = blobs,
                                 )
-                            } catch (_: Exception) {
-                                skip(SkipReason.INVALID_CREDENTIAL)
+                            } catch (error: InvalidPasskeyField) {
+                                skip(error.reason)
                             }
                         }
                         "totp" -> skip(SkipReason.UNSUPPORTED_TOTP)
@@ -213,7 +276,7 @@ object CxfCredentialCodec {
                                     put("userDisplayName", key.userDisplayName)
                                     put("userHandle", requireBase64Url(key.userHandle, 1, 64))
                                     put("key", requireBase64Url(key.key, 16, 16_384))
-                                    key.blobs?.let { put("fido2Extensions", it.fields) }
+                                    key.blobs?.let { put("fido2Extensions", it.exchangeFields()) }
                                 }
                             }
                             if ("totp" in requestedTypes) item.totp?.let { otp ->
@@ -254,16 +317,17 @@ object CxfCredentialCodec {
     private fun passkeyExtensionSkipReason(value: JsonElement?): SkipReason? {
         // Some exporters explicitly serialize absent optional values as null. They carry no state.
         if (value == null || value == JsonNull) return null
-        val extensions = value as? JsonObject ?: return SkipReason.PASSKEY_EXTENSION
+        val extensions = value as? JsonObject ?: return SkipReason.EXT_OBJECT
         fun hasState(name: String) = extensions[name]?.let { it != JsonNull } == true
         // Never strip PRF seeds or blob data: a signing-only import can lose RP functionality.
         if (hasState("payments")) {
             val payments = extensions["payments"] as? JsonPrimitive
-            if (payments?.isString != false || payments.booleanOrNull == null) return SkipReason.PASSKEY_EXTENSION
+            if (payments?.isString != false || payments.booleanOrNull == null) return SkipReason.PAYMENT_BOOLEAN
             if (payments.booleanOrNull == true) return SkipReason.PASSKEY_PAYMENT
         }
+        if ("hmacSecret" in extensions) return SkipReason.LEGACY_HMAC_SECRET
         if (extensions.keys.any { it !in setOf("hmacCredentials", "credBlob", "largeBlob", "payments") }) {
-            return SkipReason.PASSKEY_EXTENSION
+            return SkipReason.EXT_UNKNOWN_FIELD
         }
         return null
     }
@@ -275,6 +339,18 @@ object CxfCredentialCodec {
         val bytes = Base64.getUrlDecoder().decode(value)
         require(bytes.size in minBytes..maxBytes)
         return base64Url(bytes)
+    }
+
+    private fun JsonObject.text(missing: SkipReason, type: SkipReason): String {
+        val el = this[missing.field] ?: throw InvalidPasskeyField(missing)
+        return (el as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw InvalidPasskeyField(type)
+    }
+
+    private fun JsonObject.binary(missing: SkipReason, type: SkipReason, encoding: SkipReason, limit: SkipReason, empty: SkipReason): String {
+        val text = text(missing, type)
+        if (text.isEmpty()) throw InvalidPasskeyField(empty)
+        val bytes = decodeTransferBytes(text, limit.limit, encoding, limit)
+        return try { base64Url(bytes) } finally { bytes.fill(0) }
     }
 
     private fun JsonObject.textOrNull(name: String): String? =

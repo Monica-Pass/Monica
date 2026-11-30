@@ -10,8 +10,8 @@ class CredentialExchangeErrorsTest {
         val sensitive = "private-key account@example.invalid payload-secret"
         val decoded = CxfCredentialCodec.Decoded(listOf(CxfCredentialCodec.Item(sensitive, sensitive,
             logins = listOf(CxfCredentialCodec.Login(sensitive, sensitive)), createdAt = 0, notes = sensitive)),
-            mapOf(CxfCredentialCodec.SkipReason.PASSKEY_BLOB to 4, CxfCredentialCodec.SkipReason.UNSUPPORTED_TOTP to 2))
-        assertEquals(" decodedPasswords=1 decodedPasskeys=0 skipped_UNSUPPORTED_TOTP=2 skipped_PASSKEY_BLOB=4",
+            mapOf(CxfCredentialCodec.SkipReason.LARGE_TRUNCATED to 4, CxfCredentialCodec.SkipReason.UNSUPPORTED_TOTP to 2))
+        assertEquals(" decodedPasswords=1 decodedPasskeys=0 skipped_UNSUPPORTED_TOTP=2 skipped_LARGE_TRUNCATED=4",
             CredentialExchangeErrors.decodeDiagnostic(decoded))
         assertFalse(CredentialExchangeErrors.decodeDiagnostic(decoded).contains(sensitive))
     }

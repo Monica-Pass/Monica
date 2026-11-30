@@ -1,5 +1,7 @@
 package takagi.ru.monica.passkey
 
+import takagi.ru.monica.credentialexchange.CxfCredentialCodec.SkipReason.*
+import takagi.ru.monica.credentialexchange.InvalidPasskeyField
 import java.security.MessageDigest
 import java.util.Base64
 import javax.crypto.Mac
@@ -13,7 +15,6 @@ import org.json.JSONObject
 /** CXF stores two authenticator secrets. WebAuthn PRF evaluation uses only the UV secret. */
 internal object PasskeyPrf {
     private val prefix = "WebAuthn PRF\u0000".toByteArray(Charsets.UTF_8)
-    class InvalidMaterial : IllegalArgumentException("Unsupported or incomplete Passkey PRF material")
 
     private fun decodeUrl(text: String): ByteArray {
         val bytes = Base64.getUrlDecoder().decode(text)
@@ -22,17 +23,23 @@ internal object PasskeyPrf {
     }
 
     private fun seed(obj: JsonObject, name: String): ByteArray {
-        val value = (obj[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
-        if (value == null || value.length !in 43..44) throw InvalidMaterial()
-        val bytes = try { decodeUrl(value) } catch (_: IllegalArgumentException) { throw InvalidMaterial() }
-        if (bytes.size != 32) { bytes.fill(0); throw InvalidMaterial() }
+        val uv = name == "credWithUV"
+        val element = obj[name] ?: throw InvalidPasskeyField(if (uv) PRF_UV_MISSING else PRF_NO_UV_MISSING)
+        val text = (element as? JsonPrimitive)?.takeIf { it.isString }?.content
+            ?: throw InvalidPasskeyField(if (uv) PRF_UV_TYPE else PRF_NO_UV_TYPE)
+        val sizeError = if (uv) PRF_UV_SIZE else PRF_NO_UV_SIZE
+        if (text.length > 44) throw InvalidPasskeyField(sizeError)
+        val bytes = decodeTransferBytes(text, 32, if (uv) PRF_UV_ENCODING else PRF_NO_UV_ENCODING, sizeError)
+        if (bytes.size != 32) { bytes.fill(0); throw InvalidPasskeyField(sizeError) }
         return bytes
     }
 
     fun validate(value: JsonElement) {
-        val obj = value as? JsonObject ?: throw InvalidMaterial()
-        if (obj.keys != setOf("algorithm", "credWithUV", "credWithoutUV") ||
-            obj["algorithm"] != JsonPrimitive("hmac-sha256")) throw InvalidMaterial()
+        val obj = value as? JsonObject ?: throw InvalidPasskeyField(PRF_OBJECT)
+        if (obj.keys.any { it !in setOf("algorithm", "credWithUV", "credWithoutUV") })
+            throw InvalidPasskeyField(PRF_UNKNOWN_FIELD)
+        val algorithm = obj["algorithm"] ?: throw InvalidPasskeyField(PRF_ALGORITHM_MISSING)
+        if (algorithm != JsonPrimitive("hmac-sha256")) throw InvalidPasskeyField(PRF_ALGORITHM)
         seed(obj, "credWithUV").fill(0)
         seed(obj, "credWithoutUV").fill(0)
     }

@@ -170,20 +170,37 @@ private fun TransferSkippedReasons(reasons: Map<CxfCredentialCodec.SkipReason, I
                 CxfCredentialCodec.SkipReason.UNSUPPORTED_CREDENTIAL -> R.string.exchange_skip_unsupported
                 CxfCredentialCodec.SkipReason.UNSUPPORTED_TOTP -> R.string.exchange_skip_totp
                 CxfCredentialCodec.SkipReason.INVALID_CREDENTIAL -> R.string.exchange_skip_invalid
-                CxfCredentialCodec.SkipReason.PASSKEY_EXTENSION -> R.string.exchange_skip_extension
-                CxfCredentialCodec.SkipReason.PASSKEY_PRF -> R.string.exchange_skip_prf
-                CxfCredentialCodec.SkipReason.BITWARDEN_BLOB -> R.string.exchange_skip_bitwarden_blob
-                CxfCredentialCodec.SkipReason.PASSKEY_BLOB -> R.string.exchange_skip_blob
                 CxfCredentialCodec.SkipReason.PASSKEY_PAYMENT -> R.string.exchange_skip_payment
                 CxfCredentialCodec.SkipReason.PRIVATE_KEY -> R.string.exchange_skip_private_key
                 CxfCredentialCodec.SkipReason.NONZERO_COUNTER -> R.string.exchange_skip_counter
+                else -> when (requireNotNull(reason.problem)) {
+                    CxfCredentialCodec.FieldProblem.TARGET_UNSUPPORTED -> R.string.exchange_skip_bitwarden_blob
+                    CxfCredentialCodec.FieldProblem.INVALID -> R.string.exchange_field_invalid
+                    CxfCredentialCodec.FieldProblem.EMPTY -> R.string.exchange_field_empty
+                    CxfCredentialCodec.FieldProblem.OBJECT -> R.string.exchange_field_object
+                    CxfCredentialCodec.FieldProblem.UNKNOWN_FIELD -> R.string.exchange_field_unknown_field
+                    CxfCredentialCodec.FieldProblem.BOOLEAN -> R.string.exchange_field_boolean
+                    CxfCredentialCodec.FieldProblem.STRING -> R.string.exchange_field_string
+                    CxfCredentialCodec.FieldProblem.BASE64 -> R.string.exchange_field_base64
+                    CxfCredentialCodec.FieldProblem.LIMIT -> R.string.exchange_field_limit
+                    CxfCredentialCodec.FieldProblem.MISSING -> R.string.exchange_field_missing
+                    CxfCredentialCodec.FieldProblem.UINT -> R.string.exchange_field_uint
+                    CxfCredentialCodec.FieldProblem.DEFLATE -> R.string.exchange_field_deflate
+                    CxfCredentialCodec.FieldProblem.TRUNCATED -> R.string.exchange_field_truncated
+                    CxfCredentialCodec.FieldProblem.TRAILING -> R.string.exchange_field_trailing
+                    CxfCredentialCodec.FieldProblem.SIZE_MISMATCH -> R.string.exchange_field_size_mismatch
+                    CxfCredentialCodec.FieldProblem.DICTIONARY -> R.string.exchange_field_dictionary
+                    CxfCredentialCodec.FieldProblem.BATCH_LIMIT -> R.string.exchange_field_batch_limit
+                    CxfCredentialCodec.FieldProblem.ALGORITHM -> R.string.exchange_field_algorithm
+                    CxfCredentialCodec.FieldProblem.SEED_SIZE -> R.string.exchange_field_seed_size
+                }
             }
             Surface(shape = RoundedCornerShape(topStart = if (index == 0) 20.dp else 4.dp,
                 topEnd = if (index == 0) 20.dp else 4.dp,
                 bottomStart = if (index == rows.lastIndex) 20.dp else 4.dp,
                 bottomEnd = if (index == rows.lastIndex) 20.dp else 4.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(label, reasons.getValue(reason)), style = MaterialTheme.typography.bodyMedium,
+                Text(stringResource(label, reasons.getValue(reason), reason.field, reason.limit), style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(14.dp))
             }
         }

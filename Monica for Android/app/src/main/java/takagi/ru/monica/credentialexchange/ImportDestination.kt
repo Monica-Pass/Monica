@@ -16,11 +16,28 @@ data class ImportDestination(val kind: ImportDestinationKind, val databaseId: Lo
 
     fun eligibleExchange(decoded: CxfCredentialCodec.Decoded): CxfCredentialCodec.Decoded {
         if (kind != ImportDestinationKind.BITWARDEN) return decoded
-        val blocked = decoded.items.sumOf { item -> item.passkeys.count { it.blobs != null } }
-        if (blocked == 0) return decoded
-        val reason = CxfCredentialCodec.SkipReason.BITWARDEN_BLOB
-        return decoded.copy(items = decoded.items.map { it.copy(passkeys = it.passkeys.filter { key -> key.blobs == null }) },
-            skipped = decoded.skipped + (reason to ((decoded.skipped[reason] ?: 0) + blocked)))
+        val skipped = decoded.skipped.toMutableMap()
+        val items = decoded.items.map { item ->
+            item.copy(passkeys = item.passkeys.filter { key ->
+                val fields = key.blobs?.fields.orEmpty()
+                val reason = when {
+                    "hmacCredentials" in fields && "credBlob" in fields && "largeBlob" in fields -> CxfCredentialCodec.SkipReason.BW_PRF_CRED_LARGE
+                    "hmacCredentials" in fields && "credBlob" in fields -> CxfCredentialCodec.SkipReason.BW_PRF_CRED
+                    "hmacCredentials" in fields && "largeBlob" in fields -> CxfCredentialCodec.SkipReason.BW_PRF_LARGE
+                    "credBlob" in fields && "largeBlob" in fields -> CxfCredentialCodec.SkipReason.BW_CRED_LARGE
+                    "hmacCredentials" in fields -> CxfCredentialCodec.SkipReason.BW_PRF
+                    "credBlob" in fields -> CxfCredentialCodec.SkipReason.BW_CRED
+                    "largeBlob" in fields -> CxfCredentialCodec.SkipReason.BW_LARGE
+                    key.algorithm == PasskeyEntry.ALGORITHM_RS256 -> CxfCredentialCodec.SkipReason.BW_RS256
+                    key.algorithm == PasskeyEntry.ALGORITHM_EDDSA -> CxfCredentialCodec.SkipReason.BW_EDDSA
+                    key.algorithm != PasskeyEntry.ALGORITHM_ES256 -> CxfCredentialCodec.SkipReason.BW_OTHER_ALGORITHM
+                    else -> return@filter true
+                }
+                skipped[reason] = (skipped[reason] ?: 0) + 1
+                false
+            })
+        }
+        return decoded.copy(items = items, skipped = skipped)
     }
 
     fun contains(entry: PasswordEntry) = matches(entry.keepassDatabaseId, entry.mdbxDatabaseId, entry.bitwardenVaultId)

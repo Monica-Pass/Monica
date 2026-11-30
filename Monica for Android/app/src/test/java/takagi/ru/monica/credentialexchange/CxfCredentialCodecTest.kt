@@ -101,13 +101,13 @@ class CxfCredentialCodecTest {
 
     @Test fun invalidPrfAndUnimplementedExtensionsNeverLoseTheirStateSilently() {
         val reasons = mapOf(
-            """{"hmacCredentials":{"algorithm":"hmac-sha256","credWithUV":"AQID"}}""" to CxfCredentialCodec.SkipReason.PASSKEY_PRF,
-            """{"largeBlob":"AQID","payments":false}""" to CxfCredentialCodec.SkipReason.PASSKEY_BLOB,
+            """{"hmacCredentials":{"algorithm":"hmac-sha256","credWithUV":"AQID"}}""" to CxfCredentialCodec.SkipReason.PRF_UV_SIZE,
+            """{"largeBlob":"AQID","payments":false}""" to CxfCredentialCodec.SkipReason.LARGE_OBJECT,
             """{"payments":true}""" to CxfCredentialCodec.SkipReason.PASSKEY_PAYMENT,
-            """{"payments":"false"}""" to CxfCredentialCodec.SkipReason.PASSKEY_EXTENSION,
-            """{"payments":0}""" to CxfCredentialCodec.SkipReason.PASSKEY_EXTENSION,
-            """{"future":null}""" to CxfCredentialCodec.SkipReason.PASSKEY_EXTENSION,
-            "[]" to CxfCredentialCodec.SkipReason.PASSKEY_EXTENSION,
+            """{"payments":"false"}""" to CxfCredentialCodec.SkipReason.PAYMENT_BOOLEAN,
+            """{"payments":0}""" to CxfCredentialCodec.SkipReason.PAYMENT_BOOLEAN,
+            """{"future":null}""" to CxfCredentialCodec.SkipReason.EXT_UNKNOWN_FIELD,
+            "[]" to CxfCredentialCodec.SkipReason.EXT_OBJECT,
         )
         for ((extensions, reason) in reasons) {
             val key = keyCredential(ecKey()).toMutableMap()
@@ -130,7 +130,8 @@ class CxfCredentialCodecTest {
             JsonObject(valid + ("credWithUV" to JsonPrimitive("A".repeat(42) + "B"))))
         val mixed = decodeCredentials((listOf(key, wrapped(valid)) + bad.map(::wrapped)).joinToString(","))
         assertEquals(2, mixed.passkeyCount)
-        assertEquals(mapOf(CxfCredentialCodec.SkipReason.PASSKEY_PRF to bad.size), mixed.skipped)
+        assertEquals(listOf("PRF_NO_UV_MISSING", "PRF_UV_MISSING", "PRF_ALGORITHM", "PRF_UNKNOWN_FIELD",
+            "PRF_NO_UV_SIZE", "PRF_UV_ENCODING", "PRF_UV_ENCODING").groupingBy { CxfCredentialCodec.SkipReason.valueOf(it) }.eachCount(), mixed.skipped)
         assertEquals(valid, mixed.items.single().passkeys.last().blobs!!.fields["hmacCredentials"])
     }
 
@@ -142,7 +143,7 @@ class CxfCredentialCodecTest {
         assertEquals(1, decoded.passwordCount)
         assertEquals(1, decoded.passkeyCount)
         assertEquals(3, decoded.skippedCount)
-        assertEquals(mapOf(CxfCredentialCodec.SkipReason.PASSKEY_BLOB to 1,
+        assertEquals(mapOf(CxfCredentialCodec.SkipReason.LARGE_OBJECT to 1,
             CxfCredentialCodec.SkipReason.UNSUPPORTED_TOTP to 1,
             CxfCredentialCodec.SkipReason.UNSUPPORTED_CREDENTIAL to 1), decoded.skipped)
     }
@@ -168,13 +169,54 @@ class CxfCredentialCodecTest {
             """{"largeBlob":{"uncompressedSize":5,"data":"y0jNyckHAAA"}}""",
             """{"largeBlob":{"uncompressedSize":5,"data":"y0jN"}}""",
             """{"largeBlob":{"uncompressedSize":65537,"data":"AwA"}}""",
-            """{"largeBlob":{"uncompressedSize":"0","data":"AwA"}}""",
+            """{"largeBlob":{"uncompressedSize":"00","data":"AwA"}}""",
             """{"credBlob":false}""", """{"credBlob":"!"}""",
             """{"credBlob":"AQID","hmacCredentials":{}}""", """{"credBlob":"","future":{}}""",
             """{"credBlob":"","payments":true}""")) {
             val result = decodeCredentials(JsonObject(key + ("fido2Extensions" to Json.parseToJsonElement(bad))).toString())
             assertEquals(bad, 0, result.passkeyCount)
             assertEquals(bad, 1, result.skippedCount)
+        }
+    }
+
+    @Test fun mixedInvalidBlobFieldsReportTheObservedFailureOncePerCredential() {
+        val key = keyCredential(ecKey())
+        val cases = listOf(
+            """{"credBlob":false}""" to "CRED_TYPE",
+            """{"credBlob":"A/+_"}""" to "CRED_ENCODING",
+            """{"largeBlob":"AQID"}""" to "LARGE_OBJECT",
+            """{"largeBlob":{"uncompressedSize":5}}""" to "LARGE_DATA_MISSING",
+            """{"largeBlob":{"data":"AA"}}""" to "LARGE_SIZE_MISSING",
+            """{"largeBlob":{"data":false,"uncompressedSize":1}}""" to "LARGE_DATA_TYPE",
+            """{"largeBlob":{"data":"*","uncompressedSize":1}}""" to "LARGE_DATA_ENCODING",
+            """{"largeBlob":{"data":"","uncompressedSize":1}}""" to "LARGE_TRUNCATED",
+            """{"largeBlob":{"data":"AwA","uncompressedSize":65537}}""" to "LARGE_SIZE_LIMIT",
+            """{"largeBlob":{"data":"AwA","uncompressedSize":-1}}""" to "LARGE_SIZE_INVALID",
+            """{"largeBlob":{"data":"AwA","uncompressedSize":0,"future":1}}""" to "LARGE_UNKNOWN_FIELD",
+            """{"largeBlob":{"data":"y0jNyckHAA","uncompressedSize":4}}""" to "LARGE_SIZE_MISMATCH",
+            """{"largeBlob":{"data":"y0jNyckHAAA","uncompressedSize":5}}""" to "LARGE_TRAILING",
+            """{"largeBlob":{"data":"y0jN","uncompressedSize":5}}""" to "LARGE_TRUNCATED",
+            """{"largeBlob":{"data":"eJzLSM3JyQcABiwCFA","uncompressedSize":"5"}}""" to "LARGE_CORRUPT",
+            """{"largeBlob":{"data":"eJzLSM3JyQcABiwCFQA","uncompressedSize":5}}""" to "LARGE_TRAILING")
+        val credentials = cases.map { (ext, _) -> JsonObject(key + ("fido2Extensions" to Json.parseToJsonElement(ext))) }
+        val decoded = decodeCredentials((credentials + key).joinToString(","))
+        assertEquals(1, decoded.passkeyCount)
+        assertEquals(cases.groupingBy { CxfCredentialCodec.SkipReason.valueOf(it.second) }.eachCount(), decoded.skipped)
+    }
+
+    @Test fun losslessAlternateBlobEncodingsAreReadableAndRetainOriginalFields() {
+        val key = keyCredential(ecKey())
+        for ((wire, plain) in listOf(
+            """{"credBlob":"AP/+"}""" to byteArrayOf(0, -1, -2),
+            """{"largeBlob":{"uncompressedSize":5,"data":"eJzLSM3JyQcABiwCFQ=="}}""" to "hello".toByteArray(),
+            """{"largeBlob":{"uncompressedSize":"5","data":"y0jNyckHAA"}}""" to "hello".toByteArray()
+        )) {
+            val fields = Json.parseToJsonElement(wire).jsonObject
+            val decoded = decodeCredentials(JsonObject(key + ("fido2Extensions" to fields)).toString())
+            assertEquals(wire, emptyMap<Any, Int>(), decoded.skipped)
+            val blobs = decoded.items.single().passkeys.single().blobs!!
+            assertArrayEquals(plain, blobs.credentialBytes() ?: blobs.largeBytes())
+            assertEquals(fields, blobs.fields)
         }
     }
 
@@ -185,6 +227,48 @@ class CxfCredentialCodecTest {
         assertEquals("AAEC_w", decoded.credentialId)
         assertEquals("__79AQ", decoded.userHandle)
         assertEquals(0L, decoded.signCount)
+    }
+
+    @Test fun bitwardenPreviewMatchesTheWriterAndKeepsTheOriginalKeysForOtherDestinations() {
+        val key = keyCredential(ecKey())
+        val encoded = JsonObject(key + ("fido2Extensions" to Json.parseToJsonElement("""{"credBlob":"AQ"}""")))
+        val rsa = keyCredential(KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair())
+        val ed = keyCredential(KeyPairGenerator.getInstance("Ed25519").generateKeyPair())
+        val source = decodeCredentials(listOf(key, encoded, rsa, ed).joinToString(","))
+        val bitwarden = ImportDestination(ImportDestinationKind.BITWARDEN, 1).eligibleExchange(source)
+        assertEquals(1, bitwarden.passkeyCount)
+        assertEquals(mapOf(CxfCredentialCodec.SkipReason.BW_CRED to 1, CxfCredentialCodec.SkipReason.BW_RS256 to 1,
+            CxfCredentialCodec.SkipReason.BW_EDDSA to 1), bitwarden.skipped)
+        assertEquals(4, ImportDestination(ImportDestinationKind.MDBX, 1).eligibleExchange(source).passkeyCount)
+    }
+
+    @Test fun explicitEmptyBufferIsDistinctFromMissingAndReexportsAsAValidEmptyStream() {
+        val key = keyCredential(ecKey())
+        for ((wire, expected) in listOf("""{"largeBlob":{"data":"","uncompressedSize":0}}""" to "",
+            """{"largeBlob":{"data":"AwA","uncompressedSize":0}}""" to "AwA")) {
+            val raw = Json.parseToJsonElement(wire).jsonObject
+            val source = decodeCredentials(JsonObject(key + ("fido2Extensions" to raw)).toString())
+            val blob = source.items.single().passkeys.single().blobs!!
+            assertArrayEquals(byteArrayOf(), blob.largeBytes())
+            assertEquals(expected, blob.fields.getValue("largeBlob").jsonObject.getValue("data").jsonPrimitive.content)
+            assertEquals(Json.parseToJsonElement("""{"largeBlob":{"data":"AwA","uncompressedSize":0}}"""), blob.exchangeFields())
+        }
+        assertNull(decodeCredentials(key.toString()).items.single().passkeys.single().blobs)
+    }
+
+    @Test fun requiredPasskeyFieldsAndLegacyExtensionsHaveDistinctReasons() {
+        val key = keyCredential(ecKey())
+        val cases = listOf(
+            JsonObject(key - "rpId") to "RP_MISSING",
+            JsonObject(key + ("rpId" to JsonPrimitive("https://example.invalid"))) to "RP_INVALID",
+            JsonObject(key + ("userHandle" to JsonPrimitive(""))) to "HANDLE_EMPTY",
+            JsonObject(key + ("credentialId" to JsonPrimitive("!"))) to "ID_ENCODING",
+            JsonObject(key + ("userDisplayName" to JsonNull)) to "DISPLAY_TYPE",
+            JsonObject(key + ("key" to JsonPrimitive("!"))) to "KEY_ENCODING",
+            JsonObject(key + ("fido2Extensions" to Json.parseToJsonElement("""{"hmacSecret":{"algorithm":"HS256","secret":"AQ"}}"""))) to "LEGACY_HMAC_SECRET")
+        val decoded = decodeCredentials(cases.joinToString(",") { it.first.toString() })
+        assertEquals(0, decoded.passkeyCount)
+        assertEquals(cases.groupingBy { CxfCredentialCodec.SkipReason.valueOf(it.second) }.eachCount(), decoded.skipped)
     }
 
     @Test fun invalidRpAndOversizedHandleAreSkipped() {

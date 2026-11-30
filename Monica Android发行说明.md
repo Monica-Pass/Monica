@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 导入通行密钥时，预览和完成页按实际字段列出跳过原因和数量，例如缺少 PRF 种子、Base64 无效、压缩流截断、解压长度不符，或所选库无法保存指定扩展。可无损读取的 Base64、zlib 封装和十进制长度字符串也可导入；同时明确提供空缓冲区和零长度时保留空值。库内保留原始字段，再导出时写成标准 CXF，不改变私钥、种子或 blob 内容。
+
 - 关闭截图保护时，设置中的盾牌和状态说明会显示随主题变化的柔和红色；切换时平滑过渡，开启“减少动画”时立即变色。
 
 - 密码库概览和库内列表可以用账号备注查找密码，同一项目里其他账号的备注也能搜到。补齐库内列表的账单地址备注、回收站的账号备注，以及笔记页与正文分开保存的备注。
@@ -13,6 +15,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Passkey import now shows the affected field, reason and count in the preview and result. It distinguishes missing PRF seeds, invalid Base64, truncated compressed data, length mismatches and extensions the selected vault cannot store. Alternate Base64, validated zlib streams, quoted decimal sizes and explicitly empty zero-length blobs are accepted. The vault retains the original fields; re-export emits standard CXF without changing the key, seeds or blob contents.
 
 - When screenshot protection is off, its shield and status text use a subtle red suited to the current theme. Colors transition smoothly on toggle, or change immediately with reduced animations.
 
