@@ -40,6 +40,7 @@ import takagi.ru.monica.ui.components.MonicaSlider as Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -232,6 +233,12 @@ fun CustomColorSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                // The theme already animates the surface. A second container tween trails the title.
+                modifier = Modifier.background(MaterialTheme.colorScheme.surface),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent
+                ),
                 title = { Text(stringResource(R.string.custom_color_scheme)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {

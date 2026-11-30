@@ -37,6 +37,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import takagi.ru.monica.ui.navigation.slideInFromRight
+import takagi.ru.monica.ui.navigation.parallaxExitToLeft
+import takagi.ru.monica.ui.navigation.parallaxEnterFromLeft
+import takagi.ru.monica.ui.navigation.slideOutToRight
 import takagi.ru.monica.ui.navigation.easyNotesScreenEnter
 import takagi.ru.monica.ui.navigation.easyNotesScreenExit
 import androidx.compose.animation.AnimatedContentScope
@@ -867,6 +871,7 @@ fun MonicaApp(
     }
 
     val settings by settingsViewModel.settings.collectAsState()
+    val appearanceReady by settingsViewModel.settingsLoaded.collectAsState()
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val powerSaveController = remember(context) { PowerSaveModeController(context) }
     val powerSavePolicy by powerSaveController.policy.collectAsState()
@@ -886,6 +891,7 @@ fun MonicaApp(
     ) {
         MonicaTheme(
             darkTheme = darkTheme,
+            animateThemeChanges = appearanceReady && !settings.reduceAnimations,
             oledPureBlackEnabled = settings.oledPureBlackEnabled,
             colorScheme = effectiveColorSchemeForPlusAccess(settings),
             customPrimaryColor = settings.customPrimaryColor,
@@ -1104,6 +1110,9 @@ fun MonicaContent(
     // 使用 rememberUpdatedState 确保生命周期观察者闭包始终访问最新值
     val currentIsAuthenticated by rememberUpdatedState(isAuthenticated)
     val currentSettings by rememberUpdatedState(settings)
+    val appearanceDirection by rememberUpdatedState(
+        if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) -1 else 1
+    )
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -1359,8 +1368,16 @@ fun MonicaContent(
                     defaultValue = 0
                 }
             ),
-            exitTransition = { easyNotesScreenExit() },
-            popEnterTransition = { easyNotesScreenEnter() }
+            exitTransition = { when {
+                    targetState.destination.route != Screen.ColorSchemeSelection.route -> easyNotesScreenExit()
+                    currentSettings.reduceAnimations -> ExitTransition.None
+                    else -> parallaxExitToLeft(appearanceDirection)
+                } },
+            popEnterTransition = { when {
+                    initialState.destination.route != Screen.ColorSchemeSelection.route -> easyNotesScreenEnter()
+                    currentSettings.reduceAnimations -> EnterTransition.None
+                    else -> parallaxEnterFromLeft(appearanceDirection)
+                } }
         ) { backStackEntry ->
             val tab = backStackEntry.arguments?.getInt("tab") ?: 0
             val scope = rememberCoroutineScope()
@@ -3103,8 +3120,16 @@ fun MonicaContent(
         composable(
             route = Screen.Settings.route,
             enterTransition = { easyNotesScreenEnter() },
-            exitTransition = { easyNotesScreenExit() },
-            popEnterTransition = { easyNotesScreenEnter() },
+            exitTransition = { when {
+                    targetState.destination.route != Screen.ColorSchemeSelection.route -> easyNotesScreenExit()
+                    currentSettings.reduceAnimations -> ExitTransition.None
+                    else -> parallaxExitToLeft(appearanceDirection)
+                } },
+            popEnterTransition = { when {
+                    initialState.destination.route != Screen.ColorSchemeSelection.route -> easyNotesScreenEnter()
+                    currentSettings.reduceAnimations -> EnterTransition.None
+                    else -> parallaxEnterFromLeft(appearanceDirection)
+                } },
             popExitTransition = { easyNotesScreenExit() }
         ) {
             val scope = rememberCoroutineScope()
@@ -4194,10 +4219,10 @@ fun MonicaContent(
         
         composable(
             route = Screen.ColorSchemeSelection.route,
-            enterTransition = { easyNotesScreenEnter() },
-            exitTransition = { easyNotesScreenExit() },
-            popEnterTransition = { easyNotesScreenEnter() },
-            popExitTransition = { easyNotesScreenExit() }
+            enterTransition = { if (currentSettings.reduceAnimations) EnterTransition.None else slideInFromRight(appearanceDirection) },
+            exitTransition = { if (currentSettings.reduceAnimations) ExitTransition.None else parallaxExitToLeft(appearanceDirection) },
+            popEnterTransition = { if (currentSettings.reduceAnimations) EnterTransition.None else parallaxEnterFromLeft(appearanceDirection) },
+            popExitTransition = { if (currentSettings.reduceAnimations) ExitTransition.None else slideOutToRight(appearanceDirection) }
         ) {
             androidx.compose.runtime.CompositionLocalProvider(
                 takagi.ru.monica.ui.LocalAnimatedVisibilityScope provides this
@@ -4216,10 +4241,10 @@ fun MonicaContent(
         
         composable(
             route = Screen.CustomColorSettings.route,
-            enterTransition = { easyNotesScreenEnter() },
-            exitTransition = { easyNotesScreenExit() },
-            popEnterTransition = { easyNotesScreenEnter() },
-            popExitTransition = { easyNotesScreenExit() }
+            enterTransition = { if (currentSettings.reduceAnimations) EnterTransition.None else slideInFromRight(appearanceDirection) },
+            exitTransition = { if (currentSettings.reduceAnimations) ExitTransition.None else parallaxExitToLeft(appearanceDirection) },
+            popEnterTransition = { if (currentSettings.reduceAnimations) EnterTransition.None else parallaxEnterFromLeft(appearanceDirection) },
+            popExitTransition = { if (currentSettings.reduceAnimations) ExitTransition.None else slideOutToRight(appearanceDirection) }
         ) {
             takagi.ru.monica.ui.screens.CustomColorSettingsScreen(
                 settingsViewModel = settingsViewModel,

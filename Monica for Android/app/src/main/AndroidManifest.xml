@@ -123,7 +123,7 @@
             android:exported="false" android:theme="@style/Theme.Monica" />
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:resizeableActivity="true"
             android:exported="true"
             android:label="@string/app_name"

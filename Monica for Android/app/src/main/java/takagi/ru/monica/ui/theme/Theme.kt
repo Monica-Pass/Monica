@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ColorScheme as MaterialColorScheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -951,11 +952,63 @@ fun MonicaTheme(
     customTertiaryColor: Long = 0xFF7D5260,
     customNeutralColor: Long = 0xFF605D66,
     customNeutralVariantColor: Long = 0xFF625B71,
+    animateThemeChanges: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val baseColorScheme = when {
+    val context = LocalContext.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val target = remember(context, configuration, darkTheme, oledPureBlackEnabled, colorScheme,
+        customPrimaryColor, customSecondaryColor, customTertiaryColor, customNeutralColor, customNeutralVariantColor
+    ) {
+        val base = resolvePalette(context, darkTheme, colorScheme, customPrimaryColor, customSecondaryColor,
+            customTertiaryColor, customNeutralColor, customNeutralVariantColor)
+        if (darkTheme && oledPureBlackEnabled) base.withPureBlackSurfaces() else base
+    }
+    val finalColorScheme = animatedPalette(target, animateThemeChanges)
+    val lightBars = finalColorScheme.background.luminance() > 0.179f
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val activity = view.context as? Activity ?: return@SideEffect
+            val window = activity.window
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = lightBars
+            insetsController.isAppearanceLightNavigationBars = lightBars
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+            }
+        }
+    }
+
+    val entryContext = LocalContext.current
+    val entrySettingsManager = remember(entryContext) { takagi.ru.monica.utils.SettingsManager(entryContext) }
+    val entrySettings by entrySettingsManager.settingsFlow.collectAsState(initial = null)
+    CompositionLocalProvider(
+        takagi.ru.monica.ui.components.LocalEntryContentStyle provides (entrySettings?.passwordContentEditorEnabled == true),
+        takagi.ru.monica.ui.components.LocalEntryFieldMotion provides
+            (entrySettings?.passwordContentEditorEnabled == true && entrySettings?.reduceAnimations == false),
+    ) {
+    MaterialTheme(
+        colorScheme = finalColorScheme,
+        typography = Typography,
+        content = content
+    )
+    }
+}
+
+private fun resolvePalette(
+    context: android.content.Context,
+    darkTheme: Boolean,
+    colorScheme: ColorScheme,
+    customPrimaryColor: Long,
+    customSecondaryColor: Long,
+    customTertiaryColor: Long,
+    customNeutralColor: Long,
+    customNeutralVariantColor: Long
+): MaterialColorScheme = when {
         colorScheme == ColorScheme.DEFAULT && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         
@@ -1226,43 +1279,6 @@ fun MonicaTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
-    val finalColorScheme = if (darkTheme && oledPureBlackEnabled) {
-        baseColorScheme.withPureBlackSurfaces()
-    } else {
-        baseColorScheme
-    }
-
-    val view = LocalView.current
-    if (!view.isInEditMode) {
-        SideEffect {
-            val activity = view.context as? Activity ?: return@SideEffect
-            val window = activity.window
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
-            val insetsController = WindowCompat.getInsetsController(window, view)
-            insetsController.isAppearanceLightStatusBars = !darkTheme
-            insetsController.isAppearanceLightNavigationBars = !darkTheme
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                window.isNavigationBarContrastEnforced = false
-            }
-        }
-    }
-
-    val entryContext = LocalContext.current
-    val entrySettingsManager = remember(entryContext) { takagi.ru.monica.utils.SettingsManager(entryContext) }
-    val entrySettings by entrySettingsManager.settingsFlow.collectAsState(initial = null)
-    CompositionLocalProvider(
-        takagi.ru.monica.ui.components.LocalEntryContentStyle provides (entrySettings?.passwordContentEditorEnabled == true),
-        takagi.ru.monica.ui.components.LocalEntryFieldMotion provides
-            (entrySettings?.passwordContentEditorEnabled == true && entrySettings?.reduceAnimations == false),
-    ) {
-    MaterialTheme(
-        colorScheme = finalColorScheme,
-        typography = Typography,
-        content = content
-    )
-    }
-}
 
 private fun MaterialColorScheme.withPureBlackSurfaces(): MaterialColorScheme {
     // Keep the OLED canvas unlit. Lists use both Low (vault rows) and Container

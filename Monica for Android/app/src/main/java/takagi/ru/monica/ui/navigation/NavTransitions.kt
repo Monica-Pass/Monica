@@ -35,31 +35,31 @@ private fun <T> tweenBack() = tween<T>(durationMillis = DURATION_BACK, easing = 
 private fun <T> tweenFadeOut() = tween<T>(durationMillis = DURATION_FORWARD / 2, easing = navEasing)
 
 /** 子页面进入：从右侧 1/8 屏宽滑入 + fadeIn。 */
-fun slideInFromRight(): EnterTransition =
+fun slideInFromRight(direction: Int = 1): EnterTransition =
     slideInHorizontally(
         animationSpec = tweenForward(),
-        initialOffsetX = { fullWidth -> fullWidth / 8 },
+        initialOffsetX = { fullWidth -> fullWidth / 8 * direction },
     ) + fadeIn(animationSpec = tweenBack())
 
 /** 子页面返回时退出：向右 1/8 屏宽滑出 + fadeOut。 */
-fun slideOutToRight(): ExitTransition =
+fun slideOutToRight(direction: Int = 1): ExitTransition =
     slideOutHorizontally(
         animationSpec = tweenBack(),
-        targetOffsetX = { fullWidth -> fullWidth / 8 },
+        targetOffsetX = { fullWidth -> fullWidth / 8 * direction },
     ) + fadeOut(animationSpec = tweenFadeOut())
 
 /** 列表页退出：向左 1/12 屏宽滑出 + fadeOut（配合子页面进入）。 */
-fun parallaxExitToLeft(): ExitTransition =
+fun parallaxExitToLeft(direction: Int = 1): ExitTransition =
     slideOutHorizontally(
         animationSpec = tweenForward(),
-        targetOffsetX = { fullWidth -> -fullWidth / 12 },
+        targetOffsetX = { fullWidth -> -fullWidth / 12 * direction },
     ) + fadeOut(animationSpec = tweenFadeOut())
 
 /** 列表页返回时进入：从左侧 -1/12 屏宽滑回 + fadeIn。 */
-fun parallaxEnterFromLeft(): EnterTransition =
+fun parallaxEnterFromLeft(direction: Int = 1): EnterTransition =
     slideInHorizontally(
         animationSpec = tweenBack(),
-        initialOffsetX = { fullWidth -> -fullWidth / 12 },
+        initialOffsetX = { fullWidth -> -fullWidth / 12 * direction },
     ) + fadeIn(animationSpec = tweenBack())
 
 /** EasyNotes 风格页面进入：从 0.9 缩放到 1，同时淡入。 */

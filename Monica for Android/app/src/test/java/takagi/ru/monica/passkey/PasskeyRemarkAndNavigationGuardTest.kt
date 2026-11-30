@@ -36,7 +36,7 @@ class PasskeyRemarkAndNavigationGuardTest {
 
         assertFalse(clickBody.contains("expanded = !expanded"))
         assertTrue(clickBody.contains("onClick()"))
-        assertTrue(paneSource.contains("passkey.managementRecordIdOrNull()?.let(onNavigateToPasskeyDetail)"))
+        assertTrue(paneSource.contains("if (isCompactWidth) item.managementRecordIdOrNull()?.let(onNavigateToPasskeyDetail)"))
     }
 
     @Test

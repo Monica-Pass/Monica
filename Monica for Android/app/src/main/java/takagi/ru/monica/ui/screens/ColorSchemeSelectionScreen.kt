@@ -7,7 +7,11 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,9 +45,13 @@ fun ColorSchemeSelectionScreen(
     onNavigateToCustomColors: () -> Unit
 ) {
     val settings by settingsViewModel.settings.collectAsState()
-    val isDarkTheme = isSystemInDarkTheme()
+    val isDarkTheme = when (settings.themeMode) {
+        takagi.ru.monica.data.ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        takagi.ru.monica.data.ThemeMode.DARK -> true
+        takagi.ru.monica.data.ThemeMode.LIGHT -> false
+    }
     val context = LocalContext.current
-    val defaultPreviewColors = remember(context, isDarkTheme) {
+    val defaultPreviewColors = remember(context, androidx.compose.ui.platform.LocalConfiguration.current, isDarkTheme) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val scheme = if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             Triple(scheme.primary, scheme.secondary, scheme.tertiary)
@@ -68,9 +76,6 @@ fun ColorSchemeSelectionScreen(
             neutralVariantSeed = settings.customNeutralVariantColor
         )
     }
-    
-    // 用于即时预览的颜色方案
-    var previewColorScheme by remember { mutableStateOf(settings.colorScheme) }
     
     // 防止在返回动画期间误触
     var isNavigatingOut by remember { mutableStateOf(false) }
@@ -102,6 +107,12 @@ fun ColorSchemeSelectionScreen(
         modifier = sharedModifier,
         topBar = {
             TopAppBar(
+                // The theme already animates the surface. A second container tween trails the title.
+                modifier = Modifier.background(MaterialTheme.colorScheme.surface),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent
+                ),
                 title = { Text(stringResource(R.string.color_scheme)) },
                 navigationIcon = {
                     IconButton(onClick = {
@@ -141,10 +152,9 @@ fun ColorSchemeSelectionScreen(
                 primaryColor = defaultPreviewColors.first,
                 secondaryColor = defaultPreviewColors.second,
                 tertiaryColor = defaultPreviewColors.third,
-                isSelected = previewColorScheme == ColorScheme.DEFAULT,
+                isSelected = settings.colorScheme == ColorScheme.DEFAULT,
                 onClick = { 
                     if (!isNavigatingOut) {
-                        previewColorScheme = ColorScheme.DEFAULT
                         settingsViewModel.updateColorScheme(ColorScheme.DEFAULT)
                     }
                 }
@@ -156,10 +166,9 @@ fun ColorSchemeSelectionScreen(
                 primaryColor = Color(0xFF1565C0),
                 secondaryColor = Color(0xFF0277BD),
                 tertiaryColor = Color(0xFF26C6DA),
-                isSelected = previewColorScheme == ColorScheme.OCEAN_BLUE,
+                isSelected = settings.colorScheme == ColorScheme.OCEAN_BLUE,
                 onClick = { 
                     if (!isNavigatingOut) {
-                        previewColorScheme = ColorScheme.OCEAN_BLUE
                         settingsViewModel.updateColorScheme(ColorScheme.OCEAN_BLUE)
                     }
                 }
@@ -171,10 +180,9 @@ fun ColorSchemeSelectionScreen(
                 primaryColor = Color(0xFFE65100),
                 secondaryColor = Color(0xFFF57C00),
                 tertiaryColor = Color(0xFFFFA726),
-                isSelected = previewColorScheme == ColorScheme.SUNSET_ORANGE,
+                isSelected = settings.colorScheme == ColorScheme.SUNSET_ORANGE,
                 onClick = { 
                     if (!isNavigatingOut) {
-                        previewColorScheme = ColorScheme.SUNSET_ORANGE
                         settingsViewModel.updateColorScheme(ColorScheme.SUNSET_ORANGE)
                     }
                 }
@@ -186,10 +194,9 @@ fun ColorSchemeSelectionScreen(
                 primaryColor = Color(0xFF1B5E20),
                 secondaryColor = Color(0xFF2E7D32),
                 tertiaryColor = Color(0xFF388E3C),
-                isSelected = previewColorScheme == ColorScheme.FOREST_GREEN,
+                isSelected = settings.colorScheme == ColorScheme.FOREST_GREEN,
                 onClick = { 
                     if (!isNavigatingOut) {
-                        previewColorScheme = ColorScheme.FOREST_GREEN
                         settingsViewModel.updateColorScheme(ColorScheme.FOREST_GREEN)
                     }
                 }
@@ -201,10 +208,9 @@ fun ColorSchemeSelectionScreen(
                 primaryColor = Color(0xFF4A148C),
                 secondaryColor = Color(0xFF6A1B9A),
                 tertiaryColor = Color(0xFF8E24AA),
-                isSelected = previewColorScheme == ColorScheme.TECH_PURPLE,
+                isSelected = settings.colorScheme == ColorScheme.TECH_PURPLE,
                 onClick = { 
                     if (!isNavigatingOut) {
-                        previewColorScheme = ColorScheme.TECH_PURPLE
                         settingsViewModel.updateColorScheme(ColorScheme.TECH_PURPLE)
                     }
                 }
@@ -216,10 +222,9 @@ fun ColorSchemeSelectionScreen(
                 primaryColor = Color(0xFF552583),  // 湖人紫
                 secondaryColor = Color(0xFFFDB927), // 湖人金
                 tertiaryColor = Color(0xFF2A2A2A),  // 黑曼巴灰
-                isSelected = previewColorScheme == ColorScheme.BLACK_MAMBA,
+                isSelected = settings.colorScheme == ColorScheme.BLACK_MAMBA,
                 onClick = { 
                     if (!isNavigatingOut) {
-                        previewColorScheme = ColorScheme.BLACK_MAMBA
                         settingsViewModel.updateColorScheme(ColorScheme.BLACK_MAMBA)
                     }
                 }
@@ -231,10 +236,9 @@ fun ColorSchemeSelectionScreen(
                 primaryColor = Color(0xFF616161),  // 高级灰
                 secondaryColor = Color(0xFFE0E0E0), // 浅灰
                 tertiaryColor = Color(0xFF37474F),  // 深蓝灰
-                isSelected = previewColorScheme == ColorScheme.GREY_STYLE,
+                isSelected = settings.colorScheme == ColorScheme.GREY_STYLE,
                 onClick = { 
                     if (!isNavigatingOut) {
-                        previewColorScheme = ColorScheme.GREY_STYLE
                         settingsViewModel.updateColorScheme(ColorScheme.GREY_STYLE)
                     }
                 }
@@ -248,10 +252,9 @@ fun ColorSchemeSelectionScreen(
                     primaryColor = Color(0xFF00796B),
                     secondaryColor = Color(0xFF009688),
                     tertiaryColor = Color(0xFFAB47BC),
-                    isSelected = previewColorScheme == ColorScheme.WATER_LILIES,
+                    isSelected = settings.colorScheme == ColorScheme.WATER_LILIES,
                     onClick = { 
                         if (!isNavigatingOut) {
-                            previewColorScheme = ColorScheme.WATER_LILIES
                             settingsViewModel.updateColorScheme(ColorScheme.WATER_LILIES)
                         }
                     }
@@ -263,10 +266,9 @@ fun ColorSchemeSelectionScreen(
                     primaryColor = Color(0xFFE65100),
                     secondaryColor = Color(0xFFFB8C00),
                     tertiaryColor = Color(0xFF1565C0),
-                    isSelected = previewColorScheme == ColorScheme.IMPRESSION_SUNRISE,
+                    isSelected = settings.colorScheme == ColorScheme.IMPRESSION_SUNRISE,
                     onClick = { 
                         if (!isNavigatingOut) {
-                            previewColorScheme = ColorScheme.IMPRESSION_SUNRISE
                             settingsViewModel.updateColorScheme(ColorScheme.IMPRESSION_SUNRISE)
                         }
                     }
@@ -278,10 +280,9 @@ fun ColorSchemeSelectionScreen(
                     primaryColor = Color(0xFF2E7D32),
                     secondaryColor = Color(0xFF43A047),
                     tertiaryColor = Color(0xFF0277BD),
-                    isSelected = previewColorScheme == ColorScheme.JAPANESE_BRIDGE,
+                    isSelected = settings.colorScheme == ColorScheme.JAPANESE_BRIDGE,
                     onClick = { 
                         if (!isNavigatingOut) {
-                            previewColorScheme = ColorScheme.JAPANESE_BRIDGE
                             settingsViewModel.updateColorScheme(ColorScheme.JAPANESE_BRIDGE)
                         }
                     }
@@ -293,10 +294,9 @@ fun ColorSchemeSelectionScreen(
                     primaryColor = Color(0xFFF57F17),
                     secondaryColor = Color(0xFFFBC02D),
                     tertiaryColor = Color(0xFF7B1FA2),
-                    isSelected = previewColorScheme == ColorScheme.HAYSTACKS,
+                    isSelected = settings.colorScheme == ColorScheme.HAYSTACKS,
                     onClick = { 
                         if (!isNavigatingOut) {
-                            previewColorScheme = ColorScheme.HAYSTACKS
                             settingsViewModel.updateColorScheme(ColorScheme.HAYSTACKS)
                         }
                     }
@@ -308,10 +308,9 @@ fun ColorSchemeSelectionScreen(
                     primaryColor = Color(0xFFD84315),
                     secondaryColor = Color(0xFFFF7043),
                     tertiaryColor = Color(0xFF1976D2),
-                    isSelected = previewColorScheme == ColorScheme.ROUEN_CATHEDRAL,
+                    isSelected = settings.colorScheme == ColorScheme.ROUEN_CATHEDRAL,
                     onClick = { 
                         if (!isNavigatingOut) {
-                            previewColorScheme = ColorScheme.ROUEN_CATHEDRAL
                             settingsViewModel.updateColorScheme(ColorScheme.ROUEN_CATHEDRAL)
                         }
                     }
@@ -323,10 +322,9 @@ fun ColorSchemeSelectionScreen(
                     primaryColor = Color(0xFF673AB7),
                     secondaryColor = Color(0xFF9575CD),
                     tertiaryColor = Color(0xFF00BCD4),
-                    isSelected = previewColorScheme == ColorScheme.PARLIAMENT_FOG,
+                    isSelected = settings.colorScheme == ColorScheme.PARLIAMENT_FOG,
                     onClick = { 
                         if (!isNavigatingOut) {
-                            previewColorScheme = ColorScheme.PARLIAMENT_FOG
                             settingsViewModel.updateColorScheme(ColorScheme.PARLIAMENT_FOG)
                         }
                     }
@@ -339,10 +337,9 @@ fun ColorSchemeSelectionScreen(
                     primaryColor = Color(0xFF7287FD),
                     secondaryColor = Color(0xFF40A02B),
                     tertiaryColor = Color(0xFFDC8A78),
-                    isSelected = previewColorScheme == ColorScheme.CATPPUCCIN_LATTE,
+                    isSelected = settings.colorScheme == ColorScheme.CATPPUCCIN_LATTE,
                     onClick = {
                         if (!isNavigatingOut) {
-                            previewColorScheme = ColorScheme.CATPPUCCIN_LATTE
                             settingsViewModel.updateColorScheme(ColorScheme.CATPPUCCIN_LATTE)
                         }
                     }
@@ -354,10 +351,9 @@ fun ColorSchemeSelectionScreen(
                     primaryColor = Color(0xFFBABBF1),
                     secondaryColor = Color(0xFFA6D189),
                     tertiaryColor = Color(0xFFE6A0B6),
-                    isSelected = previewColorScheme == ColorScheme.CATPPUCCIN_FRAPPE,
+                    isSelected = settings.colorScheme == ColorScheme.CATPPUCCIN_FRAPPE,
                     onClick = {
                         if (!isNavigatingOut) {
-                            previewColorScheme = ColorScheme.CATPPUCCIN_FRAPPE
                             settingsViewModel.updateColorScheme(ColorScheme.CATPPUCCIN_FRAPPE)
                         }
                     }
@@ -369,10 +365,9 @@ fun ColorSchemeSelectionScreen(
                     primaryColor = Color(0xFFB7BDF8),
                     secondaryColor = Color(0xFFA6DA95),
                     tertiaryColor = Color(0xFFF0C6C6),
-                    isSelected = previewColorScheme == ColorScheme.CATPPUCCIN_MACCHIATO,
+                    isSelected = settings.colorScheme == ColorScheme.CATPPUCCIN_MACCHIATO,
                     onClick = {
                         if (!isNavigatingOut) {
-                            previewColorScheme = ColorScheme.CATPPUCCIN_MACCHIATO
                             settingsViewModel.updateColorScheme(ColorScheme.CATPPUCCIN_MACCHIATO)
                         }
                     }
@@ -384,10 +379,9 @@ fun ColorSchemeSelectionScreen(
                     primaryColor = Color(0xFFCBA6F7),
                     secondaryColor = Color(0xFFA6E3A1),
                     tertiaryColor = Color(0xFFF2CDCD),
-                    isSelected = previewColorScheme == ColorScheme.CATPPUCCIN_MOCHA,
+                    isSelected = settings.colorScheme == ColorScheme.CATPPUCCIN_MOCHA,
                     onClick = {
                         if (!isNavigatingOut) {
-                            previewColorScheme = ColorScheme.CATPPUCCIN_MOCHA
                             settingsViewModel.updateColorScheme(ColorScheme.CATPPUCCIN_MOCHA)
                         }
                     }
@@ -401,7 +395,7 @@ fun ColorSchemeSelectionScreen(
                 secondaryColor = Color(settings.customSecondaryColor),
                 tertiaryColor = Color(settings.customTertiaryColor),
                 customPreviewScheme = customPreviewScheme,
-                isSelected = previewColorScheme == ColorScheme.CUSTOM,
+                isSelected = settings.colorScheme == ColorScheme.CUSTOM,
                 onClick = { 
                     // 导航到自定义颜色设置界面
                     if (!isNavigatingOut) {
@@ -424,11 +418,14 @@ fun ColorSchemeOption(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val selectedFraction = if (takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled.current) {
+        animateFloatAsState(if (isSelected) 1f else 0f, tween(160), label = "palette selection")
+    } else rememberUpdatedState(if (isSelected) 1f else 0f)
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp)
-            .clickable(onClick = onClick),
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         )
@@ -525,7 +522,7 @@ fun ColorSchemeOption(
             )
             
             // 选中指示器
-            if (isSelected) {
+            Box(Modifier.graphicsLayer { alpha = selectedFraction.value }) {
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
