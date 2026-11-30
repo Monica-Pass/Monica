@@ -1265,22 +1265,22 @@ fun MonicaTheme(
 }
 
 private fun MaterialColorScheme.withPureBlackSurfaces(): MaterialColorScheme {
-    val pureBlack = Color(0xFF000000)
-    val elevatedBlack = Color(0xFF050505)
-    val outlineBlack = Color(0xFF141414)
+    // Keep the OLED canvas unlit. Lists use both Low (vault rows) and Container
+    // (authenticator cards), so neither can share the canvas color.
+    val highest = Color(0xFF383838)
     return copy(
-        background = pureBlack,
-        surface = pureBlack,
-        surfaceDim = pureBlack,
-        surfaceBright = elevatedBlack,
-        surfaceContainerLowest = pureBlack,
-        surfaceContainerLow = pureBlack,
-        surfaceContainer = pureBlack,
-        surfaceContainerHigh = elevatedBlack,
-        surfaceContainerHighest = outlineBlack,
+        background = Color.Black,
+        surface = Color.Black,
+        surfaceDim = Color.Black,
+        surfaceBright = Color(0xFF414141),
+        surfaceContainerLowest = Color(0xFF161616),
+        surfaceContainerLow = Color(0xFF242424),
+        surfaceContainer = Color(0xFF292929),
+        surfaceContainerHigh = Color(0xFF303030),
+        surfaceContainerHighest = highest,
         inverseSurface = Color(0xFFF2F2F2),
-        surfaceVariant = outlineBlack,
-        outlineVariant = Color(0xFF1F1F1F),
-        scrim = pureBlack
+        surfaceVariant = highest,
+        outlineVariant = Color(0xFF545454),
+        scrim = Color.Black
     )
 }

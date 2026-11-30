@@ -768,7 +768,7 @@
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
     <string name="oled_pure_black">Negro puro OLED</string>
-    <string name="oled_pure_black_description">Fuerza que los fondos y los contenedores de superficies utilicen negro absoluto en el modo oscuro.</string>
+    <string name="oled_pure_black_description">En modo oscuro, el fondo se mantiene negro puro y las tarjetas se muestran en gris oscuro.</string>
     <string name="oled_pure_black_dark_mode_hint">El negro puro solo tiene efecto mientras la aplicación está en modo oscuro.</string>
     <string name="appearance_sheet_description">Elige el modo de apariencia de la aplicación y decida si las superficies oscuras deben cambiar a OLED negro puro.</string>
     <string name="appearance_with_oled_subtitle">%1$s · OLED negro puro</string>

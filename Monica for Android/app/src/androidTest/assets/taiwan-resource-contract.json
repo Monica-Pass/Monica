@@ -25486,7 +25486,7 @@
     "name": "oled_pure_black_description",
     "type": "string",
     "values": {
-      "text": "在深色模式下將背景和表面容器強制切換為純黑。"
+      "text": "深色模式下保留純黑背景，以深灰色區分卡片。"
     },
     "arguments": []
   },

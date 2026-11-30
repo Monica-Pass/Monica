@@ -603,7 +603,7 @@
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
     <string name="oled_pure_black">Чистый чёрный OLED</string>
-    <string name="oled_pure_black_description">Принудительно использовать абсолютный чёрный для фона в тёмном режиме.</string>
+    <string name="oled_pure_black_description">В тёмном режиме фон остаётся абсолютно чёрным, а карточки — тёмно-серыми.</string>
     <string name="oled_pure_black_dark_mode_hint">Чистый чёрный работает только в тёмном режиме.</string>
     <string name="appearance_sheet_description">Выберите режим оформления и решите, нужен ли чистый чёрный для OLED.</string>
     <string name="appearance_with_oled_subtitle">%1$s · Чистый чёрный OLED</string>

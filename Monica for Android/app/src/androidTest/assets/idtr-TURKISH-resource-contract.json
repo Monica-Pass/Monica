@@ -25486,7 +25486,7 @@
     "name": "oled_pure_black_description",
     "type": "string",
     "values": {
-      "text": "Arka planları ve yüzey kaplarını karanlık modda mutlak siyahı kullanmaya zorlayın."
+      "text": "Koyu modda arka plan tam siyah kalır, kartlar ise koyu gri görünür."
     },
     "arguments": []
   },

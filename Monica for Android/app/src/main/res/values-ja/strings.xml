@@ -2185,7 +2185,7 @@
     <string name="label_notes">注意事項</string>
     <string name="copied_text">%s コピーしました</string>
     <string name="oled_pure_black">OLEDピュアブラック</string>
-    <string name="oled_pure_black_description">ダーク モードで背景とサーフェス コンテナーに絶対的な黒を使用するように強制します。</string>
+    <string name="oled_pure_black_description">ダークモードでは背景を純黒にし、カードを濃いグレーで表示します。</string>
     <string name="oled_pure_black_dark_mode_hint">ピュアブラックは、アプリがダークモードの場合にのみ有効です。</string>
     <string name="appearance_sheet_description">アプリの外観モードを選択し、暗い表面を OLED ピュアブラックに切り替えるかどうかを決定します。</string>
     <string name="appearance_with_oled_subtitle">%1$s・OLEDピュアブラック</string>

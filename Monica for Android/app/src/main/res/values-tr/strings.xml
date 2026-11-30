@@ -680,7 +680,7 @@
     <string name="theme_light">Işık</string>
     <string name="theme_dark">Koyu</string>
     <string name="oled_pure_black">OLED Saf Siyah</string>
-    <string name="oled_pure_black_description">Arka planları ve yüzey kaplarını karanlık modda mutlak siyahı kullanmaya zorlayın.</string>
+    <string name="oled_pure_black_description">Koyu modda arka plan tam siyah kalır, kartlar ise koyu gri görünür.</string>
     <string name="oled_pure_black_dark_mode_hint">Saf siyah yalnızca uygulama karanlık moddayken etkili olur.</string>
     <string name="appearance_sheet_description">Uygulama görünüm modunu seçin ve koyu yüzeylerin OLED saf siyaha geçip geçmeyeceğine karar verin.</string>
     <string name="appearance_with_oled_subtitle">%1$s · OLED Saf Siyah</string>

@@ -680,7 +680,7 @@
     <string name="theme_light">Jasny</string>
     <string name="theme_dark">Ciemny</string>
     <string name="oled_pure_black">Czerń OLED</string>
-    <string name="oled_pure_black_description">Używaj czystej czerni dla tła i powierzchni w trybie ciemnym.</string>
+    <string name="oled_pure_black_description">W trybie ciemnym tło pozostaje czarne, a karty są ciemnoszare.</string>
     <string name="oled_pure_black_dark_mode_hint">Czysta czerń działa tylko w trybie ciemnym.</string>
     <string name="appearance_sheet_description">Wybierz motyw i zdecyduj, czy ciemne powierzchnie mają używać czerni OLED.</string>
     <string name="appearance_with_oled_subtitle">%1$s · czerń OLED</string>

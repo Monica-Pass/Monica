@@ -701,7 +701,7 @@
     <string name="theme_light">淺色</string>
     <string name="theme_dark">深色</string>
     <string name="oled_pure_black">OLED絕對深色</string>
-    <string name="oled_pure_black_description">在深色模式下將背景和表面容器強制切換為純黑。</string>
+    <string name="oled_pure_black_description">深色模式下保留純黑背景，以深灰色區分卡片。</string>
     <string name="oled_pure_black_dark_mode_hint">僅在應用程式處於深色模式時生效。</string>
     <string name="appearance_sheet_description">選擇應用程式外觀模式，並決定深色表面是否切換為 OLED 絕對深色。</string>
     <string name="appearance_with_oled_subtitle">%1$s · OLED絕對深色</string>

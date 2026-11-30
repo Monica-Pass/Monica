@@ -768,7 +768,7 @@
     <string name="theme_light">Hell</string>
     <string name="theme_dark">Dunkel</string>
     <string name="oled_pure_black">OLED reines Schwarz</string>
-    <string name="oled_pure_black_description">Erzwingen Sie, dass Hintergründe und Oberflächencontainer im Dunkelmodus absolutes Schwarz verwenden.</string>
+    <string name="oled_pure_black_description">Im Dunkelmodus bleibt der Hintergrund tiefschwarz und Karten sind dunkelgrau.</string>
     <string name="oled_pure_black_dark_mode_hint">Reines Schwarz wird nur wirksam, wenn sich die App im Dunkelmodus befindet.</string>
     <string name="appearance_sheet_description">Wählen Sie das Erscheinungsbild der App und legen Sie fest, ob dunkle Flächen in reinem OLED-Schwarz erscheinen sollen.</string>
     <string name="appearance_with_oled_subtitle">%1$s · OLED-Reinschwarz</string>

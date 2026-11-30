@@ -680,7 +680,7 @@
     <string name="theme_light">نور</string>
     <string name="theme_dark">الظلام</string>
     <string name="oled_pure_black">OLED أسود نقي</string>
-    <string name="oled_pure_black_description">إجبار الخلفيات وحاويات الأسطح على استخدام اللون الأسود المطلق في الوضع الداكن.</string>
+    <string name="oled_pure_black_description">في الوضع الداكن تبقى الخلفية سوداء تمامًا وتظهر البطاقات بالرمادي الداكن.</string>
     <string name="oled_pure_black_dark_mode_hint">يصبح اللون الأسود النقي ساري المفعول فقط عندما يكون التطبيق في الوضع المظلم.</string>
     <string name="appearance_sheet_description">اختر وضع مظهر التطبيق وحدد ما إذا كان يجب أن تتحول الأسطح الداكنة إلى اللون الأسود النقي OLED.</string>
     <string name="appearance_with_oled_subtitle">%1$s · OLED أسود نقي</string>

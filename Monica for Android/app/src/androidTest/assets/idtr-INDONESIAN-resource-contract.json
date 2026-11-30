@@ -25486,7 +25486,7 @@
     "name": "oled_pure_black_description",
     "type": "string",
     "values": {
-      "text": "Paksa latar belakang dan wadah permukaan untuk menggunakan warna hitam pekat dalam mode gelap."
+      "text": "Dalam mode gelap, latar tetap hitam pekat dan kartu berwarna abu-abu gelap."
     },
     "arguments": []
   },

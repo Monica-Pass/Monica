@@ -770,7 +770,7 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="oled_pure_black">OLED Pure Black</string>
-    <string name="oled_pure_black_description">Force backgrounds and surface containers to use absolute black in dark mode.</string>
+    <string name="oled_pure_black_description">Keep the background pure black in dark mode, with dark gray cards.</string>
     <string name="oled_pure_black_dark_mode_hint">Pure black only takes effect while the app is in dark mode.</string>
     <string name="appearance_sheet_description">Choose the app appearance mode and decide whether dark surfaces should switch to OLED pure black.</string>
     <string name="appearance_with_oled_subtitle">%1$s · OLED Pure Black</string>
