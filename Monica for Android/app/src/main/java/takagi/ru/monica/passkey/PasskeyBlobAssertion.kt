@@ -12,7 +12,7 @@ internal class PasskeyBlobAssertion private constructor(
     companion object {
         val empty get() = PasskeyBlobAssertion(byteArrayOf(), JSONObject())
 
-        fun requested(extensions: JSONObject?) = extensions?.let {
+        fun blobsRequested(extensions: JSONObject?) = extensions?.let {
             it.opt("getCredBlob") == true || it.has("largeBlob")
         } == true
 
@@ -22,7 +22,7 @@ internal class PasskeyBlobAssertion private constructor(
             // CTAP authenticator extension output belongs in the signed CBOR map.
             val signed = credential?.let { cbor { map { "credBlob" to it } } } ?: byteArrayOf()
             credential?.let { results.put("getCredBlob", Base64.getUrlEncoder().withoutPadding().encodeToString(it)) }
-            extensions.optJSONObject("largeBlob")?.let { request ->
+            extensions.optJSONObject("largeBlob")?.takeIf { "largeBlob" in blobs.fields || "credBlob" in blobs.fields }?.let { request ->
                 require(!request.has("support") && !(request.has("write") && request.has("read"))) {
                     "Invalid largeBlob assertion request"
                 }

@@ -12,6 +12,15 @@ class PasskeyTransferPolicyTest {
         rpName = "Example", userId = "user", userName = "Account $id", userDisplayName = "Account",
         publicKey = "", privateKeyAlias = "fixture")
 
+    @Test fun extensionCredentialsRequireAnExtensionAwareTarget() = runBlocking {
+        for ((target, supported) in listOf(UnifiedMoveCategoryTarget.MdbxFolderTarget(4, "folder") to true,
+            UnifiedMoveCategoryTarget.KeePassDatabaseTarget(2) to true, UnifiedMoveCategoryTarget.BitwardenVaultTarget(1) to false)) {
+            val plan = PasskeyTransferPolicy.plan(listOf(row(1)), target, UnifiedMoveAction.COPY) { PasskeyPortability.REQUIRES_EXTENSIONS }
+            assertEquals(supported, plan.eligible.isNotEmpty())
+            assertEquals(!supported, plan.issues.isNotEmpty())
+        }
+    }
+
     @Test fun mixedBatchIsPlannedWithoutExecutingAnyWrites() = runBlocking {
         val plan = PasskeyTransferPolicy.plan(listOf(row(1), row(2), row(3).copy(boundPasswordId = 9)),
             UnifiedMoveCategoryTarget.MdbxFolderTarget(4, "games"), UnifiedMoveAction.COPY) {

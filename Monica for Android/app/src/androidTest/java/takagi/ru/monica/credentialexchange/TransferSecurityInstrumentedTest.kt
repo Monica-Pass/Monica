@@ -48,7 +48,7 @@ class TransferSecurityInstrumentedTest {
         val secretKey = "credential_exchange_export_entry_v1"
         val previous = security.getProtectedString(secretKey)
         val secret = CxfCredentialCodec.base64Url(ByteArray(32) { (it + 73).toByte() })
-        val receiver = Uri.parse("content://takagi.ru.monica.test.exchange-receiver")
+        val receiver = Uri.parse("content://${InstrumentationRegistry.getInstrumentation().context.packageName}.exchange-receiver")
         val token = UUID.randomUUID().toString()
         val uri = receiver.buildUpon().appendPath(token).build()
         try {
@@ -68,6 +68,11 @@ class TransferSecurityInstrumentedTest {
             assertEquals(PackageManager.PERMISSION_GRANTED, context.checkUriPermission(uri, Process.myPid(),
                 Process.myUid(), Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
             assertNotNull(TransferCallingAppVerifier.verifyExport(context, request()))
+            runBlocking {
+                assertNotNull(TransferCallingAppVerifier.verifyExportEntry(context, request()))
+                // A well-formed but unregistered entry is still rejected after secure startup.
+                assertNull(TransferCallingAppVerifier.verifyExportEntry(context, request(id = "a".repeat(secret.length))))
+            }
             assertNull(TransferCallingAppVerifier.verifyExport(context, request(id = "not-the-secret")))
             assertNull(TransferCallingAppVerifier.verifyExport(context, request(target = Uri.parse("file:///synthetic.json"))))
             assertNull(TransferCallingAppVerifier.verifyExport(context, request(target = Uri.parse("content://settings/system"))))

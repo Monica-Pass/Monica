@@ -10,7 +10,8 @@ internal object PasskeyTransferMaterial {
         require(entry.boundPasswordId == null && entry.syncStatus != "REFERENCE") {
             "Transfer the complete bound entry; a reference alone cannot be transferred"
         }
-        val decoded = requireNotNull(PasskeyPrivateKeySupport.decodeFlexiblePrivateKey(material)) {
+        val bundle = PasskeyBlobMaterial.unpack(material)
+        val decoded = requireNotNull(PasskeyPrivateKeySupport.decodeFlexiblePrivateKey(bundle?.key ?: material)) {
             "The Passkey private key is unavailable or cannot leave this device"
         }
         try {
@@ -22,7 +23,8 @@ internal object PasskeyTransferMaterial {
                 CxfPasskeyMaterial.matchesPublicKey(key, Base64.getDecoder().decode(entry.publicKey))) {
                 "The Passkey private key does not match its declared public key"
             }
-            return Base64.getEncoder().encodeToString(decoded.pkcs8Bytes)
+            val pkcs8 = Base64.getEncoder().encodeToString(decoded.pkcs8Bytes)
+            return bundle?.let { PasskeyBlobMaterial.pack(pkcs8, it.blobs) } ?: pkcs8
         } finally { decoded.pkcs8Bytes.fill(0) }
     }
 }

@@ -4,7 +4,7 @@ import kotlinx.serialization.json.*
 import java.util.Base64
 import java.util.zip.Inflater
 
-/** CXF §3.3.12.5 stores raw RFC 1951 DEFLATE bytes, not a zlib stream. */
+/** Validated CXF extension fields kept with the private key. largeBlob uses raw RFC 1951 DEFLATE. */
 class PasskeyBlobs private constructor(val fields: JsonObject) {
     override fun toString() = "PasskeyBlobs(<redacted>)"
     fun credentialBytes(): ByteArray? = fields["credBlob"]?.let { decode(it, 255) }
@@ -40,7 +40,8 @@ class PasskeyBlobs private constructor(val fields: JsonObject) {
             } finally { inflater.end() }
         }
         fun parse(fields: JsonObject): PasskeyBlobs {
-            require(fields.isNotEmpty() && fields.keys.all { it == "credBlob" || it == "largeBlob" })
+            require(fields.isNotEmpty() && fields.keys.all { it == "credBlob" || it == "largeBlob" || it == "hmacCredentials" })
+            fields["hmacCredentials"]?.let(PasskeyPrf::validate)
             return PasskeyBlobs(fields).also { it.credentialBytes()?.fill(0); it.largeBytes()?.fill(0) }
         }
     }

@@ -41,7 +41,6 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.ThemeMode
 import takagi.ru.monica.security.SecurityManager
-import takagi.ru.monica.security.launchWithSecureStorage
 import takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.utils.LocaleHelper
@@ -73,13 +72,16 @@ class CredentialExportActivity : FragmentActivity() {
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true)
         val incoming = runCatching { IntentHandler.retrieveProviderImportCredentialsRequest(intent) }.getOrNull()
-        val receiver = incoming?.let { TransferCallingAppVerifier.verifyExport(this, it) }
-        if (incoming == null || receiver == null) {
-            finishWithError(ImportCredentialsUnknownCallerException(getString(R.string.exchange_unverified_app)))
-            return
+        lifecycleScope.launch {
+            val receiver = incoming?.let { TransferCallingAppVerifier.verifyExportEntry(this@CredentialExportActivity, it) }
+            if (isFinishing || isDestroyed) return@launch
+            if (incoming == null || receiver == null) {
+                finishWithError(ImportCredentialsUnknownCallerException(getString(R.string.exchange_unverified_app)))
+                return@launch
+            }
+            request = incoming
+            showExport(incoming, receiver)
         }
-        request = incoming
-        launchWithSecureStorage { showExport(incoming, receiver) }
     }
 
     private fun showExport(incoming: ProviderImportCredentialsRequest, receiver: String) {

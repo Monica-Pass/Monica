@@ -12,7 +12,9 @@ internal object PasskeyBackupPortabilityPolicy {
     private const val SYNC_STATUS_REFERENCE = "REFERENCE"
 
     sealed interface ExportDecision {
-        data class Ready(val privateKeyMaterial: String) : ExportDecision
+        data class Ready(val privateKeyMaterial: String) : ExportDecision {
+            override fun toString() = "Ready(<redacted>)"
+        }
         data object EncryptionRequired : ExportDecision
         data object PrivateKeyMissing : ExportDecision
     }
@@ -21,7 +23,9 @@ internal object PasskeyBackupPortabilityPolicy {
         val privateKeyMaterial: String,
         val syncStatus: String,
         val privateKeyMissing: Boolean,
-    )
+    ) {
+        override fun toString() = "RestoreDecision(privateKeyMissing=$privateKeyMissing)"
+    }
 
     fun prepareExport(
         encryptedBackup: Boolean,

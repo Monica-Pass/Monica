@@ -5,7 +5,7 @@ import kotlinx.coroutines.CancellationException
 import takagi.ru.monica.data.PasskeyEntry
 
 internal enum class PasskeyPortability {
-    PORTABLE, DEVICE_ONLY, KEY_UNAVAILABLE, BACKUP_RESTRICTED, COUNTER_HISTORY, ALGORITHM_RESTRICTED, INVALID_FLAGS, UNKNOWN;
+    PORTABLE, DEVICE_ONLY, KEY_UNAVAILABLE, BACKUP_RESTRICTED, COUNTER_HISTORY, ALGORITHM_RESTRICTED, INVALID_FLAGS, UNKNOWN, REQUIRES_EXTENSIONS;
 
     companion object {
         fun classify(entry: PasskeyEntry, usable: Boolean, exportable: Boolean): PasskeyPortability = classify(
@@ -24,8 +24,11 @@ internal enum class PasskeyPortability {
 
         fun inspect(context: Context, entry: PasskeyEntry): PasskeyPortability = try {
             val resolved = PasskeyPrivateKeyStore.resolve(context, entry.privateKeyAlias)
-            classify(entry, PasskeyPrivateKeySupport.hasUsablePrivateKey(PasskeyBlobMaterial.signingKey(resolved)),
-                PasskeyPrivateKeySupport.normalizeForBitwardenUpload(resolved) != null)
+            val bundle = PasskeyBlobMaterial.unpack(resolved)
+            val signingKey = bundle?.key ?: resolved
+            val status = classify(entry, PasskeyPrivateKeySupport.hasUsablePrivateKey(signingKey),
+                PasskeyPrivateKeySupport.normalizeForBitwardenUpload(signingKey) != null)
+            if (status == PORTABLE && bundle != null) REQUIRES_EXTENSIONS else status
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {

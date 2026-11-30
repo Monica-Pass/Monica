@@ -55,9 +55,9 @@ class CxfProviderCeremonyTest {
             val fixture = TransferFixture()
             try { with(fixture) {
                 val sample = decoded().items.single()
-                for (kind in listOf("ordinary", "blob")) {
+                for (kind in listOf("ordinary", "blob", "prf")) {
                     val key = sample.passkeys.single().copy(credentialId = CxfCredentialCodec.base64Url(java.util.UUID.randomUUID().toString().toByteArray()),
-                        rpId = rp, blobs = if (kind == "ordinary") null else PasskeyBlobs.parse(Json.parseToJsonElement(
+                        rpId = rp, blobs = if (kind == "ordinary") null else if (kind == "prf") PasskeyBlobs.parse(PrfMigrationFixture.prfOnly) else PasskeyBlobs.parse(Json.parseToJsonElement(
                             """{"credBlob":"AP_-","largeBlob":{"uncompressedSize":5,"data":"y0jNyckHAA"}}""").jsonObject))
                     val item = sample.copy(title = "Cold ceremony fixture", logins = emptyList(), passkeys = listOf(key))
                     val src = CxfCredentialCodec.decode(CxfCredentialCodec.encode(listOf(item), "RP", setOf("passkey")))
@@ -74,7 +74,7 @@ class CxfProviderCeremonyTest {
         ready()
         assertNotEquals(prefs.getInt("pid", -1), android.os.Process.myPid())
         withFixtureProxy {
-            for ((kind, requestBlobs) in listOf("ordinary" to false, "ordinary" to true, "blob" to false, "blob" to true)) {
+            for ((kind, requestBlobs) in listOf("ordinary" to false, "ordinary" to true, "blob" to false, "blob" to true, "prf" to false, "prf" to true)) {
                 val id = requireNotNull(prefs.getString(kind, null))
                 val row = runBlocking { requireNotNull(PasswordDatabase.getDatabase(context).passkeyDao().getLocalPasskeyById(id)) }
                 assertCeremony(row, Base64.getDecoder().decode(prefs.getString("public", null)), kind, requestBlobs)
@@ -88,8 +88,7 @@ class CxfProviderCeremonyTest {
             val fixture = TransferFixture()
             try { with(fixture) {
                 val source = decoded().items.single()
-                val blob = PasskeyBlobs.parse(Json.parseToJsonElement(
-                    """{"credBlob":"AP_-","largeBlob":{"uncompressedSize":5,"data":"y0jNyckHAA"}}""").jsonObject)
+                val blob = PasskeyBlobs.parse(PrfMigrationFixture.combined)
                 for (target in runBlocking { listOf(keepass(), mdbx()) }) {
                     val item = source.copy(logins = emptyList(), passkeys = source.passkeys.map { it.copy(rpId = rp, blobs = blob) })
                     val row = runBlocking {
@@ -97,7 +96,7 @@ class CxfProviderCeremonyTest {
                         assertEquals(1, importer.importExchange(CxfCredentialCodec.decode(wire), target).imported)
                         importedKeys(target).single()
                     }
-                    assertCeremony(row, pair.public.encoded, "blob", true)
+                    assertCeremony(row, pair.public.encoded, "combined", true)
                     val wire = runBlocking { CredentialExchangeExporter(context).prepare(target, setOf("passkey")).json }
                     assertEquals(blob.fields, CxfCredentialCodec.decode(wire).items.flatMap { it.passkeys }.single { it.credentialId == credentialId }.blobs!!.fields)
                 }
@@ -121,7 +120,7 @@ class CxfProviderCeremonyTest {
         val challenge = CxfCredentialCodec.base64Url(ByteArray(32).also(SecureRandom()::nextBytes))
         val request = JSONObject().put("challenge", challenge).put("rpId", rp)
             .put("allowCredentials", JSONArray().put(JSONObject().put("type", "public-key").put("id", id)))
-        if (requestBlobs) request.put("extensions", JSONObject().put("getCredBlob", true).put("largeBlob", JSONObject().put("read", true)))
+        if (requestBlobs) request.put("extensions", JSONObject().put("getCredBlob", true).put("largeBlob", JSONObject().put("read", true)).put("prf", PrfMigrationFixture.request(id)))
         val option = GetPublicKeyCredentialOption(request.toString())
         val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
         val platform = android.service.credentials.GetCredentialRequest(android.service.credentials.CallingAppInfo(context.packageName, info),
@@ -153,7 +152,11 @@ class CxfProviderCeremonyTest {
                 initVerify(pub); update(data); update(sha.digest(client)); verify(bytes(auth.getString("signature")))
             })
             val out = json.getJSONObject("clientExtensionResults")
-            if (kind == "blob" && requestBlobs) {
+            if (kind in setOf("prf", "combined") && requestBlobs) {
+                PrfMigrationFixture.verifyResults(out.getJSONObject("prf"))
+                out.remove("prf")
+            } else assertFalse(out.has("prf"))
+            if (kind in setOf("blob", "combined") && requestBlobs) {
                 assertEquals(128, data[32].toInt() and 128)
                 assertArrayEquals(byteArrayOf(0xa1.toByte(), 0x68) + "credBlob".toByteArray() + byteArrayOf(0x43, 0, -1, -2), data.copyOfRange(37, data.size))
                 assertEquals("aGVsbG8", out.getJSONObject("largeBlob").getString("blob"))

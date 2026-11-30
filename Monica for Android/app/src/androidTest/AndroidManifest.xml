@@ -68,7 +68,7 @@
         </service>
         <provider
             android:name="takagi.ru.monica.credentialexchange.TransferReceiverTestProvider"
-            android:authorities="takagi.ru.monica.test.exchange-receiver"
+            android:authorities="${applicationId}.exchange-receiver"
             android:process=":credential_exchange_receiver"
             android:exported="true"
             android:forceUriPermissions="true"

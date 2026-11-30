@@ -645,9 +645,13 @@ class PasskeyAuthActivity : FragmentActivity() {
 
             // 创建 authenticator data
             val extensions = json.optJSONObject("extensions")
-            val assertion = if (extensions != null && PasskeyPrivateKeyStore.containsBlobs(passkey.privateKeyAlias) && PasskeyBlobAssertion.requested(extensions)) withContext(Dispatchers.IO) {
+            val assertion = if (extensions != null && PasskeyPrivateKeyStore.containsBlobs(passkey.privateKeyAlias) &&
+                (PasskeyBlobAssertion.blobsRequested(extensions) || extensions.has("prf"))) withContext(Dispatchers.IO) {
                 val material = PasskeyPrivateKeyStore.resolve(applicationContext, passkey.privateKeyAlias)
                 val parts = requireNotNull(PasskeyBlobMaterial.unpack(material)) { "Stored Passkey extensions unavailable" }
+                val prfMaterial = parts.blobs.fields["hmacCredentials"] as? kotlinx.serialization.json.JsonObject
+                val evaluatePrf = prfMaterial != null && extensions.has("prf")
+                if (!evaluatePrf && !PasskeyBlobAssertion.blobsRequested(extensions)) return@withContext PasskeyBlobAssertion.empty
                 passkey.keepassDatabaseId?.let { id ->
                     val native = takagi.ru.monica.utils.KeePassKdbxService(applicationContext, database.localKeePassDatabaseDao(),
                         securityManager).readPasskeyEntries(id).getOrThrow().singleOrNull {
@@ -661,7 +665,13 @@ class PasskeyAuthActivity : FragmentActivity() {
                 takagi.ru.monica.passkey.hardware.HardwareRequestOrigin.resolve(this@PasskeyAuthActivity,
                     requireNotNull(pendingCallingAppInfo), passkey.rpId, pendingClientDataHash, requireLoginDelegation = true)
                 check(requestAllowed())
-                PasskeyBlobAssertion.read(extensions, parts.blobs)
+                PasskeyBlobAssertion.read(extensions, parts.blobs).also { result ->
+                    if (evaluatePrf) {
+                        val prf = requireNotNull(extensions.optJSONObject("prf")) { "Invalid PRF request" }
+                        PasskeyPrf.evaluateVerified(requireNotNull(prfMaterial), prf, passkey.credentialId,
+                            json.optJSONArray("allowCredentials"))?.let { result.clientResults.put("prf", it) }
+                    }
+                }
             } else PasskeyBlobAssertion.empty
             val authenticatorData = createAuthenticatorData(rpId, newSignCount.toInt(), passkey, assertion.signedExtensions)
             

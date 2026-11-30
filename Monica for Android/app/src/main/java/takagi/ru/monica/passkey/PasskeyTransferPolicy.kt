@@ -40,6 +40,16 @@ internal object PasskeyTransferPolicy {
                 localMove || sameMdbxMove -> null
                 else -> when (inspect(entry)) {
                     PasskeyPortability.PORTABLE -> null
+                    PasskeyPortability.REQUIRES_EXTENSIONS -> {
+                        // Only open source/target pairs whose writer preserves the whole credential.
+                        val nativeTarget = target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget ||
+                            target is UnifiedMoveCategoryTarget.MdbxFolderTarget
+                        val localSource = entry.keepassDatabaseId == null && entry.mdbxDatabaseId == null && entry.bitwardenVaultId == null
+                        val compatible = (nativeTarget && (localSource || entry.mdbxDatabaseId != null)) ||
+                            (localSource && (target is UnifiedMoveCategoryTarget.KeePassDatabaseTarget ||
+                                target is UnifiedMoveCategoryTarget.KeePassGroupTarget))
+                        if (compatible) null else PasskeyMoveIssueReason.TRANSFER_RESTRICTED
+                    }
                     PasskeyPortability.KEY_UNAVAILABLE -> PasskeyMoveIssueReason.KEY_UNAVAILABLE
                     else -> PasskeyMoveIssueReason.TRANSFER_RESTRICTED
                 }

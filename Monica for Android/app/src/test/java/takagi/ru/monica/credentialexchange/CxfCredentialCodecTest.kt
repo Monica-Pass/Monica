@@ -99,7 +99,7 @@ class CxfCredentialCodecTest {
         }
     }
 
-    @Test fun prfOrOtherUnimplementedExtensionsNeverLoseTheirSeedSilently() {
+    @Test fun invalidPrfAndUnimplementedExtensionsNeverLoseTheirStateSilently() {
         val reasons = mapOf(
             """{"hmacCredentials":{"algorithm":"hmac-sha256","credWithUV":"AQID"}}""" to CxfCredentialCodec.SkipReason.PASSKEY_PRF,
             """{"largeBlob":"AQID","payments":false}""" to CxfCredentialCodec.SkipReason.PASSKEY_BLOB,
@@ -116,6 +116,22 @@ class CxfCredentialCodecTest {
             assertEquals(extensions, 0, decoded.passkeyCount)
             assertEquals(extensions, mapOf(reason to 1), decoded.skipped)
         }
+    }
+
+    @Test fun completePrfImportsAlongsideOrdinaryKeysAndInvalidMaterialSkipsOnlyItsCredential() {
+        val seed = CxfCredentialCodec.base64Url(ByteArray(32) { it.toByte() })
+        val other = CxfCredentialCodec.base64Url(ByteArray(32) { (it + 32).toByte() })
+        val valid = buildJsonObject { put("algorithm", "hmac-sha256"); put("credWithUV", seed); put("credWithoutUV", other) }
+        val key = keyCredential(ecKey())
+        fun wrapped(hmac: JsonElement) = JsonObject(key + ("fido2Extensions" to buildJsonObject { put("hmacCredentials", hmac) }))
+        val bad = listOf(JsonObject(valid - "credWithoutUV"), JsonObject(valid - "credWithUV"),
+            JsonObject(valid + ("algorithm" to JsonPrimitive("hmac-sha512"))), JsonObject(valid + ("future" to JsonPrimitive(true))),
+            JsonObject(valid + ("credWithoutUV" to JsonPrimitive("AA"))), JsonObject(valid + ("credWithUV" to JsonPrimitive("!".repeat(43)))),
+            JsonObject(valid + ("credWithUV" to JsonPrimitive("A".repeat(42) + "B"))))
+        val mixed = decodeCredentials((listOf(key, wrapped(valid)) + bad.map(::wrapped)).joinToString(","))
+        assertEquals(2, mixed.passkeyCount)
+        assertEquals(mapOf(CxfCredentialCodec.SkipReason.PASSKEY_PRF to bad.size), mixed.skipped)
+        assertEquals(valid, mixed.items.single().passkeys.last().blobs!!.fields["hmacCredentials"])
     }
 
     @Test fun mixedCredentialReasonsDoNotDropValidCredentialsOrCountThemAsPasskeys() {
