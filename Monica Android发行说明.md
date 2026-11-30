@@ -4,6 +4,8 @@
 
 ## 中文
 
+- Android 12 及以上版本的「版本与链接」和更新弹窗在系统跨窗口模糊不可用时也能模糊背景，关闭后恢复清晰。
+
 - OLED 绝对深色模式保留纯黑背景，密码库列表、验证器及其他卡片用深灰色分层，更容易辨认。
 
 - 导入通行密钥时，预览和完成页按实际字段列出跳过原因和数量，例如缺少 PRF 种子、Base64 无效、压缩流截断、解压长度不符，或所选库无法保存指定扩展。可无损读取的 Base64、zlib 封装和十进制长度字符串也可导入；同时明确提供空缓冲区和零长度时保留空值。库内保留原始字段，再导出时写成标准 CXF，不改变私钥、种子或 blob 内容。
@@ -17,6 +19,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- On Android 12 and later, Version & Links and update dialogs blur the page behind them even when system window blur is unavailable.
 
 - OLED mode keeps the background pure black and uses distinct dark gray surfaces for vault rows, authenticator cards, and other cards.
 

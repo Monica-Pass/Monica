@@ -556,15 +556,17 @@ class MainActivity : BaseMonicaActivity() {
             androidx.compose.runtime.CompositionLocalProvider(
                 takagi.ru.monica.nfc.card.LocalNfcCardEntry provides nfcCardEntry
             ) {
-            MonicaApp(
-                repository = repository,
-                secureItemRepository = secureItemRepository,
-                securityManager = securityManager,
-                settingsManager = settingsManager,
-                database = database,
-                mdbxRepository = mdbxRepository,
-                externalTotpImportController = externalTotpImportController
-            )
+            takagi.ru.monica.ui.components.DialogBackdropHost {
+                MonicaApp(
+                    repository = repository,
+                    secureItemRepository = secureItemRepository,
+                    securityManager = securityManager,
+                    settingsManager = settingsManager,
+                    database = database,
+                    mdbxRepository = mdbxRepository,
+                    externalTotpImportController = externalTotpImportController
+                )
+            }
             }
             }
         }

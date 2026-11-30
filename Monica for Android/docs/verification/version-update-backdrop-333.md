@@ -1,0 +1,11 @@
+# Version and update dialog backdrop (Android 1.0.333)
+
+Both dialogs are separate secure-policy-inheriting Compose windows. On hardware-accelerated Android 12+ the activity blurs its own live content while either dialog is present; this path neither reads back the screen nor requires platform cross-window blur. On older Android or without hardware acceleration, the dialog dims the page. No account, database, updater network or screenshot-protection settings are changed by opening the dialogs.
+
+On MuMu Android 15 / API 35 (x86_64), with system cross-window blur explicitly disabled, the ten update and version-dialog tests passed. The blur regression reads a synthetic stripe pattern from the activity window (before window compositing). It checks sharp → version dialog → overlapping update dialog → last dismissal → update alone → dismissal. This also verifies that removing one dialog while the other is present leaves the backdrop blurred. Other cases cover link and button actions, download/cancel, large type and short windows, revoked updates on lock/background and the F-Droid update source. The emulator setting was restored to its prior value after each run.
+
+An additional run passed with system blur enabled. In the actual Settings screen, the previous and fixed APKs opened both Version & Links and the manual update result with system blur disabled. In a fixed region of text outside the version dialog, the mean neighboring-pixel difference on the closed page was 3.44, vs. 1.79 with the previous modal and 0.07 with the fixed modal; it returned to 3.44 after dismissal. The dialog remained legible. With screenshot protection enabled, the activity and both real dialog windows separately retained FLAG_SECURE (window attributes only; no screenshot of protected content).
+
+The first ordinary suite had one test error: asking an already visible fixed action to scroll when it had no scroll parent. The test now clicks it directly when visible and still requires the action and all blur/restore checks. The production APK was unchanged for the rerun.
+
+These are simulator results with synthetic data, not a measurement of the reporting phone. The specific hardware/OS setting behind the original screenshot is unknown.
