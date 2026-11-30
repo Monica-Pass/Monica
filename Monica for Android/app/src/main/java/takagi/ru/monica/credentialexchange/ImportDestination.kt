@@ -14,6 +14,15 @@ data class ImportDestination(val kind: ImportDestinationKind, val databaseId: Lo
     val mdbxId get() = databaseId.takeIf { kind == ImportDestinationKind.MDBX }
     val bitwardenId get() = databaseId.takeIf { kind == ImportDestinationKind.BITWARDEN }
 
+    fun eligibleExchange(decoded: CxfCredentialCodec.Decoded): CxfCredentialCodec.Decoded {
+        if (kind != ImportDestinationKind.BITWARDEN) return decoded
+        val blocked = decoded.items.sumOf { item -> item.passkeys.count { it.blobs != null } }
+        if (blocked == 0) return decoded
+        val reason = CxfCredentialCodec.SkipReason.BITWARDEN_BLOB
+        return decoded.copy(items = decoded.items.map { it.copy(passkeys = it.passkeys.filter { key -> key.blobs == null }) },
+            skipped = decoded.skipped + (reason to ((decoded.skipped[reason] ?: 0) + blocked)))
+    }
+
     fun contains(entry: PasswordEntry) = matches(entry.keepassDatabaseId, entry.mdbxDatabaseId, entry.bitwardenVaultId)
     fun contains(entry: SecureItem) = matches(entry.keepassDatabaseId, entry.mdbxDatabaseId, entry.bitwardenVaultId)
     fun contains(entry: PasskeyEntry) = matches(entry.keepassDatabaseId, entry.mdbxDatabaseId, entry.bitwardenVaultId)

@@ -201,3 +201,7 @@ Android 必须运行 JVM 回归、真实原生库的设备测试和界面检查�
 - 精确的原生外键依赖错误，只有确认 checkpoint 未改变才标为待依赖；失败段不确认。其他流推进后再尝试，无进展则保留 blocked，不能忽略错误或标成成功。
 
 可编辑设计见 Android docs/design/mdbx-unknown-type/ 与 mdbx-management-details/。实际测试结果另见本目录的验证报告。
+
+### CXF 通行密钥的附加数据（Android 1.0.333）
+
+`passkey` 加密 payload 的可选对象 `fido2_extensions` 保存 CXF 的 `credBlob` 与 `largeBlob`（原始压缩数据及 `uncompressedSize`）。`private_key_alias` 继续是原有可移植的签名材料，不写入 Android 私有引用。旧记录无需迁移。未实现这些字段的客户端在编辑时须保留它们；不能完整传输时应跳过或报错，不得导出成仅可签名的等价凭据。

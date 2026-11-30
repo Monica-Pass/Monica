@@ -116,7 +116,9 @@ ZIP 的目标导入属于数据导入，不覆盖应用设置、连接或分类�
 - CXF 导入的计数为 0，保持 0。此实现不批量修改既有 Passkey，不改变它们的认证计数策略；原有加密 ZIP 备份恢复继续保留备份元数据。
 - 凭据 ID、RP ID、用户 handle、PKCS#8 私钥均保真。P-256 / ES256、RSA / RS256、Ed25519 / EdDSA 经过解析与密钥一致性检查；Bitwarden 目标暂仅接收 ES256。
 - 缺私钥、设备 Keystore 中不可导出的私钥、无效材料及不支持的算法会跳过。
-- 当前认证器没有完整接入 CXF 的 PRF / hmac-secret seed，因此带非空 `fido2Extensions` 的 Passkey 整条跳过，不丢弃扩展后导入一个功能不完整的凭据。
+- 1.0.333：本地、KeePass 和 MDBX 库支持 CXF 的 `credBlob`（最多 255 字节）及 `largeBlob`（原始 DEFLATE 数据，解压后最多 64 KiB）。校验声明长度、完整压缩流和文档解压预算，保留原压缩字节供再次导出。只读扩展，`largeBlob.write` 不报告成功。
+- 选 Bitwarden 时，预览与写入都跳过带 blob 的凭据，保留同批其他可导入凭据。PRF/hmac-secret、支付及未知扩展仍不导入。没有附加数据的 Passkey 不经过 blob 的来源验证和读取流程。
+- 已验证用户的登录请求只有在浏览器受信任且网站域名匹配、或原生应用通过依赖方的 HTTPS Digital Asset Links 登录授权时，才能取回请求的 blob。不同浏览器是否转发扩展是另一项兼容性条件。
 - `scope.androidApps` 通过原生自定义字段保留证书信息。带证书约束的关联只有在本机已安装应用签名匹配时才成为自动填充绑定；未安装、未知散列算法或签名不匹配不会降级成无约束绑定。
 - Bitwarden 导出只包含确认属于用户且未删除的项目，组织共享或无法确认的项目排除并提示。普通密码导出不会把 SSO 引用当作密码。
 
@@ -129,3 +131,5 @@ ZIP 的目标导入属于数据导入，不覆盖应用设置、连接或分类�
 测试在公共 `Monica_Issue136_API_32` 模拟器执行，复用原 AVD，不清空原应用数据。测试使用合成账号和凭据，真实调用 Room、KDBX、Rust MDBX、AndroidX URI 传输及 HTTP 上传管线。构建、设备回归结果与尚未完成的外部验收见同目录 `credential-exchange-validation.md`。
 
 模拟服务器和私钥验签不能替代 Google / Bitwarden / 1Password 的真实账号互传，也不能替代 Android 14+ Credential Manager 真机验收。
+
+1.0.333 的四种目标库、普通 Passkey 对照和 MuMu 升级结果见 [Passkey 附加数据验证](verification/cxf-passkey-blobs-333.md)。带附加数据的凭据请通过支持它的凭据交换或加密备份迁移；只支持签名密钥的附近同步无法保留这些附加数据。

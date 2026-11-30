@@ -172,6 +172,7 @@ private fun TransferSkippedReasons(reasons: Map<CxfCredentialCodec.SkipReason, I
                 CxfCredentialCodec.SkipReason.INVALID_CREDENTIAL -> R.string.exchange_skip_invalid
                 CxfCredentialCodec.SkipReason.PASSKEY_EXTENSION -> R.string.exchange_skip_extension
                 CxfCredentialCodec.SkipReason.PASSKEY_PRF -> R.string.exchange_skip_prf
+                CxfCredentialCodec.SkipReason.BITWARDEN_BLOB -> R.string.exchange_skip_bitwarden_blob
                 CxfCredentialCodec.SkipReason.PASSKEY_BLOB -> R.string.exchange_skip_blob
                 CxfCredentialCodec.SkipReason.PASSKEY_PAYMENT -> R.string.exchange_skip_payment
                 CxfCredentialCodec.SkipReason.PRIVATE_KEY -> R.string.exchange_skip_private_key

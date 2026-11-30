@@ -24,7 +24,7 @@ internal enum class PasskeyPortability {
 
         fun inspect(context: Context, entry: PasskeyEntry): PasskeyPortability = try {
             val resolved = PasskeyPrivateKeyStore.resolve(context, entry.privateKeyAlias)
-            classify(entry, PasskeyPrivateKeySupport.hasUsablePrivateKey(resolved),
+            classify(entry, PasskeyPrivateKeySupport.hasUsablePrivateKey(PasskeyBlobMaterial.signingKey(resolved)),
                 PasskeyPrivateKeySupport.normalizeForBitwardenUpload(resolved) != null)
         } catch (error: CancellationException) {
             throw error

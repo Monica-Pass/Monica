@@ -1,5 +1,7 @@
 package takagi.ru.monica.viewmodel
 
+import takagi.ru.monica.repository.MdbxPasskeyPayload
+
 import takagi.ru.monica.repository.readMdbxSshKeyData
 import takagi.ru.monica.data.ApiTokenPayload
 import takagi.ru.monica.data.NativeApiToken
@@ -4340,7 +4342,8 @@ class MdbxViewModel(
             it.rpId == payload.optString("rp_id") && it.bitwardenVaultId == null && it.keepassDatabaseId == null && (it.mdbxDatabaseId == null || it.mdbxDatabaseId == databaseId) }
         if(prior != null && !takagi.ru.monica.lansync.DevicePasskeyShape.matchesStoredPublicKey(context, prior, payload))
             throw takagi.ru.monica.lansync.LanSyncException("passkey_conflict", "passkey_projection_public_key_changed", prior.rpName)
-        val localKey = payload.optString("private_key_alias").ifEmpty { prior?.privateKeyAlias.orEmpty() }
+        val localKey = if (payload.has("fido2_extensions")) MdbxPasskeyPayload.material(payload)
+            else payload.optString("private_key_alias").ifEmpty { prior?.privateKeyAlias.orEmpty() }
         val keyStatus = when {
             payload.optString("key_status") == "portable" -> "SYNCED"
             PasskeyPrivateKeyStore.hasUsablePrivateKey(context, localKey) -> prior?.syncStatus?.takeUnless { it == "REFERENCE" } ?: "NONE"

@@ -26,7 +26,7 @@ object PasskeyPrivateKeySupport {
 
     fun decodeFlexiblePrivateKey(keyMaterial: String?): DecodedPrivateKey? {
         val normalized = keyMaterial?.trim().orEmpty()
-        if (normalized.isBlank()) return null
+        if (normalized.isBlank() || PasskeyBlobMaterial.isBundle(normalized)) return null
 
         val pkcs8Bytes = extractPkcs8Bytes(normalized) ?: return null
         return decodePkcs8Bytes(pkcs8Bytes)
@@ -44,7 +44,7 @@ object PasskeyPrivateKeySupport {
 
     fun hasBitwardenCompatiblePrivateKey(keyMaterial: String?): Boolean {
         val normalized = keyMaterial?.trim().orEmpty()
-        if (normalized.isBlank()) return false
+        if (normalized.isBlank() || PasskeyBlobMaterial.isBundle(normalized)) return false
         if (decodeFlexiblePrivateKey(normalized) != null) return true
 
         return runCatching {
@@ -58,7 +58,7 @@ object PasskeyPrivateKeySupport {
 
     fun hasUsablePrivateKey(keyMaterialOrAlias: String?): Boolean {
         val normalized = keyMaterialOrAlias?.trim().orEmpty()
-        if (normalized.isBlank()) return false
+        if (normalized.isBlank() || PasskeyBlobMaterial.isBundle(normalized)) return false
         if (decodeFlexiblePrivateKey(normalized) != null) return true
 
         return runCatching {
@@ -70,7 +70,7 @@ object PasskeyPrivateKeySupport {
 
     fun normalizeForBitwardenUpload(keyMaterial: String?): String? {
         val normalized = keyMaterial?.trim().orEmpty()
-        if (normalized.isBlank()) return null
+        if (normalized.isBlank() || PasskeyBlobMaterial.isBundle(normalized)) return null
         exportPkcs8Base64(normalized)?.let { return it }
 
         return runCatching {

@@ -1,5 +1,9 @@
 package takagi.ru.monica.credentialexchange
 
+import takagi.ru.monica.repository.MdbxPasskeyPayload
+
+import takagi.ru.monica.passkey.PasskeyBlobMaterial
+
 import takagi.ru.monica.repository.readMdbxSshKeyData
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +85,7 @@ class CredentialExchangeExporter(private val context: Context) {
                     rpName = data.optString("rp_name", stored.title), userId = data.getString("user_id"),
                     userName = data.optString("user_name"), userDisplayName = data.optString("user_display_name"),
                     publicKeyAlgorithm = data.getInt("public_key_algorithm"), publicKey = data.optString("public_key"),
-                    privateKeyAlias = data.getString("private_key_alias"), signCount = data.getLong("sign_count"),
+                    privateKeyAlias = MdbxPasskeyPayload.material(data), signCount = data.getLong("sign_count"),
                         backupEligible = takagi.ru.monica.passkey.PasskeyBackupFlags.readBoolean(data, "backup_eligible"),
                         backupState = takagi.ru.monica.passkey.PasskeyBackupFlags.readBoolean(data, "backup_state"))
             }
@@ -148,7 +152,8 @@ class CredentialExchangeExporter(private val context: Context) {
             // CXF 3.3.12: counters cannot be reset by an exporter or carried in an invented field.
             if (entry.signCount != 0L || entry.backupEligible == false) { skipped++; return@forEach }
             val raw = PasskeyPrivateKeyStore.resolve(context, entry.privateKeyAlias)
-            val pkcs8 = PasskeyPrivateKeySupport.normalizeForBitwardenUpload(raw)
+            val bundle = PasskeyBlobMaterial.unpack(raw)
+            val pkcs8 = PasskeyPrivateKeySupport.normalizeForBitwardenUpload(bundle?.key ?: raw)
                 ?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }
             val material = pkcs8?.let(CxfPasskeyMaterial::decode)
             val id = PasskeyCredentialIdCodec.toWebAuthnId(entry.credentialId)
@@ -167,7 +172,7 @@ class CredentialExchangeExporter(private val context: Context) {
                     passkeys = listOf(CxfCredentialCodec.Passkey(
                         credentialId = id, rpId = entry.rpId, username = entry.userName,
                         userDisplayName = entry.userDisplayName, userHandle = CxfCredentialCodec.base64Url(handle),
-                        key = CxfCredentialCodec.base64Url(pkcs8), algorithm = material.algorithm, publicKey = material.cosePublicKey,
+                        key = CxfCredentialCodec.base64Url(pkcs8), algorithm = material.algorithm, publicKey = material.cosePublicKey, blobs = bundle?.blobs,
                     )), notes = entry.notes, createdAt = entry.createdAt,
                 )
                 passkeyCount++

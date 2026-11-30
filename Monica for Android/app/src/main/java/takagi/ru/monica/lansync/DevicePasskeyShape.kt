@@ -31,6 +31,8 @@ internal object DevicePasskeyShape {
 
     /** Derive a missing cache from the original key, without editing the stored credential. */
     fun preparePayload(context: Context, payload: JSONObject) {
+        if (payload.has("fido2_extensions") || PasskeyPrivateKeyStore.containsBlobs(payload.optString("private_key_alias")))
+            invalid("blob_extensions_unsupported")
         val stored = payload.optString("private_key_alias")
         val resolved = try { PasskeyPrivateKeyStore.resolve(context, stored) }
         catch (_: Exception) { throw LanSyncException("passkey_key_unavailable", "passkey_protected_key_read_failed") }
@@ -63,6 +65,7 @@ internal object DevicePasskeyShape {
         }
 
     fun validateMetadata(payload: JSONObject) {
+        if (payload.has("fido2_extensions")) invalid("blob_extensions_unsupported")
         for (field in listOf("credential_id", "rp_id", "user_id", "public_key", "private_key_alias", "key_status"))
             if (payload.opt(field) !is String) invalid("${field}_missing")
         for (field in listOf("credential_id", "rp_id", "public_key"))
@@ -120,6 +123,7 @@ internal object DevicePasskeyShape {
     }
 
     fun retainNativeKey(context: Context, incoming: JSONObject, previous: JSONObject) {
+        if (previous.has("fido2_extensions") || incoming.has("fido2_extensions")) invalid("blob_extensions_unsupported")
         val algorithm = incoming.getInt("public_key_algorithm")
         val old = ExactJson.objectValue(previous.toString())
         if (!old.has("public_key_algorithm")) old.put("public_key_algorithm", algorithm)

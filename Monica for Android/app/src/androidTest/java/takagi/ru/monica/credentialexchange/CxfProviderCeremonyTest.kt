@@ -1,0 +1,163 @@
+package takagi.ru.monica.credentialexchange
+
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
+import androidx.credentials.provider.PendingIntentHandler
+import androidx.test.core.app.ActivityScenario
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.*
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.Assume.assumeTrue
+import takagi.ru.monica.R
+import takagi.ru.monica.data.PasswordDatabase
+import takagi.ru.monica.passkey.*
+import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SecureStorageStartup
+import takagi.ru.monica.security.SecureStartupResult
+import java.net.*
+import java.security.*
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
+
+/** Two separate instrumentation invocations exercise a cold provider process.
+ * Opt-in test APK/user only. The HTTPS fixture is a native RP associated with the
+ * actual test package/signing certificate, not an impersonated browser origin. */
+@SdkSuppress(minSdkVersion = 34)
+class CxfProviderCeremonyTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val instrument get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrument.targetContext
+    private val args get() = InstrumentationRegistry.getArguments()
+    private val prefs get() = context.getSharedPreferences("cxf-ceremony-fixture", 0)
+    private val rp = "rp.monica.test"
+    private val password get() = requireNotNull(args.getString("syntheticMasterPassword"))
+    private fun ready() {
+        assumeTrue(args.getString("cxfCeremony") == "true" && context.packageName.endsWith(".localedebug") &&
+            android.os.Process.myUid() / 100000 > 0)
+        check(runBlocking { SecureStorageStartup.prepareForEntry(context) is SecureStartupResult.Ready })
+    }
+    @Test fun prepare() {
+        ready()
+        val security = SecurityManager(context)
+        check(if (security.isMasterPasswordSet()) security.verifyMasterPassword(password) else security.setMasterPassword(password))
+        runBlocking {
+            val fixture = TransferFixture()
+            try { with(fixture) {
+                val sample = decoded().items.single()
+                for (kind in listOf("ordinary", "blob")) {
+                    val key = sample.passkeys.single().copy(credentialId = CxfCredentialCodec.base64Url(java.util.UUID.randomUUID().toString().toByteArray()),
+                        rpId = rp, blobs = if (kind == "ordinary") null else PasskeyBlobs.parse(Json.parseToJsonElement(
+                            """{"credBlob":"AP_-","largeBlob":{"uncompressedSize":5,"data":"y0jNyckHAA"}}""").jsonObject))
+                    val item = sample.copy(title = "Cold ceremony fixture", logins = emptyList(), passkeys = listOf(key))
+                    val src = CxfCredentialCodec.decode(CxfCredentialCodec.encode(listOf(item), "RP", setOf("passkey")))
+                    assertEquals(1, importer.importExchange(src, ImportDestination.Local).imported)
+                    check(prefs.edit().putString(kind, key.credentialId).commit())
+                }
+                check(prefs.edit().putInt("pid", android.os.Process.myPid())
+                    .putString("public", Base64.getEncoder().encodeToString(pair.public.encoded)).commit())
+            } } finally { fixture.close() }
+        }
+    }
+
+    @Test fun verifyColdAssertions() {
+        ready()
+        assertNotEquals(prefs.getInt("pid", -1), android.os.Process.myPid())
+        withFixtureProxy {
+            for ((kind, requestBlobs) in listOf("ordinary" to false, "ordinary" to true, "blob" to false, "blob" to true)) {
+                val id = requireNotNull(prefs.getString(kind, null))
+                val row = runBlocking { requireNotNull(PasswordDatabase.getDatabase(context).passkeyDao().getLocalPasskeyById(id)) }
+                assertCeremony(row, Base64.getDecoder().decode(prefs.getString("public", null)), kind, requestBlobs)
+            }
+        }
+    }
+
+    @Test fun verifyNativeVaultAssertions() {
+        ready()
+        withFixtureProxy {
+            val fixture = TransferFixture()
+            try { with(fixture) {
+                val source = decoded().items.single()
+                val blob = PasskeyBlobs.parse(Json.parseToJsonElement(
+                    """{"credBlob":"AP_-","largeBlob":{"uncompressedSize":5,"data":"y0jNyckHAA"}}""").jsonObject)
+                for (target in runBlocking { listOf(keepass(), mdbx()) }) {
+                    val item = source.copy(logins = emptyList(), passkeys = source.passkeys.map { it.copy(rpId = rp, blobs = blob) })
+                    val row = runBlocking {
+                        val wire = CxfCredentialCodec.encode(listOf(item), "test", setOf("passkey"))
+                        assertEquals(1, importer.importExchange(CxfCredentialCodec.decode(wire), target).imported)
+                        importedKeys(target).single()
+                    }
+                    assertCeremony(row, pair.public.encoded, "blob", true)
+                    val wire = runBlocking { CredentialExchangeExporter(context).prepare(target, setOf("passkey")).json }
+                    assertEquals(blob.fields, CxfCredentialCodec.decode(wire).items.flatMap { it.passkeys }.single { it.credentialId == credentialId }.blobs!!.fields)
+                }
+            } } finally { runBlocking { fixture.close() } }
+        }
+    }
+
+    private fun withFixtureProxy(block: () -> Unit) {
+        val previous = ProxySelector.getDefault()
+        val proxy = Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", requireNotNull(args.getString("cxfProxyPort")).toInt()))
+        ProxySelector.setDefault(object : ProxySelector() {
+            override fun select(uri: URI): List<Proxy> = if (uri.host == rp) listOf(proxy)
+                else previous?.select(uri) ?: listOf(Proxy.NO_PROXY)
+            override fun connectFailed(uri: URI, sa: SocketAddress, ioe: java.io.IOException) {}
+        })
+        try { block() } finally { ProxySelector.setDefault(previous) }
+    }
+
+    private fun assertCeremony(row: takagi.ru.monica.data.PasskeyEntry, publicBytes: ByteArray, kind: String, requestBlobs: Boolean) {
+        val id = row.credentialId
+        val challenge = CxfCredentialCodec.base64Url(ByteArray(32).also(SecureRandom()::nextBytes))
+        val request = JSONObject().put("challenge", challenge).put("rpId", rp)
+            .put("allowCredentials", JSONArray().put(JSONObject().put("type", "public-key").put("id", id)))
+        if (requestBlobs) request.put("extensions", JSONObject().put("getCredBlob", true).put("largeBlob", JSONObject().put("read", true)))
+        val option = GetPublicKeyCredentialOption(request.toString())
+        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        val platform = android.service.credentials.GetCredentialRequest(android.service.credentials.CallingAppInfo(context.packageName, info),
+            listOf(android.credentials.CredentialOption.Builder(option.type, option.requestData, option.candidateQueryData).build()))
+        val intent = Intent(context, PasskeyAuthActivity::class.java).putExtra("android.service.credentials.extra.GET_CREDENTIAL_REQUEST", platform)
+            .putExtra(MonicaCredentialProviderService.EXTRA_REQUEST_JSON, request.toString())
+            .putExtra(MonicaCredentialProviderService.EXTRA_CREDENTIAL_ID, id).putExtra(MonicaCredentialProviderService.EXTRA_RECORD_ID, row.id)
+        ActivityScenario.launchActivityForResult<PasskeyAuthActivity>(intent).use { activity ->
+            val label = context.getString(R.string.use_master_password)
+            compose.waitUntil(15000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(label).performClick()
+            compose.onNode(hasSetTextAction()).performTextInput(password)
+            compose.onNodeWithText(context.getString(R.string.confirm)).performClick()
+            val result = activity.result
+            assertEquals(Activity.RESULT_OK, result.resultCode)
+            val response = PendingIntentHandler.retrieveGetCredentialResponse(result.resultData!!)
+            val json = JSONObject((requireNotNull(response) { "Provider failed: $kind / $requestBlobs" }.credential as PublicKeyCredential).authenticationResponseJson)
+            fun bytes(value: String) = Base64.getUrlDecoder().decode(value)
+            val auth = json.getJSONObject("response")
+            val client = bytes(auth.getString("clientDataJSON"))
+            val data = bytes(auth.getString("authenticatorData"))
+            assertEquals(id, json.getString("id"))
+            assertEquals(challenge, JSONObject(String(client)).getString("challenge"))
+            val sha = MessageDigest.getInstance("SHA-256")
+            assertArrayEquals(sha.digest(rp.toByteArray()), data.copyOfRange(0, 32))
+            assertEquals(5, data[32].toInt() and 5)
+            val pub = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(publicBytes))
+            assertTrue(Signature.getInstance("SHA256withECDSA").run {
+                initVerify(pub); update(data); update(sha.digest(client)); verify(bytes(auth.getString("signature")))
+            })
+            val out = json.getJSONObject("clientExtensionResults")
+            if (kind == "blob" && requestBlobs) {
+                assertEquals(128, data[32].toInt() and 128)
+                assertArrayEquals(byteArrayOf(0xa1.toByte(), 0x68) + "credBlob".toByteArray() + byteArrayOf(0x43, 0, -1, -2), data.copyOfRange(37, data.size))
+                assertEquals("aGVsbG8", out.getJSONObject("largeBlob").getString("blob"))
+            } else { assertEquals(37, data.size); assertEquals(0, data[32].toInt() and 128); assertEquals(0, out.length()) }
+        }
+    }
+}

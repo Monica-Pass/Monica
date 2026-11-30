@@ -1,5 +1,7 @@
 package takagi.ru.monica.transfer
 
+import takagi.ru.monica.repository.MdbxPasskeyPayload
+
 import takagi.ru.monica.repository.readMdbxSshKeyData
 import android.content.Context
 import app.keemobile.kotpass.database.modifiers.binaries
@@ -238,7 +240,7 @@ internal class DatabaseExportSnapshotLoader(context: Context) {
                     (previous ?: PasskeyEntry(credentialId = data.getString("credential_id"), rpId = data.getString("rp_id"),
                         rpName = data.optString("rp_name", entry.title), userId = data.getString("user_id"),
                         userName = data.optString("user_name"), userDisplayName = data.optString("user_display_name"),
-                        privateKeyAlias = "", publicKey = "")).copy(privateKeyAlias = data.getString("private_key_alias"),
+                        privateKeyAlias = "", publicKey = "")).copy(privateKeyAlias = MdbxPasskeyPayload.material(data),
                         publicKeyAlgorithm = data.optInt("public_key_algorithm", -7), publicKey = data.optString("public_key"),
                         signCount = data.optLong("sign_count"), notes = data.optString("notes"),
                         backupEligible = takagi.ru.monica.passkey.PasskeyBackupFlags.mergeEligibility(previous?.backupEligible,

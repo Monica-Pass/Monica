@@ -1,5 +1,7 @@
 package takagi.ru.monica.credentialexchange
 
+import takagi.ru.monica.passkey.PasskeyBlobs
+
 import kotlinx.serialization.json.*
 import java.util.Base64
 import java.util.UUID
@@ -12,7 +14,7 @@ object CxfCredentialCodec {
 
     enum class SkipReason {
         UNSUPPORTED_CREDENTIAL, UNSUPPORTED_TOTP, INVALID_CREDENTIAL,
-        PASSKEY_EXTENSION, PASSKEY_PRF, PASSKEY_BLOB, PASSKEY_PAYMENT, PRIVATE_KEY, NONZERO_COUNTER
+        PASSKEY_EXTENSION, PASSKEY_PRF, PASSKEY_BLOB, BITWARDEN_BLOB, PASSKEY_PAYMENT, PRIVATE_KEY, NONZERO_COUNTER
     }
 
     data class Login(val username: String, val password: String) {
@@ -29,6 +31,7 @@ object CxfCredentialCodec {
         val algorithm: Int,
         val publicKey: String,
         val signCount: Long = 0,
+        val blobs: PasskeyBlobs? = null,
     ) {
         override fun toString() = "Passkey(<redacted>)"
     }
@@ -72,6 +75,7 @@ object CxfCredentialCodec {
         val skipped = mutableMapOf<SkipReason, Int>()
         fun skip(reason: SkipReason) { skipped[reason] = (skipped[reason] ?: 0) + 1 }
         var visited = 0
+        var remainingBlobBytes = MAX_DOCUMENT_CHARS.toLong()
         for (accountElement in accounts) {
             val account = accountElement as? JsonObject ?: throw InvalidDocument()
             if (!account.hasEntityId() || account.textOrNull("username") == null ||
@@ -111,6 +115,18 @@ object CxfCredentialCodec {
                                 skip(extensionSkip)
                                 continue
                             }
+                            val blobFields = (credential["fido2Extensions"] as? JsonObject)?.filter {
+                                it.key in setOf("credBlob", "largeBlob") && it.value != JsonNull
+                            }.orEmpty()
+                            val blobs = if (blobFields.isEmpty()) null else try {
+                                val claimed = ((blobFields["largeBlob"] as? JsonObject)?.get("uncompressedSize") as? JsonPrimitive)?.longOrNull ?: 0L
+                                require(claimed in 0..minOf(65536L, remainingBlobBytes))
+                                remainingBlobBytes -= claimed
+                                PasskeyBlobs.parse(JsonObject(blobFields))
+                            } catch (_: Exception) {
+                                skip(SkipReason.PASSKEY_BLOB)
+                                continue
+                            }
                             try {
                                 val id = requireBase64Url(credential.requiredText("credentialId"), 1, 1023)
                                 val handle = requireBase64Url(credential.requiredText("userHandle"), 1, 64)
@@ -130,7 +146,7 @@ object CxfCredentialCodec {
                                     userDisplayName = credential.requiredText("userDisplayName"),
                                     userHandle = handle, key = key,
                                     algorithm = material.algorithm, publicKey = material.cosePublicKey,
-                                    signCount = 0,
+                                    signCount = 0, blobs = blobs,
                                 )
                             } catch (_: Exception) {
                                 skip(SkipReason.INVALID_CREDENTIAL)
@@ -195,6 +211,7 @@ object CxfCredentialCodec {
                                     put("userDisplayName", key.userDisplayName)
                                     put("userHandle", requireBase64Url(key.userHandle, 1, 64))
                                     put("key", requireBase64Url(key.key, 16, 16_384))
+                                    key.blobs?.let { put("fido2Extensions", it.fields) }
                                 }
                             }
                             if ("totp" in requestedTypes) item.totp?.let { otp ->
@@ -239,7 +256,6 @@ object CxfCredentialCodec {
         fun hasState(name: String) = extensions[name]?.let { it != JsonNull } == true
         // Never strip PRF seeds or blob data: a signing-only import can lose RP functionality.
         if (hasState("hmacCredentials")) return SkipReason.PASSKEY_PRF
-        if (hasState("credBlob") || hasState("largeBlob")) return SkipReason.PASSKEY_BLOB
         if (hasState("payments")) {
             val payments = extensions["payments"] as? JsonPrimitive
             if (payments?.isString != false || payments.booleanOrNull == null) return SkipReason.PASSKEY_EXTENSION

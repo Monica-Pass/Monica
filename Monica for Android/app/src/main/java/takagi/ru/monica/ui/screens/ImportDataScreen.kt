@@ -162,7 +162,8 @@ fun ImportDataScreen(
     var showFormatChooser by remember { mutableStateOf(false) }
     var choosingCsvFormat by remember { mutableStateOf(false) }
     // Private credentials live only in memory; never save them into a Bundle or log them.
-    var received by remember { mutableStateOf<CxfCredentialCodec.Decoded?>(null) }
+    var sourceDraft by remember { mutableStateOf<CxfCredentialCodec.Decoded?>(null) }
+    val received = remember(sourceDraft, destination) { sourceDraft?.let(destination::eligibleExchange) }
     var sourceApp by remember { mutableStateOf("") }
     // Retry registration when this page is reopened after a temporary service failure.
     // Receiving credentials does not depend on this independent export registration succeeding.
@@ -172,7 +173,7 @@ fun ImportDataScreen(
         localImporting = true
         snackbarHostState.currentSnackbarData?.dismiss()
         scope.launch {
-            received = null
+            sourceDraft = null
             onResetSummary()
             var errorMessage: Int? = null
             try {
@@ -184,7 +185,7 @@ fun ImportDataScreen(
                     ?: throw SecurityException()
                 val decoded = withContext(Dispatchers.IO) { CxfCredentialCodec.decode(response.response.responseJson) }
                 sourceApp = label
-                received = decoded
+                sourceDraft = decoded
                 CredentialExchangeErrors.record(context, CredentialExchangeErrors.Operation.IMPORT, decoded = decoded)
             } catch (_: ImportCredentialsCancellationException) {
                 // Cancelling the system picker never writes any data.
@@ -340,14 +341,14 @@ fun ImportDataScreen(
                             if (draft == null) receiveCredentials() else scope.launch {
                                 localImporting = true
                                 try {
-                                    backgroundImporter.run(onImportExchange, draft).onSuccess { received = null }.onFailure {
+                                    backgroundImporter.run(onImportExchange, draft).onSuccess { sourceDraft = null }.onFailure {
                                         localImporting = false
                                         snackbarHostState.showSnackbar(context.getString(R.string.exchange_failed))
                                     }
                                 } finally { localImporting = false }
                             }
                         },
-                        enabled = !isImporting && (received == null || received!!.passwordCount + received!!.passkeyCount > 0),
+                        enabled = !isImporting && (received == null || received.passwordCount + received.passkeyCount > 0),
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp).heightIn(min = 56.dp),
                         shape = RoundedCornerShape(28.dp),
                     ) {
@@ -652,7 +653,7 @@ fun ImportDataScreen(
                 listOf(R.string.exchange_apps, R.string.exchange_files).forEachIndexed { index, label ->
                     SegmentedButton(
                         selected = applicationSource == (index == 0),
-                        onClick = { applicationSource = index == 0; received = null; onResetSummary() },
+                        onClick = { applicationSource = index == 0; sourceDraft = null; onResetSummary() },
                         enabled = !isImporting, shape = SegmentedButtonDefaults.itemShape(index, 2),
                     ) { Text(stringResource(label)) }
                 }
@@ -668,8 +669,8 @@ fun ImportDataScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else {
                             Text(sourceApp, style = MaterialTheme.typography.titleMedium)
-                            TransferCredentialCounts(received!!.passwordCount, received!!.passkeyCount, received!!.skippedCount,
-                                skippedReasons = received!!.skipped)
+                            TransferCredentialCounts(received.passwordCount, received.passkeyCount, received.skippedCount,
+                                skippedReasons = received.skipped)
                             Text(stringResource(R.string.exchange_skip_hint), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             TextButton(onClick = receiveCredentials, enabled = !isImporting) {

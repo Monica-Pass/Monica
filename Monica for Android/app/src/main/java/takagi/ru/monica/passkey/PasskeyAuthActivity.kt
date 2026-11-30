@@ -644,7 +644,26 @@ class PasskeyAuthActivity : FragmentActivity() {
             )
 
             // 创建 authenticator data
-            val authenticatorData = createAuthenticatorData(rpId, newSignCount.toInt(), passkey)
+            val extensions = json.optJSONObject("extensions")
+            val assertion = if (extensions != null && PasskeyPrivateKeyStore.containsBlobs(passkey.privateKeyAlias) && PasskeyBlobAssertion.requested(extensions)) withContext(Dispatchers.IO) {
+                val material = PasskeyPrivateKeyStore.resolve(applicationContext, passkey.privateKeyAlias)
+                val parts = requireNotNull(PasskeyBlobMaterial.unpack(material)) { "Stored Passkey extensions unavailable" }
+                passkey.keepassDatabaseId?.let { id ->
+                    val native = takagi.ru.monica.utils.KeePassKdbxService(applicationContext, database.localKeePassDatabaseDao(),
+                        securityManager).readPasskeyEntries(id).getOrThrow().singleOrNull {
+                        it.credentialId == passkey.credentialId && it.rpId == passkey.rpId && it.userId == passkey.userId
+                    }
+                    require(native != null && PasskeyPrivateKeyStore.resolve(applicationContext, native.privateKeyAlias) == material) {
+                        "KeePass credential changed; select it again"
+                    }
+                }
+                // A compatibility fallback origin is insufficient to disclose an RP's stored data.
+                takagi.ru.monica.passkey.hardware.HardwareRequestOrigin.resolve(this@PasskeyAuthActivity,
+                    requireNotNull(pendingCallingAppInfo), passkey.rpId, pendingClientDataHash, requireLoginDelegation = true)
+                check(requestAllowed())
+                PasskeyBlobAssertion.read(extensions, parts.blobs)
+            } else PasskeyBlobAssertion.empty
+            val authenticatorData = createAuthenticatorData(rpId, newSignCount.toInt(), passkey, assertion.signedExtensions)
             
             val origin = PasskeyOriginResolver.resolveOrigin(
                 context = this@PasskeyAuthActivity,
@@ -725,7 +744,7 @@ class PasskeyAuthActivity : FragmentActivity() {
                     ))
                     put("userHandle", passkey.userId)
                 })
-                put("clientExtensionResults", JSONObject())
+                put("clientExtensionResults", assertion.clientResults)
             }
             
             resultFinished = true
@@ -811,11 +830,12 @@ class PasskeyAuthActivity : FragmentActivity() {
         }.getOrNull()
     }
     
-    private fun createAuthenticatorData(rpId: String, signCount: Int, passkey: PasskeyEntry): ByteArray {
+    private fun createAuthenticatorData(rpId: String, signCount: Int, passkey: PasskeyEntry, extensions: ByteArray): ByteArray {
         val rpIdHash = MessageDigest.getInstance("SHA-256").digest(rpId.toByteArray())
         
         // This helper is reached only after user presence and verification.
-        val flags = PasskeyBackupFlags.authenticatorFlags(passkey.backupEligible, passkey.backupState)
+        val flags = PasskeyBackupFlags.authenticatorFlags(passkey.backupEligible, passkey.backupState) or
+            (if (extensions.isEmpty()) 0 else 0x80)
         
         val signCountBytes = ByteArray(4)
         signCountBytes[0] = ((signCount shr 24) and 0xFF).toByte()
@@ -823,7 +843,7 @@ class PasskeyAuthActivity : FragmentActivity() {
         signCountBytes[2] = ((signCount shr 8) and 0xFF).toByte()
         signCountBytes[3] = (signCount and 0xFF).toByte()
         
-        return rpIdHash + byteArrayOf(flags.toByte()) + signCountBytes
+        return rpIdHash + byteArrayOf(flags.toByte()) + signCountBytes + extensions
     }
 
     private fun normalizeCredentialId(credentialId: String): String? {
@@ -839,8 +859,8 @@ class PasskeyAuthActivity : FragmentActivity() {
         publicKeyAlgorithm: Int,
         data: ByteArray
     ): ByteArray {
-        val resolvedPrivateKeyData = PasskeyPrivateKeyStore.resolve(applicationContext, privateKeyData)
-            ?: privateKeyData
+        val resolvedPrivateKeyData = PasskeyBlobMaterial.signingKey(
+            PasskeyPrivateKeyStore.resolve(applicationContext, privateKeyData)) ?: privateKeyData
         val privateKey: java.security.PrivateKey = try {
             PasskeyPrivateKeySupport.decodeFlexiblePrivateKey(resolvedPrivateKeyData)?.privateKey
                 ?: throw IllegalStateException("Private key data is not exportable")

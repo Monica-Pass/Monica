@@ -33,8 +33,8 @@ internal object PasskeyBackupPortabilityPolicy {
         if (!encryptedBackup) return ExportDecision.EncryptionRequired
 
         val resolved = resolvePrivateKey(storedPrivateKey)
-        val normalized = (normalizePrivateKey(resolved)
-            ?: normalizePrivateKey(exportLegacyAlias(resolved)))
+        val normalized = (PasskeyBlobMaterial.normalizeForBackup(resolved, normalizePrivateKey)
+            ?: if (PasskeyBlobMaterial.isBundle(resolved)) null else normalizePrivateKey(exportLegacyAlias(resolved)))
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
             ?: return ExportDecision.PrivateKeyMissing
@@ -47,7 +47,7 @@ internal object PasskeyBackupPortabilityPolicy {
         resolvePrivateKey: (String?) -> String?,
         normalizePrivateKey: (String?) -> String?,
     ): RestoreDecision {
-        val normalized = normalizePrivateKey(resolvePrivateKey(storedPrivateKey))
+        val normalized = PasskeyBlobMaterial.normalizeForBackup(resolvePrivateKey(storedPrivateKey), normalizePrivateKey)
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 

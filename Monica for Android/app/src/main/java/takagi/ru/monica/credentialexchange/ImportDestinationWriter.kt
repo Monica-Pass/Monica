@@ -1,5 +1,8 @@
 package takagi.ru.monica.credentialexchange
 
+import takagi.ru.monica.repository.MdbxPasskeyPayload
+
+
 import takagi.ru.monica.repository.readMdbxSshKeyData
 import android.content.Context
 import kotlinx.coroutines.CancellationException
@@ -160,7 +163,7 @@ class ImportDestinationWriter(
                         rpName = data.optString("rp_name", stored.title), userId = data.getString("user_id"),
                         userName = data.optString("user_name"), userDisplayName = data.optString("user_display_name"),
                         publicKeyAlgorithm = data.optInt("public_key_algorithm", -7), publicKey = data.optString("public_key"),
-                        privateKeyAlias = data.getString("private_key_alias"), signCount = data.optLong("sign_count"),
+                        privateKeyAlias = MdbxPasskeyPayload.material(data), signCount = data.optLong("sign_count"),
                         backupEligible = takagi.ru.monica.passkey.PasskeyBackupFlags.readBoolean(data, "backup_eligible"),
                         backupState = takagi.ru.monica.passkey.PasskeyBackupFlags.readBoolean(data, "backup_state"),
                         mdbxDatabaseId = destination.databaseId)
@@ -234,7 +237,8 @@ class ImportDestinationWriter(
         type in setOf(ItemType.TOTP, ItemType.NOTE, ItemType.BANK_CARD, ItemType.DOCUMENT)
 
     fun canImportPasskey(entry: PasskeyEntry): Boolean =
-        PasskeyPrivateKeyStore.hasUsablePrivateKey(context, entry.privateKeyAlias) &&
+        (destination.bitwardenId == null || !PasskeyPrivateKeyStore.containsBlobs(entry.privateKeyAlias)) &&
+            PasskeyPrivateKeyStore.hasUsablePrivateKey(context, entry.privateKeyAlias) &&
             (destination.bitwardenId == null || (entry.publicKeyAlgorithm == PasskeyEntry.ALGORITHM_ES256 && entry.backupEligible != false))
 
     suspend fun insertPassword(entry: PasswordEntry, importedFields: List<CustomFieldBackupEntry> = emptyList()): Long =

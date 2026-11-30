@@ -1,5 +1,7 @@
 package takagi.ru.monica.keepass
 
+import takagi.ru.monica.passkey.PasskeyBlobMaterial
+
 import app.keemobile.kotpass.cryptography.EncryptedValue
 import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.EntryFields
@@ -80,7 +82,8 @@ internal class KeePassPasskeyEntryWriter(
                 existingEntry?.let { getFieldValue(it, fieldName) }.orEmpty()
             },
             exportPrivateKeyPem = { keyMaterial ->
-                exportPrivateKeyPem(keyMaterial)
+                val bundle = PasskeyBlobMaterial.unpack(portablePasskey.privateKeyAlias)
+                exportPrivateKeyPem(bundle?.key ?: keyMaterial)
             }
         )
         return EntryFields.of(*pairs.toTypedArray())

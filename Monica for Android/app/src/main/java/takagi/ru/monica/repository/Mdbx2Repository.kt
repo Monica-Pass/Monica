@@ -2932,7 +2932,7 @@ class Mdbx2Repository(
             .put("user_display_name", passkey.userDisplayName)
             .put("public_key_algorithm", passkey.publicKeyAlgorithm)
             .put("public_key", passkey.publicKey)
-            .put("private_key_alias", PasskeyPrivateKeyStore.resolve(appContext, passkey.privateKeyAlias).orEmpty())
+            .also { MdbxPasskeyPayload.putMaterial(it, PasskeyPrivateKeyStore.resolve(appContext, passkey.privateKeyAlias).orEmpty()) }
             .put("transports", passkey.transports)
             .put("aaguid", passkey.aaguid)
             .put("sign_count", passkey.signCount)

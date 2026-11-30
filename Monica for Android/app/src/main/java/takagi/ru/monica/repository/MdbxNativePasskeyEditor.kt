@@ -1,5 +1,7 @@
 package takagi.ru.monica.repository
 
+import takagi.ru.monica.passkey.PasskeyBlobMaterial
+
 import android.content.Context
 import androidx.room.withTransaction
 import kotlinx.coroutines.*
@@ -153,7 +155,7 @@ internal class MdbxNativePasskeyEditor(private val context: Context, private val
                     commands += MdbxWriteCommand.DeleteEntry(objectId, old.first.collectionId)
                 } else {
                     val baseline = old?.let { decode(vault, databaseId, objectId, row) }
-                    if (baseline == null) require(PasskeyPrivateKeySupport.exportPkcs8Base64(key(row.privateKeyAlias)) != null) {
+                    if (baseline == null) require(PasskeyPrivateKeySupport.exportPkcs8Base64(PasskeyBlobMaterial.signingKey(key(row.privateKeyAlias))) != null) {
                         "MDBX Passkey requires portable private-key material"
                     }
                     val folder = row.mdbxFolderId?.takeUnless { it.isBlank() || it == "root" } ?: root

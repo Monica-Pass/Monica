@@ -102,9 +102,7 @@ class CxfCredentialCodecTest {
     @Test fun prfOrOtherUnimplementedExtensionsNeverLoseTheirSeedSilently() {
         val reasons = mapOf(
             """{"hmacCredentials":{"algorithm":"hmac-sha256","credWithUV":"AQID"}}""" to CxfCredentialCodec.SkipReason.PASSKEY_PRF,
-            """{"credBlob":"AQID"}""" to CxfCredentialCodec.SkipReason.PASSKEY_BLOB,
             """{"largeBlob":"AQID","payments":false}""" to CxfCredentialCodec.SkipReason.PASSKEY_BLOB,
-            """{"credBlob":""}""" to CxfCredentialCodec.SkipReason.PASSKEY_BLOB,
             """{"payments":true}""" to CxfCredentialCodec.SkipReason.PASSKEY_PAYMENT,
             """{"payments":"false"}""" to CxfCredentialCodec.SkipReason.PASSKEY_EXTENSION,
             """{"payments":0}""" to CxfCredentialCodec.SkipReason.PASSKEY_EXTENSION,
@@ -131,6 +129,37 @@ class CxfCredentialCodecTest {
         assertEquals(mapOf(CxfCredentialCodec.SkipReason.PASSKEY_BLOB to 1,
             CxfCredentialCodec.SkipReason.UNSUPPORTED_TOTP to 1,
             CxfCredentialCodec.SkipReason.UNSUPPORTED_CREDENTIAL to 1), decoded.skipped)
+    }
+
+    @Test fun blobsPreserveTheirWireBytesAndCannotMaskUnsupportedExtensions() {
+        val key = keyCredential(ecKey())
+        val fixtures = listOf(
+            """{"credBlob":""}""", """{"credBlob":"AP_-"}""",
+            """{"largeBlob":{"uncompressedSize":0,"data":"AwA"}}""",
+            """{"credBlob":"AQID","largeBlob":{"uncompressedSize":5,"data":"y0jNyckHAA"}}""")
+        for (wire in fixtures) {
+            val ext = Json.parseToJsonElement(wire).jsonObject
+            val source = decodeCredentials(JsonObject(key + ("fido2Extensions" to ext)).toString())
+            assertEquals(1, source.passkeyCount)
+            val output = Json.parseToJsonElement(CxfCredentialCodec.encode(source.items, "test", setOf("passkey")))
+                .jsonObject.getValue("accounts").jsonArray.single().jsonObject.getValue("items").jsonArray.single()
+                .jsonObject.getValue("credentials").jsonArray.single().jsonObject
+            assertEquals(ext, output["fido2Extensions"])
+            assertEquals(key["credentialId"], output["credentialId"])
+            assertEquals(key["key"], output["key"])
+        }
+        for (bad in listOf("""{"largeBlob":{"uncompressedSize":4,"data":"y0jNyckHAA"}}""",
+            """{"largeBlob":{"uncompressedSize":5,"data":"y0jNyckHAAA"}}""",
+            """{"largeBlob":{"uncompressedSize":5,"data":"y0jN"}}""",
+            """{"largeBlob":{"uncompressedSize":65537,"data":"AwA"}}""",
+            """{"largeBlob":{"uncompressedSize":"0","data":"AwA"}}""",
+            """{"credBlob":false}""", """{"credBlob":"!"}""",
+            """{"credBlob":"AQID","hmacCredentials":{}}""", """{"credBlob":"","future":{}}""",
+            """{"credBlob":"","payments":true}""")) {
+            val result = decodeCredentials(JsonObject(key + ("fido2Extensions" to Json.parseToJsonElement(bad))).toString())
+            assertEquals(bad, 0, result.passkeyCount)
+            assertEquals(bad, 1, result.skippedCount)
+        }
     }
 
     @Test fun rpIdAndOpaqueIdsAreNotReplacedByTitlesOrUrls() {

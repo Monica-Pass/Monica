@@ -1,15 +1,34 @@
 package takagi.ru.monica.repository
 
+import takagi.ru.monica.passkey.PasskeyBlobs
+
+import takagi.ru.monica.passkey.PasskeyBlobMaterial
+
 import kotlinx.serialization.json.*
 import takagi.ru.monica.data.PasskeyEntry
 
 /** The adapter changes known values only. Native extensions never pass through org.json. */
 internal object MdbxPasskeyPayload {
+    private const val EXTENSIONS = "fido2_extensions"
+    fun material(key: String, extensions: JsonElement?): String = if (extensions == null) key else
+        PasskeyBlobMaterial.pack(key, PasskeyBlobs.parse(requireNotNull(extensions as? JsonObject) { "Invalid MDBX Passkey extensions" }))
+    fun material(payload: org.json.JSONObject): String = material(payload.getString("private_key_alias"),
+        if (payload.has(EXTENSIONS)) Json.parseToJsonElement(payload.getJSONObject(EXTENSIONS).toString()) else null)
+    fun putMaterial(payload: org.json.JSONObject, value: String) {
+        val parts = PasskeyBlobMaterial.unpack(value)
+        payload.put("private_key_alias", parts?.key ?: value)
+        parts?.let { payload.put(EXTENSIONS, org.json.JSONObject(it.blobs.fields.toString())) }
+    }
+
     fun known(entry: PasskeyEntry, resolveKey: (String) -> String): JsonObject = buildJsonObject {
         put("credential_id", entry.credentialId); put("rp_id", entry.rpId); put("rp_name", entry.rpName)
         put("user_id", entry.userId); put("user_name", entry.userName); put("user_display_name", entry.userDisplayName)
         put("public_key_algorithm", entry.publicKeyAlgorithm); put("public_key", entry.publicKey)
-        put("private_key_alias", resolveKey(entry.privateKeyAlias)); put("transports", entry.transports)
+        val material = resolveKey(entry.privateKeyAlias)
+        val parts = PasskeyBlobMaterial.unpack(material)
+        put("private_key_alias", parts?.key ?: material)
+        parts?.let { put(EXTENSIONS, it.blobs.fields) }
+        put("transports", entry.transports)
         put("aaguid", entry.aaguid); put("sign_count", entry.signCount)
         put("backup_eligible", entry.backupEligible?.let(::JsonPrimitive) ?: JsonNull)
         put("backup_state", entry.backupState?.let(::JsonPrimitive) ?: JsonNull)
@@ -23,7 +42,7 @@ internal object MdbxPasskeyPayload {
         val next = known(requested, resolveKey)
         val old = before?.let { known(it, resolveKey) }
         if (old != null) {
-            listOf("credential_id", "rp_id", "user_id", "public_key_algorithm", "public_key", "private_key_alias").forEach {
+            listOf("credential_id", "rp_id", "user_id", "public_key_algorithm", "public_key", "private_key_alias", EXTENSIONS).forEach {
                 require(old[it] == next[it]) { "Passkey identity/key cannot be changed by metadata editing" }
             }
         }
@@ -55,7 +74,7 @@ internal object MdbxPasskeyPayload {
         val algorithm = long("public_key_algorithm", -7); require(algorithm in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong())
         return base.copy(credentialId = string("credential_id"), rpId = string("rp_id"), rpName = string("rp_name"),
             userId = string("user_id"), userName = string("user_name"), userDisplayName = string("user_display_name"),
-            publicKeyAlgorithm = algorithm.toInt(), publicKey = string("public_key"), privateKeyAlias = string("private_key_alias"),
+            publicKeyAlgorithm = algorithm.toInt(), publicKey = string("public_key"), privateKeyAlias = material(string("private_key_alias"), source[EXTENSIONS]),
             transports = string("transports", "internal"), aaguid = string("aaguid"), signCount = long("sign_count"),
             backupEligible = bool("backup_eligible"), backupState = bool("backup_state"), notes = string("notes"),
             passkeyMode = string("passkey_mode", PasskeyEntry.MODE_LEGACY), createdAt = long("created_at", base.createdAt),
