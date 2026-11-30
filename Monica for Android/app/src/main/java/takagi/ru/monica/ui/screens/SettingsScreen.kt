@@ -24,6 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.*
@@ -277,11 +282,6 @@ fun SettingsScreen(
             if (version.startsWith("v", ignoreCase = true)) version else "V$version"
         }
 
-    val screenshotProtectionSubtitle = if (settings.screenshotProtectionEnabled) {
-        context.getString(R.string.screenshot_protection_enabled)
-    } else {
-        context.getString(R.string.screenshot_protection_disabled)
-    }
     val autoLockSubtitle = getAutoLockDisplayName(settings.autoLockMinutes, context)
     val trashSubtitle = if (settings.trashEnabled) {
         if (settings.trashAutoDeleteDays > 0) {
@@ -490,14 +490,10 @@ fun SettingsScreen(
                     }
 
                     if (showScreenshotProtectionItem) {
-                        SettingsItem(
-                            icon = Icons.Default.Security,
-                            setting = Setting.SCREENSHOT_PROTECTION,
-                            subtitle = screenshotProtectionSubtitle,
-                            onClick = switchClick(
-                                checked = settings.screenshotProtectionEnabled,
-                                onCheckedChange = viewModel::updateScreenshotProtectionEnabled
-                            ),
+                        ScreenshotProtectionSettingsItem(
+                            checked = settings.screenshotProtectionEnabled,
+                            reduceAnimations = settings.reduceAnimations,
+                            onCheckedChange = viewModel::updateScreenshotProtectionEnabled,
                             sectionShape = settingsSectionItemShape(
                                 visibleSettingsIndex(showMasterPasswordLockingItem),
                                 securityItemCount
@@ -1090,6 +1086,29 @@ fun SettingsSection(
     }
 }
 
+@Composable
+internal fun ScreenshotProtectionSettingsItem(
+    checked: Boolean,
+    reduceAnimations: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    sectionShape: androidx.compose.ui.graphics.Shape,
+) {
+    val colors = MaterialTheme.colorScheme
+    val warning = lerp(colors.onSurfaceVariant, colors.error, 0.8f)
+    val motion = if (reduceAnimations) snap<Color>() else tween<Color>(durationMillis = 320)
+    val shieldColor by animateColorAsState(if (checked) colors.primary else warning, motion, label = "screenshotShield")
+    val statusColor by animateColorAsState(if (checked) colors.onSurfaceVariant else warning, motion, label = "screenshotStatus")
+    SettingsItem(
+        icon = Icons.Default.Security,
+        setting = Setting.SCREENSHOT_PROTECTION,
+        subtitle = stringResource(if (checked) R.string.screenshot_protection_enabled else R.string.screenshot_protection_disabled),
+        onClick = switchClick(checked = checked, onCheckedChange = onCheckedChange),
+        iconTint = shieldColor,
+        subtitleColor = statusColor,
+        sectionShape = sectionShape,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsItem(
@@ -1100,7 +1119,8 @@ fun SettingsItem(
     iconTint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
     trailingContent: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
-    sectionShape: androidx.compose.ui.graphics.Shape? = null
+    sectionShape: androidx.compose.ui.graphics.Shape? = null,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     val title = setting.title()
     val isInSection = LocalSettingsSectionContent.current
@@ -1141,7 +1161,7 @@ fun SettingsItem(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = subtitleColor
                 )
             }
             
