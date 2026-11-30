@@ -20,6 +20,30 @@ import takagi.ru.monica.viewmodel.LocalKeePassViewModel
 import takagi.ru.monica.viewmodel.PasswordViewModel
 import takagi.ru.monica.viewmodel.SettingsViewModel
 
+@Composable
+internal fun rememberVaultSearchSources(
+    keepassDatabases: List<LocalKeePassDatabase>, mdbxDatabases: List<LocalMdbxDatabase>,
+    bitwardenVaults: List<BitwardenVault>, localKeePassViewModel: LocalKeePassViewModel,
+): List<VaultOverviewSource> {
+    val verificationStates by localKeePassViewModel.verificationStates.collectAsState()
+    val localLabel = stringResource(R.string.vault_overview_local)
+    return remember(keepassDatabases, mdbxDatabases, bitwardenVaults, verificationStates, localLabel) {
+        buildList {
+            add(VaultOverviewSource("local", localLabel, "Monica"))
+            keepassDatabases.forEach {
+                add(VaultOverviewSource("keepass:${it.id}", it.name, "KeePass",
+                    locked = verificationStates[it.id] is LocalKeePassViewModel.VerificationState.Failed ||
+                        (it.encryptedPassword.isNullOrBlank() && it.keyFileUri.isNullOrBlank() &&
+                            it.keyFileInternalPath.isNullOrBlank() && verificationStates[it.id] !is LocalKeePassViewModel.VerificationState.Verified)))
+            }
+            bitwardenVaults.forEach {
+                add(VaultOverviewSource("bitwarden:${it.id}", it.displayName?.takeIf(String::isNotBlank) ?: it.email, "Bitwarden", it.isLocked))
+            }
+            mdbxDatabases.forEach { add(VaultOverviewSource("mdbx:${it.id}", it.name, "MDBX")) }
+        }
+    }
+}
+
 /** The summary has its own projection, while all item operations stay in the existing vault. */
 @Composable
 internal fun VaultOverviewContent(
@@ -80,23 +104,7 @@ internal fun VaultOverviewContent(
     }
     val mdbxFolders by mdbxFolderFlow.collectAsState(initial = emptyMap())
     val cachedKeePassGroups by remember(localKeePassViewModel) { localKeePassViewModel.observeCachedGroups() }.collectAsState()
-    val verificationStates by localKeePassViewModel.verificationStates.collectAsState()
-    val localLabel = stringResource(R.string.vault_overview_local)
-    val sources = remember(keepassDatabases, mdbxDatabases, bitwardenVaults, verificationStates, localLabel) {
-        buildList {
-            add(VaultOverviewSource("local", localLabel, "Monica"))
-            keepassDatabases.forEach {
-                add(VaultOverviewSource("keepass:${it.id}", it.name, "KeePass",
-                    locked = verificationStates[it.id] is LocalKeePassViewModel.VerificationState.Failed ||
-                        (it.encryptedPassword.isNullOrBlank() && it.keyFileUri.isNullOrBlank() &&
-                            it.keyFileInternalPath.isNullOrBlank() && verificationStates[it.id] !is LocalKeePassViewModel.VerificationState.Verified)))
-            }
-            bitwardenVaults.forEach {
-                add(VaultOverviewSource("bitwarden:${it.id}", it.displayName?.takeIf(String::isNotBlank) ?: it.email, "Bitwarden", it.isLocked))
-            }
-            mdbxDatabases.forEach { add(VaultOverviewSource("mdbx:${it.id}", it.name, "MDBX")) }
-        }
-    }
+    val sources = rememberVaultSearchSources(keepassDatabases, mdbxDatabases, bitwardenVaults, localKeePassViewModel)
     val available = remember(sources) { sources.filterNot { it.locked }.mapTo(hashSetOf()) { it.key } }
     LaunchedEffect(currentScope, sources) {
         if (currentScope == "local" || currentScope == "all") return@LaunchedEffect
@@ -157,6 +165,7 @@ internal fun VaultOverviewContent(
     VaultOverviewScreen(
         snapshot = snapshot?.takeIf { it.scope == currentScope && it.accessibleSources == available }, sources = sources,
         keepassDatabases = keepassDatabases, mdbxDatabases = mdbxDatabases, bitwardenVaults = bitwardenVaults,
+        loadAccountRemarks = passwordViewModel::vaultAccountRemarks,
         currentScope = currentScope, config = config, listState = listState, securityManager = securityManager,
         selectedCardKey = selectedCardKey, onSelectedCardChange = onSelectedCardChange,
         cardStackState = cardStackState, isDetailVisible = isDetailVisible,

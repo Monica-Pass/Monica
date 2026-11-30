@@ -54,6 +54,16 @@ class NoteListProjectionTest {
         assertEquals("Renamed", second.title)
     }
 
+    @Test fun distinctImportedRemarkIsSearchableAlongsideTheBodyWithinScope() {
+        val row = note(1, content = "body marker").copy(notes = "单独 REMARK")
+        val outside = row.copy(id = 2, mdbxDatabaseId = 7)
+        val state = loaded(listOf(row, outside))
+        val projector = NoteListProjector()
+        for (word in listOf("单独 remark", "body marker")) {
+            assertEquals(listOf(1L), projector.project(state, NoteListQuery(NoteCategoryFilter.Local, search = word)).notes.map { it.id })
+        }
+    }
+
     @Test fun scopesKeepSourceOrderAndOnlyOfferTagsFromTheSelectedDatabase() {
         val state = loaded(listOf(
             note(3, tags = listOf("外部")).copy(mdbxDatabaseId = 7),

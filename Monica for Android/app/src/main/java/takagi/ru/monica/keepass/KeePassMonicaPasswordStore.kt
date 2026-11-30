@@ -472,6 +472,21 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         if (get(id) == null) emptyList() else snapshots.value[identities[id]?.databaseId]?.customFields?.get(id).orEmpty()
     }
 
+    /** Batch search uses existing snapshot fields without opening files or scanning every row per id. */
+    fun accountRemarks(ids: List<Long>): Map<Long, String> = synchronized(this) {
+        if (!SessionManager.isUnlocked.value) return emptyMap()
+        val versions = KeePassKdbxService.nativeLockVersions.value
+        buildMap {
+            for (id in ids) {
+                val database = identities[id]?.databaseId ?: continue
+                val snapshot = snapshots.value[database] ?: continue
+                if (snapshot.lockVersion != (versions[database] ?: 0L)) continue
+                val fields = snapshot.customFields[id] ?: continue
+                takagi.ru.monica.data.model.ProjectCredentialGroup.searchRemark(fields)?.let { put(id, it) }
+            }
+        }
+    }
+
     fun fieldsFlow(id: Long): Flow<List<CustomField>> = combine(snapshots, SessionManager.isUnlocked) { _, _ -> fields(id) }
 
     fun history(id: Long): Flow<List<PasswordHistoryEntry>> = combine(snapshots, SessionManager.isUnlocked) { data, unlocked ->

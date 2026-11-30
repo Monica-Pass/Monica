@@ -96,6 +96,7 @@ internal fun VaultOverviewScreen(
     onRequestDeleteItem: (VaultV2Item) -> Unit = {},
     walletStackLoopEnabled: Boolean = false,
     sort: takagi.ru.monica.data.VaultListSort = takagi.ru.monica.data.VaultListSort.RECENT_DESC,
+    loadAccountRemarks: suspend (List<Long>) -> Map<Long, String> = { emptyMap() },
     onSortChange: (takagi.ru.monica.data.VaultListSort) -> Unit = {},
 ) {
     var showTopActions by rememberSaveable { mutableStateOf(false) }
@@ -241,6 +242,7 @@ internal fun VaultOverviewScreen(
                         if (searchExpanded) {
                             VaultOverviewSearchResults(
                                 items = snapshot.searchItems, sources = sources, currentScope = currentScope,
+                                loadAccountRemarks = loadAccountRemarks,
                                 query = searchQuery, securityManager = securityManager,
                                 onOpenItem = onOpenItem,
                                 selection = selection, isDetailVisible = isDetailVisible,

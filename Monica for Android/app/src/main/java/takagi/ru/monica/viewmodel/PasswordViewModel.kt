@@ -6100,6 +6100,16 @@ class PasswordViewModel internal constructor(
         }
     }
 
+    /** Search only the supplied visible rows. Native KeePass fields come from its open snapshot. */
+    internal suspend fun vaultAccountRemarks(ids: List<Long>): Map<Long, String> {
+        if (ids.isEmpty() || !SessionManager.isUnlocked.value) return emptyMap()
+        val generation = SessionManager.lockGeneration.value
+        val (native, room) = ids.distinct().partition(takagi.ru.monica.keepass.KeePassMonicaPasswordStore::isUiId)
+        val remarks = customFieldRepository?.accountRemarks(room).orEmpty() +
+            monicaKeePassStore?.accountRemarks(native).orEmpty()
+        return remarks.takeIf { SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation }.orEmpty()
+    }
+
     private suspend fun copyCustomFieldsForEntryCopy(
         sourceEntryId: Long,
         targetEntryId: Long

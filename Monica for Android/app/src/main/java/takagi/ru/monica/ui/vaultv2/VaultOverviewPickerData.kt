@@ -26,6 +26,7 @@ internal class PreparedOverviewPicker(
     val rows: List<OverviewPickerEntry>,
     private val sourceIndices: Map<String, Int>,
     handle: Long?,
+    private val remarksByRow: Map<String, List<String>> = emptyMap(),
 ) : AutoCloseable {
     private val nativeHandle = AtomicLong(handle ?: 0)
     private val rowsBySource = rows.groupBy(OverviewPickerEntry::source)
@@ -39,16 +40,21 @@ internal class PreparedOverviewPicker(
         val handle = nativeHandle.get()
         val indices = if (handle > 0) RustVaultPickerCore.filter(handle, normalized, source) else null
         if (indices != null && validOverviewPickerIndices(indices, rows, source)) {
-            return indices.map(rows::get)
+            if (remarksByRow.isEmpty()) return indices.map(rows::get)
+            val metadataHits = indices.mapTo(HashSet(indices.size)) { rows[it].identity }
+            return scoped.filter { it.identity in metadataHits || matchesRemark(it, query.trim()) }
         }
-        return scoped.filter { it.searchText.contains(normalized) }
+        return scoped.filter { it.searchText.contains(normalized) || matchesRemark(it, query.trim()) }
     }
 
     fun filterKotlin(query: String, scope: String): List<OverviewPickerEntry> {
         val normalized = normalizePickerQuery(query)
         val scoped = scopedRows(scope)
-        return if (normalized.isEmpty()) scoped else scoped.filter { it.searchText.contains(normalized) }
+        return if (normalized.isEmpty()) scoped else scoped.filter { it.searchText.contains(normalized) || matchesRemark(it, query.trim()) }
     }
+
+    private fun matchesRemark(row: OverviewPickerEntry, query: String): Boolean =
+        remarksByRow[row.identity]?.any { it.contains(query, ignoreCase = true) } == true
 
     private fun scopedRows(scope: String): List<OverviewPickerEntry> =
         if (scope == "all") rows else rowsBySource[scope].orEmpty()
@@ -70,6 +76,13 @@ internal fun validOverviewPickerIndices(indices: IntArray, rows: List<OverviewPi
     return true
 }
 
+internal fun searchableAccountIds(items: List<VaultV2Item>, sources: List<VaultOverviewSource>): List<Long> {
+    val unlocked = sources.filterNot { it.locked }.mapTo(hashSetOf()) { it.key }
+    return items.mapNotNull { item ->
+        item.passwordEntry?.id?.takeIf { item.type == VaultV2ItemType.PASSWORD && item.nativeToken == null && item.overviewSource() in unlocked }
+    }
+}
+
 internal fun prepareOverviewPicker(
     items: List<VaultV2Item>,
     sources: List<VaultOverviewSource>,
@@ -78,6 +91,8 @@ internal fun prepareOverviewPicker(
     decrypt: ((String) -> String)? = null,
     checkActive: () -> Unit = {},
     nativeThreshold: Int = OVERVIEW_PICKER_NATIVE_THRESHOLD,
+    includeRemarks: Boolean = false,
+    accountRemarks: Map<Long, String> = emptyMap(),
     openNative: (ByteArray) -> Long? = RustVaultPickerCore::open,
 ): PreparedOverviewPicker {
     val sourceByKey = sources.associateBy(VaultOverviewSource::key)
@@ -125,14 +140,28 @@ internal fun prepareOverviewPicker(
         priorities.forEach { identity -> priorityRows[identity]?.let { add(it) } }
         addAll(remainingRows)
     }
+    // Only the main search reads user remarks. Keep references to unlocked rows' existing
+    // strings in this search session, outside the native metadata and the pin/copy pickers.
+    val remarksByRow = mutableMapOf<String, List<String>>()
     val rows = orderedRows.groupBy { it.item.projectDisplayIdentity() }.values.map { project ->
+        if (includeRemarks) {
+            val remarks = buildList {
+                for (row in project) {
+                    val item = row.item
+                    (item.passwordEntry?.notes ?: item.passkeyEntry?.notes ?: item.totpItem?.notes ?: item.secureItem?.notes)
+                        ?.takeIf(String::isNotBlank)?.let(::add)
+                    item.passwordEntry?.id?.let(accountRemarks::get)?.let(::add)
+                }
+            }
+            if (remarks.isNotEmpty()) remarksByRow[project.first().identity] = remarks
+        }
         if (project.size == 1) project.single() else project.first().copy(
             searchText = project.joinToString("\u0000") { it.searchText })
     }
     checkActive()
     val handle = if (rows.size in nativeThreshold..100_000) openNative(encodeOverviewPickerMetadata(rows)) else null
     // No cancellation point after acquiring the handle: the owner must first receive it.
-    return PreparedOverviewPicker(rows, sourceIndices, handle)
+    return PreparedOverviewPicker(rows, sourceIndices, handle, remarksByRow)
 }
 
 internal fun encodeOverviewPickerMetadata(rows: List<OverviewPickerEntry>): ByteArray {

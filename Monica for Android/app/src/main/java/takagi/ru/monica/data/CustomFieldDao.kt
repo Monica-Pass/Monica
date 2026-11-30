@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.Flow
  */
 @Dao
 interface CustomFieldDao {
+    @Query("SELECT * FROM custom_fields WHERE entry_id IN (:ids) AND title = :title")
+    suspend fun getFieldsByTitle(ids: List<Long>, title: String): List<CustomField>
+
     @Query("SELECT * FROM custom_fields WHERE entry_id IN (:entryIds) AND title = 'monica.autofill.url_rules' ORDER BY entry_id, id")
     suspend fun getUrlMatchRules(entryIds: List<Long>): List<CustomField>
 

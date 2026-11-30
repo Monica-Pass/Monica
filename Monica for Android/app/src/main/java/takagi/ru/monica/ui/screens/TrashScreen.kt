@@ -1,5 +1,10 @@
 package takagi.ru.monica.ui.screens
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import takagi.ru.monica.repository.CustomFieldRepository
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.utils.KeePassKdbxService
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -248,12 +253,36 @@ private fun TrashContent(
     val scopedItems = remember(allItems, selectedScope) {
         allItems.filter { selectedScope.matches(it) }
     }
-    val visibleItems = remember(scopedItems, searchQuery) {
+    val accountRemarks = if (searchQuery.isNotBlank()) {
+        val unlocked by SessionManager.isUnlocked.collectAsState()
+        val generation by SessionManager.lockGeneration.collectAsState()
+        val confirmed = KeePassKdbxService.nativeRecordCountCache
+        val verified by confirmed.state.collectAsState()
+        val result = remember(scopedItems, bitwardenVaults, mdbxDatabases, verified, unlocked, generation) {
+            mutableStateOf(emptyMap<Long, String>())
+        }
+        LaunchedEffect(result) {
+            if (unlocked) result.value = withContext(Dispatchers.IO) {
+                val bw = bitwardenVaults.filterNot { it.isLocked }.mapTo(hashSetOf()) { it.id }
+                val mdbx = mdbxDatabases.mapTo(hashSetOf()) { it.id }
+                val ids = scopedItems.mapNotNull { item ->
+                    val entry = item.originalData as? PasswordEntry ?: return@mapNotNull null
+                    entry.id.takeIf { (entry.bitwardenVaultId == null || entry.bitwardenVaultId in bw) &&
+                        (entry.mdbxDatabaseId == null || entry.mdbxDatabaseId in mdbx) &&
+                        (entry.keepassDatabaseId?.let { confirmed.count(it) != null } != false) }
+                }
+                CustomFieldRepository(database.customFieldDao()).accountRemarks(ids)
+                    .takeIf { SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation }.orEmpty()
+            }
+        }
+        result.value
+    } else emptyMap()
+    val visibleItems = remember(scopedItems, searchQuery, accountRemarks) {
         val keyword = searchQuery.trim()
         if (keyword.isBlank()) {
             scopedItems
         } else {
-            scopedItems.filter { item -> matchesTrashSearch(item, keyword) }
+            scopedItems.filter { item -> matchesTrashSearch(item, keyword, accountRemarks) }
         }
     }
 
@@ -599,7 +628,8 @@ private fun TrashHeaderBar(
 
 private fun matchesTrashSearch(
     item: takagi.ru.monica.viewmodel.TrashItem,
-    keyword: String
+    keyword: String,
+    accountRemarks: Map<Long, String>,
 ): Boolean {
     val query = keyword.trim().lowercase(Locale.getDefault())
     if (query.isEmpty()) return true
@@ -609,7 +639,8 @@ private fun matchesTrashSearch(
         is PasswordEntry -> {
             data.username.lowercase(Locale.getDefault()).contains(query) ||
                 data.website.lowercase(Locale.getDefault()).contains(query) ||
-                data.notes.lowercase(Locale.getDefault()).contains(query)
+                data.notes.lowercase(Locale.getDefault()).contains(query) ||
+                accountRemarks[data.id]?.contains(keyword.trim(), ignoreCase = true) == true
         }
         is SecureItem -> {
             data.notes.lowercase(Locale.getDefault()).contains(query)

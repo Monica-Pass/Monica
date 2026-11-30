@@ -443,6 +443,7 @@ private data class VaultV2SecondaryLists(
 )
 
 internal data class VaultV2VisibleListConfig(
+	val accountRemarks: Map<Long, String> = emptyMap(),
 	val storageSelection: UnifiedCategoryFilterSelection,
 	val localCategoryIdsInScope: Set<Long> = emptySet(),
 	val displayedContentTypes: Set<PasswordPageContentType>,
@@ -1451,7 +1452,7 @@ internal fun buildVaultV2VisibleListState(
 
 		config.normalizedQuery.isBlank() || item.searchableValues.any { value ->
 			value.contains(config.normalizedQuery, ignoreCase = true)
-		}
+        } || item.passwordEntry?.id?.let { config.accountRemarks[it]?.contains(config.normalizedQuery, ignoreCase = true) } == true
 	}.toList()
 	val sortedItems = collapseVaultV2PasswordProjects(sortVaultV2Items(filteredItems, config.sort))
 	val sectionedItems = buildVaultV2SortedSections(sortedItems, config.sort)
@@ -2705,7 +2706,7 @@ fun VaultV2Pane(
 						key = "billing_address:${item.id}", type = VaultV2ItemType.BILLING_ADDRESS,
 						title = item.title, subtitle = data?.fullName.orEmpty(),
 						isFavorite = item.isFavorite, sortKey = normalizedVaultV2SortKey(item.title),
-						searchableValues = listOf(item.title, data?.fullName.orEmpty(), data?.city.orEmpty()),
+						searchableValues = listOf(item.title, data?.fullName.orEmpty(), data?.city.orEmpty(), item.notes),
 						secureItem = item,
 					)
 				},
@@ -2909,7 +2910,21 @@ fun VaultV2Pane(
 			)
 		}
 	}
+    val accountRemarks = if (!showOverview && normalizedQuery.isNotEmpty()) {
+        val sources = rememberVaultSearchSources(keepassDatabases, mdbxDatabases, bitwardenVaults, localKeePassViewModel)
+        val result = remember(currentPasswordItems, sources, storageSelection, localCategoryIdsInScope, passwordViewModel) {
+            mutableStateOf(emptyMap<Long, String>())
+        }
+        LaunchedEffect(result) {
+            result.value = withContext(Dispatchers.IO) {
+                val scoped = currentPasswordItems.value.filter { it.matchesStorageFilter(storageSelection, localCategoryIdsInScope) }
+                passwordViewModel.vaultAccountRemarks(searchableAccountIds(scoped, sources))
+            }
+        }
+        result.value
+    } else emptyMap()
 	val visibleListConfig = remember(
+		accountRemarks,
 		appSettings.vaultListSort,
 		overviewItemType,
 		nativeTokens.onlyTokens,
@@ -2936,6 +2951,7 @@ fun VaultV2Pane(
 		state.isArchiveView,
 	) {
 		VaultV2VisibleListConfig(
+			accountRemarks = accountRemarks,
 			sort = appSettings.vaultListSort,
 			overviewItemType = overviewItemType,
 			nativeOnly = nativeTokens.onlyTokens,

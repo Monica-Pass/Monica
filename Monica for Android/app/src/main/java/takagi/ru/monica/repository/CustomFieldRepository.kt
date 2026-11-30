@@ -1,5 +1,6 @@
 package takagi.ru.monica.repository
 
+import takagi.ru.monica.data.model.ProjectCredentialGroup
 import kotlinx.coroutines.flow.Flow
 import takagi.ru.monica.data.CustomField
 import takagi.ru.monica.data.CustomFieldDao
@@ -14,6 +15,15 @@ import takagi.ru.monica.data.CustomFieldDraft
 class CustomFieldRepository(
     private val customFieldDao: CustomFieldDao
 ) {
+    suspend fun accountRemarks(ids: List<Long>): Map<Long, String> = buildMap {
+        for (chunk in ids.distinct().chunked(800)) {
+            val fields = customFieldDao.getFieldsByTitle(chunk, ProjectCredentialGroup.FIELD)
+            fields.groupBy { it.entryId }.forEach { (id, copies) ->
+                ProjectCredentialGroup.searchRemark(copies)?.let { put(id, it) }
+            }
+        }
+    }
+
     fun observeContentBlockFields(): Flow<List<CustomField>> = customFieldDao.observeContentBlockFields()
 
     // =============== 查询操作 ===============

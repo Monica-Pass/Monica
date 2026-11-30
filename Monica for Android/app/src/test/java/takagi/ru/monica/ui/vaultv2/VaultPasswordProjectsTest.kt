@@ -82,6 +82,45 @@ class VaultPasswordProjectsTest {
             .map { it.passwordEntry!!.id })
     }
 
+    @Test fun mainSearchFindsSecondaryAccountRemarksOnlyInItsUnlockedSource() {
+        val siblings = listOf(entry(1), entry(2).copy(notes = "备用 Remark"), entry(3, null))
+        val external = entry(4, null).copy(bitwardenVaultId = 7, notes = "Other Remark")
+        val locked = entry(5, null).copy(keepassDatabaseId = 6, notes = "Locked Remark")
+        val rows = buildVaultV2PasswordItems(siblings + external + locked)
+        val sources = listOf(VaultOverviewSource("local", "Local", "Monica"),
+            VaultOverviewSource("bitwarden:7", "Work", "Bitwarden"),
+            VaultOverviewSource("keepass:6", "Closed", "KeePass", locked = true))
+        prepareOverviewPicker(rows, sources, cards = null, includeRemarks = true, openNative = { null }).use { index ->
+            assertEquals(listOf("password:1"), index.filter(" 备用 rEmArK ", "all").map { it.item.key })
+            assertEquals(listOf("password:4"), index.filterKotlin("remark", "bitwarden:7").map { it.item.key })
+            assertTrue(index.filter("Other Remark", "local").isEmpty())
+            assertTrue(index.filter("Locked Remark", "all").isEmpty())
+            assertFalse(encodeOverviewPickerMetadata(index.rows).toString(Charsets.UTF_8).contains("remark", true))
+        }
+    }
+
+    @Test fun editorAccountRemarkFindsTheProjectWithoutSearchingOtherCredentialFields() {
+        val group = takagi.ru.monica.data.model.ProjectCredentialGroup
+        val metadata = group.rows(listOf(takagi.ru.monica.data.model.ProjectCredentialGroup.Group(
+            label = "metadataLabel", note = "editorRemark"))).single().metadata
+        val system = CustomField(entryId = 2, title = group.FIELD, value = metadata.raw.toString())
+        val fields = listOf(system, system.copy(title = "private", value = "otherValue"))
+        val remarks = mapOf(2L to requireNotNull(group.searchRemark(fields)))
+        assertNull(group.searchRemark(fields + system.copy(value = "{}")))
+        val items = buildVaultV2PasswordItems(rows() + entry(4).copy(bitwardenVaultId = 7))
+        val sources = listOf(VaultOverviewSource("local", "Local", "Monica"),
+            VaultOverviewSource("bitwarden:7", "Closed", "Bitwarden", locked = true))
+        assertEquals(listOf(1L, 2L, 3L), searchableAccountIds(items, sources))
+        prepareOverviewPicker(items, sources, cards = null, includeRemarks = true, accountRemarks = remarks,
+            openNative = { null }).use { index ->
+            assertEquals("password:1", index.filter("editorRemark", "all").single().item.key)
+            listOf("otherValue", "metadataLabel", metadata.groupId).forEach { assertTrue(index.filter(it, "all").isEmpty()) }
+            assertFalse(encodeOverviewPickerMetadata(index.rows).toString(Charsets.UTF_8).contains("editorRemark"))
+        }
+        assertEquals("password:2", buildVaultV2VisibleListState(items,
+            config("editorRemark").copy(accountRemarks = remarks)).filteredItems.single().key)
+    }
+
     @Test fun overviewSearchAndPinPickerKeepSecondaryAccountSearchWithoutLeakingNotes() {
         val source = listOf(entry(1), entry(2).copy(username = "needle", notes = "private-note"), entry(3, null))
         val raw = buildVaultV2PasswordItems(source)

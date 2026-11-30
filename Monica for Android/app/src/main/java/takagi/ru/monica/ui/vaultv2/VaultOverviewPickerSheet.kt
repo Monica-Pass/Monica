@@ -322,8 +322,9 @@ private fun OverviewPickerRow(row: OverviewPickerEntry, sourceName: String?, che
 
 @Composable
 internal fun rememberOverviewPicker(items: List<VaultV2Item>, sources: List<VaultOverviewSource>, cards: Boolean?,
-    priorityIdentities: List<String>, securityManager: SecurityManager): PreparedOverviewPicker? {
-    val state = remember(items, sources, cards, priorityIdentities, securityManager) { mutableStateOf<PreparedOverviewPicker?>(null) }
+    priorityIdentities: List<String>, securityManager: SecurityManager, includeRemarks: Boolean = false,
+    loadAccountRemarks: (suspend (List<Long>) -> Map<Long, String>)? = null): PreparedOverviewPicker? {
+    val state = remember(items, sources, cards, priorityIdentities, securityManager, includeRemarks, loadAccountRemarks) { mutableStateOf<PreparedOverviewPicker?>(null) }
     LaunchedEffect(state) {
         var prepared: PreparedOverviewPicker? = null
         try {
@@ -331,9 +332,11 @@ internal fun rememberOverviewPicker(items: List<VaultV2Item>, sources: List<Vaul
                 val context = currentCoroutineContext()
                 // Assign inside the worker block: even cancellation at the return
                 // dispatch cannot lose a newly allocated native handle.
+                val accountRemarks = if (includeRemarks && loadAccountRemarks != null)
+                    loadAccountRemarks(searchableAccountIds(items, sources)) else emptyMap()
                 prepared = prepareOverviewPicker(items, sources, cards, priorityIdentities,
                     decrypt = securityManager::decryptDataIfMonicaCiphertext,
-                    checkActive = { context.ensureActive() })
+                    checkActive = { context.ensureActive() }, includeRemarks = includeRemarks, accountRemarks = accountRemarks)
             }
             state.value = prepared
             awaitCancellation()
