@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 使用通行密钥登录时，按钮会显示“正在验证身份”或“正在登录”。关闭主密码验证弹窗后可以重试；私钥解析与签名移到后台，等待时界面保持响应。
+
 - 主界面切换配色、浅色、深色和 OLED 时会平滑过渡，配色预览跟随应用外观。配色页进出及底部标签切换支持“减少动画”。
 
 - Android 12 及以上版本的「版本与链接」和更新弹窗在系统跨窗口模糊不可用时也能模糊背景，关闭后恢复清晰。
@@ -21,6 +23,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Passkey sign-in now shows readable progress during verification and sign-in. Closing the master password prompt restores the login actions. Key decoding and signing run off the UI thread.
 
 - The main app now transitions between palettes, light, dark and OLED. The color picker follows the app appearance. Palette navigation and dock switches respect Reduce Animations.
 

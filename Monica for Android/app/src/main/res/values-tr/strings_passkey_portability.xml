@@ -16,4 +16,6 @@
     <string name="passkey_portability_algorithm_hint">Hedef aynı anahtar algoritmasını desteklemelidir. Mevcut Bitwarden aktarımı yalnızca ES256\'yu destekler.</string>
     <string name="passkey_portability_invalid_hint">Yedekleme özellikleri çakışıyor. İmzalama, kayıtlı mülkleri sessizce değiştirmemelidir; kurtarma için kaynak kimlik bilgilerini saklayın.</string>
     <string name="passkey_portability_unknown_hint">Anahtar özelliği kontrol edilemedi. Kaynak veritabanının kilidini açın ve tekrar deneyin.</string>
+    <string name="passkey_verifying_identity">Kimlik doğrulanıyor…</string>
+    <string name="passkey_signing_in">Oturum açılıyor…</string>
 </resources>

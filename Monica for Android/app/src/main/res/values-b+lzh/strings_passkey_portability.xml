@@ -16,4 +16,6 @@
     <string name="passkey_portability_restricted">传送受限</string>
     <string name="passkey_portability_unknown">尚未核验</string>
     <string name="passkey_portability_unknown_hint">未能核查密钥能力。请启封来源库后重试。</string>
+    <string name="passkey_verifying_identity">正驗身分…</string>
+    <string name="passkey_signing_in">正登入…</string>
 </resources>

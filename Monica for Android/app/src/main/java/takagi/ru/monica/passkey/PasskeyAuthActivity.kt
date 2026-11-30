@@ -23,6 +23,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,12 +116,12 @@ class PasskeyAuthActivity : FragmentActivity() {
     
     // Pending from construction: a stop during secure startup must also revoke this request.
     private var lookupPending = true
-    private var lookupRevoked = false
+    @Volatile private var lookupRevoked = false
     private var lookupJob: Job? = null
-    private var resultFinished = false
-    private var signingStarted = false
-    private var nativeSigningStopped = false
-    private var biometricInFlight = false
+    @Volatile private var resultFinished = false
+    private var signingStarted by mutableStateOf(false)
+    @Volatile private var nativeSigningStopped = false
+    private var biometricInFlight by mutableStateOf(false)
     private var verificationAttempt = 0
     private var passkey: PasskeyEntry? = null
     private var pendingRequestJson: String = ""
@@ -428,6 +431,11 @@ class PasskeyAuthActivity : FragmentActivity() {
             ) {
                 PasskeyAuthScreen(
                     passkey = currentPasskey,
+                    phase = when {
+                        signingStarted -> PasskeyAuthPhase.SigningIn
+                        biometricInFlight || showMasterPasswordDialog.value -> PasskeyAuthPhase.Verifying
+                        else -> PasskeyAuthPhase.Ready
+                    },
                     onConfirm = {
                         requestBiometricAuth(currentPasskey)
                     },
@@ -709,24 +717,24 @@ class PasskeyAuthActivity : FragmentActivity() {
                     "clientDataJsonSize=${clientDataJsonBytes.size}"
             )
             
-            val activePasskey = PasskeyPrivateKeyStore.protectPasskey(applicationContext, passkey)
-            if (activePasskey.privateKeyAlias != passkey.privateKeyAlias) {
-                withContext(Dispatchers.IO) {
-                    activePasskey.id.takeIf { it > 0L }?.let {
-                        database.passkeyDao().update(activePasskey)
-                    } ?: database.passkeyDao().update(activePasskey)
-                }
-                this@PasskeyAuthActivity.passkey = activePasskey
-            }
-
             val signedData = authenticatorData + clientDataHash
-            val signature = signWithPrivateKey(
-                privateKeyData = activePasskey.privateKeyAlias,
-                publicKeyAlgorithm = activePasskey.publicKeyAlgorithm,
-                data = signedData
-            )
-            
-            withContext(Dispatchers.IO) { repository.saveCredentialUsage(activePasskey, newSignCount, requestAllowed) }
+            val signature = withContext(Dispatchers.IO) {
+                check(requestAllowed())
+                val activePasskey = PasskeyPrivateKeyStore.protectPasskey(applicationContext, passkey)
+                if (activePasskey.privateKeyAlias != passkey.privateKeyAlias) {
+                    check(requestAllowed())
+                    database.passkeyDao().update(activePasskey)
+                }
+                check(requestAllowed())
+                val signed = signWithPrivateKey(
+                    privateKeyData = activePasskey.privateKeyAlias,
+                    publicKeyAlgorithm = activePasskey.publicKeyAlgorithm,
+                    data = signedData
+                )
+                check(requestAllowed())
+                repository.saveCredentialUsage(activePasskey, newSignCount, requestAllowed)
+                signed
+            }
             check(requestAllowed())
 
             val clientDataJsonB64 = Base64.encodeToString(
@@ -923,14 +931,17 @@ private suspend fun takagi.ru.monica.data.PasskeyDao.updateSignCount(credentialI
     // 暂时通过更新整个条目实现
 }
 
+private enum class PasskeyAuthPhase { Ready, Verifying, SigningIn }
+
 @Composable
 private fun PasskeyAuthScreen(
     passkey: PasskeyEntry,
+    phase: PasskeyAuthPhase,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
     onUseMasterPassword: () -> Unit
 ) {
-    var isAuthenticating by remember { mutableStateOf(false) }
+    val busy = phase != PasskeyAuthPhase.Ready
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -947,20 +958,21 @@ private fun PasskeyAuthScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
-                        onClick = {
-                            isAuthenticating = true
-                            onConfirm()
-                        },
-                        enabled = !isAuthenticating,
+                        onClick = onConfirm,
+                        enabled = !busy,
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp),
+                            .heightIn(min = 56.dp),
                         shape = RoundedCornerShape(18.dp)
                     ) {
-                        if (isAuthenticating) {
+                        if (busy) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                color = LocalContentColor.current,
                                 strokeWidth = 2.dp
                             )
                         } else {
@@ -968,14 +980,18 @@ private fun PasskeyAuthScreen(
                                 imageVector = Icons.Default.Login,
                                 contentDescription = null
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.passkey_auth_confirm))
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(when (phase) {
+                            PasskeyAuthPhase.Ready -> R.string.passkey_auth_confirm
+                            PasskeyAuthPhase.Verifying -> R.string.passkey_verifying_identity
+                            PasskeyAuthPhase.SigningIn -> R.string.passkey_signing_in
+                        }), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
 
                     OutlinedButton(
                         onClick = onCancel,
-                        enabled = !isAuthenticating,
+                        enabled = !busy,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),
@@ -986,7 +1002,7 @@ private fun PasskeyAuthScreen(
 
                     TextButton(
                         onClick = onUseMasterPassword,
-                        enabled = !isAuthenticating,
+                        enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(stringResource(R.string.use_master_password))

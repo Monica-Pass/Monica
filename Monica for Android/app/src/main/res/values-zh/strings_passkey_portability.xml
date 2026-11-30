@@ -16,4 +16,6 @@
     <string name="passkey_portability_algorithm_hint">目标客户端须支持相同的密钥算法。当前 Bitwarden 转移仅支持 ES256。</string>
     <string name="passkey_portability_invalid_hint">备份属性互相冲突，不能通过修改注册属性强行签名。请保留源凭据以便恢复。</string>
     <string name="passkey_portability_unknown_hint">暂时无法检查密钥能力，请解锁来源数据库后重试。</string>
+    <string name="passkey_verifying_identity">正在验证身份…</string>
+    <string name="passkey_signing_in">正在登录…</string>
 </resources>

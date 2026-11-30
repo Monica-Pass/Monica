@@ -16,4 +16,6 @@
     <string name="passkey_portability_algorithm_hint">Tujuan harus mendukung algoritma kunci yang sama. Transfer Bitwarden saat ini hanya mendukung ES256.</string>
     <string name="passkey_portability_invalid_hint">Properti cadangan bertentangan. Penandatanganan tidak boleh secara diam-diam mengubah properti terdaftar; simpan kredensial sumber untuk pemulihan.</string>
     <string name="passkey_portability_unknown_hint">Kemampuan kunci tidak dapat diperiksa. Buka kunci database sumber dan coba lagi.</string>
+    <string name="passkey_verifying_identity">Memverifikasi identitas…</string>
+    <string name="passkey_signing_in">Sedang masuk…</string>
 </resources>

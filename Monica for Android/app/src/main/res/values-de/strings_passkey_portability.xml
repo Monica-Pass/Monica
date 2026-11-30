@@ -16,4 +16,6 @@
     <string name="passkey_portability_restricted">Übertragung begrenzt</string>
     <string name="passkey_portability_unknown">Nicht verifiziert</string>
     <string name="passkey_portability_unknown_hint">Schlüsselfähigkeit konnte nicht überprüft werden. Entsperren Sie die Quelldatenbank und versuchen Sie es erneut.</string>
+    <string name="passkey_verifying_identity">Identität wird geprüft…</string>
+    <string name="passkey_signing_in">Anmeldung läuft…</string>
 </resources>
