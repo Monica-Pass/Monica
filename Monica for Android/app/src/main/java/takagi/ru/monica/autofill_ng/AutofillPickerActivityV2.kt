@@ -571,6 +571,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
 
             MonicaTheme(
                 darkTheme = darkTheme,
+                oledPureBlackEnabled = settings.oledPureBlackEnabled,
                 colorScheme = settings.colorScheme,
                 customPrimaryColor = settings.customPrimaryColor,
                 customSecondaryColor = settings.customSecondaryColor,

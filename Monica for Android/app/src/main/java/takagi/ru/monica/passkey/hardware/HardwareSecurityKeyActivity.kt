@@ -99,7 +99,8 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            MonicaTheme(darkTheme = darkTheme, colorScheme = settings.colorScheme,
+            MonicaTheme(darkTheme = darkTheme, oledPureBlackEnabled = settings.oledPureBlackEnabled,
+                colorScheme = settings.colorScheme,
                 customPrimaryColor = settings.customPrimaryColor, customSecondaryColor = settings.customSecondaryColor,
                 customTertiaryColor = settings.customTertiaryColor, customNeutralColor = settings.customNeutralColor,
                 customNeutralVariantColor = settings.customNeutralVariantColor) {

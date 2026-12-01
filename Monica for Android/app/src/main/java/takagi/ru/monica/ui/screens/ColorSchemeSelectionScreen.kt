@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.ColorScheme
+import takagi.ru.monica.ui.theme.MonetPalette
 import takagi.ru.monica.ui.theme.generateCustomMaterialColorScheme
 import takagi.ru.monica.viewmodel.SettingsViewModel
 
@@ -246,89 +247,11 @@ fun ColorSchemeSelectionScreen(
 
             // Monet Impressionist Schemes
             if (settings.isPlusActivated) {
-                ColorSchemeOption(
-                    colorScheme = ColorScheme.WATER_LILIES,
-                    name = stringResource(R.string.water_lilies_scheme),
-                    primaryColor = Color(0xFF00796B),
-                    secondaryColor = Color(0xFF009688),
-                    tertiaryColor = Color(0xFFAB47BC),
-                    isSelected = settings.colorScheme == ColorScheme.WATER_LILIES,
-                    onClick = { 
-                        if (!isNavigatingOut) {
-                            settingsViewModel.updateColorScheme(ColorScheme.WATER_LILIES)
-                        }
-                    }
-                )
-
-                ColorSchemeOption(
-                    colorScheme = ColorScheme.IMPRESSION_SUNRISE,
-                    name = stringResource(R.string.impression_sunrise_scheme),
-                    primaryColor = Color(0xFFE65100),
-                    secondaryColor = Color(0xFFFB8C00),
-                    tertiaryColor = Color(0xFF1565C0),
-                    isSelected = settings.colorScheme == ColorScheme.IMPRESSION_SUNRISE,
-                    onClick = { 
-                        if (!isNavigatingOut) {
-                            settingsViewModel.updateColorScheme(ColorScheme.IMPRESSION_SUNRISE)
-                        }
-                    }
-                )
-
-                ColorSchemeOption(
-                    colorScheme = ColorScheme.JAPANESE_BRIDGE,
-                    name = stringResource(R.string.japanese_bridge_scheme),
-                    primaryColor = Color(0xFF2E7D32),
-                    secondaryColor = Color(0xFF43A047),
-                    tertiaryColor = Color(0xFF0277BD),
-                    isSelected = settings.colorScheme == ColorScheme.JAPANESE_BRIDGE,
-                    onClick = { 
-                        if (!isNavigatingOut) {
-                            settingsViewModel.updateColorScheme(ColorScheme.JAPANESE_BRIDGE)
-                        }
-                    }
-                )
-
-                ColorSchemeOption(
-                    colorScheme = ColorScheme.HAYSTACKS,
-                    name = stringResource(R.string.haystacks_scheme),
-                    primaryColor = Color(0xFFF57F17),
-                    secondaryColor = Color(0xFFFBC02D),
-                    tertiaryColor = Color(0xFF7B1FA2),
-                    isSelected = settings.colorScheme == ColorScheme.HAYSTACKS,
-                    onClick = { 
-                        if (!isNavigatingOut) {
-                            settingsViewModel.updateColorScheme(ColorScheme.HAYSTACKS)
-                        }
-                    }
-                )
-
-                ColorSchemeOption(
-                    colorScheme = ColorScheme.ROUEN_CATHEDRAL,
-                    name = stringResource(R.string.rouen_cathedral_scheme),
-                    primaryColor = Color(0xFFD84315),
-                    secondaryColor = Color(0xFFFF7043),
-                    tertiaryColor = Color(0xFF1976D2),
-                    isSelected = settings.colorScheme == ColorScheme.ROUEN_CATHEDRAL,
-                    onClick = { 
-                        if (!isNavigatingOut) {
-                            settingsViewModel.updateColorScheme(ColorScheme.ROUEN_CATHEDRAL)
-                        }
-                    }
-                )
-
-                ColorSchemeOption(
-                    colorScheme = ColorScheme.PARLIAMENT_FOG,
-                    name = stringResource(R.string.parliament_fog_scheme),
-                    primaryColor = Color(0xFF673AB7),
-                    secondaryColor = Color(0xFF9575CD),
-                    tertiaryColor = Color(0xFF00BCD4),
-                    isSelected = settings.colorScheme == ColorScheme.PARLIAMENT_FOG,
-                    onClick = { 
-                        if (!isNavigatingOut) {
-                            settingsViewModel.updateColorScheme(ColorScheme.PARLIAMENT_FOG)
-                        }
-                    }
-                )
+                MonetPalette.entries.forEach { palette ->
+                    MonetPaletteOption(palette, isDarkTheme, settings.oledPureBlackEnabled,
+                        isSelected = settings.colorScheme == palette.preset,
+                        onClick = { if (!isNavigatingOut) settingsViewModel.updateColorScheme(palette.preset) })
+                }
 
                 // Catppuccin (Plus exclusive)
                 ColorSchemeOption(
@@ -394,7 +317,7 @@ fun ColorSchemeSelectionScreen(
                 primaryColor = Color(settings.customPrimaryColor),
                 secondaryColor = Color(settings.customSecondaryColor),
                 tertiaryColor = Color(settings.customTertiaryColor),
-                customPreviewScheme = customPreviewScheme,
+                previewScheme = customPreviewScheme,
                 isSelected = settings.colorScheme == ColorScheme.CUSTOM,
                 onClick = { 
                     // 导航到自定义颜色设置界面
@@ -408,13 +331,23 @@ fun ColorSchemeSelectionScreen(
 }
 
 @Composable
+internal fun MonetPaletteOption(palette: MonetPalette, dark: Boolean, oled: Boolean, isSelected: Boolean, onClick: () -> Unit) {
+    val colors = palette.colors(dark, oled)
+    ColorSchemeOption(
+        colorScheme = palette.preset, name = stringResource(palette.titleRes),
+        primaryColor = colors.primary, secondaryColor = colors.secondary, tertiaryColor = colors.tertiary,
+        previewScheme = colors, isSelected = isSelected, onClick = onClick,
+    )
+}
+
+@Composable
 fun ColorSchemeOption(
     colorScheme: ColorScheme,
     name: String,
     primaryColor: Color,
     secondaryColor: Color,
     tertiaryColor: Color,
-    customPreviewScheme: androidx.compose.material3.ColorScheme? = null,
+    previewScheme: androidx.compose.material3.ColorScheme? = null,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
@@ -436,7 +369,7 @@ fun ColorSchemeOption(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (customPreviewScheme == null) {
+            if (previewScheme == null) {
                 // 传统三色预览（预设主题）
                 Row(
                     modifier = Modifier
@@ -467,7 +400,7 @@ fun ColorSchemeOption(
                 Surface(
                     modifier = Modifier.size(60.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = customPreviewScheme.surfaceContainerLow
+                    color = previewScheme.surfaceContainerLow
                 ) {
                     Column(
                         modifier = Modifier
@@ -480,19 +413,19 @@ fun ColorSchemeOption(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(customPreviewScheme.primary)
+                                    .background(previewScheme.primary)
                             )
                             Box(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(customPreviewScheme.secondary)
+                                    .background(previewScheme.secondary)
                             )
                             Box(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(customPreviewScheme.tertiary)
+                                    .background(previewScheme.tertiary)
                             )
                         }
                         Box(
@@ -500,13 +433,13 @@ fun ColorSchemeOption(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(customPreviewScheme.primaryContainer)
+                                .background(previewScheme.primaryContainer)
                         )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(1.dp)
-                                .background(customPreviewScheme.outlineVariant)
+                                .background(previewScheme.outlineVariant)
                         )
                     }
                 }

@@ -316,6 +316,7 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
 
             MonicaTheme(
                 darkTheme = darkTheme,
+                oledPureBlackEnabled = settings.oledPureBlackEnabled,
                 colorScheme = settings.colorScheme,
                 customPrimaryColor = settings.customPrimaryColor,
                 customSecondaryColor = settings.customSecondaryColor,

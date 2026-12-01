@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 六款莫奈配色重新搭配了背景、卡片和强调色：浅色更柔和，夜间保留各幅画的底色，OLED 保留纯黑背景和带色卡片。配色页预览随当前外观变化。键盘和自动填充窗口也跟随 OLED 设置。
+
 - 通行密钥登录页采用 Material 3 Expressive 图形提示：确认前静止，验证和登录时随状态变化。支持减少动画、OLED 深色和大字号滚动。
 
 - 使用通行密钥登录时，按钮会显示“正在验证身份”或“正在登录”。关闭主密码验证弹窗后可以重试；私钥解析与签名移到后台，等待时界面保持响应。
@@ -25,6 +27,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- The six Monet palettes now tint the page and its cards as well as the accents. Daylight uses softer colors, night keeps each painting’s hue, and OLED keeps a black canvas with tinted cards. The picker previews the active appearance. The keyboard and autofill windows also respect the OLED setting.
 
 - The passkey sign-in screen now uses a shape that animates during verification and sign-in. It stays still with reduced motion; account details and actions can scroll at large text sizes.
 
