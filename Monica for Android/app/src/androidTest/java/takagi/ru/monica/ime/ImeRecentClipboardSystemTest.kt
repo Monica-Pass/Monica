@@ -109,6 +109,9 @@ class ImeRecentClipboardSystemTest {
         }
     }
     private fun tap(description: String) {
+        // Semantics appear before the IME finishes sliding into place. Resolve coordinates only
+        // after that animation, otherwise the old toolbar location can hit a letter key instead.
+        automation.waitForIdle(200, 5000)
         val bounds = Rect().also { waitFor(description).getBoundsInScreen(it) }
         val time = android.os.SystemClock.uptimeMillis()
         fun send(action: Int) {

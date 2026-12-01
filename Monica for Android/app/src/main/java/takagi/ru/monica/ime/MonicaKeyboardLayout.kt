@@ -22,11 +22,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,16 +69,22 @@ internal fun MonicaKeyboard(
         // Use the IME window's keyboard haptic route instead of an unscoped vibrator request.
         takagi.ru.monica.ui.haptic.HapticFeedbackHelper(context, view = view, enabled = keyVibrationEnabled)
     }
-    BoxWithConstraints(modifier.padding(horizontal = 8.dp, vertical = 12.dp).testTag("ime_key_grid")) {
+    BoxWithConstraints(modifier.padding(horizontal = 6.dp, vertical = 8.dp).testTag("ime_key_grid")) {
         val density = LocalDensity.current
+        val isLetterLayout = mode == MonicaKeyboardMode.LETTERS
+        val columnGap = if (isLetterLayout) 5.dp else 4.dp
         val geometry = ImeKeyGeometry(maxWidth.value,
-            gap = with(density) { 4.dp.roundToPx().toDp().value }, pixel = 1f / density.density)
-        val height = (maxHeight - 24.dp) / 4
+            gap = with(density) { columnGap.roundToPx().toDp().value }, pixel = 1f / density.density)
+        // Round the entire vertical grid in pixels so the final row is never squeezed.
+        val rowGap = with(density) { (if (isLetterLayout) 10.dp else 6.dp).roundToPx().toDp() }
+        val height = with(density) {
+            ((maxHeight.roundToPx() - rowGap.roundToPx() * 3) / 4).coerceAtLeast(1).toDp()
+        }
         CompositionLocalProvider(LocalKeyHeight provides height, LocalKeyFeedback provides !hideKeyFeedback,
             LocalKeyVibration provides haptic::performClick,
             // These are Latin QWERTY, symbol and PIN layouts, independent of UI language.
             androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(rowGap)) {
                 when (mode) {
                     MonicaKeyboardMode.LETTERS -> {
                         listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").forEachIndexed { row, letters ->
@@ -82,7 +94,9 @@ internal fun MonicaKeyboard(
                                     description = stringResource(R.string.ime_key_shift), style = KeyStyle.ACTION, selected = isUppercase)
                                 letters.forEach { letter ->
                                     val output = if (isUppercase) letter.uppercaseChar().toString() else letter.toString()
-                                    ImeKey(output, "letter_$letter", geometry.letter.dp, { onKeyPressed(output) })
+                                    val digit = if (row == 0) imeNumberForLetter(letter) else null
+                                    ImeKey(output, "letter_$letter", geometry.letter.dp, { onKeyPressed(output) },
+                                        swipeLabel = digit, swipeUp = digit?.let { { onKeyPressed(it) } })
                                 }
                                 if (row == 2) DeleteKey(geometry.action.dp, onBackspace, onDeleteAll)
                             }
@@ -182,7 +196,7 @@ private fun SwitchKey(width: Dp, onSwitch: () -> Unit) =
 private fun ImeKey(label: String, id: String, width: Dp, onClick: () -> Unit,
     icon: ImageVector? = null, description: String = label, style: KeyStyle = KeyStyle.STANDARD,
     selected: Boolean = false, capsule: Boolean = false, preview: Boolean = true, smallLabel: Boolean = false,
-    repeatAction: (() -> Unit)? = null, swipeUp: (() -> Unit)? = null) {
+    repeatAction: (() -> Unit)? = null, swipeUp: (() -> Unit)? = null, swipeLabel: String? = null) {
     val height = LocalKeyHeight.current
     val feedback = LocalKeyFeedback.current
     val fontScale = LocalDensity.current.fontScale
@@ -192,6 +206,8 @@ private fun ImeKey(label: String, id: String, width: Dp, onClick: () -> Unit,
     val swipeNow by rememberUpdatedState(swipeUp)
     val scope = rememberCoroutineScope()
     var pressed by remember { mutableStateOf(false) }
+    var numberSwipeArmed by remember { mutableStateOf(false) }
+    val alternateAction = swipeLabel?.let { stringResource(R.string.ime_key_input_number, it) }
     val container = when {
         selected -> MaterialTheme.colorScheme.primary
         style == KeyStyle.ENTER -> MaterialTheme.colorScheme.primaryContainer
@@ -204,15 +220,20 @@ private fun ImeKey(label: String, id: String, width: Dp, onClick: () -> Unit,
         style == KeyStyle.ACTION -> MaterialTheme.colorScheme.onSecondaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
-    val shape = RoundedCornerShape(if (capsule) height / 2 else 8.dp)
+    val shape = if (capsule) RoundedCornerShape(height / 2) else ImeKeycapShape
     Box(Modifier.width(width).height(height).testTag("ime_key_$id")
         .zIndex(if (pressed && feedback) 2f else 0f)
         .semantics(mergeDescendants = true) {
             role = Role.Button
             contentDescription = description
             onClick { vibrateNow(); onClickNow(); true }
+            if (alternateAction != null) {
+                customActions = listOf(CustomAccessibilityAction(alternateAction) {
+                    vibrateNow(); swipeNow?.invoke(); true
+                })
+            }
         }
-        .pointerInput(Unit) {
+        .pointerInput(id, label, swipeLabel) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val click = onClickNow
@@ -221,6 +242,7 @@ private fun ImeKey(label: String, id: String, width: Dp, onClick: () -> Unit,
                 down.consume()
                 vibrateNow()
                 pressed = true
+                numberSwipeArmed = false
                 var didRepeat = false
                 var released = false
                 var lastPosition = down.position
@@ -233,15 +255,22 @@ private fun ImeKey(label: String, id: String, width: Dp, onClick: () -> Unit,
                         val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                         lastPosition = change.position
                         if (change.isConsumed) break
+                        numberSwipeArmed = swipeLabel != null && isImeNumberSwipe(
+                            lastPosition.x - down.position.x,
+                            down.position.y - lastPosition.y,
+                            24.dp.toPx(),
+                        )
                         if (!change.pressed) { released = true; change.consume(); break }
                     }
                     val swipeDistance = down.position.y - lastPosition.y
-                    if (released && swipe != null && swipeDistance > 32.dp.toPx()) swipe()
+                    if (released && swipe != null &&
+                        (if (swipeLabel != null) numberSwipeArmed else swipeDistance > 32.dp.toPx())) swipe()
                     else if (released && !didRepeat && lastPosition.x in 0f..size.width.toFloat() &&
                         lastPosition.y in 0f..size.height.toFloat()) click()
                 } finally {
                     repeatJob?.cancel()
                     pressed = false
+                    numberSwipeArmed = false
                 }
             }
         }) {
@@ -250,16 +279,33 @@ private fun ImeKey(label: String, id: String, width: Dp, onClick: () -> Unit,
             contentColor = foreground) {
             Box(contentAlignment = Alignment.Center) {
                 if (icon != null) Icon(icon, null, Modifier.size(if (height < 44.dp) 23.dp else 26.dp))
-                else Text(label, maxLines = 1, softWrap = false, fontWeight = FontWeight.Normal,
-                    fontSize = ((if (smallLabel) 14f else if (height < 44.dp) 20f else 22f) *
-                        fontScale.coerceAtMost(1.3f) / fontScale).sp)
+                else Text(label, maxLines = 1, softWrap = false,
+                    modifier = Modifier.offset(y = if (swipeLabel == null) 0.dp else 3.dp),
+                    style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false), letterSpacing = 0.sp,
+                        fontSize = ((if (smallLabel) 14f else if (height < 44.dp) 21f else 24f) *
+                            fontScale.coerceAtMost(1.3f) / fontScale).sp))
+                if (swipeLabel != null) {
+                    Text(swipeLabel,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 3.dp)
+                            .testTag("ime_key_hint_$id").clearAndSetSemantics {},
+                        color = foreground.copy(alpha = if (numberSwipeArmed && feedback) 1f else 0.65f),
+                        style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            fontSize = ((if (height < 44.dp) 9f else 10f) *
+                                fontScale.coerceAtMost(1.15f) / fontScale).sp),
+                    )
+                }
             }
         }
         if (pressed && feedback && preview && icon == null) {
             Surface(Modifier.align(Alignment.TopCenter).offset(y = (-54).dp).size(48.dp, 58.dp)
                 .testTag("ime_key_preview"), shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer, shadowElevation = 4.dp) {
-                Box(contentAlignment = Alignment.Center) { Text(label, fontSize = 28.sp) }
+                Box(contentAlignment = Alignment.Center) {
+                    Text(if (numberSwipeArmed) swipeLabel ?: label else label,
+                        fontSize = 28.sp, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal)
+                }
             }
         }
     }

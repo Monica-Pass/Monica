@@ -40,7 +40,7 @@ class MonicaKeyboardLayoutTest {
         compose.setContent {
             val config = Configuration(LocalConfiguration.current).apply {
                 setLocale(Locale.US)
-                if (landscape) orientation = Configuration.ORIENTATION_LANDSCAPE
+                orientation = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
             }
             val context = LocalContext.current.createConfigurationContext(config)
             density = if (landscape) 1f else LocalDensity.current.density
@@ -79,7 +79,8 @@ class MonicaKeyboardLayoutTest {
     private fun tap(id: String) = compose.onNodeWithTag("ime_key_$id").performClick()
     private fun capture(name: String) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val file = File(context.getExternalFilesDir("ime-improvements"), "$name.png")
+        val directory = File(context.filesDir, "ime-keycaps").apply { mkdirs() }
+        val file = File(directory, "$name.png")
         file.outputStream().use { compose.onNodeWithTag("keyboard_capture").captureToImage().asAndroidBitmap()
             .compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -156,10 +157,10 @@ class MonicaKeyboardLayoutTest {
     @Test fun landscapeCapsTheWidthAndKeepsFourRowsWithinTheKeyboard() {
         show(width = 760, landscape = true)
         val grid = bounds("ime_key_grid")
-        assertEquals(584f, grid.width, 1f)
-        assertEquals(168f, grid.height, 1f)
+        assertEquals(588f, grid.width, 1f)
+        assertEquals(176f, grid.height, 1f)
         assertTrue(bounds("ime_key_enter").bottom <= grid.bottom + 1f)
-        assertEquals(36f, bounds("ime_key_enter").height, 1f)
+        assertEquals(36.5f, bounds("ime_key_enter").height, 1f)
         capture("letters-landscape")
     }
 
@@ -178,4 +179,111 @@ class MonicaKeyboardLayoutTest {
         }
         compose.runOnIdle { assertEquals("", editor.text.toString()) }
     }
+    private fun flick(letter: Char) {
+        compose.onNodeWithTag("ime_key_letter_$letter").performTouchInput {
+            down(center)
+            moveTo(androidx.compose.ui.geometry.Offset(center.x, center.y - 36f * density))
+            up()
+        }
+    }
+
+    @Test fun topRowTapAndFlickTypeExactlyTheLetterOrItsNumber() {
+        show()
+        "qwertyuiop".forEach { letter ->
+            tap("letter_$letter")
+            flick(letter)
+        }
+        compose.runOnIdle { assertEquals("q1w2e3r4t5y6u7i8o9p0", editor.text.toString()) }
+        tap("shift"); tap("letter_q"); flick('q')
+        compose.runOnIdle { assertEquals("q1w2e3r4t5y6u7i8o9p0Q1", editor.text.toString()) }
+        capture("letters-number-hints-light")
+    }
+
+    @Test fun canceledAndSidewaysFlicksDoNotInsertAnythingAndSmallDriftStillTaps() {
+        show()
+        val key = compose.onNodeWithTag("ime_key_letter_q")
+        key.performTouchInput {
+            down(center)
+            moveTo(androidx.compose.ui.geometry.Offset(center.x, center.y - 36f * density))
+            cancel()
+        }
+        key.performTouchInput {
+            down(center)
+            moveTo(androidx.compose.ui.geometry.Offset(center.x + 70f * density, center.y - 30f * density))
+            up()
+        }
+        compose.runOnIdle { assertEquals("", editor.text.toString()) }
+        key.performTouchInput {
+            down(center)
+            moveTo(androidx.compose.ui.geometry.Offset(center.x + density, center.y - 3f * density))
+            up()
+        }
+        compose.runOnIdle { assertEquals("q", editor.text.toString()) }
+        key.performTouchInput { down(center) }
+        compose.runOnIdle { state = state.copy(keyboardMode = MonicaKeyboardMode.NUMBERS) }
+        compose.onNodeWithTag("keyboard_capture").performTouchInput { up() }
+        compose.runOnIdle { assertEquals("q", editor.text.toString()) }
+    }
+
+    @Test fun numberFlickPreviewChangesToDigitAndPasswordFieldsKeepItHidden() {
+        show(dark = true)
+        val key = compose.onNodeWithTag("ime_key_letter_q")
+        key.performTouchInput {
+            down(center)
+            moveTo(androidx.compose.ui.geometry.Offset(center.x, center.y - 36f * density))
+        }
+        compose.onNodeWithTag("ime_key_preview", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("1", useUnmergedTree = true).assertIsDisplayed()
+        capture("letters-number-flick-preview")
+        key.performTouchInput { up() }
+        compose.runOnIdle { state = state.copy(isSensitiveInput = true) }
+        val second = compose.onNodeWithTag("ime_key_letter_w")
+        second.performTouchInput {
+            down(center)
+            moveTo(androidx.compose.ui.geometry.Offset(center.x, center.y - 36f * density))
+        }
+        compose.onNodeWithTag("ime_key_preview", useUnmergedTree = true).assertDoesNotExist()
+        second.performTouchInput { up() }
+        compose.runOnIdle { assertEquals("12", editor.text.toString()) }
+        capture("letters-sensitive-dark")
+    }
+
+    @Test fun numberAlternatesRemainAccessibleAndHintsFitAtLargeFontSize() {
+        show(width = 320, dark = true, fontScale = 1.5f)
+        "qwertyuiop".forEach { letter ->
+            val key = bounds("ime_key_letter_$letter")
+            val hint = compose.onNodeWithTag("ime_key_hint_letter_$letter", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue(hint.left >= key.left && hint.right <= key.right + 1f)
+            assertTrue(hint.top >= key.top && hint.bottom <= key.bottom)
+            val actions = compose.onNodeWithTag("ime_key_letter_$letter").fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+            assertEquals(1, actions.size)
+            compose.runOnIdle { assertTrue(actions.single().action()) }
+        }
+        compose.runOnIdle { assertEquals("1234567890", editor.text.toString()) }
+        capture("letters-number-hints-dark-large")
+    }
+
+    @Test fun numericAndSymbolRowsStayCompactWhileLettersKeepTheirWiderSpacing() {
+        show()
+        val letterHeight = bounds("ime_key_letter_q").height
+        val letterGap = bounds("ime_key_letter_a").top - bounds("ime_key_letter_q").bottom
+        assertEquals(10f * density, letterGap, 1f)
+        compose.runOnIdle { state = state.copy(keyboardMode = MonicaKeyboardMode.NUMBERS) }
+        val numericGap = bounds("ime_key_digit_4").top - bounds("ime_key_digit_1").bottom
+        val numericColumnGap = bounds("ime_key_digit_2").left - bounds("ime_key_digit_1").right
+        assertEquals(6f * density, numericGap, 1f)
+        assertEquals(4f * density, numericColumnGap, 1f)
+        assertTrue(numericGap < letterGap)
+        assertTrue(bounds("ime_key_digit_1").height > letterHeight)
+        assertEquals(bounds("ime_key_digit_1").height, bounds("ime_key_enter").height, 1f)
+        capture("numbers-compact-light")
+        compose.runOnIdle { state = state.copy(keyboardMode = MonicaKeyboardMode.SYMBOLS) }
+        assertEquals(numericGap, bounds("ime_key_symbol_64").top - bounds("ime_key_symbol_49").bottom, 1f)
+        assertEquals(numericColumnGap, bounds("ime_key_symbol_50").left - bounds("ime_key_symbol_49").right, 1f)
+        assertEquals(bounds("ime_key_symbol_49").height, bounds("ime_key_enter").height, 1f)
+        capture("symbols-compact-light")
+    }
+
 }

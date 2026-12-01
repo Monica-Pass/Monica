@@ -4,6 +4,8 @@
 
 ## 中文
 
+- Monica 键盘细化键帽圆角和字体，26 键采用舒展行距，数字九键与符号保持紧凑间距；首排字母右上角显示 1–0，轻点输入字母、向上滑动输入对应数字，支持无障碍数字操作，密码框仍隐藏按键预览。
+
 - Monica 键盘工具栏内新增临时「最近复制」提示，不增加键盘高度：仅显示两分钟内复制的当前单条文本，点按粘贴或关闭；敏感内容与密码框隐藏预览，过期或键盘隐藏时撤下，不保存剪贴板历史，粘贴或关闭后恢复完整工具栏。
 
 - 「版本与链接」图标使用 M3E 太阳形背景，新增「开源许可证」二级页面，展示主要开源库与资源的版本、作者和许可证；支持搜索、离线阅读完整许可及来源声明，并可打开项目主页。
@@ -49,6 +51,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Monica keyboard refines keycap corners and typography, with wider spacing for letters and compact number/symbol grids. Top-row letters show 1–0 hints: tap for a letter or swipe up for its number. Accessible number actions are available; password fields still hide key previews.
 
 - Monica keyboard now offers a temporary recent-clipboard chip inside the toolbar without increasing keyboard height: tap to paste or dismiss the current single text clip copied within two minutes. Sensitive clips and password fields hide previews; suggestions expire and clear when the keyboard hides. The full toolbar returns after pasting or dismissing; no clipboard history is stored.
 
