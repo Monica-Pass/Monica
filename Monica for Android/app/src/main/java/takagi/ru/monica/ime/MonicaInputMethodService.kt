@@ -83,6 +83,12 @@ open class MonicaInputMethodService : InputMethodService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val lifecycleOwner = ServiceComposeViewLifecycleOwner()
     private val uiState = MutableStateFlow(MonicaImeUiState())
+    private val recentClipboard by lazy {
+        ImeRecentClipboard(this, serviceScope,
+            canPaste = { inputViewVisible && currentInputConnection != null &&
+                uiState.value.activePanel == MonicaImePanel.KEYBOARD && !uiState.value.isSearchEditing },
+            onSuggestion = { suggestion -> uiState.update { it.copy(recentClipboard = suggestion) } })
+    }
 
     private lateinit var securityManager: SecurityManager
     private lateinit var settingsManager: SettingsManager
@@ -162,6 +168,11 @@ open class MonicaInputMethodService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        serviceScope.launch {
+            uiState.map { it.activePanel to it.isSearchEditing }.distinctUntilChanged().collect {
+                if (inputViewVisible) recentClipboard.refresh()
+            }
+        }
         lifecycleOwner.onCreate()
         settingsManager = SettingsManager(applicationContext)
         autofillPreferences = AutofillPreferences(applicationContext)
@@ -269,6 +280,13 @@ open class MonicaInputMethodService : InputMethodService() {
                             onInsertAuthenticatorCode = { commitExternalText(it.code) },
                             onInsertCardWalletValue = { entry, field -> insertCurrentWalletField(entry, field.label) },
                             onSmartFillCardWallet = ::handleSmartFillCardWallet,
+                            onPasteClipboard = { token ->
+                                recentClipboard.paste(token) { text ->
+                                    clearPendingDeleteUndo()
+                                    currentInputConnection?.commitText(text, 1) == true
+                                }
+                            },
+                            onDismissClipboard = recentClipboard::dismiss,
                             onKeyPressed = ::handleKeyPress,
                             onBackspace = ::handleBackspace,
                             onDeleteAll = ::handleDeleteAll,
@@ -355,6 +373,7 @@ open class MonicaInputMethodService : InputMethodService() {
                 errorMessage = null
             )
         }
+        recentClipboard.start()
         if (shouldRefreshForCurrentView) {
             requestRefreshVaultEntries()
         }
@@ -365,23 +384,27 @@ open class MonicaInputMethodService : InputMethodService() {
         inputGeneration++
         customFieldFillJob?.cancel()
         inputViewVisible = false
+        recentClipboard.stop()
         refreshJob?.cancel()
     }
 
     override fun onWindowShown() {
         super.onWindowShown()
         inputViewVisible = true
+        recentClipboard.start()
         requestRefreshVaultEntries()
     }
 
     override fun onWindowHidden() {
         customFieldFillJob?.cancel()
         inputViewVisible = false
+        recentClipboard.stop()
         refreshJob?.cancel()
         super.onWindowHidden()
     }
 
     override fun onDestroy() {
+        recentClipboard.stop()
         authenticatorTickerJob?.cancel()
         databaseObserverJob?.cancel()
         refreshJob?.cancel()

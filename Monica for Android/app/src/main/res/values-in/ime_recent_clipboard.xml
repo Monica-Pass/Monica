@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">Baru disalin</string>
+    <string name="ime_clipboard_paste">Tempel konten yang baru disalin</string>
+    <string name="ime_clipboard_dismiss">Tutup saran papan klip</string>
+</resources>

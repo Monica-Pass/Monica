@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">تم نسخه مؤخرًا</string>
+    <string name="ime_clipboard_paste">لصق المحتوى المنسوخ مؤخرًا</string>
+    <string name="ime_clipboard_dismiss">إخفاء اقتراح الحافظة</string>
+</resources>

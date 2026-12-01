@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">Vừa sao chép</string>
+    <string name="ime_clipboard_paste">Dán nội dung vừa sao chép</string>
+    <string name="ime_clipboard_dismiss">Ẩn gợi ý bảng nhớ tạm</string>
+</resources>

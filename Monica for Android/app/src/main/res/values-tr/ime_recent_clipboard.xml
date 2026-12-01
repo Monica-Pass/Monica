@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">Son kopyalanan</string>
+    <string name="ime_clipboard_paste">Son kopyalanan içeriği yapıştır</string>
+    <string name="ime_clipboard_dismiss">Pano önerisini kapat</string>
+</resources>

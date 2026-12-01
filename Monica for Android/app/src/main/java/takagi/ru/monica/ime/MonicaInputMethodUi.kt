@@ -212,6 +212,7 @@ internal data class MonicaImeUiState(
     val keyboardOptions: ImeKeyboardOptions = ImeKeyboardOptions(),
     val pinDigits: List<String> = StandardImePinDigits,
     val isSensitiveInput: Boolean = false,
+    val recentClipboard: ImeClipboardSuggestion? = null,
 )
 
 internal enum class MonicaKeyboardMode {
@@ -295,6 +296,8 @@ internal fun MonicaImeContent(
     onInsertPasswordTotp: ((MonicaImePasswordEntry) -> Unit)? = null,
     observeCustomFields: (Long) -> Flow<List<ImeCustomFieldRow>> = { flowOf(emptyList()) },
     onInsertCustomField: (MonicaImePasswordEntry, Long) -> Unit = { _, _ -> },
+    onPasteClipboard: (ImeClipboardToken) -> Unit = {},
+    onDismissClipboard: (ImeClipboardToken) -> Unit = {},
 ) {
     val darkTheme = when (settings.themeMode) {
         ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
@@ -349,7 +352,9 @@ internal fun MonicaImeContent(
                         onOpenAutofillSettings = onOpenAutofillSettings,
                         onSearchEditFinished = onSearchEditFinished,
                         onSearchCleared = onSearchCleared,
-                        onDismiss = onDismiss
+                        onDismiss = onDismiss,
+                        onPasteClipboard = onPasteClipboard,
+                        onDismissClipboard = onDismissClipboard,
                     )
 
                     Box(
@@ -454,14 +459,40 @@ private fun MonicaImeToolbar(
     onOpenAutofillSettings: () -> Unit,
     onSearchEditFinished: () -> Unit,
     onSearchCleared: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onPasteClipboard: (ImeClipboardToken) -> Unit,
+    onDismissClipboard: (ImeClipboardToken) -> Unit,
 ) {
     if (uiState.isSearchEditing) {
         ImeSearchToolbar(query = uiState.query, resultCount = uiState.activeEntryCount,
             onFinish = onSearchEditFinished, onClear = onSearchCleared)
         return
     }
-    Row(modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+    val clipboard = uiState.recentClipboard?.takeIf {
+        uiState.activePanel == MonicaImePanel.KEYBOARD && uiState.pendingClearedInput == null
+    }
+    if (clipboard != null) {
+        Row(modifier.fillMaxWidth().testTag("ime_toolbar").padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            ImeToolbarItem(stringResource(R.string.ime_toolbar_keyboard), "ime_toolbar_keyboard", true,
+                onClick = { onDismissClipboard(clipboard.token) }) {
+                Icon(Icons.Default.Keyboard, null, Modifier.size(22.dp))
+            }
+            Box(Modifier.weight(5f).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                ImeRecentClipboardChip(
+                    suggestion = clipboard,
+                    hidePreview = uiState.isSensitiveInput,
+                    onPaste = { onPasteClipboard(clipboard.token) },
+                    onDismiss = { onDismissClipboard(clipboard.token) },
+                )
+            }
+            ImeToolbarItem(stringResource(R.string.ime_hide_keyboard), "ime_toolbar_hide", false, onDismiss) {
+                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(22.dp))
+            }
+        }
+        return
+    }
+    Row(modifier.fillMaxWidth().testTag("ime_toolbar").padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         listOf(MonicaImePanel.KEYBOARD, MonicaImePanel.PASSWORDS, MonicaImePanel.AUTHENTICATORS,
             MonicaImePanel.DOCUMENTS, MonicaImePanel.GENERATOR).forEach { panel ->

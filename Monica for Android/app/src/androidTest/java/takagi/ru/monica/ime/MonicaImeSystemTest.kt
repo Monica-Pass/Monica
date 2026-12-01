@@ -63,6 +63,9 @@ class MonicaImeSystemTest {
             putExtra("fixtureInstance", instance)
         })
         waitFor("fixture-instance-$instance")
+        // A fresh window can publish its nodes before the opening transition finishes.
+        // Tapping those provisional bounds may miss the editor and leave the IME hidden.
+        automation.waitForIdle(200, 5000)
     }
     private fun tap(description: String) {
         val bounds = Rect().also { waitFor(description).getBoundsInScreen(it) }

@@ -4,6 +4,8 @@
 
 ## 中文
 
+- Monica 键盘工具栏内新增临时「最近复制」提示，不增加键盘高度：仅显示两分钟内复制的当前单条文本，点按粘贴或关闭；敏感内容与密码框隐藏预览，过期或键盘隐藏时撤下，不保存剪贴板历史，粘贴或关闭后恢复完整工具栏。
+
 - 「版本与链接」图标使用 M3E 太阳形背景，新增「开源许可证」二级页面，展示主要开源库与资源的版本、作者和许可证；支持搜索、离线阅读完整许可及来源声明，并可打开项目主页。
 
 - 卡包多选中收起的卡叠保留完整封面，仅隐藏底下露出的叠层，复选框在右上角与单卡对齐。卡叠与单卡可混排并互相拖动，退出多选或重新打开后保留顺序；整叠选择、展开和管理入口保留，排序不改变成员与封面。
@@ -47,6 +49,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Monica keyboard now offers a temporary recent-clipboard chip inside the toolbar without increasing keyboard height: tap to paste or dismiss the current single text clip copied within two minutes. Sensitive clips and password fields hide previews; suggestions expire and clear when the keyboard hides. The full toolbar returns after pasting or dismissing; no clipboard history is stored.
 
 - The version dialog uses an M3E sun-shaped icon background and opens a new Open source licenses page with major library/resource versions, authors, searchable credits, offline license texts and attribution notices, and project links.
 

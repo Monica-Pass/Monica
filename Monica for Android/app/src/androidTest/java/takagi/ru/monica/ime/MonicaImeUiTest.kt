@@ -121,6 +121,8 @@ class MonicaImeUiTest {
                             onInsertAuthenticatorCode = { commit(it.code) },
                             onInsertCardWalletValue = { _, field -> commit(field.value) },
                             onSmartFillCardWallet = { walletQuickFillCount++ },
+                            onPasteClipboard = { state = state.copy(recentClipboard = null) },
+                            onDismissClipboard = { state = state.copy(recentClipboard = null) },
                             onKeyPressed = { value ->
                                 if (state.isSearchEditing) {
                                     state = state.copy(query = appendImeSearchQuery(state.query, value))
@@ -145,7 +147,59 @@ class MonicaImeUiTest {
                 }
             }
         }
-        compose.onNodeWithTag("ime_vault_pane").assertIsDisplayed()
+        if (state.activePanel == MonicaImePanel.PASSWORDS && state.unlocked && !state.isSearchEditing) {
+            compose.onNodeWithTag("ime_vault_pane").assertIsDisplayed()
+        }
+    }
+
+    @Test fun recentClipboardUsesToolbarSpaceAndRestoresEveryActionWithoutResizing() {
+        state = state.copy(activePanel = MonicaImePanel.KEYBOARD, unlocked = false,
+            recentClipboard = ImeRecentClipboardPolicy.suggestion("最近复制的示例内容", 10, 11, false))
+        showKeyboard()
+        compose.onNodeWithTag("ime_recent_clipboard").assertIsDisplayed()
+        val chip = bounds("ime_recent_clipboard")
+        val toolbar = bounds("ime_toolbar")
+        val keyboard = bounds("ime_test_keyboard")
+        org.junit.Assert.assertTrue(chip.top >= toolbar.top && chip.bottom <= toolbar.bottom)
+        compose.onNodeWithTag("ime_toolbar_keyboard").assertIsDisplayed()
+        compose.onNodeWithTag("ime_toolbar_hide").assertIsDisplayed()
+        val directory = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
+        java.io.File(directory, "ime-clipboard-toolbar-light.png").outputStream().use {
+            compose.onNodeWithTag("ime_test_keyboard").captureToImage().asAndroidBitmap()
+                .compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        compose.onNodeWithTag("ime_clipboard_dismiss").performClick()
+        compose.onNodeWithTag("ime_recent_clipboard").assertDoesNotExist()
+        listOf("keyboard", "passwords", "authenticators", "documents", "generator", "more", "hide").forEach {
+            compose.onNodeWithTag("ime_toolbar_$it").assertIsDisplayed().assertHasClickAction()
+        }
+        org.junit.Assert.assertEquals(toolbar.height, bounds("ime_toolbar").height, 1f)
+        org.junit.Assert.assertEquals(keyboard.height, bounds("ime_test_keyboard").height, 1f)
+        compose.runOnIdle { state = state.copy(recentClipboard =
+            ImeRecentClipboardPolicy.suggestion("Another example", 12, 13, false)) }
+        compose.onNodeWithTag("ime_toolbar_keyboard").performClick()
+        compose.onNodeWithTag("ime_toolbar_passwords").assertIsDisplayed()
+    }
+
+    @Test fun recentClipboardLargeDarkTextMasksPasswordPreviewAndHidesDuringSearch() {
+        state = state.copy(activePanel = MonicaImePanel.KEYBOARD, unlocked = false,
+            recentClipboard = ImeRecentClipboardPolicy.suggestion("Long clipboard example ".repeat(20), 10, 11, false))
+        showKeyboard(width = 320.dp, fontScale = 1.5f, dark = true)
+        compose.onNodeWithTag("ime_clipboard_paste").assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithTag("ime_clipboard_dismiss").assertIsDisplayed().assertHasClickAction()
+        val directory = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
+        java.io.File(directory, "ime-clipboard-large-dark.png").outputStream().use {
+            compose.onNodeWithTag("ime_test_keyboard").captureToImage().asAndroidBitmap()
+                .compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        compose.runOnIdle { state = state.copy(isSensitiveInput = true) }
+        compose.onNodeWithText(text(takagi.ru.monica.R.string.ime_clipboard_recent)).assertIsDisplayed()
+        compose.onNodeWithText("Long clipboard example", substring = true).assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(isSearchEditing = true) }
+        compose.onNodeWithTag("ime_recent_clipboard").assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(isSearchEditing = false) }
+        compose.onNodeWithTag("ime_clipboard_paste").performClick()
+        compose.onNodeWithTag("ime_recent_clipboard").assertDoesNotExist()
     }
 
     private fun commit(value: String) {

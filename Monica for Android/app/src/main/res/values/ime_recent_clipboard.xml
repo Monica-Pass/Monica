@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">Recently copied</string>
+    <string name="ime_clipboard_paste">Paste recent clipboard content</string>
+    <string name="ime_clipboard_dismiss">Dismiss clipboard suggestion</string>
+</resources>
