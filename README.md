@@ -18,12 +18,8 @@
 <p align="center">
   <a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/afdian-joyinjoester.svg" alt="Afdian" height="24" /></a>
   <a href="https://ko-fi.com/joyinjoester"><img src="image/badges/kofi-support.svg" alt="Ko-fi" height="24" /></a>
-  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW">
-    <img src="image/badges/paypal-support.svg" alt="PayPal" height="24" />
-  </a>
-  <a href="https://liberapay.com/JoyinJoester">
-    <img src="image/badges/liberapay-eur.svg" alt="Liberapay" height="24" />
-  </a>
+  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/paypal-support.svg" alt="PayPal" height="24" /></a>
+  <a href="https://liberapay.com/JoyinJoester"><img src="image/badges/liberapay-eur.svg" alt="Liberapay" height="24" /></a>
 </p>
 
 <a href="https://trendshift.io/repositories/27059"><img src="https://trendshift.io/api/badge/repositories/27059" alt="Monica | Trendshift" width="250" height="55" /></a>
@@ -233,7 +229,7 @@ cd "Monica for Android"
 
 欢迎加入 Telegram 或 QQ 群讨论。反馈问题或提出功能建议，请使用 GitHub Issues。
 
-[![加入 Telegram 群](https://ziadoua.github.io/m3-Markdown-Badges/badges/Telegram/telegram2.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![加入 QQ 群 1087865010](image/badges/qq-group.svg)](https://qm.qq.com/q/2vTdTkHV3u) [![在 GitHub 上反馈问题或提出建议](https://ziadoua.github.io/m3-Markdown-Badges/badges/Github/github2.svg)](https://github.com/Monica-Pass/Monica/issues) [![赞助 Monica](https://ziadoua.github.io/m3-Markdown-Badges/badges/Sponsor/sponsor2.svg)](#support)
+[![加入 Telegram 群](https://ziadoua.github.io/m3-Markdown-Badges/badges/Telegram/telegram2.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![加入 QQ 群 1087865010](image/badges/qq-community.svg)](https://qm.qq.com/q/2vTdTkHV3u) [![在 GitHub 上反馈问题或提出建议](https://ziadoua.github.io/m3-Markdown-Badges/badges/Github/github2.svg)](https://github.com/Monica-Pass/Monica/issues) [![赞助 Monica](https://ziadoua.github.io/m3-Markdown-Badges/badges/Sponsor/sponsor2.svg)](#support)
 
 ### F-Droid 打包与联系
 

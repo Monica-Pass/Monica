@@ -18,12 +18,8 @@
 <p align="center">
   <a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/afdian-joyinjoester.svg" alt="Afdian" height="24" /></a>
   <a href="https://ko-fi.com/joyinjoester"><img src="image/badges/kofi-support.svg" alt="Ko-fi" height="24" /></a>
-  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW">
-    <img src="image/badges/paypal-support.svg" alt="PayPal" height="24" />
-  </a>
-  <a href="https://liberapay.com/JoyinJoester">
-    <img src="image/badges/liberapay-eur.svg" alt="Liberapay" height="24" />
-  </a>
+  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/paypal-support.svg" alt="PayPal" height="24" /></a>
+  <a href="https://liberapay.com/JoyinJoester"><img src="image/badges/liberapay-eur.svg" alt="Liberapay" height="24" /></a>
 </p>
 
 <a href="https://trendshift.io/repositories/27059"><img src="https://trendshift.io/api/badge/repositories/27059" alt="Monica | Trendshift" width="250" height="55" /></a>
@@ -190,7 +186,7 @@ cd "Monica for Android"
 
 Tham gia thảo luận trên Telegram hoặc QQ. Để báo lỗi hoặc đề xuất tính năng, hãy dùng GitHub Issues.
 
-[![Tham gia nhóm Telegram](https://ziadoua.github.io/m3-Markdown-Badges/badges/Telegram/telegram2.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![Tham gia nhóm QQ 1087865010](image/badges/qq-group.svg)](https://qm.qq.com/q/2vTdTkHV3u) [![Báo lỗi hoặc đề xuất tính năng trên GitHub](https://ziadoua.github.io/m3-Markdown-Badges/badges/Github/github2.svg)](https://github.com/Monica-Pass/Monica/issues) [![Ủng hộ Monica](https://ziadoua.github.io/m3-Markdown-Badges/badges/Sponsor/sponsor2.svg)](#support)
+[![Tham gia nhóm Telegram](https://ziadoua.github.io/m3-Markdown-Badges/badges/Telegram/telegram2.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![Tham gia nhóm QQ 1087865010](image/badges/qq-community.svg)](https://qm.qq.com/q/2vTdTkHV3u) [![Báo lỗi hoặc đề xuất tính năng trên GitHub](https://ziadoua.github.io/m3-Markdown-Badges/badges/Github/github2.svg)](https://github.com/Monica-Pass/Monica/issues) [![Ủng hộ Monica](https://ziadoua.github.io/m3-Markdown-Badges/badges/Sponsor/sponsor2.svg)](#support)
 
 ### Đóng gói và liên hệ F-Droid
 
