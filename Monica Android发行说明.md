@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 选色器改为二维饱和度／亮度色板与竖向彩虹色相条，拖动实时预览；可精确输入或手动复制粘贴色值、选择快捷色板及还原起始颜色。取消／保存固定在底部，无效色值禁止保存，并支持键盘、无障碍调节与大字号滚动。
+
 - 配色微调与自定义五色页面支持整页实时预览：风格、色相、主色和对比度调整即时呈现，选色弹窗同步变色；保存/应用后保留，取消或返回恢复原设置，支持减少动画和大字号。
 
 - 将「OLED 绝对深色」统一更名为「Amoled 模式」，同步外观面板、设置摘要及各语言文案。
@@ -37,6 +39,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- The color picker now has a two-dimensional saturation/brightness field and vertical rainbow hue strip with live preview. Enter, copy or paste a hex color, use quick swatches, or reset to the opening color. Cancel/Save stay at the bottom; invalid values cannot be saved. Keyboard, accessibility adjustments and large text are supported.
 
 - Palette tuning and custom seed editors preview changes across the whole page immediately, including nested color dialogs. Save/Apply keeps changes; Cancel or Back restores the saved palette. Reduced motion and large text remain supported.
 

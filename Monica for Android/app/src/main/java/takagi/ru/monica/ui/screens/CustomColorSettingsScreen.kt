@@ -1,7 +1,6 @@
 package takagi.ru.monica.ui.screens
 
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -23,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,17 +30,13 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import takagi.ru.monica.ui.components.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import takagi.ru.monica.ui.components.MonicaSlider as Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -95,29 +88,6 @@ private fun Color.toStoreLong(): Long = toArgb().toLong() and 0xFFFFFFFF
 private fun Color.toHexColor(): String {
     val rgb = toArgb() and 0xFFFFFF
     return String.format(Locale.US, "#%06X", rgb)
-}
-
-private fun Color.toHueSatValue(): FloatArray {
-    val hsv = FloatArray(3)
-    AndroidColor.colorToHSV(toArgb(), hsv)
-    return hsv
-}
-
-private fun hsvToColor(hue: Float, saturation: Float, value: Float): Color {
-    val hsv = floatArrayOf(hue.coerceIn(0f, 360f), saturation.coerceIn(0f, 1f), value.coerceIn(0f, 1f))
-    return Color(AndroidColor.HSVToColor(hsv))
-}
-
-private fun parseHexColorOrNull(text: String): Color? {
-    val normalized = text.trim().removePrefix("#")
-    if (normalized.length != 6 || normalized.any { !it.isDigit() && it.uppercaseChar() !in 'A'..'F' }) {
-        return null
-    }
-    return try {
-        Color(AndroidColor.parseColor("#$normalized"))
-    } catch (_: IllegalArgumentException) {
-        null
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -623,161 +593,5 @@ private fun PreviewDot(color: Color) {
             .size(18.dp)
             .clip(CircleShape)
             .background(color)
-    )
-}
-
-@Composable
-fun ColorPickerDialog(
-    initialColor: Color,
-    onColorChanged: (Color) -> Unit,
-    onColorSelected: (Color) -> Unit,
-    onCancel: () -> Unit
-) {
-    val initialHsv = remember(initialColor) { initialColor.toHueSatValue() }
-    var hue by remember(initialColor) { mutableStateOf(initialHsv[0]) }
-    var saturation by remember(initialColor) { mutableStateOf(initialHsv[1]) }
-    var value by remember(initialColor) { mutableStateOf(initialHsv[2]) }
-    var hexText by remember(initialColor) { mutableStateOf(initialColor.toHexColor()) }
-    var hexError by remember { mutableStateOf(false) }
-
-    fun syncFromColor(newColor: Color) {
-        val hsv = newColor.toHueSatValue()
-        hue = hsv[0]
-        saturation = hsv[1]
-        value = hsv[2]
-        hexText = newColor.toHexColor()
-        hexError = false
-        onColorChanged(newColor)
-    }
-
-    fun currentColor(): Color = hsvToColor(hue, saturation, value)
-
-    AlertDialog(
-        modifier = Modifier.testTag("palette_color_picker"),
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.select_color)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = currentColor(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                ) {}
-
-                Text(
-                    text = stringResource(R.string.custom_color_quick_swatches),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        Color(0xFF6650A4), Color(0xFF1565C0), Color(0xFFE65100), Color(0xFF1B5E20),
-                        Color(0xFF4A148C), Color(0xFF552583), Color(0xFFFDB927), Color(0xFF616161),
-                        Color(0xFF26C6DA), Color(0xFFFFA726), Color(0xFF388E3C), Color(0xFF8E24AA)
-                    ).forEach { swatch ->
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(swatch)
-                                .clickable { syncFromColor(swatch) }
-                        )
-                    }
-                }
-
-                Text(
-                    text = stringResource(R.string.custom_color_hex_label),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                OutlinedTextField(
-                    value = hexText,
-                    onValueChange = { input ->
-                        val filtered = buildString {
-                            input.uppercase(Locale.US).forEachIndexed { index, c ->
-                                if (index == 0 && c == '#') {
-                                    append(c)
-                                } else if (c.isDigit() || c in 'A'..'F') {
-                                    append(c)
-                                }
-                            }
-                        }
-                        val normalized = if (filtered.startsWith("#")) filtered else "#$filtered"
-                        hexText = normalized.take(7)
-                        val parsed = parseHexColorOrNull(hexText)
-                        if (parsed != null) {
-                            syncFromColor(parsed)
-                        } else {
-                            hexError = hexText.length == 7
-                        }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                    isError = hexError,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (hexError) {
-                    Text(
-                        text = stringResource(R.string.custom_color_invalid_hex),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                Text(stringResource(R.string.custom_color_hue))
-                Slider(
-                    value = hue,
-                    onValueChange = {
-                        hue = it
-                        val c = currentColor()
-                        hexText = c.toHexColor()
-                        hexError = false
-                        onColorChanged(c)
-                    },
-                    valueRange = 0f..360f
-                )
-
-                Text(stringResource(R.string.custom_color_saturation))
-                Slider(
-                    value = saturation,
-                    onValueChange = {
-                        saturation = it
-                        val c = currentColor()
-                        hexText = c.toHexColor()
-                        hexError = false
-                        onColorChanged(c)
-                    },
-                    valueRange = 0f..1f
-                )
-
-                Text(stringResource(R.string.custom_color_value))
-                Slider(
-                    value = value,
-                    onValueChange = {
-                        value = it
-                        val c = currentColor()
-                        hexText = c.toHexColor()
-                        hexError = false
-                        onColorChanged(c)
-                    },
-                    valueRange = 0f..1f
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onColorSelected(currentColor()) }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onCancel) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
     )
 }
