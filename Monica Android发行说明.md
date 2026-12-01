@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 通行密钥登录页采用 Material 3 Expressive 图形提示：确认前静止，验证和登录时随状态变化。支持减少动画、OLED 深色和大字号滚动。
+
 - 使用通行密钥登录时，按钮会显示“正在验证身份”或“正在登录”。关闭主密码验证弹窗后可以重试；私钥解析与签名移到后台，等待时界面保持响应。
 
 - 主界面切换配色、浅色、深色和 OLED 时会平滑过渡，配色预览跟随应用外观。配色页进出及底部标签切换支持“减少动画”。
@@ -23,6 +25,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- The passkey sign-in screen now uses a shape that animates during verification and sign-in. It stays still with reduced motion; account details and actions can scroll at large text sizes.
 
 - Passkey sign-in now shows readable progress during verification and sign-in. Closing the master password prompt restores the login actions. Key decoding and signing run off the UI thread.
 

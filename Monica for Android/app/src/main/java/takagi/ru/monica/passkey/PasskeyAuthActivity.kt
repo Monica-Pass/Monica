@@ -15,25 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.addCallback
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PublicKeyCredential
@@ -422,6 +404,7 @@ class PasskeyAuthActivity : FragmentActivity() {
 
             MonicaTheme(
                 darkTheme = darkTheme,
+                oledPureBlackEnabled = settings.oledPureBlackEnabled,
                 colorScheme = settings.colorScheme,
                 customPrimaryColor = settings.customPrimaryColor,
                 customSecondaryColor = settings.customSecondaryColor,
@@ -431,6 +414,7 @@ class PasskeyAuthActivity : FragmentActivity() {
             ) {
                 PasskeyAuthScreen(
                     passkey = currentPasskey,
+                    reduceAnimations = settings.reduceAnimations,
                     phase = when {
                         signingStarted -> PasskeyAuthPhase.SigningIn
                         biometricInFlight || showMasterPasswordDialog.value -> PasskeyAuthPhase.Verifying
@@ -929,209 +913,4 @@ class PasskeyAuthActivity : FragmentActivity() {
 private suspend fun takagi.ru.monica.data.PasskeyDao.updateSignCount(credentialId: String, signCount: Int) {
     // 这需要在 DAO 中添加对应方法
     // 暂时通过更新整个条目实现
-}
-
-private enum class PasskeyAuthPhase { Ready, Verifying, SigningIn }
-
-@Composable
-private fun PasskeyAuthScreen(
-    passkey: PasskeyEntry,
-    phase: PasskeyAuthPhase,
-    onConfirm: () -> Unit,
-    onCancel: () -> Unit,
-    onUseMasterPassword: () -> Unit
-) {
-    val busy = phase != PasskeyAuthPhase.Ready
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            Surface(
-                tonalElevation = 2.dp,
-                shadowElevation = 10.dp,
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = onConfirm,
-                        enabled = !busy,
-                        colors = ButtonDefaults.buttonColors(
-                            disabledContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        if (busy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = LocalContentColor.current,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Login,
-                                contentDescription = null
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(when (phase) {
-                            PasskeyAuthPhase.Ready -> R.string.passkey_auth_confirm
-                            PasskeyAuthPhase.Verifying -> R.string.passkey_verifying_identity
-                            PasskeyAuthPhase.SigningIn -> R.string.passkey_signing_in
-                        }), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    }
-
-                    OutlinedButton(
-                        onClick = onCancel,
-                        enabled = !busy,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Text(stringResource(R.string.cancel))
-                    }
-
-                    TextButton(
-                        onClick = onUseMasterPassword,
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.use_master_password))
-                    }
-                }
-            }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 4.dp
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(84.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Fingerprint,
-                            contentDescription = null,
-                            modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-
-                    Text(
-                        text = stringResource(R.string.passkey_auth_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Text(
-                        text = stringResource(R.string.passkey_auth_message, passkey.rpName),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            ElevatedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false),
-                shape = RoundedCornerShape(24.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    PasskeyAuthInfoRow(
-                        icon = Icons.Default.Language,
-                        title = passkey.rpName,
-                        subtitle = passkey.rpId
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    PasskeyAuthInfoRow(
-                        icon = Icons.Default.Person,
-        title = passkey.authenticationTitle(),
-                        subtitle = if (
-                            passkey.userName != passkey.userDisplayName &&
-                            passkey.userDisplayName.isNotBlank()
-                        ) {
-                            passkey.userName
-                        } else {
-                            passkey.userName
-                        }
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    PasskeyAuthInfoRow(
-                        icon = Icons.Default.TouchApp,
-                        title = stringResource(R.string.passkey_use_count),
-                        subtitle = stringResource(R.string.passkey_used_count, passkey.useCount)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PasskeyAuthInfoRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
 }
