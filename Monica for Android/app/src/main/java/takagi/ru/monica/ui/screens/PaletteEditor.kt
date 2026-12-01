@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -34,25 +35,25 @@ import takagi.ru.monica.data.PaletteTuning
 import takagi.ru.monica.ui.components.MonicaSlider
 import takagi.ru.monica.ui.haptic.MonicaSwitch
 import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
-import takagi.ru.monica.ui.theme.tunePalette
 import kotlin.math.roundToInt
 
-private val tuningSaver = Saver<PaletteTuning, String>({ it.encode() }, { PaletteTuning.decode(it) })
+internal val paletteTuningSaver = Saver<PaletteTuning, String>({ it.encode() }, { PaletteTuning.decode(it) })
 private val GroupTop = RoundedCornerShape(24.dp, 24.dp, 5.dp, 5.dp)
 private val GroupMiddle = RoundedCornerShape(5.dp)
 private val GroupBottom = RoundedCornerShape(5.dp, 5.dp, 24.dp, 24.dp)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun PaletteEditor(preset: Preset, base: ColorScheme, saved: PaletteTuning, onSave: (PaletteTuning) -> Unit,
+internal fun PaletteEditor(preset: Preset, base: ColorScheme, saved: PaletteTuning, draft: PaletteTuning, onDraftChange: (PaletteTuning) -> Unit,
+    onSave: (PaletteTuning) -> Unit,
     onClose: () -> Unit, editSeeds: (() -> Unit)?) {
-    var draft by rememberSaveable(preset, stateSaver = tuningSaver) { mutableStateOf(saved) }
+    var pickerStart by rememberSaveable(preset, stateSaver = paletteTuningSaver) { mutableStateOf(draft) }
     var picker by rememberSaveable(preset) { mutableStateOf(false) }
-    val preview = remember(base, draft) { tunePalette(base, draft) }
+    val preview = MaterialTheme.colorScheme
     val name = stringResource(preset.titleResource)
     val contrast = stringResource(R.string.palette_contrast)
     val fill = MaterialTheme.colorScheme.surfaceContainerHigh
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ModalBottomSheet(modifier = Modifier.testTag("palette_editor"), onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().widthIn(max = 600.dp)) {
@@ -73,18 +74,18 @@ internal fun PaletteEditor(preset: Preset, base: ColorScheme, saved: PaletteTuni
                 Surface(color = fill, shape = GroupTop) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(stringResource(R.string.palette_style), style = MaterialTheme.typography.titleMedium)
-                        PaletteStyleButtons(draft.style) { draft = draft.copy(style = it) }
+                        PaletteStyleButtons(draft.style) { onDraftChange(draft.copy(style = it)) }
                     }
                 }
                 Surface(shape = GroupMiddle, color = fill) {
-                    Row(Modifier.fillMaxWidth().hapticSwitchToggleable(draft.invert) { draft = draft.copy(invert = it) }
+                    Row(Modifier.fillMaxWidth().hapticSwitchToggleable(draft.invert) { onDraftChange(draft.copy(invert = it)) }
                         .heightIn(min = 60.dp).padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.palette_invert), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         MonicaSwitch(checked = draft.invert, onCheckedChange = null)
                     }
                 }
-                Surface(onClick = { picker = true }, shape = GroupBottom, color = fill) {
+                Surface(onClick = { pickerStart = draft; picker = true }, shape = GroupBottom, color = fill) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.primary_color), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -107,16 +108,16 @@ internal fun PaletteEditor(preset: Preset, base: ColorScheme, saved: PaletteTuni
                         }
                         // Same rolling thumb and user-only haptic ticks as GeneratorScreen. A continuous
                         // track avoids 200 painted dots; the stored contrast still has 1% precision.
-                        MonicaSlider(value = draft.contrast.toFloat(), onValueChange = { draft = draft.copy(contrast = it.roundToInt()) },
+                        MonicaSlider(value = draft.contrast.toFloat(), onValueChange = { onDraftChange(draft.copy(contrast = it.roundToInt())) },
                             valueRange = -100f..100f, modifier = Modifier.fillMaxWidth().semantics { contentDescription = contrast })
                     }
                 }
                 if (editSeeds != null) TextButton(onClick = editSeeds, enabled = draft == saved) { Text(stringResource(R.string.seed_colors)) }
                 Spacer(Modifier.height(8.dp))
             }
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(modifier = Modifier.testTag("palette_editor_footer"), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalIconButton(onClick = { draft = PaletteTuning.Default }) {
+                    FilledTonalIconButton(onClick = { onDraftChange(PaletteTuning.Default) }) {
                         Icon(Icons.Filled.RestartAlt, stringResource(R.string.reset_custom_colors))
                     }
                     Spacer(Modifier.weight(1f))
@@ -128,8 +129,10 @@ internal fun PaletteEditor(preset: Preset, base: ColorScheme, saved: PaletteTuni
             }
         }
     }
-    if (picker) ColorPickerDialog(initialColor = draft.primary?.let { Color(it) } ?: base.primary,
-        onColorChanged = {}, onColorSelected = { draft = draft.copy(primary = it.toArgb()); picker = false }, onCancel = { picker = false })
+    if (picker) ColorPickerDialog(initialColor = pickerStart.primary?.let { Color(it) } ?: base.primary,
+        onColorChanged = { onDraftChange(draft.copy(primary = it.toArgb())) },
+        onColorSelected = { onDraftChange(draft.copy(primary = it.toArgb())); picker = false },
+        onCancel = { onDraftChange(pickerStart); picker = false })
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

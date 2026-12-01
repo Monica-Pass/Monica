@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
@@ -32,6 +33,7 @@ import takagi.ru.monica.data.ThemeMode
 import takagi.ru.monica.ui.theme.MonetPalette
 import takagi.ru.monica.ui.theme.basePalette
 import takagi.ru.monica.ui.theme.tunePalette
+import takagi.ru.monica.ui.theme.PalettePreviewTheme
 import takagi.ru.monica.viewmodel.SettingsViewModel
 
 @Composable
@@ -74,43 +76,55 @@ internal fun PaletteGallery(
     } }
     val active = settings.colorScheme.takeIf { key -> groups.any { key in it.second } } ?: Preset.DEFAULT
     var edit by rememberSaveable { mutableStateOf<Preset?>(null) }
-    Scaffold(topBar = {
-        TopAppBar(title = { Text(stringResource(R.string.color_scheme)) },
-            navigationIcon = { IconButton(onClick = back) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-            } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface))
-    }) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                item {
-                    Text(stringResource(R.string.palette_hint), Modifier.padding(bottom = 4.dp),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                groups.forEach { (heading, presets) ->
-                    item(key = heading) {
-                        Text(stringResource(heading), Modifier.padding(start = 8.dp, top = 18.dp, bottom = 8.dp),
-                            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    var draft by rememberSaveable(active, stateSaver = paletteTuningSaver) {
+        mutableStateOf(settings.paletteAdjustments[active] ?: PaletteTuning.Default)
+    }
+    var pendingSave by remember(active) { mutableStateOf<PaletteTuning?>(null) }
+    val saved = settings.paletteAdjustments[active] ?: PaletteTuning.Default
+    // Keep the accepted draft visible while the preference write reaches the settings flow.
+    LaunchedEffect(saved, pendingSave) { if (pendingSave == saved) pendingSave = null }
+    val displayedTuning = if (edit == active) draft else pendingSave ?: saved
+    val activeBase = rememberBase(settings, active, dark)
+    val displayedColors = remember(activeBase, displayedTuning) { tunePalette(activeBase, displayedTuning) }
+    PalettePreviewTheme(displayedColors, !settings.reduceAnimations) {
+        Scaffold(modifier = Modifier.testTag("palette_gallery"), topBar = {
+            TopAppBar(title = { Text(stringResource(R.string.color_scheme)) },
+                navigationIcon = { IconButton(onClick = back) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface))
+        }) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+                LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    item {
+                        Text(stringResource(R.string.palette_hint), Modifier.padding(bottom = 4.dp),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    itemsIndexed(presets, key = { _, key -> key.name }) { index, key ->
-                        val base = rememberBase(settings, key, dark)
-                        val tuning = settings.paletteAdjustments[key] ?: PaletteTuning.Default
-                        val colors = remember(base, tuning) { tunePalette(base, tuning) }
-                        PaletteTile(stringResource(key.titleResource), colors, key == active,
-                            first = index == 0, last = index == presets.lastIndex, motion = !settings.reduceAnimations) {
-                            if (key == active) edit = key else select(key)
+                    groups.forEach { (heading, presets) ->
+                        item(key = heading) {
+                            Text(stringResource(heading), Modifier.padding(start = 8.dp, top = 18.dp, bottom = 8.dp),
+                                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        itemsIndexed(presets, key = { _, key -> key.name }) { index, key ->
+                            val base = rememberBase(settings, key, dark)
+                            val tuning = if (key == active) displayedTuning else settings.paletteAdjustments[key] ?: PaletteTuning.Default
+                            val colors = remember(base, tuning) { tunePalette(base, tuning) }
+                            PaletteTile(stringResource(key.titleResource), colors, key == active,
+                                first = index == 0, last = index == presets.lastIndex, motion = !settings.reduceAnimations) {
+                                if (key == active) { draft = pendingSave ?: saved; edit = key } else select(key)
+                            }
                         }
                     }
                 }
             }
         }
-    }
-    edit?.takeIf { it == active }?.let { key ->
-        val base = rememberBase(settings, key, dark)
-        PaletteEditor(key, base, settings.paletteAdjustments[key] ?: PaletteTuning.Default,
-            onSave = { save(key, it); edit = null }, onClose = { edit = null },
-            editSeeds = if (key == Preset.CUSTOM) ({ edit = null; editSeeds() }) else null)
+        edit?.takeIf { it == active }?.let { key ->
+            val base = rememberBase(settings, key, dark)
+            PaletteEditor(key, base, saved, draft, onDraftChange = { draft = it },
+                onSave = { pendingSave = it; save(key, it); edit = null }, onClose = { edit = null },
+                editSeeds = if (key == Preset.CUSTOM) ({ edit = null; editSeeds() }) else null)
+        }
     }
 }
 

@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 配色微调与自定义五色页面支持整页实时预览：风格、色相、主色和对比度调整即时呈现，选色弹窗同步变色；保存/应用后保留，取消或返回恢复原设置，支持减少动画和大字号。
+
 - 将「OLED 绝对深色」统一更名为「Amoled 模式」，同步外观面板、设置摘要及各语言文案。
 
 - 在密码页进入或退出多选时，单项、项目与折叠堆叠卡保持原来的高度，复选框在同一列对齐。单卡因显示字段增减而改变高度时平滑过渡，开启“减少动画”时直接切换。
@@ -35,6 +37,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Palette tuning and custom seed editors preview changes across the whole page immediately, including nested color dialogs. Save/Apply keeps changes; Cancel or Back restores the saved palette. Reduced motion and large text remain supported.
 
 - Rename “OLED Pure Black” to “Amoled mode” in the appearance sheet and settings summary across all languages.
 
