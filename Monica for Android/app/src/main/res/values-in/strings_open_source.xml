@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_source_licenses">"Lisensi sumber terbuka"</string>
+    <string name="open_source_licenses_summary">"Pustaka dan sumber daya sumber terbuka utama yang digunakan Monica"</string>
+    <string name="licenses_search">"Cari pustaka, penulis, atau lisensi"</string>
+    <string name="licenses_empty">"Tidak ada pustaka yang cocok"</string>
+    <string name="licenses_project">"Situs proyek"</string>
+    <string name="licenses_load_error">"Tidak dapat memuat informasi lisensi."</string>
+</resources>

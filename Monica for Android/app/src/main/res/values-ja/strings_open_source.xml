@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_source_licenses">"オープンソースライセンス"</string>
+    <string name="open_source_licenses_summary">"Monica が使用する主なオープンソースライブラリとリソース"</string>
+    <string name="licenses_search">"ライブラリ・作者・ライセンスを検索"</string>
+    <string name="licenses_empty">"一致するライブラリがありません"</string>
+    <string name="licenses_project">"プロジェクトのウェブサイト"</string>
+    <string name="licenses_load_error">"ライセンス情報を読み込めませんでした。"</string>
+</resources>

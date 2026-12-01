@@ -83,6 +83,7 @@ class SettingsSearchInstrumentedTest {
             onSecurityQuestions = { destructiveCalls++ },
             onNavigateToMasterPasswordLocking = {},
             onNavigateToDeveloperSettings = { nav.navigate(Screen.DeveloperSettings.route) },
+            onNavigateToOpenSourceLicenses = { nav.navigate(Screen.OpenSourceLicenses.route) },
             onClearAllData = { _, _, _, _, _, _ -> destructiveCalls++ },
             showTopBar = showTopBar,
         )
@@ -114,6 +115,7 @@ class SettingsSearchInstrumentedTest {
                             composable(Screen.DeveloperSettings.route) {
                                 DeveloperSettingsScreen(model, onNavigateBack = { nav.popBackStack() }, onNavigateToLogs = {})
                             }
+                            composable(Screen.OpenSourceLicenses.route) { OpenSourceLicensesScreen({ nav.popBackStack() }, {}) }
                             composable(Screen.AutofillSettings.route) {
                                 AutofillSettingsV2Screen(
                                     onNavigateBack = { nav.popBackStack() },
@@ -159,6 +161,28 @@ class SettingsSearchInstrumentedTest {
         }
     }
 
+
+    @Test fun versionDialogOpensLicensesThroughSettingsNavigation() {
+        show()
+        query("版本")
+        compose.onNodeWithTag("settings_search_result_version").performClick()
+        compose.onNodeWithText("版本", useUnmergedTree = false).performScrollTo().performClick()
+        compose.onNodeWithTag("version-open-licenses").performScrollTo().performClick()
+        compose.waitUntil(10_000) { nav.currentDestination?.route == Screen.OpenSourceLicenses.route }
+        compose.onNodeWithTag("licenses-back").performClick()
+        compose.onNodeWithTag("version-info-dialog").assertDoesNotExist()
+        assertEquals(0, destructiveCalls)
+    }
+
+    @Test fun licenseSearchOpensRealSubpageAndReturnsToQuery() {
+        show(large = true)
+        query("许可证")
+        compose.onNodeWithTag("settings_search_result_open_source_licenses").performClick()
+        compose.waitUntil(10_000) { nav.currentDestination?.route == Screen.OpenSourceLicenses.route }
+        compose.onNodeWithTag("licenses-back").performClick()
+        compose.onNodeWithTag("settings_search_input").assertTextContains("许可证")
+        assertEquals(0, destructiveCalls)
+    }
 
     @Test fun everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData() {
         val tags = listOf("en", "zh-CN", "zh-Hant-HK", "zh-Hant-TW", "lzh", "vi", "ja", "ko", "de", "fr", "es", "it", "ru", "pl", "pt-BR", "pt-PT")

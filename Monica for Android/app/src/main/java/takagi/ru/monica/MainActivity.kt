@@ -1616,6 +1616,7 @@ fun MonicaContent(
                 onNavigateToDeveloperSettings = {
                     navController.navigate(Screen.DeveloperSettings.route)
                 },
+                onNavigateToOpenSourceLicenses = { navController.navigate(Screen.OpenSourceLicenses.route) },
                 onNavigateToPermissionManagement = {
                     navController.navigate(Screen.PermissionManagement.route)
                 },
@@ -3178,6 +3179,7 @@ fun MonicaContent(
                 onNavigateToDeveloperSettings = {
                     navController.navigate(Screen.DeveloperSettings.route)
                 },
+                onNavigateToOpenSourceLicenses = { navController.navigate(Screen.OpenSourceLicenses.route) },
                 onNavigateToPermissionManagement = {
                     navController.navigate(Screen.PermissionManagement.route)
                 },
@@ -4264,6 +4266,23 @@ fun MonicaContent(
             )
         }
         
+        composable(
+            route = Screen.OpenSourceLicenses.route,
+            enterTransition = { easyNotesScreenEnter() },
+            exitTransition = { easyNotesScreenExit() },
+            popEnterTransition = { easyNotesScreenEnter() },
+            popExitTransition = { easyNotesScreenExit() }
+        ) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            takagi.ru.monica.ui.screens.OpenSourceLicensesScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenLink = { url ->
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                        .onFailure { android.widget.Toast.makeText(context, R.string.cannot_open_browser, android.widget.Toast.LENGTH_SHORT).show() }
+                },
+            )
+        }
+
         // 权限管理页面
         composable(
             route = Screen.PermissionManagement.route,

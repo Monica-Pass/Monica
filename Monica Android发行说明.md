@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 「版本与链接」图标使用 M3E 太阳形背景，新增「开源许可证」二级页面，展示主要开源库与资源的版本、作者和许可证；支持搜索、离线阅读完整许可及来源声明，并可打开项目主页。
+
 - 卡包多选中收起的卡叠保留完整封面，仅隐藏底下露出的叠层，复选框在右上角与单卡对齐。卡叠与单卡可混排并互相拖动，退出多选或重新打开后保留顺序；整叠选择、展开和管理入口保留，排序不改变成员与封面。
 
 - 管理卡叠改为 M3E 分组圆角弹窗，支持长按卡片或直接拖动手柄排序，移除上下箭头；拖动时抬起并展开相邻圆角。背景复用检查更新的模糊效果，保存前的排序与移出可取消，支持大字号滚动和无障碍移动。
@@ -45,6 +47,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- The version dialog uses an M3E sun-shaped icon background and opens a new Open source licenses page with major library/resource versions, authors, searchable credits, offline license texts and attribution notices, and project links.
 
 - Collapsed wallet stacks keep their full cover in selection mode, hiding only the exposed backplates, with the checkbox aligned to single cards at the top right. Stacks and single cards share a mixed drag order that survives leaving selection and reopening. Group selection, expansion and management remain available; dragging does not change membership or the cover.
 

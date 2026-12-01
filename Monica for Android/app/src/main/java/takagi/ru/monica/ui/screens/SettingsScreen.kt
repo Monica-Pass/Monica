@@ -129,6 +129,7 @@ fun SettingsScreen(
     onSecurityAnalysis: () -> Unit = {},
     onNavigateToDeveloperSettings: () -> Unit = {},
     onNavigateToPermissionManagement: () -> Unit = {},
+    onNavigateToOpenSourceLicenses: () -> Unit = {},
     onNavigateToMonicaPlus: () -> Unit = {},
     onNavigateToExtensions: () -> Unit = {},
     onNavigateToPageCustomization: () -> Unit = {},
@@ -891,6 +892,7 @@ fun SettingsScreen(
             fullVersion = BuildConfig.FULL_VERSION_NAME.ifBlank { BuildConfig.VERSION_NAME },
             onOpenLink = openExternalLink,
             onDismiss = { showVersionInfoDialog = false },
+            onOpenLicenses = { showVersionInfoDialog = false; onNavigateToOpenSourceLicenses() },
         )
     }
 
