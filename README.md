@@ -9,20 +9,20 @@
 <p><strong>聚合 Bitwarden 与 KeePass 的本地优先密码库</strong></p>
 <p>Android · Local Vault · TOTP · WebDAV Backup</p>
 
-[![Release](https://img.shields.io/github/v/release/Monica-Pass/Monica?style=for-the-badge&logo=github&color=6750A4)](https://github.com/Monica-Pass/Monica/releases) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#getting-started) [![GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-546E7A?style=for-the-badge)](LICENSE)
+[![Android 8.0+](image/badges/android-8.svg)](#getting-started) [![Kotlin](image/badges/kotlin.svg)](#getting-started) [![GPL-3.0](https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceGPLv3/licencegplv32.svg)](LICENSE) [![Stars](https://m3-markdown-badges.vercel.app/stars/1/3/Monica-Pass/Monica)](https://github.com/Monica-Pass/Monica/stargazers) [![Issues](https://m3-markdown-badges.vercel.app/issues/1/2/Monica-Pass/Monica)](https://github.com/Monica-Pass/Monica/issues)
 
-[![Stars](https://img.shields.io/github/stars/Monica-Pass/Monica?style=flat-square&color=6750A4)](https://github.com/Monica-Pass/Monica/stargazers) [![Downloads](https://img.shields.io/github/downloads/Monica-Pass/Monica/total?style=flat-square&color=2E7D6F)](https://github.com/Monica-Pass/Monica/releases) [![Last commit](https://img.shields.io/github/last-commit/Monica-Pass/Monica?style=flat-square&color=5C6BC0)](https://github.com/Monica-Pass/Monica/commits)
+[![Release](image/badges/release.svg)](https://github.com/Monica-Pass/Monica/releases) [![Downloads](image/badges/downloads.svg)](https://github.com/Monica-Pass/Monica/releases) [![Last commit](image/badges/last-commit.svg)](https://github.com/Monica-Pass/Monica/commits)
 
-[![Telegram](https://img.shields.io/badge/Telegram-Monica-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+IZUDLL-vWOA1Y2U1) [![QQ 1087865010](https://img.shields.io/badge/QQ-1087865010-12B7F5?style=for-the-badge&logo=qq&logoColor=white)](https://qm.qq.com/q/2vTdTkHV3u)
+[![Telegram](image/badges/telegram-monica.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![QQ 1087865010](image/badges/qq-group.svg)](https://qm.qq.com/q/2vTdTkHV3u)
 
 <p align="center">
-  <a href="https://afdian.com/a/JoyinJoester"><img src="https://img.shields.io/badge/Afdian-JoyinJoester-EA4AAA?style=for-the-badge" alt="Afdian" /></a>
-  <a href="https://ko-fi.com/joyinjoester"><img src="https://img.shields.io/badge/Ko--fi-Support-29ABE0?style=for-the-badge&amp;logo=kofi&amp;logoColor=white" alt="Ko-fi" /></a>
+  <a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/afdian-joyinjoester.svg" alt="Afdian" /></a>
+  <a href="https://ko-fi.com/joyinjoester"><img src="image/badges/kofi-support.svg" alt="Ko-fi" /></a>
   <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW">
-    <img src="https://img.shields.io/badge/PayPal-Support%20Monica-FFD140?style=for-the-badge&amp;logo=paypal&amp;logoColor=003087" alt="通过 PayPal 支持 Monica" />
+    <img src="image/badges/paypal-support.svg" alt="通过 PayPal 支持 Monica" />
   </a>
   <a href="https://liberapay.com/JoyinJoester">
-    <img src="https://img.shields.io/badge/Liberapay-EUR-F6C915?style=for-the-badge&amp;logo=liberapay&amp;logoColor=black" alt="Liberapay · EUR (€)" />
+    <img src="image/badges/liberapay-eur.svg" alt="Liberapay · EUR (€)" />
   </a>
 </p>
 
@@ -127,7 +127,13 @@ MDBX 是 Monica 正在推进的本地优先加密 vault 格式。它不是简单
 
 <br/>
 
-[爱发电 / Afdian](https://afdian.com/a/JoyinJoester) · [Ko-fi](https://ko-fi.com/joyinjoester) · [PayPal](https://www.paypal.com/ncp/payment/BHSYWK73CA8FW) · [Liberapay](https://liberapay.com/JoyinJoester)
+<div align="center">
+<a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/pay-afdian.svg" alt="爱发电 / Afdian" height="48" /></a>&nbsp;&nbsp;
+<a href="https://ko-fi.com/joyinjoester"><img src="image/badges/pay-kofi.svg" alt="Ko-fi" height="48" /></a>
+<br />
+<a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/pay-paypal.svg" alt="PayPal" height="48" /></a>&nbsp;&nbsp;
+<a href="https://liberapay.com/JoyinJoester"><img src="image/badges/pay-liberapay.svg" alt="Liberapay" height="48" /></a>
+</div>
 
 你的支持将优先用于:
 
