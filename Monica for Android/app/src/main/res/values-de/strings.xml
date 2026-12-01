@@ -4519,7 +4519,7 @@
     <string name="wallet_stack_selected_count">%1$d Karten ausgewählt</string>
     <string name="wallet_stack_add_to_existing">Zu vorhandenem Stapel hinzufügen</string>
     <string name="wallet_stack_manage">Stapel verwalten</string>
-    <string name="wallet_stack_manage_hint">Ordnen Sie Karten neu oder entfernen Sie sie aus diesem Stapel. Entfernte Karten erscheinen einzeln in Ihrer Karten-Wallet.</string>
+    <string name="wallet_stack_manage_hint">Zum Sortieren lange drücken und ziehen. Aus dem Stapel entfernte Karten bleiben einzeln in Ihrer Karten-Wallet sichtbar.</string>
     <string name="wallet_stack_unavailable_card">Karte nicht verfügbar</string>
     <string name="wallet_stack_remove_card">Aus Stapel entfernen</string>
     <string name="wallet_stack_single_hint">Bei weniger als zwei Karten wird der Stapel beim Speichern aufgelöst.</string>

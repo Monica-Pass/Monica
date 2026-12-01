@@ -4195,7 +4195,7 @@
     <string name="wallet_stack_selected_count">Wybrane karty: %1$d</string>
     <string name="wallet_stack_add_to_existing">Dodaj do istniejącego stosu</string>
     <string name="wallet_stack_manage">Zarządzaj stosem</string>
-    <string name="wallet_stack_manage_hint">Zmień kolejność kart lub usuń je ze stosu. Usunięte ze stosu karty będą widoczne osobno w portfelu.</string>
+    <string name="wallet_stack_manage_hint">Przytrzymaj i przeciągnij, aby zmienić kolejność. Karty wyjęte ze stosu nadal są widoczne osobno w portfelu.</string>
     <string name="wallet_stack_unavailable_card">Karta niedostępna</string>
     <string name="wallet_stack_remove_card">Usuń ze stosu</string>
     <string name="wallet_stack_single_hint">Zapisanie mniej niż dwóch kart rozwiąże stos.</string>

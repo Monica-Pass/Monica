@@ -4198,7 +4198,7 @@
     <string name="wallet_stack_selected_count">تم تحديد بطاقات %1$d</string>
     <string name="wallet_stack_add_to_existing">أضف إلى المكدس الموجود</string>
     <string name="wallet_stack_manage">إدارة المكدس</string>
-    <string name="wallet_stack_manage_hint">أعد ترتيب البطاقات أو قم بإزالتها من هذه المجموعة. تظهر البطاقات التي تمت إزالتها بشكل فردي في محفظتك.</string>
+    <string name="wallet_stack_manage_hint">اضغط مطولاً واسحب لتغيير الترتيب. تظل البطاقات المُخرجة من المجموعة ظاهرة بشكل منفرد في محفظتك.</string>
     <string name="wallet_stack_unavailable_card">البطاقة غير متوفرة</string>
     <string name="wallet_stack_remove_card">إزالة من المكدس</string>
     <string name="wallet_stack_single_hint">يؤدي حفظ أقل من بطاقتين إلى إذابة المكدس.</string>

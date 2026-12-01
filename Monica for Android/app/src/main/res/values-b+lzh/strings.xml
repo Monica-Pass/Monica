@@ -4194,7 +4194,7 @@
     <string name="wallet_stack_selected_count">已择 %1$d 张卡</string>
     <string name="wallet_stack_add_to_existing">入已有卡叠</string>
     <string name="wallet_stack_manage">理卡叠</string>
-    <string name="wallet_stack_manage_hint">可易卡片之序，亦可移出此叠；移出者在卡囊中独显。</string>
+    <string name="wallet_stack_manage_hint">长按拖曳，可易其次。移出之卡，仍独显于卡囊。</string>
     <string name="wallet_stack_unavailable_card">卡片暂不可用</string>
     <string name="wallet_stack_remove_card">移出卡叠</string>
     <string name="wallet_stack_single_hint">不足两卡时，存后此叠自散。</string>

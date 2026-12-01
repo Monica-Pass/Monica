@@ -4398,7 +4398,7 @@
     <string name="wallet_stack_selected_count">カード %1$d 枚を選択済み</string>
     <string name="wallet_stack_add_to_existing">既存のスタックに追加</string>
     <string name="wallet_stack_manage">スタックを管理</string>
-    <string name="wallet_stack_manage_hint">スタック内のカードを並べ替えたり取り出したりできます。取り出したカードはウォレットに個別で表示されます。</string>
+    <string name="wallet_stack_manage_hint">長押ししてドラッグすると並べ替えられます。取り出したカードはウォレットに個別で表示されます。</string>
     <string name="wallet_stack_unavailable_card">利用できないカード</string>
     <string name="wallet_stack_remove_card">スタックから取り出す</string>
     <string name="wallet_stack_single_hint">カードが 2 枚未満の状態で保存すると、スタックは解除されます。</string>

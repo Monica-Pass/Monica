@@ -4518,7 +4518,7 @@
     <string name="wallet_stack_selected_count">카드 %1$d개 선택됨</string>
     <string name="wallet_stack_add_to_existing">기존 묶음에 추가</string>
     <string name="wallet_stack_manage">묶음 관리</string>
-    <string name="wallet_stack_manage_hint">묶음 안의 카드 순서를 바꾸거나 카드를 꺼낼 수 있습니다. 꺼낸 카드는 지갑에 개별적으로 표시됩니다.</string>
+    <string name="wallet_stack_manage_hint">길게 누른 채 드래그하여 순서를 바꾸세요. 묶음에서 꺼낸 카드는 지갑에 개별적으로 표시됩니다.</string>
     <string name="wallet_stack_unavailable_card">사용할 수 없는 카드</string>
     <string name="wallet_stack_remove_card">묶음에서 꺼내기</string>
     <string name="wallet_stack_single_hint">카드가 2개 미만인 상태로 저장하면 묶음이 해제됩니다.</string>

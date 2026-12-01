@@ -3464,7 +3464,7 @@
     <string name="wallet_stack_selected_count">Đã chọn %1$d thẻ</string>
     <string name="wallet_stack_add_to_existing">Thêm vào nhóm hiện có</string>
     <string name="wallet_stack_manage">Quản lý nhóm</string>
-    <string name="wallet_stack_manage_hint">Sắp xếp lại hoặc bỏ thẻ khỏi nhóm này. Thẻ bị bỏ sẽ hiển thị riêng trong ví.</string>
+    <string name="wallet_stack_manage_hint">Nhấn giữ rồi kéo để đổi thứ tự. Các thẻ được lấy ra khỏi nhóm vẫn hiển thị riêng trong ví.</string>
     <string name="wallet_stack_unavailable_card">Thẻ không khả dụng</string>
     <string name="wallet_stack_remove_card">Bỏ khỏi nhóm</string>
     <string name="wallet_stack_single_hint">Lưu ít hơn hai thẻ sẽ giải tán nhóm.</string>

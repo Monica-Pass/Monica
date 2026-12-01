@@ -4193,7 +4193,7 @@
     <string name="wallet_stack_selected_count">Kartu %1$d dipilih</string>
     <string name="wallet_stack_add_to_existing">Tambahkan ke tumpukan yang ada</string>
     <string name="wallet_stack_manage">Kelola tumpukan</string>
-    <string name="wallet_stack_manage_hint">Susun ulang kartu atau keluarkan dari tumpukan ini. Kartu yang dihapus akan muncul satu per satu di dompet Anda.</string>
+    <string name="wallet_stack_manage_hint">Tekan lama dan seret untuk mengubah urutan. Kartu yang dikeluarkan dari tumpukan tetap ditampilkan satu per satu di dompet Anda.</string>
     <string name="wallet_stack_unavailable_card">Kartu tidak tersedia</string>
     <string name="wallet_stack_remove_card">Hapus dari tumpukan</string>
     <string name="wallet_stack_single_hint">Menyimpan kurang dari dua kartu akan melarutkan tumpukan.</string>

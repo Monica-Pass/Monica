@@ -4194,7 +4194,7 @@
     <string name="wallet_stack_selected_count">"%1$d carte selezionate"</string>
     <string name="wallet_stack_add_to_existing">"Aggiungere a uno stack esistente"</string>
     <string name="wallet_stack_manage">"Gestisci stack"</string>
-    <string name="wallet_stack_manage_hint">"Riordina le carte o rimuovile da questo stack. Le carte rimosse appaiono individualmente nel tuo portafoglio."</string>
+    <string name="wallet_stack_manage_hint">Tieni premuto e trascina per riordinare. Le carte rimosse dalla pila restano visibili singolarmente nel portafoglio.</string>
     <string name="wallet_stack_unavailable_card">"Scheda non disponibile"</string>
     <string name="wallet_stack_remove_card">"Rimuovi dallo stack"</string>
     <string name="wallet_stack_single_hint">"Risparmiare meno di due carte scioglie lo stack."</string>

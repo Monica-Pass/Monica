@@ -4194,7 +4194,7 @@
     <string name="wallet_stack_selected_count">"%1$d cartões selecionados"</string>
     <string name="wallet_stack_add_to_existing">"Adicionar a uma pilha existente"</string>
     <string name="wallet_stack_manage">"Gerir pilha"</string>
-    <string name="wallet_stack_manage_hint">"Reordene os cartões ou remova-os desta pilha. Os cartões removidos aparecem individualmente na carteira."</string>
+    <string name="wallet_stack_manage_hint">Prima sem soltar e arraste para reordenar. Os cartões removidos da pilha continuam a aparecer individualmente na carteira.</string>
     <string name="wallet_stack_unavailable_card">"Cartão indisponível"</string>
     <string name="wallet_stack_remove_card">"Remover da pilha"</string>
     <string name="wallet_stack_single_hint">"Guardar menos de dois cartões desfaz a pilha."</string>

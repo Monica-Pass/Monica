@@ -4519,7 +4519,7 @@
     <string name="wallet_stack_selected_count">%1$d tarjetas seleccionadas</string>
     <string name="wallet_stack_add_to_existing">Añadir a una pila existente</string>
     <string name="wallet_stack_manage">Gestionar pila</string>
-    <string name="wallet_stack_manage_hint">Reordena las tarjetas o quítalas de esta pila. Las tarjetas retiradas aparecen individualmente en tu cartera.</string>
+    <string name="wallet_stack_manage_hint">Mantén pulsado y arrastra para reordenar. Las tarjetas retiradas de la pila siguen apareciendo individualmente en tu cartera.</string>
     <string name="wallet_stack_unavailable_card">Tarjeta no disponible</string>
     <string name="wallet_stack_remove_card">Quitar de la pila</string>
     <string name="wallet_stack_single_hint">Si guardas menos de dos tarjetas, la pila se deshace.</string>

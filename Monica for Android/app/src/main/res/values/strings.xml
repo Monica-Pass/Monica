@@ -4526,7 +4526,7 @@
     <string name="wallet_stack_selected_count">%1$d cards selected</string>
     <string name="wallet_stack_add_to_existing">Add to an existing stack</string>
     <string name="wallet_stack_manage">Manage stack</string>
-    <string name="wallet_stack_manage_hint">Reorder cards or remove them from this stack. Removed cards appear individually in your wallet.</string>
+    <string name="wallet_stack_manage_hint">Long press and drag to reorder. Removed cards still appear individually in your wallet.</string>
     <string name="wallet_stack_unavailable_card">Unavailable card</string>
     <string name="wallet_stack_remove_card">Remove from stack</string>
     <string name="wallet_stack_single_hint">Saving fewer than two cards dissolves the stack.</string>

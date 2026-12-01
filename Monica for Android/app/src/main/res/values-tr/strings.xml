@@ -4194,7 +4194,7 @@
     <string name="wallet_stack_selected_count">%1$d kartları seçildi</string>
     <string name="wallet_stack_add_to_existing">Mevcut bir yığına ekle</string>
     <string name="wallet_stack_manage">Yığını yönet</string>
-    <string name="wallet_stack_manage_hint">Kartları yeniden sıralayın veya bu yığından çıkarın. Kaldırılan kartlar cüzdanınızda ayrı ayrı görünür.</string>
+    <string name="wallet_stack_manage_hint">Sıralamayı değiştirmek için basılı tutup sürükleyin. Yığından çıkarılan kartlar cüzdanınızda ayrı ayrı görünmeye devam eder.</string>
     <string name="wallet_stack_unavailable_card">Kullanılamayan kart</string>
     <string name="wallet_stack_remove_card">Yığından kaldır</string>
     <string name="wallet_stack_single_hint">İkiden az kartın kaydedilmesi yığının dağılmasına neden olur.</string>

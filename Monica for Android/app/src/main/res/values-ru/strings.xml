@@ -4505,7 +4505,7 @@
     <string name="wallet_stack_selected_count">Выбрано карт: %1$d</string>
     <string name="wallet_stack_add_to_existing">Добавить в существующую стопку</string>
     <string name="wallet_stack_manage">Управление стопкой</string>
-    <string name="wallet_stack_manage_hint">Меняйте порядок карт или убирайте их из стопки. Убранные карты будут показаны в кошельке отдельно.</string>
+    <string name="wallet_stack_manage_hint">Нажмите и удерживайте карту, затем перетащите её. Убранные из стопки карты остаются видны в кошельке по отдельности.</string>
     <string name="wallet_stack_unavailable_card">Карта недоступна</string>
     <string name="wallet_stack_remove_card">Убрать из стопки</string>
     <string name="wallet_stack_single_hint">Если сохранить меньше двух карт, стопка будет расформирована.</string>

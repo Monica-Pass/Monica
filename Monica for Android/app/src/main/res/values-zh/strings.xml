@@ -4358,7 +4358,7 @@
     <string name="wallet_stack_selected_count">已选择 %1$d 张卡片</string>
     <string name="wallet_stack_add_to_existing">加入已有卡叠</string>
     <string name="wallet_stack_manage">管理卡叠</string>
-    <string name="wallet_stack_manage_hint">调整卡片顺序，或将卡片移出卡叠。移出的卡片会在卡包中单独显示。</string>
+    <string name="wallet_stack_manage_hint">长按拖动调整顺序。移出的卡片仍会在卡包中单独显示。</string>
     <string name="wallet_stack_unavailable_card">暂不可用的卡片</string>
     <string name="wallet_stack_remove_card">移出卡叠</string>
     <string name="wallet_stack_single_hint">少于两张卡片时，保存后将自动解散卡叠。</string>

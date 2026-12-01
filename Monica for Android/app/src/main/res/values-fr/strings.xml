@@ -4191,7 +4191,7 @@
     <string name="wallet_stack_selected_count">%1$d cartes sélectionnées</string>
     <string name="wallet_stack_add_to_existing">Ajouter à une pile</string>
     <string name="wallet_stack_manage">Gérer la pile</string>
-    <string name="wallet_stack_manage_hint">Réordonnez les cartes ou retirez-les de la pile. Elles restent dans le portefeuille.</string>
+    <string name="wallet_stack_manage_hint">Appuyez longuement et faites glisser pour réordonner. Les cartes retirées de la pile restent visibles individuellement dans le portefeuille.</string>
     <string name="wallet_stack_unavailable_card">Carte indisponible</string>
     <string name="wallet_stack_remove_card">Retirer de la pile</string>
     <string name="wallet_stack_single_hint">Moins de deux cartes : la pile est dissoute.</string>
