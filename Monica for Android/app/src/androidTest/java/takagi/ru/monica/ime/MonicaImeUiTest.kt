@@ -35,6 +35,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
@@ -318,12 +321,57 @@ class MonicaImeUiTest {
             capture(panel.name.lowercase())
             assertControlsAlignWithList()
             val card = bounds("ime_vault_entry_1")
+            val third = bounds("ime_vault_entry_3")
+            assertTrue("The third header fits without scrolling", third.height >= 48f * density - 1f)
+            assertTrue("Rows stay reachable", card.height >= 48f * density)
             assertEquals(expectedCard.width, card.width, 1f)
             assertEquals(expectedCard.height, card.height, 1f)
             assertEquals(expectedCard.top, card.top, 1f)
             assertEquals(expectedSearch, bounds("ime_vault_search"))
             assertEquals(expectedFilter, bounds("ime_vault_database_filter"))
         }
+    }
+
+    @Test fun sameIssuerShowsDistinctAccountsAndInsertsTheChosenEightDigitCode() {
+        val codes = listOf("12345678", "87654321")
+        state = state.copy(activePanel = MonicaImePanel.AUTHENTICATORS, authenticatorEntries =
+            codes.mapIndexed { index, code -> MonicaImeAuthenticatorEntry(index + 1L,
+                "Example Mail", "Example Mail", "account-${index + 1}", code, 12, false, "Local") })
+        showKeyboard(width = 320.dp, dark = true, fontScale = 1.5f)
+        compose.onNodeWithText("account-1").assertIsDisplayed()
+        compose.onNodeWithText("account-2").assertIsDisplayed()
+        capture("authenticator-large-dark")
+        for (label in listOf("account-1", "account-2") + codes) {
+            compose.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout ->
+                    val layouts = mutableListOf<TextLayoutResult>()
+                    assertTrue(getLayout(layouts))
+                    val layout = layouts.single()
+                    assertTrue("Show all of $label: ${layout.size}, end=${layout.getLineEnd(0, true)}, ellipsis=${layout.isLineEllipsized(0)}",
+                        !layout.isLineEllipsized(0) && layout.getLineEnd(0, visibleEnd = true) == label.length)
+                }
+        }
+        val number = compose.onNodeWithText(codes.last(), useUnmergedTree = true)
+        number.assertIsDisplayed()
+        val codeBounds = number.fetchSemanticsNode().boundsInRoot
+        assertTrue(codeBounds.right <= bounds("ime_vault_scroll_rail").left - 8f * density)
+        compose.onNodeWithText(codes.last()).performClick()
+        compose.runOnIdle { assertEquals(codes.last(), editor.text.toString()) }
+        compose.runOnIdle { state = state.copy(unlocked = false) }
+        compose.onNodeWithText(codes.last()).assertDoesNotExist()
+    }
+
+    @Test fun darkConnectedRowsKeepExpandedWalletActionsInTheSamePane() {
+        showKeyboard(dark = true)
+        capture("passwords-dark")
+        val pane = bounds("ime_vault_pane")
+        compose.runOnIdle { state = state.selectVaultPanel(MonicaImePanel.DOCUMENTS, isLoading = false) }
+        compose.onNodeWithText("Aster Mail").performClick()
+        compose.onNodeWithText("Card number").assertIsDisplayed()
+        capture("wallet-expanded-dark")
+        compose.onNodeWithText("Card number").performClick()
+        compose.runOnIdle { assertEquals("4242424242424242", editor.text.toString()) }
+        assertEquals(pane, bounds("ime_vault_pane"))
     }
 
     @Test fun everySearchButtonOpensTheKeyboardAndUsesItsOwnResultCount() {

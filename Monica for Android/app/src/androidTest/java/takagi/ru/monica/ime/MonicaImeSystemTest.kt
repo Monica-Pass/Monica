@@ -51,7 +51,7 @@ class MonicaImeSystemTest {
         }
         error("No matching IME fixture control: $description")
     }
-    private fun openFixture(scenario: String) {
+    private fun openFixture(scenario: String, focusLoginEditor: Boolean = false) {
         val instance = java.util.UUID.randomUUID().toString()
         // Use the instrumentation user's context and a fresh activity. A previous
         // autofill test can still have a verification activity or form in this task.
@@ -60,6 +60,7 @@ class MonicaImeSystemTest {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             putExtra("scenario", scenario)
             putExtra("accessibilityOnly", true)
+            putExtra("focusLoginEditor", focusLoginEditor)
             putExtra("fixtureInstance", instance)
         })
         waitFor("fixture-instance-$instance")
@@ -253,10 +254,13 @@ class MonicaImeSystemTest {
             }
             shell("ime enable --user $testUser $component"); shell("ime set --user $testUser $component")
             assertEquals(component, shell("settings --user $testUser get secure default_input_method"))
-            openFixture("login")
-            tap("fixture-field-0")
+            openFixture("login", focusLoginEditor = true)
+            waitFor("fixture-field-0") { it.isFocused }
             val strings = takagi.ru.monica.utils.AppLocaleStringResolver(instrumentation.targetContext)
-            tap(strings.get(takagi.ru.monica.R.string.ime_toolbar_autofill))
+            automation.waitForIdle(200, 5000)
+            var passwordPanel = waitFor(strings.get(takagi.ru.monica.R.string.ime_toolbar_autofill))
+            while (!passwordPanel.isClickable && passwordPanel.parent != null) passwordPanel = passwordPanel.parent
+            assertTrue("Open the password panel", passwordPanel.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             clickText("ime-work")
             val work = entries.single { it.username == "ime-work" }
             // Change the persisted value after the candidate was loaded, without opening it again.

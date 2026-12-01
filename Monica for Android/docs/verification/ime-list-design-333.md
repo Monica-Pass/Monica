@@ -1,0 +1,15 @@
+# Keyboard vault lists, unreleased 1.0.333
+
+Passwords, authenticators and wallet documents share a flat list within the existing IME height. The first and last rows have 20 dp outer corners; interior corners are 4 dp with 2 dp gutters. Search and database selection remain separately actionable, aligned with the rows. The existing index keeps its 40 dp touch lane. Collapsed rows have a 52 dp minimum and grow with text. Quick fill gets primary emphasis; the individually scrollable field actions retain their order and callbacks.
+
+This adapts the position-dependent grouping idea in ImageToolbox's [ShapeDefaults.byIndex](https://github.com/T8RIN/ImageToolbox/blob/fb09a90bff5d575efaf370053563f9471fdd68ba/core/ui/src/main/kotlin/com/t8rin/imagetoolbox/core/ui/widget/modifier/ShapeDefaults.kt) to the keyboard. No external source, resources or dependency were imported. The account is shown before the issuer, without repeating the title. On a narrow result row or with larger type, the code and countdown move below the account. Tapping still inserts the raw code.
+
+## Verification
+
+Both editions built x86_64 Debug app and instrumentation packages. Each passed all 67 IME JVM tests and a final uninterrupted batch of 20 device methods on MuMu, Android 15 (API 35), using synthetic data. The batch comprised 19 Compose tests and one system keyboard test with a separate form process. Coverage includes three fully visible entries at the tested default size, aligned search and database controls, index drag, field scrolling, selected-account changes and stale fill rejection. At 320 dp and 1.5 font scale, two accounts with the same issuer and their eight-digit codes were rendered to the last character without ellipsis. Selecting the second row inserted its own code; locking removed the code. Screenshots and the editable sketch are kept locally outside version control.
+
+Earlier screenshots showed both account labels truncated despite passing semantics lookups. The responsive arrangement and the actual text layout assertion address that case. An intermediate assertion incorrectly treated subpixel width rounding as truncation even when the last character was visible. The final test checks the rendered line end and ellipsis directly.
+
+The first system run saw no toolbar: the editor did not gain focus and an emulator store overlay covered the test user. A diagnostic on the public API 32 AVD also failed to expose the IME window and is not counted as passing. With the MuMu overlay removed for the temporary user, an on-screen capture showed an early coordinate tap typing a letter instead of opening the password panel. The isolated login fixture now requests editor focus when its window is ready; the system test activates the clickable toolbar node. The expected selected credential, updated value and stale action assertions were retained. No production authentication, data or filling logic changed.
+
+The original users, IME and display settings were restored and both emulators left running. No physical-device, TalkBack navigation, Release/R8 or personal-vault verification was performed.

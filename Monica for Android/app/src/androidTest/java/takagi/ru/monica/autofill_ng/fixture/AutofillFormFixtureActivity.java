@@ -36,6 +36,19 @@ public class AutofillFormFixtureActivity extends Activity {
     private TextView status;
     private WebView webView;
     private boolean webVisualReady;
+    private boolean initialEditorShown;
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && !initialEditorShown && getIntent().getBooleanExtra("focusLoginEditor", false)) {
+            EditText editor = fields.get("user");
+            if (editor != null && editor.requestFocus()) {
+                initialEditorShown = true;
+                editor.post(() -> getSystemService(android.view.inputmethod.InputMethodManager.class)
+                    .showSoftInput(editor, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));
+            }
+        }
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);

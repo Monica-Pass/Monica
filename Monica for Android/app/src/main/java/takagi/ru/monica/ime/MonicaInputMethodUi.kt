@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,6 +85,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -647,11 +650,11 @@ private fun ImeVaultControls(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                start = 10.dp,
+                start = 12.dp,
                 end = ImeVaultScrollRailWidth + ImeVaultScrollRailGap,
                 top = 4.dp
             ),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (uiState.databaseOptions.isNotEmpty()) {
@@ -670,7 +673,8 @@ private fun ImeVaultControls(
                 .weight(1f)
                 .testTag("ime_vault_search")
                 .height(40.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = if (uiState.databaseOptions.isEmpty()) CircleShape else RoundedCornerShape(
+                topStart = 6.dp, bottomStart = 6.dp, topEnd = 22.dp, bottomEnd = 22.dp),
             color = if (uiState.query.isBlank()) {
                 MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
@@ -728,7 +732,7 @@ private fun ImeDatabaseScopeSelector(
         modifier = modifier
             .testTag("ime_vault_database_filter")
             .height(40.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp, topEnd = 6.dp, bottomEnd = 6.dp),
         color = if (expanded) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
@@ -1053,52 +1057,49 @@ private fun ImeVaultPane(
         if (uiState.databaseOptions.isEmpty()) databaseMenuExpanded = false
     }
 
-    ElevatedCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-            .testTag("ime_vault_pane"),
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+    Box(
+        modifier = modifier.fillMaxWidth().testTag("ime_vault_pane")
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                uiState.errorMessage?.let { message ->
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                    )
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            uiState.errorMessage?.let { message ->
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+
+            ImeVaultControls(
+                uiState = uiState,
+                databaseMenuExpanded = databaseMenuExpanded,
+                onDatabaseMenuExpandedChange = { databaseMenuExpanded = it },
+                onSearchEditRequested = onSearchEditRequested
+            )
+            content()
+        }
+
+        if (databaseMenuExpanded && uiState.databaseOptions.isNotEmpty()) {
+            ImeDatabaseScopeMenu(
+                options = uiState.databaseOptions,
+                selectedScope = uiState.selectedDatabaseScope,
+                onDismiss = { databaseMenuExpanded = false },
+                onSelected = { scope ->
+                    databaseMenuExpanded = false
+                    onDatabaseScopeSelected(scope)
                 }
-
-                ImeVaultControls(
-                    uiState = uiState,
-                    databaseMenuExpanded = databaseMenuExpanded,
-                    onDatabaseMenuExpandedChange = { databaseMenuExpanded = it },
-                    onSearchEditRequested = onSearchEditRequested
-                )
-                content()
-            }
-
-            if (databaseMenuExpanded && uiState.databaseOptions.isNotEmpty()) {
-                ImeDatabaseScopeMenu(
-                    options = uiState.databaseOptions,
-                    selectedScope = uiState.selectedDatabaseScope,
-                    onDismiss = { databaseMenuExpanded = false },
-                    onSelected = { scope ->
-                        databaseMenuExpanded = false
-                        onDatabaseScopeSelected(scope)
-                    }
-                )
-            }
+            )
         }
     }
+}
+
+private fun imeListRowShape(index: Int, lastIndex: Int): RoundedCornerShape {
+    val top = if (index == 0) 20.dp else 4.dp
+    val bottom = if (index == lastIndex) 20.dp else 4.dp
+    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }
 
 @Composable
@@ -1108,7 +1109,7 @@ private fun <T> ImeVaultList(
     title: (T) -> String,
     alphabeticalLetter: ((T) -> String?)? = null,
     modifier: Modifier = Modifier,
-    itemContent: @Composable (T) -> Unit
+    itemContent: @Composable (T, RoundedCornerShape) -> Unit
 ) {
     val lazyListState = rememberLazyListState()
     val letterIndex = remember(entries) {
@@ -1124,13 +1125,15 @@ private fun <T> ImeVaultList(
                 .fillMaxHeight()
                 .testTag("ime_vault_list"),
             contentPadding = PaddingValues(
-                start = 10.dp,
+                start = 12.dp,
                 end = ImeVaultScrollRailGap,
                 bottom = 6.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            items(entries, key = key) { entry -> itemContent(entry) }
+            itemsIndexed(entries, key = { _, entry -> key(entry) }) { index, entry ->
+                itemContent(entry, imeListRowShape(index, entries.lastIndex))
+            }
         }
         VelocityScrollBar(
             lazyListState = lazyListState,
@@ -1186,9 +1189,10 @@ private fun UnlockedVaultPane(
                 title = ::imePasswordAlphabeticalLabel,
                 alphabeticalLetter = { it.alphabeticalLetter },
                 modifier = Modifier.weight(1f)
-            ) { entry ->
+            ) { entry, shape ->
                 PasswordEntryCard(
                     entry = entry,
+                    shape = shape,
                     expanded = expandedEntryId == entry.id,
                     onToggleExpanded = { expandedEntryId = entry.id.takeUnless { it == expandedEntryId } },
                     observeCustomFields = observeCustomFields,
@@ -1423,8 +1427,8 @@ private fun AuthenticatorPane(
                 title = ::imeAuthenticatorAlphabeticalLabel,
                 alphabeticalLetter = { it.alphabeticalLetter },
                 modifier = Modifier.weight(1f)
-            ) { entry ->
-                AuthenticatorEntryCard(entry = entry, onInsertCode = { onInsertCode(entry) })
+            ) { entry, shape ->
+                AuthenticatorEntryCard(entry = entry, shape = shape, onInsertCode = { onInsertCode(entry) })
             }
         }
     }
@@ -1470,9 +1474,10 @@ private fun CardWalletPane(
                 title = ::imeCardWalletAlphabeticalLabel,
                 alphabeticalLetter = { it.alphabeticalLetter },
                 modifier = Modifier.weight(1f)
-            ) { entry ->
+            ) { entry, shape ->
                 CardWalletEntryCard(
                     entry = entry,
+                    shape = shape,
                     onSmartFill = { onSmartFill(entry) },
                     onInsertField = { field -> onInsertField(entry, field) }
                 )
@@ -1512,12 +1517,11 @@ private fun ImeEmptyState(
 }
 
 @Composable
-private fun ImeEntryCard(id: Long, content: @Composable ColumnScope.() -> Unit) {
-    ElevatedCard(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
+private fun ImeEntryCard(id: Long, shape: RoundedCornerShape, expanded: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = if (expanded)
+            MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("ime_vault_entry_$id")
@@ -1530,12 +1534,10 @@ private fun ImeEntryCard(id: Long, content: @Composable ColumnScope.() -> Unit) 
 private fun ImeEntryIcon(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer),
+            .size(32.dp),
         contentAlignment = Alignment.Center
     ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onPrimaryContainer) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
             content()
         }
     }
@@ -1548,14 +1550,16 @@ private fun ImeEntryHeader(
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
     enabled: Boolean = true,
+    stackTrailing: Boolean = false,
     trailing: @Composable () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .heightIn(min = 52.dp)
+            .padding(start = 10.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ImeEntryIcon(content = icon)
@@ -1576,8 +1580,9 @@ private fun ImeEntryHeader(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            if (stackTrailing) trailing()
         }
-        trailing()
+        if (!stackTrailing) trailing()
     }
 }
 
@@ -1604,10 +1609,14 @@ private fun ImeEntryActions(content: @Composable FlowRowScope.() -> Unit) {
 }
 
 @Composable
-private fun ImeFillAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = false, icon: @Composable (() -> Unit)? = null) {
-    OutlinedButton(
+private fun ImeFillAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = false, primary: Boolean = false, icon: @Composable (() -> Unit)? = null) {
+    FilledTonalButton(
         onClick = onClick,
         modifier = if (singleLine) modifier.widthIn(min = 48.dp, max = 200.dp) else modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
     ) {
         if (icon != null) {
@@ -1619,30 +1628,47 @@ private fun ImeFillAction(label: String, onClick: () -> Unit, modifier: Modifier
 }
 
 @Composable
-private fun AuthenticatorEntryCard(entry: MonicaImeAuthenticatorEntry, onInsertCode: () -> Unit) {
-    ImeEntryCard(id = entry.id) {
-        ImeEntryHeader(
-            title = entry.title,
-            subtitle = listOf(entry.issuer, entry.accountName)
-                .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { entry.sourceLabel },
-            onClick = onInsertCode,
-            enabled = entry.code.isNotBlank(),
-            icon = { Icon(Icons.Default.VerifiedUser, contentDescription = null, modifier = Modifier.size(24.dp)) }
-        ) {
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = entry.code,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-                if (entry.remainingSeconds > 0) {
+private fun AuthenticatorEntryCard(entry: MonicaImeAuthenticatorEntry, shape: RoundedCornerShape, onInsertCode: () -> Unit) {
+    ImeEntryCard(id = entry.id, shape = shape) {
+        BoxWithConstraints {
+            val stacked = maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.3f
+            ImeEntryHeader(
+                title = entry.title,
+                subtitle = listOf(entry.accountName, entry.issuer)
+                    .filter { it.isNotBlank() && !it.equals(entry.title, ignoreCase = true) }
+                    .distinct().joinToString(" · ").ifBlank { entry.sourceLabel },
+                onClick = onInsertCode,
+                enabled = entry.code.isNotBlank(),
+                stackTrailing = stacked,
+                icon = { Icon(Icons.Default.VerifiedUser, contentDescription = null, modifier = Modifier.size(24.dp)) }
+            ) {
+                val code: @Composable () -> Unit = {
                     Text(
-                        text = stringResource(R.string.ime_totp_seconds_remaining, entry.remainingSeconds),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = entry.code,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1
                     )
+                }
+                val time: @Composable () -> Unit = {
+                    if (entry.remainingSeconds > 0) {
+                        Text(
+                            text = stringResource(R.string.ime_totp_seconds_remaining, entry.remainingSeconds),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+                if (stacked) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        code()
+                        time()
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.End) { code(); time() }
                 }
             }
         }
@@ -1653,11 +1679,12 @@ private fun AuthenticatorEntryCard(entry: MonicaImeAuthenticatorEntry, onInsertC
 @Composable
 private fun CardWalletEntryCard(
     entry: MonicaImeCardWalletEntry,
+    shape: RoundedCornerShape,
     onSmartFill: () -> Unit,
     onInsertField: (MonicaImeCardWalletField) -> Unit
 ) {
     var expanded by rememberSaveable(entry.id) { mutableStateOf(false) }
-    ImeEntryCard(id = entry.id) {
+    ImeEntryCard(id = entry.id, shape = shape, expanded = expanded) {
         ImeEntryHeader(
             title = entry.title,
             subtitle = listOf(entry.typeLabel, entry.subtitle)
@@ -1672,7 +1699,7 @@ private fun CardWalletEntryCard(
                 verticalAlignment = Alignment.CenterVertically) {
                 if (entry.supportsQuickFill) ImeFillAction(stringResource(R.string.ime_quick_fill), onClick = {
                     onSmartFill()
-                })
+                }, primary = true)
                 entry.fields.forEach { field ->
                     ImeFillAction(field.label, onClick = {
                         onInsertField(field)
@@ -1687,6 +1714,7 @@ private fun CardWalletEntryCard(
 @Composable
 private fun PasswordEntryCard(
     entry: MonicaImePasswordEntry,
+    shape: RoundedCornerShape,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
     observeCustomFields: (Long) -> Flow<List<ImeCustomFieldRow>>,
@@ -1718,7 +1746,7 @@ private fun PasswordEntryCard(
     }
     val appIcon = entry.packageName.takeIf { it.isNotBlank() }?.let { rememberAppIcon(it) }
 
-    ImeEntryCard(id = entry.id) {
+    ImeEntryCard(id = entry.id, shape = shape, expanded = expanded) {
         ImeEntryHeader(
             title = entry.title.ifBlank {
                 entry.website.ifBlank { stringResource(R.string.ime_untitled_account) }
@@ -1739,7 +1767,7 @@ private fun PasswordEntryCard(
                 .padding(horizontal = 12.dp).testTag("ime_primary_actions_${entry.id}"),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (entry.username.isNotBlank() || entry.password.isNotBlank()) {
-                    ImePasswordFillAction(stringResource(R.string.ime_quick_fill), onSmartFill)
+                    ImeFillAction(stringResource(R.string.ime_quick_fill), onSmartFill, singleLine = true, primary = true)
                 }
                 if (entry.password.isNotBlank()) ImePasswordFillAction(stringResource(R.string.password), onInsertPassword)
                 if (entry.username.isNotBlank()) {
