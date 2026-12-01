@@ -11,18 +11,18 @@
 
 [![Android 8.0+](image/badges/android-8.svg)](#getting-started) [![Kotlin](image/badges/kotlin.svg)](#getting-started) [![GPL-3.0](https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceGPLv3/licencegplv32.svg)](LICENSE) [![Stars](https://m3-markdown-badges.vercel.app/stars/1/3/Monica-Pass/Monica)](https://github.com/Monica-Pass/Monica/stargazers) [![Issues](https://m3-markdown-badges.vercel.app/issues/1/2/Monica-Pass/Monica)](https://github.com/Monica-Pass/Monica/issues)
 
-[![Release](image/badges/release.svg)](https://github.com/Monica-Pass/Monica/releases) [![Downloads](image/badges/downloads.svg)](https://github.com/Monica-Pass/Monica/releases) [![Last commit](image/badges/last-commit.svg)](https://github.com/Monica-Pass/Monica/commits)
+<a href="https://github.com/Monica-Pass/Monica/releases"><img src="image/badges/release.svg" alt="Release" height="24" /></a> <a href="https://github.com/Monica-Pass/Monica/releases"><img src="image/badges/downloads.svg" alt="Downloads" height="24" /></a>
 
-[![Telegram](image/badges/telegram-monica.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![QQ 1087865010](image/badges/qq-group.svg)](https://qm.qq.com/q/2vTdTkHV3u)
+<a href="https://t.me/+IZUDLL-vWOA1Y2U1"><img src="image/badges/telegram-monica.svg" alt="Telegram" height="24" /></a> <a href="https://qm.qq.com/q/2vTdTkHV3u"><img src="image/badges/qq-group.svg" alt="QQ 1087865010" height="24" /></a>
 
 <p align="center">
-  <a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/afdian-joyinjoester.svg" alt="Afdian" /></a>
-  <a href="https://ko-fi.com/joyinjoester"><img src="image/badges/kofi-support.svg" alt="Ko-fi" /></a>
+  <a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/afdian-joyinjoester.svg" alt="Afdian" height="24" /></a>
+  <a href="https://ko-fi.com/joyinjoester"><img src="image/badges/kofi-support.svg" alt="Ko-fi" height="24" /></a>
   <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW">
-    <img src="image/badges/paypal-support.svg" alt="通过 PayPal 支持 Monica" />
+    <img src="image/badges/paypal-support.svg" alt="PayPal" height="24" />
   </a>
   <a href="https://liberapay.com/JoyinJoester">
-    <img src="image/badges/liberapay-eur.svg" alt="Liberapay · EUR (€)" />
+    <img src="image/badges/liberapay-eur.svg" alt="Liberapay" height="24" />
   </a>
 </p>
 

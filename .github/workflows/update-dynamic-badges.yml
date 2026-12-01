@@ -29,7 +29,7 @@ jobs:
         run: python .github/scripts/update_dynamic_badges.py
       - name: Commit badge changes
         run: |
-          git add -- image/badges/release.svg image/badges/downloads.svg image/badges/last-commit.svg
+          git add -- image/badges/release.svg image/badges/downloads.svg
           if git diff --cached --quiet; then
             exit 0
           fi
