@@ -23,13 +23,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Test the badge updater
+        run: python -m unittest discover -s .github/scripts -p test_update_dynamic_badges.py
       - name: Regenerate the dynamic SVGs
         env:
           GH_TOKEN: ${{ github.token }}
         run: python .github/scripts/update_dynamic_badges.py
       - name: Commit badge changes
         run: |
-          git add -- image/badges/release.svg image/badges/downloads.svg
+          git add -- image/badges/release.svg image/badges/downloads.svg image/badges/stars.svg image/badges/issues.svg
           if git diff --cached --quiet; then
             exit 0
           fi

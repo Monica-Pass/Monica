@@ -67,3 +67,11 @@ GITHUB_TOKEN="$(gh auth token)" DRY_RUN=1 node .github/scripts/sync-atomgit-rele
 ```bash
 node --test .github/scripts/sync-atomgit-*.test.js
 ```
+
+## README 动态徽章
+
+`update_dynamic_badges.py` 直接读取 GitHub API，将 Stars、Issues、Release 和 Downloads 生成到 `image/badges/`。README 使用仓库内图片，不在读者打开页面时请求第三方动态徽章服务。Stars／Issues 保留 30px，Release／Downloads 保留 24px；Issues 沿用 GitHub 仓库的 `open_issues_count` 口径，包含未关闭的拉取请求。
+
+`Update README badges` 每天北京时间 11:47、发布 Release 时或手动触发时更新。数字以最近一次成功任务为准，定时任务可能延迟。所有 API 读取和 SVG 生成成功后才写文件；API 超时、限流或数量无效会令任务失败，不提交替代图片，README 继续显示上一份已提交的 SVG。
+
+运行 `python -m unittest discover -s .github/scripts -p test_update_dynamic_badges.py` 验证正常生成、分页和失败时保留旧图片。工作流使用自带的 `GITHUB_TOKEN`，无须额外配置第三方服务。
