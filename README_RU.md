@@ -188,14 +188,15 @@ cd "Monica for Android"
 
 ## Сообщество и поддержка
 
-[Telegram](https://t.me/+IZUDLL-vWOA1Y2U1) · [QQ · 1087865010](https://qm.qq.com/q/2vTdTkHV3u)
+Присоединяйтесь к обсуждению в Telegram или QQ. Об ошибках и пожеланиях к функциям пишите в GitHub Issues.
 
-- Ошибки и предложения：[Основной репозиторий Monica](https://github.com/Monica-Pass/Monica/issues)
-- [Поддержка](#support)
+[![Присоединиться к группе в Telegram](https://ziadoua.github.io/m3-Markdown-Badges/badges/Telegram/telegram2.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![Вступить в группу QQ 1087865010](image/badges/qq-group.svg)](https://qm.qq.com/q/2vTdTkHV3u) [![Сообщить об ошибке или предложить функцию на GitHub](https://ziadoua.github.io/m3-Markdown-Badges/badges/Github/github2.svg)](https://github.com/Monica-Pass/Monica/issues) [![Поддержать Monica](https://ziadoua.github.io/m3-Markdown-Badges/badges/Sponsor/sponsor2.svg)](#support)
 
 ### Сборка F-Droid и контакты
 
-For F-Droid metadata or packaging issues, contact: [joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
+По вопросам метаданных или сборки пакета F-Droid пишите на почту:
+
+[![Написать письмо](https://ziadoua.github.io/m3-Markdown-Badges/badges/Mail/mail2.svg) joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
 
 **Дружественные ссылки** · [Linux.do](https://linux.do) · [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
 

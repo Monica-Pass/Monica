@@ -186,16 +186,17 @@ cd "Monica for Android"
 
 <a id="community"></a>
 
-## Cong Dong Va Ho Tro
+## Cộng đồng và hỗ trợ
 
-[Telegram](https://t.me/+IZUDLL-vWOA1Y2U1) · [QQ · 1087865010](https://qm.qq.com/q/2vTdTkHV3u)
+Tham gia thảo luận trên Telegram hoặc QQ. Để báo lỗi hoặc đề xuất tính năng, hãy dùng GitHub Issues.
 
-- Báo lỗi và đề xuất tính năng：[Kho Monica chính](https://github.com/Monica-Pass/Monica/issues)
-- [Ung Ho](#support)
+[![Tham gia nhóm Telegram](https://ziadoua.github.io/m3-Markdown-Badges/badges/Telegram/telegram2.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![Tham gia nhóm QQ 1087865010](image/badges/qq-group.svg)](https://qm.qq.com/q/2vTdTkHV3u) [![Báo lỗi hoặc đề xuất tính năng trên GitHub](https://ziadoua.github.io/m3-Markdown-Badges/badges/Github/github2.svg)](https://github.com/Monica-Pass/Monica/issues) [![Ủng hộ Monica](https://ziadoua.github.io/m3-Markdown-Badges/badges/Sponsor/sponsor2.svg)](#support)
 
 ### Đóng gói và liên hệ F-Droid
 
-For F-Droid metadata or packaging issues, contact: [joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
+Nếu có thắc mắc về siêu dữ liệu hoặc việc đóng gói cho F-Droid, hãy gửi email đến:
+
+[![Gửi email](https://ziadoua.github.io/m3-Markdown-Badges/badges/Mail/mail2.svg) joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
 
 **Lien Ket Ban Be** · [Linux.do](https://linux.do) · [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
 

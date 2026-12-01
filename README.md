@@ -231,14 +231,15 @@ cd "Monica for Android"
 
 ## 社区与支持
 
-[Telegram](https://t.me/+IZUDLL-vWOA1Y2U1) · [QQ · 1087865010](https://qm.qq.com/q/2vTdTkHV3u)
+欢迎加入 Telegram 或 QQ 群讨论。反馈问题或提出功能建议，请使用 GitHub Issues。
 
-- 问题反馈与功能建议：[Monica 主仓库](https://github.com/Monica-Pass/Monica/issues)
-- [赞助支持](#support)
+[![加入 Telegram 群](https://ziadoua.github.io/m3-Markdown-Badges/badges/Telegram/telegram2.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![加入 QQ 群 1087865010](image/badges/qq-group.svg)](https://qm.qq.com/q/2vTdTkHV3u) [![在 GitHub 上反馈问题或提出建议](https://ziadoua.github.io/m3-Markdown-Badges/badges/Github/github2.svg)](https://github.com/Monica-Pass/Monica/issues) [![赞助 Monica](https://ziadoua.github.io/m3-Markdown-Badges/badges/Sponsor/sponsor2.svg)](#support)
 
 ### F-Droid 打包与联系
 
-F-Droid 元数据或打包问题： [joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
+F-Droid 元数据或打包问题，请发邮件联系：
+
+[![发送邮件](https://ziadoua.github.io/m3-Markdown-Badges/badges/Mail/mail2.svg) joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
 
 **友情链接** · [Linux.do](https://linux.do) · [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
 

@@ -207,14 +207,15 @@ Contributions via Issues and PRs are welcome.
 
 ## Community and support
 
-[Telegram](https://t.me/+IZUDLL-vWOA1Y2U1) · [QQ · 1087865010](https://qm.qq.com/q/2vTdTkHV3u)
+Join the conversation on Telegram or QQ. Use GitHub Issues for bug reports and feature requests.
 
-- Bug reports and feature requests：[Main Monica repository](https://github.com/Monica-Pass/Monica/issues)
-- [Support](#support)
+[![Join the Telegram group](https://ziadoua.github.io/m3-Markdown-Badges/badges/Telegram/telegram2.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![Join QQ group 1087865010](image/badges/qq-group.svg)](https://qm.qq.com/q/2vTdTkHV3u) [![Report a bug or request a feature on GitHub](https://ziadoua.github.io/m3-Markdown-Badges/badges/Github/github2.svg)](https://github.com/Monica-Pass/Monica/issues) [![Sponsor Monica](https://ziadoua.github.io/m3-Markdown-Badges/badges/Sponsor/sponsor2.svg)](#support)
 
 ### F-Droid packaging and contact
 
-For F-Droid metadata or packaging issues, contact: [joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
+For F-Droid metadata or packaging questions, email:
+
+[![Send email](https://ziadoua.github.io/m3-Markdown-Badges/badges/Mail/mail2.svg) joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
 
 **Friend Links** · [Linux.do](https://linux.do) · [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
 
