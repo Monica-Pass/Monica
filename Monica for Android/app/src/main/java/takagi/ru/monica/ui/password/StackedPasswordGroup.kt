@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -133,86 +134,49 @@ fun StackedPasswordGroup(
         return
     }
 
-    // 多密码合并卡片：普通模式显示为普通单卡代理，点击后仍进入多密码详情；多选模式保留多密码卡。
+    // Keep the project row and its swipe state mounted when only its action changes.
     if (isMergedPasswordCard) {
-        if (isSelectionMode) {
-            takagi.ru.monica.ui.gestures.SwipeActions(
-                onSwipeLeft = { onSwipeLeft(leadPassword) },
-                onSwipeRight = { onGroupSwipeRight(passwords) },
-                isSwiped = leadPassword.id == swipedItemId,
-                enabled = true
-            ) {
-                MultiPasswordEntryCard(
-                    passwords = passwords,
-                    onClick = { password ->
-                        if (isSelectionMode) {
-                            onToggleSelection(password.id)
-                        } else {
-                            onPasswordClick(password)
-                        }
-                    },
-                    onCardClick = if (!isSelectionMode) {
-                        { onOpenMultiPasswordDialog(passwords) }
-                    } else null,
-                    onLongClick = { onLongClick(leadPassword) },
-                    onToggleFavorite = { password -> onToggleFavorite(password) },
-                    onToggleGroupCover = null,
-                    isSelectionMode = isSelectionMode,
-                    selectedPasswords = selectedPasswords,
-                    canSetGroupCover = false,
-                    hasGroupCover = false,
-                    isInExpandedGroup = false,
-                    iconCardsEnabled = iconCardsEnabled,
-                    unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
-                    passwordCardDisplayMode = passwordCardDisplayMode,
-                    passwordCardDisplayFields = passwordCardDisplayFields,
-                    showAuthenticator = showAuthenticator,
-                    hideOtherContentWhenAuthenticator = hideOtherContentWhenAuthenticator,
-                    totpTimeOffsetSeconds = totpTimeOffsetSeconds,
-                    smoothAuthenticatorProgress = smoothAuthenticatorProgress,
-                    decryptAuthenticatorKey = decryptAuthenticatorKey
-                )
-            }
-        } else {
-            val displayEntry = leadPassword.copy(
-                isFavorite = passwords.all { it.isFavorite }
+        val displayEntry = leadPassword.copy(
+            isFavorite = passwords.all { it.isFavorite }
+        )
+        takagi.ru.monica.ui.gestures.SwipeActions(
+            onSwipeLeft = { onSwipeLeft(leadPassword) },
+            onSwipeRight = { onGroupSwipeRight(passwords) },
+            isSwiped = leadPassword.id == swipedItemId,
+            enabled = true
+        ) {
+            PasswordEntryCard(
+                entry = displayEntry,
+                onClick = {
+                    if (isSelectionMode) onToggleSelection(leadPassword.id) else onOpenMultiPasswordDialog(passwords)
+                },
+                onLongClick = { onLongClick(leadPassword) },
+                onToggleFavorite = { passwords.forEach(onToggleFavorite) },
+                onToggleGroupCover = null,
+                isSelectionMode = isSelectionMode,
+                isSelected = isSelectionMode && passwords.any { it.id in selectedPasswords },
+                checked = passwords.all { it.id in selectedPasswords },
+                rowModifier = Modifier.testTag("password_project_card"),
+                canSetGroupCover = false,
+                isInExpandedGroup = false,
+                isSingleCard = true,
+                iconCardsEnabled = iconCardsEnabled,
+                unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
+                passwordCardDisplayMode = passwordCardDisplayMode,
+                passwordCardDisplayFields = passwordCardDisplayFields,
+                showAuthenticator = showAuthenticator,
+                hideOtherContentWhenAuthenticator = hideOtherContentWhenAuthenticator,
+                totpTimeOffsetSeconds = totpTimeOffsetSeconds,
+                smoothAuthenticatorProgress = smoothAuthenticatorProgress,
+                decryptAuthenticatorKey = decryptAuthenticatorKey,
+                enableSharedBounds = enableSharedBounds
             )
-            takagi.ru.monica.ui.gestures.SwipeActions(
-                onSwipeLeft = { onSwipeLeft(leadPassword) },
-                onSwipeRight = { onGroupSwipeRight(passwords) },
-                isSwiped = leadPassword.id == swipedItemId,
-                enabled = true
-            ) {
-                PasswordEntryCard(
-                    entry = displayEntry,
-                    onClick = { onOpenMultiPasswordDialog(passwords) },
-                    onLongClick = { onLongClick(leadPassword) },
-                    onToggleFavorite = { passwords.forEach(onToggleFavorite) },
-                    onToggleGroupCover = null,
-                    isSelectionMode = false,
-                    isSelected = false,
-                    canSetGroupCover = false,
-                    isInExpandedGroup = false,
-                    isSingleCard = true,
-                    iconCardsEnabled = iconCardsEnabled,
-                    unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
-                    passwordCardDisplayMode = passwordCardDisplayMode,
-                    passwordCardDisplayFields = passwordCardDisplayFields,
-                    showAuthenticator = showAuthenticator,
-                    hideOtherContentWhenAuthenticator = hideOtherContentWhenAuthenticator,
-                    totpTimeOffsetSeconds = totpTimeOffsetSeconds,
-                    smoothAuthenticatorProgress = smoothAuthenticatorProgress,
-                    decryptAuthenticatorKey = decryptAuthenticatorKey,
-                    enableSharedBounds = enableSharedBounds
-                )
-            }
         }
         return
     }
     
     // 否则使用原有的堆叠逻辑
     val isGroupFavorited = summary.isGroupFavorited
-    val hasGroupCover = summary.hasGroupCover
     
     // ALWAYS_EXPANDED has returned above, so the stack transition only follows
     // the actual expanded state. One transition clock keeps all properties in sync.
@@ -340,7 +304,7 @@ fun StackedPasswordGroup(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onToggleExpand() }
-                                    .padding(16.dp),
+                                    .padding(start = 16.dp, top = 16.dp, end = PasswordActionEndInset, bottom = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -404,20 +368,15 @@ fun StackedPasswordGroup(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            if (isSelectionMode) {
-                                                androidx.compose.material3.Checkbox(
-                                                    checked = isSelected,
-                                                    onCheckedChange = { onGroupSwipeRight(passwords) }
-                                                )
-                                            } else {
-                                                if (isGroupFavorited) {
-                                                    Icon(
-                                                        Icons.Default.Favorite,
-                                                        contentDescription = stringResource(R.string.favorite),
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(20.dp)
+                                            if (isGroupFavorited) {
+                                                Box(Modifier.size(20.dp)) {
+                                                    if (!isSelectionMode) Icon(
+                                                        Icons.Default.Favorite, stringResource(R.string.favorite),
+                                                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxSize()
                                                     )
                                                 }
+                                            }
+                                            PasswordCardEndAction(isSelectionMode, isSelected, { onGroupSwipeRight(passwords) }) {
                                                 Icon(
                                                     Icons.Default.ExpandMore,
                                                     contentDescription = stringResource(R.string.expand),
@@ -561,39 +520,6 @@ fun StackedPasswordGroup(
                                                             decryptAuthenticatorKey = decryptAuthenticatorKey,
                                                             enableSharedBounds = enableSharedBounds
                                                         )
-                                                    } else if (isSelectionMode) {
-                                                        MultiPasswordEntryCard(
-                                                            passwords = passwordGroup,
-                                                            onClick = { password ->
-                                                                if (isSelectionMode) {
-                                                                    onToggleSelection(password.id)
-                                                                } else {
-                                                                    onPasswordClick(password)
-                                                                }
-                                                            },
-                                                            onCardClick = if (!isSelectionMode) {
-                                                                { onOpenMultiPasswordDialog(passwordGroup) }
-                                                            } else null,
-                                                            onLongClick = { onLongClick(groupLeadPassword) },
-                                                            onToggleFavorite = { password -> onToggleFavorite(password) },
-                                                            onToggleGroupCover = if (passwords.size > 1) {
-                                                                { password -> onToggleGroupCover(password) }
-                                                            } else null,
-                                                            isSelectionMode = isSelectionMode,
-                                                            selectedPasswords = selectedPasswords,
-                                                            canSetGroupCover = passwords.size > 1,
-                                                            hasGroupCover = hasGroupCover,
-                                                            isInExpandedGroup = true, // We are inside the expanded container
-                                                            iconCardsEnabled = iconCardsEnabled,
-                                                            unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
-                                                            passwordCardDisplayMode = passwordCardDisplayMode,
-                                                            passwordCardDisplayFields = passwordCardDisplayFields,
-                                                            showAuthenticator = showAuthenticator,
-                                                            hideOtherContentWhenAuthenticator = hideOtherContentWhenAuthenticator,
-                                                            totpTimeOffsetSeconds = totpTimeOffsetSeconds,
-                                                            smoothAuthenticatorProgress = smoothAuthenticatorProgress,
-                                                            decryptAuthenticatorKey = decryptAuthenticatorKey
-                                                        )
                                                     } else {
                                                         val displayEntry = groupLeadPassword.copy(
                                                             isFavorite = passwordGroup.all { it.isFavorite },
@@ -601,7 +527,10 @@ fun StackedPasswordGroup(
                                                         )
                                                         PasswordEntryCard(
                                                             entry = displayEntry,
-                                                            onClick = { onOpenMultiPasswordDialog(passwordGroup) },
+                                                            onClick = {
+                                                                if (isSelectionMode) onToggleSelection(groupLeadPassword.id)
+                                                                else onOpenMultiPasswordDialog(passwordGroup)
+                                                            },
                                                             onLongClick = { onLongClick(groupLeadPassword) },
                                                             onToggleFavorite = { passwordGroup.forEach(onToggleFavorite) },
                                                             onToggleGroupCover = if (passwords.size > 1) {
@@ -611,8 +540,10 @@ fun StackedPasswordGroup(
                                                                     onToggleGroupCover(coverTarget)
                                                                 }
                                                             } else null,
-                                                            isSelectionMode = false,
-                                                            isSelected = false,
+                                                            isSelectionMode = isSelectionMode,
+                                                            isSelected = isSelectionMode && passwordGroup.any { it.id in selectedPasswords },
+                                                            checked = passwordGroup.all { it.id in selectedPasswords },
+                                                            rowModifier = Modifier.testTag("password_project_card"),
                                                             canSetGroupCover = passwords.size > 1,
                                                             isInExpandedGroup = true, // We are inside the expanded container
                                                             isSingleCard = false,

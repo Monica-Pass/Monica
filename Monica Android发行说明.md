@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 在密码页进入或退出多选时，单项、项目与折叠堆叠卡保持原来的高度，复选框在同一列对齐。单卡因显示字段增减而改变高度时平滑过渡，开启“减少动画”时直接切换。
+
 - OLED 绝对深色降低密码堆叠卡、常用卡片和最近列表的亮度，保留纯黑背景与清晰的选中态。
 
 - 配色按组排列，选中时三色色标从圆形平滑变为原生九瓣形，百分比使用太阳形徽章，对比度调节复用生成器的触感滚轮。再次点按已选配色，可预览并调整风格、对比度、反转色相和主色；每套方案单独保存，取消不改变当前主题。
@@ -31,6 +33,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- On the password page, entering or leaving selection keeps entries, projects and collapsed stacks in place. Their checkboxes share one column. Standalone cards resize smoothly when display fields change, or immediately with reduced motion.
 
 - OLED mode darkens password stacks, wallet card faces and recent rows while preserving the black canvas and selection colors.
 
