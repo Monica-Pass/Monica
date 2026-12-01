@@ -120,7 +120,7 @@ MDBX 是 Monica 正在推进的本地优先加密 vault 格式。它不是简单
 如果 Monica 对你有帮助，欢迎支持持续开发与安全投入。
 
 <div align="center">
-<img src="image/support_author.jpg" alt="Support Monica" width="320"/>
+<a href="image/support_author.jpg"><img src="image/support_author.webp" alt="微信和支付宝赞助二维码" width="320"/></a>
 <br/>
 <sub>微信 / 支付宝扫码支持</sub>
 </div>

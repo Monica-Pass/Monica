@@ -118,7 +118,7 @@ If you want to integrate MDBX in another client, start with the [MDBX workspace 
 If Monica helps your workflow, consider supporting development and security improvements.
 
 <div align="center">
-<img src="image/support_author.jpg" alt="Support Monica" width="320"/>
+<a href="image/support_author.jpg"><img src="image/support_author.webp" alt="WeChat and Alipay donation QR codes" width="320"/></a>
 <br/>
 <sub>Scan with WeChat or Alipay</sub>
 </div>

@@ -104,7 +104,7 @@ MDBX は Monica が開発中のローカル優先暗号化 vault 形式です。
 Monica が役に立った場合は、継続開発とセキュリティ強化への支援をご検討ください。
 
 <div align="center">
-<img src="image/support_author.jpg" alt="Support Monica" width="320"/>
+<a href="image/support_author.jpg"><img src="image/support_author.webp" alt="WeChat・Alipay の寄付用QRコード" width="320"/></a>
 <br/>
 <sub>WeChat / Alipay で支援</sub>
 </div>

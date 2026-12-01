@@ -104,7 +104,7 @@ Neu ban muon tich hop MDBX vao client khac, hay bat dau voi [MDBX workspace READ
 Neu Monica huu ich cho ban, hay can nhac ung ho de duy tri phat trien va nang cap bao mat.
 
 <div align="center">
-<img src="image/support_author.jpg" alt="Support Monica" width="320"/>
+<a href="image/support_author.jpg"><img src="image/support_author.webp" alt="Mã QR ủng hộ qua WeChat và Alipay" width="320"/></a>
 <br/>
 <sub>Ho tro qua WeChat / Alipay</sub>
 </div>

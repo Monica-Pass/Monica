@@ -104,7 +104,7 @@ MDBX — это разрабатываемый Monica локально-орие�
 Если Monica помогает в работе, рассмотрите поддержку разработки и улучшений безопасности.
 
 <div align="center">
-<img src="image/support_author.jpg" alt="Support Monica" width="320"/>
+<a href="image/support_author.jpg"><img src="image/support_author.webp" alt="QR-коды для пожертвований через WeChat и Alipay" width="320"/></a>
 <br/>
 <sub>Сканируйте WeChat или Alipay</sub>
 </div>
