@@ -112,11 +112,11 @@ Monica が役に立った場合は、継続開発とセキュリティ強化へ�
 <br/>
 
 <div align="center">
-<a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/pay-afdian.svg" alt="Afdian" height="48" /></a>&nbsp;&nbsp;
-<a href="https://ko-fi.com/joyinjoester"><img src="image/badges/pay-kofi.svg" alt="Ko-fi" height="48" /></a>
+<a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/ja/pay-afdian.svg" alt="Afdianで支援" height="48" /></a>&nbsp;&nbsp;
+<a href="https://ko-fi.com/joyinjoester"><img src="image/badges/ja/pay-kofi.svg" alt="Ko-fiで支援" height="48" /></a>
 <br />
-<a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/pay-paypal.svg" alt="PayPal" height="48" /></a>&nbsp;&nbsp;
-<a href="https://liberapay.com/JoyinJoester"><img src="image/badges/pay-liberapay.svg" alt="Liberapay" height="48" /></a>
+<a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/ja/pay-paypal.svg" alt="PayPalで支援" height="48" /></a>&nbsp;&nbsp;
+<a href="https://liberapay.com/JoyinJoester"><img src="image/badges/ja/pay-liberapay.svg" alt="Liberapayで支援" height="48" /></a>
 </div>
 
 支援金の主な用途:

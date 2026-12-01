@@ -112,11 +112,11 @@ Neu Monica huu ich cho ban, hay can nhac ung ho de duy tri phat trien va nang ca
 <br/>
 
 <div align="center">
-<a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/pay-afdian.svg" alt="Afdian" height="48" /></a>&nbsp;&nbsp;
-<a href="https://ko-fi.com/joyinjoester"><img src="image/badges/pay-kofi.svg" alt="Ko-fi" height="48" /></a>
+<a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/vi/pay-afdian.svg" alt="Ủng hộ qua Afdian" height="48" /></a>&nbsp;&nbsp;
+<a href="https://ko-fi.com/joyinjoester"><img src="image/badges/vi/pay-kofi.svg" alt="Ủng hộ qua Ko-fi" height="48" /></a>
 <br />
-<a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/pay-paypal.svg" alt="PayPal" height="48" /></a>&nbsp;&nbsp;
-<a href="https://liberapay.com/JoyinJoester"><img src="image/badges/pay-liberapay.svg" alt="Liberapay" height="48" /></a>
+<a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/vi/pay-paypal.svg" alt="Ủng hộ qua PayPal" height="48" /></a>&nbsp;&nbsp;
+<a href="https://liberapay.com/JoyinJoester"><img src="image/badges/vi/pay-liberapay.svg" alt="Ủng hộ qua Liberapay" height="48" /></a>
 </div>
 
 Nguon ung ho duoc uu tien cho:

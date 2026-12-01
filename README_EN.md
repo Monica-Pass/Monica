@@ -126,11 +126,11 @@ If Monica helps your workflow, consider supporting development and security impr
 <br/>
 
 <div align="center">
-<a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/pay-afdian.svg" alt="Afdian" height="48" /></a>&nbsp;&nbsp;
-<a href="https://ko-fi.com/joyinjoester"><img src="image/badges/pay-kofi.svg" alt="Ko-fi" height="48" /></a>
+<a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/en/pay-afdian.svg" alt="Donate via Afdian" height="48" /></a>&nbsp;&nbsp;
+<a href="https://ko-fi.com/joyinjoester"><img src="image/badges/en/pay-kofi.svg" alt="Donate via Ko-fi" height="48" /></a>
 <br />
-<a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/pay-paypal.svg" alt="PayPal" height="48" /></a>&nbsp;&nbsp;
-<a href="https://liberapay.com/JoyinJoester"><img src="image/badges/pay-liberapay.svg" alt="Liberapay" height="48" /></a>
+<a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/en/pay-paypal.svg" alt="Donate via PayPal" height="48" /></a>&nbsp;&nbsp;
+<a href="https://liberapay.com/JoyinJoester"><img src="image/badges/en/pay-liberapay.svg" alt="Donate via Liberapay" height="48" /></a>
 </div>
 
 Your support mainly funds:

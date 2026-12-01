@@ -112,11 +112,11 @@ MDBX — это разрабатываемый Monica локально-орие�
 <br/>
 
 <div align="center">
-<a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/pay-afdian.svg" alt="Afdian" height="48" /></a>&nbsp;&nbsp;
-<a href="https://ko-fi.com/joyinjoester"><img src="image/badges/pay-kofi.svg" alt="Ko-fi" height="48" /></a>
+<a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/ru/pay-afdian.svg" alt="Помочь через Afdian" height="48" /></a>&nbsp;&nbsp;
+<a href="https://ko-fi.com/joyinjoester"><img src="image/badges/ru/pay-kofi.svg" alt="Помочь через Ko-fi" height="48" /></a>
 <br />
-<a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/pay-paypal.svg" alt="PayPal" height="48" /></a>&nbsp;&nbsp;
-<a href="https://liberapay.com/JoyinJoester"><img src="image/badges/pay-liberapay.svg" alt="Liberapay" height="48" /></a>
+<a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/ru/pay-paypal.svg" alt="Помочь через PayPal" height="48" /></a>&nbsp;&nbsp;
+<a href="https://liberapay.com/JoyinJoester"><img src="image/badges/ru/pay-liberapay.svg" alt="Помочь через Liberapay" height="48" /></a>
 </div>
 
 Поддержка в первую очередь идет на:
