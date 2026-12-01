@@ -1344,7 +1344,11 @@ fun SimpleMainScreen(
             recordOverviewOpen { passwordViewModel.allPasswordsForUi.value.firstOrNull { it.id == passwordId }?.vaultOverviewKey() }
             if (appSettings.passwordListQuickAccessEnabled) {
                 scope.launch {
-                    passwordQuickAccessManager.recordOpen(passwordId)
+                    try {
+                        passwordQuickAccessManager.recordOpen(passwordId)
+                    } catch (error: java.io.IOException) {
+                        android.util.Log.w("PasswordQuickAccess", "Unable to save usage", error)
+                    }
                 }
             }
             if (isCompactWidth) {

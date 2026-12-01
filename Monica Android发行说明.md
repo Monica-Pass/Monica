@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 最近打开与常用改为 M3E 连体切换与分组列表，账号使用完整宽度，次数／日期自动换行，空账号不再显示横杠；少量项目和大字号也能滚动，切换列表不保留旧条目，防止连续点击重复打开。日期随应用语言更新，并补齐统计写入失败处理和次数上限保护。
+
 - 选色器改为二维饱和度／亮度色板与竖向彩虹色相条，拖动实时预览；可精确输入或手动复制粘贴色值、选择快捷色板及还原起始颜色。取消／保存固定在底部，无效色值禁止保存，并支持键盘、无障碍调节与大字号滚动。
 
 - 配色微调与自定义五色页面支持整页实时预览：风格、色相、主色和对比度调整即时呈现，选色弹窗同步变色；保存/应用后保留，取消或返回恢复原设置，支持减少动画和大字号。
@@ -39,6 +41,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Recent & frequent uses connected M3E controls and grouped rows, with full-width account text and wrapping usage metadata. Short lists also scroll at large text sizes; empty identities omit the placeholder. Mode switches remove outgoing rows immediately and repeated taps open only once. Dates follow the app locale; usage writes handle I/O failures and counts saturate safely.
 
 - The color picker now has a two-dimensional saturation/brightness field and vertical rainbow hue strip with live preview. Enter, copy or paste a hex color, use quick swatches, or reset to the opening color. Cancel/Save stay at the bottom; invalid values cannot be saved. Keyboard, accessibility adjustments and large text are supported.
 

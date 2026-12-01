@@ -1,8 +1,6 @@
 package takagi.ru.monica.ui.components
 
-import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import takagi.ru.monica.data.PasswordEntry
@@ -79,7 +77,7 @@ class PasswordQuickAccessSheetTest {
     }
 
     @Test
-    fun identityShowsAccountBeforeNormalizedSiteAndHasFallback() {
+    fun identityShowsAccountBeforeNormalizedSiteAndOmitsEmptyPlaceholder() {
         val entry = passwordEntry(
             id = 1L,
             username = "alice@example.com",
@@ -91,29 +89,18 @@ class PasswordQuickAccessSheetTest {
             passwordQuickAccessIdentity(entry)
         )
         assertEquals(
-            "-",
+            "",
             passwordQuickAccessIdentity(passwordEntry(id = 2L))
         )
     }
 
     @Test
-    fun sheetKeepsCompactBoundedListAndStableLazyKeys() {
-        val source = projectFile(
-            "app/src/main/java/takagi/ru/monica/ui/components/PasswordQuickAccessSheet.kt"
-        ).readText()
-
-        assertFalse(source.contains("fillMaxHeight"))
-        assertFalse(source.contains("heightIn(min ="))
-        assertTrue(source.contains("heightIn(max = 560.dp)"))
-        assertTrue(source.contains("QUICK_ACCESS_COMPACT_LIST_LIMIT"))
-        assertTrue(source.contains("activeItems.size <= QUICK_ACCESS_COMPACT_LIST_LIMIT"))
-        assertTrue(source.contains("rememberLazyListState()"))
-        assertTrue(source.contains("key = { it.entry.id }"))
-        assertTrue(source.contains("rememberAutoMatchedSimpleIcon("))
-        assertTrue(source.contains("rememberFavicon("))
-        assertTrue(source.contains("contentWindowInsets = {"))
-        assertTrue(source.contains("WindowInsets(0, 0, 0, 0)"))
-        assertTrue(source.contains("nestedScroll(topHandoffConnection)"))
+    fun nativeKeePassIdsAndSameTitleEntriesRetainIndependentCounts() {
+        val nativeId = 0x4000000000000001L
+        val rows = listOf(item(1, 2, 100), item(nativeId, 7, 200))
+            .map { it.copy(entry = it.entry.copy(title = "Same title")) }
+        assertEquals(listOf(nativeId, 1L), rankFrequentPasswordQuickAccessItems(rows).map { it.entry.id })
+        assertEquals(listOf(7, 2), rankFrequentPasswordQuickAccessItems(rows).map { it.openCount })
     }
 
     private fun item(id: Long, openCount: Int, lastOpenedAt: Long): PasswordQuickAccessItem {
@@ -138,15 +125,4 @@ class PasswordQuickAccessSheetTest {
         )
     }
 
-    private fun projectFile(relativePath: String): File {
-        var directory = File(requireNotNull(System.getProperty("user.dir"))).canonicalFile
-        while (
-            directory.parentFile != null &&
-            !File(directory, "settings.gradle").exists() &&
-            !File(directory, "settings.gradle.kts").exists()
-        ) {
-            directory = directory.parentFile!!.canonicalFile
-        }
-        return File(directory, relativePath)
-    }
 }

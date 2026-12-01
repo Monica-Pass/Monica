@@ -22,7 +22,9 @@ data class PasswordQuickAccessRecord(
     val lastOpenedAt: Long
 )
 
-class PasswordQuickAccessManager(private val context: Context) {
+class PasswordQuickAccessManager internal constructor(private val store: DataStore<Preferences>) {
+
+    constructor(context: Context) : this(context.applicationContext.passwordQuickAccessDataStore)
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -31,7 +33,7 @@ class PasswordQuickAccessManager(private val context: Context) {
         private const val MAX_RECORDS = 400
     }
 
-    val recordsFlow: Flow<List<PasswordQuickAccessRecord>> = context.passwordQuickAccessDataStore.data
+    val recordsFlow: Flow<List<PasswordQuickAccessRecord>> = store.data
         .map { preferences ->
             decodeRecords(preferences[QUICK_ACCESS_KEY])
         }
@@ -42,7 +44,7 @@ class PasswordQuickAccessManager(private val context: Context) {
     suspend fun recordOpen(passwordId: Long) {
         if (passwordId <= 0L) return
 
-        context.passwordQuickAccessDataStore.edit { preferences ->
+        store.edit { preferences ->
             val existing = decodeRecords(preferences[QUICK_ACCESS_KEY])
                 .associateBy { it.passwordId }
                 .toMutableMap()
@@ -51,7 +53,7 @@ class PasswordQuickAccessManager(private val context: Context) {
             val current = existing[passwordId]
             existing[passwordId] = PasswordQuickAccessRecord(
                 passwordId = passwordId,
-                openCount = (current?.openCount ?: 0) + 1,
+                openCount = (current?.openCount ?: 0).coerceAtMost(Int.MAX_VALUE - 1) + 1,
                 lastOpenedAt = now
             )
 
