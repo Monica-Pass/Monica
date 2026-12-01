@@ -19,7 +19,7 @@ class WalletSelectionStackOrderTest {
         val cards = cards(1, 2, 3, 4, 5)
         val before = projectWalletStacks(cards, stacks, selectionMode = true)
         val after = prepareWalletSelectionEntries(before, cards, setOf("a"))
-        assertEquals(listOf("stack:a", "stack:b", "card:3", "card:4", "selection:unstacked", "card:5"), after.map { it.key })
+        assertEquals(listOf("stack:a", "stack:b", "card:3", "card:4", "card:5"), after.map { it.key })
         val header = after.first() as WalletStackListEntry.SelectionHeader
         assertEquals(listOf(1L, 2L), header.cards.map { it.id })
         assertEquals(2L, header.cover!!.id)
@@ -33,7 +33,7 @@ class WalletSelectionStackOrderTest {
         val moved = reorderWalletSelectionCards(cards, before[0], before[1])
         assertEquals(listOf(3L, 4L, 1L, 2L, 5L), moved.map { it.id })
         val immediate = prepareWalletSelectionEntries(before, moved, setOf("a", "b"))
-        assertEquals(listOf("stack:b", "stack:a", "selection:unstacked", "card:5"), immediate.map { it.key })
+        assertEquals(listOf("stack:b", "stack:a", "card:5"), immediate.map { it.key })
         assertEquals(immediate, rows(moved))
         assertEquals(cards, reorderWalletSelectionCards(moved, immediate[1], immediate[0]))
         assertEquals(listOf(1L, 2L), stacks[0].memberIds)
@@ -50,14 +50,35 @@ class WalletSelectionStackOrderTest {
         assertEquals(listOf(3L, 4L), stacks[1].memberIds)
     }
 
-    @Test fun expandedSectionsAndIndependentCardsCannotBeMistakenForClosedStacks() {
-        val cards = cards(1, 2, 3, 4, 5, 6)
-        val mixed = rows(cards, setOf("a"))
-        assertSame(cards, reorderWalletSelectionCards(cards, mixed[0], mixed[1]))
-        assertSame(cards, reorderWalletSelectionCards(cards, mixed[0], mixed.last()))
-        assertSame(cards, reorderWalletSelectionCards(cards, mixed.last(), mixed[0]))
-        val singles = mixed.filterIsInstance<WalletStackListEntry.Single>().filter { it.selectionStackId == null }
-        assertEquals(listOf(1L, 2L, 3L, 4L, 6L, 5L),
-            reorderWalletSelectionCards(cards, singles[0], singles[1]).map { it.id })
+    @Test fun singleCardsAndExpandedOrCollapsedStacksMoveAcrossOneAnother() {
+        val cards = cards(1, 2, 5, 3, 4, 6)
+        val entries = rows(cards, setOf("a"))
+        val first = entries.first { it.key == "stack:a" }
+        val second = entries.first { it.key == "stack:b" }
+        val single = entries.first { it.key == "card:5" }
+        assertEquals(listOf("stack:a", "card:5", "stack:b", "card:3", "card:4", "card:6"), entries.map { it.key })
+        assertEquals(listOf(5L, 1L, 2L, 3L, 4L, 6L), reorderWalletSelectionCards(cards, first, single).map { it.id })
+        assertEquals(listOf(5L, 1L, 2L, 3L, 4L, 6L), reorderWalletSelectionCards(cards, single, first).map { it.id })
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L), reorderWalletSelectionCards(cards, single, second).map { it.id })
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L), reorderWalletSelectionCards(cards, second, single).map { it.id })
+        assertSame(cards, reorderWalletSelectionCards(cards, entries.first { it.key == "card:3" }, single))
+    }
+
+    @Test fun interleavedStoredMembersDoNotMakeDraggingJumpPastUnrelatedCards() {
+        val cards = cards(5, 1, 6, 3, 2, 4)
+        val entries = rows(cards)
+        val moved = reorderWalletSelectionCards(cards, entries[0], entries[1])
+        assertEquals(listOf("stack:a", "card:5", "card:6", "stack:b"), rows(moved).map { it.key })
+        assertEquals(listOf(1L, 2L, 5L, 6L, 3L, 4L), moved.map { it.id })
+        assertEquals(cards.map { it.id }.toSet(), moved.map { it.id }.toSet())
+    }
+
+    @Test fun staleOrOverlappingGroupsCannotPartiallyMove() {
+        val cards = cards(1, 2, 3, 4, 5)
+        val entries = rows(cards)
+        val stale = (entries[0] as WalletStackListEntry.SelectionHeader).copy(cards = cards(1, 7))
+        assertSame(cards, reorderWalletSelectionCards(cards, stale, entries.last()))
+        assertSame(cards, reorderWalletSelectionCards(cards, entries[0], entries[0]))
+        assertSame(cards, reorderWalletSelectionCards(cards, null, entries[1]))
     }
 }

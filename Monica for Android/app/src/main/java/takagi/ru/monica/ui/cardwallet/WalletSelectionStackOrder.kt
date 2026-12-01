@@ -1,62 +1,50 @@
 package takagi.ru.monica.ui.cardwallet
 
-/** Apply drag order immediately, retaining each expanded section as one contiguous block.
- * Collapse is presentation only: the full visible membership stays on the header.
- */
+/** Collapse only hides member rows; headers retain the entire visible selection group. */
 internal fun prepareWalletSelectionEntries(
     entries: List<WalletStackListEntry>,
     cards: List<WalletListItem>,
     collapsedStackIds: Set<String>
-): List<WalletStackListEntry> {
-    val orderedEntries = orderWalletIndependentEntries(entries, cards)
-    val headers = orderedEntries.filterIsInstance<WalletStackListEntry.SelectionHeader>()
-        .filter { it.stack != null }
-    if (headers.isEmpty()) return orderedEntries
-    val ranks = cards.withIndex().associate { it.value.id to it.index }
-    val members = orderedEntries.filterIsInstance<WalletStackListEntry.Single>()
-        .filter { it.selectionStackId != null }.groupBy { it.selectionStackId }
-    return buildList {
-        headers.sortedBy { header -> header.cards.minOfOrNull { ranks[it.id] ?: Int.MAX_VALUE } }.forEach { header ->
-            val stackId = header.stack!!.id
-            val collapsed = stackId in collapsedStackIds
-            add(header.copy(collapsed = collapsed))
-            if (!collapsed) addAll(members[stackId].orEmpty())
-        }
-        addAll(orderedEntries.filter { entry ->
-            when (entry) {
-                is WalletStackListEntry.SelectionHeader -> entry.stack == null
-                is WalletStackListEntry.Single -> entry.selectionStackId == null
-                is WalletStackListEntry.Stack -> true
-            }
-        })
+): List<WalletStackListEntry> = orderWalletIndependentEntries(entries, cards).mapNotNull { entry ->
+    when (entry) {
+        is WalletStackListEntry.SelectionHeader -> entry.copy(collapsed = entry.stack?.id in collapsedStackIds)
+        is WalletStackListEntry.Single -> entry.takeUnless { it.selectionStackId in collapsedStackIds }
+        is WalletStackListEntry.Stack -> entry
     }
 }
 
-/** Move a closed stack as a block in the existing card sort order. Persisting still uses
- * mergeVisibleWalletOrder, so cards outside the current filter retain their slots.
- * Membership and cover are never rewritten by a list drag.
+/** Move whole visible groups and independent cards in the same persisted card order.
+ * A group is anchored at its first visible member, even when its other members are
+ * interleaved in storage. Never insert after its last member: that could jump past
+ * unrelated groups. Hidden filter slots are retained by mergeVisibleWalletOrder.
  */
 internal fun reorderWalletSelectionCards(
     cards: List<WalletListItem>,
     from: WalletStackListEntry?,
     to: WalletStackListEntry?
 ): List<WalletListItem> {
-    if (from is WalletStackListEntry.Single) return reorderWalletSingleCards(cards, from, to)
-    if (from !is WalletStackListEntry.SelectionHeader || to !is WalletStackListEntry.SelectionHeader ||
-        from.stack == null || to.stack == null || !from.collapsed || !to.collapsed || from.key == to.key
+    fun ids(entry: WalletStackListEntry?): Set<Long> = when (entry) {
+        is WalletStackListEntry.Single -> if (entry.selectionStackId == null) setOf(entry.card.id) else emptySet()
+        is WalletStackListEntry.SelectionHeader -> if (entry.stack != null) entry.cards.mapTo(hashSetOf()) { it.id } else emptySet()
+        else -> emptySet()
+    }
+    val movingIds = ids(from)
+    val targetIds = ids(to)
+    val currentIds = cards.mapTo(hashSetOf()) { it.id }
+    if (movingIds.isEmpty() || targetIds.isEmpty() || movingIds.any { it in targetIds } ||
+        !currentIds.containsAll(movingIds) || !currentIds.containsAll(targetIds)
     ) return cards
-    val movingIds = from.cards.mapTo(hashSetOf(), WalletListItem::id)
-    val targetIds = to.cards.mapTo(hashSetOf(), WalletListItem::id)
-    if (movingIds.any { it in targetIds }) return cards
     val fromIndex = cards.indexOfFirst { it.id in movingIds }
     val toIndex = cards.indexOfFirst { it.id in targetIds }
-    if (fromIndex < 0 || toIndex < 0) return cards
     val moving = cards.filter { it.id in movingIds }
     val remaining = cards.filterNot { it.id in movingIds }.toMutableList()
-    val destination = if (fromIndex < toIndex) {
-        remaining.indexOfLast { it.id in targetIds } + 1
-    } else remaining.indexOfFirst { it.id in targetIds }
-    if (destination !in 0..remaining.size) return cards
-    remaining.addAll(destination, moving)
+    val targetIndex = remaining.indexOfFirst { it.id in targetIds }
+    if (fromIndex < toIndex) {
+        val target = remaining.filter { it.id in targetIds }
+        val result = remaining.filterNot { it.id in targetIds }.toMutableList()
+        result.addAll(targetIndex, target + moving)
+        return result
+    }
+    remaining.addAll(targetIndex, moving)
     return remaining
 }

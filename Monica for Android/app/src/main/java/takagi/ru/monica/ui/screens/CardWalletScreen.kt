@@ -66,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -1174,6 +1175,7 @@ fun CardWalletScreen(
                             mutableStateOf<CardWalletListFilterKey?>(null)
                         }
                         var walletIsDragging by remember { mutableStateOf(false) }
+                        var pendingDragViewport by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                         var walletDragBaseOrderIds by remember { mutableStateOf<List<Long>?>(null) }
                         var pendingWalletOrderIds by remember { mutableStateOf<List<Long>?>(null) }
                         val stackProjection by rememberWalletStackEntries(
@@ -1186,6 +1188,14 @@ fun CardWalletScreen(
                             if (stackProjection.selectionMode) {
                                 prepareWalletSelectionEntries(stackProjection.entries, localFilteredItems, collapsedSelectionStackIds)
                             } else orderWalletIndependentEntries(stackProjection.entries, localFilteredItems)
+                        }
+                        SideEffect {
+                            pendingDragViewport?.let { (index, offset) ->
+                                // Apply with the reordered rows. A request before composition can
+                                // be consumed by the old projection and follow the old first key.
+                                listState.requestScrollToItem(index, offset)
+                                pendingDragViewport = null
+                            }
                         }
                         val captureSelectionScrollAnchor = rememberWalletSelectionScrollAnchor(
                             listState, stackProjection, isSelectionMode
@@ -1202,11 +1212,19 @@ fun CardWalletScreen(
                             listState, scroller = rememberDirectReorderScroller(listState)
                         ) { from, to ->
                             if (isSelectionMode) {
-                                localFilteredItems = reorderWalletSelectionCards(
+                                val reordered = reorderWalletSelectionCards(
                                     localFilteredItems,
                                     displayItems.firstOrNull { it.key == from.key },
-                                    displayItems.firstOrNull { it.key == to.key }
+                                    displayItems.firstOrNull { it.key == to.key }?.let { target ->
+                                        if (target is WalletStackListEntry.Single && target.selectionStackId != null) {
+                                            displayItems.firstOrNull { it.key == "stack:${target.selectionStackId}" }
+                                        } else target
+                                    }
                                 )
+                                if (reordered !== localFilteredItems) {
+                                    pendingDragViewport = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+                                    localFilteredItems = reordered
+                                }
                             }
                         }
 
@@ -1316,7 +1334,7 @@ fun CardWalletScreen(
                                     ReorderableItem(
                                         reorderableLazyListState,
                                         key = header.key,
-                                        enabled = stack != null && header.collapsed
+                                        enabled = stack != null
                                     ) { isDragging ->
                                         val elevation by animateDpAsState(
                                             if (isDragging) 8.dp else 0.dp, label = "wallet_stack_drag_elevation"
@@ -1341,7 +1359,7 @@ fun CardWalletScreen(
                                             modifier = Modifier
                                                 .padding(bottom = if (header.collapsed) 12.dp else 0.dp)
                                                 .graphicsLayer { shadowElevation = elevation.toPx(); shape = RoundedCornerShape(24.dp) }
-                                                .then(if (stack != null && header.collapsed) Modifier.longPressDraggableHandle() else Modifier)
+                                                .then(if (stack != null) Modifier.longPressDraggableHandle() else Modifier)
                                         )
                                     }
                                     return@items

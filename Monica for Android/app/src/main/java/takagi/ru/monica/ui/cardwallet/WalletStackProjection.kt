@@ -58,7 +58,7 @@ internal sealed interface WalletStackListEntry {
     }
 }
 
-/** Pin groups ahead of the sorted singles; filters never rewrite persisted membership. */
+/** Groups occupy their first visible member's position; filters never rewrite membership. */
 internal fun projectWalletStacks(
     visibleCards: List<WalletListItem>,
     stacks: List<WalletStack>,
@@ -133,11 +133,8 @@ internal fun decodeWalletStackProjection(
     if (singleCount != indices.size - cursor) return null
     val singles = readCards(singleCount) ?: return null
     if (acceptedCards != visibleCards.size) return null
-    if (selectionMode && groupCount > 0 && singles.isNotEmpty()) {
-        entries.add(WalletStackListEntry.SelectionHeader(null, singles))
-    }
     singles.forEach { entries.add(WalletStackListEntry.Single(it)) }
-    return entries
+    return orderWalletIndependentEntries(entries, visibleCards)
 }
 
 internal fun projectWalletStacksKotlin(
@@ -161,27 +158,18 @@ internal fun projectWalletStacksKotlin(
         }
     }
     val emittedGroups = mutableSetOf<String>()
-    val singles = ArrayList<WalletStackListEntry.Single>()
-    val groupedEntries = buildList<WalletStackListEntry> {
+    return buildList {
         visibleCards.forEach { card ->
             val group = groupsByMember[card.id]
-            if (group == null) singles.add(WalletStackListEntry.Single(card))
-            else if (emittedGroups.add(group.stack.id)) add(group)
-        }
-        addAll(singles)
-    }
-    if (!selectionMode || emittedGroups.isEmpty()) return groupedEntries
-
-    return buildList {
-        groupedEntries.filterIsInstance<WalletStackListEntry.Stack>().forEach { entry ->
-            add(WalletStackListEntry.SelectionHeader(entry.stack, entry.cards))
-            entry.cards.forEachIndexed { index, card ->
-                add(WalletStackListEntry.Single(card, entry.stack.id, index == entry.cards.lastIndex))
+            if (group == null) add(WalletStackListEntry.Single(card))
+            else if (emittedGroups.add(group.stack.id)) {
+                if (selectionMode) {
+                    add(WalletStackListEntry.SelectionHeader(group.stack, group.cards))
+                    group.cards.forEachIndexed { index, member ->
+                        add(WalletStackListEntry.Single(member, group.stack.id, index == group.cards.lastIndex))
+                    }
+                } else add(group)
             }
-        }
-        if (singles.isNotEmpty()) {
-            add(WalletStackListEntry.SelectionHeader(null, singles.map { it.card }))
-            addAll(singles)
         }
     }
 }
@@ -210,24 +198,38 @@ internal fun reorderWalletSingleCards(
     return cards.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
 }
 
-/** Apply local drag order without waiting for background membership projection.
- * Headers and grouped members keep their exact slots and identities.
+/** Apply local order immediately, keeping expanded stack members beside their header.
+ * A stack takes its earliest visible member's position regardless of its chosen cover.
  */
 internal fun orderWalletIndependentEntries(
     entries: List<WalletStackListEntry>,
     cards: List<WalletListItem>
 ): List<WalletStackListEntry> {
-    val singles = entries.filterIsInstance<WalletStackListEntry.Single>()
-        .filter { it.selectionStackId == null }
-    if (singles.size < 2) return entries
-    val byId = singles.associateBy { it.card.id }
-    val ordered = cards.mapNotNull { byId[it.id] }
-    // A filter/membership refresh may still be in flight. Do not drop or duplicate rows.
-    if (ordered.size != singles.size || ordered == singles) return entries
-    var index = 0
-    return entries.map { entry ->
-        if (entry is WalletStackListEntry.Single && entry.selectionStackId == null) {
-            ordered[index++]
-        } else entry
+    val members = entries.filterIsInstance<WalletStackListEntry.Single>()
+        .filter { it.selectionStackId != null }.groupBy { it.selectionStackId }
+    val blocks = entries.filter { entry ->
+        when (entry) {
+            is WalletStackListEntry.Single -> entry.selectionStackId == null
+            is WalletStackListEntry.SelectionHeader -> entry.stack != null
+            is WalletStackListEntry.Stack -> true
+        }
+    }
+    fun ids(entry: WalletStackListEntry): List<Long> = when (entry) {
+        is WalletStackListEntry.Single -> listOf(entry.card.id)
+        is WalletStackListEntry.SelectionHeader -> entry.cards.map { it.id }
+        is WalletStackListEntry.Stack -> entry.cards.map { it.id }
+    }
+    val ranks = cards.withIndex().associate { it.value.id to it.index }
+    val projectedIds = blocks.flatMap(::ids)
+    // Keep the last complete projection during an asynchronous filter/membership refresh.
+    if (projectedIds.size != cards.size || projectedIds.toSet() != ranks.keys) return entries
+    return buildList {
+        blocks.sortedBy { entry -> ids(entry).minOfOrNull { ranks.getValue(it) } ?: Int.MAX_VALUE }
+            .forEach { entry ->
+                add(entry)
+                if (entry is WalletStackListEntry.SelectionHeader && !entry.collapsed) {
+                    addAll(members[entry.stack?.id].orEmpty())
+                }
+            }
     }
 }

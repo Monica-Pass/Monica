@@ -39,11 +39,15 @@ class WalletReorderScreenTest {
     private var stackId: String? = null
     private var additionalStackId: String? = null
     private var visible by mutableStateOf(true)
+    private var exitSelection: () -> Unit = {}
     private var selecting = false
     private var selectedColor = 0
     private var unselectedColor = 0
 
     @Before fun prepare() = runBlocking {
+        // The standalone screen host needs the same accepted startup preparation as the app.
+        check(takagi.ru.monica.security.SecureStorageStartup.prepareWithRetry(context) is
+            takagi.ru.monica.security.SecureStartupResult.Ready)
         previousFilter = settings.categoryFilterStateFlow(scope).first()
         settings.updateCategoryFilterState(scope, SavedCategoryFilterState())
         database = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()
@@ -86,7 +90,7 @@ class WalletReorderScreenTest {
                     bank, documents, addresses, passwords,
                     onCardClick={}, onDocumentClick={}, onBillingAddressClick={},
                     currentTab=CardWalletTab.ALL, onTabSelected={},
-                    onSelectionModeChange={ active, _, _, _, _, _ -> selecting=active },
+                    onSelectionModeChange={ active, _, exit, _, _, _ -> selecting=active; exitSelection=exit },
                     onBankCardSelectionModeChange={ _, _, _, _, _, _, _ -> }
                 )
             }
@@ -187,6 +191,78 @@ class WalletReorderScreenTest {
         drag(firstHeader, secondHeader)
         awaitOrder(listOf(910001L, 910002L, 910003L, 910004L))
         assertEquals(savedStacks, runBlocking { repository.stacks.first() })
+    }
+
+    @Test fun stackAndSingleInterleavePersistAndDragAcrossEachOtherWithoutRegrouping() {
+        val repository = WalletStackRepository.get(context)
+        runBlocking {
+            database.secureItemDao().insertItem(SecureItem(
+                id = 910005L, itemType = ItemType.BANK_CARD, title = "Independent demo", sortOrder = 4,
+                itemData = Json.encodeToString(BankCardData(cardNumber = "4111111111111111", cardholderName = "DEMO", expiryMonth = "09", expiryYear = "2030"))
+            ))
+            additionalStackId = repository.create(listOf(910001L, 910002L))
+            repository.setCover(additionalStackId!!, 910002L)
+        }
+        val a = additionalStackId!!
+        val b = stackId!!
+        val savedStacks = runBlocking { repository.stacks.first() }
+        showScreen(selectFirstCard = false)
+        compose.onNodeWithTag("wallet_stack_$a").performTouchInput { longClick() }
+        compose.waitUntil(10_000) { selecting }
+        fun collapse(id: String) {
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("wallet_selection_header_$id"))
+            compose.onNodeWithTag("wallet_selection_expand_$id").performClick()
+        }
+        collapse(a); collapse(b)
+        val header = compose.onNodeWithTag("wallet_selection_header_$b")
+        val single = compose.onNodeWithTag("wallet_card_910005")
+        fun move(from: SemanticsNodeInteraction, to: SemanticsNodeInteraction) {
+            from.performScrollTo(); to.performScrollTo(); compose.waitForIdle()
+            val distance = to.fetchSemanticsNode().boundsInRoot.center.y - from.fetchSemanticsNode().boundsInRoot.center.y
+            from.performTouchInput {
+                down(center); advanceEventTime(700); moveBy(Offset(0f, distance * 0.6f), 180)
+            }
+            compose.waitForIdle()
+            from.performTouchInput { moveBy(Offset(0f, distance * 0.5f), 180); up() }
+            compose.waitForIdle()
+        }
+        fun awaitOrder(vararg ids: Long) {
+            compose.waitUntil(10_000) {
+                runBlocking { database.secureItemDao().getItemsByType(ItemType.BANK_CARD).first() }
+                    .sortedBy { it.sortOrder }.map { it.id } == ids.toList()
+            }
+            assertEquals(savedStacks, runBlocking { repository.stacks.first() })
+        }
+        move(header, single)
+        awaitOrder(910001, 910002, 910005, 910003, 910004)
+        capture("mixed-stack-single-stack")
+        val stackCheckbox = compose.onNodeWithTag("wallet_selection_checkbox_$b", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val singleCheckbox = compose.onNode(isToggleable() and hasAnyAncestor(hasTestTag("wallet_card_910005")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals("Stack and single checkboxes must align", singleCheckbox.center.x, stackCheckbox.center.x, 1f)
+
+        // Single -> stack uses the same ordering pipeline, in both directions.
+        move(single, header)
+        awaitOrder(910001, 910002, 910003, 910004, 910005)
+        move(single, header)
+        awaitOrder(910001, 910002, 910005, 910003, 910004)
+        compose.onNodeWithTag("wallet_selection_header_$a").performScrollTo().assert(
+            SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.ToggleableState,
+                androidx.compose.ui.state.ToggleableState.On))
+        compose.runOnIdle { exitSelection() }
+        compose.waitUntil(10_000) { !selecting }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("wallet_stack_$a").fetchSemanticsNodes().isNotEmpty() }
+        single.performScrollTo()
+        assertTrue(compose.onNodeWithTag("wallet_stack_$a").fetchSemanticsNode().boundsInRoot.top < single.fetchSemanticsNode().boundsInRoot.top)
+        compose.onNodeWithTag("wallet_stack_$b").performScrollTo()
+        assertTrue(single.fetchSemanticsNode().boundsInRoot.top < compose.onNodeWithTag("wallet_stack_$b").fetchSemanticsNode().boundsInRoot.top)
+        compose.runOnIdle { visible = false }; compose.waitForIdle()
+        compose.runOnIdle { visible = true }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("wallet_stack_$a").fetchSemanticsNodes().isNotEmpty() }
+        single.performScrollTo()
+        assertTrue(compose.onNodeWithTag("wallet_stack_$a").fetchSemanticsNode().boundsInRoot.top < single.fetchSemanticsNode().boundsInRoot.top)
+        compose.onNodeWithTag("wallet_stack_$b").performScrollTo()
+        assertTrue(single.fetchSemanticsNode().boundsInRoot.top < compose.onNodeWithTag("wallet_stack_$b").fetchSemanticsNode().boundsInRoot.top)
+        capture("mixed-reopened")
     }
 
     @Test fun independentCardsReorderInTheActualWalletAndSurviveReopening() {

@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 卡包多选中收起的卡叠保留完整封面，仅隐藏底下露出的叠层，复选框在右上角与单卡对齐。卡叠与单卡可混排并互相拖动，退出多选或重新打开后保留顺序；整叠选择、展开和管理入口保留，排序不改变成员与封面。
+
 - 管理卡叠改为 M3E 分组圆角弹窗，支持长按卡片或直接拖动手柄排序，移除上下箭头；拖动时抬起并展开相邻圆角。背景复用检查更新的模糊效果，保存前的排序与移出可取消，支持大字号滚动和无障碍移动。
 
 - 最近打开与常用改为 M3E 连体切换与分组列表，账号使用完整宽度，次数／日期自动换行，空账号不再显示横杠；少量项目和大字号也能滚动，切换列表不保留旧条目，防止连续点击重复打开。日期随应用语言更新，并补齐统计写入失败处理和次数上限保护。
@@ -43,6 +45,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Collapsed wallet stacks keep their full cover in selection mode, hiding only the exposed backplates, with the checkbox aligned to single cards at the top right. Stacks and single cards share a mixed drag order that survives leaving selection and reopening. Group selection, expansion and management remain available; dragging does not change membership or the cover.
 
 - Stack management now uses an M3E grouped dialog with direct handle or long-press dragging instead of up/down arrows. Lifted rows and adjoining corners respond to dragging. The backdrop uses the update dialog blur; order and membership stay in a cancellable draft until Save, with large-text scrolling and accessible move actions.
 

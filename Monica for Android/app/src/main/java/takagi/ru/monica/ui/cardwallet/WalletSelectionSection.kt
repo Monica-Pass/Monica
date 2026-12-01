@@ -21,6 +21,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.ripple
@@ -52,6 +53,10 @@ internal fun WalletSelectionSectionHeader(
     modifier: Modifier = Modifier,
     onToggleExpanded: (() -> Unit)? = null
 ) {
+    if (entry.collapsed && entry.stack != null && entry.cards.isNotEmpty()) {
+        WalletCollapsedSelectionStack(entry, selectedIds, onToggleSelection, onManageStack, modifier, onToggleExpanded)
+        return
+    }
     val selectedCount = entry.cards.count { it.id in selectedIds }
     val selectionState = when (selectedCount) {
         0 -> ToggleableState.Off
@@ -142,6 +147,56 @@ internal fun WalletSelectionSectionHeader(
             }
         }
     }
+}
+
+/** Use the identical artwork and aspect ratio as a normal closed stack, without backplates. */
+@Composable
+private fun WalletCollapsedSelectionStack(
+    entry: WalletStackListEntry.SelectionHeader,
+    selectedIds: Set<Long>,
+    onToggleSelection: () -> Unit,
+    onManageStack: () -> Unit,
+    modifier: Modifier,
+    onToggleExpanded: (() -> Unit)?
+) {
+    val stack = requireNotNull(entry.stack)
+    val selectedCount = entry.cards.count { it.id in selectedIds }
+    val state = when (selectedCount) {
+        0 -> ToggleableState.Off
+        entry.cards.size -> ToggleableState.On
+        else -> ToggleableState.Indeterminate
+    }
+    val description = stringResource(
+        if (entry.cards.size < stack.memberIds.size) R.string.wallet_selection_visible_group_count
+        else R.string.wallet_selection_group_count, selectedCount, entry.cards.size
+    )
+    WalletStackCard(
+        entry = WalletStackListEntry.Stack(stack, entry.cards),
+        onClick = onToggleSelection, onLongClick = {}, onManage = null, onCoverBounds = {},
+        showBackplates = false,
+        modifier = modifier.testTag("wallet_selection_header_${stack.id}")
+            .semantics { stateDescription = description }
+            .triStateToggleable(state = state, role = Role.Checkbox, onClick = onToggleSelection),
+        selectionControls = {
+            Row(Modifier.align(Alignment.TopEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onManageStack, modifier = Modifier.testTag("wallet_selection_manage_${stack.id}")) {
+                            Icon(Icons.Default.MoreVert, stringResource(R.string.wallet_stack_manage))
+                        }
+                        Text("$selectedCount / ${entry.cards.size}", style = MaterialTheme.typography.labelMedium)
+                        if (onToggleExpanded != null) IconButton(
+                            onClick = onToggleExpanded,
+                            modifier = Modifier.testTag("wallet_selection_expand_${stack.id}")
+                        ) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.wallet_selection_expand_stack)) }
+                        Box(Modifier.size(48.dp).testTag("wallet_selection_checkbox_${stack.id}"), contentAlignment = Alignment.Center) {
+                            TriStateCheckbox(state, onClick = null)
+                        }
+                    }
+                }
+            }
+        }
+    )
 }
 
 /** Separate lazy rows share one surface so even long stacks keep a visible boundary. */

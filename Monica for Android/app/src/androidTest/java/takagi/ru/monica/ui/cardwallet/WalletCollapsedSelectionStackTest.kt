@@ -1,0 +1,86 @@
+package takagi.ru.monica.ui.cardwallet
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import takagi.ru.monica.data.*
+import takagi.ru.monica.data.model.BankCardData
+import java.io.File
+
+class WalletCollapsedSelectionStackTest {
+    @get:Rule val compose = createComposeRule()
+    @Test fun fullCoverMatchesNormalArtworkAndRetainsSelectionAndActions() = verify(false, 1f)
+    @Test fun amoledLargeFontKeepsFullCoverAndReachableControls() = verify(true, 1.5f)
+
+    private fun verify(dark: Boolean, fontScale: Float) {
+        val cards = (1L..2).map { id -> WalletListItem(id, WalletListItemType.BANK_CARD,
+            SecureItem(id = id, itemType = ItemType.BANK_CARD, title = "Demo $id", itemData = "{}"),
+            bankCardData = BankCardData(cardNumber = "4111111111111111", cardholderName = "DEMO", bankName = "Travel", expiryMonth = "09", expiryYear = "2030")) }
+        val stack = WalletStack("fixture", listOf(1, 2), 2)
+        val header = WalletStackListEntry.SelectionHeader(stack, cards, collapsed = true)
+        var selection by mutableStateOf(false)
+        var selected by mutableStateOf(setOf(1L))
+        var expand = 0
+        var manage = 0
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                MaterialTheme(colorScheme = if (dark) darkColorScheme(background = Color.Black, surface = Color.Black) else lightColorScheme()) {
+                    Surface(Modifier.fillMaxSize()) {
+                        Box(Modifier.padding(16.dp)) {
+                            if (selection) WalletSelectionSectionHeader(header, selected,
+                                { selected = toggleWalletSelectionGroup(selected, header) }, { manage++ },
+                                onToggleExpanded = { expand++ })
+                            else WalletStackCard(WalletStackListEntry.Stack(stack, cards), {}, {}, {}, {})
+                        }
+                    }
+                }
+            }
+        }
+        val normalFace = compose.onNodeWithTag("wallet_stack_cover", useUnmergedTree = true).captureToImage().asAndroidBitmap()
+        val normalBounds = compose.onNodeWithTag("wallet_stack_cover", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        compose.runOnIdle { selection = true }
+        val collapsed = compose.onNodeWithTag("wallet_selection_header_fixture")
+        collapsed.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Indeterminate))
+        val checkboxBounds = compose.onNodeWithTag("wallet_selection_checkbox_fixture", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val expandBounds = compose.onNodeWithTag("wallet_selection_expand_fixture").fetchSemanticsNode().boundsInRoot
+        val manageBounds = compose.onNodeWithTag("wallet_selection_manage_fixture").fetchSemanticsNode().boundsInRoot
+        assertTrue(manageBounds.right <= expandBounds.left)
+        assertTrue(expandBounds.right <= checkboxBounds.left)
+        val cover = compose.onNodeWithTag("wallet_stack_cover", useUnmergedTree = true)
+        val face = cover.captureToImage().asAndroidBitmap()
+        val bounds = cover.fetchSemanticsNode().boundsInRoot
+        assertEquals(normalBounds.width, bounds.width, 0.5f)
+        assertEquals(normalBounds.height, bounds.height, 0.5f)
+        assertEquals("No space for exposed backplates", bounds.height, collapsed.fetchSemanticsNode().boundsInRoot.height, 0.5f)
+        // Ignore the deliberately changed control capsule; the lower artwork must be identical.
+        for (y in face.height / 2 until face.height - 8 step 4) for (x in 8 until face.width - 8 step 4) {
+            assertEquals("Cover artwork changed at $x,$y", normalFace.getPixel(x, y), face.getPixel(x, y))
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        File(context.filesDir, "wallet-reorder-cover-${if (dark) "amoled-large" else "light"}.png").outputStream().use {
+            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        compose.onNodeWithTag("wallet_selection_expand_fixture").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("wallet_selection_manage_fixture").assertIsDisplayed().performClick()
+        assertEquals(1, expand); assertEquals(1, manage); assertEquals(setOf(1L), selected)
+        collapsed.performClick().assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+        assertEquals(setOf(1L, 2L), selected)
+        collapsed.performClick().assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+        assertTrue(selected.isEmpty())
+    }
+}

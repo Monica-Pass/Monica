@@ -14,11 +14,11 @@ class WalletStackProjectionTest {
         SecureItem(id = id, itemType = ItemType.BANK_CARD, title = "Card $id", itemData = "{}")
     )
 
-    @Test fun `stacks precede manually sorted singles and keep saved internal order`() {
+    @Test fun `stacks interleave with manually sorted singles and keep saved internal order`() {
         val stack = WalletStack("travel", listOf(1, 2, 3), coverId = 2)
         val result = projectWalletStacks(listOf(9L, 3L, 1L, 2L, 8L).map(::card), listOf(stack))
-        assertEquals(listOf("stack:travel", "card:9", "card:8"), result.map { it.key })
-        val group = result[0] as WalletStackListEntry.Stack
+        assertEquals(listOf("card:9", "stack:travel", "card:8"), result.map { it.key })
+        val group = result[1] as WalletStackListEntry.Stack
         assertEquals(listOf(1L, 2L, 3L), group.cards.map { it.id })
         assertEquals(2L, group.cover.id)
     }
@@ -54,26 +54,26 @@ class WalletStackProjectionTest {
         val before = projectWalletStacks(cards, listOf(stack))
         val after = projectWalletStacks(cards, listOf(stack.copy(coverId = 5)))
         assertEquals(before.map { it.key }, after.map { it.key })
-        assertEquals(5L, (after[0] as WalletStackListEntry.Stack).cover.id)
+        assertEquals(5L, (after[1] as WalletStackListEntry.Stack).cover.id)
     }
 
-    @Test fun `all stacks stay above singles when manual order puts individual cards first`() {
+    @Test fun `groups follow first visible member positions among singles`() {
         val cards = listOf(8L, 5L, 3L, 7L, 2L, 1L, 4L, 6L).map(::card)
         val result = projectWalletStacks(cards, listOf(
             WalletStack("first", listOf(1, 2)), WalletStack("second", listOf(3, 4))
         ))
-        assertEquals(listOf("stack:second", "stack:first", "card:8", "card:5", "card:7", "card:6"),
+        assertEquals(listOf("card:8", "card:5", "stack:second", "card:7", "stack:first", "card:6"),
             result.map { it.key })
     }
 
     @Test fun `dissolving a stack restores the original single card sort order`() {
         val cards = listOf(5L, 2L, 7L, 1L, 3L).map(::card)
         val groups = listOf(WalletStack("group", listOf(1, 2, 3)))
-        assertEquals("stack:group", projectWalletStacks(cards, groups).first().key)
+        assertEquals("stack:group", projectWalletStacks(cards, groups)[1].key)
         assertEquals(cards.map { "card:${it.id}" }, projectWalletStacks(cards, emptyList()).map { it.key })
     }
 
-    @Test fun `selection expands stacks in saved order before the original sorted singles`() {
+    @Test fun `selection expands stacks in place among the original sorted singles`() {
         val cards = listOf(8L, 5L, 3L, 7L, 2L, 1L, 4L, 6L).map(::card)
         val stacks = listOf(
             WalletStack("first", listOf(2, 1)),
@@ -81,8 +81,8 @@ class WalletStackProjectionTest {
         )
         val result = projectWalletStacks(cards, stacks, selectionMode = true)
         assertEquals(
-            listOf("stack:second", "card:4", "card:3", "stack:first", "card:2", "card:1",
-                "selection:unstacked", "card:8", "card:5", "card:7", "card:6"),
+            listOf("card:8", "card:5", "stack:second", "card:4", "card:3", "card:7",
+                "stack:first", "card:2", "card:1", "card:6"),
             result.map { it.key }
         )
         assertEquals(
@@ -97,11 +97,11 @@ class WalletStackProjectionTest {
         val result = projectWalletStacks(
             listOf(card(9), card(2)), listOf(stack), showIndividualCards = true, selectionMode = true
         )
-        val header = result.first() as WalletStackListEntry.SelectionHeader
+        val header = result[1] as WalletStackListEntry.SelectionHeader
         assertEquals(listOf(2L), header.cards.map { it.id })
         assertEquals(listOf(1L, 2L, 3L), header.stack!!.memberIds)
         assertEquals(setOf(2L, 9L), toggleWalletSelectionGroup(setOf(9L), header))
-        assertEquals(listOf(2L, 9L), result.filterIsInstance<WalletStackListEntry.Single>().map { it.card.id })
+        assertEquals(listOf(9L, 2L), result.filterIsInstance<WalletStackListEntry.Single>().map { it.card.id })
     }
 
     @Test fun `selection without matching stacks does not add empty sections`() {
@@ -153,8 +153,8 @@ class WalletStackProjectionTest {
         val original = listOf(1L, 2L, 3L, 4L).map(::card)
         val entries = projectWalletStacks(original, listOf(WalletStack("group", listOf(3, 4))), selectionMode = true)
         val reordered = orderWalletIndependentEntries(entries, listOf(original[1], original[0], original[2], original[3]))
-        assertEquals(listOf("stack:group", "card:3", "card:4", "selection:unstacked", "card:2", "card:1"), reordered.map { it.key })
-        entries.take(4).forEachIndexed { index, entry -> assertSame(entry, reordered[index]) }
+        assertEquals(listOf("card:2", "card:1", "stack:group", "card:3", "card:4"), reordered.map { it.key })
+        entries.drop(2).forEachIndexed { index, entry -> assertSame(entry, reordered[index + 2]) }
         assertEquals(entries, orderWalletIndependentEntries(reordered, original))
         assertSame(entries, orderWalletIndependentEntries(entries, original.take(1)))
     }
