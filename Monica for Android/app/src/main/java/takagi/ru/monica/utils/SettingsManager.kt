@@ -24,6 +24,7 @@ import takagi.ru.monica.data.BottomNavContentTab
 import takagi.ru.monica.data.BottomNavVisibility
 import takagi.ru.monica.data.CategorySelectionUiMode
 import takagi.ru.monica.data.ColorScheme
+import takagi.ru.monica.data.PaletteTuning
 import takagi.ru.monica.data.InterfaceScale
 import takagi.ru.monica.data.Language
 import takagi.ru.monica.data.PasswordPageContentType
@@ -91,6 +92,7 @@ data class PageAdjustmentSettingsSnapshot(
     val passwordPageVisibleContentTypes: List<String> = emptyList(),
     val categorySelectionUiMode: String = takagi.ru.monica.data.CategorySelectionUiMode.DEFAULT.name,
     val colorSettingsVersion: Int = 0,
+    val paletteAdjustments: Map<String, String>? = null,
     val oledPureBlackEnabled: Boolean = false,
     val colorScheme: String = takagi.ru.monica.data.ColorScheme.DEFAULT.name,
     val customPrimaryColor: Long = 0xFF6650A4L,
@@ -171,6 +173,7 @@ class SettingsManager(private val context: Context) {
     companion object {
         private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         private val OLED_PURE_BLACK_ENABLED_KEY = booleanPreferencesKey("oled_pure_black_enabled")
+        private val adjustmentKeys = ColorScheme.entries.associateWith { stringPreferencesKey("palette_tuning_${it.name}") }
         private val COLOR_SCHEME_KEY = stringPreferencesKey("color_scheme")
         private val CUSTOM_PRIMARY_COLOR_KEY = longPreferencesKey("custom_primary_color")
         private val CUSTOM_SECONDARY_COLOR_KEY = longPreferencesKey("custom_secondary_color")
@@ -531,6 +534,9 @@ class SettingsManager(private val context: Context) {
                 preferences[THEME_MODE_KEY] ?: ThemeMode.SYSTEM.name
             ),
             oledPureBlackEnabled = preferences[OLED_PURE_BLACK_ENABLED_KEY] ?: false,
+            paletteAdjustments = adjustmentKeys.mapNotNull { (preset, key) ->
+                preferences[key]?.let { PaletteTuning.decode(it) }?.takeUnless { it == PaletteTuning.Default }?.let { preset to it }
+            }.toMap(),
             colorScheme = runCatching {
                 ColorScheme.valueOf(
                     preferences[COLOR_SCHEME_KEY] ?: ColorScheme.DEFAULT.name
@@ -759,6 +765,13 @@ class SettingsManager(private val context: Context) {
     suspend fun updateOledPureBlackEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[OLED_PURE_BLACK_ENABLED_KEY] = enabled
+        }
+    }
+
+    suspend fun updatePaletteTuning(preset: ColorScheme, tuning: PaletteTuning) {
+        dataStore.edit { prefs ->
+            val key = adjustmentKeys.getValue(preset)
+            if (tuning == PaletteTuning.Default) prefs.remove(key) else prefs[key] = tuning.encode()
         }
     }
 
@@ -1384,6 +1397,7 @@ class SettingsManager(private val context: Context) {
             colorSettingsVersion = 1,
             oledPureBlackEnabled = settings.oledPureBlackEnabled,
             colorScheme = settings.colorScheme.name,
+            paletteAdjustments = settings.paletteAdjustments.entries.associate { it.key.name to it.value.encode() },
             customPrimaryColor = settings.customPrimaryColor,
             customSecondaryColor = settings.customSecondaryColor,
             customTertiaryColor = settings.customTertiaryColor,
@@ -1562,6 +1576,12 @@ class SettingsManager(private val context: Context) {
             preferences[CATEGORY_SELECTION_UI_MODE_KEY] = parsedCategorySelectionUiMode.name
             if (shouldRestoreColorSettings) {
                 preferences[OLED_PURE_BLACK_ENABLED_KEY] = snapshot.oledPureBlackEnabled
+                snapshot.paletteAdjustments?.let { adjustments ->
+                    adjustmentKeys.forEach { (preset, key) ->
+                        val tuning = PaletteTuning.decode(adjustments[preset.name])
+                        if (tuning == PaletteTuning.Default) preferences.remove(key) else preferences[key] = tuning.encode()
+                    }
+                }
                 preferences[COLOR_SCHEME_KEY] = parsedColorScheme.name
                 preferences[CUSTOM_PRIMARY_COLOR_KEY] = snapshot.customPrimaryColor
                 preferences[CUSTOM_SECONDARY_COLOR_KEY] = snapshot.customSecondaryColor

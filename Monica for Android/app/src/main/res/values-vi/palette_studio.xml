@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">Chạm lại vào bảng màu đã chọn để tinh chỉnh.</string>
+    <string name="palette_adjust">Tinh chỉnh bảng màu</string>
+    <string name="palette_classic">Cổ điển</string>
+    <string name="palette_monet">Monet</string>
+    <string name="palette_style">Kiểu bảng màu</string>
+    <string name="palette_original">Gốc</string>
+    <string name="palette_soft">Dịu</string>
+    <string name="palette_vivid">Rực rỡ</string>
+    <string name="palette_mono">Đơn sắc</string>
+    <string name="palette_contrast">Độ tương phản</string>
+    <string name="palette_invert">Đảo sắc độ</string>
+</resources>

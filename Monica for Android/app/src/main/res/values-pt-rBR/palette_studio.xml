@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">Toque de novo na paleta selecionada para ajustar as cores.</string>
+    <string name="palette_adjust">Ajustar paleta</string>
+    <string name="palette_classic">Clássicas</string>
+    <string name="palette_monet">Monet</string>
+    <string name="palette_style">Estilo da paleta</string>
+    <string name="palette_original">Original</string>
+    <string name="palette_soft">Suave</string>
+    <string name="palette_vivid">Vibrante</string>
+    <string name="palette_mono">Monocromático</string>
+    <string name="palette_contrast">Contraste</string>
+    <string name="palette_invert">Inverter matizes</string>
+</resources>

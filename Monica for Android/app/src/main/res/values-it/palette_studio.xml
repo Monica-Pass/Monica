@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">Tocca di nuovo la tavolozza selezionata per regolarla.</string>
+    <string name="palette_adjust">Regola tavolozza</string>
+    <string name="palette_classic">Classiche</string>
+    <string name="palette_monet">Monet</string>
+    <string name="palette_style">Stile tavolozza</string>
+    <string name="palette_original">Originale</string>
+    <string name="palette_soft">Tenue</string>
+    <string name="palette_vivid">Vivace</string>
+    <string name="palette_mono">Monocromatico</string>
+    <string name="palette_contrast">Contrasto</string>
+    <string name="palette_invert">Inverti tonalità</string>
+</resources>

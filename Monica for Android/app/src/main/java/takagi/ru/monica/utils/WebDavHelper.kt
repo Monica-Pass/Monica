@@ -433,6 +433,7 @@ private data class PageAdjustmentSettingsBackupEntry(
     val passwordPageVisibleContentTypes: List<String> = emptyList(),
     val categorySelectionUiMode: String = "DEFAULT",
     val colorSettingsVersion: Int = 0,
+    val paletteAdjustments: Map<String, String>? = null,
     val oledPureBlackEnabled: Boolean = false,
     val colorScheme: String = "DEFAULT",
     val customPrimaryColor: Long = 0xFF6650A4L,
@@ -771,6 +772,7 @@ class WebDavHelper(
             customTertiaryColor = customTertiaryColor,
             customNeutralColor = customNeutralColor,
             customNeutralVariantColor = customNeutralVariantColor,
+            paletteAdjustments = paletteAdjustments,
             bottomNavSettingsVersion = bottomNavSettingsVersion,
             bottomNavOrder = bottomNavOrder,
             bottomNavVisibilityVaultV2 = bottomNavVisibilityVaultV2,
@@ -4646,6 +4648,7 @@ class WebDavHelper(
                         pageAdjustmentBackup.customNeutralColor,
                     customNeutralVariantColor =
                         pageAdjustmentBackup.customNeutralVariantColor,
+                    paletteAdjustments = pageAdjustmentBackup.paletteAdjustments,
                     bottomNavSettingsVersion =
                         pageAdjustmentBackup.bottomNavSettingsVersion,
                     bottomNavOrder =

@@ -78,6 +78,10 @@ class SettingsViewModel(
         }
     }
 
+    fun updatePaletteTuning(preset: ColorScheme, tuning: takagi.ru.monica.data.PaletteTuning) {
+        viewModelScope.launch { settingsManager.updatePaletteTuning(preset, tuning) }
+    }
+
     fun updateColorScheme(colorScheme: ColorScheme) {
         viewModelScope.launch {
             settingsManager.updateColorScheme(colorScheme)

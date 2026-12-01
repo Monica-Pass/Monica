@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">İnce ayar yapmak için seçili palete tekrar dokunun.</string>
+    <string name="palette_adjust">Paleti ayarla</string>
+    <string name="palette_classic">Klasik</string>
+    <string name="palette_monet">Monet</string>
+    <string name="palette_style">Palet stili</string>
+    <string name="palette_original">Özgün</string>
+    <string name="palette_soft">Yumuşak</string>
+    <string name="palette_vivid">Canlı</string>
+    <string name="palette_mono">Tek renk</string>
+    <string name="palette_contrast">Kontrast</string>
+    <string name="palette_invert">Renk tonlarını ters çevir</string>
+</resources>

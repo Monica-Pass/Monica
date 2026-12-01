@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">Tap the selected palette again to fine-tune it.</string>
+    <string name="palette_adjust">Adjust palette</string>
+    <string name="palette_classic">Classic</string>
+    <string name="palette_monet">Monet</string>
+    <string name="palette_style">Palette style</string>
+    <string name="palette_original">Original</string>
+    <string name="palette_soft">Soft</string>
+    <string name="palette_vivid">Vivid</string>
+    <string name="palette_mono">Monochrome</string>
+    <string name="palette_contrast">Contrast</string>
+    <string name="palette_invert">Invert hues</string>
+    <string name="palette_catppuccin" translatable="false">Catppuccin</string>
+</resources>

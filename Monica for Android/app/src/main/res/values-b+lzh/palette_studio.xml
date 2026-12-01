@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">再點所選，可細調其色。</string>
+    <string name="palette_adjust">調色</string>
+    <string name="palette_classic">常色</string>
+    <string name="palette_monet">莫奈</string>
+    <string name="palette_style">色式</string>
+    <string name="palette_original">本色</string>
+    <string name="palette_soft">柔</string>
+    <string name="palette_vivid">豔</string>
+    <string name="palette_mono">單色</string>
+    <string name="palette_contrast">明暗之比</string>
+    <string name="palette_invert">反其色相</string>
+</resources>

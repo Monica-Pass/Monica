@@ -1,469 +1,152 @@
 package takagi.ru.monica.ui.screens
 
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import android.os.Build
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import takagi.ru.monica.R
-import takagi.ru.monica.data.ColorScheme
+import takagi.ru.monica.data.AppSettings
+import takagi.ru.monica.data.ColorScheme as Preset
+import takagi.ru.monica.data.PaletteTuning
+import takagi.ru.monica.data.ThemeMode
 import takagi.ru.monica.ui.theme.MonetPalette
-import takagi.ru.monica.ui.theme.generateCustomMaterialColorScheme
+import takagi.ru.monica.ui.theme.basePalette
+import takagi.ru.monica.ui.theme.tunePalette
 import takagi.ru.monica.viewmodel.SettingsViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun ColorSchemeSelectionScreen(
     settingsViewModel: SettingsViewModel,
     onNavigateBack: () -> Unit,
-    onNavigateToCustomColors: () -> Unit
+    onNavigateToCustomColors: () -> Unit,
 ) {
     val settings by settingsViewModel.settings.collectAsState()
-    val isDarkTheme = when (settings.themeMode) {
-        takagi.ru.monica.data.ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        takagi.ru.monica.data.ThemeMode.DARK -> true
-        takagi.ru.monica.data.ThemeMode.LIGHT -> false
-    }
-    val context = LocalContext.current
-    val defaultPreviewColors = remember(context, androidx.compose.ui.platform.LocalConfiguration.current, isDarkTheme) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val scheme = if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            Triple(scheme.primary, scheme.secondary, scheme.tertiary)
-        } else {
-            Triple(Color(0xFF6650a4), Color(0xFF625b71), Color(0xFF7D5260))
-        }
-    }
-    val customPreviewScheme = remember(
-        settings.customPrimaryColor,
-        settings.customSecondaryColor,
-        settings.customTertiaryColor,
-        settings.customNeutralColor,
-        settings.customNeutralVariantColor,
-        isDarkTheme
-    ) {
-        generateCustomMaterialColorScheme(
-            darkTheme = isDarkTheme,
-            primarySeed = settings.customPrimaryColor,
-            secondarySeed = settings.customSecondaryColor,
-            tertiarySeed = settings.customTertiaryColor,
-            neutralSeed = settings.customNeutralColor,
-            neutralVariantSeed = settings.customNeutralVariantColor
-        )
-    }
-    
-    // 防止在返回动画期间误触
-    var isNavigatingOut by remember { mutableStateOf(false) }
-    
-    // 拦截系统返回键
-    BackHandler {
-        if (!isNavigatingOut) {
-            isNavigatingOut = true
-            onNavigateBack()
-        }
-    }
-    
-    // 准备共享元素 Modifier
-    val sharedTransitionScope = takagi.ru.monica.ui.LocalSharedTransitionScope.current
-    val animatedVisibilityScope = takagi.ru.monica.ui.LocalAnimatedVisibilityScope.current
-    
-    var sharedModifier: Modifier = Modifier
-    if (false && sharedTransitionScope != null && animatedVisibilityScope != null) {
-        with(sharedTransitionScope!!) {
-            sharedModifier = Modifier.sharedBounds(
-                sharedContentState = rememberSharedContentState(key = "color_scheme_card"),
-                animatedVisibilityScope = animatedVisibilityScope!!,
-                resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds
-            )
-        }
-    }
-
-    Scaffold(
-        modifier = sharedModifier,
-        topBar = {
-            TopAppBar(
-                // The theme already animates the surface. A second container tween trails the title.
-                modifier = Modifier.background(MaterialTheme.colorScheme.surface),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent
-                ),
-                title = { Text(stringResource(R.string.color_scheme)) },
-                navigationIcon = {
-                    IconButton(onClick = {
-                        if (!isNavigatingOut) {
-                            isNavigatingOut = true
-                            onNavigateBack()
-                        }
-                    }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back)
-                        )
-                    }
-                }
-            )
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            // 说明文本
-            Text(
-                text = stringResource(R.string.color_scheme_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 24.dp)
-            )
-            
-            // 配色方案选项
-            ColorSchemeOption(
-                colorScheme = ColorScheme.DEFAULT,
-                name = stringResource(R.string.default_color_scheme),
-                primaryColor = defaultPreviewColors.first,
-                secondaryColor = defaultPreviewColors.second,
-                tertiaryColor = defaultPreviewColors.third,
-                isSelected = settings.colorScheme == ColorScheme.DEFAULT,
-                onClick = { 
-                    if (!isNavigatingOut) {
-                        settingsViewModel.updateColorScheme(ColorScheme.DEFAULT)
-                    }
-                }
-            )
-            
-            ColorSchemeOption(
-                colorScheme = ColorScheme.OCEAN_BLUE,
-                name = stringResource(R.string.ocean_blue_scheme),
-                primaryColor = Color(0xFF1565C0),
-                secondaryColor = Color(0xFF0277BD),
-                tertiaryColor = Color(0xFF26C6DA),
-                isSelected = settings.colorScheme == ColorScheme.OCEAN_BLUE,
-                onClick = { 
-                    if (!isNavigatingOut) {
-                        settingsViewModel.updateColorScheme(ColorScheme.OCEAN_BLUE)
-                    }
-                }
-            )
-            
-            ColorSchemeOption(
-                colorScheme = ColorScheme.SUNSET_ORANGE,
-                name = stringResource(R.string.sunset_orange_scheme),
-                primaryColor = Color(0xFFE65100),
-                secondaryColor = Color(0xFFF57C00),
-                tertiaryColor = Color(0xFFFFA726),
-                isSelected = settings.colorScheme == ColorScheme.SUNSET_ORANGE,
-                onClick = { 
-                    if (!isNavigatingOut) {
-                        settingsViewModel.updateColorScheme(ColorScheme.SUNSET_ORANGE)
-                    }
-                }
-            )
-            
-            ColorSchemeOption(
-                colorScheme = ColorScheme.FOREST_GREEN,
-                name = stringResource(R.string.forest_green_scheme),
-                primaryColor = Color(0xFF1B5E20),
-                secondaryColor = Color(0xFF2E7D32),
-                tertiaryColor = Color(0xFF388E3C),
-                isSelected = settings.colorScheme == ColorScheme.FOREST_GREEN,
-                onClick = { 
-                    if (!isNavigatingOut) {
-                        settingsViewModel.updateColorScheme(ColorScheme.FOREST_GREEN)
-                    }
-                }
-            )
-            
-            ColorSchemeOption(
-                colorScheme = ColorScheme.TECH_PURPLE,
-                name = stringResource(R.string.tech_purple_scheme),
-                primaryColor = Color(0xFF4A148C),
-                secondaryColor = Color(0xFF6A1B9A),
-                tertiaryColor = Color(0xFF8E24AA),
-                isSelected = settings.colorScheme == ColorScheme.TECH_PURPLE,
-                onClick = { 
-                    if (!isNavigatingOut) {
-                        settingsViewModel.updateColorScheme(ColorScheme.TECH_PURPLE)
-                    }
-                }
-            )
-            
-            ColorSchemeOption(
-                colorScheme = ColorScheme.BLACK_MAMBA,
-                name = stringResource(R.string.black_mamba_scheme),
-                primaryColor = Color(0xFF552583),  // 湖人紫
-                secondaryColor = Color(0xFFFDB927), // 湖人金
-                tertiaryColor = Color(0xFF2A2A2A),  // 黑曼巴灰
-                isSelected = settings.colorScheme == ColorScheme.BLACK_MAMBA,
-                onClick = { 
-                    if (!isNavigatingOut) {
-                        settingsViewModel.updateColorScheme(ColorScheme.BLACK_MAMBA)
-                    }
-                }
-            )
-            
-            ColorSchemeOption(
-                colorScheme = ColorScheme.GREY_STYLE,
-                name = stringResource(R.string.grey_style_scheme),
-                primaryColor = Color(0xFF616161),  // 高级灰
-                secondaryColor = Color(0xFFE0E0E0), // 浅灰
-                tertiaryColor = Color(0xFF37474F),  // 深蓝灰
-                isSelected = settings.colorScheme == ColorScheme.GREY_STYLE,
-                onClick = { 
-                    if (!isNavigatingOut) {
-                        settingsViewModel.updateColorScheme(ColorScheme.GREY_STYLE)
-                    }
-                }
-            )
-
-            // Monet Impressionist Schemes
-            if (settings.isPlusActivated) {
-                MonetPalette.entries.forEach { palette ->
-                    MonetPaletteOption(palette, isDarkTheme, settings.oledPureBlackEnabled,
-                        isSelected = settings.colorScheme == palette.preset,
-                        onClick = { if (!isNavigatingOut) settingsViewModel.updateColorScheme(palette.preset) })
-                }
-
-                // Catppuccin (Plus exclusive)
-                ColorSchemeOption(
-                    colorScheme = ColorScheme.CATPPUCCIN_LATTE,
-                    name = stringResource(R.string.catppuccin_latte_scheme),
-                    primaryColor = Color(0xFF7287FD),
-                    secondaryColor = Color(0xFF40A02B),
-                    tertiaryColor = Color(0xFFDC8A78),
-                    isSelected = settings.colorScheme == ColorScheme.CATPPUCCIN_LATTE,
-                    onClick = {
-                        if (!isNavigatingOut) {
-                            settingsViewModel.updateColorScheme(ColorScheme.CATPPUCCIN_LATTE)
-                        }
-                    }
-                )
-
-                ColorSchemeOption(
-                    colorScheme = ColorScheme.CATPPUCCIN_FRAPPE,
-                    name = stringResource(R.string.catppuccin_frappe_scheme),
-                    primaryColor = Color(0xFFBABBF1),
-                    secondaryColor = Color(0xFFA6D189),
-                    tertiaryColor = Color(0xFFE6A0B6),
-                    isSelected = settings.colorScheme == ColorScheme.CATPPUCCIN_FRAPPE,
-                    onClick = {
-                        if (!isNavigatingOut) {
-                            settingsViewModel.updateColorScheme(ColorScheme.CATPPUCCIN_FRAPPE)
-                        }
-                    }
-                )
-
-                ColorSchemeOption(
-                    colorScheme = ColorScheme.CATPPUCCIN_MACCHIATO,
-                    name = stringResource(R.string.catppuccin_macchiato_scheme),
-                    primaryColor = Color(0xFFB7BDF8),
-                    secondaryColor = Color(0xFFA6DA95),
-                    tertiaryColor = Color(0xFFF0C6C6),
-                    isSelected = settings.colorScheme == ColorScheme.CATPPUCCIN_MACCHIATO,
-                    onClick = {
-                        if (!isNavigatingOut) {
-                            settingsViewModel.updateColorScheme(ColorScheme.CATPPUCCIN_MACCHIATO)
-                        }
-                    }
-                )
-
-                ColorSchemeOption(
-                    colorScheme = ColorScheme.CATPPUCCIN_MOCHA,
-                    name = stringResource(R.string.catppuccin_mocha_scheme),
-                    primaryColor = Color(0xFFCBA6F7),
-                    secondaryColor = Color(0xFFA6E3A1),
-                    tertiaryColor = Color(0xFFF2CDCD),
-                    isSelected = settings.colorScheme == ColorScheme.CATPPUCCIN_MOCHA,
-                    onClick = {
-                        if (!isNavigatingOut) {
-                            settingsViewModel.updateColorScheme(ColorScheme.CATPPUCCIN_MOCHA)
-                        }
-                    }
-                )
-            }
-            
-            ColorSchemeOption(
-                colorScheme = ColorScheme.CUSTOM,
-                name = stringResource(R.string.custom_color_scheme),
-                primaryColor = Color(settings.customPrimaryColor),
-                secondaryColor = Color(settings.customSecondaryColor),
-                tertiaryColor = Color(settings.customTertiaryColor),
-                previewScheme = customPreviewScheme,
-                isSelected = settings.colorScheme == ColorScheme.CUSTOM,
-                onClick = { 
-                    // 导航到自定义颜色设置界面
-                    if (!isNavigatingOut) {
-                        onNavigateToCustomColors()
-                    }
-                }
-            )
-        }
-    }
+    var leaving by remember { mutableStateOf(false) }
+    val back = { if (!leaving) { leaving = true; onNavigateBack() } }
+    androidx.activity.compose.BackHandler(onBack = back)
+    PaletteGallery(settings, settingsViewModel::updateColorScheme, settingsViewModel::updatePaletteTuning,
+        back, onNavigateToCustomColors)
 }
 
-@Composable
-internal fun MonetPaletteOption(palette: MonetPalette, dark: Boolean, oled: Boolean, isSelected: Boolean, onClick: () -> Unit) {
-    val colors = palette.colors(dark, oled)
-    ColorSchemeOption(
-        colorScheme = palette.preset, name = stringResource(palette.titleRes),
-        primaryColor = colors.primary, secondaryColor = colors.secondary, tertiaryColor = colors.tertiary,
-        previewScheme = colors, isSelected = isSelected, onClick = onClick,
-    )
-}
+private val classic = listOf(Preset.DEFAULT, Preset.OCEAN_BLUE, Preset.SUNSET_ORANGE, Preset.FOREST_GREEN,
+    Preset.TECH_PURPLE, Preset.BLACK_MAMBA, Preset.GREY_STYLE)
+private val catppuccin = listOf(Preset.CATPPUCCIN_LATTE, Preset.CATPPUCCIN_FRAPPE, Preset.CATPPUCCIN_MACCHIATO,
+    Preset.CATPPUCCIN_MOCHA)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ColorSchemeOption(
-    colorScheme: ColorScheme,
-    name: String,
-    primaryColor: Color,
-    secondaryColor: Color,
-    tertiaryColor: Color,
-    previewScheme: androidx.compose.material3.ColorScheme? = null,
-    isSelected: Boolean,
-    onClick: () -> Unit
+internal fun PaletteGallery(
+    settings: AppSettings, select: (Preset) -> Unit, save: (Preset, PaletteTuning) -> Unit,
+    back: () -> Unit, editSeeds: () -> Unit,
 ) {
-    val selectedFraction = if (takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled.current) {
-        animateFloatAsState(if (isSelected) 1f else 0f, tween(160), label = "palette selection")
-    } else rememberUpdatedState(if (isSelected) 1f else 0f)
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (previewScheme == null) {
-                // 传统三色预览（预设主题）
-                Row(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .background(primaryColor)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .background(secondaryColor)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .background(tertiaryColor)
-                    )
+    val dark = when (settings.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
+    val groups = remember(settings.isPlusActivated) { buildList {
+        add(R.string.palette_classic to classic)
+        if (settings.isPlusActivated) {
+            add(R.string.palette_monet to MonetPalette.entries.map { it.preset })
+            add(R.string.palette_catppuccin to catppuccin)
+        }
+        add(R.string.color_scheme_custom to listOf(Preset.CUSTOM))
+    } }
+    val active = settings.colorScheme.takeIf { key -> groups.any { key in it.second } } ?: Preset.DEFAULT
+    var edit by rememberSaveable { mutableStateOf<Preset?>(null) }
+    Scaffold(topBar = {
+        TopAppBar(title = { Text(stringResource(R.string.color_scheme)) },
+            navigationIcon = { IconButton(onClick = back) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+            } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface))
+    }) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                item {
+                    Text(stringResource(R.string.palette_hint), Modifier.padding(bottom = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            } else {
-                // M3 自定义主题预览（展示完整角色风格）
-                Surface(
-                    modifier = Modifier.size(60.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = previewScheme.surfaceContainerLow
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(6.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(previewScheme.primary)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(previewScheme.secondary)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(previewScheme.tertiary)
-                            )
+                groups.forEach { (heading, presets) ->
+                    item(key = heading) {
+                        Text(stringResource(heading), Modifier.padding(start = 8.dp, top = 18.dp, bottom = 8.dp),
+                            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    itemsIndexed(presets, key = { _, key -> key.name }) { index, key ->
+                        val base = rememberBase(settings, key, dark)
+                        val tuning = settings.paletteAdjustments[key] ?: PaletteTuning.Default
+                        val colors = remember(base, tuning) { tunePalette(base, tuning) }
+                        PaletteTile(stringResource(key.titleResource), colors, key == active,
+                            first = index == 0, last = index == presets.lastIndex, motion = !settings.reduceAnimations) {
+                            if (key == active) edit = key else select(key)
                         }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(previewScheme.primaryContainer)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(previewScheme.outlineVariant)
-                        )
                     }
                 }
             }
-            
-            Spacer(modifier = Modifier.width(16.dp))
-            
-            // 方案名称
-            Text(
-                text = name,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f)
-            )
-            
-            // 选中指示器
-            Box(Modifier.graphicsLayer { alpha = selectedFraction.value }) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
+        }
+    }
+    edit?.takeIf { it == active }?.let { key ->
+        val base = rememberBase(settings, key, dark)
+        PaletteEditor(key, base, settings.paletteAdjustments[key] ?: PaletteTuning.Default,
+            onSave = { save(key, it); edit = null }, onClose = { edit = null },
+            editSeeds = if (key == Preset.CUSTOM) ({ edit = null; editSeeds() }) else null)
+    }
+}
+
+@Composable
+private fun rememberBase(settings: AppSettings, preset: Preset, dark: Boolean): ColorScheme {
+    val context = LocalContext.current
+    return remember(context, LocalConfiguration.current, preset, dark, settings.oledPureBlackEnabled,
+        settings.customPrimaryColor, settings.customSecondaryColor, settings.customTertiaryColor,
+        settings.customNeutralColor, settings.customNeutralVariantColor) {
+        basePalette(context, dark, settings.oledPureBlackEnabled, preset, settings.customPrimaryColor,
+            settings.customSecondaryColor, settings.customTertiaryColor, settings.customNeutralColor, settings.customNeutralVariantColor)
+    }
+}
+
+@Composable
+internal fun PaletteTile(name: String, colors: ColorScheme, selected: Boolean, first: Boolean = false,
+    last: Boolean = false, motion: Boolean = true, click: () -> Unit) {
+    val theme = MaterialTheme.colorScheme
+    val top = if (first) 24.dp else 5.dp
+    val bottom = if (last) 24.dp else 5.dp
+    val shape = RoundedCornerShape(top, top, bottom, bottom)
+    val fill by animateColorAsState(if (selected) theme.secondaryContainer else theme.surfaceContainer,
+        animationSpec = if (motion) tween(180) else snap(), label = "paletteRow")
+    Surface(modifier = Modifier.fillMaxWidth().clip(shape).selectable(selected, role = Role.RadioButton, onClick = click),
+        shape = shape, color = fill, contentColor = if (selected) theme.onSecondaryContainer else theme.onSurface) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            PaletteGlyph(colors, selected, Modifier.size(44.dp), motion)
+            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+            if (selected) {
+                Surface(shape = androidx.compose.foundation.shape.CircleShape, color = theme.secondary,
+                    contentColor = theme.onSecondary) {
+                    Icon(Icons.Filled.Tune, stringResource(R.string.palette_adjust), Modifier.padding(8.dp).size(18.dp))
+                }
             }
         }
     }
 }
-
-

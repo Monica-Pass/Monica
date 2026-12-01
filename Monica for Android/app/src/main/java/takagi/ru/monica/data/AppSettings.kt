@@ -525,6 +525,7 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val oledPureBlackEnabled: Boolean = false,
     val colorScheme: ColorScheme = ColorScheme.DEFAULT,
+    val paletteAdjustments: Map<ColorScheme, PaletteTuning> = emptyMap(),
     val customPrimaryColor: Long = 0xFF6650a4, // 默认紫色
     val customSecondaryColor: Long = 0xFF625b71, // 默认紫色灰色
     val customTertiaryColor: Long = 0xFF7D5260, // 默认粉色

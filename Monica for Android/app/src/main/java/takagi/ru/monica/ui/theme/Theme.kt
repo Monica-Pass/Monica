@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import takagi.ru.monica.data.ColorScheme
+import takagi.ru.monica.data.PaletteTuning
 
 // ============================================
 // 📱 默认配色方案 (Material Design 3 默认紫色)
@@ -703,13 +704,15 @@ fun MonicaTheme(
 ) {
     val context = LocalContext.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val target = remember(context, configuration, darkTheme, oledPureBlackEnabled, colorScheme,
+    val entrySettingsManager = remember(context) { takagi.ru.monica.utils.SettingsManager(context) }
+    val entrySettings by entrySettingsManager.settingsFlow.collectAsState(initial = null)
+    val tuning = entrySettings?.paletteAdjustments?.get(colorScheme) ?: PaletteTuning.Default
+    val target = remember(context, configuration, darkTheme, oledPureBlackEnabled, colorScheme, tuning,
         customPrimaryColor, customSecondaryColor, customTertiaryColor, customNeutralColor, customNeutralVariantColor
     ) {
-        MonetPalette.forPreset(colorScheme)?.let { return@remember it.colors(darkTheme, oledPureBlackEnabled) }
-        val base = resolvePalette(context, darkTheme, colorScheme, customPrimaryColor, customSecondaryColor,
-            customTertiaryColor, customNeutralColor, customNeutralVariantColor)
-        if (darkTheme && oledPureBlackEnabled) base.withPureBlackSurfaces() else base
+        val base = basePalette(context, darkTheme, oledPureBlackEnabled, colorScheme,
+            customPrimaryColor, customSecondaryColor, customTertiaryColor, customNeutralColor, customNeutralVariantColor)
+        tunePalette(base, tuning)
     }
     val finalColorScheme = animatedPalette(target, animateThemeChanges)
     val lightBars = finalColorScheme.background.luminance() > 0.179f
@@ -729,9 +732,6 @@ fun MonicaTheme(
         }
     }
 
-    val entryContext = LocalContext.current
-    val entrySettingsManager = remember(entryContext) { takagi.ru.monica.utils.SettingsManager(entryContext) }
-    val entrySettings by entrySettingsManager.settingsFlow.collectAsState(initial = null)
     CompositionLocalProvider(
         takagi.ru.monica.ui.components.LocalEntryContentStyle provides (entrySettings?.passwordContentEditorEnabled == true),
         takagi.ru.monica.ui.components.LocalEntryFieldMotion provides
@@ -743,6 +743,15 @@ fun MonicaTheme(
         content = content
     )
     }
+}
+
+internal fun basePalette(
+    context: android.content.Context, dark: Boolean, oled: Boolean, preset: ColorScheme,
+    primary: Long, secondary: Long, tertiary: Long, neutral: Long, variant: Long,
+): MaterialColorScheme {
+    MonetPalette.forPreset(preset)?.let { return it.colors(dark, oled) }
+    val base = resolvePalette(context, dark, preset, primary, secondary, tertiary, neutral, variant)
+    return if (dark && oled) base.withPureBlackSurfaces() else base
 }
 
 private fun resolvePalette(

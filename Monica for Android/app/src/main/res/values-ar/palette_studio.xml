@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">اضغط مجددًا على لوحة الألوان المحددة لضبطها.</string>
+    <string name="palette_adjust">ضبط الألوان</string>
+    <string name="palette_classic">كلاسيكية</string>
+    <string name="palette_monet">مونيه</string>
+    <string name="palette_style">نمط الألوان</string>
+    <string name="palette_original">أصلي</string>
+    <string name="palette_soft">ناعم</string>
+    <string name="palette_vivid">زاهٍ</string>
+    <string name="palette_mono">أحادي اللون</string>
+    <string name="palette_contrast">التباين</string>
+    <string name="palette_invert">عكس درجات اللون</string>
+</resources>

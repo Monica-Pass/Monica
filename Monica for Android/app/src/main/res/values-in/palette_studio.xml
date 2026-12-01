@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">Ketuk lagi palet yang dipilih untuk menyesuaikannya.</string>
+    <string name="palette_adjust">Sesuaikan palet</string>
+    <string name="palette_classic">Klasik</string>
+    <string name="palette_monet">Monet</string>
+    <string name="palette_style">Gaya palet</string>
+    <string name="palette_original">Asli</string>
+    <string name="palette_soft">Lembut</string>
+    <string name="palette_vivid">Cerah</string>
+    <string name="palette_mono">Monokrom</string>
+    <string name="palette_contrast">Kontras</string>
+    <string name="palette_invert">Balik rona</string>
+</resources>

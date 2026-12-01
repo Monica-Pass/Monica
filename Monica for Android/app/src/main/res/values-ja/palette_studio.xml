@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">選択中の配色をもう一度タップすると微調整できます。</string>
+    <string name="palette_adjust">配色を調整</string>
+    <string name="palette_classic">クラシック</string>
+    <string name="palette_monet">モネ</string>
+    <string name="palette_style">配色スタイル</string>
+    <string name="palette_original">オリジナル</string>
+    <string name="palette_soft">ソフト</string>
+    <string name="palette_vivid">鮮やか</string>
+    <string name="palette_mono">モノクロ</string>
+    <string name="palette_contrast">コントラスト</string>
+    <string name="palette_invert">色相を反転</string>
+</resources>

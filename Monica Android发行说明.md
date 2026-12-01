@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 配色按组排列，选中时三色色标从圆形平滑变为原生九瓣形，百分比使用太阳形徽章，对比度调节复用生成器的触感滚轮。再次点按已选配色，可预览并调整风格、对比度、反转色相和主色；每套方案单独保存，取消不改变当前主题。
+
 - 六款莫奈配色重新搭配了背景、卡片和强调色：浅色更柔和，夜间保留各幅画的底色，OLED 保留纯黑背景和带色卡片。配色页预览随当前外观变化。键盘和自动填充窗口也跟随 OLED 设置。
 
 - 通行密钥登录页采用 Material 3 Expressive 图形提示：确认前静止，验证和登录时随状态变化。支持减少动画、OLED 深色和大字号滚动。
@@ -27,6 +29,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Grouped palette rows show three theme colors. The selected swatch morphs into a native nine-lobed badge; contrast uses a Sunny percentage badge and the generator’s haptic wheel. Select a palette, then tap it again to adjust its style, contrast, hue inversion or primary color. Adjustments are saved per palette; dismissing the editor leaves the active theme unchanged.
 
 - The six Monet palettes now tint the page and its cards as well as the accents. Daylight uses softer colors, night keeps each painting’s hue, and OLED keeps a black canvas with tinted cards. The picker previews the active appearance. The keyboard and autofill windows also respect the OLED setting.
 
