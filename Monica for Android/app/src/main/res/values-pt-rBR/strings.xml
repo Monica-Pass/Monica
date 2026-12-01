@@ -679,11 +679,11 @@
     <string name="theme_system">"Padrão do sistema"</string>
     <string name="theme_light">"Claro"</string>
     <string name="theme_dark">"Escuro"</string>
-    <string name="oled_pure_black">"Preto puro OLED"</string>
+    <string name="oled_pure_black">"Modo Amoled"</string>
     <string name="oled_pure_black_description">No modo escuro, o fundo fica preto puro e os cartões aparecem em cinza escuro.</string>
     <string name="oled_pure_black_dark_mode_hint">"O preto puro só tem efeito quando o aplicativo está no modo escuro."</string>
-    <string name="appearance_sheet_description">"Escolha a aparência do aplicativo e se as superfícies escuras devem usar preto puro OLED."</string>
-    <string name="appearance_with_oled_subtitle">"%1$s · Preto puro OLED"</string>
+    <string name="appearance_sheet_description">"Escolha a aparência do aplicativo e se deseja ativar o modo Amoled."</string>
+    <string name="appearance_with_oled_subtitle">"%1$s · Modo Amoled"</string>
     <string name="auto_lock_immediately">"Imediatamente"</string>
     <string name="auto_lock_1_minute">"1 minuto"</string>
     <string name="auto_lock_5_minutes">"5 minutos"</string>

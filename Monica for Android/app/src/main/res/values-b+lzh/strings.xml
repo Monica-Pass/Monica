@@ -680,11 +680,11 @@
     <string name="theme_system">循系统</string>
     <string name="theme_light">明</string>
     <string name="theme_dark">暗</string>
-    <string name="oled_pure_black">OLED 纯黑</string>
+    <string name="oled_pure_black">Amoled 模式</string>
     <string name="oled_pure_black_description">用暗色時，以純黑為底、深灰別卡。</string>
     <string name="oled_pure_black_dark_mode_hint">仅于暗色之时生效。</string>
-    <string name="appearance_sheet_description">择应用之容貌，并定暗色表面是否取 OLED 纯黑。</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED 纯黑</string>
+    <string name="appearance_sheet_description">擇應用之容貌，並定是否啟用 Amoled 模式。</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Amoled 模式</string>
     <string name="auto_lock_immediately">即刻</string>
     <string name="auto_lock_1_minute">1 分钟</string>
     <string name="auto_lock_5_minutes">5 分钟</string>

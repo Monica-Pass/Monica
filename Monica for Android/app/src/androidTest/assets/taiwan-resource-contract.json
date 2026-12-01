@@ -25478,7 +25478,7 @@
     "name": "oled_pure_black",
     "type": "string",
     "values": {
-      "text": "OLED絕對深色"
+      "text": "Amoled 模式"
     },
     "arguments": []
   },
@@ -25502,7 +25502,7 @@
     "name": "appearance_sheet_description",
     "type": "string",
     "values": {
-      "text": "選擇應用程式外觀模式，並決定深色表面是否切換為 OLED 絕對深色。"
+      "text": "選擇應用程式外觀，並設定是否啟用 Amoled 模式。"
     },
     "arguments": []
   },
@@ -25510,7 +25510,7 @@
     "name": "appearance_with_oled_subtitle",
     "type": "string",
     "values": {
-      "text": "%1$s · OLED絕對深色"
+      "text": "%1$s · Amoled 模式"
     },
     "arguments": [
       "string"

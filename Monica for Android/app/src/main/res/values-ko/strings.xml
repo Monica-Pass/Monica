@@ -767,11 +767,11 @@
     <string name="theme_system">시스템 기본값</string>
     <string name="theme_light">밝게</string>
     <string name="theme_dark">어두움</string>
-    <string name="oled_pure_black">OLED 순수 검정색</string>
+    <string name="oled_pure_black">Amoled 모드</string>
     <string name="oled_pure_black_description">다크 모드에서 배경은 완전한 검은색으로, 카드는 짙은 회색으로 표시합니다.</string>
     <string name="oled_pure_black_dark_mode_hint">순수 검정색은 앱이 어두운 모드에 있는 동안에만 적용됩니다.</string>
-    <string name="appearance_sheet_description">앱 표시 모드를 선택하고 어두운 표면을 OLED 순수로 전환할지 여부를 결정하세요. 검정색.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED 퓨어 블랙</string>
+    <string name="appearance_sheet_description">앱 테마를 선택하고 Amoled 모드 사용 여부를 설정하세요.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Amoled 모드</string>
 
     <!-- Auto Lock Options -->
     <string name="auto_lock_immediately">즉시</string>

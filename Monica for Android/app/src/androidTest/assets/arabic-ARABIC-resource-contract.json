@@ -25558,7 +25558,7 @@
     "name": "oled_pure_black",
     "type": "string",
     "values": {
-      "text": "OLED أسود نقي"
+      "text": "وضع Amoled"
     },
     "arguments": []
   },
@@ -25582,7 +25582,7 @@
     "name": "appearance_sheet_description",
     "type": "string",
     "values": {
-      "text": "اختر وضع مظهر التطبيق وحدد ما إذا كان يجب أن تتحول الأسطح الداكنة إلى اللون الأسود النقي OLED."
+      "text": "اختر مظهر التطبيق وحدد ما إذا كنت تريد تفعيل وضع Amoled."
     },
     "arguments": []
   },
@@ -25590,7 +25590,7 @@
     "name": "appearance_with_oled_subtitle",
     "type": "string",
     "values": {
-      "text": "%1$s · OLED أسود نقي"
+      "text": "%1$s · وضع Amoled"
     },
     "arguments": [
       "string"

@@ -25478,7 +25478,7 @@
     "name": "oled_pure_black",
     "type": "string",
     "values": {
-      "text": "OLED Hitam Murni"
+      "text": "Mode Amoled"
     },
     "arguments": []
   },
@@ -25502,7 +25502,7 @@
     "name": "appearance_sheet_description",
     "type": "string",
     "values": {
-      "text": "Pilih mode tampilan aplikasi dan putuskan apakah permukaan gelap harus beralih ke OLED hitam murni."
+      "text": "Pilih tampilan aplikasi dan apakah mode Amoled akan diaktifkan."
     },
     "arguments": []
   },
@@ -25510,7 +25510,7 @@
     "name": "appearance_with_oled_subtitle",
     "type": "string",
     "values": {
-      "text": "%1$s · OLED Hitam Murni"
+      "text": "%1$s · Mode Amoled"
     },
     "arguments": [
       "string"

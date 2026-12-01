@@ -679,11 +679,11 @@
     <string name="theme_system">Système par défaut</string>
     <string name="theme_light">Lumière</string>
     <string name="theme_dark">Sombre</string>
-    <string name="oled_pure_black">OLED noir pur</string>
+    <string name="oled_pure_black">Mode Amoled</string>
     <string name="oled_pure_black_description">En mode sombre, le fond reste noir et les cartes sont gris foncé.</string>
     <string name="oled_pure_black_dark_mode_hint">Le noir pur ne prend effet que lorsque l\'application est en mode sombre.</string>
-    <string name="appearance_sheet_description">Choisissez le mode d\'apparence de l\'application et décidez si les surfaces sombres doivent passer au noir pur OLED.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED noir pur</string>
+    <string name="appearance_sheet_description">Choisissez l\'apparence de l\'application et indiquez si vous souhaitez activer le mode Amoled.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Mode Amoled</string>
     <string name="auto_lock_immediately">Immédiatement</string>
     <string name="auto_lock_1_minute">1 minute</string>
     <string name="auto_lock_5_minutes">5 minutes</string>

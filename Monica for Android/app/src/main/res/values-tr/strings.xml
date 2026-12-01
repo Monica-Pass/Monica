@@ -679,11 +679,11 @@
     <string name="theme_system">Sistem Varsayılanı</string>
     <string name="theme_light">Işık</string>
     <string name="theme_dark">Koyu</string>
-    <string name="oled_pure_black">OLED Saf Siyah</string>
+    <string name="oled_pure_black">Amoled modu</string>
     <string name="oled_pure_black_description">Koyu modda arka plan tam siyah kalır, kartlar ise koyu gri görünür.</string>
     <string name="oled_pure_black_dark_mode_hint">Saf siyah yalnızca uygulama karanlık moddayken etkili olur.</string>
-    <string name="appearance_sheet_description">Uygulama görünüm modunu seçin ve koyu yüzeylerin OLED saf siyaha geçip geçmeyeceğine karar verin.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED Saf Siyah</string>
+    <string name="appearance_sheet_description">Uygulamanın görünümünü ve Amoled modunun etkin olup olmayacağını seçin.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Amoled modu</string>
     <string name="auto_lock_immediately">Hemen</string>
     <string name="auto_lock_1_minute">1 dakika</string>
     <string name="auto_lock_5_minutes">5 dakika</string>

@@ -2186,11 +2186,11 @@
     <string name="label_username">Tên người dùng</string>
     <string name="label_notes">Ghi chú</string>
     <string name="copied_text">%s đã sao chép</string>
-    <string name="oled_pure_black">OLED đen tuyền</string>
+    <string name="oled_pure_black">Chế độ Amoled</string>
     <string name="oled_pure_black_description">Trong chế độ tối, nền có màu đen tuyền và các thẻ có màu xám đậm.</string>
     <string name="oled_pure_black_dark_mode_hint">Màu đen thuần túy chỉ có hiệu lực khi ứng dụng ở chế độ tối.</string>
-    <string name="appearance_sheet_description">Chọn chế độ giao diện của ứng dụng và quyết định xem các bề mặt tối có nên chuyển sang màu đen thuần OLED hay không.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED đen thuần khiết</string>
+    <string name="appearance_sheet_description">Chọn giao diện ứng dụng và có bật chế độ Amoled hay không.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Chế độ Amoled</string>
     <string name="verify_to_delete">Xác minh để xóa</string>
     <string name="verify_identity_to_delete">Xác minh danh tính để xóa</string>
     <string name="nav_timeline">Dòng thời gian</string>

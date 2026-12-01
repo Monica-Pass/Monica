@@ -679,11 +679,11 @@
     <string name="theme_system">النظام الافتراضي</string>
     <string name="theme_light">نور</string>
     <string name="theme_dark">الظلام</string>
-    <string name="oled_pure_black">OLED أسود نقي</string>
+    <string name="oled_pure_black">وضع Amoled</string>
     <string name="oled_pure_black_description">في الوضع الداكن تبقى الخلفية سوداء تمامًا وتظهر البطاقات بالرمادي الداكن.</string>
     <string name="oled_pure_black_dark_mode_hint">يصبح اللون الأسود النقي ساري المفعول فقط عندما يكون التطبيق في الوضع المظلم.</string>
-    <string name="appearance_sheet_description">اختر وضع مظهر التطبيق وحدد ما إذا كان يجب أن تتحول الأسطح الداكنة إلى اللون الأسود النقي OLED.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED أسود نقي</string>
+    <string name="appearance_sheet_description">اختر مظهر التطبيق وحدد ما إذا كنت تريد تفعيل وضع Amoled.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · وضع Amoled</string>
     <string name="auto_lock_immediately">فورا</string>
     <string name="auto_lock_1_minute">دقيقة واحدة</string>
     <string name="auto_lock_5_minutes">5 دقائق</string>

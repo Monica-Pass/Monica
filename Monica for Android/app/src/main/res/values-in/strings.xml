@@ -679,11 +679,11 @@
     <string name="theme_system">Default Sistem</string>
     <string name="theme_light">Ringan</string>
     <string name="theme_dark">Gelap</string>
-    <string name="oled_pure_black">OLED Hitam Murni</string>
+    <string name="oled_pure_black">Mode Amoled</string>
     <string name="oled_pure_black_description">Dalam mode gelap, latar tetap hitam pekat dan kartu berwarna abu-abu gelap.</string>
     <string name="oled_pure_black_dark_mode_hint">Hitam murni hanya berlaku saat aplikasi dalam mode gelap.</string>
-    <string name="appearance_sheet_description">Pilih mode tampilan aplikasi dan putuskan apakah permukaan gelap harus beralih ke OLED hitam murni.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED Hitam Murni</string>
+    <string name="appearance_sheet_description">Pilih tampilan aplikasi dan apakah mode Amoled akan diaktifkan.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Mode Amoled</string>
     <string name="auto_lock_immediately">Segera</string>
     <string name="auto_lock_1_minute">1 menit</string>
     <string name="auto_lock_5_minutes">5 menit</string>

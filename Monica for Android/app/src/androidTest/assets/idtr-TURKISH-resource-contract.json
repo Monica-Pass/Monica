@@ -25478,7 +25478,7 @@
     "name": "oled_pure_black",
     "type": "string",
     "values": {
-      "text": "OLED Saf Siyah"
+      "text": "Amoled modu"
     },
     "arguments": []
   },
@@ -25502,7 +25502,7 @@
     "name": "appearance_sheet_description",
     "type": "string",
     "values": {
-      "text": "Uygulama görünüm modunu seçin ve koyu yüzeylerin OLED saf siyaha geçip geçmeyeceğine karar verin."
+      "text": "Uygulamanın görünümünü ve Amoled modunun etkin olup olmayacağını seçin."
     },
     "arguments": []
   },
@@ -25510,7 +25510,7 @@
     "name": "appearance_with_oled_subtitle",
     "type": "string",
     "values": {
-      "text": "%1$s · OLED Saf Siyah"
+      "text": "%1$s · Amoled modu"
     },
     "arguments": [
       "string"

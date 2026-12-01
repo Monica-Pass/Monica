@@ -679,11 +679,11 @@
     <string name="theme_system">"Default di sistema"</string>
     <string name="theme_light">"Luce"</string>
     <string name="theme_dark">"Scuro"</string>
-    <string name="oled_pure_black">"OLED puro nero"</string>
+    <string name="oled_pure_black">"Modalità Amoled"</string>
     <string name="oled_pure_black_description">In modalità scura lo sfondo rimane nero puro e le schede sono grigio scuro.</string>
     <string name="oled_pure_black_dark_mode_hint">"Il nero puro ha effetto solo quando l\'app è in modalità scura."</string>
-    <string name="appearance_sheet_description">"Scegli la modalità di aspetto dell\'app e decidi se le superfici scure dovrebbero passare al nero puro OLED."</string>
-    <string name="appearance_with_oled_subtitle">"%1$s · OLED puro nero"</string>
+    <string name="appearance_sheet_description">"Scegli l\'aspetto dell\'app e se attivare la modalità Amoled."</string>
+    <string name="appearance_with_oled_subtitle">"%1$s · Modalità Amoled"</string>
     <string name="auto_lock_immediately">"Immediatamente"</string>
     <string name="auto_lock_1_minute">"1 minuto"</string>
     <string name="auto_lock_5_minutes">"5 minuti"</string>
