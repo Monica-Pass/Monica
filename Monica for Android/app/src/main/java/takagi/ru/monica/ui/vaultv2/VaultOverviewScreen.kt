@@ -4,6 +4,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import takagi.ru.monica.ui.screens.managerDatabase
 
 import androidx.compose.animation.EnterTransition
+import takagi.ru.monica.ui.theme.LocalPureBlackAppearance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -468,6 +469,7 @@ internal fun OverviewItemRow(
             .semantics { this.selected = selected }
             .testTag(rowTag),
         colors = ListItemDefaults.colors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+            else if (LocalPureBlackAppearance.current) MaterialTheme.colorScheme.surfaceContainerLowest
             else MaterialTheme.colorScheme.surfaceContainerLow))
 }
 

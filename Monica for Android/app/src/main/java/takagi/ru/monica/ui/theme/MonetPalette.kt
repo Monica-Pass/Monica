@@ -40,18 +40,19 @@ internal enum class MonetPalette(
         fun tone(value: Int) = Color(paper.tone(value))
         val neutral = paper.tone(50).toLong() and 0xFFFFFFFFL
         val base = generateCustomMaterialColorScheme(dark, primary, secondary, tertiary, neutral, canvas)
-        val background = if (oled) Color.Black else tone(if (dark) 9 else 95)
-        val low = if (oled) 16 else if (dark) 14 else 92
+        if (oled) return base.withPureBlackSurfaces(::tone)
+        val background = tone(if (dark) 9 else 95)
+        val low = if (dark) 14 else 92
         return base.copy(
             background = background,
             surface = background,
-            surfaceDim = if (oled) Color.Black else if (dark) background else tone(87),
+            surfaceDim = if (dark) background else tone(87),
             surfaceBright = if (dark) tone(29) else tone(98),
-            surfaceContainerLowest = tone(if (oled) 8 else if (dark) 5 else 99),
+            surfaceContainerLowest = tone(if (dark) 5 else 99),
             surfaceContainerLow = tone(low),
-            surfaceContainer = tone(if (oled) 19 else if (dark) 17 else 90),
-            surfaceContainerHigh = tone(if (oled) 22 else if (dark) 20 else 88),
-            surfaceContainerHighest = tone(if (oled) 25 else if (dark) 24 else 87),
+            surfaceContainer = tone(if (dark) 17 else 90),
+            surfaceContainerHigh = tone(if (dark) 20 else 88),
+            surfaceContainerHighest = tone(if (dark) 24 else 87),
         )
     }
 

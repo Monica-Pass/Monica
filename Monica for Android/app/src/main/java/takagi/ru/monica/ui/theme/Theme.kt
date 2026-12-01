@@ -689,6 +689,8 @@ private fun generatedSchemeForCatppuccin(
     neutralVariantSeed = neutralVariant.toSeedLong()
 )
 
+internal val LocalPureBlackAppearance = compositionLocalOf { false }
+
 @Composable
 fun MonicaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -733,6 +735,7 @@ fun MonicaTheme(
     }
 
     CompositionLocalProvider(
+        LocalPureBlackAppearance provides (darkTheme && oledPureBlackEnabled),
         takagi.ru.monica.ui.components.LocalEntryContentStyle provides (entrySettings?.passwordContentEditorEnabled == true),
         takagi.ru.monica.ui.components.LocalEntryFieldMotion provides
             (entrySettings?.passwordContentEditorEnabled == true && entrySettings?.reduceAnimations == false),
@@ -904,23 +907,22 @@ private fun resolvePalette(
         else -> LightColorScheme
     }
 
-private fun MaterialColorScheme.withPureBlackSurfaces(): MaterialColorScheme {
-    // Keep the OLED canvas unlit. Lists use both Low (vault rows) and Container
-    // (authenticator cards), so neither can share the canvas color.
-    val highest = Color(0xFF383838)
-    return copy(
-        background = Color.Black,
-        surface = Color.Black,
-        surfaceDim = Color.Black,
-        surfaceBright = Color(0xFF414141),
-        surfaceContainerLowest = Color(0xFF161616),
-        surfaceContainerLow = Color(0xFF242424),
-        surfaceContainer = Color(0xFF292929),
-        surfaceContainerHigh = Color(0xFF303030),
-        surfaceContainerHighest = highest,
-        inverseSurface = Color(0xFFF2F2F2),
-        surfaceVariant = highest,
-        outlineVariant = Color(0xFF545454),
-        scrim = Color.Black
-    )
-}
+// OLED uses one near-black tonal ladder. Folder and authenticator fills retain at least
+// 1.3:1 against the black canvas; low-emphasis overview rows use its recessed level.
+internal fun MaterialColorScheme.withPureBlackSurfaces(
+    tone: (Int) -> Color = { Color(androidx.core.graphics.ColorUtils.LABToColor(it.toDouble(), 0.0, 0.0)) },
+): MaterialColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceContainerLowest = tone(8),
+    surfaceContainerLow = tone(13),
+    surfaceContainer = tone(14),
+    surfaceContainerHigh = tone(15),
+    surfaceContainerHighest = tone(16),
+    surfaceBright = tone(19),
+    surfaceVariant = tone(16),
+    inverseSurface = Color(0xFFF2F2F2),
+    outlineVariant = tone(29),
+    scrim = Color.Black,
+)

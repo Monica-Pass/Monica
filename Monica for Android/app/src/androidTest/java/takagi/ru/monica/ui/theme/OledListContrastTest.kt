@@ -1,5 +1,14 @@
 package takagi.ru.monica.ui.theme
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.test.platform.app.InstrumentationRegistry
+import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.data.model.CardFaceDisplayMode
+import takagi.ru.monica.ui.cardwallet.CardFaceArtwork
+import takagi.ru.monica.ui.cardwallet.CardFacePreviewData
+import takagi.ru.monica.ui.password.StackCardMode
+import takagi.ru.monica.ui.password.StackedPasswordGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -78,6 +87,46 @@ class OledListContrastTest {
         compose.runOnIdle { selected = true }
         assertNotEquals(folder, fill("vault_folder_fixture"))
         assertNotEquals(authenticator, fill("otp"))
+    }
+
+    @Test fun oledKeepsPasswordStacksCardFacesAndRecentRowsNearBlack() {
+        val entries = (1L..3L).map { PasswordEntry(id = it, title = "Example", username = "account", website = "", password = "") }
+        val recent = VaultV2Item("demo", VaultV2ItemType.NOTE, "Sample note", "Personal", false, "demo", emptyList())
+        compose.setContent {
+            MonicaTheme(darkTheme = true, oledPureBlackEnabled = true, colorScheme = palette) {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.testTag("stack")) {
+                        StackedPasswordGroup(entries, isExpanded = false, stackCardMode = StackCardMode.AUTO,
+                            onToggleExpand = {}, onPasswordClick = {}, onSwipeLeft = {}, onSwipeRight = {},
+                            onGroupSwipeRight = {}, onToggleFavorite = {}, onToggleGroupCover = {}, isSelectionMode = false,
+                            selectedPasswords = emptySet(), onToggleSelection = {}, onOpenMultiPasswordDialog = {},
+                            onLongClick = {}, enableSharedBounds = false)
+                    }
+                    CardFaceArtwork(CardFacePreviewData("Studio card", "Personal"), null, CardFaceDisplayMode.ALL,
+                        Modifier.fillMaxWidth().height(128.dp).testTag("face"))
+                    OverviewItemRow(recent, RoundedCornerShape(12.dp), false, false, onClick = {}, rowTag = "recent")
+                    Box(Modifier.size(12.dp).testTag("canvas"))
+                }
+            }
+        }
+        for (preset in listOf(Palette.DEFAULT, Palette.WATER_LILIES)) {
+            compose.runOnIdle { palette = preset }
+            val fills = listOf("recent", "face", "stack").map(::fill)
+            android.util.Log.i("OledCardFills", "$preset " + fills.joinToString { "%08x".format(it) })
+            val args = InstrumentationRegistry.getArguments()
+            if (args.getString("paletteFrames") == "true") {
+                val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+                java.io.File(ctx.cacheDir, "oled-cards-${preset.name}.png").outputStream().use {
+                    compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+            assertEquals(Color.Black.toArgb(), fill("canvas"))
+            val luma = fills.map(ColorUtils::calculateLuminance)
+            assertTrue("Recessed row, card face and stack: $luma", luma.zipWithNext().all { (a,b) -> a < b })
+            assertTrue("Recent rows must remain visible on black", luma.first() >= 0.008)
+            assertTrue("Large card surfaces must remain near black", luma.last() <= 0.023)
+        }
     }
 
     @Test fun oledOnlyOverridesDarkSurfacesAndPreservesPaletteAccents() {
