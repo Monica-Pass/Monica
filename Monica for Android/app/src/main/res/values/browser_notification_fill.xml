@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_notification_fill">Browser notification fill</string>
+    <string name="browser_notification_fill_desc">Use a notification for supported HTTPS login forms. Requires Monica autofill, accessibility and notifications.</string>
+    <string name="browser_notification_prompt">Login form detected</string>
+    <string name="browser_notification_action">Tap to choose an account</string>
+</resources>

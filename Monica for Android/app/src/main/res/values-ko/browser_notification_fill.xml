@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_notification_fill">브라우저 알림으로 입력</string>
+    <string name="browser_notification_fill_desc">지원하는 HTTPS 로그인 양식을 알림으로 채웁니다. Monica 자동 완성, 접근성 및 알림을 켜세요.</string>
+    <string name="browser_notification_prompt">로그인 양식 감지됨</string>
+    <string name="browser_notification_action">탭하여 계정 선택</string>
+</resources>

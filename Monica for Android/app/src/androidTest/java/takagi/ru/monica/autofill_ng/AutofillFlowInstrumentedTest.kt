@@ -1938,7 +1938,56 @@ class AutofillFlowInstrumentedTest {
         expectStatus("user=OK password=OK")
     }
 
-    private fun unlockActionPicker() {
+    /** Host supplies a synthetic HTTPS form in Chrome and writes a DOM receipt after both inputs change. */
+    @Test fun chromeNotificationFillsOnlyAfterUserSelection(): Unit = runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("browserNotificationFixture") == "true")
+        val scenario = InstrumentationRegistry.getArguments().getString("browserScenario") ?: "positive"
+        val old = preferences.browserNotifications.first()
+        try {
+            awaitAccessibility()
+            preferences.setBrowserNotifications(scenario != "disabled")
+            preferences.includeBrowser("com.android.chrome", true)
+            AutofillSessionGrants.clear()
+            SessionManager.markLocked()
+            android.util.Log.i("BrowserFillFixture", "READY_FOR_CHROME")
+            if (scenario == "disabled" || scenario == "permission") {
+                waitNode { it.text?.toString() in setOf(WEB_TITLE, context.getString(R.string.autofill_manual_entry_title)) }
+                assertFalse(notifications.activeNotifications.any { it.notification.channelId == "browser_login_form" })
+                return@runBlocking
+            }
+            kotlinx.coroutines.withTimeout(35_000) {
+                while (notifications.activeNotifications.none { it.notification.channelId == "browser_login_form" }) delay(100)
+            }
+            val prompt = notifications.activeNotifications.single { it.notification.channelId == "browser_login_form" }
+            assertEquals(context.getString(R.string.browser_notification_prompt), prompt.notification.extras
+                .getCharSequence(android.app.Notification.EXTRA_TITLE).toString())
+            if (scenario in setOf("tabs", "switch-off", "timeout")) {
+                if (scenario == "switch-off") preferences.setBrowserNotifications(false)
+                if (scenario == "tabs") {
+                    android.util.Log.i("BrowserFillFixture", "OPEN_SECOND_TAB")
+                    waitNode { it.packageName?.toString() == "com.android.chrome" && it.text?.toString() == "Second tab" }
+                }
+                kotlinx.coroutines.withTimeout(if (scenario == "timeout") 35_000L else 3_000L) {
+                    while (notifications.activeNotifications.any { it.notification.contentIntent == prompt.notification.contentIntent }) delay(50)
+                }
+                return@runBlocking
+            }
+            ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
+            tap(waitNode { it.text?.toString() == context.getString(R.string.browser_notification_prompt) })
+            unlockActionPicker(WEB_TITLE)
+            tap(waitNode { it.text?.toString() == WEB_TITLE })
+            val receipt = if (scenario == "replace") "Replacement stayed empty" else "Browser fill verified"
+            val action = waitNode { it.text?.toString() in setOf(context.getString(R.string.autofill), receipt) }
+            if (action.text?.toString() != receipt) tap(action)
+            waitNode { it.packageName?.toString() == "com.android.chrome" && it.text?.toString() == receipt }
+            assertFalse(notifications.activeNotifications.any { it.notification.channelId == "browser_login_form" })
+        } finally {
+            preferences.setBrowserNotifications(old.enabled)
+            preferences.includeBrowser("com.android.chrome", "com.android.chrome" !in old.excluded)
+        }
+    }
+
+    private fun unlockActionPicker(expectedTitle: String = NATIVE_TITLE) {
         // Exercise the real Monica master-password verification, never a test bypass.
         val input = waitNode { it.packageName?.toString() == context.packageName && it.isEditable }
         assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
@@ -1952,7 +2001,7 @@ class AutofillFlowInstrumentedTest {
             else generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
                 ?.let { it.refresh() && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
         }
-        waitNode { it.packageName?.toString() == context.packageName && it.text?.toString() == NATIVE_TITLE }
+        waitNode { it.packageName?.toString() == context.packageName && it.text?.toString() == expectedTitle }
     }
 
     @Test fun accessibilityPickerHandlesAWebViewThatReplacesThePasswordField() {

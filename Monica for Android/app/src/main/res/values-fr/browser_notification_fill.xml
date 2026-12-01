@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_notification_fill">Remplissage par notification</string>
+    <string name="browser_notification_fill_desc">Pour les formulaires de connexion HTTPS compatibles. Nécessite la saisie automatique de Monica, l’accessibilité et les notifications.</string>
+    <string name="browser_notification_prompt">Formulaire de connexion détecté</string>
+    <string name="browser_notification_action">Appuyez pour choisir un compte</string>
+</resources>

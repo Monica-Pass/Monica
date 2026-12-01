@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_notification_fill">Tarayıcı bildiriminden doldur</string>
+    <string name="browser_notification_fill_desc">Desteklenen HTTPS oturum açma formları içindir. Monica otomatik doldurma, erişilebilirlik ve bildirimler gerekir.</string>
+    <string name="browser_notification_prompt">Oturum açma formu algılandı</string>
+    <string name="browser_notification_action">Hesap seçmek için dokunun</string>
+</resources>

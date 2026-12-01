@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_notification_fill">Заполнение из уведомления</string>
+    <string name="browser_notification_fill_desc">Для поддерживаемых форм входа HTTPS. Нужны автозаполнение Monica, специальные возможности и уведомления.</string>
+    <string name="browser_notification_prompt">Обнаружена форма входа</string>
+    <string name="browser_notification_action">Нажмите, чтобы выбрать аккаунт</string>
+</resources>

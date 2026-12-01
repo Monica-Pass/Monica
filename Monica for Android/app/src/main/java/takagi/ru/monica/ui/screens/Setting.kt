@@ -299,6 +299,8 @@ enum class Setting(
         listOf(R.string.settings_title, R.string.developer_settings), focusTitleRes = R.string.developer_settings),
     DEVELOPER_BITWARDEN_FORENSICS_CLEAR_DIR(R.string.developer_bitwarden_forensics_clear_dir, Screen.Settings.route,
         listOf(R.string.settings_title, R.string.developer_settings), summaryRes = R.string.developer_bitwarden_forensics_clear_dir_desc, focusTitleRes = R.string.developer_settings),
+    DEVELOPER_BROWSER_NOTIFICATION_FILL(R.string.browser_notification_fill, Screen.Settings.route,
+        listOf(R.string.settings_title, R.string.developer_settings), summaryRes = R.string.browser_notification_fill_desc, focusTitleRes = R.string.developer_settings),
     DEVELOPER_LAUNCHER_NAME_USE_PASS(R.string.developer_launcher_name_use_pass, Screen.Settings.route,
         listOf(R.string.settings_title, R.string.developer_settings), summaryRes = R.string.developer_launcher_name_use_pass_desc, focusTitleRes = R.string.developer_settings),
     MDBX_FORMAT_TITLE(R.string.mdbx_format_title, Screen.Settings.route,

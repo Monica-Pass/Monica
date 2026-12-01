@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_notification_fill">Preencher por notificação</string>
+    <string name="browser_notification_fill_desc">Para formulários de login HTTPS compatíveis. Ative o preenchimento automático do Monica, a acessibilidade e as notificações.</string>
+    <string name="browser_notification_prompt">Formulário de login detectado</string>
+    <string name="browser_notification_action">Toque para escolher uma conta</string>
+</resources>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monica browser fill fixture</title>
+<form style="display:grid;gap:12px">
+  <label for="login">Username</label><input id="login" name="username" autocomplete="username">
+  <label for="secret">Password</label><input id="secret" name="password" type="password" autocomplete="current-password">
+  <button type="button">Sign in</button>
+</form>
+<p id="receipt"></p>
+<script>
+const account = document.querySelector("#login");
+const password = () => document.querySelector("#secret");
+const receipt = document.querySelector("#receipt");
+let wrote = false;
+document.addEventListener("input", () => {
+    wrote = true;
+    if (account.value === "employee-1042" && password().value === "Audit-password-42!")
+        receipt.textContent = "Browser fill verified";
+});
+if (new URLSearchParams(location.search).get("scenario") === "replace") {
+    let replaced = false;
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden && !replaced) {
+            password().replaceWith(password().cloneNode(true));
+            replaced = true;
+        } else if (!document.hidden && replaced) {
+            setTimeout(() => {
+                receipt.textContent = !wrote && !account.value && !password().value
+                    ? "Replacement stayed empty" : "Unexpected write";
+            }, 8500);
+        }
+    });
+}
+</script>
+</html>

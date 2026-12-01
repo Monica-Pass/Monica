@@ -94,6 +94,8 @@ fun DeveloperSettingsScreen(
     val context = LocalContext.current
     val securityManager = remember(context) { SecurityManager(context.applicationContext) }
     val settings by viewModel.settings.collectAsState()
+    val fillPrefs = remember(context) { takagi.ru.monica.autofill_ng.AutofillPreferences(context.applicationContext) }
+    val browserMode by fillPrefs.browserNotifications.collectAsState(takagi.ru.monica.autofill_ng.BrowserNotificationOptions())
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     var confirmClearLogs by remember { mutableStateOf(false) }
@@ -306,6 +308,20 @@ fun DeveloperSettingsScreen(
                 )
             }
             SettingsPanelGroup(stringResource(R.string.developer_functions)) {
+                SettingsPanelRow(icon = Icons.Default.Science, setting = Setting.DEVELOPER_BROWSER_NOTIFICATION_FILL,
+                    checked = browserMode.enabled, onCheckedChange = { scope.launch { fillPrefs.setBrowserNotifications(it) } })
+                if (browserMode.enabled) {
+                    val installed = remember(context) {
+                        takagi.ru.monica.autofill_ng.BrowserNotificationOptions.packages.mapNotNull { pkg ->
+                            runCatching { context.packageManager.getApplicationInfo(pkg, 0)
+                                .loadLabel(context.packageManager).toString() to pkg }.getOrNull()
+                        }.sortedBy { it.first }
+                    }
+                    installed.forEach { (name, pkg) ->
+                        SettingsContentRow(icon = Icons.Default.Science, title = name, subtitle = pkg,
+                            checked = browserMode.allows(pkg), onCheckedChange = { scope.launch { fillPrefs.includeBrowser(pkg, it) } })
+                    }
+                }
                 SettingsPanelRow(
                     icon = Icons.Default.Science,
                     setting = Setting.HYPEROS_COMPATIBILITY_TITLE,

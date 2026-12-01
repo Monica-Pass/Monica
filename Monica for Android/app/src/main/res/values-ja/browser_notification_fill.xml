@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_notification_fill">ブラウザの通知から入力</string>
+    <string name="browser_notification_fill_desc">対応する HTTPS ログインフォームを通知から入力します。Monica の自動入力、ユーザー補助、通知を有効にしてください。</string>
+    <string name="browser_notification_prompt">ログインフォームを検出しました</string>
+    <string name="browser_notification_action">タップしてアカウントを選択</string>
+</resources>

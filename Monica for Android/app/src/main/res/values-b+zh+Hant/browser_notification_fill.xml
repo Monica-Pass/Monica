@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_notification_fill">瀏覽器通知填入</string>
+    <string name="browser_notification_fill_desc">透過通知填入支援的 HTTPS 登入表單。需開啟 Monica 自動填入、無障礙及通知。</string>
+    <string name="browser_notification_prompt">偵測到登入表單</string>
+    <string name="browser_notification_action">輕觸以選擇帳號</string>
+</resources>

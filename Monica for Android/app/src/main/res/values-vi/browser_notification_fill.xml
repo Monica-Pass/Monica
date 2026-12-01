@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_notification_fill">Điền từ thông báo trình duyệt</string>
+    <string name="browser_notification_fill_desc">Dùng cho biểu mẫu đăng nhập HTTPS được hỗ trợ. Cần bật tính năng tự động điền của Monica, trợ năng và thông báo.</string>
+    <string name="browser_notification_prompt">Đã phát hiện biểu mẫu đăng nhập</string>
+    <string name="browser_notification_action">Nhấn để chọn tài khoản</string>
+</resources>

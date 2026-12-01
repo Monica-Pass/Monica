@@ -611,6 +611,18 @@ class MonicaAutofillServiceNg : AutofillService() {
             return blockedAutofillResponse(fillableTargets.map { it.id })
         }
         val effectiveScheme = parsed.webScheme?.takeIf { it.isNotBlank() } ?: "https"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !isManualRequest &&
+            packageName in BrowserNotificationOptions.packages && parsedWebDomain != null &&
+            autofillPreferences.browserNotifications.first().allows(packageName)) {
+            val form = BrowserLoginForm.from(structure, packageName, parsedWebDomain, parsed.webScheme, fillableTargets)
+            if (form != null && withContext(Dispatchers.Main.immediate) {
+                    takagi.ru.monica.service.MonicaAccessibilityService.browserNotificationSession()?.present(form) == true
+                }) {
+                return AutofillSaveInfoPolicy.build(fillableTargets.map { it.id to it.hint },
+                    autofillPreferences.isRequestSaveDataEnabled.first(), isCompatMode, saveOnAllViewsInvisible = true)
+                    ?.let { FillResponse.Builder().setSaveInfo(it).build() }
+            }
+        }
         val requestUri = webDomain?.let { AutofillHostPolicy.origin(effectiveScheme, it) } ?: "androidapp://$packageName"
         val appDisplayName = resolveAppDisplayName(packageName)
         val interactionContext = AutofillInteractionContextResolver.build(

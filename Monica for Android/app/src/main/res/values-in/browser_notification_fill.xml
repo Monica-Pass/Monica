@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_notification_fill">Isi melalui notifikasi browser</string>
+    <string name="browser_notification_fill_desc">Untuk formulir masuk HTTPS yang didukung. Aktifkan isi otomatis Monica, aksesibilitas, dan notifikasi.</string>
+    <string name="browser_notification_prompt">Formulir masuk terdeteksi</string>
+    <string name="browser_notification_action">Ketuk untuk memilih akun</string>
+</resources>

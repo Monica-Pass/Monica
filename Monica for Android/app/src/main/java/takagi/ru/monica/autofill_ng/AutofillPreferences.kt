@@ -42,6 +42,8 @@ class AutofillPreferences(private val context: Context) {
         private val KEY_AUTOFILL_ENABLED = booleanPreferencesKey("autofill_enabled")
         private val KEY_ACTIVE_FILL_NOTIFICATION_ENABLED =
             booleanPreferencesKey("active_fill_notification_enabled")
+        private val browserPrompt = booleanPreferencesKey("developer_browser_fill_notification")
+        private val excludedBrowsers = stringSetPreferencesKey("browser_fill_notification_excluded")
         private val KEY_DOMAIN_MATCH_STRATEGY = stringPreferencesKey("domain_match_strategy")
         private val KEY_FILL_SUGGESTIONS_ENABLED = booleanPreferencesKey("fill_suggestions_enabled")
         private val KEY_MANUAL_SELECTION_ENABLED = booleanPreferencesKey("manual_selection_enabled")
@@ -143,6 +145,21 @@ class AutofillPreferences(private val context: Context) {
     suspend fun setAutofillEnabled(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[KEY_AUTOFILL_ENABLED] = enabled
+        }
+    }
+
+    val browserNotifications = context.dataStore.data.map {
+        BrowserNotificationOptions(it[browserPrompt] ?: false, it[excludedBrowsers].orEmpty())
+    }
+
+    suspend fun setBrowserNotifications(enabled: Boolean) {
+        context.dataStore.edit { it[browserPrompt] = enabled }
+    }
+
+    suspend fun includeBrowser(pkg: String, include: Boolean) {
+        context.dataStore.edit { prefs ->
+            val old = prefs[excludedBrowsers].orEmpty()
+            prefs[excludedBrowsers] = if (include) old - pkg else old + pkg
         }
     }
 

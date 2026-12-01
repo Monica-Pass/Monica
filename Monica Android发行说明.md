@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 开发者设置新增「浏览器通知填充」，默认关闭，可按浏览器选择。支持的 HTTPS 登录表单可通过静默通知打开原有选择页；回到浏览器时重新核对原表单。需启用 Monica 自动填充、无障碍和通知权限，Chrome 还需选择「使用其他服务自动填充」。
+
 - 键盘的密码、验证码和证件列表采用紧凑分组；验证码优先显示账号，窄屏大字号时将码值另起一行；展开条目后突出「立即填充」，其余字段仍可横向滑动选择。
 
 - Monica 键盘细化键帽圆角和字体，26 键采用舒展行距，数字九键与符号保持紧凑间距；首排字母右上角显示 1–0，轻点输入字母、向上滑动输入对应数字，支持无障碍数字操作，密码框仍隐藏按键预览。
@@ -53,6 +55,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Developer settings now offer browser notification fill, off by default and configurable per browser. A silent notification opens the existing account picker for supported HTTPS login forms. Monica checks the original form again before filling. Enable Monica autofill, accessibility and notifications; in Chrome, also select “Autofill using another service”.
 
 - Keyboard password, authenticator and wallet lists use compact grouped rows. Codes move below the account on narrow layouts with large text. Expanded entries highlight Quick fill and keep individual fields within horizontal reach.
 

@@ -368,7 +368,10 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         data class Cancel(val logMessage: String) : PasswordAutofillPreparation()
     }
     
+    private val browserToken by lazy { intent.getStringExtra(BrowserFillNotification.EXTRA) }
+    private var browserForm: BrowserLoginForm? = null
     private val args by lazy {
+        browserForm?.let { return@lazy Args(applicationId = it.pkg, webDomain = it.host, webScheme = "https", isWebView = true) }
         val supplied = readArgs(intent) ?: Args()
         // Framework requests already carry a scoped result, even when it is empty.
         if (supplied.suggestedPasswordIds != null) supplied else {
@@ -386,7 +389,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
     }
 
     private val manualTargetPackage by lazy {
-        intent.getStringExtra(EXTRA_MANUAL_TARGET_PACKAGE)
+        browserForm?.pkg ?: intent.getStringExtra(EXTRA_MANUAL_TARGET_PACKAGE)
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
     }
@@ -432,6 +435,14 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState) // BaseMonicaActivity 已调用 enableEdgeToEdge()
+        browserToken?.let { token ->
+            browserForm = MonicaAccessibilityService.browserNotificationSession()?.claim(token)
+            if (browserForm == null) {
+                android.widget.Toast.makeText(this, R.string.autofill_active_fill_target_unavailable, android.widget.Toast.LENGTH_SHORT).show()
+                finish()
+                return
+            }
+        }
         entrySettings = takagi.ru.monica.security.ForegroundEntrySettings(lifecycle)
         launchWithSecureStorage { onSecureCreate(savedInstanceState) }
     }
@@ -596,7 +607,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     requireAuthentication = DeveloperVerificationPolicy.requiresIdentityVerification(settings) && !grantActive,
                     iconCardsEnabled = settings.iconCardsEnabled,
                     isManualMode = isManualMode,
-                    showTargetContextInManualMode = imeMode,
+                    showTargetContextInManualMode = imeMode || browserForm != null,
                     manualModeReason = manualModeReason,
                     onAutofillRequested = ::handleAutofill,
                     onAccessibilityFillRequested = ::handleAccessibilityFill,
@@ -709,6 +720,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
     }
 
     override fun onDestroy() {
+        if (!fillContinuationIssued) MonicaAccessibilityService.browserNotificationSession()?.close(browserToken)
         nativePasswordSource?.clear()
         nativePasswordSource = null
         super.onDestroy()
@@ -718,6 +730,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         super.onNewIntent(intent)
         val newArgs = readArgs(intent)
         val sameTarget = newArgs != null && args.isSameRequestAs(newArgs) &&
+            browserToken == intent.getStringExtra(BrowserFillNotification.EXTRA) &&
             explicitManualMode == intent.getBooleanExtra(EXTRA_MANUAL_MODE, false) &&
             manualTargetPackage == intent.getStringExtra(EXTRA_MANUAL_TARGET_PACKAGE) &&
             imeMode == intent.getBooleanExtra(EXTRA_IME_MODE, false)
@@ -933,7 +946,10 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                             finish()
                             return@launch
                         }
-                        if (AutofillPasswordSource.isNative(password)) {
+                        if (browserToken != null) {
+                            android.widget.Toast.makeText(this@AutofillPickerActivityV2, R.string.autofill_active_fill_target_unavailable, android.widget.Toast.LENGTH_SHORT).show()
+                            finish()
+                        } else if (AutofillPasswordSource.isNative(password)) {
                             val selection = source.selection(password) ?: return@launch
                             val action = NativeAutofillAction.create(selection, manualTargetPackage ?: args.applicationId, args.webDomain)
                             val queued = SmartCopyNotificationHelper.copyAndQueueNative(this@AutofillPickerActivityV2,
@@ -1176,7 +1192,9 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                 finish()
                 return
             }
-            copyToClipboard(getString(R.string.autofill_password), password, true)
+            if (browserToken != null) {
+                android.widget.Toast.makeText(this, R.string.autofill_active_fill_target_unavailable, android.widget.Toast.LENGTH_SHORT).show()
+            } else copyToClipboard(getString(R.string.autofill_password), password, true)
             finish()
             return
         }
@@ -1362,6 +1380,15 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     if (!isCurrent()) return@withTimeoutOrNull false
                     val currentUsername = nativeEntry?.username ?: username
                     val currentPassword = nativeEntry?.password ?: password
+                    val token = browserToken
+                    if (token != null) {
+                        return@withTimeoutOrNull MonicaAccessibilityService.browserNotificationSession()?.fill(
+                            token, target, currentUsername, currentPassword) {
+                            isCurrent() && (nativeAction == null || nativeAction.resolve(appContext)?.let {
+                                it.username == currentUsername && it.password == currentPassword
+                            } == true) && isCurrent()
+                        } == true
+                    }
                     val accepted = MonicaAccessibilityService.requestCredentialFill(
                         targetPackageName = target,
                         username = currentUsername,
@@ -1398,6 +1425,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     appContext.getString(R.string.autofill_username), appContext.getString(R.string.autofill_password))
             }
         } finally {
+            MonicaAccessibilityService.browserNotificationSession()?.close(browserToken)
             continuation.finish()
         }
     }

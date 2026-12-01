@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_notification_fill">Wypełnianie z powiadomienia</string>
+    <string name="browser_notification_fill_desc">Dla obsługiwanych formularzy logowania HTTPS. Wymaga autouzupełniania Monica, ułatwień dostępu i powiadomień.</string>
+    <string name="browser_notification_prompt">Wykryto formularz logowania</string>
+    <string name="browser_notification_action">Dotknij, aby wybrać konto</string>
+</resources>
