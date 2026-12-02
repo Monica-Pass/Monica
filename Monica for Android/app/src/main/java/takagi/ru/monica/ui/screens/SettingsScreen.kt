@@ -57,6 +57,7 @@ import takagi.ru.monica.ui.components.MonicaExpandableContent
 import takagi.ru.monica.ui.components.BottomNavConfigRow
 import takagi.ru.monica.ui.components.MonicaExpansionChevron
 import takagi.ru.monica.data.BottomNavContentTab
+import kotlin.math.roundToInt
 import takagi.ru.monica.data.InterfaceScale
 import takagi.ru.monica.data.Language
 import takagi.ru.monica.ui.components.TrashSettingsSheet
@@ -302,7 +303,7 @@ fun SettingsScreen(
     val normalizedInterfaceScalePercent = InterfaceScale.normalizePercent(settings.interfaceScalePercent)
     val interfaceScaleSubtitle = context.getString(
         R.string.interface_scale_current,
-        normalizedInterfaceScalePercent,
+        InterfaceScale.displayPercent(normalizedInterfaceScalePercent).roundToInt(),
         InterfaceScale.calculateEffectiveDpi(
             baseDensityDpi = LocalConfiguration.current.densityDpi,
             percent = normalizedInterfaceScalePercent

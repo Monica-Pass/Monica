@@ -128,7 +128,7 @@ class MonicaSliderInstrumentedTest {
         compose.runOnIdle { assertTrue(persisted > 100); assertEquals(1, commits) }
         capture("slider-wheel-dpi-sheet")
         compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.interface_scale_reset)).performClick()
-        compose.runOnIdle { assertEquals(100, persisted); assertEquals(2, commits) }
+        compose.runOnIdle { assertEquals(90, persisted); assertEquals(2, commits) }
         compose.onNodeWithContentDescription(context.getString(takagi.ru.monica.R.string.cancel)).performClick()
         compose.runOnIdle { assertTrue(dismissed) }
     }
@@ -197,7 +197,8 @@ class MonicaSliderInstrumentedTest {
         try {
             // Actual DPI sheet, one detent at a time. Accessibility input creates no press ripple,
             // so changes inside the slider after its value settles must be wheel frames.
-            for (target in listOf(101f, 100f)) {
+            for (stored in listOf(101, 100)) {
+                val target = takagi.ru.monica.data.InterfaceScale.displayPercent(stored)
                 slider.performSemanticsAction(SemanticsActions.SetProgress) { it(target) }
                 val hashes = mutableListOf<Int>()
                 repeat(10) { frame ->
@@ -214,7 +215,7 @@ class MonicaSliderInstrumentedTest {
                 }
                 samples.appendLine("$animate,$target: $hashes")
                 File(context.filesDir, "scale-wheel-$animate.txt").writeText(samples.toString())
-                assertEquals(target.toInt(), persisted)
+                assertEquals(stored, persisted)
                 if (animate) assertTrue("DPI wheel must roll through intermediate frames: $hashes", hashes.distinct().size >= 3)
                 else assertEquals("Reduced motion must remain static", 1, hashes.distinct().size)
                 compose.mainClock.advanceTimeBy(1_000)

@@ -67,7 +67,7 @@ fun InterfaceScaleSettingsItem(
         setting = Setting.INTERFACE_SCALE_TITLE,
         subtitle = stringResource(
             R.string.interface_scale_current,
-            normalizedPercent,
+            InterfaceScale.displayPercent(normalizedPercent).roundToInt(),
             effectiveDpi
         ),
         onClick = onClick,
@@ -128,9 +128,10 @@ private fun InterfaceScaleSheetContent(
         baseDensityDpi = baseDensityDpi,
         percent = draftPercent
     )
+    val displayPercent = InterfaceScale.displayPercent(draftPercent)
     val currentStateDescription = stringResource(
         R.string.interface_scale_current,
-        draftPercent,
+        displayPercent.roundToInt(),
         effectiveDpi
     )
 
@@ -178,7 +179,7 @@ private fun InterfaceScaleSheetContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "$draftPercent%",
+                    text = "${displayPercent.roundToInt()}%",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
@@ -194,20 +195,17 @@ private fun InterfaceScaleSheetContent(
 
         Slider(
             interactionSource = interaction,
-            value = draftPercent.toFloat(),
+            value = displayPercent,
             onValueChange = { value ->
-                draftPercent = value.roundToInt().coerceIn(
-                    InterfaceScale.MIN_PERCENT,
-                    InterfaceScale.MAX_PERCENT
-                )
+                draftPercent = InterfaceScale.systemPercent(value)
             },
             onValueChangeFinished = {
                 if (draftPercent != normalizedCurrentPercent) {
                     onPercentChanged(draftPercent)
                 }
             },
-            valueRange = InterfaceScale.MIN_PERCENT.toFloat()..
-                InterfaceScale.MAX_PERCENT.toFloat(),
+            valueRange = InterfaceScale.displayPercent(InterfaceScale.MIN_PERCENT)..
+                InterfaceScale.displayPercent(InterfaceScale.MAX_PERCENT),
             steps = InterfaceScale.MAX_PERCENT - InterfaceScale.MIN_PERCENT - 1,
             modifier = Modifier
                 .fillMaxWidth()
@@ -221,12 +219,12 @@ private fun InterfaceScaleSheetContent(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "${InterfaceScale.MIN_PERCENT}%",
+                text = "${InterfaceScale.displayPercent(InterfaceScale.MIN_PERCENT).roundToInt()}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "${InterfaceScale.MAX_PERCENT}%",
+                text = "${InterfaceScale.displayPercent(InterfaceScale.MAX_PERCENT).roundToInt()}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
