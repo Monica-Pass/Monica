@@ -72,7 +72,7 @@ class WalletReorderScreenTest {
         database.close()
     }
 
-    private fun showScreen(selectFirstCard: Boolean = true) {
+    private fun showScreen(selectFirstCard: Boolean = true, reduceAnimations: Boolean = false) {
         val repository=SecureItemRepository(database.secureItemDao())
         val strings=AppLocaleStringResolver(context)
         val security=SecurityManager(context)
@@ -86,13 +86,19 @@ class WalletReorderScreenTest {
             MaterialTheme {
                 selectedColor = MaterialTheme.colorScheme.primaryContainer.toArgb()
                 unselectedColor = MaterialTheme.colorScheme.surfaceContainer.toArgb()
-                if (visible) CardWalletScreen(
-                    bank, documents, addresses, passwords,
-                    onCardClick={}, onDocumentClick={}, onBillingAddressClick={},
-                    currentTab=CardWalletTab.ALL, onTabSelected={},
-                    onSelectionModeChange={ active, _, exit, _, _, _ -> selecting=active; exitSelection=exit },
-                    onBankCardSelectionModeChange={ _, _, _, _, _, _, _ -> }
-                )
+                // The app disables shared transitions independently of the local motion preference.
+                CompositionLocalProvider(
+                    takagi.ru.monica.ui.LocalReduceAnimations provides true,
+                    takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled provides !reduceAnimations
+                ) {
+                    if (visible) CardWalletScreen(
+                        bank, documents, addresses, passwords,
+                        onCardClick={}, onDocumentClick={}, onBillingAddressClick={},
+                        currentTab=CardWalletTab.ALL, onTabSelected={},
+                        onSelectionModeChange={ active, _, exit, _, _, _ -> selecting=active; exitSelection=exit },
+                        onBankCardSelectionModeChange={ _, _, _, _, _, _, _ -> }
+                    )
+                }
             }
         }
         if (!selectFirstCard) {
@@ -260,7 +266,15 @@ class WalletReorderScreenTest {
     }
 
     @Test fun draggedCardLiftsAndNeighbourMovesThroughIntermediatePositions() {
-        showScreen()
+        verifyDragMotion(reduced = false)
+    }
+
+    @Test fun reducedMotionReordersWithoutAnimatingTheNeighbour() {
+        verifyDragMotion(reduced = true)
+    }
+
+    private fun verifyDragMotion(reduced: Boolean) {
+        showScreen(reduceAnimations = reduced)
         val first = compose.onNodeWithTag("wallet_card_910001")
         val second = compose.onNodeWithTag("wallet_card_910002")
         second.performScrollTo()
@@ -281,9 +295,15 @@ class WalletReorderScreenTest {
             first.performTouchInput { up() }
             compose.mainClock.advanceTimeBy(1000)
             val destination = top()
-            assertTrue("Neighbour should move before settling: $original $positions $destination",
-                positions.distinct().count { it > destination + 1 && it < original - 1 } >= 2)
-            assertTrue("Drag should visibly lift the held card: $rest -> $lifted", lifted > rest + .5f)
+            assertTrue("Neighbour must take the vacated row", original - destination > distance * .8f)
+            val intermediate = positions.distinct().count { it > destination + 1 && it < original - 1 }
+            if (reduced) {
+                assertEquals("Reduced motion should snap to the new row: $positions", 0, intermediate)
+                assertEquals(rest, lifted, .5f)
+            } else {
+                assertTrue("Neighbour should move while the finger is down: $original $positions $destination", intermediate >= 2)
+                assertTrue("Drag should visibly lift the held card: $rest -> $lifted", lifted > rest + .5f)
+            }
             assertEquals(rest, face(), .5f)
         } finally { compose.mainClock.autoAdvance = true }
     }

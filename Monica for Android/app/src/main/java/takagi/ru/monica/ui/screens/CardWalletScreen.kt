@@ -1188,7 +1188,7 @@ fun CardWalletScreen(
                             selectionMode = isSelectionMode
                         )
                         // Membership is prepared off-thread, but drag order must update in this frame.
-                        val reduceMotion = takagi.ru.monica.ui.LocalReduceAnimations.current
+                        val reduceMotion = !takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled.current
                         val reveals = rememberWalletReveals(expandedSelectionStackIds, isSelectionMode && !reduceMotion)
                         val transitioning = reveals.keys.toSet()
                         val transitionRowLimit = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / 48 + 2

@@ -4,7 +4,7 @@
 
 ## 中文
 
-- **卡包**：长按进入多选时，卡叠保持收起，点箭头才展开。单卡和整叠可以混合拖动排序，松手后记住顺序；管理卡叠时也能拖动调整成员顺序。修复了列表中有不完整的 MDBX 证件时拖动会闪退的问题。
+- **卡包**：长按进入多选时，卡叠保持收起，点箭头才展开。单卡和整叠可以混合拖动排序，拖过时相邻卡片会滑开，松手后记住顺序；管理卡叠时也能拖动调整成员顺序。修复了列表中有不完整的 MDBX 证件时拖动会闪退的问题。
 
 - **界面大小与动效**：默认 100% 相当于旧版的 90%，已调过的界面保留原来的实际大小。现在可以在 90%–130% 之间按 1% 调节，拖动时实时预览，松手保存。缩放和卡叠展开、收起时会请求屏幕支持的高刷新率。
 
@@ -24,7 +24,7 @@
 
 ## English
 
-- **Wallet**: Long-press to select without opening a stack; tap its arrow to expand it. Drag cards and stacks into one saved order, or reorder cards within a stack. Fixed a crash when reordering a wallet that contained an incomplete MDBX document.
+- **Wallet**: Long-press to select without opening a stack; tap its arrow to expand it. Drag cards and stacks into one saved order; neighbouring cards slide aside as you drag. You can also reorder cards within a stack. Fixed a crash when reordering a wallet that contained an incomplete MDBX document.
 
 - **Interface size and motion**: The new 100% matches the old 90%; existing custom sizes keep their appearance. Adjust from 90% to 130% in 1% steps, preview as you drag and release to save. Scaling and stack transitions request a high refresh rate on supported displays.
 

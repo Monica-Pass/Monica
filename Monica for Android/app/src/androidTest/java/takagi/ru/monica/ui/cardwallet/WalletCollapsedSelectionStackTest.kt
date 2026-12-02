@@ -37,7 +37,10 @@ class WalletCollapsedSelectionStackTest {
         var closed by mutableStateOf(true)
         var reduceMotion by mutableStateOf(false)
         compose.setContent {
-            CompositionLocalProvider(takagi.ru.monica.ui.LocalReduceAnimations provides reduceMotion) {
+            CompositionLocalProvider(
+                takagi.ru.monica.ui.LocalReduceAnimations provides true,
+                takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled provides !reduceMotion
+            ) {
                 Box(Modifier.width(320.dp).testTag("disclosure_size")) {
                     WalletSelectionSectionHeader(
                         WalletStackListEntry.SelectionHeader(stack, cards, closed), setOf(1), {}, {},

@@ -51,7 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
-import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 
 @Composable
 internal fun WalletSelectionSectionHeader(
@@ -62,7 +62,7 @@ internal fun WalletSelectionSectionHeader(
     modifier: Modifier = Modifier,
     onToggleExpanded: (() -> Unit)? = null
 ) {
-    if (entry.stack == null || LocalReduceAnimations.current) {
+    if (entry.stack == null || !LocalExpansionAnimationsEnabled.current) {
         WalletSelectionHeaderContent(entry, selectedIds, onToggleSelection, onManageStack, modifier, onToggleExpanded)
         return
     }
