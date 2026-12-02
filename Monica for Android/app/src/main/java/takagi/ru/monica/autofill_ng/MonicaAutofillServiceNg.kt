@@ -282,7 +282,8 @@ class MonicaAutofillServiceNg : AutofillService() {
                     )
                 )
                 diagnostics.logError("AF", "Fill request failed", e)
-                callback.onFailure(strings.get(R.string.legacy_ui_autofill_failed))
+                // 解析异常不应让系统判定填充服务失败（会导致整条自动填充链路不显示任何 UI）
+                callback.onSuccess(null)
             }
         }
         cancellationSignal.setOnCancelListener {

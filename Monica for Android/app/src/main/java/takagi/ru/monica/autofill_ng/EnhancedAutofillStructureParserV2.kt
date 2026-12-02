@@ -1031,7 +1031,7 @@ class EnhancedAutofillStructureParserV2(
         if (htmlFormScopesEnabled && webViewNodeId != null && html?.tag.equals("form", ignoreCase = true)) {
             htmlFormId = context.totalNodesVisited
             context.htmlForms.registerForm(webViewNodeId, htmlFormId,
-                html?.attributes?.firstOrNull { it.first.equals("id", ignoreCase = true) }?.second)
+                html?.attributes?.firstOrNull { it.first?.equals("id", ignoreCase = true) == true }?.second)
         }
         val nodeIds = mutableSetOf<AutofillId>()
         node.autofillId?.let {
@@ -1040,7 +1040,7 @@ class EnhancedAutofillStructureParserV2(
             if (htmlFormScopesEnabled && webViewNodeId != null) {
                 val explicitForm = html?.takeIf { it.tag.equals("input", ignoreCase = true) ||
                     it.tag.equals("select", ignoreCase = true) || it.tag.equals("textarea", ignoreCase = true) }
-                    ?.attributes?.firstOrNull { it.first.equals("form", ignoreCase = true) }?.second
+                    ?.attributes?.firstOrNull { it.first?.equals("form", ignoreCase = true) == true }?.second
                 context.htmlForms.registerField(it, webViewNodeId, htmlFormId, explicitForm, context.totalNodesVisited)
             }
         }
@@ -1053,23 +1053,23 @@ class EnhancedAutofillStructureParserV2(
                 }
             }
             if (html?.tag.equals("form", ignoreCase = true)) {
-                attributes.filter { it.first.lowercase(Locale.ROOT) in setOf("id", "name", "action") }
+                attributes.filter { it.first?.lowercase(Locale.ROOT) in setOf("id", "name", "action") }
                     .forEach { cue(it.second?.substringBefore('?')) }
             }
             val isButton = node.className?.toString()?.endsWith("Button") == true ||
                 html?.tag.equals("button", ignoreCase = true) || attributes.any {
-                    it.first.equals("type", true) && it.second.equals("submit", true)
+                    it.first?.equals("type", true) == true && it.second?.equals("submit", true) == true
                 }
             if (isButton) {
                 cue(node.text?.toString())
                 cue(node.contentDescription?.toString())
-                attributes.filter { it.first.lowercase(Locale.ROOT) in setOf("value", "aria-label") }
+                attributes.filter { it.first?.lowercase(Locale.ROOT) in setOf("value", "aria-label") }
                     .forEach { cue(it.second) }
             }
             val labels = listOfNotNull(node.hint, node.contentDescription).map { it.toString() } +
-                attributes.filter { it.first.lowercase(Locale.ROOT) in setOf("label", "placeholder", "aria-label") }.map { it.second.orEmpty() }
+                attributes.filter { it.first?.lowercase(Locale.ROOT) in setOf("label", "placeholder", "aria-label") }.map { it.second.orEmpty() }
             val hints = node.autofillHints.orEmpty().toList() + attributes.filter {
-                it.first.lowercase(Locale.ROOT) in setOf("autocomplete", "ua-autofill-hints", "computed-autofill-hints")
+                it.first?.lowercase(Locale.ROOT) in setOf("autocomplete", "ua-autofill-hints", "computed-autofill-hints")
             }.map { it.second.orEmpty() }
             if (labels.any(AutofillFormPurposePolicy::isCurrentPasswordLabel) || hints.any {
                     it.take(1024).lowercase(Locale.ROOT).split(Regex("\\s+")).contains("current-password")
@@ -1100,9 +1100,9 @@ class EnhancedAutofillStructureParserV2(
                 val attributes = node.htmlInfo?.attributes.orEmpty()
                 // Chromium serializes HTML autocomplete as separate tokens in autofillHints.
                 // Reassemble the grammar before treating native hints as independent aliases.
-                val values = attributes.filter { it.first.equals("autocomplete", true) }.map { it.second } +
+                val values = attributes.filter { it.first?.equals("autocomplete", true) == true }.map { it.second } +
                     listOf(node.autofillHints.orEmpty().joinToString(" ")) +
-                    attributes.filter { it.first.lowercase(Locale.ROOT) in setOf("ua-autofill-hints", "computed-autofill-hints") }.map { it.second } +
+                    attributes.filter { it.first?.lowercase(Locale.ROOT) in setOf("ua-autofill-hints", "computed-autofill-hints") }.map { it.second } +
                     node.autofillHints.orEmpty()
                 values.firstNotNullOfOrNull { AutofillHtmlHintTokens.detail(it) }?.let { detail ->
                     context.htmlTokens[node.autofillId!!] = detail
@@ -1139,9 +1139,9 @@ class EnhancedAutofillStructureParserV2(
                     metadata = mapOf(
                         "htmlTag" to (node.htmlInfo?.tag ?: "none"),
                         "ariaLabel" to (node.htmlInfo?.attributes
-                            ?.firstOrNull { it.first.equals("aria-label", ignoreCase = true) }?.second ?: "none"),
+                            ?.firstOrNull { it.first?.equals("aria-label", ignoreCase = true) == true }?.second ?: "none"),
                         "placeholder" to (node.htmlInfo?.attributes
-                            ?.firstOrNull { it.first.equals("placeholder", ignoreCase = true) }?.second ?: "none"),
+                            ?.firstOrNull { it.first?.equals("placeholder", ignoreCase = true) == true }?.second ?: "none"),
                         "isFocused" to node.isFocused,
                     )
                 )
@@ -1294,7 +1294,7 @@ class EnhancedAutofillStructureParserV2(
                 }
 
                 attributes?.forEach { attribute ->
-                    val key = attribute.first.lowercase(Locale.ENGLISH)
+                    val key = attribute.first?.lowercase(Locale.ENGLISH).orEmpty()
                     when (key) {
                         "autocomplete",
                         "ua-autofill-hints",
@@ -1320,7 +1320,7 @@ class EnhancedAutofillStructureParserV2(
                         }
 
                         "inputmode" -> {
-                            if (attribute.second.equals("tel", ignoreCase = true)) {
+                            if (attribute.second?.equals("tel", ignoreCase = true) == true) {
                                 out += ParsedItemBuilder(
                                     accuracy = Accuracy.MEDIUM,
                                     hint = InternalHint.PHONE_NUMBER,
@@ -1987,7 +1987,11 @@ class EnhancedAutofillStructureParserV2(
         if (tag != "input" && tag != "search" && tag != "textarea") return false
 
         val attrs = html.attributes
-            ?.map { it.first.lowercase(Locale.ENGLISH) to (it.second ?: "") }
+            ?.mapNotNull { pair ->
+                // Alook/XWalk 的 HtmlInfo 会返回 first 为 null 的 Pair，直接 lowercase 会 NPE
+                val name = pair.first?.lowercase(Locale.ENGLISH) ?: return@mapNotNull null
+                name to (pair.second ?: "")
+            }
             ?.toMap()
             .orEmpty()
 
@@ -2066,7 +2070,7 @@ class EnhancedAutofillStructureParserV2(
         if (htmlTag == "input" || htmlTag == "textarea") return true
 
         val htmlType = node.htmlInfo?.attributes
-            ?.firstOrNull { it.first.equals("type", ignoreCase = true) }
+            ?.firstOrNull { it.first?.equals("type", ignoreCase = true) == true }
             ?.second
             ?.lowercase(Locale.ENGLISH)
             .orEmpty()
