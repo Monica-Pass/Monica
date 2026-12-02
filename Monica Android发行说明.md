@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 修复卡包拖动卡叠或单卡时，遇到字段不完整的 MDBX 证件会闪退的问题。排序只更新位置，保存失败时会提示，并重新显示已保存的顺序。
+
 - 编辑已有密码并保存到锁定的 Bitwarden 库时，会提示解锁该账号。解锁后继续保存，取消或输错密码时保留编辑内容。
 
 - 开发者设置里的「实况通知填充」默认关闭。开启后，Monica 在原生应用或网页的当前字段提供系统自动填充候选时，会同时显示通知。点通知回到表单选择填充项，需要启用系统自动填充并允许通知。
@@ -57,6 +59,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Fixed a crash when dragging a wallet stack or single card with an incomplete MDBX document in the list. Sorting updates only the position. If saving fails, the wallet shows an error and displays the saved order.
 
 - Saving an existing password to a locked Bitwarden vault now prompts you to unlock that account. Saving resumes after unlock. Canceling or entering an incorrect password keeps your edits.
 

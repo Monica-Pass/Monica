@@ -14,6 +14,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -1051,9 +1052,19 @@ class BankCardViewModel internal constructor(
     }
 
     // 更新排序顺序
-    fun updateSortOrders(items: List<Pair<Long, Int>>) {
-        viewModelScope.launch {
-            repository.updateSortOrders(items)
+    private val sortWrites = kotlinx.coroutines.sync.Mutex()
+
+    fun updateSortOrders(items: List<Pair<Long, Int>>): Deferred<Boolean> = viewModelScope.async {
+        sortWrites.withLock {
+            try {
+                repository.updateSortOrders(items)
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                android.util.Log.w("WalletOrder", "Could not save order: ${failure.javaClass.simpleName}")
+                false
+            }
         }
     }
 

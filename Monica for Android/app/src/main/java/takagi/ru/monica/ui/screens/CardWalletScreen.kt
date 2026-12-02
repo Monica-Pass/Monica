@@ -1244,13 +1244,9 @@ fun CardWalletScreen(
                             }
                             if (walletIsDragging) return@LaunchedEffect
 
-                            val preferredOrderIds = pendingWalletOrderIds
-                                ?: localFilteredItems.map(WalletListItem::id)
-                            val reconciledItems = orderItemsByIds(
-                                items = filteredItems,
-                                orderedIds = preferredOrderIds,
-                                idOf = WalletListItem::id
-                            )
+                            val reconciledItems = pendingWalletOrderIds?.let { preferredOrder ->
+                                orderItemsByIds(filteredItems, preferredOrder, WalletListItem::id)
+                            } ?: filteredItems
                             if (reconciledItems != localFilteredItems) {
                                 localFilteredItems = reconciledItems
                             }
@@ -1296,7 +1292,13 @@ fun CardWalletScreen(
                                         // 三种类型共用 SecureItemRepository；一次写入可避免
                                         // 多次 Flow 失效把刚完成的本地拖动顺序拉回旧状态。
                                         pendingWalletOrderIds = mergedIds
-                                        bankCardViewModel.updateSortOrders(newOrders)
+                                        val save = bankCardViewModel.updateSortOrders(newOrders)
+                                        scope.launch {
+                                            if (!save.await()) {
+                                                if (pendingWalletOrderIds === mergedIds) pendingWalletOrderIds = null
+                                                android.widget.Toast.makeText(context, R.string.save_failed, android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
                                     }
                                 }
                                 walletDragBaseOrderIds = null

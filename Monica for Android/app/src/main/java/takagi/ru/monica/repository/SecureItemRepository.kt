@@ -464,9 +464,14 @@ class SecureItemRepository(
             secureItemDao.getItemById(id)?.takeIf { it.mdbxDatabaseId != null }?.let { it to order }
         }
         if (nativeMdbx.isNotEmpty()) {
-            val changed = nativeMdbx.map { (item, order) -> requireNotNull(mdbxRepository).loadNativeSecureItem(item).copy(sortOrder = order) }
-            updateItems(changed)
-            updateSortOrders(items.filterNot { pair -> nativeMdbx.any { it.first.id == pair.first } })
+            val repository = requireNotNull(mdbxRepository)
+            nativeMdbx.groupBy { it.first.mdbxDatabaseId }.values.forEach { group ->
+                group.chunked(256).forEach { batch ->
+                    repository.reorderNativeSecureItems(batch.map { (item, order) -> item.copy(sortOrder = order) })
+                }
+            }
+            val nativeIds = nativeMdbx.mapTo(hashSetOf()) { it.first.id }
+            updateSortOrders(items.filterNot { it.first in nativeIds })
             return
         }
         val orderById = items.toMap()

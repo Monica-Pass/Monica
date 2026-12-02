@@ -114,6 +114,12 @@ class MdbxRepositoryRouter(
         return repositoryFor(databaseId).saveNativeSecureItems(items)
     }
 
+    override suspend fun reorderNativeSecureItems(items: List<SecureItem>) {
+        dispatchGrouped(items, SecureItem::mdbxDatabaseId) { repository, group ->
+            repository.reorderNativeSecureItems(group)
+        }
+    }
+
     override suspend fun upsertSecureItem(item: SecureItem) =
         repositoryForEntry(item.mdbxDatabaseId).upsertSecureItem(item)
 

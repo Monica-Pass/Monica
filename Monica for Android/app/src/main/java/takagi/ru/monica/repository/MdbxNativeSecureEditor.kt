@@ -104,6 +104,12 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
         val revision = vault.getVaultRevision()
         val known = db.secureItemDao().getByMdbxDatabaseIdSync(source.id)
         val rows = targets.map { target ->
+            if (target.kind == "secure-order") {
+                val row = known.single { it.id == target.roomId }
+                check(!row.isDeleted && physicalId(vault, row) == target.objectId)
+                val (_, payload) = readForOrder(vault, target.objectId, row)
+                return@map row.copy(sortOrder = orderOf(payload))
+            }
             require(target.kind == "secure")
             val matches = known.filter { it.id == target.roomId && target.roomId != 0L ||
                 MdbxNativeReference.decode(it.mdbxNativeRef)?.objectId == target.objectId || it.replicaGroupId == target.objectId }
@@ -113,8 +119,13 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
         check(revision == vault.getVaultRevision()); active()
         val result = db.withTransaction {
             active()
-            rows.map { row ->
-                if (row.id == 0L) row.copy(id = db.secureItemDao().insertItem(row))
+            rows.mapIndexed { index, row ->
+                if (targets[index].kind == "secure-order") {
+                    val current = requireNotNull(db.secureItemDao().getItemById(row.id))
+                    check(current == known.single { it.id == row.id })
+                    db.secureItemDao().updateSortOrder(row.id, row.sortOrder)
+                    row
+                } else if (row.id == 0L) row.copy(id = db.secureItemDao().insertItem(row))
                 else row.also { db.secureItemDao().updateItem(it) }
             }.also { active() }
         }
@@ -132,7 +143,32 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
         return true
     }
     suspend fun save(items: List<SecureItem>): List<SecureItem> = journal.withLock(requireNotNull(items.first().mdbxDatabaseId)) { saveLocked(items) }
-    private suspend fun saveLocked(items: List<SecureItem>): List<SecureItem> = withContext(Dispatchers.IO) {
+    suspend fun reorder(items: List<SecureItem>) {
+        val saved = journal.withLock(requireNotNull(items.first().mdbxDatabaseId)) {
+            saveLocked(items, orderOnly = true)
+        }
+        check(saved.map { it.id to it.sortOrder } == items.map { it.id to it.sortOrder }) {
+            "MDBX sort order changed during recovery"
+        }
+    }
+
+    private fun orderOf(payload: JsonObject): Int =
+        payload["sort_order"]?.let { value ->
+            require(value is JsonPrimitive && !value.isString)
+            requireNotNull(value.intOrNull) { "Unsupported MDBX sort order" }
+        } ?: 0
+
+    private fun readForOrder(vault: MdbxVault, id: String, row: SecureItem): Pair<MdbxObjectSummary, JsonObject> {
+        val (summary, payload) = read(vault, id)
+        require(!summary.deleted && summary.objectTypeId == MdbxSecurePayload.type(row))
+        require(payload["kind"] == null || payload["kind"] == JsonPrimitive(row.itemType.name.lowercase()))
+        for (flag in listOf("bitwarden_mode", "keepass_mode")) {
+            require(payload[flag] == null || payload[flag] == JsonPrimitive(false))
+        }
+        return summary to payload
+    }
+
+    private suspend fun saveLocked(items: List<SecureItem>, orderOnly: Boolean = false): List<SecureItem> = withContext(Dispatchers.IO) {
         require(items.isNotEmpty() && items.size <= 256)
         val databaseId = requireNotNull(items.first().mdbxDatabaseId)
         require(items.all { it.mdbxDatabaseId == databaseId && it.keepassDatabaseId == null && it.bitwardenVaultId == null })
@@ -145,6 +181,12 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
             val revision = vault.getVaultRevision()
             val vaultId = revision.vaultId
             val requestHash = MdbxOperationJournal.digest(JsonArray(items.map { item -> buildJsonObject {
+                if (orderOnly) {
+                    put("order_object", physicalId(vault, item))
+                    put("room", item.id)
+                    put("order", item.sortOrder)
+                    return@buildJsonObject
+                }
                 put("id", item.id); put("ref", item.mdbxNativeRef); put("title", item.title)
                 put("folder", item.mdbxFolderId); put("deleted", item.isDeleted)
                 put("payload", Json.parseToJsonElement(MdbxSecurePayload.encode(null, null, item, ::decrypt)))
@@ -168,6 +210,20 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
             val commands = mutableListOf<MdbxWriteCommand>()
             val root = Mdbx2VaultSessionExecutor.rootProjectId(vaultId)
             val targets = items.mapIndexed { index, item ->
+                if (orderOnly) {
+                    require(item.id > 0 && !item.isDeleted)
+                    val id = physicalId(vault, item)
+                    MdbxNativeReference.decode(item.mdbxNativeRef)?.let { ref ->
+                        require(ref.databaseId == databaseId && ref.vaultId == vaultId && ref.type == MdbxSecurePayload.type(item))
+                    }
+                    val (summary, payload) = readForOrder(vault, id, item)
+                    if (orderOf(payload) != item.sortOrder) {
+                        val updated = JsonObject(payload + ("sort_order" to JsonPrimitive(item.sortOrder))).toString()
+                        require(updated.toByteArray(Charsets.UTF_8).size <= 1024 * 1024)
+                        commands += MdbxWriteCommand.UpdateEntry(id, summary.collectionId, summary.objectTypeId, summary.title, updated)
+                    }
+                    return@mapIndexed MdbxOperationJournal.Target("secure-order", item.id, id)
+                }
                 val ref = MdbxNativeReference.decode(item.mdbxNativeRef)
                 require(item.id == 0L || ref != null) { "Reload the MDBX entry before editing" }
                 val id = ref?.objectId ?: previous?.targets?.get(index)?.objectId ?: UUID.randomUUID().toString()

@@ -80,6 +80,10 @@ interface MdbxRepository {
     suspend fun saveNativeSecureItems(items: List<SecureItem>): List<SecureItem> =
         throw UnsupportedOperationException("Native MDBX secure editor is unavailable")
 
+    suspend fun reorderNativeSecureItems(items: List<SecureItem>) {
+        throw UnsupportedOperationException("Native MDBX ordering is unavailable")
+    }
+
     suspend fun upsertSecureItem(item: SecureItem)
     suspend fun deleteSecureItem(item: SecureItem)
     suspend fun upsertSecureItems(items: List<SecureItem>) {

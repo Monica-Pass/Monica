@@ -156,6 +156,7 @@ class Mdbx2Repository(
     override suspend fun saveNativePasskeys(passkeys: List<PasskeyEntry>, delete: Boolean, request: (() -> Boolean)?) = passkeyEditor.save(passkeys, delete, request)
 
     private val secureEditor by lazy { MdbxNativeSecureEditor(appContext, PasswordDatabase.getDatabase(appContext), securityManager) }
+    override suspend fun reorderNativeSecureItems(items: List<SecureItem>) = secureEditor.reorder(items)
     override suspend fun loadNativeSecureItem(item: SecureItem) = secureEditor.load(item)
     override suspend fun saveNativeSecureItems(items: List<SecureItem>) = secureEditor.save(items)
 
