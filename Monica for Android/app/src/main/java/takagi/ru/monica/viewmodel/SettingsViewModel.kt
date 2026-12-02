@@ -88,6 +88,12 @@ class SettingsViewModel(
         }
     }
 
+    fun updateInterfaceScaleDisplayPercent(percent: Int) {
+        viewModelScope.launch {
+            settingsManager.updateInterfaceScaleDisplayPercent(percent)
+        }
+    }
+
     fun updateInterfaceScalePercent(percent: Int) {
         viewModelScope.launch {
             settingsManager.updateInterfaceScalePercent(percent)

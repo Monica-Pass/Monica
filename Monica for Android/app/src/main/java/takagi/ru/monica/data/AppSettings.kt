@@ -532,6 +532,8 @@ data class AppSettings(
     val customNeutralColor: Long = 0xFF605D66, // 默认中性色
     val customNeutralVariantColor: Long = 0xFF625B71, // 默认中性变体色
     val interfaceScalePercent: Int = InterfaceScale.DEFAULT_PERCENT,
+    // Absent until the user explicitly selects a whole percent on the new slider.
+    val interfaceScaleDisplayPercent: Int? = null,
     val language: Language = Language.SYSTEM,
     val biometricEnabled: Boolean = false, // 生物识别认证默认关闭
     val autoLockMinutes: Int = 5, // Auto lock after X minutes of inactivity

@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 界面缩放可在 90%–130% 之间按 1% 调节。拖动时背景实时预览，松手保存；升级后保留旧设置的实际大小，直到用户主动重新调节。
+
 - 卡包拖动排序时，卡片会轻微抬起，松手后回落。多选时点卡叠箭头，成员卡片会逐步展开或收起。
 
 - 界面缩放的默认 100% 对应旧版的 90%。已调过缩放的用户升级后保留原来的实际大小。
@@ -65,6 +67,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Interface scaling now uses whole 1% steps from 90% to 130%. The background previews changes while dragging; release to save. Previously saved sizes stay unchanged until you adjust them.
 
 - Wallet cards lift during a drag and settle on release. In multi-select, tapping a stack’s arrow gradually reveals or retracts its cards.
 

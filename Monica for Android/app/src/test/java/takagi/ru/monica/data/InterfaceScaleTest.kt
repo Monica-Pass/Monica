@@ -34,6 +34,20 @@ class InterfaceScaleTest {
     }
 
     @Test
+    fun wholePercentChoicesAreExactAndLegacyValuesStayUnchanged() {
+        for (shown in 90..130) {
+            val system = InterfaceScale.resolveSystemPercent(80, shown)
+            assertEquals(shown.toFloat(), InterfaceScale.displayPercent(system), .0001f)
+            assertEquals(3f * .9f * shown / 100f, InterfaceScale.calculateDensity(3f, system), .0001f)
+        }
+        for (stored in 80..120) {
+            assertEquals(stored.toFloat(), InterfaceScale.resolveSystemPercent(stored, null), 0f)
+        }
+        assertEquals(81f, InterfaceScale.resolveSystemPercent(120, 10), 0f)
+        assertEquals(117f, InterfaceScale.resolveSystemPercent(80, 180), 0f)
+    }
+
+    @Test
     fun effectiveDpiMatchesTheAppliedDensityScale() {
         assertEquals(440, InterfaceScale.calculateEffectiveDpi(440, 100))
         assertEquals(352, InterfaceScale.calculateEffectiveDpi(440, 80))

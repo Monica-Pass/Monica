@@ -181,6 +181,7 @@ class SettingsManager(private val context: Context) {
         private val CUSTOM_NEUTRAL_COLOR_KEY = longPreferencesKey("custom_neutral_color")
         private val CUSTOM_NEUTRAL_VARIANT_COLOR_KEY = longPreferencesKey("custom_neutral_variant_color")
         private val INTERFACE_SCALE_PERCENT_KEY = intPreferencesKey("interface_scale_percent")
+        private val INTERFACE_SCALE_DISPLAY_PERCENT_KEY = intPreferencesKey("interface_scale_display_percent")
         private val LANGUAGE_KEY = stringPreferencesKey("language")
         private val BIOMETRIC_ENABLED_KEY = booleanPreferencesKey("biometric_enabled")
         private val QUICK_SETUP_COMPLETED_KEY = booleanPreferencesKey("quick_setup_completed")
@@ -549,6 +550,7 @@ class SettingsManager(private val context: Context) {
                 ?: (preferences[CUSTOM_PRIMARY_COLOR_KEY] ?: 0xFF605D66),
             customNeutralVariantColor = preferences[CUSTOM_NEUTRAL_VARIANT_COLOR_KEY]
                 ?: (preferences[CUSTOM_SECONDARY_COLOR_KEY] ?: 0xFF625B71),
+            interfaceScaleDisplayPercent = preferences[INTERFACE_SCALE_DISPLAY_PERCENT_KEY]?.let(InterfaceScale::normalizeDisplayPercent),
             interfaceScalePercent = InterfaceScale.normalizePercent(
                 preferences[INTERFACE_SCALE_PERCENT_KEY]
             ),
@@ -781,9 +783,16 @@ class SettingsManager(private val context: Context) {
         }
     }
 
+    suspend fun updateInterfaceScaleDisplayPercent(percent: Int) {
+        dataStore.edit { preferences ->
+            preferences[INTERFACE_SCALE_DISPLAY_PERCENT_KEY] = InterfaceScale.normalizeDisplayPercent(percent)
+        }
+    }
+
     suspend fun updateInterfaceScalePercent(percent: Int) {
         dataStore.edit { preferences ->
             preferences[INTERFACE_SCALE_PERCENT_KEY] = InterfaceScale.normalizePercent(percent)
+            preferences.remove(INTERFACE_SCALE_DISPLAY_PERCENT_KEY)
         }
     }
     

@@ -2,6 +2,9 @@ package takagi.ru.monica.ui.scale
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,23 +27,31 @@ import takagi.ru.monica.ui.animation.AnimationUtils
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 
+internal val LocalInterfaceScalePreview = compositionLocalOf<MutableState<Int?>?> { null }
+
 internal val LocalInterfaceScaleMoving = compositionLocalOf { false }
 
 @Composable
 fun ProvideMonicaInterfaceScale(
     scalePercent: Int,
     animationsEnabled: Boolean = LocalExpansionAnimationsEnabled.current,
+    displayPercent: Int? = null,
     content: @Composable () -> Unit
 ) {
     val baseDensity = LocalDensity.current
-    val targetDensity = InterfaceScale.calculateDensity(baseDensity.density, scalePercent)
+    val preview = remember { mutableStateOf<Int?>(null) }
+    val targetDensity = InterfaceScale.calculateDensity(baseDensity.density,
+        InterfaceScale.resolveSystemPercent(scalePercent, displayPercent))
+    val visualTarget = InterfaceScale.calculateDensity(baseDensity.density,
+        InterfaceScale.resolveSystemPercent(scalePercent, preview.value ?: displayPercent))
     val density = if (animationsEnabled) {
         animateFloatAsState(
-            targetValue = targetDensity,
-            animationSpec = tween(AnimationUtils.DURATION_MEDIUM, easing = AnimationUtils.standardEasing),
+            targetValue = visualTarget,
+            animationSpec = if (preview.value != null) snap() else
+                tween(AnimationUtils.DURATION_MEDIUM, easing = AnimationUtils.standardEasing),
             label = "monicaInterfaceDensity"
         )
-    } else rememberUpdatedState(targetDensity)
+    } else rememberUpdatedState(visualTarget)
     val moving by remember(density, targetDensity) { derivedStateOf { density.value != targetDensity } }
     HighRefreshDuringMotion(moving)
     val appDensity = remember(targetDensity, baseDensity.fontScale) {
@@ -65,7 +76,7 @@ fun ProvideMonicaInterfaceScale(
             }
         }
     }, propagateMinConstraints = true) {
-        CompositionLocalProvider(LocalDensity provides appDensity, LocalInterfaceScaleMoving provides moving) {
+        CompositionLocalProvider(LocalDensity provides appDensity, LocalInterfaceScaleMoving provides moving, LocalInterfaceScalePreview provides preview) {
             content()
         }
     }

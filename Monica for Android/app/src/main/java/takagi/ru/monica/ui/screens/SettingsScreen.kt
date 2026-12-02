@@ -300,7 +300,7 @@ fun SettingsScreen(
         context = context
     )
     val colorSchemeSubtitle = context.getString(settings.colorScheme.titleResource)
-    val normalizedInterfaceScalePercent = InterfaceScale.normalizePercent(settings.interfaceScalePercent)
+    val normalizedInterfaceScalePercent = InterfaceScale.resolveSystemPercent(settings.interfaceScalePercent, settings.interfaceScaleDisplayPercent)
     val interfaceScaleSubtitle = context.getString(
         R.string.interface_scale_current,
         InterfaceScale.displayPercent(normalizedInterfaceScalePercent).roundToInt(),
@@ -611,6 +611,7 @@ fun SettingsScreen(
                     if (showInterfaceScaleItem) {
                         InterfaceScaleSettingsItem(
                             scalePercent = settings.interfaceScalePercent,
+                            displayPercent = settings.interfaceScaleDisplayPercent,
                             onClick = { showInterfaceScaleSheet = true },
                             sectionShape = settingsSectionItemShape(
                                 visibleSettingsIndex(showThemeItem, showColorSchemeItem),
@@ -849,8 +850,9 @@ fun SettingsScreen(
     if (showInterfaceScaleSheet) {
         InterfaceScaleSelectionSheet(
             currentPercent = settings.interfaceScalePercent,
-            onPercentChanged = { percent ->
-                viewModel.updateInterfaceScalePercent(percent)
+            currentDisplayPercent = settings.interfaceScaleDisplayPercent,
+            onDisplayPercentChanged = { percent ->
+                viewModel.updateInterfaceScaleDisplayPercent(percent)
             },
             onDismiss = { showInterfaceScaleSheet = false }
         )

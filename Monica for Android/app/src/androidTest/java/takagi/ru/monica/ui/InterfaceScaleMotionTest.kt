@@ -46,6 +46,7 @@ class InterfaceScaleMotionTest {
         override val scaleFactor get() = durationScale
     })
     private var percent by mutableIntStateOf(100)
+    private var displayPercent by mutableStateOf<Int?>(null)
     private var motion by mutableStateOf(true)
     private var visible by mutableStateOf(true)
     private var sheet by mutableStateOf(false)
@@ -69,7 +70,7 @@ class InterfaceScaleMotionTest {
                 LocalExpansionAnimationsEnabled provides motion
             ) {
                 Box(Modifier.width(320.dp)) {
-                    ProvideMonicaInterfaceScale(percent) {
+                    ProvideMonicaInterfaceScale(percent, displayPercent = displayPercent) {
                         val currentDensity = LocalDensity.current
                         SideEffect { density = currentDensity.density; fontScale = currentDensity.fontScale }
                         DisposableEffect(Unit) { mounts++; onDispose {} }
@@ -104,7 +105,7 @@ class InterfaceScaleMotionTest {
                                 }
                             }
                             if (sheet) InterfaceScaleSelectionSheet(percent,
-                                onPercentChanged = { saves++; percent = it }, onDismiss = { sheet = false })
+                                onDisplayPercentChanged = { saves++; displayPercent = it }, onDismiss = { sheet = false }, currentDisplayPercent = displayPercent)
                         }
                     }
                 }
@@ -295,6 +296,67 @@ class InterfaceScaleMotionTest {
         assertEquals(1.5f, fontScale, 0f)
     }
 
+    @Test fun sheetUsesWholePercentRangeFrom90To130() {
+        show()
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithTag("card").performClick()
+        val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        val range = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertEquals(90f..130f, range.range)
+        assertEquals(39, range.steps)
+        for (target in 90..130) {
+            slider.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(target.toFloat()) }
+            assertEquals(target.toFloat(), slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current, 0f)
+            assertTrue(compose.onAllNodesWithText("$target%", substring = false).fetchSemanticsNodes().isNotEmpty())
+        }
+    }
+
+    @Test fun backgroundPreviewsBeforeReleaseAndSliderStaysFixed() = verifyLivePreview(false)
+    @Test fun largeRtlReducedMotionPreviewStillTracksFinger() { motion = false; verifyLivePreview(true) }
+
+    @Test fun closingDuringAnUncommittedPreviewRestoresSavedSize() {
+        show()
+        compose.mainClock.autoAdvance = true
+        val before = width()
+        compose.onNodeWithTag("card").performClick()
+        val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        slider.performTouchInput { down(center); moveTo(Offset(width * .9f, centerY), 160) }
+        compose.waitForIdle()
+        assertTrue(width() > before + 2f)
+        compose.runOnIdle { sheet = false }
+        compose.waitForIdle()
+        assertEquals(before, width(), 1f)
+        assertEquals(0, saves)
+        assertNull(displayPercent)
+    }
+
+    private fun verifyLivePreview(largeRtl: Boolean) {
+        show(largeRtl)
+        compose.mainClock.autoAdvance = true
+        val before = width()
+        compose.onNodeWithTag("card").performClick()
+        val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        val bounds = slider.fetchSemanticsNode().boundsInWindow
+        slider.performTouchInput { down(center); moveTo(Offset(width * (if (largeRtl) .1f else .9f), centerY), 160) }
+        compose.waitForIdle()
+        val large = width()
+        assertTrue("Background must change with the finger before release: $before -> $large", large > before + 2f)
+        assertEquals(0, saves)
+        assertEquals(bounds, slider.fetchSemanticsNode().boundsInWindow)
+        slider.performTouchInput { moveTo(Offset(width * (if (largeRtl) .9f else .1f), centerY), 160) }
+        compose.waitForIdle()
+        assertTrue(width() < before - 2f)
+        assertEquals(0, saves)
+        slider.performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(1, saves)
+        val released = width()
+        compose.onNodeWithContentDescription(context.getString(R.string.cancel)).performClick()
+        compose.waitForIdle()
+        assertEquals(released, width(), 1f)
+        assertEquals(1, mounts)
+    }
+
     @Test fun sheetCommitsOnlyOnReleaseKeepsSliderBoundsAndResets() {
         show()
         compose.mainClock.autoAdvance = true
@@ -309,11 +371,11 @@ class InterfaceScaleMotionTest {
         slider.performTouchInput { up() }
         compose.waitForIdle()
         assertEquals(1, saves)
-        assertTrue(percent > 100)
+        assertTrue(displayPercent!! > 111)
         assertEquals(initial, slider.fetchSemanticsNode().boundsInWindow)
         compose.onNodeWithText(context.getString(R.string.interface_scale_reset)).performClick()
         compose.waitForIdle()
-        assertEquals(90, percent)
+        assertEquals(100, displayPercent)
         compose.onNodeWithText("100%").assertExists()
         assertEquals(2, saves)
         compose.onNodeWithContentDescription(context.getString(R.string.cancel)).performClick()

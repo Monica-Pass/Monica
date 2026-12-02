@@ -119,7 +119,7 @@ class MonicaSliderInstrumentedTest {
         var commits = 0
         var dismissed = false
         show(recordHaptics = false) {
-            InterfaceScaleSelectionSheet(persisted, { persisted = it; commits++ }, { dismissed = true })
+            InterfaceScaleSelectionSheet(90, { persisted = it; commits++ }, { dismissed = true }, currentDisplayPercent = persisted)
         }
         val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
         slider.performTouchInput { down(center); moveTo(Offset(width * .8f, centerY), 160) }
@@ -128,7 +128,7 @@ class MonicaSliderInstrumentedTest {
         compose.runOnIdle { assertTrue(persisted > 100); assertEquals(1, commits) }
         capture("slider-wheel-dpi-sheet")
         compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.interface_scale_reset)).performClick()
-        compose.runOnIdle { assertEquals(90, persisted); assertEquals(2, commits) }
+        compose.runOnIdle { assertEquals(100, persisted); assertEquals(2, commits) }
         compose.onNodeWithContentDescription(context.getString(takagi.ru.monica.R.string.cancel)).performClick()
         compose.runOnIdle { assertTrue(dismissed) }
     }
@@ -141,7 +141,7 @@ class MonicaSliderInstrumentedTest {
         var persisted by mutableIntStateOf(100)
         var commits = 0
         show(recordHaptics = false) {
-            InterfaceScaleSelectionSheet(persisted, { persisted = it; commits++ }, {})
+            InterfaceScaleSelectionSheet(90, { persisted = it; commits++ }, {}, currentDisplayPercent = persisted)
         }
         val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
         slider.performTouchInput { down(center); moveTo(Offset(width * .55f, centerY), 96) }
@@ -188,7 +188,7 @@ class MonicaSliderInstrumentedTest {
         motion = animate
         var persisted by mutableIntStateOf(100)
         show(recordHaptics = false) {
-            InterfaceScaleSelectionSheet(persisted, { persisted = it }, {})
+            InterfaceScaleSelectionSheet(90, { persisted = it }, {}, currentDisplayPercent = persisted)
         }
         val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
         compose.waitForIdle()
@@ -198,7 +198,7 @@ class MonicaSliderInstrumentedTest {
             // Actual DPI sheet, one detent at a time. Accessibility input creates no press ripple,
             // so changes inside the slider after its value settles must be wheel frames.
             for (stored in listOf(101, 100)) {
-                val target = takagi.ru.monica.data.InterfaceScale.displayPercent(stored)
+                val target = stored.toFloat()
                 slider.performSemanticsAction(SemanticsActions.SetProgress) { it(target) }
                 val hashes = mutableListOf<Int>()
                 repeat(10) { frame ->
