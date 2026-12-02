@@ -94,13 +94,8 @@ fun DeveloperSettingsScreen(
     val context = LocalContext.current
     val securityManager = remember(context) { SecurityManager(context.applicationContext) }
     val settings by viewModel.settings.collectAsState()
-    val fillPrefs = remember(context) { takagi.ru.monica.autofill_ng.AutofillPreferences(context.applicationContext) }
-    val liveFill by fillPrefs.liveNotificationFill.collectAsState(false)
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        scope.launch { fillPrefs.setLiveNotificationFill(granted) }
-    }
     var confirmClearLogs by remember { mutableStateOf(false) }
     var clearingLogs by remember { mutableStateOf(false) }
 
@@ -311,13 +306,6 @@ fun DeveloperSettingsScreen(
                 )
             }
             SettingsPanelGroup(stringResource(R.string.developer_functions)) {
-                SettingsPanelRow(icon = Icons.Default.Science, setting = Setting.DEVELOPER_LIVE_NOTIFICATION_FILL,
-                    checked = liveFill, onCheckedChange = { enabled ->
-                        if (enabled && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(
-                                android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        } else scope.launch { fillPrefs.setLiveNotificationFill(enabled) }
-                    })
                 SettingsPanelRow(
                     icon = Icons.Default.Science,
                     setting = Setting.HYPEROS_COMPATIBILITY_TITLE,

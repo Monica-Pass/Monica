@@ -5,11 +5,15 @@ import takagi.ru.monica.ui.haptic.switchClick
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ComponentName
+import android.Manifest
+import android.content.pm.PackageManager
 import android.credentials.CredentialManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -131,6 +135,10 @@ fun AutofillSettingsV2Screen(
 
     val autofillEnabled by preferences.isAutofillEnabled.collectAsState(initial = true)
     val activeFillNotificationEnabled by preferences.isActiveFillNotificationEnabled.collectAsState(initial = false)
+    val liveNotificationFill by preferences.liveNotificationFill.collectAsState(initial = false)
+    val requestLiveFillPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        scope.launch { preferences.setLiveNotificationFill(granted) }
+    }
     val imeKeyboardOptions by preferences.imeKeyboardOptions.collectAsState(initial = takagi.ru.monica.ime.ImeKeyboardOptions())
     val appSettings by settingsManager.settingsFlow.collectAsState(initial = AppSettings())
     val autofillAuthRequired = appSettings.autofillAuthRequired
@@ -385,6 +393,20 @@ fun AutofillSettingsV2Screen(
                     checked = activeFillNotificationEnabled,
                     onCheckedChange = { enabled ->
                         scope.launch { preferences.setActiveFillNotificationEnabled(enabled) }
+                    },
+                )
+                SwitchSettingItem(
+                    icon = Icons.Outlined.Notifications,
+                    setting = Setting.AUTOFILL_LIVE_NOTIFICATION_FILL,
+                    checked = liveNotificationFill,
+                    onCheckedChange = { enabled ->
+                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            requestLiveFillPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            scope.launch { preferences.setLiveNotificationFill(enabled) }
+                        }
                     },
                 )
                 SwitchSettingItem(

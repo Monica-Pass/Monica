@@ -14,7 +14,7 @@
 
 - **密码库**：把已有密码移到锁定的 Bitwarden 库时，现在可以直接解锁并继续保存；输错密码或取消都保留编辑内容（[#189](https://github.com/Monica-Pass/Monica/issues/189)）。搜索可匹配账号、账单地址和笔记的备注；「最近」和「常用」列表在大字号下也能显示完整账号和使用记录。「显示与分组」可先查看当前设置；批量堆叠时可先选择模式，再确认应用。
 
-- **自动填充**：在开发者设置开启「实况通知填充」、启用系统自动填充并允许通知后，点一次通知即可打开 Monica 选择器。通过通知填回原表单需要 Monica 无障碍服务；普通系统自动填充无需开启。
+- **自动填充**：在自动填充设置中开启「实况通知填充」、启用系统自动填充并允许通知后，点一次通知即可打开 Monica 选择器。通过通知填回原表单需要 Monica 无障碍服务；普通系统自动填充无需开启。
 
 - **Monica 键盘**：首排字母上滑即可输入对应数字。工具栏可粘贴最近两分钟复制的文本，不保存剪贴板历史，敏感文本和密码框不显示预览。密码、验证码和证件列表按组显示，展开后可直接填充。
 
@@ -34,7 +34,7 @@
 
 - **Vault**: Moving an existing password to a locked Bitwarden vault now prompts you to unlock and resumes the save. Canceling or entering the wrong password keeps your edits ([#189](https://github.com/Monica-Pass/Monica/issues/189)). Search now finds account, billing address and note remarks. Recent and Frequent lists give account names and usage details room to wrap at large text sizes. Review display and grouping settings at a glance, or choose a stack mode for selected items before applying it.
 
-- **Autofill**: Turn on live notification autofill in Developer settings, enable Android autofill and allow notifications to open the Monica picker with one tap. Filling the original form from a notification requires Monica’s accessibility service; ordinary Android autofill does not.
+- **Autofill**: Turn on live notification autofill in Autofill settings, enable Android autofill and allow notifications to open the Monica picker with one tap. Filling the original form from a notification requires Monica’s accessibility service; ordinary Android autofill does not.
 
 - **Monica keyboard**: Swipe up on a top-row letter to type its number. The toolbar offers text copied in the last two minutes without keeping a clipboard history; sensitive clips and password fields hide the preview. Passwords, codes and wallet cards appear in grouped lists with a quick fill action.
 

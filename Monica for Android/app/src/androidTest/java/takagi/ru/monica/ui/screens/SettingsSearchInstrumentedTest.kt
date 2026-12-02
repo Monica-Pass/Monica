@@ -354,6 +354,27 @@ class SettingsSearchInstrumentedTest {
         bitmap.recycle()
     }
 
+    @Test fun liveFillSearchOpensAutofillAndPreservesTheExistingPreference() {
+        val preferences = takagi.ru.monica.autofill_ng.AutofillPreferences(context)
+        val original = runBlocking { preferences.liveNotificationFill.first() }
+        val activeNotification = runBlocking { preferences.isActiveFillNotificationEnabled.first() }
+        try {
+            runBlocking { preferences.setLiveNotificationFill(true) }
+            show()
+            query("实况通知填充")
+            compose.onNodeWithTag("settings_search_result_live_notification_fill").performClick()
+            compose.waitUntil(10_000) { nav.currentDestination?.route == Screen.AutofillSettings.route }
+            val target = compose.onNode(SemanticsMatcher.expectValue(SettingsSearchTarget, true), useUnmergedTree = true)
+            target.assertIsDisplayed()
+            assertTrue(runBlocking { preferences.liveNotificationFill.first() })
+            compose.onNodeWithText("实况通知填充").performClick()
+            compose.waitUntil(5_000) { !runBlocking { preferences.liveNotificationFill.first() } }
+            assertEquals(activeNotification, runBlocking { preferences.isActiveFillNotificationEnabled.first() })
+        } finally {
+            runBlocking { preferences.setLiveNotificationFill(original) }
+        }
+    }
+
     @Test fun keyboardResultNavigatesToSpecificRowWithoutTogglingAndReturnsToQuery() {
         val before = runBlocking { takagi.ru.monica.autofill_ng.AutofillPreferences(context).imeKeyboardOptions.first() }
         show()

@@ -1,6 +1,12 @@
 # Live notification autofill in 1.0.333
 
-The optional Developer setting is off by default. Enable Monica as the Android autofill provider and allow notifications. A notification tap now opens the existing Monica picker directly, with its normal identity verification. Returning the selected values to the original form requires Monica accessibility; without it, the picker explains setup and cancellation leaves the form untouched. Ordinary Android autofill does not need accessibility.
+Live notification autofill is off by default in Autofill settings. Enable Monica as the Android autofill provider and allow notifications. A notification tap now opens the existing Monica picker directly, with its normal identity verification. Returning the selected values to the original form requires Monica accessibility; without it, the picker explains setup and cancellation leaves the form untouched. Ordinary Android autofill does not need accessibility.
+
+## Settings location
+
+The switch lives under Autofill & Passkeys → Fill behavior, next to the separate active-fill notification switch. The preference and notification permission request are unchanged. On MuMu API 35, both builds passed the new search/navigation test and the all-language catalog test independently. The new test preloads the existing preference, follows search to the highlighted row without changing it, then disables it and checks that the neighbouring preference is unchanged.
+
+The full settings-search class passed 16/21 cases in the standard build and 15/21 in F-Droid. Failures concerned package-specific HyperOS/backup fixtures, locating the backup folder and search focus on Back; F-Droid also had a catalog expectation failure. These full-suite runs are not counted as passing.
 
 ## Corrected regression
 
