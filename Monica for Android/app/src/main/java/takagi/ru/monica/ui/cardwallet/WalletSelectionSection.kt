@@ -3,6 +3,8 @@ package takagi.ru.monica.ui.cardwallet
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -64,16 +66,16 @@ internal fun WalletSelectionSectionHeader(
         WalletSelectionHeaderContent(entry, selectedIds, onToggleSelection, onManageStack, modifier, onToggleExpanded)
         return
     }
-    AnimatedContent(
-        targetState = entry.collapsed,
+    val disclosure = updateTransition(entry.collapsed, label = "wallet stack disclosure")
+    HighRefreshDuringMotion(disclosure.currentState != disclosure.targetState || disclosure.isRunning)
+    disclosure.AnimatedContent(
         modifier = modifier.testTag("wallet_selection_transition_${entry.stack.id}"),
         contentAlignment = Alignment.TopStart,
         transitionSpec = {
             (fadeIn(tween(200)) togetherWith fadeOut(tween(140))).using(
                 SizeTransform { _, _ -> tween(260) }
             )
-        },
-        label = "wallet stack disclosure"
+        }
     ) { collapsed ->
         WalletSelectionHeaderContent(
             entry.copy(collapsed = collapsed), selectedIds, onToggleSelection, onManageStack,

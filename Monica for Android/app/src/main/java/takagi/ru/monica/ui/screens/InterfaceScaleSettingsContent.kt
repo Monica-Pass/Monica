@@ -1,6 +1,10 @@
 package takagi.ru.monica.ui.screens
 
 import android.util.DisplayMetrics
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
+import takagi.ru.monica.ui.scale.LocalInterfaceScaleMoving
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -113,6 +117,9 @@ private fun InterfaceScaleSheetContent(
     onPercentChanged: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val dragging by interaction.collectIsDraggedAsState()
+    HighRefreshDuringMotion(dragging || LocalInterfaceScaleMoving.current)
     val normalizedCurrentPercent = InterfaceScale.normalizePercent(currentPercent)
     var draftPercent by remember(normalizedCurrentPercent) {
         mutableIntStateOf(normalizedCurrentPercent)
@@ -186,6 +193,7 @@ private fun InterfaceScaleSheetContent(
         Spacer(modifier = Modifier.height(20.dp))
 
         Slider(
+            interactionSource = interaction,
             value = draftPercent.toFloat(),
             onValueChange = { value ->
                 draftPercent = value.roundToInt().coerceIn(

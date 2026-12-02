@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.data.PasswordCardDisplayField
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 
@@ -185,6 +186,7 @@ fun StackedPasswordGroup(
         targetState = effectiveExpanded,
         label = "password_stack_transition"
     )
+    HighRefreshDuringMotion(stackTransition.currentState != stackTransition.targetState || stackTransition.isRunning)
     val stackAlpha = stackTransition.animateFloat(
         transitionSpec = { tween(200) },
         label = "stack_alpha"
@@ -283,8 +285,7 @@ fun StackedPasswordGroup(
                 colors = cardColors
             ) {
                 // 内容切换：收起态(Header) vs 展开态(Column)
-                AnimatedContent(
-                        targetState = effectiveExpanded,
+                stackTransition.AnimatedContent(
                         transitionSpec = {
                             (fadeIn(animationSpec = tween(180)) togetherWith
                                 fadeOut(animationSpec = tween(140))).using(
@@ -295,8 +296,7 @@ fun StackedPasswordGroup(
                                     )
                                 }
                             )
-                        },
-                        label = "content_switch"
+                        }
                     ) { expanded ->
                         if (!expanded) {
                             // --- 收起状态的内容 ---
