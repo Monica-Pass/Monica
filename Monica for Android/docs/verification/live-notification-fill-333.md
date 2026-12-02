@@ -1,21 +1,25 @@
 # Live notification autofill in 1.0.333
 
-Enable **Live notification autofill** in Developer settings, select Monica as the Android autofill provider, and allow notifications. Chrome also has a provider setting named **Autofill using another service**. The old developer switch retains its value.
+The optional Developer setting is off by default. Enable Monica as the Android autofill provider and allow notifications. A notification tap now opens the existing Monica picker directly, with its normal identity verification. Returning the selected values to the original form requires Monica accessibility; without it, the picker explains setup and cancellation leaves the form untouched. Ordinary Android autofill does not need accessibility.
 
-When Monica can provide suggestions for the focused field, it posts a generic notification. Tapping it closes the notification shade and returns focus to the form. Select the Android suggestion and complete the usual verification and selection. The notification contains no account, site, field values or vault handle. Its one-use action expires after 30 seconds and is invalidated on replacement, disabling the option, or screen-off while the process is running. Ordinary Android suggestions also work when notification permission is denied.
+## Corrected regression
 
-## Device checks
+The previous notification opened an Activity that immediately finished. Earlier notification tests then tapped a second Android suggestion, so their successful fills did not establish that the notification itself opened the picker. The corrected single-tap test failed against the original production code in 22.779 seconds. The older seven-case/Chrome results are historical two-step results, not evidence for this implementation.
 
-The regular and F-Droid debug builds each passed seven cases on MuMu Android 15 (API 35, x86_64), using a dedicated Android user and synthetic data.
+The notification now carries a one-use opaque token. Field identifiers, target metadata and accessibility node handles remain in process memory; notification extras contain no credential values. The offer expires after 30 seconds. Claiming it permits up to 60 seconds in the picker, with no extension on rotation; return after selection is limited to 8 seconds. Replacement, cancellation, disabling the option, screen-off and loss of the bound accessibility service revoke it. A process without the in-memory request rejects the token.
 
-| Case | Observed outcome |
-| --- | --- |
-| Native login and embedded WebView login | In each case the notification returned to the original form, the user unlocked the picker and selected the saved login, and the fixture verified both fields. |
-| Billing address | After verification and selection, the fixture checked street, city, region, country and postal code individually. |
-| Search and a stale offer | Focusing the search form removed the previous prompt. Android rejected the old pending intent. |
-| Option off and notification permission denied | In each case an ordinary Android suggestion filled both fields without a notification. |
-| Chrome 158.0.8127.42 | The host served the [synthetic login page](browser-notification-fixture.html) to Chrome at its test HTTPS origin with `?scenario=live`. The unlocked picker returned to Chrome. The renderer verified both field values, and the device test observed the browser's confirmation. |
+Before each write, the continuation checks authorization, lock generations, current selected data, the exact original window and field identities, and the observed browser address where supported. Native password actions retain their existing revision checks; native MDBX wallet selections reread the exact object and revision. Embedded wallet selections independently reread the selected origin and contents after picker disposal. There is no clipboard fallback or search for replacement destination controls. Individual field writes are not atomic; revocation after one write stops subsequent fields.
 
-The earlier implementation replaced the original autofill response after the shade closed. On API 35 the replacement displayed a picker row, but Android reported `createAuthFillInIntentLocked(): no FillContext` when the user selected it. Keeping the original response restored authentication and fill. The first address test missed the real verification screen. The first Chrome checks waited for a page accessibility node that was unavailable after returning to the tab. The final fixture displays a native browser confirmation only after both DOM values match.
+Android can request suggestions again when the same original form regains focus. During the bounded return, a request with the same component, field identities/metadata and web origins does not cancel the selected fill. Original Android suggestions remain available outside this return. System suggestion/IME windows are distinguished from another foreground application's window.
 
-The Android 12 AVD installation timed out and the device later disconnected. There is no Android 12 test result. Android 16 notification promotion, physical devices and other browsers were not exercised.
+## Verification
+
+Each edition passed 34 JVM tests, 14 device flow/guard cases, one notification-permission-denied case, and three wallet motion cases. See the [verification receipt](live-notification-fill-333-results.json) for methods, run times and APK hashes. Tests use synthetic data on the existing MuMu Android 15 / API 35 x86_64 instance, in a task-owned Android user. Both editions are built and tested separately. Failed intermediate builds and device runs remain in local evidence; the first iterations were not all green.
+
+Failures exposed the old return-only entry, the picker's own verification field replacing the notification, native password fields reporting inputType 129 without isPassword, the original form's returning autofill request, system dropdown focus, and embedded rows' regenerated display timestamps. Test corrections also wait for accessibility unbinding, invoke the real Cancel button after it appears, and focus the intended field using accessibility actions instead of coordinates during rotation.
+
+This is Debug/emulator verification. No claim is made for the user's QQ installation, physical Android 17 devices, high refresh rate measurements, Release/R8 upgrade behavior or a fresh standalone Chrome run. No cryptography, persisted storage format, target SDK or app version is changed.
+
+## Card stack video follow-up
+
+The user reported filename `Monica-Android-arm64-v8a-1.0.333-26120212-01.APK`. A previously supplied log for that name identifies git `ecc1198ce9`, built on December 2 at 10:42 CST. The stack reveal/reorder commit `284cbce733ab85eb0ddac09c4cf3ed1439e246d6` is later that day at 19:26 CST. The video APK hash is unavailable, so the filename alone does not prove the same bytes. Current production screen tests check intermediate stack opening/closing heights, drag lift/neighbor positions and reduced-motion behavior. No additional animation code was changed in this notification task; emulator tests do not establish performance on the user's device.

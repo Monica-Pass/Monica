@@ -206,6 +206,14 @@ class MonicaAutofillServiceNg : AutofillService() {
         callback: FillCallback,
     ) {
         if (cancellationSignal.isCanceled) return
+        // Verification in our notification picker can itself trigger Android autofill.
+        // It is not a replacement of the originating form and must not revoke that token.
+        val requestingForm = request.fillContexts.lastOrNull()?.structure
+        if (requestingForm?.activityComponent?.className == AutofillPickerActivityV2::class.java.name &&
+            requestingForm.activityComponent?.packageName == packageName || LiveFillNotification.isReturningTo(this, requestingForm)) {
+            callback.onSuccess(null)
+            return
+        }
         val requestId = fillRequestSequence.incrementAndGet()
         LiveFillNotification.clear(this)
         val requestReadEpoch = fillReadEpoch.get()
@@ -226,7 +234,7 @@ class MonicaAutofillServiceNg : AutofillService() {
         )
         val job = scope.launch {
             try {
-                var offerLiveFill = false
+                var offerLiveFill: LiveFillRequest? = null
                 var timedOut = true
                 val response = withTimeoutOrNull(4_500L) {
                     val startup = takagi.ru.monica.security.SecureStorageStartup.prepareForEntry(applicationContext, 3_000)
@@ -235,7 +243,7 @@ class MonicaAutofillServiceNg : AutofillService() {
                     }
                     withContext(Dispatchers.Default) {
                         processFillRequest(request, cancellationSignal, requestId, requestReadEpoch, requestGeneration) {
-                            offerLiveFill = true
+                            offerLiveFill = it
                         }
                     }.also { timedOut = false }
                 }
@@ -253,8 +261,8 @@ class MonicaAutofillServiceNg : AutofillService() {
                 )
                 val accepted = response.takeIf { isFillRequestCurrent(requestReadEpoch, requestGeneration) }
                 callback.onSuccess(accepted)
-                if (accepted != null && offerLiveFill && requestId == fillRequestSequence.get() && !cancellationSignal.isCanceled) {
-                    runCatching { LiveFillNotification.show(this@MonicaAutofillServiceNg) }
+                if (accepted != null && offerLiveFill != null && requestId == fillRequestSequence.get() && !cancellationSignal.isCanceled) {
+                    runCatching { LiveFillNotification.show(this@MonicaAutofillServiceNg, requireNotNull(offerLiveFill)) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -297,7 +305,7 @@ class MonicaAutofillServiceNg : AutofillService() {
         requestId: Long,
         requestReadEpoch: Long,
         requestGeneration: Long,
-        onLiveFill: () -> Unit,
+        onLiveFill: (LiveFillRequest) -> Unit,
     ): FillResponse? {
         if (cancellationSignal.isCanceled) {
             AutofillLogger.w("AF", "Skip fill request: already cancelled", metadata = mapOf("requestId" to requestId))
@@ -855,7 +863,15 @@ class MonicaAutofillServiceNg : AutofillService() {
             )
         }
         if (passwordsForResponse.any { AutofillPasswordSource.isNative(it) && !nativeSource.isCurrent(it) }) return null
-        if (response != null && liveFill) onLiveFill()
+        if (response != null && liveFill) onLiveFill(LiveFillRequest.from(structure, AutofillPickerActivityV2.Args(
+            applicationId = packageName, webDomain = webDomain, webScheme = parsed.webScheme,
+            isWebView = parsed.webView, refreshLoginSuggestions = true,
+            interactionIdentifier = primaryInteractionIdentifier,
+            autofillIds = ArrayList(fillableTargets.map { it.id }),
+            autofillHints = ArrayList(fillableTargets.map { it.semanticHint ?: it.hint.name }),
+            suggestedPasswordIds = passwordsForResponse.map { it.id }.toLongArray(),
+            fieldSignatureKey = fieldSignatureKey, saveEnabled = saveEnabled, saveCompatMode = isCompatMode,
+        )))
         return response
     }
 

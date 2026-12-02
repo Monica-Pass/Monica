@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_notification_fill">Preenchimento por notificação em tempo real</string>
-    <string name="live_notification_fill_desc">Apresenta uma notificação quando a Monica pode preencher o campo atual. Requer o preenchimento automático do Android e permissão para notificações.</string>
+    <string name="live_notification_fill_desc">Apresenta uma notificação quando a Monica pode preencher o campo atual. Requer o preenchimento automático do Android e permissão para notificações. O preenchimento pelas notificações também requer o serviço de acessibilidade da Monica.</string>
     <string name="live_notification_prompt">Preenchimento automático disponível</string>
     <string name="live_notification_action">Toque para ver as opções</string>
+    <string name="live_notification_setup_message">Para preencher a partir de uma notificação, ative a Monica nas definições de acessibilidade. Volte ao campo original e toque numa nova notificação. O preenchimento automático do teclado não requer este serviço.</string>
 </resources>

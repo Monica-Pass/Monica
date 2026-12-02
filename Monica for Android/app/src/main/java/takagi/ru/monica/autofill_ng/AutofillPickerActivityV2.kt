@@ -368,7 +368,12 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         data class Cancel(val logMessage: String) : PasswordAutofillPreparation()
     }
     
+    private val liveNotificationMode by lazy { intent.getBooleanExtra(LiveFillNotification.EXTRA, false) }
+    private val liveNotificationToken by lazy { intent.data.takeIf { liveNotificationMode } }
+    private var liveNotificationArgs: Args? = null
+
     private val args by lazy {
+        if (liveNotificationMode) return@lazy liveNotificationArgs ?: Args()
         val supplied = readArgs(intent) ?: Args()
         // Framework requests already carry a scoped result, even when it is empty.
         if (supplied.suggestedPasswordIds != null) supplied else {
@@ -432,6 +437,19 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState) // BaseMonicaActivity 已调用 enableEdgeToEdge()
+        if (liveNotificationMode) {
+            liveNotificationArgs = LiveFillNotification.claim(this, liveNotificationToken, savedInstanceState != null)
+            if (liveNotificationArgs == null) {
+                android.widget.Toast.makeText(this, R.string.autofill_active_fill_target_unavailable,
+                    android.widget.Toast.LENGTH_LONG).show()
+                finish()
+                return
+            }
+        }
+        if (liveNotificationMode) lifecycleScope.launch {
+            while (LiveFillNotification.isCurrent(this@AutofillPickerActivityV2, liveNotificationToken)) delay(1_000)
+            if (!fillContinuationIssued && !isFinishing) finish()
+        }
         entrySettings = takagi.ru.monica.security.ForegroundEntrySettings(lifecycle)
         launchWithSecureStorage { onSecureCreate(savedInstanceState) }
     }
@@ -596,6 +614,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     requireAuthentication = DeveloperVerificationPolicy.requiresIdentityVerification(settings) && !grantActive,
                     iconCardsEnabled = settings.iconCardsEnabled,
                     isManualMode = isManualMode,
+                    liveNotificationMode = liveNotificationMode,
                     showTargetContextInManualMode = imeMode,
                     manualModeReason = manualModeReason,
                     onAutofillRequested = ::handleAutofill,
@@ -694,6 +713,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations && !fillContinuationIssued) LiveFillNotification.close(this, liveNotificationToken)
         if (!isChangingConfigurations && !fillContinuationIssued && !suppressedDuplicatePicker) {
             ManualFillContinuation.revokeAll()
             NativeAutofillAction.revokeAll()
@@ -709,6 +729,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
     }
 
     override fun onDestroy() {
+        if (!isChangingConfigurations && !fillContinuationIssued) LiveFillNotification.close(this, liveNotificationToken)
         nativePasswordSource?.clear()
         nativePasswordSource = null
         super.onDestroy()
@@ -717,7 +738,8 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val newArgs = readArgs(intent)
-        val sameTarget = newArgs != null && args.isSameRequestAs(newArgs) &&
+        val sameTarget = liveNotificationToken == intent.data.takeIf { intent.getBooleanExtra(LiveFillNotification.EXTRA, false) } &&
+            newArgs != null && args.isSameRequestAs(newArgs) &&
             explicitManualMode == intent.getBooleanExtra(EXTRA_MANUAL_MODE, false) &&
             manualTargetPackage == intent.getStringExtra(EXTRA_MANUAL_TARGET_PACKAGE) &&
             imeMode == intent.getBooleanExtra(EXTRA_IME_MODE, false)
@@ -847,6 +869,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
 
     
     private fun handleAccessibilityFill(selected: PasswordEntry, generation: Long) {
+        if (liveNotificationMode) { handleAutofill(selected, false, generation); return }
         if (!MonicaAccessibilityService.isCredentialFillAvailable(applicationContext)) {
             android.widget.Toast.makeText(this, R.string.autofill_accessibility_setup_message,
                 android.widget.Toast.LENGTH_LONG).show()
@@ -1014,8 +1037,8 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                             "PICKER",
                             "Returning auth result: mode=${if (args.responseAuthMode) "fill_response" else "dataset"}, passwordId=${password.id}"
                         )
-                        setResult(Activity.RESULT_OK, resultIntent)
-                        launchPasswordAutofillSideEffects(password)
+                        if (!deliverAutofillResult(resultIntent, preparation.filledValues, source.selection(password),
+                                expectedEntry = password, onFilled = { launchPasswordAutofillSideEffects(password) })) return@launch
                         finish()
                     }
                 }
@@ -1226,8 +1249,39 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             "PICKER",
             "Returning generated password autofill: filled=${filledValues.size}, ids=${autofillIds.size}"
         )
-        setResult(Activity.RESULT_OK, resultIntent)
-        finish()
+        if (deliverAutofillResult(resultIntent, filledValues)) finish()
+    }
+
+    private fun deliverAutofillResult(result: Intent, values: Map<AutofillId, String>,
+        selection: NativeAutofillSelection? = null, expectedEntry: PasswordEntry? = null,
+        walletValidation: LiveFillValidation? = null, onFilled: () -> Unit = {}): Boolean {
+        if (!liveNotificationMode) { setResult(Activity.RESULT_OK, result); onFilled(); return true }
+        if (!canPublishCredentials()) return false
+        val app = applicationContext
+        val action = selection?.let { NativeAutofillAction.create(it, args.applicationId, args.webDomain, ttlMillis = 10_000) }
+        val lockVersions = takagi.ru.monica.utils.KeePassKdbxService.nativeLockVersions.value.toMap()
+        val queued = LiveFillNotification.enqueue(app, liveNotificationToken, values, onFilled) { authorized ->
+            val current = { authorized() && lockVersions == takagi.ru.monica.utils.KeePassKdbxService.nativeLockVersions.value }
+            if (!current()) false
+            else if (walletValidation != null) walletValidation.validate(current) && current()
+            else if (action != null) action.resolve(app)?.let {
+                it.username == expectedEntry?.username && it.password == expectedEntry?.password && current()
+            } == true
+            else if (expectedEntry != null) withContext(Dispatchers.IO) {
+                val db = PasswordDatabase.getDatabase(app)
+                val nativeOwner = expectedEntry.keepassDatabaseId?.let { db.localKeePassDatabaseDao().getDatabaseById(it) }
+                nativeOwner == null && expectedEntry.mdbxDatabaseId == null &&
+                    db.passwordEntryDao().getPasswordEntryById(expectedEntry.id) == expectedEntry && current()
+            }
+            else current() // Explicitly generated password has no persisted source.
+        }
+        if (queued) {
+            fillContinuationIssued = true
+            moveTaskToBack(true)
+        } else android.widget.Toast.makeText(this,
+            if (MonicaAccessibilityService.isCredentialFillAvailable(this)) R.string.autofill_active_fill_target_unavailable
+            else R.string.autofill_accessibility_setup_message, android.widget.Toast.LENGTH_LONG).show()
+        return queued
     }
 
     private fun buildPickerResponse(dataset: Dataset): FillResponse {
@@ -1466,7 +1520,8 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         ) { null }.build()
     }
 
-    private fun handleBankCardAutofill(item: SecureItem) {
+    private fun handleBankCardAutofill(item: SecureItem, validation: LiveFillValidation?) {
+        if (liveNotificationMode && validation == null) return
         val (_, data) = parseBankCardCandidate(
             item,
             decryptIfNeeded = if (item.mdbxDatabaseId != null) { value -> value }
@@ -1535,11 +1590,11 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             "PICKER",
             "Returning bank card autofill: itemId=${item.id}, filled=$filledCount, hints=${hints?.joinToString(",") ?: "none"}"
         )
-        setResult(Activity.RESULT_OK, resultIntent)
-        finish()
+        if (deliverAutofillResult(resultIntent, filledValues, walletValidation = validation)) finish()
     }
 
-    private fun handleDocumentAutofill(item: SecureItem) {
+    private fun handleDocumentAutofill(item: SecureItem, validation: LiveFillValidation?) {
+        if (liveNotificationMode && validation == null) return
         val (_, data) = parseDocumentCandidate(
             item,
             decryptIfNeeded = if (item.mdbxDatabaseId != null) { value -> value }
@@ -1617,11 +1672,11 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             "PICKER",
             "Returning document autofill: itemId=${item.id}, filled=$filledCount, hints=${hints?.joinToString(",") ?: "none"}"
         )
-        setResult(Activity.RESULT_OK, resultIntent)
-        finish()
+        if (deliverAutofillResult(resultIntent, filledValues, walletValidation = validation)) finish()
     }
 
-    private fun handleBillingAddressAutofill(item: SecureItem) {
+    private fun handleBillingAddressAutofill(item: SecureItem, validation: LiveFillValidation?) {
+        if (liveNotificationMode && validation == null) return
         val (_, data) = parseBillingAddressCandidate(
             item,
             decryptIfNeeded = if (item.mdbxDatabaseId != null) { value -> value }
@@ -1690,8 +1745,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             "PICKER",
             "Returning billing address autofill: itemId=${item.id}, filled=$filledCount, hints=${hints?.joinToString(",") ?: "none"}"
         )
-        setResult(Activity.RESULT_OK, resultIntent)
-        finish()
+        if (deliverAutofillResult(resultIntent, filledValues, walletValidation = validation)) finish()
     }
 
     private fun isOtpHint(normalizedHint: String): Boolean {
@@ -1780,6 +1834,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
      * 复制内容到剪贴板
      */
     private fun canPublishCredentials(): Boolean = !requestRevoked && !isFinishing && !isDestroyed &&
+        (!liveNotificationMode || LiveFillNotification.isCurrent(this, liveNotificationToken)) &&
         lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
         getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
         getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == false
@@ -1825,13 +1880,14 @@ private fun AutofillPickerContent(
     requireAuthentication: Boolean = true,
     iconCardsEnabled: Boolean = false,
     isManualMode: Boolean = false,
+    liveNotificationMode: Boolean = false,
     showTargetContextInManualMode: Boolean = false,
     manualModeReason: String = "unknown",
     onAutofillRequested: (PasswordEntry, Boolean, Long) -> Unit,
     onAccessibilityFillRequested: (PasswordEntry, Long) -> Unit,
-    onAutofillBankCard: (SecureItem) -> Unit,
-    onAutofillDocument: (SecureItem) -> Unit,
-    onAutofillBillingAddress: (SecureItem) -> Unit,
+    onAutofillBankCard: (SecureItem, LiveFillValidation?) -> Unit,
+    onAutofillDocument: (SecureItem, LiveFillValidation?) -> Unit,
+    onAutofillBillingAddress: (SecureItem, LiveFillValidation?) -> Unit,
     onFillGeneratedPassword: (String) -> Unit,
     onGeneratedPasswordShown: (String) -> Unit,
     onCopyGeneratedPassword: (String) -> Unit,
@@ -2060,21 +2116,22 @@ private fun AutofillPickerContent(
         return
     }
 
-    var showAccessibilitySetup by remember { mutableStateOf(false) }
+    var showAccessibilitySetup by remember { mutableStateOf(liveNotificationMode && !MonicaAccessibilityService.isCredentialFillAvailable(context)) }
     val requestAccessibilityFill: (PasswordEntry) -> Unit = { password ->
         if (MonicaAccessibilityService.isCredentialFillAvailable(context)) onAccessibilityFill(password)
         else showAccessibilitySetup = true
     }
     if (showAccessibilitySetup) {
         AlertDialog(
-            onDismissRequest = { showAccessibilitySetup = false },
+            onDismissRequest = { showAccessibilitySetup = false; if (liveNotificationMode) onClose() },
             title = { Text(stringResource(R.string.autofill_accessibility_fill)) },
-            text = { Text(stringResource(R.string.autofill_accessibility_setup_message)) },
+            text = { Text(stringResource(if (liveNotificationMode) R.string.live_notification_setup_message else R.string.autofill_accessibility_setup_message)) },
             confirmButton = { TextButton(onClick = {
                 showAccessibilitySetup = false
                 context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                if (liveNotificationMode) onClose()
             }) { Text(stringResource(R.string.autofill_accessibility_open_settings)) } },
-            dismissButton = { TextButton(onClick = { showAccessibilitySetup = false }) {
+            dismissButton = { TextButton(onClick = { showAccessibilitySetup = false; if (liveNotificationMode) onClose() }) {
                 Text(stringResource(R.string.cancel))
             } },
         )
@@ -2805,7 +2862,9 @@ private fun AutofillPickerContent(
             if (parsed == null) {
                 android.widget.Toast.makeText(context, R.string.ime_custom_field_unavailable, android.widget.Toast.LENGTH_SHORT).show()
             } else if (canDirectFillBankCard) {
-                onAutofillBankCard(parsed.first)
+                onAutofillBankCard(parsed.first, if (!liveNotificationMode) null
+                    else if (parsed.first.mdbxDatabaseId != null) passwordSource?.notificationWalletValidation(parsed.first)
+                    else walletFillRepository.notificationValidation(parsed.first))
             } else {
                 structuredCopyDialog = StructuredAutofillCopyDialogState.BankCard(parsed.first, parsed.second)
             }
@@ -2821,7 +2880,9 @@ private fun AutofillPickerContent(
             if (parsed == null) {
                 android.widget.Toast.makeText(context, R.string.ime_custom_field_unavailable, android.widget.Toast.LENGTH_SHORT).show()
             } else if (canDirectFillDocument) {
-                onAutofillDocument(parsed.first)
+                onAutofillDocument(parsed.first, if (!liveNotificationMode) null
+                    else if (parsed.first.mdbxDatabaseId != null) passwordSource?.notificationWalletValidation(parsed.first)
+                    else walletFillRepository.notificationValidation(parsed.first))
             } else {
                 structuredCopyDialog = StructuredAutofillCopyDialogState.Document(parsed.first, parsed.second)
             }
@@ -2837,7 +2898,9 @@ private fun AutofillPickerContent(
             if (parsed == null) {
                 android.widget.Toast.makeText(context, R.string.ime_custom_field_unavailable, android.widget.Toast.LENGTH_SHORT).show()
             } else if (canDirectFillBillingAddress) {
-                onAutofillBillingAddress(parsed.first)
+                onAutofillBillingAddress(parsed.first, if (!liveNotificationMode) null
+                    else if (parsed.first.mdbxDatabaseId != null) passwordSource?.notificationWalletValidation(parsed.first)
+                    else walletFillRepository.notificationValidation(parsed.first))
             } else {
                 structuredCopyDialog = StructuredAutofillCopyDialogState.BillingAddress(parsed.first, parsed.second)
             }

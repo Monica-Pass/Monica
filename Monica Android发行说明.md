@@ -16,7 +16,7 @@
 
 - 编辑已有密码并保存到锁定的 Bitwarden 库时，会提示解锁该账号。解锁后继续保存，取消或输错密码时保留编辑内容。
 
-- 开发者设置里的「实况通知填充」默认关闭。开启后，Monica 在原生应用或网页的当前字段提供系统自动填充候选时，会同时显示通知。点通知回到表单选择填充项，需要启用系统自动填充并允许通知。
+- 开发者设置里的「实况通知填充」默认关闭。启用系统自动填充并允许通知后，点通知可直接打开 Monica 选择器。通过通知填回原表单还需启用 Monica 无障碍服务；普通系统填充不需要。
 
 - 键盘的密码、验证码和证件列表采用紧凑分组；验证码优先显示账号，窄屏大字号时将码值另起一行；展开条目后突出「立即填充」，其余字段仍可横向滑动选择。
 
@@ -80,7 +80,7 @@
 
 - Saving an existing password to a locked Bitwarden vault now prompts you to unlock that account. Saving resumes after unlock. Canceling or entering an incorrect password keeps your edits.
 
-- Live notification autofill is available in Developer settings and is off by default. Enable Android autofill and notifications to see a prompt when Monica offers suggestions for a field in an app or on the web. Tap the prompt to choose a fill option on the form.
+- Live notification autofill is off by default in Developer settings. With Android autofill and notifications enabled, tap the notification to open the Monica picker directly. Filling the original form from the notification requires Monica’s accessibility service. Ordinary Android autofill does not.
 
 - Keyboard password, authenticator and wallet lists use compact grouped rows. Codes move below the account on narrow layouts with large text. Expanded entries highlight Quick fill and keep individual fields within horizontal reach.
 

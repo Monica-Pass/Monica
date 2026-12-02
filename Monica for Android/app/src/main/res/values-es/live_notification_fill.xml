@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_notification_fill">Autorrelleno con notificación en directo</string>
-    <string name="live_notification_fill_desc">Muestra una notificación cuando Monica puede rellenar el campo actual. Requiere el autorrelleno de Android y permiso de notificaciones.</string>
+    <string name="live_notification_fill_desc">Muestra una notificación cuando Monica puede rellenar el campo actual. Requiere el autorrelleno de Android y permiso de notificaciones. El rellenado desde notificaciones también requiere el servicio de accesibilidad de Monica.</string>
     <string name="live_notification_prompt">Autorrelleno disponible</string>
     <string name="live_notification_action">Toca para ver las opciones</string>
+    <string name="live_notification_setup_message">Para rellenar desde una notificación, activa Monica en los ajustes de accesibilidad. Vuelve al campo original y toca una notificación nueva. El autorrelleno del teclado no requiere este servicio.</string>
 </resources>

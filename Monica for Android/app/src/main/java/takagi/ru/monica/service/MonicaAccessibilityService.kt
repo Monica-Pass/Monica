@@ -171,6 +171,26 @@ class MonicaAccessibilityService : AccessibilityService() {
             return activeInstance?.rootInActiveWindow?.packageName?.toString()
         }
 
+        internal fun getNotificationFillForegroundPackage(): String? {
+            val service = activeInstance ?: return null
+            val root = service.rootInActiveWindow ?: return null
+            val type = root.window?.type
+            if (type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION ||
+                root.packageName?.toString() == "com.android.systemui") return root.packageName?.toString()
+            // The framework's non-application dropdown/IME can own accessibility focus
+            // while the original application's window still owns input focus.
+            return service.windows.orEmpty().singleOrNull {
+                it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused
+            }?.root?.packageName?.toString()
+        }
+
+        internal fun captureNotificationTarget(request: takagi.ru.monica.autofill_ng.LiveFillRequest): NotificationFillTarget? {
+            val service = activeInstance ?: return null
+            return NotificationFillTarget.capture(request, { service.windows.orEmpty() }) { root ->
+                browserSpecsByPackage[root.packageName?.toString()]?.let { service.findBrowserUrl(root, it).orEmpty() }
+            }
+        }
+
         fun isCredentialFillAvailable(context: Context): Boolean {
             return isServiceEnabled(context) && activeInstance != null
         }
@@ -232,6 +252,7 @@ class MonicaAccessibilityService : AccessibilityService() {
         runCatching {
             event ?: return
             if (event.eventType !in trackedEventTypes) return
+            takagi.ru.monica.autofill_ng.LiveFillNotification.observeForeground(this, rootInActiveWindow)
 
             val packageName = event.packageName?.toString().orEmpty()
             val browserSpec = browserSpecsByPackage[packageName]
@@ -270,6 +291,7 @@ class MonicaAccessibilityService : AccessibilityService() {
         if (activeInstance === this) {
             activeInstance = null
             mutableConnectionState.value = false
+            takagi.ru.monica.autofill_ng.LiveFillNotification.clear(this)
         }
         ActiveFillNotificationHelper.dismissNotification(this)
         restoreTemporaryClipboardImmediately()
@@ -281,6 +303,7 @@ class MonicaAccessibilityService : AccessibilityService() {
         if (activeInstance === this) {
             activeInstance = null
             mutableConnectionState.value = false
+            takagi.ru.monica.autofill_ng.LiveFillNotification.clear(this)
         }
         settingsCollectionJob?.cancel()
         ActiveFillNotificationHelper.dismissNotification(this)

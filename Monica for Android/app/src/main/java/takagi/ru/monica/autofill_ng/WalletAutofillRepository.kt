@@ -29,6 +29,29 @@ internal class WalletAutofillRepository(
 
     fun clear() { origins = emptyMap() }
 
+    internal fun notificationValidation(expected: SecureItem): LiveFillValidation? {
+        if (expected.mdbxDatabaseId != null) return null // Native source owns its revision.
+        val selectedOrigin = if (expected.id < 0) origins[expected.id]?.takeIf { it.item.sameDisplayItem(expected) }
+            ?: return null else null
+        // Retain only the selected origin, independently of the picker's disposal.
+        val selected = WalletAutofillRepository(database, decrypt).apply {
+            origins = selectedOrigin?.let { mapOf(expected.id to it.copy(item = expected)) }.orEmpty()
+        }
+        return LiveFillValidation { authorized ->
+            takagi.ru.monica.security.BoundedSecureDataRead.readChecked(isCurrent = authorized) {
+                kotlinx.coroutines.runBlocking {
+                    selected.resolveCurrent(expected)?.let {
+                        if (selectedOrigin == null) it == expected else it.sameDisplayItem(expected)
+                    } == true
+                }
+            } == true && authorized()
+        }
+    }
+
+    // Virtual display rows receive new timestamps each time the same snapshot is decoded.
+    private fun SecureItem.sameDisplayItem(other: SecureItem) =
+        copy(createdAt = other.createdAt, updatedAt = other.updatedAt) == other
+
     suspend fun loadEmbeddedItems(localOnly: Boolean = false): List<SecureItem> =
         loadEmbeddedItems(if (localOnly) AutofillScope.Local else AutofillScope.All, nativeMdbx = false)
 

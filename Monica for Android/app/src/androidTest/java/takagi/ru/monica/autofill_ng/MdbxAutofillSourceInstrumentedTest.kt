@@ -36,7 +36,7 @@ abstract class MdbxAutofillFixture {
         val user = android.os.Process.myUid() / 100000
         check(user > 0 && InstrumentationRegistry.getArguments().getString("autofillBatchUser") == user.toString())
         security = SecurityManager(context)
-        val password = "Batch328-synthetic-master!"
+        val password = InstrumentationRegistry.getArguments().getString("syntheticMasterPassword") ?: "Batch328-synthetic-master!"
         if (!security.isMasterPasswordSet()) check(security.setMasterPassword(password))
         SessionManager.attachAppContext(context)
         SessionManager.markLocked()
@@ -212,6 +212,19 @@ class MdbxAutofillSourceInstrumentedTest : MdbxAutofillFixture() {
         source.clear()
         assertFalse(source.isWalletCurrent(item))
         assertTrue(source.nativeWalletItems.isEmpty())
+    }
+
+    @Test fun notificationWalletRevalidatesRevisionAfterPickerSourceIsCleared() = runBlocking {
+        val native = fixture("card", CARD)
+        val source = source()
+        source.load(AutofillScope.Mdbx(native.databaseId))
+        val item = source.nativeWalletItems.single()
+        val validation = requireNotNull(source.notificationWalletValidation(item))
+        source.clear()
+        assertTrue(validation.validate { true })
+        assertFalse(validation.validate { false })
+        replace(native, "card", CARD.replace("4111111111111111", "4000000000000002"))
+        assertFalse(validation.validate { true })
     }
 
     @Test fun unsupportedNativeTypesStayUnchangedAndDoNotFill() = runBlocking {

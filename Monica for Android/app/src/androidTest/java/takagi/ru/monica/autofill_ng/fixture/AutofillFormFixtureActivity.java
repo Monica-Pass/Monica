@@ -151,7 +151,7 @@ public class AutofillFormFixtureActivity extends Activity {
                 break;
             case "search": field("other","搜索工号",InputType.TYPE_CLASS_TEXT,null); break;
             default:
-                boolean standard = scenario.equals("standard") || scenario.equals("inline") || scenario.equals("long");
+                boolean standard = scenario.equals("standard") || scenario.equals("requested_login") || scenario.equals("inline") || scenario.equals("long");
                 field("user",standard ? "Username" : "工号",InputType.TYPE_CLASS_TEXT,
                         standard ? View.AUTOFILL_HINT_USERNAME : null);
                 field("password",standard ? "Password" : "密码",
@@ -165,6 +165,11 @@ public class AutofillFormFixtureActivity extends Activity {
                         layout.addView(unrelated, new LinearLayout.LayoutParams(-1, 1));
                     }
                 }
+                if (scenario.equals("requested_login")) button("Request login suggestions", () -> {
+                    EditText input = fields.get("user");
+                    input.requestFocus();
+                    getSystemService(AutofillManager.class).requestAutofill(input);
+                });
                 if (scenario.equals("mixed")) {
                     webView = new WebView(this);
                     webView.loadDataWithBaseURL("https://help.example.test","<p>Help only</p>","text/html","UTF-8",null);

@@ -450,6 +450,27 @@ class AutofillPasswordSource(
     fun isWalletCurrent(expected: SecureItem): Boolean = authorized() && !expected.isDeleted &&
         expected.mdbxDatabaseId != null && mdbxRows[expected.mdbxDatabaseId]?.wallets?.get(expected.id)?.item == expected
 
+    internal fun notificationWalletValidation(expected: SecureItem): LiveFillValidation? {
+        if (!isWalletCurrent(expected)) return null
+        val databaseId = expected.mdbxDatabaseId ?: return null
+        val original = mdbxRows[databaseId]?.wallets?.get(expected.id) ?: return null
+        val reader = mdbxRepository
+        val dao = database.secureItemDao()
+        return LiveFillValidation { authorized ->
+            BoundedSecureDataRead.readChecked(isCurrent = authorized) {
+                val scope = this
+                runBlocking {
+                    val current = reader.readAutofillWallet(databaseId, original.objectId, original.revision, scope::ensureActive)
+                        ?: return@runBlocking false
+                    val vaultId = current.nativeVaultId ?: return@runBlocking false
+                    val suppressed = dao.getSuppressedMdbxAutofillObjectIds(databaseId)
+                        .filter(String::isNotEmpty).map { mdbx2PhysicalEntryId(vaultId, it) }
+                    current.objectId !in suppressed && current.item.copy(id = expected.id) == expected
+                }
+            } == true && authorized()
+        }
+    }
+
     private suspend fun getSelectedMdbx(expected: NativeAutofillSelection): PasswordEntry? {
         if (!isSelectionFromCurrentProcess(expected) || expected.generation != generation ||
             expected.lockVersion != 0L || expected.revision.isBlank() || !authorized()) return null

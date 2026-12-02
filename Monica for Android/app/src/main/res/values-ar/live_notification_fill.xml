@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_notification_fill">الملء التلقائي عبر إشعار مباشر</string>
-    <string name="live_notification_fill_desc">يظهر إشعار عندما يتمكن Monica من ملء الحقل الحالي. يتطلب تفعيل الملء التلقائي والسماح بالإشعارات.</string>
+    <string name="live_notification_fill_desc">يظهر إشعار عندما يتمكن Monica من ملء الحقل الحالي. يتطلب تفعيل الملء التلقائي والسماح بالإشعارات. يتطلب الملء عبر الإشعار أيضاً خدمة تسهيل الاستخدام في Monica.</string>
     <string name="live_notification_prompt">الملء التلقائي متاح</string>
     <string name="live_notification_action">انقر لعرض خيارات الملء</string>
+    <string name="live_notification_setup_message">للملء من إشعار، فعّل Monica في إعدادات تسهيل الاستخدام. ثم ارجع إلى الحقل الأصلي واضغط على إشعار جديد. الملء التلقائي من لوحة المفاتيح لا يتطلب هذه الخدمة.</string>
 </resources>

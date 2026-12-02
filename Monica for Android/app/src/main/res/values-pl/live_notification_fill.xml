@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_notification_fill">Autouzupełnianie przez powiadomienie na żywo</string>
-    <string name="live_notification_fill_desc">Wyświetla powiadomienie, gdy Monica może wypełnić aktywne pole. Wymaga autouzupełniania Androida i zgody na powiadomienia.</string>
+    <string name="live_notification_fill_desc">Wyświetla powiadomienie, gdy Monica może wypełnić aktywne pole. Wymaga autouzupełniania Androida i zgody na powiadomienia. Wypełnianie z powiadomień wymaga też usługi ułatwień dostępu Monica.</string>
     <string name="live_notification_prompt">Dostępne autouzupełnianie</string>
     <string name="live_notification_action">Dotknij, aby zobaczyć opcje</string>
+    <string name="live_notification_setup_message">Aby wypełniać z powiadomień, włącz Monica w ustawieniach ułatwień dostępu. Następnie wróć do pierwotnego pola i dotknij nowego powiadomienia. Autouzupełnianie z klawiatury nie wymaga tej usługi.</string>
 </resources>

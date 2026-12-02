@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_notification_fill">Isi otomatis lewat notifikasi langsung</string>
-    <string name="live_notification_fill_desc">Tampilkan notifikasi saat Monica dapat mengisi kolom saat ini. Memerlukan isi otomatis Android dan izin notifikasi.</string>
+    <string name="live_notification_fill_desc">Tampilkan notifikasi saat Monica dapat mengisi kolom saat ini. Memerlukan isi otomatis Android dan izin notifikasi. Pengisian lewat notifikasi juga memerlukan layanan aksesibilitas Monica.</string>
     <string name="live_notification_prompt">Isi otomatis tersedia</string>
     <string name="live_notification_action">Ketuk untuk melihat pilihan</string>
+    <string name="live_notification_setup_message">Untuk mengisi lewat notifikasi, aktifkan Monica di pengaturan aksesibilitas. Kembali ke kolom semula dan ketuk notifikasi baru. Isi otomatis dari keyboard tidak memerlukan layanan ini.</string>
 </resources>
