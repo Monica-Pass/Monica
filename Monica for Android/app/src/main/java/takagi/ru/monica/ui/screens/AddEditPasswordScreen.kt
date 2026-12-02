@@ -3295,6 +3295,11 @@ private fun PasswordEntryEditor(
         }
     }
 
+    val requestSave = takagi.ru.monica.ui.password.withBitwardenSaveUnlock(
+        passwordId, originalAttachmentVaultId, bitwardenRepository, bitwardenVaults,
+        targets = ::buildStorageTargetsForSave, onSave = handleSave,
+    )
+
     blockedKeePassOperation?.let { blocked ->
         val reason = keepassBlockReasonLabel(blocked.reason)
         AlertDialog(
@@ -3583,7 +3588,7 @@ private fun PasswordEntryEditor(
                     isSaving = isSaving,
                     onOpenPicker = { showCredentialPicker = true },
                     onAdd = ::addAndSelectCredential,
-                    onSave = handleSave,
+                    onSave = requestSave,
                 )
             } else {
                 Row(
@@ -3605,7 +3610,7 @@ private fun PasswordEntryEditor(
                     }
 
                     ExtendedFloatingActionButton(
-                        onClick = { if (canSave) handleSave() },
+                        onClick = { if (canSave) requestSave() },
                         modifier = Modifier.testTag("password_editor_save").semantics { if (!canSave) disabled() },
                         text = { Text(stringResource(R.string.save)) },
                         icon = {

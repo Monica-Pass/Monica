@@ -29,7 +29,11 @@ import takagi.ru.monica.viewmodel.PasswordViewModel
 class LocalBitwardenMoveIssue189UiTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun realEditorMovesExistingLocalLoginAndReopensSameBitwardenRecord() = runBlocking {
+    @Test fun realEditorMovesExistingLocalLoginAndReopensSameBitwardenRecord() = moveFromEditor(false)
+
+    @Test fun lockedTargetPromptsBeforeMovingAndKeepsDraftThroughWrongPasswordAndCancel() = moveFromEditor(true)
+
+    private fun moveFromEditor(lockBeforeSave: Boolean) = runBlocking {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue(SecureStorageStartup.prepareForEntry(context) is SecureStartupResult.Ready)
         val manager = SecurityManager(context)
@@ -75,11 +79,39 @@ class LocalBitwardenMoveIssue189UiTest {
             androidx.test.espresso.Espresso.pressBack()
             compose.onNodeWithText("$vaultName · ${context.getString(R.string.multi_storage_bitwarden_no_folder)}").assertExists()
             capture("editor-target-before-save")
-            compose.onNodeWithTag("password_editor_save").assertIsEnabled().performClick()
+            val original = requireNotNull(f.db.passwordEntryDao().getPasswordEntryById(id))
+            if (lockBeforeSave) {
+                val vaultId = requireNotNull(target.databaseId)
+                val bw = takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context)
+                bw.forceLock(vaultId)
+                compose.onNode(hasText(original.title) and hasSetTextAction()).performTextReplacement("${f.prefix}-updated draft")
+                compose.onNodeWithTag("password_editor_save").performClick()
+                val dialog = hasAnyAncestor(isDialog())
+                compose.onNodeWithTag("database-unlock-dialog").assertIsDisplayed()
+                compose.onNode(dialog and hasText(requireNotNull(f.db.bitwardenVaultDao().getVaultById(vaultId)).email,
+                    substring = true)).assertIsDisplayed()
+                fun unlock(password: String) {
+                    compose.onNode(dialog and hasSetTextAction()).performTextReplacement(password)
+                    compose.onNode(dialog and hasText(context.getString(R.string.unlock)) and hasClickAction()).performClick()
+                }
+                unlock("incorrect")
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithText(context.getString(R.string.ime_unlock_error)).fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.onNode(dialog and hasText(context.getString(R.string.cancel)) and hasClickAction()).performClick()
+                compose.onNodeWithTag("database-unlock-dialog").assertDoesNotExist()
+                compose.onNode(hasText("${f.prefix}-updated draft") and hasSetTextAction()).assertExists()
+                assertNull(savedId)
+                assertFalse(bw.isVaultUnlocked(vaultId))
+                assertEquals(original, f.db.passwordEntryDao().getPasswordEntryById(id))
+                compose.onNodeWithTag("password_editor_save").performClick()
+                unlock("Synthetic transfer fixture password")
+            } else compose.onNodeWithTag("password_editor_save").assertIsEnabled().performClick()
             try { compose.waitUntil(10_000) { savedId != null } }
             finally { capture("editor-after-save") }
             assertEquals(id, savedId)
             val moved = requireNotNull(f.db.passwordEntryDao().getPasswordEntryById(id))
+            if (lockBeforeSave) assertEquals("${f.prefix}-updated draft", moved.title)
             assertEquals(target.databaseId, moved.bitwardenVaultId)
             assertEquals(LocalBitwardenMoveIssue189Test.SECRET, f.security.decryptData(moved.password))
             assertEquals("Synthetic retained note", moved.notes)

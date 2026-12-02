@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 编辑已有密码并保存到锁定的 Bitwarden 库时，会提示解锁该账号。解锁后继续保存，取消或输错密码时保留编辑内容。
+
 - 开发者设置新增「浏览器通知填充」，默认关闭，可按浏览器选择。支持的 HTTPS 登录表单可通过静默通知打开原有选择页；回到浏览器时重新核对原表单。需启用 Monica 自动填充、无障碍和通知权限，Chrome 还需选择「使用其他服务自动填充」。
 
 - 键盘的密码、验证码和证件列表采用紧凑分组；验证码优先显示账号，窄屏大字号时将码值另起一行；展开条目后突出「立即填充」，其余字段仍可横向滑动选择。
@@ -55,6 +57,8 @@
 - 客户端请求 PRF 时，Monica 在用户验证和来源校验后用原凭据计算结果，可继续解开网站迁移前加密的数据。材料不完整或算法不支持的 PRF 凭据和支付凭据会跳过；largeBlob 仍仅读。
 
 ## English
+
+- Saving an existing password to a locked Bitwarden vault now prompts you to unlock that account. Saving resumes after unlock. Canceling or entering an incorrect password keeps your edits.
 
 - Developer settings now offer browser notification fill, off by default and configurable per browser. A silent notification opens the existing account picker for supported HTTPS login forms. Monica checks the original form again before filling. Enable Monica autofill, accessibility and notifications; in Chrome, also select “Autofill using another service”.
 

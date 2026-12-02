@@ -136,6 +136,7 @@ internal fun BitwardenDatabaseUnlockDialog(
     repository: BitwardenRepository,
     isRequestCurrent: () -> Boolean,
     onDismiss: () -> Unit,
+    onUnlocked: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -143,6 +144,7 @@ internal fun BitwardenDatabaseUnlockDialog(
     val scope = rememberCoroutineScope()
     val current by rememberUpdatedState(isRequestCurrent)
     val dismiss by rememberUpdatedState(onDismiss)
+    val unlocked by rememberUpdatedState(onUnlocked)
     var password by remember { mutableStateOf("") }
     var failure by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -176,7 +178,13 @@ internal fun BitwardenDatabaseUnlockDialog(
                 work = scope.launch {
                     try {
                         when (val result = repository.unlock(vault.id, submitted)) {
-                            BitwardenRepository.UnlockResult.Success -> if (active) close()
+                            BitwardenRepository.UnlockResult.Success -> if (active) {
+                                val complete = unlocked
+                                if (complete != null && current() && foreground() && repository.isVaultUnlocked(vault.id)) {
+                                    active = false
+                                    complete()
+                                } else close()
+                            }
                             is BitwardenRepository.UnlockResult.Error -> if (active && current() && foreground()) failure = result.message
                         }
                     } catch (cancelled: CancellationException) { throw cancelled }
