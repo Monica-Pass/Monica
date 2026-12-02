@@ -12,19 +12,19 @@ class WalletSelectionStackOrderTest {
         SecureItem(id = id, itemType = ItemType.BANK_CARD, title = "Fixture $id", itemData = "{}")
     ) }
     private val stacks = listOf(WalletStack("a", listOf(1, 2), 2), WalletStack("b", listOf(3, 4), 4))
-    private fun rows(cards: List<WalletListItem>, collapsed: Set<String> = setOf("a", "b")) =
-        prepareWalletSelectionEntries(projectWalletStacks(cards, stacks, selectionMode = true), cards, collapsed)
+    private fun rows(cards: List<WalletListItem>, expanded: Set<String> = emptySet()) =
+        prepareWalletSelectionEntries(projectWalletStacks(cards, stacks, selectionMode = true), cards, expanded)
 
     @Test fun collapseRetainsMembersCoverAndPartialSelectionWhileHidingOnlyTheRows() {
         val cards = cards(1, 2, 3, 4, 5)
         val before = projectWalletStacks(cards, stacks, selectionMode = true)
-        val after = prepareWalletSelectionEntries(before, cards, setOf("a"))
+        val after = prepareWalletSelectionEntries(before, cards, setOf("b"))
         assertEquals(listOf("stack:a", "stack:b", "card:3", "card:4", "card:5"), after.map { it.key })
         val header = after.first() as WalletStackListEntry.SelectionHeader
         assertEquals(listOf(1L, 2L), header.cards.map { it.id })
         assertEquals(2L, header.cover!!.id)
         assertEquals(setOf(1L, 2L, 5L), toggleWalletSelectionGroup(setOf(1L, 5L), header))
-        assertEquals(before, prepareWalletSelectionEntries(before, cards, emptySet()))
+        assertEquals(before, prepareWalletSelectionEntries(before, cards, setOf("a", "b")))
     }
 
     @Test fun closedStacksMoveInBothDirectionsAndUpdateBeforeTheAsyncProjection() {
@@ -32,7 +32,7 @@ class WalletSelectionStackOrderTest {
         val before = rows(cards)
         val moved = reorderWalletSelectionCards(cards, before[0], before[1])
         assertEquals(listOf(3L, 4L, 1L, 2L, 5L), moved.map { it.id })
-        val immediate = prepareWalletSelectionEntries(before, moved, setOf("a", "b"))
+        val immediate = prepareWalletSelectionEntries(before, moved, emptySet())
         assertEquals(listOf("stack:b", "stack:a", "card:5"), immediate.map { it.key })
         assertEquals(immediate, rows(moved))
         assertEquals(cards, reorderWalletSelectionCards(moved, immediate[1], immediate[0]))
@@ -52,7 +52,7 @@ class WalletSelectionStackOrderTest {
 
     @Test fun singleCardsAndExpandedOrCollapsedStacksMoveAcrossOneAnother() {
         val cards = cards(1, 2, 5, 3, 4, 6)
-        val entries = rows(cards, setOf("a"))
+        val entries = rows(cards, setOf("b"))
         val first = entries.first { it.key == "stack:a" }
         val second = entries.first { it.key == "stack:b" }
         val single = entries.first { it.key == "card:5" }

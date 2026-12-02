@@ -18,7 +18,7 @@
 
 - 「版本与链接」图标使用 M3E 太阳形背景，新增「开源许可证」二级页面，展示主要开源库与资源的版本、作者和许可证；支持搜索、离线阅读完整许可及来源声明，并可打开项目主页。
 
-- 卡包多选中收起的卡叠保留完整封面，仅隐藏底下露出的叠层，复选框在右上角与单卡对齐。卡叠与单卡可混排并互相拖动，退出多选或重新打开后保留顺序；整叠选择、展开和管理入口保留，排序不改变成员与封面。
+- 长按进入卡包多选时，卡叠保持收起。点箭头可平滑展开或收起当前卡叠。收起时保留完整封面，仅隐藏底下露出的叠层，复选框在右上角与单卡对齐。卡叠与单卡可混排并互相拖动，退出多选或重新打开后保留顺序；整叠选择、展开和管理入口保留，排序不改变成员与封面。
 
 - 管理卡叠改为 M3E 分组圆角弹窗，支持长按卡片或直接拖动手柄排序，移除上下箭头；拖动时抬起并展开相邻圆角。背景复用检查更新的模糊效果，保存前的排序与移出可取消，支持大字号滚动和无障碍移动。
 
@@ -74,7 +74,7 @@
 
 - The version dialog uses an M3E sun-shaped icon background and opens a new Open source licenses page with major library/resource versions, authors, searchable credits, offline license texts and attribution notices, and project links.
 
-- Collapsed wallet stacks keep their full cover in selection mode, hiding only the exposed backplates, with the checkbox aligned to single cards at the top right. Stacks and single cards share a mixed drag order that survives leaving selection and reopening. Group selection, expansion and management remain available; dragging does not change membership or the cover.
+- Long-pressing to select keeps wallet stacks closed. Tap a stack’s arrow to smoothly expand or collapse it. Closed stacks keep their full cover, hiding only the exposed backplates, with the checkbox aligned to single cards at the top right. Stacks and single cards share a mixed drag order that survives leaving selection and reopening. Group selection, expansion and management remain available; dragging does not change membership or the cover.
 
 - Stack management now uses an M3E grouped dialog with direct handle or long-press dragging instead of up/down arrows. Lifted rows and adjoining corners respond to dragging. The backdrop uses the update dialog blur; order and membership stay in a cancellable draft until Save, with large-text scrolling and accessible move actions.
 

@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.*
@@ -26,6 +27,51 @@ class WalletCollapsedSelectionStackTest {
     @get:Rule val compose = createComposeRule()
     @Test fun fullCoverMatchesNormalArtworkAndRetainsSelectionAndActions() = verify(false, 1f)
     @Test fun amoledLargeFontKeepsFullCoverAndReachableControls() = verify(true, 1.5f)
+
+    @Test fun manualDisclosureAnimatesBothDirectionsAndHonorsReducedMotion() {
+        val cards = (1L..2L).map { id ->
+            WalletListItem(id, WalletListItemType.BANK_CARD,
+                SecureItem(id = id, itemType = ItemType.BANK_CARD, title = "Demo $id", itemData = "{}"))
+        }
+        val stack = WalletStack("motion", cards.map { it.id }, 1)
+        var closed by mutableStateOf(true)
+        var reduceMotion by mutableStateOf(false)
+        compose.setContent {
+            CompositionLocalProvider(takagi.ru.monica.ui.LocalReduceAnimations provides reduceMotion) {
+                Box(Modifier.width(320.dp).testTag("disclosure_size")) {
+                    WalletSelectionSectionHeader(
+                        WalletStackListEntry.SelectionHeader(stack, cards, closed), setOf(1), {}, {},
+                        onToggleExpanded = { closed = !closed }
+                    )
+                }
+            }
+        }
+        fun height() = compose.onNodeWithTag("disclosure_size").fetchSemanticsNode().boundsInRoot.height
+        fun toggle() = compose.onNodeWithTag("wallet_selection_expand_motion").performClick()
+        val cover = height()
+        compose.mainClock.autoAdvance = false
+        try {
+            toggle()
+            compose.mainClock.advanceTimeBy(112)
+            val opening = height()
+            compose.mainClock.advanceTimeBy(400)
+            val header = height()
+            assertTrue("Expected cover > opening frame > header: $cover, $opening, $header",
+                opening in (header + 1f)..(cover - 1f))
+            toggle()
+            compose.mainClock.advanceTimeBy(112)
+            assertTrue(height() in (header + 1f)..(cover - 1f))
+            compose.mainClock.advanceTimeBy(400)
+            assertEquals(cover, height(), 1f)
+            compose.runOnIdle { reduceMotion = true }
+            compose.mainClock.advanceTimeByFrame()
+            toggle()
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals(header, height(), 1f)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
 
     private fun verify(dark: Boolean, fontScale: Float) {
         val cards = (1L..2).map { id -> WalletListItem(id, WalletListItemType.BANK_CARD,

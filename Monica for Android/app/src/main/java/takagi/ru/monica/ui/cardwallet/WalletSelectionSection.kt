@@ -1,5 +1,11 @@
 package takagi.ru.monica.ui.cardwallet
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.LocalReduceAnimations
 
 @Composable
 internal fun WalletSelectionSectionHeader(
@@ -52,6 +59,37 @@ internal fun WalletSelectionSectionHeader(
     onManageStack: () -> Unit,
     modifier: Modifier = Modifier,
     onToggleExpanded: (() -> Unit)? = null
+) {
+    if (entry.stack == null || LocalReduceAnimations.current) {
+        WalletSelectionHeaderContent(entry, selectedIds, onToggleSelection, onManageStack, modifier, onToggleExpanded)
+        return
+    }
+    AnimatedContent(
+        targetState = entry.collapsed,
+        modifier = modifier.testTag("wallet_selection_transition_${entry.stack.id}"),
+        contentAlignment = Alignment.TopStart,
+        transitionSpec = {
+            (fadeIn(tween(200)) togetherWith fadeOut(tween(140))).using(
+                SizeTransform { _, _ -> tween(260) }
+            )
+        },
+        label = "wallet stack disclosure"
+    ) { collapsed ->
+        WalletSelectionHeaderContent(
+            entry.copy(collapsed = collapsed), selectedIds, onToggleSelection, onManageStack,
+            Modifier, onToggleExpanded
+        )
+    }
+}
+
+@Composable
+private fun WalletSelectionHeaderContent(
+    entry: WalletStackListEntry.SelectionHeader,
+    selectedIds: Set<Long>,
+    onToggleSelection: () -> Unit,
+    onManageStack: () -> Unit,
+    modifier: Modifier,
+    onToggleExpanded: (() -> Unit)?
 ) {
     if (entry.collapsed && entry.stack != null && entry.cards.isNotEmpty()) {
         WalletCollapsedSelectionStack(entry, selectedIds, onToggleSelection, onManageStack, modifier, onToggleExpanded)

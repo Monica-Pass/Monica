@@ -328,9 +328,9 @@ fun CardWalletScreen(
     var hasRestoredCategoryFilter by rememberSaveable { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<Long>()) }
     var isSelectionMode by remember { mutableStateOf(false) }
-    var collapsedSelectionStackIds by remember { mutableStateOf(emptySet<String>()) }
+    var expandedSelectionStackIds by remember { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(isSelectionMode) {
-        if (!isSelectionMode) collapsedSelectionStackIds = emptySet()
+        if (!isSelectionMode) expandedSelectionStackIds = emptySet()
     }
     val walletStackRepository = remember { WalletStackRepository.get(context) }
     val walletStacks by produceState<List<WalletStack>?>(null) {
@@ -1184,9 +1184,10 @@ fun CardWalletScreen(
                             selectionMode = isSelectionMode
                         )
                         // Membership is prepared off-thread, but drag order must update in this frame.
-                        val displayItems = remember(stackProjection.entries, localFilteredItems, collapsedSelectionStackIds) {
+                        val reduceMotion = takagi.ru.monica.ui.LocalReduceAnimations.current
+                        val displayItems = remember(stackProjection.entries, localFilteredItems, expandedSelectionStackIds) {
                             if (stackProjection.selectionMode) {
-                                prepareWalletSelectionEntries(stackProjection.entries, localFilteredItems, collapsedSelectionStackIds)
+                                prepareWalletSelectionEntries(stackProjection.entries, localFilteredItems, expandedSelectionStackIds)
                             } else orderWalletIndependentEntries(stackProjection.entries, localFilteredItems)
                         }
                         SideEffect {
@@ -1198,7 +1199,7 @@ fun CardWalletScreen(
                             }
                         }
                         val captureSelectionScrollAnchor = rememberWalletSelectionScrollAnchor(
-                            listState, stackProjection, isSelectionMode
+                            listState, displayItems, isSelectionMode, stackProjection.selectionMode
                         )
                         // Lists are immutable snapshots. Use identity tokens as effect keys so
                         // scrolling does not repeatedly compare every wallet item by value.
@@ -1336,7 +1337,8 @@ fun CardWalletScreen(
                                     ReorderableItem(
                                         reorderableLazyListState,
                                         key = header.key,
-                                        enabled = stack != null
+                                        enabled = stack != null,
+                                        animateItemModifier = if (reduceMotion) Modifier else Modifier.animateItem()
                                     ) { isDragging ->
                                         val elevation by animateDpAsState(
                                             if (isDragging) 8.dp else 0.dp, label = "wallet_stack_drag_elevation"
@@ -1353,9 +1355,9 @@ fun CardWalletScreen(
                                                 {
                                                     val row = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == header.key }
                                                     if (row != null) listState.requestScrollToItem(row.index, -row.offset)
-                                                    collapsedSelectionStackIds = if (header.collapsed) {
-                                                        collapsedSelectionStackIds - stack.id
-                                                    } else collapsedSelectionStackIds + stack.id
+                                                    expandedSelectionStackIds = if (header.collapsed) {
+                                                        expandedSelectionStackIds + stack.id
+                                                    } else expandedSelectionStackIds - stack.id
                                                 }
                                             },
                                             modifier = Modifier
@@ -1413,7 +1415,8 @@ fun CardWalletScreen(
                                 ReorderableItem(
                                     reorderableLazyListState,
                                     key = displayItem.key,
-                                    enabled = canDrag
+                                    enabled = canDrag,
+                                    animateItemModifier = if (reduceMotion) Modifier else Modifier.animateItem()
                                 ) { isDragging ->
                                     WalletSelectionCardFrame(entry = displayItem, modifier = Modifier.testTag("wallet_card_${walletItem.id}")) {
                                         val isSelected = selectedIds.contains(walletItem.id)

@@ -8,14 +8,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 
-private data class WalletSelectionScrollAnchor(val cardId: Long, val offset: Int)
+private data class WalletSelectionScrollAnchor(val key: String, val cardId: Long, val offset: Int)
 
-/** Capture the pressed card before expansion, then keep it at the same viewport offset. */
+/** Keep the pressed row, or its regrouped search-result cover, at its previous offset. */
 @Composable
 internal fun rememberWalletSelectionScrollAnchor(
     listState: LazyListState,
-    projection: WalletStackProjection,
-    selectionMode: Boolean
+    displayItems: List<WalletStackListEntry>,
+    selectionMode: Boolean,
+    projectionReady: Boolean
 ): (String, Long) -> Unit {
     var pendingAnchor by remember { mutableStateOf<WalletSelectionScrollAnchor?>(null) }
     val anchor = pendingAnchor
@@ -23,12 +24,11 @@ internal fun rememberWalletSelectionScrollAnchor(
     SideEffect {
         if (!selectionMode) {
             pendingAnchor = null
-        } else if (anchor != null && projection.selectionMode) {
-            // The projection is asynchronous. Apply the new index with the new rows,
-            // before measurement can retain an index from the collapsed list.
-            val index = projection.entries.indexOfFirst {
-                it is WalletStackListEntry.Single && it.card.id == anchor.cardId
-            }
+        } else if (anchor != null && projectionReady) {
+            val index = displayItems.indexOfFirst { it.key == anchor.key }.takeIf { it >= 0 }
+                ?: displayItems.indexOfFirst { entry ->
+                    entry is WalletStackListEntry.SelectionHeader && entry.cards.any { it.id == anchor.cardId }
+                }
             if (index >= 0) listState.requestScrollToItem(index, -anchor.offset)
             pendingAnchor = null
         }
@@ -40,7 +40,7 @@ internal fun rememberWalletSelectionScrollAnchor(
             pendingAnchor = layoutInfo.visibleItemsInfo
                 .firstOrNull { it.key == sourceKey }
                 // A shorter selected row must not disappear above a partly clipped stack.
-                ?.let { WalletSelectionScrollAnchor(cardId, maxOf(it.offset, layoutInfo.viewportStartOffset)) }
+                ?.let { WalletSelectionScrollAnchor(sourceKey, cardId, maxOf(it.offset, layoutInfo.viewportStartOffset)) }
         }
     }
 }

@@ -4,11 +4,11 @@ package takagi.ru.monica.ui.cardwallet
 internal fun prepareWalletSelectionEntries(
     entries: List<WalletStackListEntry>,
     cards: List<WalletListItem>,
-    collapsedStackIds: Set<String>
+    expandedStackIds: Set<String>
 ): List<WalletStackListEntry> = orderWalletIndependentEntries(entries, cards).mapNotNull { entry ->
     when (entry) {
-        is WalletStackListEntry.SelectionHeader -> entry.copy(collapsed = entry.stack?.id in collapsedStackIds)
-        is WalletStackListEntry.Single -> entry.takeUnless { it.selectionStackId in collapsedStackIds }
+        is WalletStackListEntry.SelectionHeader -> entry.copy(collapsed = entry.stack != null && entry.stack.id !in expandedStackIds)
+        is WalletStackListEntry.Single -> entry.takeUnless { it.selectionStackId != null && it.selectionStackId !in expandedStackIds }
         is WalletStackListEntry.Stack -> entry
     }
 }

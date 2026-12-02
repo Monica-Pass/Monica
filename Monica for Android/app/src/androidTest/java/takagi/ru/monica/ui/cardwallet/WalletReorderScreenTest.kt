@@ -126,15 +126,14 @@ class WalletReorderScreenTest {
         showScreen(selectFirstCard = false)
         compose.onNodeWithTag("wallet_stack_$firstId").performTouchInput { longClick() }
         compose.waitUntil(10_000) { selecting }
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("wallet_card_910002").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("wallet_selection_header_$firstId").fetchSemanticsNodes().isNotEmpty() }
         val firstHeader = compose.onNodeWithTag("wallet_selection_header_$firstId")
         val secondHeader = compose.onNodeWithTag("wallet_selection_header_$secondId")
-        toggleStack(firstId)
         compose.onNodeWithTag("wallet_card_910001").assertDoesNotExist()
         compose.onNodeWithTag("wallet_card_910002").assertDoesNotExist()
         firstHeader.assert(SemanticsMatcher.expectValue(
             androidx.compose.ui.semantics.SemanticsProperties.ToggleableState, androidx.compose.ui.state.ToggleableState.On))
-        toggleStack(secondId)
+        secondHeader.assertExists()
         compose.onNodeWithTag("wallet_card_910003").assertDoesNotExist()
         capture("stacks-collapsed")
 
@@ -185,9 +184,8 @@ class WalletReorderScreenTest {
             compose.onNodeWithTag("wallet_stack_$firstId").fetchSemanticsNode().boundsInRoot.top)
         // The reverse move exercises persistence again from a freshly opened screen.
         compose.onNodeWithTag("wallet_stack_$secondId").performTouchInput { longClick() }
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("wallet_card_910003").fetchSemanticsNodes().isNotEmpty() }
-        toggleStack(secondId)
-        toggleStack(firstId)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("wallet_selection_header_$secondId").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("wallet_card_910003").assertDoesNotExist()
         drag(firstHeader, secondHeader)
         awaitOrder(listOf(910001L, 910002L, 910003L, 910004L))
         assertEquals(savedStacks, runBlocking { repository.stacks.first() })
@@ -209,11 +207,7 @@ class WalletReorderScreenTest {
         showScreen(selectFirstCard = false)
         compose.onNodeWithTag("wallet_stack_$a").performTouchInput { longClick() }
         compose.waitUntil(10_000) { selecting }
-        fun collapse(id: String) {
-            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("wallet_selection_header_$id"))
-            compose.onNodeWithTag("wallet_selection_expand_$id").performClick()
-        }
-        collapse(a); collapse(b)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("wallet_selection_header_$a").fetchSemanticsNodes().isNotEmpty() }
         val header = compose.onNodeWithTag("wallet_selection_header_$b")
         val single = compose.onNodeWithTag("wallet_card_910005")
         fun move(from: SemanticsNodeInteraction, to: SemanticsNodeInteraction) {
