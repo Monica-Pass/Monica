@@ -186,7 +186,7 @@
     <string name="archive_empty_hint">لا توجد عناصر مؤرشفة حتى الآن</string>
     <string name="archive_item_subtitle_empty">لا يوجد اسم مستخدم أو موقع ويب</string>
     <string name="group_mode_menu_title">أسلوب التراص</string>
-    <string name="group_mode_smart">ذكي (يلاحظ عنوان تطبيق &gt; web &gt; &gt;)</string>
+    <string name="group_mode_smart">ذكي</string>
     <string name="smart_deduplication">إلغاء البيانات المكررة الذكية</string>
     <string name="smart_deduplication_desc">دمج الإدخالات المكررة من مصادر مختلفة في عرض \"الكل\".</string>
     <string name="separate_username_account_title">اسم مستخدم/حساب منفصل</string>

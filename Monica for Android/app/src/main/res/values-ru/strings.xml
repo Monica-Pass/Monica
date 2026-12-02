@@ -204,7 +204,7 @@
     <string name="archive_empty_hint">В архиве пока пусто</string>
     <string name="archive_item_subtitle_empty">Нет логина или сайта</string>
     <string name="group_mode_menu_title">Стиль группировки</string>
-    <string name="group_mode_smart">Умный (заметки &gt; сайт &gt; приложение &gt; название)</string>
+    <string name="group_mode_smart">Умный</string>
     <string name="smart_deduplication">Умное удаление дубликатов</string>
     <string name="smart_deduplication_desc">Объединять дубликаты из разных источников во вкладке «Все»</string>
     <string name="separate_username_account_title">Отдельный логин/аккаунт</string>

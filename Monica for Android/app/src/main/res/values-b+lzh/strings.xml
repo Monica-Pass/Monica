@@ -187,7 +187,7 @@
     <string name="archive_empty_hint">尚无归藏之项</string>
     <string name="archive_item_subtitle_empty">无名亦无网站</string>
     <string name="group_mode_menu_title">成叠之法</string>
-    <string name="group_mode_smart">择优（附记 &gt; 网站 &gt; 应用 &gt; 题名）</string>
+    <string name="group_mode_smart">择优</string>
     <string name="smart_deduplication">辨重合一</string>
     <string name="smart_deduplication_desc">于“全部”中，合各处重复之项为一。</string>
     <string name="separate_username_account_title">名与名籍分列</string>

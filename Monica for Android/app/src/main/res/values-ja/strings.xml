@@ -2094,7 +2094,7 @@
     <string name="archive_empty_hint">アーカイブされた項目はまだありません</string>
     <string name="archive_item_subtitle_empty">ユーザー名もウェブサイトもありません</string>
     <string name="group_mode_menu_title">スタッキングスタイル</string>
-    <string name="group_mode_smart">スマート (ノート &gt; ウェブ &gt; アプリ &gt; タイトル)</string>
+    <string name="group_mode_smart">スマート</string>
     <string name="filter_title">フィルター</string>
     <string name="filter_monica">Monica</string>
     <string name="filter_bitwarden">Bitwarden</string>

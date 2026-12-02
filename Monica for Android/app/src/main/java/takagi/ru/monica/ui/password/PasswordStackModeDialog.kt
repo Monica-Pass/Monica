@@ -1,6 +1,13 @@
 package takagi.ru.monica.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import takagi.ru.monica.ui.components.GroupedItemDefaults
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -21,25 +28,33 @@ internal fun PasswordStackModeDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.batch_stack_confirm_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.batch_stack_confirm_message, count))
-                ManualStackDialogMode.entries.forEach { option ->
-                    Row(Modifier.fillMaxWidth().clickable { onModeChange(option) }, verticalAlignment = Alignment.Top) {
-                        RadioButton(mode == option, onClick = { onModeChange(option) })
-                        Column(Modifier.padding(top = 10.dp)) {
-                            Text(stringResource(option.titleRes), style = MaterialTheme.typography.bodyLarge)
-                            Text(stringResource(option.descRes), style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+        containerColor = colors.surfaceContainerHigh,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = MaterialTheme.shapes.medium, color = colors.primaryContainer) {
+                    Icon(Icons.Outlined.Layers, null, Modifier.padding(10.dp).size(24.dp))
+                }
+                Column {
+                    Text(stringResource(R.string.batch_stack), style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.semantics { heading() })
+                    Text(stringResource(R.string.selected_items, count), style = MaterialTheme.typography.labelLarge,
+                        color = colors.primary)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.confirm)) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(GroupedItemDefaults.Spacing)) {
+                ManualStackDialogMode.entries.forEachIndexed { index, option ->
+                    StackChoiceRow(stringResource(option.titleRes), stringResource(option.descRes), mode == option,
+                        index, ManualStackDialogMode.entries.size, { onModeChange(option) })
+                }
+            }
+        },
+        confirmButton = { Button(onClick = onConfirm) { Text(stringResource(R.string.confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

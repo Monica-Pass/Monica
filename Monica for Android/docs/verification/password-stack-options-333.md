@@ -1,0 +1,9 @@
+# Password display and batch stack options, 1.0.333
+
+The display sheet opens with three current values. Expanding a section is local UI state; choosing an option follows the original dismissal and settings callback. Batch stacking shows the selected item count and three radio choices; only confirming applies the draft. A single selectable row handles touch and accessibility. No grouping algorithm, membership or storage format changed.
+
+Design reference: ImageToolbox [PreferenceRow](https://github.com/T8RIN/ImageToolbox/blob/ab763ce76effd13ae3b8c7cfea37835eb9e0f8b9/core/ui/src/main/kotlin/com/t8rin/imagetoolbox/core/ui/widget/preferences/PreferenceRow.kt) and [AutoCornersShape](https://github.com/T8RIN/ImageToolbox/blob/ab763ce76effd13ae3b8c7cfea37835eb9e0f8b9/core/ui/src/main/kotlin/com/t8rin/imagetoolbox/core/ui/widget/modifier/AutoCornersShape.kt). Implementation reuses Monica's grouped shapes and local expansion controls. The editable canvas and screenshots stay local.
+
+Both Debug editions on MuMu Android 15 (API 35, x86_64) passed three device tests at the original font scale and repeated both options tests at system font scale 1.5, with the isolated app locale set to simplified Chinese. Coverage includes opening each group, its radio count and current selection, applying a folder grouping, cancel and confirm, and creating and reopening a stack of two synthetic API tokens. Dark sheet and light dialog captures were inspected. No physical-device or TalkBack session was run.
+
+The first standard run failed: the fixture's Chinese labels did not match the separate window's app locale, and the synthetic token fixture tried to create a record without an active foreground session. The final fixtures use app resources and establish and restore the test session; production storage guards did not change.

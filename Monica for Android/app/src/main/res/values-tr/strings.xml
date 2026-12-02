@@ -186,7 +186,7 @@
     <string name="archive_empty_hint">Henüz arşivlenmiş öğe yok</string>
     <string name="archive_item_subtitle_empty">Kullanıcı adı veya web sitesi yok</string>
     <string name="group_mode_menu_title">Yığınlama stili</string>
-    <string name="group_mode_smart">Akıllı (&gt; web &gt; uygulaması &gt; başlığını not eder)</string>
+    <string name="group_mode_smart">Akıllı</string>
     <string name="smart_deduplication">Akıllı Tekilleştirme</string>
     <string name="smart_deduplication_desc">Farklı kaynaklardan gelen yinelenen girişleri \'Tümü\' görünümünde birleştirin</string>
     <string name="separate_username_account_title">Ayrı Kullanıcı Adı/Hesap</string>

@@ -2116,7 +2116,7 @@
     <string name="archive_empty_hint">Chưa có mục được lưu trữ</string>
     <string name="archive_item_subtitle_empty">Không có tên người dùng hoặc trang web</string>
     <string name="group_mode_menu_title">Kiểu xếp chồng</string>
-    <string name="group_mode_smart">Thông minh (ghi chú &gt; web &gt; ứng dụng &gt; tiêu đề)</string>
+    <string name="group_mode_smart">Thông minh</string>
     <string name="filter_title">Lọc</string>
     <string name="filter_monica">Monica</string>
     <string name="filter_bitwarden">Bitwarden</string>

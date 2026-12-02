@@ -217,7 +217,7 @@
     <string name="archive_empty_hint">아직 보관된 항목 없음</string>
     <string name="archive_item_subtitle_empty">사용자 이름 또는 웹사이트 없음</string>
     <string name="group_mode_menu_title">스태킹 스타일</string>
-    <string name="group_mode_smart">스마트(메모 &gt; 웹 &gt; 앱 &gt; 제목)</string>
+    <string name="group_mode_smart">스마트</string>
     <string name="smart_deduplication">스마트 중복 제거</string>
     <string name="smart_deduplication_desc">\'All\' 보기</string>
     <string name="separate_username_account_title">별도의 사용자 이름/계정</string>

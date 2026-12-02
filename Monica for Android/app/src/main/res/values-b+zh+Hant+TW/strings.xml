@@ -186,7 +186,7 @@
     <string name="archive_empty_hint">暫無歸檔項目</string>
     <string name="archive_item_subtitle_empty">無使用者名稱或網站資料</string>
     <string name="group_mode_menu_title">堆疊方式</string>
-    <string name="group_mode_smart">智慧堆疊（備註&gt;網站&gt;應用程式&gt;標題）</string>
+    <string name="group_mode_smart">智慧堆疊</string>
     <string name="smart_deduplication">智慧去重</string>
     <string name="smart_deduplication_desc">在“全部”視圖中合併來自不同來源的重複條目</string>
     <string name="separate_username_account_title">使用者名稱/帳號分離</string>

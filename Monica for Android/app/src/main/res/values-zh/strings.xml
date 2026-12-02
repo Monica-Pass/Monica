@@ -251,7 +251,7 @@
     <string name="separate_username_account_title">用户名/账号分离</string>
     <string name="separate_username_account_desc">实验功能：将“账号”作为独立登录标识，自动填充时优先填账号而不是邮箱别名</string>
     <string name="group_mode_menu_title">堆叠方式</string>
-    <string name="group_mode_smart">智能堆叠（备注>网站>应用>标题）</string>
+    <string name="group_mode_smart">智能堆叠</string>
     <string name="group_mode_smart_desc">优先备注，其次网站/应用，最后标题</string>
     <string name="group_mode_note">按备注堆叠</string>
     <string name="group_mode_note_desc">取备注首个非空行</string>

@@ -186,7 +186,7 @@
     <string name="archive_empty_hint">Belum ada item yang diarsipkan</string>
     <string name="archive_item_subtitle_empty">Tidak ada nama pengguna atau situs web</string>
     <string name="group_mode_menu_title">Gaya susun</string>
-    <string name="group_mode_smart">Cerdas (catatan &gt; web &gt; aplikasi &gt; judul)</string>
+    <string name="group_mode_smart">Cerdas</string>
     <string name="smart_deduplication">Deduplikasi Cerdas</string>
     <string name="smart_deduplication_desc">Gabungkan entri duplikat dari sumber berbeda dalam tampilan \'Semua\'</string>
     <string name="separate_username_account_title">Nama Pengguna/Akun Terpisah</string>

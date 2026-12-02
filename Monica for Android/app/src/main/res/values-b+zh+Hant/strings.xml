@@ -220,7 +220,7 @@
     <string name="separate_username_account_title">用戶名稱/帳戶分離</string>
     <string name="separate_username_account_desc">實驗功能：將“帳戶”作為獨立登入標識，自動填入時優先填帳戶而不是電郵別名</string>
     <string name="group_mode_menu_title">堆疊方式</string>
-    <string name="group_mode_smart">智能堆疊（備註&gt;網站&gt;應用程式&gt;標題）</string>
+    <string name="group_mode_smart">智能堆疊</string>
     <string name="group_mode_smart_desc">優先備註，其次網站/應用程式，最後標題</string>
     <string name="group_mode_note">按備註堆疊</string>
     <string name="group_mode_note_desc">取備註首個非空行</string>

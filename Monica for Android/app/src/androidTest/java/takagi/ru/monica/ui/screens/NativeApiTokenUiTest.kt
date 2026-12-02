@@ -408,7 +408,11 @@ class NativeApiTokenUiTest {
     @Test fun passwordCardSwipesAndLongPressCreateAndOpenATokenStack() = runBlocking {
         val fixture = Fixture()
         val visible = mutableStateOf(true)
+        val wasUnlocked = takagi.ru.monica.security.SessionManager.isUnlocked.value
+        val wasForeground = Mdbx2NativeReadSessions.isForeground
         try {
+            takagi.ru.monica.security.SessionManager.markUnlocked()
+            Mdbx2NativeReadSessions.updateForeground(true)
             val databaseId = fixture.createDatabase("Native interaction test")
             val payload = """{"schema":"monica.api-token.v1","provider":"Custom service","api_base":"","token":"synthetic-interaction-token"}"""
             val alpha = fixture.repository.saveNativeApiToken(databaseId, null, "Alpha", payload)
@@ -422,7 +426,7 @@ class NativeApiTokenUiTest {
             compose.onNodeWithContentDescription(context.getString(R.string.select_all)).assertIsDisplayed()
             compose.onNodeWithTag("vault_item_password:${beta.displayId}").performTouchInput { longClick() }
             compose.onNodeWithContentDescription(context.getString(R.string.batch_stack)).performClick()
-            compose.onNodeWithText(context.getString(R.string.batch_stack_confirm_title)).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.selected_items, 2)).assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.confirm)).performClick()
             compose.waitUntil(30_000) { runBlocking {
                 fixture.room.passwordPageAggregateStackDao().getAll().count {
@@ -436,6 +440,8 @@ class NativeApiTokenUiTest {
             compose.onNodeWithText(context.getString(R.string.cancel)).assertIsDisplayed().performClick()
             assertEquals(2, fixture.repository.listNativeApiTokens(databaseId).size)
         } finally {
+            if (!wasUnlocked) takagi.ru.monica.security.SessionManager.markLocked()
+            Mdbx2NativeReadSessions.updateForeground(wasForeground)
             compose.runOnIdle { visible.value = false }
             compose.waitForIdle()
             fixture.close()

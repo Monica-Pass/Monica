@@ -186,7 +186,7 @@
     <string name="archive_empty_hint">Ainda não há itens arquivados</string>
     <string name="archive_item_subtitle_empty">"Sem nome de usuário ou site"</string>
     <string name="group_mode_menu_title">"Estilo de empilhamento"</string>
-    <string name="group_mode_smart">"Inteligente (notas &gt; web &gt; aplicativo &gt; título)"</string>
+    <string name="group_mode_smart">Inteligente</string>
     <string name="smart_deduplication">"Remoção inteligente de duplicados"</string>
     <string name="smart_deduplication_desc">"Unir entradas duplicadas de diferentes fontes na visualização \'Todas\'"</string>
     <string name="separate_username_account_title">"Separar nome de usuário/conta"</string>

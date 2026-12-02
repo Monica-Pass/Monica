@@ -217,7 +217,7 @@
     <string name="archive_empty_hint">Noch keine archivierten Einträge</string>
     <string name="archive_item_subtitle_empty">Kein Benutzername oder Website</string>
     <string name="group_mode_menu_title">Stapelstil</string>
-    <string name="group_mode_smart">Smart (Notizen &gt; Web &gt; App &gt; Titel)</string>
+    <string name="group_mode_smart">Smart</string>
     <string name="smart_deduplication">Intelligente Deduplizierung</string>
     <string name="smart_deduplication_desc">Doppelte Einträge aus verschiedenen Quellen in der Ansicht „Alle“ zusammenführen</string>
     <string name="separate_username_account_title">Separater Benutzername/Konto</string>

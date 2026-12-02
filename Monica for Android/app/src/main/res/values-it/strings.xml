@@ -186,7 +186,7 @@
     <string name="archive_empty_hint">Ancora nessun elemento archiviato</string>
     <string name="archive_item_subtitle_empty">"Nessun nome utente o sito web"</string>
     <string name="group_mode_menu_title">"Stile di impilamento"</string>
-    <string name="group_mode_smart">"Smart (note &gt; web &gt; app &gt; titolo)"</string>
+    <string name="group_mode_smart">Smart</string>
     <string name="smart_deduplication">"Deduplicazione intelligente"</string>
     <string name="smart_deduplication_desc">"Unire le voci duplicate da fonti diverse nella vista \'Tutti\'"</string>
     <string name="separate_username_account_title">"Nome utente/Account separato"</string>
