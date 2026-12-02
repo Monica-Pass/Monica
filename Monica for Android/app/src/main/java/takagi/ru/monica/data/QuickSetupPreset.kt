@@ -30,13 +30,11 @@ enum class QuickSetupPreset(
         autoHideBottomNavWhenSingleTab = false,
         vaultOverviewEnabled = vaultOverviewEnabled ?: settings.vaultOverviewEnabled,
         vaultV2LayoutMode = if (vaultOverviewEnabled != null) VaultV2LayoutMode.CLASSIC else settings.vaultV2LayoutMode,
-        passwordPageAggregateEnabled = if (BottomNavContentTab.PASSWORDS in tabs) false else settings.passwordPageAggregateEnabled,
     )
 
     fun matches(settings: AppSettings): Boolean =
         settings.quickSetupVisibleTabs() == tabs &&
             !settings.autoHideBottomNavWhenSingleTab &&
-            (BottomNavContentTab.PASSWORDS !in tabs || !settings.passwordPageAggregateEnabled) &&
             (vaultOverviewEnabled == null ||
                 (settings.vaultOverviewEnabled == vaultOverviewEnabled && settings.vaultV2LayoutMode == VaultV2LayoutMode.CLASSIC))
 }

@@ -753,7 +753,6 @@ class VaultOverviewPaneTest {
 
 
     @Test fun legacySwitchWaitsForPasswordsAndSupplementaryNotesTogether() = runBlocking {
-        settings.updatePasswordPageAggregateEnabled(true)
         fun seed(file: app.keemobile.kotpass.database.KeePassDatabase, label: String) = file.modifyParentGroup {
             copy(entries = listOf(
                 entries[0].copy(fields = entries[0].fields + ("Title" to app.keemobile.kotpass.models.EntryValue.Plain("Legacy $label"))),

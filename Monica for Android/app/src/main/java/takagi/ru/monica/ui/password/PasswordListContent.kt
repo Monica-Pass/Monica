@@ -933,13 +933,12 @@ fun PasswordListContent(
         if (!hasAnyBarcodeEntry) quickFilterBarcode = false
     }
     val configuredQuickFilterItems = remember(
-        appSettings.passwordPageAggregateEnabled,
         aggregateUiState.visibleContentTypes
     ) {
         appendAggregateContentQuickFilterItems(
             configuredItems = PasswordListQuickFilterItem.DEFAULT_ORDER,
             visibleTypes = aggregateUiState.visibleContentTypes,
-            aggregateEnabled = appSettings.passwordPageAggregateEnabled
+            aggregateEnabled = true
         )
     }
     val quickFolderStyle = appSettings.passwordListQuickFolderStyle

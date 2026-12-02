@@ -21,11 +21,13 @@ import takagi.ru.monica.data.PasswordPageContentType
 import takagi.ru.monica.data.PasswordListQuickFilterItem
 import takagi.ru.monica.ui.components.MonicaExpressiveFilterChip
 
+internal val PASSWORD_TAB_CONTENT_TYPES = listOf(PasswordPageContentType.PASSWORD) + PasswordPageContentType.CREDENTIAL_TYPES
+
 internal fun resolvePasswordPageVisibleTypes(
     aggregateEnabled: Boolean,
     configuredTypes: List<PasswordPageContentType>
 ): List<PasswordPageContentType> {
-    if (!aggregateEnabled) return listOf(PasswordPageContentType.PASSWORD) + PasswordPageContentType.CREDENTIAL_TYPES
+    if (!aggregateEnabled) return PASSWORD_TAB_CONTENT_TYPES
     return (PasswordPageContentType.normalizeEnabledTypes(configuredTypes) + PasswordPageContentType.CREDENTIAL_TYPES).distinct()
 }
 

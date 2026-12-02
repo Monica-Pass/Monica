@@ -750,9 +750,9 @@ private fun PageAdjustmentsStep(settings: AppSettings, viewModel: SettingsViewMo
     }
     if (BottomNavContentTab.PASSWORDS in tabs) {
         SetupExpandableGroup(stringResource(R.string.qs_step_password_list_title), Icons.Default.ViewList) {
-            PasswordListAdjustmentStep(settings.passwordPageAggregateEnabled, settings.passwordListQuickFiltersEnabled,
+            PasswordListAdjustmentStep(settings.passwordListQuickFiltersEnabled,
                 settings.passwordListCategoryQuickFiltersEnabled, settings.passwordListQuickAccessEnabled,
-                viewModel::updatePasswordPageAggregateEnabled, viewModel::updatePasswordListQuickFiltersEnabled,
+                viewModel::updatePasswordListQuickFiltersEnabled,
                 viewModel::updatePasswordListCategoryQuickFiltersEnabled, viewModel::updatePasswordListQuickAccessEnabled)
         }
     }
@@ -831,22 +831,14 @@ private fun DataImportStep(
 
 @Composable
 private fun PasswordListAdjustmentStep(
-    aggregateEnabled: Boolean,
     quickFiltersEnabled: Boolean,
     categoryQuickFiltersEnabled: Boolean,
     quickAccessEnabled: Boolean,
-    onAggregateChange: (Boolean) -> Unit,
     onQuickFiltersChange: (Boolean) -> Unit,
     onCategoryQuickFiltersChange: (Boolean) -> Unit,
     onQuickAccessChange: (Boolean) -> Unit
 ) {
     SetupSection(title = stringResource(R.string.qs_list_content), icon = Icons.Default.DashboardCustomize) {
-        SetupSwitchRow(
-            icon = Icons.Default.Widgets,
-            title = stringResource(R.string.qs_aggregate_all_items),
-            checked = aggregateEnabled,
-            onCheckedChange = onAggregateChange
-        )
         SetupSwitchRow(
             icon = Icons.Default.Security,
             title = stringResource(R.string.qs_quick_access),

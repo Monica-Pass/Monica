@@ -88,6 +88,7 @@ data class PageAdjustmentSettingsSnapshot(
     val addButtonBehaviorMode: String = takagi.ru.monica.data.AddButtonBehaviorMode.DIRECT_PASSWORD.name,
     val addButtonMenuOrder: List<String> = emptyList(),
     val addButtonMenuEnabledActions: List<String> = emptyList(),
+    // Kept for reading older page-adjustment backups. No longer applied or exported as enabled.
     val passwordPageAggregateEnabled: Boolean = false,
     val passwordPageVisibleContentTypes: List<String> = emptyList(),
     val categorySelectionUiMode: String = takagi.ru.monica.data.CategorySelectionUiMode.DEFAULT.name,
@@ -259,8 +260,6 @@ class SettingsManager(private val context: Context) {
         private val ADD_BUTTON_BEHAVIOR_MODE_KEY = stringPreferencesKey("add_button_behavior_mode") // 添加按钮行为
         private val ADD_BUTTON_MENU_ORDER_KEY = stringPreferencesKey("add_button_menu_order") // 添加按钮菜单顺序
         private val ADD_BUTTON_MENU_ENABLED_ACTIONS_KEY = stringPreferencesKey("add_button_menu_enabled_actions") // 添加按钮菜单启用项
-        private val PASSWORD_PAGE_AGGREGATE_ENABLED_KEY =
-            booleanPreferencesKey("password_page_aggregate_enabled")
         private val PASSWORD_PAGE_VISIBLE_CONTENT_TYPES_KEY =
             stringPreferencesKey("password_page_visible_content_types")
         private val CATEGORY_SELECTION_UI_MODE_KEY = stringPreferencesKey("category_selection_ui_mode") // 分类选择 UI 形式
@@ -701,8 +700,6 @@ class SettingsManager(private val context: Context) {
             }.getOrDefault(AddButtonBehaviorMode.DIRECT_PASSWORD),
             addButtonMenuOrder = parsedAddButtonMenuOrder,
             addButtonMenuEnabledActions = parsedAddButtonMenuEnabledActions,
-            passwordPageAggregateEnabled =
-                preferences[PASSWORD_PAGE_AGGREGATE_ENABLED_KEY] ?: false,
             passwordPageVisibleContentTypes = parsedPasswordPageVisibleContentTypes,
             categorySelectionUiMode = normalizeCategorySelectionUiMode(
                 preferences[CATEGORY_SELECTION_UI_MODE_KEY]
@@ -890,9 +887,6 @@ class SettingsManager(private val context: Context) {
             preset.vaultOverviewEnabled?.let { enabled ->
                 preferences[VAULT_OVERVIEW_ENABLED_KEY] = enabled
                 preferences[VAULT_V2_LAYOUT_MODE_KEY] = VaultV2LayoutMode.CLASSIC.name
-            }
-            if (BottomNavContentTab.PASSWORDS in preset.tabs) {
-                preferences[PASSWORD_PAGE_AGGREGATE_ENABLED_KEY] = false
             }
         }
     }
@@ -1301,12 +1295,6 @@ class SettingsManager(private val context: Context) {
         }
     }
 
-    suspend fun updatePasswordPageAggregateEnabled(enabled: Boolean) {
-        dataStore.edit { preferences ->
-            preferences[PASSWORD_PAGE_AGGREGATE_ENABLED_KEY] = enabled
-        }
-    }
-
     suspend fun updatePasswordPageVisibleContentTypes(types: List<PasswordPageContentType>) {
         dataStore.edit { preferences ->
             val normalizedTypes = PasswordPageContentType.normalizeEnabledTypes(types)
@@ -1400,7 +1388,6 @@ class SettingsManager(private val context: Context) {
             addButtonBehaviorMode = settings.addButtonBehaviorMode.name,
             addButtonMenuOrder = settings.addButtonMenuOrder.map { it.name },
             addButtonMenuEnabledActions = settings.addButtonMenuEnabledActions.map { it.name },
-            passwordPageAggregateEnabled = settings.passwordPageAggregateEnabled,
             passwordPageVisibleContentTypes = settings.passwordPageVisibleContentTypes.map { it.name },
             categorySelectionUiMode = settings.categorySelectionUiMode.name,
             colorSettingsVersion = 1,
@@ -1579,7 +1566,6 @@ class SettingsManager(private val context: Context) {
                 normalizedAddButtonOrder.joinToString(",") { it.name }
             preferences[ADD_BUTTON_MENU_ENABLED_ACTIONS_KEY] =
                 normalizedAddButtonEnabledActions.joinToString(",") { it.name }
-            preferences[PASSWORD_PAGE_AGGREGATE_ENABLED_KEY] = snapshot.passwordPageAggregateEnabled
             preferences[PASSWORD_PAGE_VISIBLE_CONTENT_TYPES_KEY] =
                 normalizedPasswordPageVisibleContentTypes.joinToString(",") { it.name }
             preferences[CATEGORY_SELECTION_UI_MODE_KEY] = parsedCategorySelectionUiMode.name

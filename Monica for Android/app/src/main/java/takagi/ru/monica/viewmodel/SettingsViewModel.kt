@@ -518,12 +518,6 @@ class SettingsViewModel(
         }
     }
 
-    fun updatePasswordPageAggregateEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.updatePasswordPageAggregateEnabled(enabled)
-        }
-    }
-
     fun updatePasswordPageVisibleContentTypes(types: List<PasswordPageContentType>) {
         viewModelScope.launch {
             settingsManager.updatePasswordPageVisibleContentTypes(types)

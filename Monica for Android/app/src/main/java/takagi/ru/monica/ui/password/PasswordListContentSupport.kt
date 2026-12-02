@@ -615,13 +615,12 @@ internal fun rememberPasswordAggregateUiState(
     }
     val aggregateSelectedContentTypes = aggregateConfig?.selectedContentTypes ?: emptySet()
     val effectiveQuickFilterItems = remember(
-        appSettings.passwordPageAggregateEnabled,
         aggregateVisibleContentTypes
     ) {
         appendAggregateContentQuickFilterItems(
             configuredItems = PasswordListQuickFilterItem.DEFAULT_ORDER,
             visibleTypes = aggregateVisibleContentTypes,
-            aggregateEnabled = appSettings.passwordPageAggregateEnabled
+            aggregateEnabled = true
         )
     }
     val aggregateQuickFilterTypes = remember(

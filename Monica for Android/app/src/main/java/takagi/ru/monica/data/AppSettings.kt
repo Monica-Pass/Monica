@@ -600,7 +600,6 @@ data class AppSettings(
     val addButtonBehaviorMode: AddButtonBehaviorMode = AddButtonBehaviorMode.DIRECT_PASSWORD, // 添加按钮行为
     val addButtonMenuOrder: List<AddButtonMenuAction> = AddButtonMenuAction.DEFAULT_ORDER, // 添加按钮展开菜单顺序
     val addButtonMenuEnabledActions: List<AddButtonMenuAction> = AddButtonMenuAction.DEFAULT_ENABLED_ACTIONS, // 添加按钮展开菜单启用项
-    val passwordPageAggregateEnabled: Boolean = false, // 密码页聚合内容开关（默认关闭）
     val passwordPageVisibleContentTypes: List<PasswordPageContentType> =
         PasswordPageContentType.DEFAULT_VISIBLE_TYPES, // 密码页可显示内容类型
     val categorySelectionUiMode: CategorySelectionUiMode = CategorySelectionUiMode.DEFAULT, // 分类选择 UI 形式
