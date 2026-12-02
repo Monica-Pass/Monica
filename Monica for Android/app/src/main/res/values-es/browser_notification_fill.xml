@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="browser_notification_fill">Rellenar desde una notificación</string>
-    <string name="browser_notification_fill_desc">Usa una notificación para los formularios de acceso HTTPS compatibles. Requiere autocompletado de Monica, accesibilidad y notificaciones.</string>
-    <string name="browser_notification_prompt">Formulario de acceso detectado</string>
-    <string name="browser_notification_action">Toca para elegir una cuenta</string>
-</resources>

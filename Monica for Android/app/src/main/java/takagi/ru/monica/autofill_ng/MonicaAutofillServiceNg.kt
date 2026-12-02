@@ -207,6 +207,7 @@ class MonicaAutofillServiceNg : AutofillService() {
     ) {
         if (cancellationSignal.isCanceled) return
         val requestId = fillRequestSequence.incrementAndGet()
+        LiveFillNotification.clear(this)
         val requestReadEpoch = fillReadEpoch.get()
         val requestGeneration = takagi.ru.monica.security.SecurityManager.dataReadGeneration.value
         val startedAt = android.os.SystemClock.elapsedRealtime()
@@ -225,6 +226,7 @@ class MonicaAutofillServiceNg : AutofillService() {
         )
         val job = scope.launch {
             try {
+                var offerLiveFill = false
                 var timedOut = true
                 val response = withTimeoutOrNull(4_500L) {
                     val startup = takagi.ru.monica.security.SecureStorageStartup.prepareForEntry(applicationContext, 3_000)
@@ -232,7 +234,9 @@ class MonicaAutofillServiceNg : AutofillService() {
                         throw startup.failure
                     }
                     withContext(Dispatchers.Default) {
-                        processFillRequest(request, cancellationSignal, requestId, requestReadEpoch, requestGeneration)
+                        processFillRequest(request, cancellationSignal, requestId, requestReadEpoch, requestGeneration) {
+                            offerLiveFill = true
+                        }
                     }.also { timedOut = false }
                 }
                 if (cancellationSignal.isCanceled || !completed.compareAndSet(false, true)) return@launch
@@ -247,7 +251,11 @@ class MonicaAutofillServiceNg : AutofillService() {
                         "elapsedMs" to (android.os.SystemClock.elapsedRealtime() - startedAt),
                     )
                 )
-                callback.onSuccess(response.takeIf { isFillRequestCurrent(requestReadEpoch, requestGeneration) })
+                val accepted = response.takeIf { isFillRequestCurrent(requestReadEpoch, requestGeneration) }
+                callback.onSuccess(accepted)
+                if (accepted != null && offerLiveFill && requestId == fillRequestSequence.get() && !cancellationSignal.isCanceled) {
+                    runCatching { LiveFillNotification.show(this@MonicaAutofillServiceNg) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -289,6 +297,7 @@ class MonicaAutofillServiceNg : AutofillService() {
         requestId: Long,
         requestReadEpoch: Long,
         requestGeneration: Long,
+        onLiveFill: () -> Unit,
     ): FillResponse? {
         if (cancellationSignal.isCanceled) {
             AutofillLogger.w("AF", "Skip fill request: already cancelled", metadata = mapOf("requestId" to requestId))
@@ -611,18 +620,6 @@ class MonicaAutofillServiceNg : AutofillService() {
             return blockedAutofillResponse(fillableTargets.map { it.id })
         }
         val effectiveScheme = parsed.webScheme?.takeIf { it.isNotBlank() } ?: "https"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !isManualRequest &&
-            packageName in BrowserNotificationOptions.packages && parsedWebDomain != null &&
-            autofillPreferences.browserNotifications.first().allows(packageName)) {
-            val form = BrowserLoginForm.from(structure, packageName, parsedWebDomain, parsed.webScheme, fillableTargets)
-            if (form != null && withContext(Dispatchers.Main.immediate) {
-                    takagi.ru.monica.service.MonicaAccessibilityService.browserNotificationSession()?.present(form) == true
-                }) {
-                return AutofillSaveInfoPolicy.build(fillableTargets.map { it.id to it.hint },
-                    autofillPreferences.isRequestSaveDataEnabled.first(), isCompatMode, saveOnAllViewsInvisible = true)
-                    ?.let { FillResponse.Builder().setSaveInfo(it).build() }
-            }
-        }
         val requestUri = webDomain?.let { AutofillHostPolicy.origin(effectiveScheme, it) } ?: "androidapp://$packageName"
         val appDisplayName = resolveAppDisplayName(packageName)
         val interactionContext = AutofillInteractionContextResolver.build(
@@ -789,6 +786,8 @@ class MonicaAutofillServiceNg : AutofillService() {
         // throws NoClassDefFoundError on Android 10. All suspending reads must
         // finish before obtaining it; response construction below is synchronous.
         val saveEnabled = autofillPreferences.isRequestSaveDataEnabled.first()
+        val liveFill = autofillPreferences.liveNotificationFill.first() &&
+            (if (Build.VERSION.SDK_INT >= 29) fillableTargets.any { it.id == fillContext.focusedId || it.isFocused } else fillableTargets.any { it.isFocused })
         val requestContext = currentCoroutineContext()
         requestContext.ensureActive()
         val inlineRequest = if (inlineSuggestionsEnabled) getInlineRequest(request) else null
@@ -856,6 +855,7 @@ class MonicaAutofillServiceNg : AutofillService() {
             )
         }
         if (passwordsForResponse.any { AutofillPasswordSource.isNative(it) && !nativeSource.isCurrent(it) }) return null
+        if (response != null && liveFill) onLiveFill()
         return response
     }
 
@@ -1264,6 +1264,7 @@ class MonicaAutofillServiceNg : AutofillService() {
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
+        LiveFillNotification.clear(this)
         val requestId = java.util.UUID.randomUUID().toString()
         AutofillSaveDiagnostics.record(this, requestId, AutofillSaveDiagnostics.Event.REQUEST_RECEIVED)
         scope.launch {

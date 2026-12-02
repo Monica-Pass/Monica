@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">Isi otomatis lewat notifikasi langsung</string>
+    <string name="live_notification_fill_desc">Tampilkan notifikasi saat Monica dapat mengisi kolom saat ini. Memerlukan isi otomatis Android dan izin notifikasi.</string>
+    <string name="live_notification_prompt">Isi otomatis tersedia</string>
+    <string name="live_notification_action">Ketuk untuk melihat pilihan</string>
+</resources>

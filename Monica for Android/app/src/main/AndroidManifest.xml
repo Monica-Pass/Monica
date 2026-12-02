@@ -553,6 +553,13 @@
             android:theme="@style/Theme.Monica.BottomSheet"
             android:excludeFromRecents="true" />
         
+        <activity
+            android:name=".autofill_ng.LiveFillReturnActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Transparent"
+            android:excludeFromRecents="true" />
+
         <!-- Autofill Picker Activity V2 (Keyguard Style Full Screen) -->
         <activity
             android:name=".autofill_ng.AutofillPickerActivityV2"

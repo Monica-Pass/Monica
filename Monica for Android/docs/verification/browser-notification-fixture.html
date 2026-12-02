@@ -19,6 +19,16 @@ document.addEventListener("input", () => {
     if (account.value === "employee-1042" && password().value === "Audit-password-42!")
         receipt.textContent = "Browser fill verified";
 });
+// A browser-native receipt is visible to Android instrumentation even when Chrome
+// keeps its document's accessibility subtree detached after returning from the picker.
+if (new URLSearchParams(location.search).get("scenario") === "live") {
+    const check = setInterval(() => {
+        if (account.value !== "employee-1042" || password().value !== "Audit-password-42!") return;
+        clearInterval(check);
+        receipt.textContent = "Browser fill verified";
+        setTimeout(() => alert("Browser fill verified"), 750);
+    }, 100);
+}
 if (new URLSearchParams(location.search).get("scenario") === "replace") {
     let replaced = false;
     document.addEventListener("visibilitychange", () => {

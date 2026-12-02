@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">Compilazione tramite notifica in tempo reale</string>
+    <string name="live_notification_fill_desc">Mostra una notifica quando Monica può compilare il campo corrente. Richiede la compilazione automatica Android e il permesso di inviare notifiche.</string>
+    <string name="live_notification_prompt">Compilazione automatica disponibile</string>
+    <string name="live_notification_action">Tocca per vedere le opzioni</string>
+</resources>

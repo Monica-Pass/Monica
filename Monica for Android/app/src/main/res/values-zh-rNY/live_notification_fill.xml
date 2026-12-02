@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">实况通知填充</string>
+    <string name="live_notification_fill_desc">当 Monica 可以填充当前输入框时显示通知。需要启用系统自动填充并允许通知。</string>
+    <string name="live_notification_prompt">此处可以自动填充</string>
+    <string name="live_notification_action">点按查看填充选项</string>
+</resources>

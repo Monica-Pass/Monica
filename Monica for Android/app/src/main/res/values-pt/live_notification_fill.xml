@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">Preenchimento por notificação em tempo real</string>
+    <string name="live_notification_fill_desc">Apresenta uma notificação quando a Monica pode preencher o campo atual. Requer o preenchimento automático do Android e permissão para notificações.</string>
+    <string name="live_notification_prompt">Preenchimento automático disponível</string>
+    <string name="live_notification_action">Toque para ver as opções</string>
+</resources>

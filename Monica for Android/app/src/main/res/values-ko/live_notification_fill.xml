@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">실시간 알림으로 자동 완성</string>
+    <string name="live_notification_fill_desc">Monica가 현재 입력란을 채울 수 있으면 알림을 표시합니다. Android 자동 완성과 알림 권한이 필요합니다.</string>
+    <string name="live_notification_prompt">자동 완성 가능</string>
+    <string name="live_notification_action">탭하여 입력 옵션 보기</string>
+</resources>

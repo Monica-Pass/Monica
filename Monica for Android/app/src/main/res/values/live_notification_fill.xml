@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">Live notification autofill</string>
+    <string name="live_notification_fill_desc">Show a notification when Monica can fill the current field. Requires Android autofill and notification permission.</string>
+    <string name="live_notification_prompt">Autofill available</string>
+    <string name="live_notification_action">Tap to show fill options</string>
+</resources>

@@ -1,4 +1,6 @@
-# Browser notification fill, unreleased 1.0.333
+# Earlier browser-only prototype, 1.0.333
+
+The current implementation and device results are documented in [Live notification autofill](live-notification-fill-333.md).
 
 The developer switch defaults to off. When enabled, installed supported Chrome and Firefox packages can be excluded individually. Eligible automatic requests need an HTTPS origin, an identifiable focused login form, a connected Monica accessibility service, and an available notification channel. Otherwise the normal autofill path remains available. Chrome must also be set to use another autofill provider. A qualifying request retains the existing SaveInfo policy. The prompt uses a low-importance ordinary notification with no account, password or site in its text; it does not request Live Updates.
 

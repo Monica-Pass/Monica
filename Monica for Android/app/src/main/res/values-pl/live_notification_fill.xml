@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">Autouzupełnianie przez powiadomienie na żywo</string>
+    <string name="live_notification_fill_desc">Wyświetla powiadomienie, gdy Monica może wypełnić aktywne pole. Wymaga autouzupełniania Androida i zgody na powiadomienia.</string>
+    <string name="live_notification_prompt">Dostępne autouzupełnianie</string>
+    <string name="live_notification_action">Dotknij, aby zobaczyć opcje</string>
+</resources>

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="browser_notification_fill">瀏覽器通知填表</string>
-    <string name="browser_notification_fill_desc">以通知填所支援之 HTTPS 登入表。須啟 Monica 自動填表、無障礙與通知。</string>
-    <string name="browser_notification_prompt">已見登入表</string>
-    <string name="browser_notification_action">點按以擇帳號</string>
-</resources>

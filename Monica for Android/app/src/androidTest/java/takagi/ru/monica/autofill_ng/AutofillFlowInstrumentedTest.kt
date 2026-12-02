@@ -230,18 +230,24 @@ class AutofillFlowInstrumentedTest {
             "document=OK person=OK")
     }
 
-    private suspend fun embeddedWalletForm(scenario: String, item: takagi.ru.monica.data.SecureItem, expected: String) {
+    private suspend fun embeddedWalletForm(scenario: String, item: takagi.ru.monica.data.SecureItem, expected: String, live: Boolean = false) {
         val owner = dao.insertPasswordEntry(PasswordEntry(title = "Wallet fixture", website = "", username = "", password = ""))
         insertedIds += owner
         val snapshot = takagi.ru.monica.data.model.EmbeddedWalletContent.create(item)
         PasswordDatabase.getDatabase(context).customFieldDao().insert(takagi.ru.monica.data.CustomField(entryId = owner,
             title = takagi.ru.monica.data.model.EmbeddedWalletContent.fieldName(snapshot.kind),
             value = security.encryptData(snapshot.encode()), isProtected = true))
+        if (live) {
+            AutofillSessionGrants.clear()
+            SessionManager.markLocked()
+        }
         open(scenario)
-        focusFirstField()
-        tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_manual_entry_title) ||
+        if (live) focusLiveField() else focusFirstField()
+        if (live) tapLiveOffer() else tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_manual_entry_title) ||
             it.contentDescription?.toString() == context.getString(R.string.autofill_manual_entry_title) })
-        tap(waitNode { it.text?.toString() == "Wallet fixture · ${item.title}" })
+        if (live) unlockActionPicker("Wallet fixture · ${item.title}")
+        val entry = waitNode { it.text?.toString() == "Wallet fixture · ${item.title}" }
+        if (live) clickLiveNode(entry) else tap(entry)
         expectStatus(expected)
         val screenshot = ui.takeScreenshot()
         if (screenshot != null) {
@@ -629,7 +635,7 @@ class AutofillFlowInstrumentedTest {
         return pending
     }
 
-    private fun assertOverlayTokenCanceled(pending: android.app.PendingIntent) {
+    private fun assertPendingIntentCanceled(pending: android.app.PendingIntent) {
         assertThrows(android.app.PendingIntent.CanceledException::class.java) { pending.send() }
     }
 
@@ -655,7 +661,7 @@ class AutofillFlowInstrumentedTest {
         }
         tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_save_overlay_continue) })
         waitNode { it.isEditable && it.packageName?.toString() == context.packageName }
-        assertOverlayTokenCanceled(pending)
+        assertPendingIntentCanceled(pending)
         assertFalse(SessionManager.isUnlocked.value)
         tap(waitNode { it.text?.toString() == context.getString(R.string.cancel) })
         delay(300)
@@ -667,10 +673,10 @@ class AutofillFlowInstrumentedTest {
         val original = requireNotNull(dao.getPasswordEntryById(insertedIds.first()))
         val first = showSaveOverlay()
         val second = showSaveOverlay()
-        assertOverlayTokenCanceled(first)
+        assertPendingIntentCanceled(first)
         ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         delay(400)
-        assertOverlayTokenCanceled(second)
+        assertPendingIntentCanceled(second)
         assertEquals(original, dao.getPasswordEntryById(original.id))
     }
 
@@ -679,11 +685,11 @@ class AutofillFlowInstrumentedTest {
         val first = showSaveOverlay()
         SessionManager.markLocked()
         delay(400)
-        assertOverlayTokenCanceled(first)
+        assertPendingIntentCanceled(first)
         val second = showSaveOverlay()
         preferences.setHyperOsSaveCompatibilityEnabled(false)
         delay(400)
-        assertOverlayTokenCanceled(second)
+        assertPendingIntentCanceled(second)
         takagi.ru.monica.autofill_ng.core.AutofillLogger.clear()
         val third = showSaveOverlay()
         try {
@@ -693,7 +699,7 @@ class AutofillFlowInstrumentedTest {
                 SystemClock.elapsedRealtime() < deadline) delay(100)
             assertTrue("Wait for the actual screen-off broadcast, not a fixed animation delay",
                 takagi.ru.monica.autofill_ng.core.AutofillLogger.exportLogs().contains("SCREEN_OFF"))
-            assertOverlayTokenCanceled(third)
+            assertPendingIntentCanceled(third)
         } finally {
             shell("input keyevent KEYCODE_WAKEUP")
             shell("wm dismiss-keyguard")
@@ -705,7 +711,7 @@ class AutofillFlowInstrumentedTest {
         val original = requireNotNull(dao.getPasswordEntryById(insertedIds.first()))
         val pending = showSaveOverlay()
         delay(61_000)
-        assertOverlayTokenCanceled(pending)
+        assertPendingIntentCanceled(pending)
         assertEquals(original, dao.getPasswordEntryById(original.id))
         assertTrue(takagi.ru.monica.autofill_ng.core.AutofillLogger.exportLogs().contains("OVERLAY_EXPIRED"))
     }
@@ -722,7 +728,7 @@ class AutofillFlowInstrumentedTest {
             instrumentation.runOnMainSync {
                 assertThrows(SecurityException::class.java) { AutofillSaveOverlay.show(context, pending, id) }
             }
-            assertOverlayTokenCanceled(pending)
+            assertPendingIntentCanceled(pending)
         } finally { shell("appops set --user $user ${context.packageName} SYSTEM_ALERT_WINDOW allow") }
     }
 
@@ -1938,53 +1944,144 @@ class AutofillFlowInstrumentedTest {
         expectStatus("user=OK password=OK")
     }
 
-    /** Host supplies a synthetic HTTPS form in Chrome and writes a DOM receipt after both inputs change. */
-    @Test fun chromeNotificationFillsOnlyAfterUserSelection(): Unit = runBlocking {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("browserNotificationFixture") == "true")
-        val scenario = InstrumentationRegistry.getArguments().getString("browserScenario") ?: "positive"
-        val old = preferences.browserNotifications.first()
+    private suspend fun withLiveFill(block: suspend () -> Unit) {
+        val old = preferences.liveNotificationFill.first()
         try {
-            awaitAccessibility()
-            preferences.setBrowserNotifications(scenario != "disabled")
-            preferences.includeBrowser("com.android.chrome", true)
+            preferences.setLiveNotificationFill(true)
+            block()
+        } finally {
+            preferences.setLiveNotificationFill(old)
+        }
+    }
+
+    private fun focusLiveField(web: Boolean = false) {
+        val field = waitNode { if (web) it.isEditable && it.packageName?.toString() == fixturePackage
+            else it.contentDescription?.toString() == "fixture-field-0" }
+        if (web) {
+            field.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        }
+        assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_FOCUS) ||
+            field.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    }
+
+    private fun clickLiveNode(node: AccessibilityNodeInfo) {
+        val target = generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+        if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) tap(node)
+    }
+
+    private fun tapLiveOffer() {
+        val deadline = SystemClock.elapsedRealtime() + 8_000
+        while (notifications.activeNotifications.none { it.notification.channelId == LiveFillNotification.CHANNEL } &&
+            SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50)
+        check(notifications.activeNotifications.any { it.notification.channelId == LiveFillNotification.CHANNEL })
+        check(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
+        clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.live_notification_prompt) })
+        // Wait for the shade to release focus before selecting the framework row.
+        ui.waitForIdle(500, 5_000)
+        val pickerRow = waitNode { it.text?.toString() == context.getString(R.string.autofill_manual_entry_title) ||
+            it.contentDescription?.toString() == context.getString(R.string.autofill_manual_entry_title) }
+        val list = generateSequence(pickerRow) { it.parent }.firstOrNull { it.className == "android.widget.ListView" }
+        val row = generateSequence(pickerRow) { it.parent }.firstOrNull { it.parent == list }
+        if (list == null || row == null || !row.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tap(pickerRow)
+    }
+
+    @Test fun liveNotificationFillsNativeLogin() = runBlocking { withLiveFill {
+        AutofillSessionGrants.clear()
+        SessionManager.markLocked()
+        open("standard")
+        focusLiveField()
+        tapLiveOffer()
+        unlockActionPicker(NATIVE_TITLE)
+        clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+        val action = waitNode { it.text?.toString() == context.getString(R.string.autofill) ||
+            (it.contentDescription?.toString() == "fixture-status" && it.text?.toString() == "user=OK password=OK") }
+        if (action.contentDescription?.toString() != "fixture-status") clickLiveNode(action)
+        expectStatus("user=OK password=OK")
+    } }
+
+    @Test fun liveNotificationFillsWebLogin() = runBlocking { withLiveFill {
+        AutofillSessionGrants.clear()
+        SessionManager.markLocked()
+        open("web")
+        waitNode { it.contentDescription?.toString() == "fixture-status" && it.text?.contains("web=READY") == true }
+        focusLiveField(web = true)
+        tapLiveOffer()
+        unlockActionPicker(WEB_TITLE)
+        clickLiveNode(waitNode { it.text?.toString() == WEB_TITLE })
+        val action = waitNode { it.text?.toString() == context.getString(R.string.autofill) ||
+            (it.contentDescription?.toString() == "fixture-status" && it.text?.toString() == "user=OK password=OK") }
+        if (action.contentDescription?.toString() != "fixture-status") clickLiveNode(action)
+        expectStatus("user=OK password=OK")
+    } }
+
+    /** The host opens the synthetic browser-notification-fixture.html in Chrome. */
+    @Test fun liveNotificationFillsChromeLogin() = runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("liveChromeFixture") == "true")
+        withLiveFill {
             AutofillSessionGrants.clear()
             SessionManager.markLocked()
-            android.util.Log.i("BrowserFillFixture", "READY_FOR_CHROME")
-            if (scenario == "disabled" || scenario == "permission") {
-                waitNode { it.text?.toString() in setOf(WEB_TITLE, context.getString(R.string.autofill_manual_entry_title)) }
-                assertFalse(notifications.activeNotifications.any { it.notification.channelId == "browser_login_form" })
-                return@runBlocking
+            android.util.Log.i("LiveChromeFixture", "READY")
+            waitNode(timeoutMs = 35_000) {
+                it.packageName?.toString() == "com.android.chrome" && it.isEditable &&
+                    notifications.activeNotifications.any { n -> n.notification.channelId == LiveFillNotification.CHANNEL }
             }
-            kotlinx.coroutines.withTimeout(35_000) {
-                while (notifications.activeNotifications.none { it.notification.channelId == "browser_login_form" }) delay(100)
-            }
-            val prompt = notifications.activeNotifications.single { it.notification.channelId == "browser_login_form" }
-            assertEquals(context.getString(R.string.browser_notification_prompt), prompt.notification.extras
-                .getCharSequence(android.app.Notification.EXTRA_TITLE).toString())
-            if (scenario in setOf("tabs", "switch-off", "timeout")) {
-                if (scenario == "switch-off") preferences.setBrowserNotifications(false)
-                if (scenario == "tabs") {
-                    android.util.Log.i("BrowserFillFixture", "OPEN_SECOND_TAB")
-                    waitNode { it.packageName?.toString() == "com.android.chrome" && it.text?.toString() == "Second tab" }
-                }
-                kotlinx.coroutines.withTimeout(if (scenario == "timeout") 35_000L else 3_000L) {
-                    while (notifications.activeNotifications.any { it.notification.contentIntent == prompt.notification.contentIntent }) delay(50)
-                }
-                return@runBlocking
-            }
-            ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
-            tap(waitNode { it.text?.toString() == context.getString(R.string.browser_notification_prompt) })
+            tapLiveOffer()
             unlockActionPicker(WEB_TITLE)
-            tap(waitNode { it.text?.toString() == WEB_TITLE })
-            val receipt = if (scenario == "replace") "Replacement stayed empty" else "Browser fill verified"
-            val action = waitNode { it.text?.toString() in setOf(context.getString(R.string.autofill), receipt) }
-            if (action.text?.toString() != receipt) tap(action)
+            clickLiveNode(waitNode { it.text?.toString() == WEB_TITLE })
+            val receipt = "Browser fill verified"
+            val next = waitNode { it.text?.toString() in setOf(context.getString(R.string.autofill), receipt) }
+            if (next.text?.toString() != receipt) clickLiveNode(next)
             waitNode { it.packageName?.toString() == "com.android.chrome" && it.text?.toString() == receipt }
-            assertFalse(notifications.activeNotifications.any { it.notification.channelId == "browser_login_form" })
-        } finally {
-            preferences.setBrowserNotifications(old.enabled)
-            preferences.includeBrowser("com.android.chrome", "com.android.chrome" !in old.excluded)
         }
+    }
+
+    @Test fun liveNotificationFillsBillingAddress() = runBlocking { withLiveFill {
+        embeddedWalletForm("wallet_address", takagi.ru.monica.data.SecureItem(
+            itemType = takagi.ru.monica.data.ItemType.BILLING_ADDRESS, title = "Office",
+            itemData = Json.encodeToString(takagi.ru.monica.data.model.BillingAddressData(
+                streetAddress = "123 Main Street", city = "Shanghai", stateProvince = "Shanghai", postalCode = "200000", country = "CN"))),
+            "street=OK city=OK region=OK country=OK zip=OK", live = true)
+    } }
+
+    @Test fun liveNotificationDoesNotOfferSearchOrReusePreviousRequest() = runBlocking { withLiveFill {
+        open("standard")
+        focusLiveField()
+        val first = kotlinx.coroutines.withTimeout(7_000) {
+            while (notifications.activeNotifications.none { it.notification.channelId == LiveFillNotification.CHANNEL }) delay(50)
+            notifications.activeNotifications.single { it.notification.channelId == LiveFillNotification.CHANNEL }.notification.contentIntent
+        }
+        open("search")
+        focusLiveField()
+        kotlinx.coroutines.withTimeout(7_000) {
+            while (notifications.activeNotifications.any { it.notification.channelId == LiveFillNotification.CHANNEL }) delay(100)
+        }
+        assertPendingIntentCanceled(first)
+        assertFalse(notifications.activeNotifications.any { it.notification.channelId == LiveFillNotification.CHANNEL })
+    } }
+
+    @Test fun liveNotificationOffKeepsOrdinaryFill() = runBlocking {
+        val old = preferences.liveNotificationFill.first()
+        try {
+            preferences.setLiveNotificationFill(false)
+            verifyOrdinaryFillWithoutLiveOffer()
+        } finally {
+            preferences.setLiveNotificationFill(old)
+        }
+    }
+
+    @Test fun liveNotificationDeniedKeepsOrdinaryFill() = runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("notificationDenied") == "true")
+        check(!notifications.areNotificationsEnabled())
+        withLiveFill { verifyOrdinaryFillWithoutLiveOffer() }
+    }
+
+    private fun verifyOrdinaryFillWithoutLiveOffer() {
+        open("standard")
+        focusLiveField()
+        val ordinary = waitNode { it.text?.toString() == NATIVE_TITLE || it.contentDescription?.contains(NATIVE_TITLE) == true }
+        assertFalse(notifications.activeNotifications.any { it.notification.channelId == LiveFillNotification.CHANNEL })
+        tap(ordinary)
+        expectStatus("user=OK password=OK")
     }
 
     private fun unlockActionPicker(expectedTitle: String = NATIVE_TITLE) {

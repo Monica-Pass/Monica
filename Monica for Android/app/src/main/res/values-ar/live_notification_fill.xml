@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">الملء التلقائي عبر إشعار مباشر</string>
+    <string name="live_notification_fill_desc">يظهر إشعار عندما يتمكن Monica من ملء الحقل الحالي. يتطلب تفعيل الملء التلقائي والسماح بالإشعارات.</string>
+    <string name="live_notification_prompt">الملء التلقائي متاح</string>
+    <string name="live_notification_action">انقر لعرض خيارات الملء</string>
+</resources>

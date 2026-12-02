@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">ライブ通知で自動入力</string>
+    <string name="live_notification_fill_desc">Monica が現在の欄に入力できるときに通知します。Android の自動入力と通知の許可が必要です。</string>
+    <string name="live_notification_prompt">自動入力できます</string>
+    <string name="live_notification_action">タップして入力候補を表示</string>
+</resources>

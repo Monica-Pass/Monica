@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">Tự động điền qua thông báo trực tiếp</string>
+    <string name="live_notification_fill_desc">Hiện thông báo khi Monica có thể điền vào trường hiện tại. Cần bật tự động điền của Android và cấp quyền thông báo.</string>
+    <string name="live_notification_prompt">Có thể tự động điền</string>
+    <string name="live_notification_action">Nhấn để xem các tùy chọn</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">Autofill per Live-Benachrichtigung</string>
+    <string name="live_notification_fill_desc">Zeigt eine Benachrichtigung, wenn Monica das aktuelle Feld ausfüllen kann. Android-Autofill und Benachrichtigungen müssen aktiviert sein.</string>
+    <string name="live_notification_prompt">Autofill verfügbar</string>
+    <string name="live_notification_action">Tippen, um die Ausfülloptionen anzuzeigen</string>
+</resources>

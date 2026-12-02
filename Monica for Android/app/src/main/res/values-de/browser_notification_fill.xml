@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="browser_notification_fill">Browser über Benachrichtigung ausfüllen</string>
-    <string name="browser_notification_fill_desc">Für unterstützte HTTPS-Anmeldeformulare. Erfordert Monica-Autofill, Bedienungshilfen und Benachrichtigungen.</string>
-    <string name="browser_notification_prompt">Anmeldeformular erkannt</string>
-    <string name="browser_notification_action">Tippen, um ein Konto auszuwählen</string>
-</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">Canlı bildirimle otomatik doldurma</string>
+    <string name="live_notification_fill_desc">Monica geçerli alanı doldurabildiğinde bildirim gösterir. Android otomatik doldurma ve bildirim izni gerekir.</string>
+    <string name="live_notification_prompt">Otomatik doldurma kullanılabilir</string>
+    <string name="live_notification_action">Seçenekleri görmek için dokunun</string>
+</resources>

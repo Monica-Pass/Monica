@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="browser_notification_fill">浏览器通知填充</string>
-    <string name="browser_notification_fill_desc">在支持的 HTTPS 登录表单使用通知填充。需要开启 Monica 自动填充、无障碍和通知。</string>
-    <string name="browser_notification_prompt">检测到登录表单</string>
-    <string name="browser_notification_action">点按选择账号</string>
-</resources>

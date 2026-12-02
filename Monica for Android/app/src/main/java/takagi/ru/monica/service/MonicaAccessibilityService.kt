@@ -48,17 +48,6 @@ internal fun shouldRestoreTemporaryClipboard(
 }
 
 class MonicaAccessibilityService : AccessibilityService() {
-    private val browserFill by lazy { BrowserNotificationFill(this) { rootInActiveWindow } }
-    private var browserSettingsJob: Job? = null
-    private var browserReceiverRegistered = false
-    private val browserReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> browserFill.clear()
-                takagi.ru.monica.autofill_ng.BrowserFillNotification.DISMISS -> browserFill.close(intent.data?.schemeSpecificPart)
-            }
-        }
-    }
     private var lastPackageName: String = ""
     private var lastUrl: String = ""
     private var lastScanTime = 0L
@@ -100,7 +89,6 @@ class MonicaAccessibilityService : AccessibilityService() {
 
         @Volatile
         private var activeInstance: MonicaAccessibilityService? = null
-        internal fun browserNotificationSession() = activeInstance?.browserFill
         private val mutableConnectionState = MutableStateFlow(false)
         val connectionState = mutableConnectionState.asStateFlow()
 
@@ -226,23 +214,6 @@ class MonicaAccessibilityService : AccessibilityService() {
         activeInstance = this
         mutableConnectionState.value = true
         AutofillProtection.restoreIfEnabled(this)
-        browserSettingsJob?.cancel()
-        if (!browserReceiverRegistered) {
-            androidx.core.content.ContextCompat.registerReceiver(this, browserReceiver, android.content.IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_OFF)
-            }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
-            androidx.core.content.ContextCompat.registerReceiver(this, browserReceiver, android.content.IntentFilter().apply {
-                addAction(takagi.ru.monica.autofill_ng.BrowserFillNotification.DISMISS)
-                addDataScheme("monica-browser-fill")
-            }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
-            browserReceiverRegistered = true
-        }
-        takagi.ru.monica.autofill_ng.BrowserFillNotification.dismiss(this)
-        browserSettingsJob = serviceScope.launch(Dispatchers.Main.immediate) {
-            kotlinx.coroutines.flow.combine(autofillPreferences.browserNotifications, autofillPreferences.isAutofillEnabled) {
-                options, autofill -> options.copy(enabled = options.enabled && autofill)
-            }.collectLatest { browserFill.options = it }
-        }
         settingsCollectionJob?.cancel()
         settingsCollectionJob = serviceScope.launch {
             autofillPreferences.isActiveFillNotificationEnabled.collectLatest { enabled ->
@@ -261,7 +232,6 @@ class MonicaAccessibilityService : AccessibilityService() {
         runCatching {
             event ?: return
             if (event.eventType !in trackedEventTypes) return
-            browserFill.observeForeground()
 
             val packageName = event.packageName?.toString().orEmpty()
             val browserSpec = browserSpecsByPackage[packageName]
@@ -293,13 +263,10 @@ class MonicaAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        browserFill.clear()
         Log.d(TAG, "Accessibility Service Interrupted")
     }
 
     override fun onDestroy() {
-        if (browserReceiverRegistered) unregisterReceiver(browserReceiver)
-        browserFill.clear()
         if (activeInstance === this) {
             activeInstance = null
             mutableConnectionState.value = false
@@ -311,8 +278,6 @@ class MonicaAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        browserSettingsJob?.cancel()
-        browserFill.clear()
         if (activeInstance === this) {
             activeInstance = null
             mutableConnectionState.value = false

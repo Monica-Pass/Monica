@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">Автозаполнение через уведомление</string>
+    <string name="live_notification_fill_desc">Показывает уведомление, когда Monica может заполнить текущее поле. Требуются автозаполнение Android и разрешение на уведомления.</string>
+    <string name="live_notification_prompt">Доступно автозаполнение</string>
+    <string name="live_notification_action">Нажмите, чтобы увидеть варианты</string>
+</resources>

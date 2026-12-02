@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="browser_notification_fill">الملء من إشعار المتصفح</string>
-    <string name="browser_notification_fill_desc">استخدم إشعارًا لنماذج دخول HTTPS المدعومة. يتطلب الملء التلقائي من Monica وإمكانية الوصول والإشعارات.</string>
-    <string name="browser_notification_prompt">تم اكتشاف نموذج دخول</string>
-    <string name="browser_notification_action">انقر لاختيار حساب</string>
-</resources>

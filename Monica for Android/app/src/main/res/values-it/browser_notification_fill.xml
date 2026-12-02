@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="browser_notification_fill">Compilazione tramite notifica</string>
-    <string name="browser_notification_fill_desc">Per i moduli di accesso HTTPS supportati. Richiede compilazione automatica di Monica, accessibilità e notifiche.</string>
-    <string name="browser_notification_prompt">Modulo di accesso rilevato</string>
-    <string name="browser_notification_action">Tocca per scegliere un account</string>
-</resources>

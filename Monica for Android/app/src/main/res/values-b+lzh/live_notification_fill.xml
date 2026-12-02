@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_notification_fill">即時通知填入</string>
+    <string name="live_notification_fill_desc">Monica 可填此欄時則告之。須啟自動填入，並許通知。</string>
+    <string name="live_notification_prompt">此欄可填</string>
+    <string name="live_notification_action">按以擇項</string>
+</resources>
