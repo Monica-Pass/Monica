@@ -47,7 +47,7 @@ internal data class LiveFillRequest(
                 node.webDomain?.let { host -> origins += (if (android.os.Build.VERSION.SDK_INT >= 28) node.webScheme else null) to host }
                 val id = node.autofillId
                 if (id in wanted && id != null) {
-                    val html = node.htmlInfo?.attributes.orEmpty().associate { it.first to it.second }
+                    val html = node.htmlInfo.validAttributes().toMap()
                     fields += Field(id,
                         node.idEntry?.let { "${node.idPackage}:id/$it" },
                         html["id"]?.takeIf(String::isNotBlank) ?: html["name"]?.takeIf(String::isNotBlank),

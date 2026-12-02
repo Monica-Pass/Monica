@@ -1147,6 +1147,12 @@ class AutofillFlowInstrumentedTest {
         expectStatus("user=OK password=OK newsletter=EMPTY")
     }
 
+    @Test fun systemAutofillFillsLoginBesideSearchWithIncompleteBrowserMetadata() {
+        open("incomplete_html")
+        fillFromSystem(WEB_TITLE)
+        expectStatus("user=OK password=OK otp=ABSENT other=EMPTY")
+    }
+
     @Test fun systemAutofillUsesComputedHtmlHintsWithoutLabels() {
         open("computed")
         fillFromSystem(WEB_TITLE)
@@ -2260,7 +2266,10 @@ class AutofillFlowInstrumentedTest {
     private fun fillFromSystem(title: String, web: Boolean = false) {
         val started = SystemClock.elapsedRealtime()
         focusFirstField(web)
-        tap(waitNode { it.text?.toString() == title || it.contentDescription?.contains(title) == true })
+        val suggestion = waitNode { it.text?.toString() == title || it.contentDescription?.contains(title) == true }
+        // A dropdown can move as the IME opens. Select its actual dataset row, independent of its screen bounds.
+        val row = generateSequence(suggestion) { it.parent }.firstOrNull { it.isClickable }
+        if (row?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) tap(suggestion)
         android.util.Log.i("AutofillFlowTest","Suggestion selection after ${SystemClock.elapsedRealtime()-started}ms")
     }
 

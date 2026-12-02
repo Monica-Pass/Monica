@@ -1520,10 +1520,10 @@ class MonicaAutofillServiceNg : AutofillService() {
         val signals = buildList {
             add(node.hint.orEmpty())
             add(node.idEntry.orEmpty())
-            node.autofillHints?.let(::addAll)
-            node.htmlInfo?.attributes?.filter {
+            addAll(node.validAutofillHints())
+            node.htmlInfo.validAttributes().filter {
                 it.first in setOf("autocomplete", "name", "id", "placeholder", "aria-label")
-            }?.mapTo(this) { it.second.orEmpty() }
+            }.mapTo(this) { it.second }
         }.joinToString(" ")
         if (AutofillDetectionPolicy.matchesOtpField(signals)) return null
         val inputType = node.inputType

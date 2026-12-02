@@ -42,7 +42,7 @@ internal object AutofillTypedValues {
                 // Only single-line HTML inputs strip line breaks without inserting spaces.
                 val html = node?.htmlInfo
                 val multiline = html?.tag.equals("textarea", ignoreCase = true) ||
-                    html?.attributes?.any { it.first.equals("type", true) && it.second.equals("textarea", true) } == true ||
+                    html.validAttributes().any { it.first.equals("type", true) && it.second.equals("textarea", true) } ||
                     ((node?.inputType ?: 0) and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
                 val text = if (AutofillProfileValues.canonical(hint) == "street-address" &&
                     html?.tag.equals("input", ignoreCase = true) && !multiline) value.replace("\n", ", ") else value

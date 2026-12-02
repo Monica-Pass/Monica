@@ -70,11 +70,11 @@ public class AutofillFormFixtureActivity extends Activity {
         layout = new LinearLayout(this) {
             @Override public void onProvideAutofillStructure(ViewStructure structure, int flags) {
                 super.onProvideAutofillStructure(structure, flags);
-                if (scenario.equals("computed")) structure.setWebDomain(ORIGIN);
+                if (scenario.equals("computed") || scenario.equals("incomplete_html")) structure.setWebDomain(ORIGIN);
             }
         };
         // Preserve this domain-bearing parent in the structure Android sends to the service.
-        if (scenario.equals("computed")) layout.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
+        if (scenario.equals("computed") || scenario.equals("incomplete_html")) layout.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(24,36,24,24);
         layout.setFocusableInTouchMode(true);
@@ -95,9 +95,11 @@ public class AutofillFormFixtureActivity extends Activity {
                 field("confirmation", "Confirm password", PASSWORD_TYPE, "newPassword");
                 button("Submit fixture", () -> { getSystemService(AutofillManager.class).commit(); finish(); });
                 break;
+            case "incomplete_html":
             case "computed":
                 field("user", "", InputType.TYPE_CLASS_TEXT, null, "username");
                 field("password", "", InputType.TYPE_CLASS_TEXT, null, "current-password");
+                if (scenario.equals("incomplete_html")) field("other", "", InputType.TYPE_CLASS_TEXT, null, "search");
                 break;
             case "wallet_address":
                 field("street","Street Address",InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS,View.AUTOFILL_HINT_POSTAL_ADDRESS);
@@ -207,8 +209,15 @@ public class AutofillFormFixtureActivity extends Activity {
         EditText field = new EditText(this) {
             @Override public void onProvideAutofillStructure(ViewStructure structure, int flags) {
                 super.onProvideAutofillStructure(structure, flags);
-                if (computedHint != null) structure.setHtmlInfo(structure.newHtmlInfoBuilder("input")
-                        .addAttribute("computed-autofill-hints", computedHint).build());
+                if (computedHint != null) {
+                    ViewStructure.HtmlInfo.Builder html = structure.newHtmlInfoBuilder("input");
+                    if ("incomplete_html".equals(getIntent().getStringExtra("scenario"))) {
+                        html.addAttribute(null, "ignored").addAttribute("autocomplete", null);
+                        structure.setAutofillHints(new String[] { null, "" });
+                    }
+                    if ("search".equals(computedHint)) html.addAttribute("type", "search");
+                    structure.setHtmlInfo(html.addAttribute("computed-autofill-hints", computedHint).build());
+                }
             }
         };
         field.setId(View.generateViewId());
@@ -278,16 +287,6 @@ public class AutofillFormFixtureActivity extends Activity {
     private void addWebForm(String scenario) {
         webView = new WebView(this);
         webVisualReady = false;
-        webView.setWebViewClient(new android.webkit.WebViewClient() {
-            @Override public void onPageFinished(WebView view, String url) {
-                view.postVisualStateCallback(0, new WebView.VisualStateCallback() {
-                    @Override public void onComplete(long requestId) {
-                        webVisualReady = true;
-                        view.evaluateJavascript("report()", null);
-                    }
-                });
-            }
-        });
         webView.getSettings().setJavaScriptEnabled(true);
         if (getIntent().getBooleanExtra("accessibilityOnly",false)) webView.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         webView.addJavascriptInterface(new WebReporter(),"Fixture");
@@ -307,7 +306,30 @@ public class AutofillFormFixtureActivity extends Activity {
                         .replace("__CONFIRMATION__", signup ? "<input id='confirmation' type='password' autocomplete='new-password' placeholder='Confirm password' aria-label='Confirm password'>" : "");
             }
             String origin = getIntent().getStringExtra("webOrigin");
-            webView.loadDataWithBaseURL(origin == null ? ORIGIN : origin,html,"text/html","UTF-8",null);
+            // Older WebViews omit the autofill origin for loadDataWithBaseURL. Navigate the
+            // ordinary login fixture to its HTTPS address and serve it entirely from this APK.
+            boolean localNavigation = scenario.equals("web") && origin == null;
+            String pageUrl = ORIGIN + "/login";
+            byte[] page = html.getBytes(StandardCharsets.UTF_8);
+            webView.setWebViewClient(new android.webkit.WebViewClient() {
+                @Override public android.webkit.WebResourceResponse shouldInterceptRequest(
+                        WebView view, android.webkit.WebResourceRequest request) {
+                    if (!localNavigation) return super.shouldInterceptRequest(view, request);
+                    boolean isPage = request.isForMainFrame() && pageUrl.equals(request.getUrl().toString());
+                    return new android.webkit.WebResourceResponse("text/html", "UTF-8",
+                            new java.io.ByteArrayInputStream(isPage ? page : new byte[0]));
+                }
+                @Override public void onPageFinished(WebView view, String url) {
+                    view.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                        @Override public void onComplete(long requestId) {
+                            webVisualReady = true;
+                            view.evaluateJavascript("report()", null);
+                        }
+                    });
+                }
+            });
+            if (localNavigation) webView.loadUrl(pageUrl);
+            else webView.loadDataWithBaseURL(origin == null ? ORIGIN : origin,html,"text/html","UTF-8",null);
         } catch (Exception error) { throw new IllegalStateException("Cannot load test form",error); }
         layout.addView(webView,new LinearLayout.LayoutParams(-1,750));
     }
