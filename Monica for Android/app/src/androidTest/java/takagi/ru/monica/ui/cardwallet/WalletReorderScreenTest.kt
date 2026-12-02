@@ -259,6 +259,63 @@ class WalletReorderScreenTest {
         capture("mixed-reopened")
     }
 
+    @Test fun draggedCardLiftsAndNeighbourMovesThroughIntermediatePositions() {
+        showScreen()
+        val first = compose.onNodeWithTag("wallet_card_910001")
+        val second = compose.onNodeWithTag("wallet_card_910002")
+        second.performScrollTo()
+        compose.waitForIdle()
+        fun face() = compose.onNode(isToggleable() and hasAnyAncestor(hasTestTag("wallet_card_910001")),
+            useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.width
+        fun top() = second.fetchSemanticsNode().boundsInRoot.top
+        val rest = face()
+        val original = top()
+        val distance = second.fetchSemanticsNode().boundsInRoot.center.y - first.fetchSemanticsNode().boundsInRoot.center.y
+        first.performTouchInput { down(center); advanceEventTime(700); moveBy(Offset(0f, distance * .15f), 120) }
+        compose.waitForIdle()
+        val lifted = face()
+        compose.mainClock.autoAdvance = false
+        try {
+            first.performTouchInput { moveBy(Offset(0f, distance * .95f), 120) }
+            val positions = List(18) { compose.mainClock.advanceTimeByFrame(); top() }
+            first.performTouchInput { up() }
+            compose.mainClock.advanceTimeBy(1000)
+            val destination = top()
+            assertTrue("Neighbour should move before settling: $original $positions $destination",
+                positions.distinct().count { it > destination + 1 && it < original - 1 } >= 2)
+            assertTrue("Drag should visibly lift the held card: $rest -> $lifted", lifted > rest + .5f)
+            assertEquals(rest, face(), .5f)
+        } finally { compose.mainClock.autoAdvance = true }
+    }
+
+    @Test fun manualStackDisclosureRevealsAndRetractsMembersThroughIntermediateHeights() {
+        additionalStackId = runBlocking { WalletStackRepository.get(context).create(listOf(910001L, 910002L)) }
+        val id = additionalStackId!!
+        showScreen(selectFirstCard = false)
+        compose.onNodeWithTag("wallet_stack_$id").performTouchInput { longClick() }
+        compose.waitUntil(10_000) { selecting && compose.onAllNodesWithTag("wallet_selection_expand_$id").fetchSemanticsNodes().isNotEmpty() }
+        val member = compose.onAllNodesWithTag("wallet_card_910001")
+        fun height() = member.fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.height ?: 0f
+        fun toggle() = compose.onNodeWithTag("wallet_selection_expand_$id").performClick()
+        fun sample() = List(20) { compose.mainClock.advanceTimeByFrame(); height() }
+        assertEquals(0f, height(), 0f)
+        compose.mainClock.autoAdvance = false
+        try {
+            toggle()
+            val opening = sample()
+            compose.mainClock.advanceTimeBy(500)
+            val full = height()
+            toggle()
+            val closing = sample()
+            compose.mainClock.advanceTimeBy(500)
+            assertEquals(0f, height(), 0f)
+            for (frames in listOf(opening, closing)) {
+                assertTrue("Member should travel between hidden and $full: $frames",
+                    frames.distinct().count { it > 1f && it < full - 1f } >= 3)
+            }
+        } finally { compose.mainClock.autoAdvance = true }
+    }
+
     @Test fun independentCardsReorderInTheActualWalletAndSurviveReopening() {
         showScreen()
         val first=compose.onNodeWithTag("wallet_card_910001")

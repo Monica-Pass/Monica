@@ -64,7 +64,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
+import takagi.ru.monica.ui.cardwallet.rememberWalletReveals
+import takagi.ru.monica.ui.cardwallet.walletDragLift
+import takagi.ru.monica.ui.cardwallet.walletMemberReveal
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
@@ -1185,9 +1189,13 @@ fun CardWalletScreen(
                         )
                         // Membership is prepared off-thread, but drag order must update in this frame.
                         val reduceMotion = takagi.ru.monica.ui.LocalReduceAnimations.current
-                        val displayItems = remember(stackProjection.entries, localFilteredItems, expandedSelectionStackIds) {
+                        val reveals = rememberWalletReveals(expandedSelectionStackIds, isSelectionMode && !reduceMotion)
+                        val transitioning = reveals.keys.toSet()
+                        val transitionRowLimit = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / 48 + 2
+                        val displayItems = remember(stackProjection.entries, localFilteredItems, expandedSelectionStackIds, transitioning, transitionRowLimit) {
                             if (stackProjection.selectionMode) {
-                                prepareWalletSelectionEntries(stackProjection.entries, localFilteredItems, expandedSelectionStackIds)
+                                prepareWalletSelectionEntries(stackProjection.entries, localFilteredItems, expandedSelectionStackIds,
+                                    transitioning, transitionRowLimit)
                             } else orderWalletIndependentEntries(stackProjection.entries, localFilteredItems)
                         }
                         SideEffect {
@@ -1307,6 +1315,7 @@ fun CardWalletScreen(
                             }
                         }
 
+                        HighRefreshDuringMotion(reorderableLazyListState.isAnyItemDragging && !reduceMotion)
                         LazyColumn(
                             state = listState,
                             modifier = Modifier
@@ -1340,9 +1349,6 @@ fun CardWalletScreen(
                                         enabled = stack != null,
                                         animateItemModifier = if (reduceMotion) Modifier else Modifier.animateItem()
                                     ) { isDragging ->
-                                        val elevation by animateDpAsState(
-                                            if (isDragging) 8.dp else 0.dp, label = "wallet_stack_drag_elevation"
-                                        )
                                         WalletSelectionSectionHeader(
                                             entry = header,
                                             selectedIds = selectedIds,
@@ -1353,8 +1359,9 @@ fun CardWalletScreen(
                                             onManageStack = { managedStackId = stack?.id },
                                             onToggleExpanded = if (stack == null) null else {
                                                 {
-                                                    val row = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == header.key }
-                                                    if (row != null) listState.requestScrollToItem(row.index, -row.offset)
+                                                    if (!reduceMotion) reveals.getOrPut(stack.id) {
+                                                        Animatable(if (header.collapsed) 0f else 1f)
+                                                    }
                                                     expandedSelectionStackIds = if (header.collapsed) {
                                                         expandedSelectionStackIds + stack.id
                                                     } else expandedSelectionStackIds - stack.id
@@ -1362,7 +1369,7 @@ fun CardWalletScreen(
                                             },
                                             modifier = Modifier
                                                 .padding(bottom = if (header.collapsed) 12.dp else 0.dp)
-                                                .graphicsLayer { shadowElevation = elevation.toPx(); shape = RoundedCornerShape(24.dp) }
+                                                .walletDragLift(isDragging, stack != null && !reduceMotion, RoundedCornerShape(24.dp))
                                                 .then(if (stack != null) Modifier.longPressDraggableHandle() else Modifier)
                                         )
                                     }
@@ -1418,7 +1425,12 @@ fun CardWalletScreen(
                                     enabled = canDrag,
                                     animateItemModifier = if (reduceMotion) Modifier else Modifier.animateItem()
                                 ) { isDragging ->
-                                    WalletSelectionCardFrame(entry = displayItem, modifier = Modifier.testTag("wallet_card_${walletItem.id}")) {
+                                    val shape = if (walletItem.type == WalletListItemType.BANK_CARD)
+                                        takagi.ru.monica.ui.components.BankCardShape else MonicaItemCardShape
+                                    WalletSelectionCardFrame(entry = displayItem, modifier = Modifier
+                                        .walletDragLift(isDragging, canDrag && !reduceMotion, shape)
+                                        .testTag("wallet_card_${walletItem.id}")
+                                        .walletMemberReveal(displayItem.selectionStackId?.let { reveals[it] })) {
                                         val isSelected = selectedIds.contains(walletItem.id)
                                         val toggleSelection = {
                                             if (!isSelectionMode) {
@@ -1432,20 +1444,11 @@ fun CardWalletScreen(
                                             selectedIds = nextSelectedIds
                                             isSelectionMode = true
                                         }
-                                        val elevation by animateDpAsState(
-                                            if (isDragging) 8.dp else 0.dp,
-                                            label = "wallet_drag_elevation"
-                                        )
-                                        val dragModifier = if (canDrag) {
+                                        val cardModifier = if (canDrag) {
                                             Modifier.longPressDraggableHandle()
                                         } else {
                                             Modifier
                                         }
-                                        val cardModifier = Modifier
-                                            .graphicsLayer {
-                                                shadowElevation = elevation.toPx()
-                                            }
-                                            .then(dragModifier)
 
                                         // Keep row spacing outside the swipe surface so its background
                                         // cannot show below the card face as an extra stacked layer.
@@ -1456,7 +1459,7 @@ fun CardWalletScreen(
                                             enabled = !isDragging,
                                             allowSwipeLeft = !isSelectionMode,
                                             allowSwipeRight = true,
-                                            cardShape = if (walletItem.type == WalletListItemType.BANK_CARD) takagi.ru.monica.ui.components.BankCardShape else MonicaItemCardShape,
+                                            cardShape = shape,
                                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                         ) {
                                             when (walletItem.type) {

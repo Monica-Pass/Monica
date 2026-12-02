@@ -15,6 +15,20 @@ class WalletSelectionStackOrderTest {
     private fun rows(cards: List<WalletListItem>, expanded: Set<String> = emptySet()) =
         prepareWalletSelectionEntries(projectWalletStacks(cards, stacks, selectionMode = true), cards, expanded)
 
+    @Test fun longDisclosureKeepsOnlyViewportRowsUntilSettledWithoutDroppingMembers() {
+        val ids = (1L..1000L).toList()
+        val cards = cards(*ids.toLongArray())
+        val stack = WalletStack("long", ids.dropLast(1), 1)
+        val projection = projectWalletStacks(cards, listOf(stack), selectionMode = true)
+        for (open in listOf(emptySet(), setOf("long"))) {
+            val moving = prepareWalletSelectionEntries(projection, cards, open, setOf("long"), 12)
+            assertEquals(ids.take(12) + ids.last(), moving.filterIsInstance<WalletStackListEntry.Single>().map { it.card.id })
+            assertEquals(stack.memberIds, (moving.first() as WalletStackListEntry.SelectionHeader).cards.map { it.id })
+        }
+        val settled = prepareWalletSelectionEntries(projection, cards, setOf("long"))
+        assertEquals(ids, settled.filterIsInstance<WalletStackListEntry.Single>().map { it.card.id })
+    }
+
     @Test fun collapseRetainsMembersCoverAndPartialSelectionWhileHidingOnlyTheRows() {
         val cards = cards(1, 2, 3, 4, 5)
         val before = projectWalletStacks(cards, stacks, selectionMode = true)
