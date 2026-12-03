@@ -1509,7 +1509,9 @@ class CipherUploadProcessor(
         }
 
         fun encryptIfNeeded(value: String?): String? {
-            if (value.isNullOrBlank()) return value
+            // Optional encrypted fields must be absent or a cipher string, never raw empty text.
+            // Whitespace is still user content and must be encrypted without trimming it.
+            if (value.isNullOrEmpty()) return null
             return if (isEncrypted(value)) value else crypto.encryptString(value, symmetricKey)
         }
         

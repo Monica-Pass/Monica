@@ -1,0 +1,72 @@
+{
+  "version": "1.0.333",
+  "databaseVersion": 89,
+  "fdVersionCode": 41,
+  "device": "Existing MuMu API35 x86_64, isolated secondary user and app IDs",
+  "sourceSha256": {
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/CipherUploadProcessor.kt": "8556d86b5bc9ed3e26071a7e7f5ef9dbc43d3c837dc22eec7083a5d455b52167",
+    "app/src/androidTest/java/takagi/ru/monica/credentialexchange/PasskeyCipherCreateInstrumentedTest.kt": "23e799039510b7e277f4ca76030107d9962bf71d29a1e3579afaae5feafeab19",
+    "app/src/androidTest/java/takagi/ru/monica/credentialexchange/PasskeyCipherUpdateInstrumentedTest.kt": "9660a985db3fdcf9ba5f3d2b7aa6fa01a085a4df1058741aa728a071d04a1966",
+    "app/src/test/java/takagi/ru/monica/passkey/PasskeyBackupFlagsTest.kt": "18e324647e1ca1fdca8f1d3fdb095ffad3403dea749753cb962fdaac4b096058",
+    "app/src/test/java/takagi/ru/monica/passkey/PasskeyRemarkAndNavigationGuardTest.kt": "d378ab3d637f64043671967c8532693eaa20a6ee7c5df96b6a3da45009f32169"
+  },
+  "baseline": {
+    "unchangedProductionCommit": "c180f87233368a90b08b5dae6fd60491eef98302",
+    "deviceMethods": 6,
+    "expectedFailures": 4,
+    "error": "Notes / Login.Username is not a valid encrypted string",
+    "apks": {
+      "Monica-Android-x86_64-1.0.333-26120312-99.APK": "1ac2c8f68e12c34e7d36e4b833d76efd68bec45b1dfe71f6d1b8b4c0a7c5bb09",
+      "app-debug-androidTest.apk": "33eed5cfc36a60f83151a0bd275caa6408ae1110051d7aecbcf89601ad9f49d6"
+    },
+    "initialJvm": {
+      "tests": 93,
+      "passed": 91,
+      "failed": 2,
+      "cause": "Obsolete reflective method signature and UI source location; corrected fixtures, original failure XML retained"
+    }
+  },
+  "editions": {
+    "main": {
+      "buildSeconds": 112.657,
+      "jvm": {
+        "tests": 93,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "deviceMethods": 18,
+      "deviceRunnerSeconds": 3.23,
+      "deviceDriverSeconds": 6.967,
+      "deviceOutput": "takagi.ru.monica.credentialexchange.PasskeyCipherCreateInstrumentedTest:......\ntakagi.ru.monica.credentialexchange.PasskeyCipherUpdateInstrumentedTest:............\n\nTime: 3.23\n\nOK (18 tests)",
+      "apkSha256": {
+        "Monica-Android-x86_64-1.0.333-26120312-99.APK": "46ddad5b79cf21563ddcfd4235965c93216e42c53609f5319f46c7294b0cbda2",
+        "app-debug-androidTest.apk": "ba06aa89b9577cbbe5c6b8adae17b275bd26043c0951dfd9e2aaca9c4cb631df"
+      }
+    },
+    "fd": {
+      "buildSeconds": 228.182,
+      "jvm": {
+        "tests": 93,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "deviceMethods": 18,
+      "deviceRunnerSeconds": 3.091,
+      "deviceDriverSeconds": 6.147,
+      "deviceOutput": "takagi.ru.monica.credentialexchange.PasskeyCipherCreateInstrumentedTest:......\ntakagi.ru.monica.credentialexchange.PasskeyCipherUpdateInstrumentedTest:............\n\nTime: 3.091\n\nOK (18 tests)",
+      "apkSha256": {
+        "Monica-Android-x86_64-1.0.333.apk": "fede7109e25b9130337faa69a60a068f61a6357284e3802904cbdabdc9041ca1",
+        "app-debug-androidTest.apk": "3f9a2057364b277974e0552fe08dd25ee2dc62495514ad7110a3ed334d74e67d"
+      }
+    }
+  },
+  "metadata": {
+    "check": "passed",
+    "releaseScriptTests": 6,
+    "failures": 0
+  },
+  "cleanup": "Owned user17 and four isolated packages removed; original users 0/10/11/12/15/16/19 and current user0 restored. MuMu kept running.",
+  "limits": "Synthetic strict loopback service, Debug/API35; no live official Bitwarden account, Android17/OEM, Release/R8 or system-provider UI verification."
+}

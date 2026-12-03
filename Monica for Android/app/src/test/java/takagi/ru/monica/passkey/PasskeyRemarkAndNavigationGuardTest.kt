@@ -44,12 +44,12 @@ class PasskeyRemarkAndNavigationGuardTest {
         val provider = projectFile(
             "app/src/main/java/takagi/ru/monica/passkey/MonicaCredentialProviderService.kt"
         ).readText()
-        val authActivity = projectFile(
-            "app/src/main/java/takagi/ru/monica/passkey/PasskeyAuthActivity.kt"
+        val authScreen = projectFile(
+            "app/src/main/java/takagi/ru/monica/passkey/PasskeyAuthScreen.kt"
         ).readText()
 
         assertTrue(provider.contains("passkey.authenticationTitle()"))
-        assertTrue(authActivity.contains("title = passkey.authenticationTitle()"))
+        assertTrue(authScreen.contains("val account = passkey.authenticationTitle()"))
     }
 
     @Test
