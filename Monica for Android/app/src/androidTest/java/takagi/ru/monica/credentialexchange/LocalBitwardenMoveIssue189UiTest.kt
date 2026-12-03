@@ -75,7 +75,9 @@ class LocalBitwardenMoveIssue189UiTest {
             compose.onNodeWithText(context.getString(R.string.multi_storage_title)).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.single_select)).assertIsEnabled().performClick()
             val vaultName = requireNotNull(f.db.bitwardenVaultDao().getVaultById(target.databaseId!!)).displayName!!
-            compose.onNodeWithText(vaultName).performScrollTo().performClick()
+            compose.onNodeWithTag("storage_picker_sources").performClick()
+            compose.onNodeWithTag("storage_picker_list").performScrollToNode(hasText(vaultName) and hasClickAction())
+            compose.onNode(hasText(vaultName) and hasClickAction()).performClick()
             androidx.test.espresso.Espresso.pressBack()
             compose.onNodeWithText("$vaultName · ${context.getString(R.string.multi_storage_bitwarden_no_folder)}").assertExists()
             capture("editor-target-before-save")

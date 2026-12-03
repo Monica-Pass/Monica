@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **移动与选库**：批量移动/复制和编辑器选库采用 M3E 分组界面；顶部切换与搜索数据库，文件夹独立搜索和滚动，多选按已选库分组。长名称可换行，保留原有选择、解锁与写入检查，确认按钮固定在底部。
+
 - **分类操作弹窗**：重命名、移动与复制改为连续分组条目，删除单独排列；保留原有操作与删除确认，支持界面缩放、大字号滚动及固定取消按钮。
 
 - **筛选菜单性能**：减少重复布局测量和展开设置加载时的控件重建，改善展开、收起的流畅度；保留现有外观和操作，分类与快捷筛选尊重展开动画开关。
@@ -31,6 +33,8 @@
 - **版本与链接**：新增可离线搜索和阅读的开源许可证。Android 12 及以上的版本与更新弹窗支持背景模糊。
 
 ## English
+
+- **Move and storage pickers**: M3E sheets keep a compact database switcher above searchable folders. Search databases separately, group multiple selections by database and keep confirmation reachable. Wrapping names retain existing Move/Copy, selection, unlock and write checks.
 
 - **Folder actions**: Group Rename, Move and Copy into connected rows, with Delete separate. Preserve existing actions and confirmation; retain interface/font scaling, scroll long content and keep Cancel reachable.
 

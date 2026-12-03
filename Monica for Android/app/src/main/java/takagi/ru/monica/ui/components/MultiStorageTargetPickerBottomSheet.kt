@@ -1,22 +1,26 @@
 package takagi.ru.monica.ui.components
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Folder
@@ -27,12 +31,8 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,11 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.Flow
@@ -139,16 +135,6 @@ fun MultiStorageTargetPickerBottomSheet(
     showMonicaLocal: Boolean = true,
 ) {
     if (!visible) return
-
-    val configuration = LocalConfiguration.current
-    val maxSheetHeight = configuration.screenHeightDp.dp * 0.82f
-    val minSheetHeight = (configuration.screenHeightDp.dp * 0.45f)
-        .coerceIn(300.dp, 430.dp)
-    val effectiveMinSheetHeight = if (minSheetHeight > maxSheetHeight) {
-        maxSheetHeight
-    } else {
-        minSheetHeight
-    }
 
     val sources = remember(keepassDatabases, mdbxDatabases, bitwardenVaults, showMonicaLocal) {
         buildList {
@@ -448,148 +434,209 @@ fun MultiStorageTargetPickerBottomSheet(
             .associateWith(::buildTargetsForSource)
     }
 
+    var browsingSources by remember(visible) { mutableStateOf(false) }
+    var sourceQuery by remember(visible) { mutableStateOf("") }
+    var folderQuery by remember(visible) { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    val activeQuery = if (browsingSources) sourceQuery else folderQuery
+    val activeSingleSourceKey = if (selectionMode == StoragePickerSelectionMode.SINGLE) singleSourceKey else null
+    LaunchedEffect(browsingSources, activeQuery, activeSingleSourceKey) {
+        listState.scrollToItem(0)
+    }
+    val activeSources = sources.filter { it.key in activeSourceKeys }
+    val browserSourceLabel = if (selectionMode == StoragePickerSelectionMode.SINGLE) {
+        labelForSource(sourceByKey(singleSourceKey))
+    } else if (activeSources.size == 1) {
+        labelForSource(activeSources.first())
+    } else {
+        stringResource(R.string.selected_items, activeSources.size)
+    }
+    val browserSourceIcon = if (selectionMode == StoragePickerSelectionMode.SINGLE) {
+        sourceByKey(singleSourceKey).icon
+    } else if (activeSources.size == 1) {
+        activeSources.first().icon
+    } else {
+        Icons.Default.Storage
+    }
+    val normalizedSourceQuery = sourceQuery.trim()
+    val filteredSources = if (normalizedSourceQuery.isEmpty()) {
+        sources
+    } else {
+        sources.filter { labelForSource(it).contains(normalizedSourceQuery, ignoreCase = true) }
+    }
+    val normalizedFolderQuery = folderQuery.trim()
+    val filteredFolderTargets = if (normalizedFolderQuery.isEmpty()) {
+        folderTargets
+    } else {
+        folderTargets.filter { it.label.contains(normalizedFolderQuery, ignoreCase = true) }
+    }
+    val filteredGroupedFolderTargets = if (normalizedFolderQuery.isEmpty()) {
+        groupedFolderTargets.filterValues { it.isNotEmpty() }
+    } else {
+        groupedFolderTargets
+            .mapValues { (_, chips) ->
+                chips.filter { it.label.contains(normalizedFolderQuery, ignoreCase = true) }
+            }
+            .filterValues { it.isNotEmpty() }
+    }
+
+    val callerDensity = LocalDensity.current
+    val callerDirection = LocalLayoutDirection.current
     MonicaModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = effectiveMinSheetHeight, max = maxSheetHeight)
-                .animateContentSize(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                )
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.vault_select_storage),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 6.dp)
-            )
-
-            if (showSelectionModeToggle && !forceMultiSelectionMode) {
-                StoragePickerModeToggleGroup(
-                    selectionMode = selectionMode,
-                    singleEnabled = singleModeAllowed,
-                    onModeSelected = ::updateSelectionMode
-                )
-            }
-
-            if (lockedTargetKeys.isNotEmpty()) {
-                Text(
-                    text = stringResource(
-                        if (selectionMode == StoragePickerSelectionMode.SINGLE) {
-                            R.string.storage_picker_edit_single_move_hint
-                        } else {
-                            R.string.storage_picker_edit_multi_copy_hint
-                        }
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            StorageSelectorSectionTitle(text = stringResource(R.string.category_selection_menu_databases))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        val keyboard = LocalSoftwareKeyboardController.current
+        StoragePickerBrowserBackHandler(enabled = browsingSources) { keyboard?.hide(); browsingSources = false }
+        CompositionLocalProvider(LocalDensity provides callerDensity, LocalLayoutDirection provides callerDirection) {
+            Column(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.90f)
+                    .navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                sources.forEach { source ->
-                    val selected = if (selectionMode == StoragePickerSelectionMode.SINGLE) {
-                        source.key == singleSourceKey
-                    } else {
-                        source.key in activeSourceKeys
+                Text(
+                    text = stringResource(R.string.vault_select_storage),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                if (showSelectionModeToggle && !forceMultiSelectionMode) {
+                    StoragePickerModeToggleGroup(selectionMode, singleModeAllowed, ::updateSelectionMode)
+                }
+                StoragePickerBrowserBar(
+                    sourceLabel = browserSourceLabel,
+                    sourceIcon = browserSourceIcon,
+                    browsingSources = browsingSources,
+                    onBrowseSources = { browsingSources = it },
+                    query = activeQuery,
+                    onQueryChange = { newQuery ->
+                        if (browsingSources) {
+                            sourceQuery = newQuery
+                        } else {
+                            folderQuery = newQuery
+                        }
+                    },
+                )
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth().weight(1f).testTag("storage_picker_list"),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    if (lockedTargetKeys.isNotEmpty()) {
+                        item(key = "edit_hint") {
+                            Text(
+                                text = stringResource(if (selectionMode == StoragePickerSelectionMode.SINGLE) {
+                                    R.string.storage_picker_edit_single_move_hint
+                                } else R.string.storage_picker_edit_multi_copy_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                            )
+                        }
                     }
-                    MonicaExpressiveFilterChip(
-                        selected = selected,
-                        onClick = {
-                            if (selectionMode == StoragePickerSelectionMode.SINGLE) {
-                                updateSingleSource(source.key)
-                            } else {
-                                toggleMultiSource(source.key)
+                    if (browsingSources) {
+                        item(key = "databases_title") {
+                            StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_databases))
+                        }
+                        if (filteredSources.isEmpty()) {
+                            item(key = "sources_empty") {
+                                Text(
+                                    text = stringResource(R.string.no_results),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp)
+                                )
                             }
-                        },
-                        label = labelForSource(source),
-                        leadingIcon = source.icon,
-                        statusDotColor = statusDotColorForSource(source)
-                    )
-                }
-            }
-
-            StorageSelectorSectionTitle(text = stringResource(R.string.category_selection_menu_folders))
-            if (selectionMode == StoragePickerSelectionMode.SINGLE) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    folderTargets.forEach { chip ->
-                        FolderTargetChip(
-                            chip = chip,
-                            selectedTargets = selectedTargets,
-                            selectedKeys = selectedKeys,
-                            targetLocked = chip.target.stableKey in lockedTargetKeys,
-                            sourceHasLockedTarget = selectedTargets.any {
-                                it.toSourceKey() == chip.sourceKey &&
-                                    it.stableKey in lockedTargetKeys
-                            },
-                                    singleMode = true,
-                                    singleModeAllowed = singleModeAllowed,
-                                    onSelectedTargetsChange = onSelectedTargetsChange,
-                                    onTargetClicked = onTargetClicked
-                                )
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    groupedFolderTargets.forEach { (source, chips) ->
-                        if (chips.isEmpty()) return@forEach
-                        SourceFolderGroup(
-                            title = labelForSource(source),
-                            icon = source.icon
-                        ) {
-                            chips.forEach { chip ->
-                                FolderTargetChip(
-                                    chip = chip,
-                                    selectedTargets = selectedTargets,
-                                    selectedKeys = selectedKeys,
-                                    targetLocked = chip.target.stableKey in lockedTargetKeys,
-                                    sourceHasLockedTarget = selectedTargets.any {
-                                        it.toSourceKey() == chip.sourceKey &&
-                                            it.stableKey in lockedTargetKeys
+                        } else {
+                            itemsIndexed(filteredSources, key = { _, source -> "source:${source.key}" }) { index, source ->
+                                val selected = if (selectionMode == StoragePickerSelectionMode.SINGLE) {
+                                    source.key == singleSourceKey
+                                } else source.key in activeSourceKeys
+                                StoragePickerRow(
+                                    selected = selected,
+                                    onClick = {
+                                        if (selectionMode == StoragePickerSelectionMode.SINGLE) {
+                                            updateSingleSource(source.key)
+                                            folderQuery = ""
+                                            keyboard?.hide()
+                                            browsingSources = false
+                                        } else {
+                                            toggleMultiSource(source.key)
+                                        }
                                     },
-                                    singleMode = false,
-                                    singleModeAllowed = singleModeAllowed,
-                                    onSelectedTargetsChange = onSelectedTargetsChange,
-                                    onTargetClicked = onTargetClicked
+                                    label = labelForSource(source), icon = source.icon,
+                                    statusDotColor = statusDotColorForSource(source),
+                                    multiSelect = selectionMode == StoragePickerSelectionMode.MULTI,
+                                    position = index, lastIndex = filteredSources.lastIndex,
                                 )
+                            }
+                        }
+                    } else {
+                        item(key = "folders_title") {
+                            StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_folders))
+                        }
+                        if (selectionMode == StoragePickerSelectionMode.SINGLE) {
+                            if (filteredFolderTargets.isEmpty()) {
+                                item(key = "folders_empty") {
+                                    Text(
+                                        text = stringResource(R.string.no_results),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp)
+                                    )
+                                }
+                            } else {
+                                itemsIndexed(filteredFolderTargets, key = { index, chip -> "target:${chip.target.stableKey}:$index" }) { index, chip ->
+                                    FolderTargetRow(
+                                        chip = chip, selectedTargets = selectedTargets, selectedKeys = selectedKeys,
+                                        targetLocked = chip.target.stableKey in lockedTargetKeys,
+                                        sourceHasLockedTarget = selectedTargets.any {
+                                            it.toSourceKey() == chip.sourceKey && it.stableKey in lockedTargetKeys
+                                        },
+                                        singleMode = true, onSelectedTargetsChange = onSelectedTargetsChange,
+                                        onTargetClicked = onTargetClicked, position = index, lastIndex = filteredFolderTargets.lastIndex
+                                    )
+                                }
+                            }
+                        } else {
+                            if (filteredGroupedFolderTargets.isEmpty()) {
+                                item(key = "folders_empty") {
+                                    Text(
+                                        text = stringResource(R.string.no_results),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp)
+                                    )
+                                }
+                            } else {
+                                filteredGroupedFolderTargets.forEach { (source, chips) ->
+                                    item(key = "group:${source.key}") {
+                                        StoragePickerSectionTitle(labelForSource(source), source.icon)
+                                    }
+                                    itemsIndexed(chips, key = { index, chip -> "target:${chip.target.stableKey}:$index" }) { index, chip ->
+                                        FolderTargetRow(
+                                            chip = chip, selectedTargets = selectedTargets, selectedKeys = selectedKeys,
+                                            targetLocked = chip.target.stableKey in lockedTargetKeys,
+                                            sourceHasLockedTarget = selectedTargets.any {
+                                                it.toSourceKey() == chip.sourceKey && it.stableKey in lockedTargetKeys
+                                            },
+                                            singleMode = false, onSelectedTargetsChange = onSelectedTargetsChange,
+                                            onTargetClicked = onTargetClicked, position = index, lastIndex = chips.lastIndex
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            }
-
-            if (onConfirmSelection != null) {
-                FilledTonalButton(
-                    onClick = { onConfirmSelection.invoke(selectedTargets) },
-                    enabled = selectedTargets.isNotEmpty(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                ) {
-                    Text(confirmButtonText ?: stringResource(R.string.confirm))
+                if (onConfirmSelection != null) {
+                    Button(
+                        onClick = { onConfirmSelection.invoke(selectedTargets) },
+                        enabled = selectedTargets.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("storage_picker_confirm")
+                    ) {
+                        Text(confirmButtonText ?: stringResource(R.string.confirm))
+                    }
                 }
             }
         }
@@ -604,10 +651,11 @@ private fun StoragePickerModeToggleGroup(
     onModeSelected: (StoragePickerSelectionMode) -> Unit
 ) {
     Row(
-        modifier = Modifier.wrapContentWidth(Alignment.Start),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
     ) {
         StoragePickerModeButton(
+            modifier = Modifier.weight(1f),
             label = stringResource(R.string.single_select),
             selected = selectionMode == StoragePickerSelectionMode.SINGLE,
             enabled = singleEnabled,
@@ -616,6 +664,7 @@ private fun StoragePickerModeToggleGroup(
             onClick = { onModeSelected(StoragePickerSelectionMode.SINGLE) }
         )
         StoragePickerModeButton(
+            modifier = Modifier.weight(1f),
             label = stringResource(R.string.multi_select),
             selected = selectionMode == StoragePickerSelectionMode.MULTI,
             enabled = true,
@@ -626,93 +675,18 @@ private fun StoragePickerModeToggleGroup(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StoragePickerModeButton(
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    position: Int,
-    lastIndex: Int,
-    onClick: () -> Unit
-) {
-    ToggleButton(
-        checked = selected,
-        onCheckedChange = { onClick() },
-        enabled = enabled,
-        modifier = Modifier
-            .heightIn(min = 40.dp)
-            .sizeIn(minWidth = 56.dp)
-            .semantics { role = Role.RadioButton },
-        shapes = when (position) {
-            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-            lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-        }
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun SourceFolderGroup(
-    title: String,
-    icon: ImageVector,
-    content: @Composable () -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-private fun FolderTargetChip(
+private fun FolderTargetRow(
     chip: StorageTargetChip,
     selectedTargets: List<StorageTarget>,
     selectedKeys: Set<String>,
     targetLocked: Boolean,
     sourceHasLockedTarget: Boolean,
     singleMode: Boolean,
-    singleModeAllowed: Boolean,
     onSelectedTargetsChange: (List<StorageTarget>) -> Unit,
-    onTargetClicked: ((StorageTarget) -> Unit)?
+    onTargetClicked: ((StorageTarget) -> Unit)?,
+    position: Int,
+    lastIndex: Int,
 ) {
     val targetKey = chip.target.stableKey
     val selected = if (singleMode) {
@@ -721,7 +695,7 @@ private fun FolderTargetChip(
         targetKey in selectedKeys
     }
 
-    MonicaExpressiveFilterChip(
+    StoragePickerRow(
         selected = selected,
         onClick = {
             if (singleMode) {
@@ -746,16 +720,9 @@ private fun FolderTargetChip(
             }
         },
         label = chip.label,
-        leadingIcon = chip.icon
-    )
-}
-
-@Composable
-private fun StorageSelectorSectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold
+        icon = chip.icon,
+        multiSelect = !singleMode,
+        position = position, lastIndex = lastIndex,
     )
 }
 

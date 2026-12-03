@@ -42,6 +42,12 @@ class MoveFolderScopeTest {
         }
     }
 
+    private fun chooseDatabase(name: String) {
+        compose.onNodeWithTag("storage_picker_sources").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(name) and hasClickAction())
+        compose.onNode(hasText(name) and hasClickAction()).performClick()
+    }
+
     private fun capture(name: String) {
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -89,11 +95,14 @@ class MoveFolderScopeTest {
         compose.onNodeWithText("Ghost active").assertDoesNotExist()
         compose.onNodeWithText("Ghost unavailable").assertDoesNotExist()
         val list = compose.onNode(hasScrollToIndexAction())
-        list.performScrollToNode(hasText("Shared name"))
-        compose.onAllNodesWithText("Shared name").assertCountEquals(2)
-        compose.onAllNodesWithText("Shared name")[0].assertIsDisplayed()
-        compose.onAllNodesWithText("Shared name")[1].assertIsDisplayed()
+        compose.onNodeWithTag("storage_picker_search").performTextReplacement("Shared name")
+        compose.onNodeWithTag("storage_picker_search").performImeAction()
+        compose.onAllNodes(hasText("Shared name") and !hasSetTextAction()).assertCountEquals(2)
+        compose.onAllNodes(hasText("Shared name") and !hasSetTextAction())[0].assertIsDisplayed()
+        compose.onAllNodes(hasText("Shared name") and !hasSetTextAction())[1].assertIsDisplayed()
         capture("local-duplicates")
+        compose.onNodeWithTag("storage_picker_search").performTextReplacement("")
+        compose.onNodeWithTag("storage_picker_search").performImeAction()
         list.performScrollToNode(hasText("Empty local"))
         compose.onNodeWithText("Empty local").assertIsDisplayed().performClick()
         compose.onNodeWithTag("transfer_confirm").performClick()
@@ -142,9 +151,9 @@ class MoveFolderScopeTest {
         ) } }
         compose.onNodeWithText("Chosen local").performScrollTo().performClick()
         compose.onNodeWithTag("transfer_confirm").performClick()
-        compose.onNodeWithText("Other database").performScrollTo().performClick()
+        chooseDatabase("Other database")
         compose.runOnIdle { proceed!!.invoke(); assertTrue(calls.isEmpty()) }
-        compose.onNodeWithText("Monica").performScrollTo().performClick()
+        chooseDatabase("Monica")
         compose.onNodeWithText("Chosen local").performScrollTo().performClick()
         compose.runOnIdle { proceed!!.invoke(); assertTrue(calls.isEmpty()) }
     }
@@ -212,7 +221,7 @@ class MoveFolderScopeTest {
             initial = UnifiedMoveInitialSource.KeePassDatabase(1), keepass = listOf(database.value),
             before = { _, _, next -> proceed = next },
         ) } }
-        compose.onNodeWithText("Remote fixture").performScrollTo().performClick()
+        chooseDatabase("Remote fixture")
         compose.onNodeWithTag("transfer_confirm").performClick()
         compose.runOnIdle { database.value = database.value.copy(lastSyncStatus = KeePassSyncStatus.CONFLICT) }
         compose.runOnIdle { proceed!!.invoke(); assertTrue(calls.isEmpty()) }
@@ -262,7 +271,7 @@ class MoveFolderScopeTest {
         ) } }
         try {
             compose.onNodeWithText("Only source A").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Database 2").performScrollTo().performClick()
+            chooseDatabase("Database 2")
             compose.waitForIdle()
             capture("$kind-pending")
             compose.onNodeWithText("Only source A").assertDoesNotExist()

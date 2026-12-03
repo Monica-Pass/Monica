@@ -1,13 +1,25 @@
 package takagi.ru.monica.ui.components
 
+
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Button
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+
 import android.net.Uri
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,13 +27,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Check
@@ -32,13 +39,8 @@ import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -51,10 +53,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -564,81 +563,87 @@ fun UnifiedMoveToCategoryBottomSheet(
         )
     }
 
+    var browsingSources by remember { mutableStateOf(false) }
+    var sourceQuery by remember { mutableStateOf("") }
+    var folderQuery by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    val matchingSources = sources.filter { labelForSource(it).contains(sourceQuery.trim(), ignoreCase = true) }
+    val matchingTargets = remember(activeTargets, folderQuery) {
+        activeTargets.filter { it.title.contains(folderQuery.trim(), ignoreCase = true) ||
+            it.supportingText.orEmpty().contains(folderQuery.trim(), ignoreCase = true) }
+    }
+    LaunchedEffect(browsingSources, sourceQuery, folderQuery, activeSourceKey.value) {
+        listState.scrollToItem(0)
+    }
+    val callerDensity = LocalDensity.current
+    val callerDirection = LocalLayoutDirection.current
     MonicaModalBottomSheet(
         onDismissRequest = { pendingConfirmation.value = null; onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.92f)
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+        val keyboard = LocalSoftwareKeyboardController.current
+        CompositionLocalProvider(LocalDensity provides callerDensity, LocalLayoutDirection provides callerDirection) {
+            StoragePickerBrowserBackHandler(enabled = browsingSources) { keyboard?.hide(); browsingSources = false }
+            Column(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.90f)
+                    .navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
                 Text(
                     text = if (selectedAction.value == UnifiedMoveAction.COPY) {
                         stringResource(R.string.copy)
-                    } else {
-                        stringResource(R.string.move_to_category)
-                    },
-                    style = MaterialTheme.typography.titleLarge
+                    } else stringResource(R.string.move_to_category),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
-            }
-            if (allowCopy) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    if (allowMove) {
-                        FilterChip(
-                            selected = selectedAction.value == UnifiedMoveAction.MOVE,
+                if (allowCopy) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (allowMove) {
+                            StoragePickerModeButton(
+                                modifier = Modifier.weight(1f),
+                                label = stringResource(R.string.move),
+                                selected = selectedAction.value == UnifiedMoveAction.MOVE,
+                                enabled = true, position = 0, lastIndex = 1,
+                                onClick = {
+                                    pendingConfirmation.value = null
+                                    selectedAction.value = UnifiedMoveAction.MOVE
+                                }
+                            )
+                        }
+                        StoragePickerModeButton(
+                            modifier = Modifier.weight(1f).testTag("transfer_action_copy"),
+                            label = stringResource(R.string.copy),
+                            selected = selectedAction.value == UnifiedMoveAction.COPY,
+                            enabled = true, position = if (allowMove) 1 else 0, lastIndex = if (allowMove) 1 else 0,
                             onClick = {
                                 pendingConfirmation.value = null
-                                selectedAction.value = UnifiedMoveAction.MOVE
-                            },
-                            label = { Text(text = stringResource(R.string.move)) }
+                                selectedAction.value = UnifiedMoveAction.COPY
+                            }
                         )
                     }
-                    FilterChip(
-                        modifier = Modifier.testTag("transfer_action_copy"),
-                        selected = selectedAction.value == UnifiedMoveAction.COPY,
-                        onClick = {
-                            pendingConfirmation.value = null
-                            selectedAction.value = UnifiedMoveAction.COPY
-                        },
-                        label = { Text(text = stringResource(R.string.copy)) }
-                    )
                 }
-            }
-
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                item {
-                    MoveSelectorSectionTitle(text = stringResource(R.string.category_selection_menu_databases))
-                }
-                item {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        sources.forEach { source ->
-                            MonicaExpressiveFilterChip(
+                if (sources.isNotEmpty()) StoragePickerBrowserBar(
+                    sourceLabel = labelForSource(activeSource), sourceIcon = activeSource.icon,
+                    browsingSources = browsingSources, onBrowseSources = { browsingSources = it },
+                    query = if (browsingSources) sourceQuery else folderQuery,
+                    onQueryChange = { if (browsingSources) sourceQuery = it else folderQuery = it }
+                )
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    if (browsingSources) {
+                        item(key = "databases_title") {
+                            StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_databases))
+                        }
+                        if (matchingSources.isEmpty()) item(key = "no_sources") {
+                            Text(stringResource(R.string.no_results), modifier = Modifier.padding(16.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        itemsIndexed(matchingSources, key = { _, source -> "source:${source.key}" }) { index, source ->
+                            StoragePickerRow(
                                 selected = source.key == activeSourceKey.value,
                                 onClick = {
                                     hasManualSourceSelection.value = true
@@ -646,76 +651,65 @@ fun UnifiedMoveToCategoryBottomSheet(
                                     selectedTarget.value = null
                                     selectedTargetLabel.value = null
                                     stageRootTargetForSource(source)
+                                    browsingSources = false
+                                    folderQuery = ""
+                                    keyboard?.hide()
                                 },
-                                label = labelForSource(source),
-                                leadingIcon = source.icon
+                                label = labelForSource(source), icon = source.icon,
+                                supportingText = supportingLabelForSource(source),
+                                position = index, lastIndex = matchingSources.lastIndex
                             )
                         }
-                    }
-                }
-                item {
-                    MoveSelectorSectionTitle(text = stringResource(R.string.category_selection_menu_folders))
-                }
-                if (activeTargets.isEmpty()) {
-                    item {
-                        Text(
-                            text = categoryNoneLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
-                        )
-                    }
-                } else {
-                    items(activeTargets) { target ->
-                        MoveTargetItem(
-                            title = target.title,
-                            icon = target.icon,
-                            depth = target.depth,
-                            supportingText = target.supportingText
-                                ?: supportingLabelForSource(activeSource),
-                            selected = selectedTarget.value == target.target,
-                            onClick = {
-                                if (activeSource is MovePickerSource.KeePassDatabase) {
-                                    selectKeePassTarget(
-                                        database = activeSource.database,
-                                        target = target.target,
-                                        label = target.label
-                                    )
-                                } else {
-                                    stageTarget(target.target, target.label)
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.legacy_ui_target_label, selectedTargetLabel.value ?: stringResource(R.string.legacy_ui_choose_folder)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (selectedTarget.value == null) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
+                    } else {
+                        item(key = "folders_title") {
+                            StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_folders))
                         }
+                        if (matchingTargets.isEmpty()) {
+                            item(key = "empty") {
+                                Text(if (folderQuery.isNotBlank()) stringResource(R.string.no_results) else categoryNoneLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp))
+                            }
+                        } else {
+                            itemsIndexed(matchingTargets) { index, target ->
+                                StoragePickerRow(
+                                    label = target.title, icon = target.icon, depth = target.depth,
+                                    supportingText = target.supportingText ?: supportingLabelForSource(activeSource),
+                                    selected = selectedTarget.value == target.target,
+                                    position = index, lastIndex = matchingTargets.lastIndex,
+                                    onClick = {
+                                        if (activeSource is MovePickerSource.KeePassDatabase) {
+                                            selectKeePassTarget(
+                                                database = activeSource.database,
+                                                target = target.target,
+                                                label = target.label
+                                            )
+                                        } else {
+                                            stageTarget(target.target, target.label)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.legacy_ui_target_label,
+                            selectedTargetLabel.value ?: stringResource(R.string.legacy_ui_choose_folder)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 6.dp)
                     )
-                    FilledTonalButton(
+                    Button(
                         onClick = ::confirmSelectedTarget,
                         enabled = selectedTarget.value in availableTargets,
-                        modifier = Modifier.testTag("transfer_confirm").fillMaxWidth()
+                        modifier = Modifier.testTag("transfer_confirm").fillMaxWidth().heightIn(min = 52.dp)
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text("$confirmLabel$actionLabel")
                     }
                 }
@@ -728,81 +722,6 @@ private data class KeePassUnavailableMoveState(
     val databaseName: String,
     val reason: KeePassOperationBlockReason
 )
-
-@Composable
-private fun MoveSelectorSectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-    )
-}
-
-@Composable
-private fun MoveTargetItem(
-    title: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    supportingText: String? = null,
-    selected: Boolean = false,
-    depth: Int = 0,
-    menu: (@Composable () -> Unit)? = null
-) {
-    val safeDepth = depth.coerceIn(0, 8)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = (safeDepth * 20).dp)
-            .clipToBounds()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (safeDepth > 0) {
-            Box(
-                modifier = Modifier
-                    .padding(start = 6.dp, end = 8.dp)
-                    .width(1.dp)
-                    .height(42.dp)
-                    .alpha(0.45f)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
-        } else {
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-        ListItem(
-            modifier = Modifier.fillMaxWidth(),
-            colors = ListItemDefaults.colors(
-                containerColor = if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.34f)
-                },
-                headlineColor = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                leadingIconColor = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                supportingColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            leadingContent = { Icon(icon, contentDescription = null) },
-            headlineContent = { Text(title, style = MaterialTheme.typography.bodyLarge) },
-            supportingContent = if (supportingText.isNullOrBlank()) null else {
-                { Text(supportingText, style = MaterialTheme.typography.labelSmall) }
-            },
-            trailingContent = menu ?: if (selected) {
-                { Icon(Icons.Default.Check, contentDescription = null) }
-            } else null
-        )
-    }
-}
 
 private data class MonicaCategoryNode(
     val category: Category,
