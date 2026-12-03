@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">이 분류에 기록이 없습니다</string>
     <string name="generator_history_show_all">전체 표시</string>
     <string name="generator_history_vault_hint">생성 기록이 있어도 보관함이 업데이트된 것은 아닙니다. 보관함 항목을 저장하거나 업데이트하려면 확인이 필요합니다.</string>
+    <string name="generator_history_usage_generated">생성만</string>
+    <string name="generator_history_usage_copied">복사됨</string>
+    <string name="generator_history_usage_used">사용됨</string>
+    <string name="generator_history_type_all">모든 유형</string>
+    <string name="generator_history_view_full">전체 내용 보기</string>
+    <string name="generator_history_full_value_title">전체 내용</string>
+    <string name="generator_history_char_count">%1$d자</string>
+    <string name="generator_history_item_actions">항목 작업</string>
+    <string name="generator_history_copy_failed">복사 실패</string>
 </resources>

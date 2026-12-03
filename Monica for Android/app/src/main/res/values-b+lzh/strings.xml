@@ -2143,7 +2143,7 @@
     <string name="custom_mnemonic_words_optional">自定助记词（可略）</string>
     <string name="custom_mnemonic_words_placeholder">如：云 河 枫</string>
     <string name="custom_mnemonic_words_hint">诸词以空格或逗号相隔，所造短语将杂取其中。</string>
-    <string name="generator_history_description">所產密碼，惟複製或選作填寫者錄之，留最近五十筆。舊錄仍存。</string>
+    <string name="generator_history_description">凡所生密碼皆留。「僅生成」存未用之近五十條；已複製、已用及舊錄另存五十條。複製或儲存，更新原錄。</string>
     <string name="character_types">字符之类</string>
     <string name="include_uppercase">含大写（A-Z）</string>
     <string name="include_lowercase">含小写（a-z）</string>

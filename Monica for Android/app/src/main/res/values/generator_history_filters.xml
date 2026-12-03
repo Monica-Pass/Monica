@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">No entries in this category</string>
     <string name="generator_history_show_all">Show all</string>
     <string name="generator_history_vault_hint">Generation history does not mean your vault was updated. Saving or updating a vault entry still requires confirmation.</string>
+    <string name="generator_history_usage_generated">Only generated</string>
+    <string name="generator_history_usage_copied">Copied</string>
+    <string name="generator_history_usage_used">Used</string>
+    <string name="generator_history_type_all">All types</string>
+    <string name="generator_history_view_full">View full value</string>
+    <string name="generator_history_full_value_title">Full value</string>
+    <string name="generator_history_char_count">%1$d characters</string>
+    <string name="generator_history_item_actions">Item actions</string>
+    <string name="generator_history_copy_failed">Copy failed</string>
 </resources>

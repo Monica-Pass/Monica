@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">لا توجد إدخالات في هذه الفئة</string>
     <string name="generator_history_show_all">عرض الكل</string>
     <string name="generator_history_vault_hint">سجل التوليد لا يعني تحديث الخزنة. لا يزال حفظ إدخال في الخزنة أو تحديثه يتطلب التأكيد.</string>
+    <string name="generator_history_usage_generated">تم إنشاؤها فقط</string>
+    <string name="generator_history_usage_copied">تم النسخ</string>
+    <string name="generator_history_usage_used">مستخدمة</string>
+    <string name="generator_history_type_all">كل الأنواع</string>
+    <string name="generator_history_view_full">عرض القيمة كاملة</string>
+    <string name="generator_history_full_value_title">القيمة كاملة</string>
+    <string name="generator_history_char_count">%1$d حرفًا</string>
+    <string name="generator_history_item_actions">إجراءات العنصر</string>
+    <string name="generator_history_copy_failed">تعذّر النسخ</string>
 </resources>

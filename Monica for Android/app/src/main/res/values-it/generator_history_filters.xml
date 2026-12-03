@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">Nessuna voce in questa categoria</string>
     <string name="generator_history_show_all">Mostra tutto</string>
     <string name="generator_history_vault_hint">La cronologia non indica che la cassaforte sia stata aggiornata. Salvare o aggiornare una voce richiede comunque conferma.</string>
+    <string name="generator_history_usage_generated">Solo generate</string>
+    <string name="generator_history_usage_copied">Copiate</string>
+    <string name="generator_history_usage_used">Usate</string>
+    <string name="generator_history_type_all">Tutti i tipi</string>
+    <string name="generator_history_view_full">Visualizza valore completo</string>
+    <string name="generator_history_full_value_title">Valore completo</string>
+    <string name="generator_history_char_count">%1$d caratteri</string>
+    <string name="generator_history_item_actions">Azioni della voce</string>
+    <string name="generator_history_copy_failed">Copia non riuscita</string>
 </resources>

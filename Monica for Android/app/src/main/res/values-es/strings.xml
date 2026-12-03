@@ -2342,7 +2342,7 @@
     <string name="custom_mnemonic_words_optional">Palabras mnemónicas personalizadas (opcional)</string>
     <string name="custom_mnemonic_words_placeholder">Ejemplo: arce de río nube</string>
     <string name="custom_mnemonic_words_hint">Separe las palabras con espacios o comas. La frase generada combinará estas palabras.</string>
-    <string name="generator_history_description">Solo se añaden las contraseñas generadas que copies o elijas rellenar, hasta 50 entradas recientes. Se conserva el historial existente.</string>
+    <string name="generator_history_description">Se conserva cada contraseña generada. «Solo generadas» guarda los últimos 50 resultados sin usar; las copias, los resultados usados y el historial anterior conservan otros 50. Copiar o guardar actualiza el mismo registro.</string>
     <string name="character_types">Tipos de caracteres</string>
     <string name="include_uppercase">Incluir mayúsculas (A-Z)</string>
     <string name="include_lowercase">Incluir minúsculas (a-z)</string>

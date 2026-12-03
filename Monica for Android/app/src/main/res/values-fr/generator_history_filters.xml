@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">Aucune entrée dans cette catégorie</string>
     <string name="generator_history_show_all">Tout afficher</string>
     <string name="generator_history_vault_hint">Cet historique ne signifie pas que le coffre a été mis à jour. Enregistrer ou modifier une entrée nécessite toujours une confirmation.</string>
+    <string name="generator_history_usage_generated">Seulement générés</string>
+    <string name="generator_history_usage_copied">Copiés</string>
+    <string name="generator_history_usage_used">Utilisés</string>
+    <string name="generator_history_type_all">Tous les types</string>
+    <string name="generator_history_view_full">Voir la valeur complète</string>
+    <string name="generator_history_full_value_title">Valeur complète</string>
+    <string name="generator_history_char_count">%1$d caractères</string>
+    <string name="generator_history_item_actions">Actions de l’élément</string>
+    <string name="generator_history_copy_failed">Échec de la copie</string>
 </resources>

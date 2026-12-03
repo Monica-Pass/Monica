@@ -2143,7 +2143,7 @@
     <string name="custom_mnemonic_words_optional">"Palavras mnemônicas personalizadas (opcional)"</string>
     <string name="custom_mnemonic_words_placeholder">"Exemplo: nuvem rio bordo"</string>
     <string name="custom_mnemonic_words_hint">"Separe as palavras com espaços ou vírgulas. A frase gerada incluirá estas palavras."</string>
-    <string name="generator_history_description">Só são adicionadas as senhas geradas que você copiar ou escolher preencher, até 50 entradas recentes. O histórico existente é mantido.</string>
+    <string name="generator_history_description">Toda senha gerada é mantida. “Apenas geradas” guarda os últimos 50 resultados não usados; os copiados, usados e o histórico anterior têm mais 50 lugares. Copiar ou salvar atualiza o mesmo registro.</string>
     <string name="character_types">"Tipos de caracteres"</string>
     <string name="include_uppercase">"Incluir maiúsculas (A-Z)"</string>
     <string name="include_lowercase">"Incluir minúsculas (a-z)"</string>

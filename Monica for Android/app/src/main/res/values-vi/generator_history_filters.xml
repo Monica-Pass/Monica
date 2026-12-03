@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">Không có mục nào trong danh mục này</string>
     <string name="generator_history_show_all">Hiện tất cả</string>
     <string name="generator_history_vault_hint">Lịch sử tạo không có nghĩa là kho đã được cập nhật. Việc lưu hoặc cập nhật mục trong kho vẫn cần xác nhận.</string>
+    <string name="generator_history_usage_generated">Chỉ tạo</string>
+    <string name="generator_history_usage_copied">Đã sao chép</string>
+    <string name="generator_history_usage_used">Đã dùng</string>
+    <string name="generator_history_type_all">Mọi loại</string>
+    <string name="generator_history_view_full">Xem toàn bộ nội dung</string>
+    <string name="generator_history_full_value_title">Nội dung đầy đủ</string>
+    <string name="generator_history_char_count">%1$d ký tự</string>
+    <string name="generator_history_item_actions">Thao tác với mục</string>
+    <string name="generator_history_copy_failed">Sao chép thất bại</string>
 </resources>

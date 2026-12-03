@@ -2142,7 +2142,7 @@
     <string name="custom_mnemonic_words_optional">Własne słowa do zapamiętania (opcjonalnie)</string>
     <string name="custom_mnemonic_words_placeholder">Np. chmura rzeka klon</string>
     <string name="custom_mnemonic_words_hint">Oddziel słowa spacjami lub przecinkami. Generator wplecie je we frazę.</string>
-    <string name="generator_history_description">Zapisywane są tylko wygenerowane hasła skopiowane lub wybrane do wypełnienia, maksymalnie 50 ostatnich wpisów. Dotychczasowa historia zostaje zachowana.</string>
+    <string name="generator_history_description">Każde wygenerowane hasło jest zachowywane. „Tylko wygenerowane” mieści 50 ostatnich nieużytych wyników; skopiowane, użyte i starsze wpisy mają kolejnych 50 miejsc. Kopiowanie lub zapis aktualizuje ten sam wpis.</string>
     <string name="character_types">Rodzaje znaków</string>
     <string name="include_uppercase">Wielkie litery (A-Z)</string>
     <string name="include_lowercase">Małe litery (a-z)</string>

@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">Nenhum registro nesta categoria</string>
     <string name="generator_history_show_all">Mostrar tudo</string>
     <string name="generator_history_vault_hint">O histórico de geração não significa que o cofre foi atualizado. Salvar ou atualizar um item ainda exige confirmação.</string>
+    <string name="generator_history_usage_generated">Apenas geradas</string>
+    <string name="generator_history_usage_copied">Copiadas</string>
+    <string name="generator_history_usage_used">Usadas</string>
+    <string name="generator_history_type_all">Todos os tipos</string>
+    <string name="generator_history_view_full">Ver valor completo</string>
+    <string name="generator_history_full_value_title">Valor completo</string>
+    <string name="generator_history_char_count">%1$d caracteres</string>
+    <string name="generator_history_item_actions">Ações do registro</string>
+    <string name="generator_history_copy_failed">Falha ao copiar</string>
 </resources>

@@ -7,6 +7,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.data.GeneratorPreferences
 import takagi.ru.monica.data.GeneratorPreferencesManager
 import takagi.ru.monica.data.model.SshKeyData
@@ -22,19 +26,46 @@ class GeneratorViewModel(
     private val defaultSymbols = PasswordGenerator.getDefaultSymbols()
     private val _historySaveFailed = MutableStateFlow(false)
     val historySaveFailed = _historySaveFailed.asStateFlow()
+    private val historyWrites = Mutex()
+    private val historyIds = mutableMapOf<String, Pair<String, String>>()
+
+    private fun historyWrite(block: suspend (Long) -> Unit) {
+        val generation = SessionManager.lockGeneration.value
+        if (!SessionManager.isUnlocked.value) return
+        // Enter the mutex in invocation order, before IO dispatch can reorder generation and copy.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                historyWrites.withLock {
+                    if (SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation) block(generation)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) { _historySaveFailed.value = true }
+        }
+    }
 
     fun recordGeneratedHistory(manager: takagi.ru.monica.data.PasswordHistoryManager,
         password: String, domain: String, type: String) {
-        if (password.isBlank() || type !in setOf("SYMBOL", "PASSWORD", "PASSPHRASE", "PIN")) return
-        viewModelScope.launch {
-            try {
-                manager.addHistory(password, packageName = "generator", domain = domain, type = type)
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                _historySaveFailed.value = true
-            }
+        if (password.isEmpty() || type !in setOf("SYMBOL", "PASSWORD", "PASSPHRASE", "PIN")) return
+        val id = java.util.UUID.randomUUID().toString()
+        historyIds[type] = password to id
+        historyWrite { generation -> manager.recordGeneration(id, password, domain, type, expectedGeneration = generation) }
+    }
+
+    fun currentHistoryId(password: String, type: String): String? =
+        historyIds[type]?.takeIf { it.first == password }?.second
+
+    fun recordCopiedHistory(manager: takagi.ru.monica.data.PasswordHistoryManager,
+        password: String, domain: String, type: String) {
+        if (password.isEmpty() || type !in setOf("SYMBOL", "PASSWORD", "PASSPHRASE", "PIN")) return
+        val id = currentHistoryId(password, type) ?: java.util.UUID.randomUUID().toString().also {
+            historyIds[type] = password to it
         }
+        historyWrite { generation -> manager.recordGeneration(id, password, domain, type, "COPIED", generation) }
+    }
+
+    fun recordHistoryUsed(manager: takagi.ru.monica.data.PasswordHistoryManager, id: String?) {
+        if (id != null) historyWrite { generation -> manager.markHistoryUsage(id, "USED", generation) }
     }
 
     fun acknowledgeHistorySaveFailure() { _historySaveFailed.value = false }

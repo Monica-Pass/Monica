@@ -18,7 +18,7 @@
 
 - **导入与导出**：采用 Material 3 Expressive 分组、格式图形形变和波浪进度；统一文件选择、内容范围与确认弹窗，密码输入改为圆角填充样式，改进大字号布局和格式切换。
 
-- **生成器**：历史页面采用圆角分组和固定高度面板，切换筛选时内容平滑过渡。仅复制或选择填充的生成密码进入历史，已有记录保留；数据库版本不变。
+- **生成器**：历史卡片直接显示内容预览，长密码也保持稳定高度；点卡片打开复制、完整查看、保存与删除菜单。新增“仅生成 / 已复制 / 已使用”分类，所有生成结果都会记录，复制或成功保存时更新原记录；仅生成与其他历史分别保留最近 50 条，旧历史兼容保留，数据库版本不变。
 
 - **Monica 键盘**：首排字母上滑即可输入对应数字。工具栏可粘贴最近两分钟复制的文本，不保存剪贴板历史，敏感文本和密码框不显示预览。密码、验证码和证件列表按组显示，展开后可直接填充。
 
@@ -42,7 +42,7 @@
 
 - **Import & export**: Material 3 Expressive groups, morphing format icons and wavy progress unify file selection, content scope and confirmations, with rounded filled password fields, improved large-text layouts and format switching.
 
-- **Generator**: History uses grouped cards and a stable sheet with smooth filter transitions. Only copied or fill-selected passwords enter history; existing records remain. No database version change.
+- **Generator**: History cards show stable-height previews, with Copy, View full value, Save and Delete in a tap menu. Generated only, Copied and Used filters separate every generated result from those you act on; copying or successfully saving updates the same record. Keep 50 unused results separately from 50 retained entries, preserve older history and keep the database version unchanged.
 
 - **Monica keyboard**: Swipe up on a top-row letter to type its number. The toolbar offers text copied in the last two minutes without keeping a clipboard history; sensitive clips and password fields hide the preview. Passwords, codes and wallet cards appear in grouped lists with a quick fill action.
 

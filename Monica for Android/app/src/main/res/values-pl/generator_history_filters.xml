@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">Brak wpisów w tej kategorii</string>
     <string name="generator_history_show_all">Pokaż wszystkie</string>
     <string name="generator_history_vault_hint">Historia generowania nie oznacza aktualizacji sejfu. Zapisanie lub aktualizacja wpisu w sejfie nadal wymaga potwierdzenia.</string>
+    <string name="generator_history_usage_generated">Tylko wygenerowane</string>
+    <string name="generator_history_usage_copied">Skopiowane</string>
+    <string name="generator_history_usage_used">Użyte</string>
+    <string name="generator_history_type_all">Wszystkie typy</string>
+    <string name="generator_history_view_full">Pokaż pełną wartość</string>
+    <string name="generator_history_full_value_title">Pełna wartość</string>
+    <string name="generator_history_char_count">%1$d znaków</string>
+    <string name="generator_history_item_actions">Działania wpisu</string>
+    <string name="generator_history_copy_failed">Kopiowanie nie powiodło się</string>
 </resources>

@@ -1214,7 +1214,7 @@
     <string name="add_number_at_end">Thêm số ở cuối</string>
     <string name="custom_word_optional">Từ tùy chỉnh (Tùy chọn)</string>
     <string name="custom_word_placeholder">Từ tùy chỉnh để bao gồm trong cụm từ</string>
-    <string name="generator_history_description">Chỉ lưu mật khẩu đã tạo mà bạn sao chép hoặc chọn để điền, tối đa 50 mục gần nhất. Lịch sử hiện có được giữ lại.</string>
+    <string name="generator_history_description">Mọi mật khẩu đã tạo đều được lưu. “Chỉ tạo” giữ 50 kết quả chưa dùng gần nhất; các mục đã sao chép, đã dùng và lịch sử cũ giữ thêm 50 mục. Sao chép hoặc lưu sẽ cập nhật cùng một bản ghi.</string>
     <string name="character_types">Loại ký tự</string>
     <string name="include_uppercase">Bao gồm chữ hoa (A-Z)</string>
     <string name="include_lowercase">Bao gồm chữ thường (a-z)</string>

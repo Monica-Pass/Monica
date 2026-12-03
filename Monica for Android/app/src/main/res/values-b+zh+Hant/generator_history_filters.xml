@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">此分類尚無記錄</string>
     <string name="generator_history_show_all">顯示全部</string>
     <string name="generator_history_vault_hint">產生記錄不代表密碼庫已更新。儲存或更新密碼庫中的項目仍需確認。</string>
+    <string name="generator_history_usage_generated">僅產生</string>
+    <string name="generator_history_usage_copied">已複製</string>
+    <string name="generator_history_usage_used">已使用</string>
+    <string name="generator_history_type_all">所有類型</string>
+    <string name="generator_history_view_full">查看完整內容</string>
+    <string name="generator_history_full_value_title">完整內容</string>
+    <string name="generator_history_char_count">%1$d 個字元</string>
+    <string name="generator_history_item_actions">項目操作</string>
+    <string name="generator_history_copy_failed">複製失敗</string>
 </resources>

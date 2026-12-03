@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">No hay entradas en esta categoría</string>
     <string name="generator_history_show_all">Mostrar todo</string>
     <string name="generator_history_vault_hint">El historial no significa que la bóveda se haya actualizado. Guardar o actualizar una entrada aún requiere confirmación.</string>
+    <string name="generator_history_usage_generated">Solo generadas</string>
+    <string name="generator_history_usage_copied">Copiadas</string>
+    <string name="generator_history_usage_used">Usadas</string>
+    <string name="generator_history_type_all">Todos los tipos</string>
+    <string name="generator_history_view_full">Ver valor completo</string>
+    <string name="generator_history_full_value_title">Valor completo</string>
+    <string name="generator_history_char_count">%1$d caracteres</string>
+    <string name="generator_history_item_actions">Acciones del elemento</string>
+    <string name="generator_history_copy_failed">Error al copiar</string>
 </resources>

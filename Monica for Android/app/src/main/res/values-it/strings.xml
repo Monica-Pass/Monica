@@ -2142,7 +2142,7 @@
     <string name="custom_mnemonic_words_optional">"Parole Mnemoniche Personalizzate (facoltativo)"</string>
     <string name="custom_mnemonic_words_placeholder">"Esempio: cloud river acero"</string>
     <string name="custom_mnemonic_words_hint">"Separa le parole con spazi o virgole. La frase generata mescolerà queste parole."</string>
-    <string name="generator_history_description">Qui vengono aggiunte solo le password generate che copi o scegli di compilare, fino a 50 voci recenti. La cronologia esistente viene conservata.</string>
+    <string name="generator_history_description">Ogni password generata viene conservata. «Solo generate» mantiene gli ultimi 50 risultati inutilizzati; quelli copiati, usati e la cronologia precedente hanno altri 50 posti. Copiare o salvare aggiorna la stessa voce.</string>
     <string name="character_types">"Tipi di carattere"</string>
     <string name="include_uppercase">"Includi maiuscolo (A-Z)"</string>
     <string name="include_lowercase">"Includi minuscolo (a-z)"</string>

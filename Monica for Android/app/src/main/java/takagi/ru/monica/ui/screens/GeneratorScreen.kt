@@ -152,10 +152,20 @@ fun GeneratorScreen(
     val gpgEditor: takagi.ru.monica.viewmodel.GpgEditorViewModel = viewModel(key = "gpg:generator")
     var saveGpg by remember { mutableStateOf(false) }
     var generatedDraft by remember { mutableStateOf<AddEditPasswordInitialDraft?>(null) }
+    var generatedDraftHistoryId by remember { mutableStateOf<String?>(null) }
     generatedDraft?.let { draft ->
-        GeneratorEntryDialog(onDismiss = { generatedDraft = null }) {
+        val draftHistoryId = generatedDraftHistoryId
+        val draftLockGeneration = remember(draft) { takagi.ru.monica.security.SessionManager.lockGeneration.value }
+        GeneratorEntryDialog(onDismiss = { generatedDraft = null; generatedDraftHistoryId = null }) {
             AddEditPasswordScreen(viewModel = passwordViewModel, passwordId = null, initialDraft = draft,
-                onSaveCompleted = { generatedDraft = null }, onNavigateBack = { generatedDraft = null })
+                onSaveCompleted = {
+                    if (takagi.ru.monica.security.SessionManager.lockGeneration.value == draftLockGeneration) {
+                        viewModel.recordHistoryUsed(historyManager, draftHistoryId)
+                    }
+                    if (generatedDraft == draft && generatedDraftHistoryId == draftHistoryId) {
+                        generatedDraft = null; generatedDraftHistoryId = null
+                    }
+                }, onNavigateBack = { generatedDraft = null; generatedDraftHistoryId = null })
         }
     }
     if (saveGpg) {
@@ -200,9 +210,10 @@ fun GeneratorScreen(
         }
     }
     val appendGeneratorHistory: (String, String, String) -> Unit = { password, domain, type ->
-        viewModel.recordGeneratedHistory(historyManager, password, domain, type)
+        viewModel.recordCopiedHistory(historyManager, password, domain, type)
     }
     val publishGeneratedPassword: (String, GeneratorType) -> Unit = { password, type ->
+        viewModel.recordGeneratedHistory(historyManager, password, generatorTypeTitle(type, context), type.name)
         when (type) {
             GeneratorType.SYMBOL -> viewModel.updateSymbolResult(password)
             GeneratorType.PASSWORD -> viewModel.updatePasswordResult(password)
@@ -652,8 +663,14 @@ fun GeneratorScreen(
                                 .fillMaxWidth()
                                 .padding(bottom = 20.dp - 12.dp * resultCardCompactProgress),
                             onCopy = copyGeneratedResult,
-                            onCreateUsername = { generatedDraft = AddEditPasswordInitialDraft(username = it) },
-                            onCreatePassword = { generatedDraft = AddEditPasswordInitialDraft(password = it) }
+                            onCreateUsername = {
+                                generatedDraftHistoryId = viewModel.currentHistoryId(it, selectedGenerator.name)
+                                generatedDraft = AddEditPasswordInitialDraft(username = it)
+                            },
+                            onCreatePassword = {
+                                generatedDraftHistoryId = viewModel.currentHistoryId(it, selectedGenerator.name)
+                                generatedDraft = AddEditPasswordInitialDraft(password = it)
+                            }
                         )
                     }
                 }

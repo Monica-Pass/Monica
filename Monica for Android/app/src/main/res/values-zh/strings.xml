@@ -2231,7 +2231,7 @@
     <string name="custom_mnemonic_words_optional">自定义助记词（可选）</string>
     <string name="custom_mnemonic_words_placeholder">例如: 云 河 枫叶</string>
     <string name="custom_mnemonic_words_hint">可用空格或逗号分隔多个词，生成时会混入这些词。</string>
-    <string name="generator_history_description">仅记录复制或选择填充的生成密码，最多保留最近 50 条。已有历史继续保留。</string>
+    <string name="generator_history_description">每次生成的密码都会保留。“仅生成”保留最近 50 条未使用结果；已复制、已使用和旧历史另保留 50 条。复制或保存会更新同一条记录。</string>
     <string name="character_types">字符类型</string>
     <string name="include_uppercase">包含大写字母 (A-Z)</string>
     <string name="include_lowercase">包含小写字母 (a-z)</string>

@@ -2143,7 +2143,7 @@
     <string name="custom_mnemonic_words_optional">Kata Mnemonik Khusus (Opsional)</string>
     <string name="custom_mnemonic_words_placeholder">Contoh: maple sungai awan</string>
     <string name="custom_mnemonic_words_hint">Pisahkan kata dengan spasi atau koma. Frasa yang dihasilkan akan menggabungkan kata-kata ini.</string>
-    <string name="generator_history_description">Hanya kata sandi buatan yang Anda salin atau pilih untuk diisikan yang dicatat di sini, hingga 50 entri terbaru. Riwayat yang ada tetap disimpan.</string>
+    <string name="generator_history_description">Setiap kata sandi yang dibuat disimpan. “Hanya dibuat” menyimpan 50 hasil terakhir yang belum digunakan; hasil yang disalin, digunakan, dan riwayat lama menyimpan 50 lainnya. Menyalin atau menyimpan memperbarui entri yang sama.</string>
     <string name="character_types">Jenis Karakter</string>
     <string name="include_uppercase">Sertakan Huruf Besar (A-Z)</string>
     <string name="include_lowercase">Sertakan Huruf Kecil (a-z)</string>

@@ -2143,7 +2143,7 @@
     <string name="custom_mnemonic_words_optional">كلمات تذكيرية مخصصة (اختياري)</string>
     <string name="custom_mnemonic_words_placeholder">مثال: قيقب نهر السحاب</string>
     <string name="custom_mnemonic_words_hint">افصل بين الكلمات بمسافات أو فواصل. ستقوم العبارة التي تم إنشاؤها بخلط هذه الكلمات.</string>
-    <string name="generator_history_description">تُضاف هنا كلمات المرور المُنشأة التي تنسخها أو تختار تعبئتها فقط، بحد أقصى 50 إدخالًا حديثًا. يُحتفظ بالسجل الحالي.</string>
+    <string name="generator_history_description">تُحفظ كل كلمة مرور يتم إنشاؤها. تحتفظ فئة «تم إنشاؤها فقط» بآخر 50 نتيجة غير مستخدمة، وتُحفظ 50 نتيجة أخرى من السجل المنسوخ والمستخدم والسابق. يؤدي النسخ أو الحفظ إلى تحديث السجل نفسه.</string>
     <string name="character_types">أنواع الشخصيات</string>
     <string name="include_uppercase">تضمين الأحرف الكبيرة (A-Z)</string>
     <string name="include_lowercase">تضمين الأحرف الصغيرة (a-z)</string>

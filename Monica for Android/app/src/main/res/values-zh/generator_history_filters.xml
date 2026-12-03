@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">此分类暂无记录</string>
     <string name="generator_history_show_all">显示全部</string>
     <string name="generator_history_vault_hint">生成历史不代表密码库已更新。保存或更新密码库中的项目仍需确认。</string>
+    <string name="generator_history_usage_generated">仅生成</string>
+    <string name="generator_history_usage_copied">已复制</string>
+    <string name="generator_history_usage_used">已使用</string>
+    <string name="generator_history_type_all">全部类型</string>
+    <string name="generator_history_view_full">查看完整内容</string>
+    <string name="generator_history_full_value_title">完整内容</string>
+    <string name="generator_history_char_count">%1$d 个字符</string>
+    <string name="generator_history_item_actions">条目操作</string>
+    <string name="generator_history_copy_failed">复制失败</string>
 </resources>

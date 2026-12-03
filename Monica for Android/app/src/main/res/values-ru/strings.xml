@@ -1830,7 +1830,7 @@
     <string name="custom_mnemonic_words_optional">Свои мнемонические слова (необязательно)</string>
     <string name="custom_mnemonic_words_placeholder">Например: облако река клён</string>
     <string name="custom_mnemonic_words_hint">Разделяйте слова пробелами или запятыми. Сгенерированная фраза будет их использовать.</string>
-    <string name="generator_history_description">Здесь сохраняются только созданные пароли, которые вы копируете или выбираете для заполнения, — до 50 последних записей. Существующая история сохраняется.</string>
+    <string name="generator_history_description">Каждый созданный пароль сохраняется. «Только созданные» хранит последние 50 неиспользованных результатов; для скопированных, использованных и старых записей доступны ещё 50 мест. Копирование или сохранение обновляет ту же запись.</string>
     <string name="character_types">Типы символов</string>
     <string name="include_uppercase">Заглавные (A-Z)</string>
     <string name="include_lowercase">Строчные (a-z)</string>

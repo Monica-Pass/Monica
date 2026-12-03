@@ -1,0 +1,206 @@
+{
+  "date": "2026-12-03",
+  "version": "1.0.333 unreleased",
+  "roomVersion": 89,
+  "device": "MuMu Android35/x86_64; isolated synthetic user",
+  "editions": {
+    "main": {
+      "jvmTests": 22,
+      "jvmSuites": [
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillGeneratorPreferencesTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.data.GeneratorHistoryRecordsTest",
+          "tests": "6",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.data.HistoryFilterSettingsTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.security.SensitiveLocalStorageGuardTest",
+          "tests": "10",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.ui.screens.GeneratorHistoryRegressionGuardTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        }
+      ],
+      "deviceMethods": 19,
+      "deviceRunnerSeconds": 35.182,
+      "systemFontScale1_5Passed": true,
+      "debugBuildSeconds": 158.3643974999868,
+      "releaseBuildSeconds": 785.7630193999939,
+      "apks": {
+        "Monica-Android-x86_64-1.0.333-26120312-99.APK": "c64fcdfb08b6afa69d65c6721853db4d2d90ccd066fb8dd29391dce8144ff1d5",
+        "app-debug-androidTest.apk": "45e2c61a49bae4c9b2cedcb1d83cd50a96cecfc753c94b5c7880477b31c979ba"
+      },
+      "releaseArtifacts": {
+        "Monica-Android-x86_64-1.0.333-26120312-99.APK": "d71275233b8a0b0eb047fb0fe69eda4110f9e84b54d78fcc7fd8690832e379c2",
+        "mapping.txt": "c15a13b048511fb42fe1081e049149f3c1193baa22f5d6f2dcadeed98fd335c8"
+      },
+      "upgrade": {
+        "passed": true,
+        "oldPasswordUnlock": true,
+        "oldHistoryPreserved": true,
+        "newGenerationPreserved": true,
+        "sameRecordCopied": true,
+        "coldPidChanged": true,
+        "fullValueReadable": true
+      },
+      "restore": {
+        "passed": true,
+        "clearedOnlySyntheticHistoryThroughUi": true,
+        "restoredOldEncryptedFullBackup": true,
+        "originalHistoryReadable": true,
+        "keptLocalConfig": true
+      },
+      "samePackageAndSignatureConfirmed": true
+    },
+    "fd": {
+      "jvmTests": 22,
+      "jvmSuites": [
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillGeneratorPreferencesTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.data.GeneratorHistoryRecordsTest",
+          "tests": "6",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.data.HistoryFilterSettingsTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.security.SensitiveLocalStorageGuardTest",
+          "tests": "10",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.ui.screens.GeneratorHistoryRegressionGuardTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        }
+      ],
+      "deviceMethods": 19,
+      "deviceRunnerSeconds": 37.462,
+      "systemFontScale1_5Passed": true,
+      "debugBuildSeconds": 132.37250700000732,
+      "releaseBuildSeconds": 815.057352799995,
+      "apks": {
+        "Monica-Android-x86_64-1.0.333.apk": "7d738958e8ae13fe8e1f4cf66a69d5809324f4013447f3f75330eb3b436bf764",
+        "app-debug-androidTest.apk": "d2e3c97e52b334330acbcc303f9a8ab58c69ef14b2ed86ddae7cd92939f0b575"
+      },
+      "releaseArtifacts": {
+        "Monica-Android-x86_64-1.0.333.apk": "e7b1b8c72747d7c0a38ad3555055c3b9dbcfdc65732a97e67a41f7f05ddfcccc",
+        "mapping.txt": "c0e4a66d7c97ece597801aed1595297d893b6c027145d131211199f6fd50c569"
+      },
+      "upgrade": {
+        "passed": true,
+        "oldPasswordUnlock": true,
+        "oldHistoryPreserved": true,
+        "newGenerationPreserved": true,
+        "sameRecordCopied": true,
+        "coldPidChanged": true,
+        "fullValueReadable": true
+      },
+      "restore": {
+        "passed": true,
+        "clearedOnlySyntheticHistoryThroughUi": true,
+        "restoredOldEncryptedFullBackup": true,
+        "originalHistoryReadable": true,
+        "keptLocalConfig": true
+      },
+      "samePackageAndSignatureConfirmed": true
+    }
+  },
+  "source": {
+    "shared": {
+      "app/src/androidTest/java/takagi/ru/monica/ui/GeneratorHistoryInstrumentedTest.kt": "ac67288fbbcb4d8805f5861a5c92915477e092655b61d7dd6c7e9e5826408552",
+      "app/src/main/java/takagi/ru/monica/data/HistoryFilterPreferences.kt": "7eea05136266adb85c0810aa96bb5c873709841abe1340dc7c7b47cdd14451dc",
+      "app/src/main/java/takagi/ru/monica/data/PasswordGenerationHistory.kt": "ec3ae429c2721f3be8fe4563a2ba3f8b71b92b8f7ffec46d1323225f5672bddf",
+      "app/src/main/java/takagi/ru/monica/data/PasswordHistoryManager.kt": "c0b01defa442685c2e27c69da85182e9be4295d791065e987b8d33d1df8398d1",
+      "app/src/main/java/takagi/ru/monica/ui/screens/GeneratorHistoryComponents.kt": "cc725f6f79bc30e5e5f07a4158463c5d59efc2be28fba1292627fab246906363",
+      "app/src/main/java/takagi/ru/monica/ui/screens/GeneratorHistorySheet.kt": "f68a86dfc43b326445ba2b85f939724659721f2ef30894827e807fe729c011b8",
+      "app/src/main/java/takagi/ru/monica/ui/screens/GeneratorScreen.kt": "b113d5ea55855c97459e3939f9ed826d62e8d8274ad82f417c252546b80cad87",
+      "app/src/main/java/takagi/ru/monica/viewmodel/GeneratorViewModel.kt": "749a76b6fc529f83bd4f43c49d32f3f0ba7f99bafd81240360df6cdbe51981c6",
+      "app/src/main/res/values-ar/generator_history_filters.xml": "b67e0d7cbdf7bbe7239df87a603f9fe99865a8330fe205e48af3602641a987e3",
+      "app/src/main/res/values-b+lzh/generator_history_filters.xml": "49e8026c3a4913ce4e08f7988d62b2a3ea7255de707478e44cf6f57609e08a24",
+      "app/src/main/res/values-b+zh+Hant+TW/generator_history_filters.xml": "c752ff7d63b1888eef6e75aea31cc4b6ff6254388d3fc98bfecc00e36a81325b",
+      "app/src/main/res/values-b+zh+Hant/generator_history_filters.xml": "bd0b8589009828b66b769ce4320504afa8c42867756d608043b4d5f34d3f3089",
+      "app/src/main/res/values-de/generator_history_filters.xml": "339909d322b081223b108f64b810437ac0cf3ec9da879104e3320ea5ebe6f590",
+      "app/src/main/res/values-es/generator_history_filters.xml": "bbfd45c337b25bc78baab6c5ac3a0898c8e1341d674bd9f5459adb309f0929c9",
+      "app/src/main/res/values-fr/generator_history_filters.xml": "bb7216f711404043f8d7079c52127c64c5e5125fbf1f9b33e73984636c3b161b",
+      "app/src/main/res/values-in/generator_history_filters.xml": "3ceb6eff71b8f3eb9f7360ca5eb19e9708d28ef3d7c1a57ce9340bd912cee259",
+      "app/src/main/res/values-it/generator_history_filters.xml": "c703d26cc999710bf11b52b670a8dd4b42e71651022d9a8a25f2cf689c78872a",
+      "app/src/main/res/values-ja/generator_history_filters.xml": "80dd3042042ab63e2b4a164e745bf353f7493361b04dbe9971b8f19d8335fafe",
+      "app/src/main/res/values-ko/generator_history_filters.xml": "93e99c2a03cfd10f390392aff8447dc0bef9f99b516c3543ebe7859ba9b015aa",
+      "app/src/main/res/values-pl/generator_history_filters.xml": "9ad53f7dbde4714a355a28ddaad381b7147bf60eb54b72675829dfbcdaa97aa0",
+      "app/src/main/res/values-pt-rBR/generator_history_filters.xml": "172732522d8a0929a00b484ceea73c27d91ed8daf745d5f60c33357171a20860",
+      "app/src/main/res/values-pt/generator_history_filters.xml": "f3fd18d21f7de20927882731e2ef7c0f72d0a1dacdbc47e262e343da0973c994",
+      "app/src/main/res/values-ru/generator_history_filters.xml": "94dbbe0aff59db02fc70f9974c4fc28f27cf261da220de574269f9f64825e1d9",
+      "app/src/main/res/values-tr/generator_history_filters.xml": "180255b93601dcd295edd4d108eb94120b8e533b1d1c6e3fa731664b2d0cfe89",
+      "app/src/main/res/values-vi/generator_history_filters.xml": "4da047cbc2600eceb8454a2d920b49babe0a0a2139632cc5cdc4911a324e73b0",
+      "app/src/main/res/values-zh/generator_history_filters.xml": "a366a8a96127f11ed0cb3bdf1b07425f1d81bb823cc0896569767b54d9ef1709",
+      "app/src/main/res/values/generator_history_filters.xml": "99671b0e96cd7739e0eb38aa984a7f34b378f83505dbc924991ceb66ec4aec93",
+      "app/src/test/java/takagi/ru/monica/data/GeneratorHistoryRecordsTest.kt": "bf8814ed19f81d694931f0ab644ad2b1d3c40d448aa43e65907d6d6b7bb29e74"
+    },
+    "localeConfigurations": 19,
+    "localizedKeys": 13,
+    "roomVersionUnchanged": 89
+  },
+  "cleanup": {
+    "ownedUserRemoved": 18,
+    "originalUserRestored": 0,
+    "originalUsersPreserved": [
+      "0",
+      "10",
+      "11",
+      "12",
+      "15",
+      "16",
+      "19"
+    ],
+    "isolatedPackagesRemoved": 6,
+    "mumuKeptRunning": true,
+    "fontSettingsRestored": true,
+    "duplicateFinalArtifacts": 0,
+    "reclaimedBytes": 0
+  },
+  "limits": [
+    "Synthetic data; no physical OEM/ARM64 testing or FPS comparison.",
+    "Isolated same-package, same debug-certificate minified Release upgrade; no production signing key or user vault used.",
+    "System autofill entry points were not rerun in this UI task; shared history storage/regression tests passed."
+  ]
+}

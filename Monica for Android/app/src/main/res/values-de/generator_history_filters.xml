@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">Keine Einträge in dieser Kategorie</string>
     <string name="generator_history_show_all">Alle anzeigen</string>
     <string name="generator_history_vault_hint">Der Verlauf bedeutet nicht, dass der Tresor aktualisiert wurde. Speichern oder Aktualisieren eines Tresoreintrags erfordert weiterhin eine Bestätigung.</string>
+    <string name="generator_history_usage_generated">Nur erzeugt</string>
+    <string name="generator_history_usage_copied">Kopiert</string>
+    <string name="generator_history_usage_used">Verwendet</string>
+    <string name="generator_history_type_all">Alle Typen</string>
+    <string name="generator_history_view_full">Vollständigen Wert ansehen</string>
+    <string name="generator_history_full_value_title">Vollständiger Wert</string>
+    <string name="generator_history_char_count">%1$d Zeichen</string>
+    <string name="generator_history_item_actions">Eintragsaktionen</string>
+    <string name="generator_history_copy_failed">Kopieren fehlgeschlagen</string>
 </resources>

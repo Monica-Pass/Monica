@@ -4,4 +4,13 @@
     <string name="generator_history_no_matches">В этой категории нет записей</string>
     <string name="generator_history_show_all">Показать все</string>
     <string name="generator_history_vault_hint">История генерации не означает, что хранилище обновлено. Сохранение или обновление записи по-прежнему требует подтверждения.</string>
+    <string name="generator_history_usage_generated">Только созданные</string>
+    <string name="generator_history_usage_copied">Скопированные</string>
+    <string name="generator_history_usage_used">Использованные</string>
+    <string name="generator_history_type_all">Все типы</string>
+    <string name="generator_history_view_full">Показать полностью</string>
+    <string name="generator_history_full_value_title">Полное значение</string>
+    <string name="generator_history_char_count">%1$d символов</string>
+    <string name="generator_history_item_actions">Действия с записью</string>
+    <string name="generator_history_copy_failed">Не удалось скопировать</string>
 </resources>

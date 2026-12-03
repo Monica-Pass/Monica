@@ -2012,7 +2012,7 @@
     <string name="custom_mnemonic_words_optional">自訂助記詞（可選）</string>
     <string name="custom_mnemonic_words_placeholder">例如: 雲 河 楓葉</string>
     <string name="custom_mnemonic_words_hint">可用空格或逗號分隔多個詞，產生時會混入這些詞。</string>
-    <string name="generator_history_description">僅記錄複製或選擇填寫的產生密碼，最多保留最近 50 筆。既有歷史繼續保留。</string>
+    <string name="generator_history_description">每次產生的密碼都會保留。「僅產生」保留最近 50 筆未使用結果；已複製、已使用和舊紀錄另保留 50 筆。複製或儲存會更新同一筆紀錄。</string>
     <string name="character_types">字元類型</string>
     <string name="include_uppercase">包含大寫字母 (A-Z)</string>
     <string name="include_lowercase">包含小寫字母 (a-z)</string>
