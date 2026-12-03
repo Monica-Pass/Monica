@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_notification_fill">Tự động điền qua thông báo trực tiếp</string>
-    <string name="live_notification_fill_desc">Hiện thông báo khi Monica có thể điền vào trường hiện tại. Cần bật tự động điền của Android và cấp quyền thông báo. Điền từ thông báo cũng cần dịch vụ hỗ trợ tiếp cận của Monica.</string>
+    <string name="live_notification_fill_desc">Hiện tùy chọn điền trong thông báo khi tính năng tự động điền của Android nhận diện ô nhập. Cho phép thông báo; chỉ yêu cầu trợ năng khi chọn điền bằng trợ năng.</string>
     <string name="live_notification_prompt">Có thể tự động điền</string>
     <string name="live_notification_action">Nhấn để xem các tùy chọn</string>
     <string name="live_notification_setup_message">Để điền từ thông báo, hãy bật Monica trong cài đặt hỗ trợ tiếp cận. Sau đó quay lại ô ban đầu và nhấn thông báo mới. Tự động điền từ bàn phím không cần dịch vụ này.</string>

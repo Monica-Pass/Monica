@@ -40,6 +40,7 @@ internal object LiveFillNotification {
     fun show(context: Context, request: LiveFillRequest) {
         val app = context.applicationContext
         clear(app)
+        ActiveFillNotificationHelper.dismissNotification(app)
         val manager = app.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled() || LiveUpdateNotifications.isDeviceLocked(app)) return
         manager.createNotificationChannel(NotificationChannel(CHANNEL, app.getString(R.string.live_notification_fill),
@@ -109,6 +110,9 @@ internal object LiveFillNotification {
     fun isCurrent(context: Context, token: Uri?): Boolean = token != null && token == activeToken &&
         android.os.SystemClock.elapsedRealtime() < deadline && !LiveUpdateNotifications.isDeviceLocked(context) &&
         context.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
+
+    internal fun hasCurrentOffer(context: Context, packageName: String): Boolean =
+        request?.args?.applicationId == packageName && isCurrent(context, activeToken)
 
     fun close(context: Context, token: Uri?) { if (token != null && token == activeToken) clear(context) }
 

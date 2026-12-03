@@ -1993,19 +1993,77 @@ class AutofillFlowInstrumentedTest {
         unlockActionPicker(NATIVE_TITLE)
     } }
 
-    @Test fun liveNotificationWithoutAccessibilityShowsSetupAndCancelKeepsFieldsEmpty() = runBlocking {
+    @Test fun liveNotificationWithoutAccessibilityAllowsCopyAndOnlyPromptsForExplicitFill() = runBlocking {
         val old = preferences.liveNotificationFill.first()
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+        suspend fun assertCopied(expected: String) = kotlinx.coroutines.withTimeout(5_000) {
+            while (withContext(Dispatchers.Main) { clipboard.primaryClip?.getItemAt(0)?.text?.toString() } != expected) delay(50)
+        }
         try {
             assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
             preferences.setLiveNotificationFill(true)
+            AutofillSessionGrants.clear()
+            SessionManager.markLocked()
             open("standard")
             focusLiveField()
             tapLiveOffer()
+            unlockActionPicker(NATIVE_TITLE)
+            clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.copy_username) })
+            assertCopied(AutofillFormFixtureActivity.USERNAME)
+            clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) })
             waitNode { it.text?.toString() == context.getString(R.string.live_notification_setup_message) }
             clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.cancel) })
+            clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.copy_password) })
+            assertCopied(AutofillFormFixtureActivity.PASSWORD)
+            clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) })
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_open_settings) })
+            waitNode { it.packageName?.toString() == "com.android.settings" }
+            assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+            ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
             expectStatus("user=EMPTY password=EMPTY")
-        } finally { preferences.setLiveNotificationFill(old) }
+        } finally {
+            instrumentation.runOnMainSync { clipboard.clearPrimaryClip() }
+            preferences.setLiveNotificationFill(old)
+        }
     }
+
+    @Test fun unifiedNotificationKeepsTheOptionalAccessibilityTrigger() = runBlocking { withLiveFill {
+        AutofillSessionGrants.clear()
+        SessionManager.markLocked()
+        open("standard", accessibilityOnly = true)
+        focusLiveField()
+        kotlinx.coroutines.withTimeout(8_000) {
+            while (notifications.activeNotifications.none { it.notification.channelId == "active_fill_channel" }) delay(50)
+        }
+        assertTrue(notifications.activeNotifications.none { it.notification.channelId == LiveFillNotification.CHANNEL })
+        assertTrue(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
+        clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.autofill_active_fill_notification_content_title) })
+        unlockActionPicker(NATIVE_TITLE)
+        clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+        clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) })
+        expectStatus("user=OK password=OK")
+    } }
+
+    @Test fun unifiedNotificationDoesNotDuplicateTheAccessibilityOfferAndDisablesBoth() = runBlocking { withLiveFill {
+        open("standard")
+        focusLiveField()
+        awaitLivePendingIntent()
+        delay(400) // Let the optional accessibility callback finish its bound-login lookup.
+        assertEquals(1, notifications.activeNotifications.count {
+            it.notification.channelId in setOf(LiveFillNotification.CHANNEL, "active_fill_channel")
+        })
+        val pending = awaitLivePendingIntent()
+        preferences.setActiveFillNotificationEnabled(false)
+        assertFalse(preferences.liveNotificationFill.first())
+        assertTrue(notifications.activeNotifications.none {
+            it.notification.channelId in setOf(LiveFillNotification.CHANNEL, "active_fill_channel")
+        })
+        assertPendingIntentCanceled(pending)
+    } }
 
     @Test fun liveNotificationCancelCannotReplayAndLeavesFieldsEmpty() = runBlocking { withLiveFill {
         AutofillSessionGrants.clear()
@@ -2099,7 +2157,7 @@ class AutofillFlowInstrumentedTest {
         tapLiveOffer()
         unlockActionPicker(NATIVE_TITLE)
         clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
-        val action = waitNode { it.text?.toString() == context.getString(R.string.autofill) ||
+        val action = waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) ||
             (it.contentDescription?.toString() == "fixture-status" && it.text?.toString() == "user=OK password=OK") }
         if (action.contentDescription?.toString() != "fixture-status") clickLiveNode(action)
         expectStatus("user=OK password=OK")
@@ -2114,7 +2172,7 @@ class AutofillFlowInstrumentedTest {
         tapLiveOffer()
         unlockActionPicker(WEB_TITLE)
         clickLiveNode(waitNode { it.text?.toString() == WEB_TITLE })
-        val action = waitNode { it.text?.toString() == context.getString(R.string.autofill) ||
+        val action = waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) ||
             (it.contentDescription?.toString() == "fixture-status" && it.text?.toString() == "user=OK password=OK") }
         if (action.contentDescription?.toString() != "fixture-status") clickLiveNode(action)
         expectStatus("user=OK password=OK")
@@ -2135,7 +2193,7 @@ class AutofillFlowInstrumentedTest {
             unlockActionPicker(WEB_TITLE)
             clickLiveNode(waitNode { it.text?.toString() == WEB_TITLE })
             val receipt = "Browser fill verified"
-            val next = waitNode { it.text?.toString() in setOf(context.getString(R.string.autofill), receipt) }
+            val next = waitNode { it.text?.toString() in setOf(context.getString(R.string.autofill_accessibility_fill), receipt) }
             if (next.text?.toString() != receipt) clickLiveNode(next)
             waitNode { it.packageName?.toString() == "com.android.chrome" && it.text?.toString() == receipt }
         }

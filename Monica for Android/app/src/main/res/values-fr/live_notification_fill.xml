@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_notification_fill">Remplissage par notification en direct</string>
-    <string name="live_notification_fill_desc">Affiche une notification lorsque Monica peut remplir le champ actif. Activez le remplissage automatique Android et autorisez les notifications. Le remplissage depuis une notification nécessite aussi le service d’accessibilité de Monica.</string>
+    <string name="live_notification_fill_desc">Affiche les options dans une notification quand Android détecte un champ à remplir. Autorisez les notifications ; l’accessibilité n’est demandée que pour le remplissage via l’accessibilité.</string>
     <string name="live_notification_prompt">Remplissage automatique disponible</string>
     <string name="live_notification_action">Touchez pour afficher les options</string>
     <string name="live_notification_setup_message">Pour remplir depuis une notification, activez Monica dans les paramètres d’accessibilité. Revenez ensuite au champ initial et touchez une nouvelle notification. Le remplissage automatique du clavier ne nécessite pas ce service.</string>

@@ -615,6 +615,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     iconCardsEnabled = settings.iconCardsEnabled,
                     isManualMode = isManualMode,
                     liveNotificationMode = liveNotificationMode,
+                    notificationEntry = liveNotificationMode || manualTargetPackage != null,
                     showTargetContextInManualMode = imeMode,
                     manualModeReason = manualModeReason,
                     onAutofillRequested = ::handleAutofill,
@@ -1881,6 +1882,7 @@ private fun AutofillPickerContent(
     iconCardsEnabled: Boolean = false,
     isManualMode: Boolean = false,
     liveNotificationMode: Boolean = false,
+    notificationEntry: Boolean = false,
     showTargetContextInManualMode: Boolean = false,
     manualModeReason: String = "unknown",
     onAutofillRequested: (PasswordEntry, Boolean, Long) -> Unit,
@@ -2065,12 +2067,15 @@ private fun AutofillPickerContent(
         else -> stringResource(R.string.item_type_password)
     }
     val canDirectFillBankCard = !isManualMode &&
+        (!notificationEntry || MonicaAccessibilityService.isCredentialFillAvailable(context)) &&
         !args.autofillIds.isNullOrEmpty() &&
         requestProfile.wantsBankCards
     val canDirectFillDocument = !isManualMode &&
+        (!notificationEntry || MonicaAccessibilityService.isCredentialFillAvailable(context)) &&
         !args.autofillIds.isNullOrEmpty() &&
         requestProfile.wantsDocuments
     val canDirectFillBillingAddress = !isManualMode &&
+        (!notificationEntry || MonicaAccessibilityService.isCredentialFillAvailable(context)) &&
         !args.autofillIds.isNullOrEmpty() &&
         requestProfile.wantsBillingAddresses
 
@@ -2116,14 +2121,14 @@ private fun AutofillPickerContent(
         return
     }
 
-    var showAccessibilitySetup by remember { mutableStateOf(liveNotificationMode && !MonicaAccessibilityService.isCredentialFillAvailable(context)) }
+    var showAccessibilitySetup by remember { mutableStateOf(false) }
     val requestAccessibilityFill: (PasswordEntry) -> Unit = { password ->
         if (MonicaAccessibilityService.isCredentialFillAvailable(context)) onAccessibilityFill(password)
         else showAccessibilitySetup = true
     }
     if (showAccessibilitySetup) {
         AlertDialog(
-            onDismissRequest = { showAccessibilitySetup = false; if (liveNotificationMode) onClose() },
+            onDismissRequest = { showAccessibilitySetup = false },
             title = { Text(stringResource(R.string.autofill_accessibility_fill)) },
             text = { Text(stringResource(if (liveNotificationMode) R.string.live_notification_setup_message else R.string.autofill_accessibility_setup_message)) },
             confirmButton = { TextButton(onClick = {
@@ -2131,7 +2136,7 @@ private fun AutofillPickerContent(
                 context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 if (liveNotificationMode) onClose()
             }) { Text(stringResource(R.string.autofill_accessibility_open_settings)) } },
-            dismissButton = { TextButton(onClick = { showAccessibilitySetup = false; if (liveNotificationMode) onClose() }) {
+            dismissButton = { TextButton(onClick = { showAccessibilitySetup = false }) {
                 Text(stringResource(R.string.cancel))
             } },
         )
@@ -2977,6 +2982,7 @@ private fun AutofillPickerContent(
             if (authorizedForRead() && canPublishCredentials()) onGeneratedPasswordShown(generatedPassword)
         }
         GeneratedPasswordBottomSheet(
+            fillLabelRes = if (notificationEntry) R.string.autofill_accessibility_fill else R.string.autofill_generated_password_fill,
             password = generatedPassword,
             options = generatedPasswordOptions,
             onRefresh = { generatedPassword = generateAutofillPassword(generatedPasswordOptions) },
@@ -3016,7 +3022,10 @@ private fun AutofillPickerContent(
             },
             onFill = {
                 showGeneratedPasswordSheet = false
-                if (authorizedForRead()) onFillGeneratedPassword(generatedPassword)
+                if (authorizedForRead()) {
+                    if (notificationEntry && !MonicaAccessibilityService.isCredentialFillAvailable(context)) showAccessibilitySetup = true
+                    else onFillGeneratedPassword(generatedPassword)
+                }
             },
             onSaveAsNew = {
                 showGeneratedPasswordSheet = false
@@ -3215,6 +3224,7 @@ private fun AutofillPickerContent(
                                                     credentialLabel = credentialNumbers[password.id]?.let { stringResource(R.string.project_credential_password_number, it) },
                                                     iconCardsEnabled = iconCardsEnabled,
                                                     showSmartCopyOptions = hasNotificationPermission,
+                                                    showFrameworkFillActions = !notificationEntry,
                                                     onAction = handlePasswordAction
                                                 )
                                             }
@@ -3273,6 +3283,7 @@ private fun AutofillPickerContent(
                                                 showDropdownMenu = true,
                                                 iconCardsEnabled = iconCardsEnabled,
                                                 showSmartCopyOptions = hasNotificationPermission,
+                                                showFrameworkFillActions = !notificationEntry,
                                                 onAction = handlePasswordAction
                                             )
                                         }
@@ -3432,6 +3443,7 @@ private fun AutofillPickerContent(
                     onAutofill = { onAutofill(password, false) },
                     onAutofillAndSaveUri = { onAutofill(password, true) },
                     onAccessibilityFill = { requestAccessibilityFill(password) },
+                    showFrameworkFillActions = !notificationEntry,
                     onBack = { currentScreen = "list" }
                 )
             }
@@ -3540,7 +3552,7 @@ private fun AutofillPickerContent(
                                 source.load()
                                 if (!isCurrentLoadScope() || !authorizedForRead() || !canPublishCredentials()) return@launch
                                 val savedEntry = source.getSavedRoomEntry(firstPasswordId)
-                                if (savedEntry != null && isCurrentLoadScope()) {
+                                if (savedEntry != null && isCurrentLoadScope() && !notificationEntry) {
                                     onAutofill(savedEntry, !AutofillPasswordSource.isMdbx(savedEntry))
                                 } else if (isCurrentLoadScope()) {
                                     navigateBackToList()
@@ -4084,6 +4096,7 @@ internal fun GeneratorPreferences.toAutofillPasswordGeneratorOptions(): Autofill
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GeneratedPasswordBottomSheet(
+    fillLabelRes: Int = R.string.autofill_generated_password_fill,
     password: String,
     options: AutofillPasswordGeneratorOptions,
     onRefresh: () -> Unit,
@@ -4195,7 +4208,7 @@ private fun GeneratedPasswordBottomSheet(
                         .height(44.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(text = stringResource(R.string.autofill_generated_password_fill))
+                    Text(text = stringResource(fillLabelRes))
                 }
             }
 

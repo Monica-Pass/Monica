@@ -1,5 +1,7 @@
 # Live notification autofill in 1.0.333
 
+This report records the earlier implementation. The two switches and entry-time accessibility prompt described below have since been replaced; see [Unified live notification fill](unified-fill-notification-333.md) for the current behavior and its separate verification results.
+
 Live notification autofill is off by default in Autofill settings. Enable Monica as the Android autofill provider and allow notifications. A notification tap now opens the existing Monica picker directly, with its normal identity verification. Returning the selected values to the original form requires Monica accessibility; without it, the picker explains setup and cancellation leaves the form untouched. Ordinary Android autofill does not need accessibility.
 
 ## Settings location

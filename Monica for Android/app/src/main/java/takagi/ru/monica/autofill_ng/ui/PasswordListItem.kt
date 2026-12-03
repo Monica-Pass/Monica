@@ -96,6 +96,7 @@ fun PasswordListItem(
     showDropdownMenu: Boolean = false,
     iconCardsEnabled: Boolean = false,
     showSmartCopyOptions: Boolean = false,
+    showFrameworkFillActions: Boolean = true,
     onPrepareAutofill: ((PasswordEntry) -> Unit)? = null,
     onAction: ((PasswordItemAction) -> Unit)? = null,
     onItemClick: (() -> Unit)? = null,
@@ -178,7 +179,8 @@ fun PasswordListItem(
             if (showDropdownMenu && onAction != null) {
                 if (expanded) {
                     PasswordActionDialog(password, displayUsername, credentialLabel,
-                        showSmartCopyOptions, onDismiss = { expanded = false }, onAction = onAction)
+                        showSmartCopyOptions, onDismiss = { expanded = false }, onAction = onAction,
+                        showFrameworkFillActions = showFrameworkFillActions)
                 }
             }
         }
@@ -381,6 +383,7 @@ fun SuggestedPasswordListItem(
     displayUsernameOverride: String? = null,
     iconCardsEnabled: Boolean = false,
     showSmartCopyOptions: Boolean = false,
+    showFrameworkFillActions: Boolean = true,
     onPrepareAutofill: ((PasswordEntry) -> Unit)? = null,
     onAction: (PasswordItemAction) -> Unit,
     modifier: Modifier = Modifier
@@ -448,7 +451,8 @@ fun SuggestedPasswordListItem(
             // Shared centered action dialog
             if (expanded) {
                 PasswordActionDialog(password, displayUsername, credentialLabel,
-                    showSmartCopyOptions, onDismiss = { expanded = false }, onAction = onAction)
+                    showSmartCopyOptions, onDismiss = { expanded = false }, onAction = onAction,
+                        showFrameworkFillActions = showFrameworkFillActions)
             }
         }
     }

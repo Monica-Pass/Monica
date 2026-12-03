@@ -25,7 +25,7 @@ object ActiveFillNotificationHelper {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                context.getString(R.string.autofill_active_fill_channel_name),
+                context.getString(R.string.live_notification_fill),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = context.getString(R.string.autofill_active_fill_channel_desc)
@@ -56,6 +56,8 @@ object ActiveFillNotificationHelper {
     }
 
     fun showActiveFillNotification(context: Context, packageName: String, appName: String): Boolean {
+        if (takagi.ru.monica.notifications.LiveUpdateNotifications.isDeviceLocked(context) ||
+            LiveFillNotification.hasCurrentOffer(context, packageName)) return false
         createChannel(context)
         if (!canPost(context)) {
             android.util.Log.w("ActiveFill", "Notifications unavailable, skip active fill prompt")
@@ -89,7 +91,8 @@ object ActiveFillNotificationHelper {
             .build()
 
         return try {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID,
+                takagi.ru.monica.notifications.LiveUpdateNotifications.enhance(context, notification, context.getString(R.string.autofill)))
             true
         } catch (e: SecurityException) {
             takagi.ru.monica.autofill_ng.core.AutofillLogger.w("ActiveFill", "Notification permission not granted", e)

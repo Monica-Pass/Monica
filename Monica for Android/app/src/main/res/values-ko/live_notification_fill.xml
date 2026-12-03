@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_notification_fill">실시간 알림으로 자동 완성</string>
-    <string name="live_notification_fill_desc">Monica가 현재 입력란을 채울 수 있으면 알림을 표시합니다. Android 자동 완성과 알림 권한이 필요합니다. 알림에서 입력하려면 Monica 접근성 서비스도 필요합니다.</string>
+    <string name="live_notification_fill_desc">Android 자동 완성이 입력란을 감지하면 알림에 입력 옵션을 표시합니다. 알림을 허용해 주세요. 접근성 권한은 접근성 입력을 선택할 때만 요청합니다.</string>
     <string name="live_notification_prompt">자동 완성 가능</string>
     <string name="live_notification_action">탭하여 입력 옵션 보기</string>
     <string name="live_notification_setup_message">알림에서 입력하려면 접근성 설정에서 Monica를 켜세요. 그런 다음 원래 입력란으로 돌아가 새 알림을 누르세요. 키보드 자동 완성에는 이 권한이 필요하지 않습니다.</string>

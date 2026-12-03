@@ -147,25 +147,26 @@ class AutofillPreferences(private val context: Context) {
         }
     }
 
-    val liveNotificationFill = context.dataStore.data.map { it[browserPrompt] ?: false }
-
-    suspend fun setLiveNotificationFill(enabled: Boolean) {
-        context.dataStore.edit { it[browserPrompt] = enabled }
-        if (!enabled) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
-            LiveFillNotification.clear(context)
-        }
-    }
-
+    // Both legacy switches represent the same feature. Preserve either opt-in on upgrade.
     val isActiveFillNotificationEnabled: Flow<Boolean> = context.dataStore.data.map { preferences ->
-        preferences[KEY_ACTIVE_FILL_NOTIFICATION_ENABLED] ?: false
+        (preferences[KEY_ACTIVE_FILL_NOTIFICATION_ENABLED] ?: false) || (preferences[browserPrompt] ?: false)
     }
+    val liveNotificationFill: Flow<Boolean> = isActiveFillNotificationEnabled
+
+    suspend fun setLiveNotificationFill(enabled: Boolean) = setActiveFillNotificationEnabled(enabled)
 
     suspend fun setActiveFillNotificationEnabled(enabled: Boolean) {
         context.dataStore.edit { preferences ->
+            // Write both keys together so disabling also survives an older-version restore.
             preferences[KEY_ACTIVE_FILL_NOTIFICATION_ENABLED] = enabled
+            preferences[browserPrompt] = enabled
+        }
+        if (!enabled) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+            LiveFillNotification.clear(context)
+            ActiveFillNotificationHelper.dismissNotification(context)
         }
     }
-    
+
     /**
      * 域名匹配策略
      */

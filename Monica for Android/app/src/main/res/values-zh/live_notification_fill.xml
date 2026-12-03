@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_notification_fill">实况通知填充</string>
-    <string name="live_notification_fill_desc">当 Monica 可以填充当前输入框时显示通知。需要启用系统自动填充并允许通知。 通过通知填写还需要开启 Monica 无障碍服务。</string>
+    <string name="live_notification_fill_desc">系统自动填充识别到输入框时显示通知，需允许通知。进入后可选择项目或复制；只有选择「无障碍填充」时才需要开启无障碍服务。</string>
     <string name="live_notification_prompt">此处可以自动填充</string>
     <string name="live_notification_action">点按查看填充选项</string>
     <string name="live_notification_setup_message">通过通知填写需要开启 Monica 无障碍服务。开启后请回到原输入框，点击新通知。键盘中的系统自动填充无需此权限。</string>

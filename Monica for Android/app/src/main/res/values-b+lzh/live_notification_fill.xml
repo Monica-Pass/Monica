@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_notification_fill">即時通知填入</string>
-    <string name="live_notification_fill_desc">Monica 可填此欄時則告之。須啟自動填入，並許通知。 循通知填入，尚須啟 Monica 無障礙服務。</string>
+    <string name="live_notification_fill_desc">系統識得輸入欄，則以通知示之，須許通知。入內可選項或複製；惟選無障礙填入，方須啟其服務。</string>
     <string name="live_notification_prompt">此欄可填</string>
     <string name="live_notification_action">按以擇項</string>
     <string name="live_notification_setup_message">循通知填入，須啟 Monica 無障礙服務。啟後返原欄，按新通知。鍵盤自動填入毋須此權。</string>

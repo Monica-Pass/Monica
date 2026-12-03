@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -357,7 +358,6 @@ class SettingsSearchInstrumentedTest {
     @Test fun liveFillSearchOpensAutofillAndPreservesTheExistingPreference() {
         val preferences = takagi.ru.monica.autofill_ng.AutofillPreferences(context)
         val original = runBlocking { preferences.liveNotificationFill.first() }
-        val activeNotification = runBlocking { preferences.isActiveFillNotificationEnabled.first() }
         try {
             runBlocking { preferences.setLiveNotificationFill(true) }
             show()
@@ -369,7 +369,7 @@ class SettingsSearchInstrumentedTest {
             assertTrue(runBlocking { preferences.liveNotificationFill.first() })
             compose.onNodeWithText("实况通知填充").performClick()
             compose.waitUntil(5_000) { !runBlocking { preferences.liveNotificationFill.first() } }
-            assertEquals(activeNotification, runBlocking { preferences.isActiveFillNotificationEnabled.first() })
+            assertFalse(runBlocking { preferences.isActiveFillNotificationEnabled.first() })
         } finally {
             runBlocking { preferences.setLiveNotificationFill(original) }
         }

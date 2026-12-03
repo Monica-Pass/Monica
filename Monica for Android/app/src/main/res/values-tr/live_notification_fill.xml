@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_notification_fill">Canlı bildirimle otomatik doldurma</string>
-    <string name="live_notification_fill_desc">Monica geçerli alanı doldurabildiğinde bildirim gösterir. Android otomatik doldurma ve bildirim izni gerekir. Bildirimden doldurma için Monica erişilebilirlik hizmeti de gerekir.</string>
+    <string name="live_notification_fill_desc">Android otomatik doldurma bir alan algıladığında bildirimde doldurma seçeneklerini gösterir. Bildirimlere izin verin; erişilebilirlik yalnızca erişilebilirlikle doldurma seçildiğinde istenir.</string>
     <string name="live_notification_prompt">Otomatik doldurma kullanılabilir</string>
     <string name="live_notification_action">Seçenekleri görmek için dokunun</string>
     <string name="live_notification_setup_message">Bildirimden doldurmak için erişilebilirlik ayarlarında Monica uygulamasını etkinleştirin. Ardından asıl alana dönüp yeni bir bildirime dokunun. Klavye otomatik doldurması bu hizmeti gerektirmez.</string>
