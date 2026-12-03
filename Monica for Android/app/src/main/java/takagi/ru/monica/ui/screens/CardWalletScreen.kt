@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -165,6 +166,7 @@ import takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget
 import takagi.ru.monica.ui.components.UnifiedMoveToCategoryBottomSheet
 import takagi.ru.monica.ui.components.toUnifiedMoveInitialSource
 import takagi.ru.monica.ui.gestures.SwipeActions
+import takagi.ru.monica.ui.password.showsNearbySyncMenu
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
 import takagi.ru.monica.sync.SyncDiagnostics
 import takagi.ru.monica.sync.SyncItemKind
@@ -977,12 +979,13 @@ fun CardWalletScreen(
                     }
                     PasswordTopActionsDropdownMenu(
                         expanded = showTopActionsMenu,
+                        showNearbySync = selectedCategoryFilter.showsNearbySyncMenu(),
                         onDismissRequest = { showTopActionsMenu = false }
                     ) {
                         DatabaseManagerMenuItem(selectedCategoryFilter.managerDatabase()) { showTopActionsMenu = false }
 
                             if (showStandaloneSettingsEntry) {
-                                DropdownMenuItem(
+                                TopActionsMenuItem(
                                     text = { Text(stringResource(R.string.nav_settings)) },
                                     leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
                                     onClick = {
@@ -993,7 +996,7 @@ fun CardWalletScreen(
                             }
                             // CHIP_MENU 模式下类型筛选已并入快捷筛选，避免重复入口
                             if (appSettings.categorySelectionUiMode != takagi.ru.monica.data.CategorySelectionUiMode.CHIP_MENU) {
-                            DropdownMenuItem(
+                            TopActionsMenuItem(
                                 text = { Text(stringResource(R.string.filter_all)) },
                                 leadingIcon = { Icon(Icons.Default.FilterList, contentDescription = null) },
                                 trailingIcon = {
@@ -1006,7 +1009,7 @@ fun CardWalletScreen(
                                     onTabSelected(CardWalletTab.ALL)
                                 }
                             )
-                            DropdownMenuItem(
+                            TopActionsMenuItem(
                                 text = { Text(stringResource(R.string.nav_bank_cards_short)) },
                                 leadingIcon = { Icon(Icons.Default.CreditCard, contentDescription = null) },
                                 trailingIcon = {
@@ -1019,7 +1022,7 @@ fun CardWalletScreen(
                                     onTabSelected(CardWalletTab.BANK_CARDS)
                                 }
                             )
-                            DropdownMenuItem(
+                            TopActionsMenuItem(
                                 text = { Text(stringResource(R.string.nav_documents_short)) },
                                 leadingIcon = { Icon(Icons.Default.Description, contentDescription = null) },
                                 trailingIcon = {
@@ -1032,7 +1035,7 @@ fun CardWalletScreen(
                                     onTabSelected(CardWalletTab.DOCUMENTS)
                                 }
                             )
-                            DropdownMenuItem(
+                            TopActionsMenuItem(
                                 text = { Text(stringResource(R.string.billing_address)) },
                                 leadingIcon = { Icon(Icons.Default.Home, contentDescription = null) },
                                 trailingIcon = {
@@ -1048,13 +1051,13 @@ fun CardWalletScreen(
                             listOf(CardWalletTab.MEMBERSHIP_CARDS to R.string.wallet_membership_card,
                                 CardWalletTab.REWARDS_CARDS to R.string.wallet_rewards_card,
                                 CardWalletTab.TRAVEL_PASSES to R.string.wallet_travel_pass).forEach { (tab, label) ->
-                                DropdownMenuItem(text = { Text(stringResource(label)) },
+                                TopActionsMenuItem(text = { Text(stringResource(label)) },
                                     trailingIcon = { if (currentTab == tab) Icon(Icons.Default.Check, null) },
                                     onClick = { showTopActionsMenu = false; onTabSelected(tab) })
                             }
                             }
                             if (selectedBitwardenVaultId != null) {
-                                DropdownMenuItem(
+                                TopActionsMenuItem(
                                     text = {
                                         Text(
                                             if (isTopBarSyncing) {
@@ -1076,14 +1079,14 @@ fun CardWalletScreen(
                                     },
                                     enabled = !isTopBarSyncing,
                                     onClick = {
-                                        if (isTopBarSyncing) return@DropdownMenuItem
-                                        val vaultId = selectedBitwardenVaultId ?: return@DropdownMenuItem
+                                        if (isTopBarSyncing) return@TopActionsMenuItem
+                                        val vaultId = selectedBitwardenVaultId ?: return@TopActionsMenuItem
                                         showTopActionsMenu = false
                                         bitwardenViewModel?.requestManualSync(vaultId)
                                     }
                                 )
                             }
-                            DropdownMenuItem(
+                            TopActionsMenuItem(
                                 text = { Text(stringResource(R.string.timeline_trash_title)) },
                                 leadingIcon = { Icon(Icons.Default.History, contentDescription = null) },
                                 onClick = {

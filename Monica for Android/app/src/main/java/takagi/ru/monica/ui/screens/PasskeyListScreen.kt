@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.password.TopMenuQuickAction
+import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import android.content.Context
 import android.os.Build
@@ -106,6 +108,7 @@ import takagi.ru.monica.ui.icons.UnmatchedIconFallback
 import takagi.ru.monica.ui.icons.rememberAutoMatchedSimpleIcon
 import takagi.ru.monica.ui.icons.shouldShowFallbackSlot
 import takagi.ru.monica.ui.password.PasskeyScanTopActionsMenuItem
+import takagi.ru.monica.ui.password.showsNearbySyncMenu
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
 import takagi.ru.monica.bitwarden.sync.SyncStatus
 import takagi.ru.monica.passkey.PasskeyTransferPolicy
@@ -131,7 +134,7 @@ import takagi.ru.monica.ui.common.pull.PullSearchHint
 
 /**
  * Passkey 列表屏幕
- * 
+ *
  * 与密码列表页面保持完全一致的设计风格：
  * - ExpressiveTopBar 顶栏（大标题 + 胶囊形搜索按钮）
  * - 下拉触发搜索
@@ -156,7 +159,7 @@ fun PasskeyListScreen(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val database = remember(context) { PasswordDatabase.getDatabase(context) }
-    
+
     // 收集状态
     val passkeys by viewModel.filteredPasskeys.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -264,10 +267,10 @@ fun PasskeyListScreen(
     }
     // 是否完全支持 Passkey
     val isFullySupported = viewModel.isPasskeyFullySupported
-    
+
     // 列表状态
     val listState = rememberSaveableLazyListState()
-    
+
     // 搜索栏展开状态
     var isSearchExpanded by remember { mutableStateOf(false) }
 
@@ -418,7 +421,7 @@ fun PasskeyListScreen(
         }
         lastShownFailedPasskeyCount = failedPasskeyCount
     }
-    
+
     // Passkeys keep pull-to-search; disable pull-to-sync on Bitwarden filters.
     val isBitwardenDatabaseView = false && when (selectedCategoryFilter) {
         is UnifiedCategoryFilterSelection.BitwardenVaultFilter,
@@ -476,7 +479,7 @@ fun PasskeyListScreen(
         selectionMode = false
         selectedPasskeys = emptySet()
     }
-    
+
     // 显示版本警告
     var showVersionWarning by remember { mutableStateOf(!isFullySupported) }
 
@@ -808,7 +811,7 @@ fun PasskeyListScreen(
         is UnifiedCategoryFilterSelection.MdbxDatabaseFilter -> "MDBX"
         is UnifiedCategoryFilterSelection.MdbxFolderFilter -> "MDBX"
     }
-    
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -932,16 +935,20 @@ fun PasskeyListScreen(
                         }
                         PasswordTopActionsDropdownMenu(
                             expanded = showTopActionsMenu,
-                            onDismissRequest = { showTopActionsMenu = false }
+                            showNearbySync = selectedCategoryFilter.showsNearbySyncMenu(),
+                            quickActions = buildList {
+                            add(TopMenuQuickAction(stringResource(R.string.passkey_scan_qr_menu_title), Icons.Default.QrCodeScanner, onScanFidoQr))
+                            if (showStandaloneSettingsEntry) add(TopMenuQuickAction(stringResource(R.string.nav_settings), Icons.Default.Settings, {
+                                        showTopActionsMenu = false
+                                        onOpenStandaloneSettings()
+                                    }))
+                        },
+                        onDismissRequest = { showTopActionsMenu = false }
                         ) {
                         DatabaseManagerMenuItem(selectedCategoryFilter.managerDatabase()) { showTopActionsMenu = false }
 
-                            PasskeyScanTopActionsMenuItem(
-                                onDismissMenu = { showTopActionsMenu = false },
-                                onScanFidoQr = onScanFidoQr,
-                            )
                             onNavigateToAuthenticator?.let { navigateToAuthenticator ->
-                                DropdownMenuItem(
+                                TopActionsMenuItem(
                                     text = { Text(stringResource(R.string.authenticator)) },
                                     leadingIcon = { Icon(Icons.Default.Security, contentDescription = null) },
                                     onClick = {
@@ -950,22 +957,13 @@ fun PasskeyListScreen(
                                     },
                                 )
                             }
-                            if (showStandaloneSettingsEntry) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.nav_settings)) },
-                                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                    onClick = {
-                                        showTopActionsMenu = false
-                                        onOpenStandaloneSettings()
-                                    }
-                                )
-                            }
+
                         }
                     }
                 }
             )
         }
-        
+
         // 版本兼容性警告
         SafeAnimatedVisibility(
             visible = showVersionWarning && !isFullySupported,
@@ -977,7 +975,7 @@ fun PasskeyListScreen(
                 onDismiss = { showVersionWarning = false }
             )
         }
-        
+
         // 主内容 + 左下角胶囊多选栏
         Box(modifier = Modifier.fillMaxSize()) {
             val contentPullOffset = currentOffset.toInt()
@@ -1517,9 +1515,9 @@ private fun VersionWarningBanner(
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(24.dp)
             )
-            
+
             Spacer(modifier = Modifier.width(12.dp))
-            
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.passkey_version_warning_title),
@@ -1533,7 +1531,7 @@ private fun VersionWarningBanner(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
             }
-            
+
             IconButton(onClick = onDismiss) {
                 Icon(
                     imageVector = Icons.Default.Close,
@@ -1578,9 +1576,9 @@ private fun PasskeyGroupHeader(
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
-            
+
             Spacer(modifier = Modifier.width(12.dp))
-            
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = rpName,
@@ -1593,7 +1591,7 @@ private fun PasskeyGroupHeader(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )
             }
-            
+
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.primaryContainer
@@ -1849,7 +1847,7 @@ private fun PasskeyListItem(
                     if (iconSlotVisible) {
                         Spacer(modifier = Modifier.width(12.dp))
                     }
-                    
+
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = passkey.displayTitle(),
@@ -1891,7 +1889,7 @@ private fun PasskeyListItem(
                     }
                 }
             }
-            
+
             // 展开内容
             SafeAnimatedVisibility(
                 visible = expanded,
@@ -1903,25 +1901,25 @@ private fun PasskeyListItem(
                         modifier = Modifier.padding(vertical = 12.dp),
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                     )
-                    
+
                     // 域名
                     DetailRow(
                         label = stringResource(R.string.passkey_rp_id),
                         value = passkey.rpId,
                         icon = Icons.Default.Language
                     )
-                    
+
                     Spacer(modifier = Modifier.height(8.dp))
-                    
+
                     // 用户名
                     DetailRow(
                         label = stringResource(R.string.passkey_username),
                         value = passkey.userName,
                         icon = Icons.Default.Person
                     )
-                    
+
                     Spacer(modifier = Modifier.height(8.dp))
-                    
+
                     // 创建时间
                     DetailRow(
                         label = stringResource(R.string.passkey_created_at),
@@ -1929,10 +1927,10 @@ private fun PasskeyListItem(
                             .format(java.util.Date(passkey.createdAt)),
                         icon = Icons.Default.Schedule
                     )
-                    
+
                     if (passkey.lastUsedAt > passkey.createdAt) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        
+
                         // 最后使用时间
                         DetailRow(
                             label = stringResource(R.string.passkey_last_used),
@@ -1941,10 +1939,10 @@ private fun PasskeyListItem(
                             icon = Icons.Default.History
                         )
                     }
-                    
+
                     if (passkey.useCount > 0) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        
+
                         // 使用次数
                         DetailRow(
                             label = stringResource(R.string.passkey_use_count),
@@ -2055,9 +2053,9 @@ private fun PasskeyListItem(
                             Text(stringResource(R.string.bind_password))
                         }
                     }
-                    
+
                     Spacer(modifier = Modifier.height(12.dp))
-                    
+
                     // 删除按钮
                     OutlinedButton(
                         onClick = onDeleteRequest,

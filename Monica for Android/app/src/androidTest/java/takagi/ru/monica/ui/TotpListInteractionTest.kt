@@ -71,6 +71,7 @@ class TotpListInteractionTest {
         val selection = AtomicReference(Selection())
         val singleDeletes = mutableListOf<Long>()
         var authenticatorScans = 0
+        val selectedLayout = mutableStateOf(layout)
         val first = "PR138 Alpha"
         val second = "PR138 Beta"
         try {
@@ -93,13 +94,13 @@ class TotpListInteractionTest {
                         viewModel = model,
                         passwordViewModel = passwordModel,
                         appSettings = AppSettings(
-                            authenticatorLayoutMode = layout,
+                            authenticatorLayoutMode = selectedLayout.value,
                             biometricEnabled = false,
                             disablePasswordVerification = true,
                             iconCardsEnabled = false,
                             validatorVibrationEnabled = false
                         ),
-                        onAuthenticatorLayoutModeChange = {},
+                        onAuthenticatorLayoutModeChange = { selectedLayout.value = it },
                         onTotpClick = {},
                         onDeleteTotp = { singleDeletes += it.id },
                         onQuickScanTotp = { authenticatorScans++ },
@@ -113,6 +114,17 @@ class TotpListInteractionTest {
             awaitCard(second)
             compose.onAllNodesWithContentDescription(context.getString(R.string.more_options)).onFirst().performClick()
             compose.onNodeWithText(context.getString(R.string.passkey_scan_qr_menu_title)).assertDoesNotExist()
+            repeat(2) {
+                val next = if (selectedLayout.value == AuthenticatorLayoutMode.STANDARD)
+                    AuthenticatorLayoutMode.TILE else AuthenticatorLayoutMode.STANDARD
+                val label = if (next == AuthenticatorLayoutMode.TILE) R.string.authenticator_layout_tile
+                    else R.string.authenticator_layout_standard
+                compose.onNodeWithText(context.getString(label)).assertIsDisplayed().performClick()
+                compose.onNode(isPopup()).assertDoesNotExist()
+                compose.runOnIdle { assertEquals(next, selectedLayout.value) }
+                awaitCard(first)
+                compose.onAllNodesWithContentDescription(context.getString(R.string.more_options)).onFirst().performClick()
+            }
             val menu = compose.onNode(isPopup()).captureToImage().asAndroidBitmap()
             File(context.filesDir, "passkey-scan-totp-${layout.name}.png").outputStream().use {
                 menu.compress(Bitmap.CompressFormat.PNG, 100, it)

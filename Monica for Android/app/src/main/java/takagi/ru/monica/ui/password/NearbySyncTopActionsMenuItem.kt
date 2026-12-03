@@ -2,7 +2,6 @@ package takagi.ru.monica.ui.password
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +40,7 @@ internal fun NearbySyncTopActionsMenuItem(onDismissMenu: () -> Unit) {
     val actions = LocalNearbySyncMenu.current ?: return
     val state by actions.state.collectAsStateWithLifecycle()
     if (state.peers.isEmpty()) return
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = { Text(stringResource(if (state.hasSyncInProgress) R.string.nearby_menu_progress else R.string.nearby_menu_sync)) },
         leadingIcon = { Icon(Icons.Default.Sync, contentDescription = null) },
         enabled = state.appVisible && !state.pairing && state.phase != "locked",

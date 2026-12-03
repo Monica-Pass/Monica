@@ -1,5 +1,9 @@
 package takagi.ru.monica.ui.vaultv2
 
+import androidx.compose.material.icons.filled.QrCodeScanner
+import takagi.ru.monica.ui.password.TopActionsMenuDivider
+import takagi.ru.monica.ui.password.TopMenuQuickAction
+import takagi.ru.monica.ui.password.TopActionsMenuItem
 import takagi.ru.monica.ui.screens.NativeTokenFilterChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -222,6 +226,7 @@ import takagi.ru.monica.ui.password.KeepassNativeManagerTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxCommitHistoryTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxCreateSnapshotTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxSyncTopActionsMenuItem
+import takagi.ru.monica.ui.password.showsNearbySyncMenu
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
 import takagi.ru.monica.ui.password.StackCardMode
 import takagi.ru.monica.ui.password.PasswordBatchTransferProgressTracker
@@ -3653,8 +3658,13 @@ fun VaultV2Pane(
 						}
 					PasswordTopActionsDropdownMenu(
 						expanded = isAuthenticated && isTopActionsMenuExpanded,
-                        showNearbySync = selectedKeePassDatabaseId == null,
-						onDismissRequest = { isTopActionsMenuExpanded = false }
+                        showNearbySync = storageSelection.showsNearbySyncMenu(),
+						quickActions = takagi.ru.monica.ui.password.passwordTopQuickActions(
+                            onScan = onScanFidoQr,
+                            onArchive = handleOpenArchivePage.takeUnless { state.isArchiveView },
+                            onTrash = handleOpenTrashPage,
+                        ),
+                        onDismissRequest = { isTopActionsMenuExpanded = false }
 						) {
                             takagi.ru.monica.ui.screens.DatabaseManagerMenuItem(selectedMdbxDatabaseId?.let {
                                 takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, it)
@@ -3783,7 +3793,26 @@ fun VaultV2Pane(
 										}
 									}
 								)
-								BitwardenClearCacheTopActionsMenuItem(
+
+							}
+							TopActionsMenuDivider()
+                            CommonPasswordTopActionsMenuItems(
+								onDismissMenu = { isTopActionsMenuExpanded = false },
+								onShowDisplayOptions = {},
+								onOpenCommonAccountTemplates = onOpenCommonAccountTemplates,
+								onScanFidoQr = null,
+								onOpenTrash = handleOpenTrashPage,
+								onOpenArchive = handleOpenArchivePage,
+								showDisplayOptionsEntry = false,
+								showArchiveEntry = false,
+                                showTrashEntry = false,
+								showSettingsEntry = showStandaloneSettingsEntry,
+								onOpenSettings = onOpenStandaloneSettings,
+							)
+
+                            selectedBitwardenVaultId?.let { selectedVaultId ->
+                                TopActionsMenuDivider()
+                                BitwardenClearCacheTopActionsMenuItem(
 									enabled = !isBitwardenMaintenanceActionRunning,
 									onClick = {
 										isTopActionsMenuExpanded = false
@@ -3806,20 +3835,8 @@ fun VaultV2Pane(
 										}
 									}
 								)
-							}
-							CommonPasswordTopActionsMenuItems(
-								onDismissMenu = { isTopActionsMenuExpanded = false },
-								onShowDisplayOptions = {},
-								onOpenCommonAccountTemplates = onOpenCommonAccountTemplates,
-								onScanFidoQr = onScanFidoQr,
-								onOpenTrash = handleOpenTrashPage,
-								onOpenArchive = handleOpenArchivePage,
-								showDisplayOptionsEntry = false,
-								showArchiveEntry = !state.isArchiveView,
-								showSettingsEntry = showStandaloneSettingsEntry,
-								onOpenSettings = onOpenStandaloneSettings,
-							)
-						}
+                            }
+                        }
 					}
 				}
 			)

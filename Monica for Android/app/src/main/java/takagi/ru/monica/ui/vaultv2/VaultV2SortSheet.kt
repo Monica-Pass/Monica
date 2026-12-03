@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -31,7 +32,7 @@ internal val VaultListSort.labelResource: Int get() = when (this) {
 
 @Composable
 internal fun VaultV2SortMenuItem(sort: VaultListSort, onClick: () -> Unit) {
-    DropdownMenuItem(
+    TopActionsMenuItem(
         modifier = Modifier.testTag("vault_sort_menu"),
         text = {
             Column {

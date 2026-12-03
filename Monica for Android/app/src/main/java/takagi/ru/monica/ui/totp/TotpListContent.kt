@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.ui.password.TopMenuQuickAction
+import takagi.ru.monica.ui.password.TopActionsMenuItem
 import android.app.Activity
 import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedContent
@@ -197,6 +199,7 @@ import takagi.ru.monica.ui.common.pull.rememberPullActionState
 import takagi.ru.monica.ui.common.pull.PullSearchDefaults
 import takagi.ru.monica.ui.common.pull.PullSearchHint
 import takagi.ru.monica.ui.common.state.rememberSaveableLazyListState
+import takagi.ru.monica.ui.password.showsNearbySyncMenu
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
 import takagi.ru.monica.security.SecurityManager
 import sh.calvin.reorderable.ReorderableItem
@@ -378,7 +381,7 @@ fun TotpListContent(
         bitwardenRepository = ui.bitwardenRepository,
         onSearchTriggered = { isSearchExpanded = true }
     )
-    
+
     // 选择模式状态
     // 状态统一存进 ui（TotpListUiState）：低频状态直接经 ui 访问，压缩本地寄存器占用。
     var isSelectionMode by ui.isSelectionMode
@@ -482,7 +485,7 @@ fun TotpListContent(
             )
         }
     }
-    
+
     // 定义回调函数
     val exitSelection = {
         isSelectionMode = false
@@ -490,7 +493,7 @@ fun TotpListContent(
     }
 
     BackHandler(enabled = isSelectionMode, onBack = exitSelection)
-    
+
     val selectAll = {
         selectedItems = if (selectedItems.size == filteredTotpItems.size) {
             setOf()
@@ -498,7 +501,7 @@ fun TotpListContent(
             filteredTotpItems.map { it.id }.toSet()
         }
     }
-    
+
     val deleteSelected = {
         requestBatchDelete()
     }
@@ -506,7 +509,7 @@ fun TotpListContent(
     val moveToCategory = {
         showMoveToCategoryDialog = true
     }
-    
+
     // 通知父组件选择模式状态变化
     LaunchedEffect(isSelectionMode, selectedItems.size) {
         onSelectionModeChange(
@@ -797,48 +800,16 @@ fun TotpListContent(
                             )
                         }
                     }
+                    val isTileLayout = appSettings.authenticatorLayoutMode == AuthenticatorLayoutMode.TILE
                     PasswordTopActionsDropdownMenu(
                         expanded = showTopActionsMenu,
-                        onDismissRequest = { showTopActionsMenu = false }
-                    ) {
-                        takagi.ru.monica.ui.screens.DatabaseManagerMenuItem(
-                            selectedKeePassDatabaseId?.let { takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.KEEPASS, it) }
-                                ?: (currentFilter as? takagi.ru.monica.viewmodel.TotpCategoryFilter.MdbxDatabase)?.let { takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, it.databaseId) }
-                        ) { showTopActionsMenu = false }
-
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.quick_action_scan_qr)) },
-                                leadingIcon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
-                                onClick = {
+                        showNearbySync = totpSelectedFilter.showsNearbySyncMenu(),
+                        quickActions = buildList {
+                            add(TopMenuQuickAction(stringResource(R.string.quick_action_scan_qr), Icons.Default.QrCodeScanner, {
                                     showTopActionsMenu = false
                                     onQuickScanTotp()
-                                }
-                            )
-                            val isTileLayout =
-                                appSettings.authenticatorLayoutMode == AuthenticatorLayoutMode.TILE
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(
-                                            if (isTileLayout) {
-                                                R.string.authenticator_layout_standard
-                                            } else {
-                                                R.string.authenticator_layout_tile
-                                            }
-                                        )
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isTileLayout) {
-                                            Icons.Default.ViewList
-                                        } else {
-                                            Icons.Default.GridView
-                                        },
-                                        contentDescription = null
-                                    )
-                                },
-                                onClick = {
+                                }))
+                            add(TopMenuQuickAction(stringResource(if (isTileLayout) R.string.authenticator_layout_standard else R.string.authenticator_layout_tile), if (isTileLayout) Icons.Default.ViewList else Icons.Default.GridView, {
                                     showTopActionsMenu = false
                                     onAuthenticatorLayoutModeChange(
                                         if (isTileLayout) {
@@ -847,20 +818,24 @@ fun TotpListContent(
                                             AuthenticatorLayoutMode.TILE
                                         }
                                     )
-                                }
-                            )
-                            if (showStandaloneSettingsEntry) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.nav_settings)) },
-                                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                    onClick = {
+                                }))
+                            if (showStandaloneSettingsEntry) add(TopMenuQuickAction(stringResource(R.string.nav_settings), Icons.Default.Settings, {
                                         showTopActionsMenu = false
                                         onOpenStandaloneSettings()
-                                    }
-                                )
-                            }
+                                    }))
+                        },
+                        onDismissRequest = { showTopActionsMenu = false }
+                    ) {
+                        takagi.ru.monica.ui.screens.DatabaseManagerMenuItem(
+                            selectedKeePassDatabaseId?.let { takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.KEEPASS, it) }
+                                ?: (currentFilter as? takagi.ru.monica.viewmodel.TotpCategoryFilter.MdbxDatabase)?.let { takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, it.databaseId) }
+                        ) { showTopActionsMenu = false }
+
+
+
+
                             if (selectedBitwardenVaultId != null) {
-                                DropdownMenuItem(
+                                TopActionsMenuItem(
                                     text = {
                                         Text(
                                             if (isTopBarSyncing) {
@@ -882,19 +857,19 @@ fun TotpListContent(
                                     },
                                     enabled = !isTopBarSyncing && !isBitwardenTotpRepairing,
                                     onClick = {
-                                        if (isTopBarSyncing || isBitwardenTotpRepairing) return@DropdownMenuItem
-                                        val vaultId = selectedBitwardenVaultId ?: return@DropdownMenuItem
+                                        if (isTopBarSyncing || isBitwardenTotpRepairing) return@TopActionsMenuItem
+                                        val vaultId = selectedBitwardenVaultId ?: return@TopActionsMenuItem
                                         showTopActionsMenu = false
                                         bitwardenViewModel.requestManualSync(vaultId)
                                     }
                                 )
-                                DropdownMenuItem(
+                                TopActionsMenuItem(
                                     text = { Text(stringResource(R.string.repair_bitwarden_totp_menu)) },
                                     leadingIcon = { Icon(Icons.Default.Build, contentDescription = null) },
                                     enabled = !isTopBarSyncing && !isBitwardenTotpRepairing,
                                     onClick = {
-                                        if (isTopBarSyncing || isBitwardenTotpRepairing) return@DropdownMenuItem
-                                        val vaultId = selectedBitwardenVaultId ?: return@DropdownMenuItem
+                                        if (isTopBarSyncing || isBitwardenTotpRepairing) return@TopActionsMenuItem
+                                        val vaultId = selectedBitwardenVaultId ?: return@TopActionsMenuItem
                                         showTopActionsMenu = false
                                         scope.launch {
                                             isBitwardenTotpRepairing = true
@@ -946,7 +921,7 @@ fun TotpListContent(
                                 )
                             }
                             if (selectedKeePassDatabaseId != null) {
-                                DropdownMenuItem(
+                                TopActionsMenuItem(
                                     text = {
                                         Text("${stringResource(R.string.refresh)} ${stringResource(R.string.filter_keepass)}")
                                     },
@@ -961,9 +936,9 @@ fun TotpListContent(
                     }
             }
         )
-        
+
         // 统一进度条 - 在顶栏下方显示
-        if (appSettings.validatorUnifiedProgressBar == takagi.ru.monica.data.UnifiedProgressBarMode.ENABLED && 
+        if (appSettings.validatorUnifiedProgressBar == takagi.ru.monica.data.UnifiedProgressBarMode.ENABLED &&
             filteredTotpItems.isNotEmpty()) {
             takagi.ru.monica.ui.components.UnifiedProgressBar(
                 style = appSettings.validatorProgressBarStyle,

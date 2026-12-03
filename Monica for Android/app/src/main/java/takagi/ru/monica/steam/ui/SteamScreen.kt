@@ -1,5 +1,7 @@
 package takagi.ru.monica.steam.ui
 
+import takagi.ru.monica.ui.password.TopMenuQuickAction
+import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import takagi.ru.monica.ui.components.animateMonicaContentSize
 import takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog
@@ -1931,7 +1933,13 @@ private fun SteamTopActionsMenu(
 ) {
     PasswordTopActionsDropdownMenu(
         expanded = expanded,
-        onDismissRequest = onDismissRequest
+        showNearbySync = storageSource is SteamStorageSource.Local,
+        quickActions = buildList {
+                            if (selectedSection.supportsRefresh) add(TopMenuQuickAction(stringResource(R.string.refresh), Icons.Default.Refresh, onRefreshCurrent))
+                            add(TopMenuQuickAction(stringResource(R.string.steam_add_account_button), Icons.Default.Add, onAddAccount))
+                            if (showStandaloneSettingsEntry) add(TopMenuQuickAction(stringResource(R.string.nav_settings), Icons.Default.Settings, onOpenStandaloneSettings))
+                        },
+                        onDismissRequest = onDismissRequest
     ) {
         takagi.ru.monica.ui.screens.DatabaseManagerMenuItem(when (storageSource) {
             is SteamStorageSource.Mdbx -> takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, storageSource.databaseId)
@@ -1940,7 +1948,7 @@ private fun SteamTopActionsMenu(
         }, onDismissRequest)
 
         SteamSection.entries.forEach { section ->
-            DropdownMenuItem(
+            TopActionsMenuItem(
                 text = {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1974,32 +1982,7 @@ private fun SteamTopActionsMenu(
             )
         }
 
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        )
 
-        if (selectedSection.supportsRefresh) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.refresh)) },
-                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
-                onClick = onRefreshCurrent
-            )
-        }
-
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.steam_add_account_button)) },
-            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
-            onClick = onAddAccount
-        )
-
-        if (showStandaloneSettingsEntry) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.nav_settings)) },
-                leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                onClick = onOpenStandaloneSettings
-            )
-        }
     }
 }
 

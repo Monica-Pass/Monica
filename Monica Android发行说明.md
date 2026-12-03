@@ -6,7 +6,7 @@
 
 - **卡包**：长按进入多选时，卡叠保持收起，点箭头才展开。单卡和整叠可以混合拖动排序，拖过时相邻卡片会滑开，松手后记住顺序；管理卡叠时也能拖动调整成员顺序。修复了列表中有不完整的 MDBX 证件时拖动会闪退的问题。
 
-- **界面大小与动效**：默认 100% 相当于旧版的 90%，已调过的界面保留原来的实际大小。现在可以在 90%–130% 之间按 1% 调节，拖动时实时预览，松手保存。缩放和卡叠展开、收起时会请求屏幕支持的高刷新率。
+- **界面大小与动效**：默认 100% 相当于旧版的 90%，已调过的界面保留原来的实际大小。现在可以在 90%–130% 之间按 1% 调节，拖动时实时预览，松手保存。缩放和卡叠展开、收起时会请求屏幕支持的高刷新率。 密码、卡包、验证器、笔记、通行密钥、Steam 与密码库右上角菜单统一为一个 M3E 菜单，密码菜单顶部横排扫码、归档和回收站，其他操作及少项菜单显示完整文字，随界面大小缩放；按当前数据库显示操作，手动 Wi-Fi 同步仅在 Monica 本地显示。
 
 - **主题与配色**：Amoled 模式保留纯黑背景，密码库、验证器和卡片用深灰色区分层次（[#193](https://github.com/Monica-Pass/Monica/issues/193)）。六款莫奈配色支持逐套微调，改色时可实时预览整页效果，也可直接粘贴色值。键盘和自动填充窗口跟随 Amoled 设置。
 
@@ -30,7 +30,7 @@
 
 - **Wallet**: Long-press to select without opening a stack; tap its arrow to expand it. Drag cards and stacks into one saved order; neighbouring cards slide aside as you drag. You can also reorder cards within a stack. Fixed a crash when reordering a wallet that contained an incomplete MDBX document.
 
-- **Interface size and motion**: The new 100% matches the old 90%; existing custom sizes keep their appearance. Adjust from 90% to 130% in 1% steps, preview as you drag and release to save. Scaling and stack transitions request a high refresh rate on supported displays.
+- **Interface size and motion**: The new 100% matches the old 90%; existing custom sizes keep their appearance. Adjust from 90% to 130% in 1% steps, preview as you drag and release to save. Scaling and stack transitions request a high refresh rate on supported displays. Passwords, Wallet, Authenticator, Notes, Passkeys, Steam and Vault now share one M3E menu that follows interface scaling, with Scan, Archive and Recycle Bin at the top of the password menu and labeled rows for other actions and short menus. Actions match the selected database; manual Wi-Fi sync appears only in Monica local views.
 
 - **Themes and colors**: Amoled mode keeps the background black and uses dark gray to distinguish vault rows and authenticator cards ([#193](https://github.com/Monica-Pass/Monica/issues/193)). Fine-tune each of the six Monet palettes, preview changes across the page or paste a hex color. The keyboard and autofill picker also follow Amoled mode.
 

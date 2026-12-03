@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.ui.password.TopMenuQuickAction
+import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import takagi.ru.monica.ui.screens.managerDatabase
 
@@ -47,6 +49,7 @@ import takagi.ru.monica.data.VaultOverviewModule
 import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.password.PasskeyScanTopActionsMenuItem
+import takagi.ru.monica.ui.password.showsNearbySyncMenu
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
 import takagi.ru.monica.ui.components.ExpressiveTopBar
 import takagi.ru.monica.ui.components.GroupedItemDefaults
@@ -184,23 +187,20 @@ internal fun VaultOverviewScreen(
                     }
                     PasswordTopActionsDropdownMenu(
                         expanded = showTopActions,
+                        showNearbySync = overviewScopeSelection(currentScope).showsNearbySyncMenu(),
+                        quickActions = buildList {
+                            add(TopMenuQuickAction(stringResource(R.string.vault_overview_customize), Icons.Default.Tune, {
+                                showTopActions = false
+                                showCustomization = true
+                            }, testTag = "overview_customize"))
+                            add(TopMenuQuickAction(stringResource(R.string.passkey_scan_qr_menu_title), Icons.Default.QrCodeScanner, onScanFidoQr))
+                        },
                         onDismissRequest = { showTopActions = false },
                     ) {
                         takagi.ru.monica.ui.screens.DatabaseManagerMenuItem(overviewScopeSelection(currentScope).managerDatabase()) { showTopActions = false }
                         VaultV2SortMenuItem(sort) { showTopActions = false; showSort = true }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.vault_overview_customize)) },
-                            leadingIcon = { Icon(Icons.Default.Tune, null) },
-                            modifier = Modifier.testTag("overview_customize"),
-                            onClick = {
-                                showTopActions = false
-                                showCustomization = true
-                            },
-                        )
-                        PasskeyScanTopActionsMenuItem(
-                            onDismissMenu = { showTopActions = false },
-                            onScanFidoQr = onScanFidoQr,
-                        )
+
+
                     }
                     UnifiedCategoryFilterChipMenuDropdown(
                         expanded = showSources,

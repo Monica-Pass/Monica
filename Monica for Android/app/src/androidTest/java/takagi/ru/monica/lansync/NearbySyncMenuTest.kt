@@ -24,6 +24,8 @@ import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.password.LocalNearbySyncMenu
 import takagi.ru.monica.ui.password.NearbySyncMenuActions
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
+import takagi.ru.monica.ui.password.showsNearbySyncMenu
+import takagi.ru.monica.ui.components.UnifiedCategoryFilterSelection
 import takagi.ru.monica.ui.screens.NearbySyncActions
 import takagi.ru.monica.ui.screens.NearbySyncContent
 import takagi.ru.monica.ui.theme.MonicaTheme
@@ -37,6 +39,7 @@ class NearbySyncMenuTest {
     private lateinit var nav: NavHostController
     private var starts = 0
     private var dismissed = false
+    private var selectedSource by mutableStateOf<UnifiedCategoryFilterSelection>(UnifiedCategoryFilterSelection.Local)
 
     @After fun lock() { SessionManager.markLocked() }
 
@@ -54,7 +57,8 @@ class NearbySyncMenuTest {
                         var expanded by remember { mutableStateOf(false) }
                         Box {
                             Button({ expanded = true; dismissed = false }) { Text("Open menu") }
-                            PasswordTopActionsDropdownMenu(expanded, { expanded = false; dismissed = true }) {
+                            PasswordTopActionsDropdownMenu(expanded, { expanded = false; dismissed = true },
+                                showNearbySync = selectedSource.showsNearbySyncMenu()) {
                                 DropdownMenuItem(text = { Text("Existing action") }, onClick = {})
                             }
                         }
@@ -76,6 +80,37 @@ class NearbySyncMenuTest {
         open()
         compose.onNodeWithTag("nearby_sync_menu").assertDoesNotExist()
         compose.onNodeWithText("Existing action").assertIsDisplayed()
+    }
+
+    @Test fun switchingSourceKeepsManualSyncOnlyInLocalViews() {
+        open()
+        compose.onNodeWithTag("nearby_sync_menu").assertIsDisplayed()
+        val externalOrMixed = listOf(
+            UnifiedCategoryFilterSelection.All,
+            UnifiedCategoryFilterSelection.Starred,
+            UnifiedCategoryFilterSelection.Uncategorized,
+            UnifiedCategoryFilterSelection.BitwardenVaultFilter(7),
+            UnifiedCategoryFilterSelection.BitwardenFolderFilter(7, "synthetic-folder"),
+            UnifiedCategoryFilterSelection.BitwardenVaultStarredFilter(7),
+            UnifiedCategoryFilterSelection.BitwardenVaultUncategorizedFilter(7),
+            UnifiedCategoryFilterSelection.KeePassDatabaseFilter(8),
+            UnifiedCategoryFilterSelection.KeePassGroupFilter(8, "Synthetic"),
+            UnifiedCategoryFilterSelection.KeePassDatabaseStarredFilter(8),
+            UnifiedCategoryFilterSelection.KeePassDatabaseUncategorizedFilter(8),
+            UnifiedCategoryFilterSelection.MdbxDatabaseFilter(9),
+            UnifiedCategoryFilterSelection.MdbxFolderFilter(9, "synthetic-folder"),
+        )
+        externalOrMixed.forEach { source ->
+            compose.runOnIdle { selectedSource = source }
+            compose.onNodeWithTag("nearby_sync_menu").assertDoesNotExist()
+            compose.onNodeWithText("Existing action").assertIsDisplayed()
+        }
+        listOf(UnifiedCategoryFilterSelection.Local, UnifiedCategoryFilterSelection.LocalStarred,
+            UnifiedCategoryFilterSelection.LocalUncategorized, UnifiedCategoryFilterSelection.Custom(10)).forEach { source ->
+            compose.runOnIdle { selectedSource = source }
+            compose.onNodeWithTag("nearby_sync_menu").assertIsDisplayed()
+        }
+        compose.runOnIdle { assertEquals(0, starts); assertFalse(dismissed) }
     }
 
     @Test fun manualShortcutWorksWithAutomaticSyncOffAndBackReturnsToVault() {

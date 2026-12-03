@@ -84,7 +84,10 @@ import takagi.ru.monica.ui.password.KeepassNativeManagerTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxCommitHistoryTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxCreateSnapshotTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxSyncTopActionsMenuItem
+import takagi.ru.monica.ui.password.showsNearbySyncMenu
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
+import takagi.ru.monica.ui.password.TopActionsMenuDivider
+import takagi.ru.monica.ui.password.passwordTopQuickActions
 import takagi.ru.monica.viewmodel.MdbxViewModel
 
 @Composable
@@ -396,9 +399,19 @@ internal fun PasswordListTopSection(
                             )
                         }
                     }
+                    val hasProviderMenuActions = currentFilter.isMonicaDatabaseFilter() ||
+                        currentFilter is CategoryFilter.LocalOnly ||
+                        isKeePassDatabaseView ||
+                        selectedMdbxDatabaseId != null ||
+                        selectedBitwardenVaultId != null
                     PasswordTopActionsDropdownMenu(
                         expanded = topActionsMenuExpanded,
-                        showNearbySync = !isKeePassDatabaseView,
+                        showNearbySync = currentFilter.showsNearbySyncMenu(),
+                        quickActions = passwordTopQuickActions(
+                            onScan = onScanFidoQr,
+                            onArchive = viewModel::openArchiveView,
+                            onTrash = onOpenTrash,
+                        ),
                         onDismissRequest = { onTopActionsMenuExpandedChange(false) }
                     ) {
                             if (currentFilter.isMonicaDatabaseFilter() || currentFilter is CategoryFilter.LocalOnly) {
@@ -531,6 +544,25 @@ internal fun PasswordListTopSection(
                                         }
                                     },
                                 )
+                            }
+                            if (hasProviderMenuActions) {
+                                TopActionsMenuDivider()
+                            }
+                            CommonPasswordTopActionsMenuItems(
+                                onDismissMenu = { onTopActionsMenuExpandedChange(false) },
+                                onShowDisplayOptions = { onShowDisplayOptionsSheetChange(true) },
+                                onOpenCommonAccountTemplates = onOpenCommonAccountTemplates,
+                                onOpenTrash = onOpenTrash,
+                                onOpenArchive = viewModel::openArchiveView,
+                                showDisplayOptionsEntry = true,
+                                showArchiveEntry = false,
+                                showTrashEntry = false,
+                                showSettingsEntry = showStandaloneSettingsEntry,
+                                onOpenSettings = onOpenStandaloneSettings,
+                                onScanFidoQr = null
+                            )
+                            if (selectedBitwardenVaultId != null) {
+                                TopActionsMenuDivider()
                                 BitwardenClearCacheTopActionsMenuItem(
                                     enabled = !isBitwardenMaintenanceActionRunning,
                                     onClick = {
@@ -558,16 +590,6 @@ internal fun PasswordListTopSection(
                                     },
                                 )
                             }
-                            CommonPasswordTopActionsMenuItems(
-                                onDismissMenu = { onTopActionsMenuExpandedChange(false) },
-                                onShowDisplayOptions = { onShowDisplayOptionsSheetChange(true) },
-                                onOpenCommonAccountTemplates = onOpenCommonAccountTemplates,
-                                onOpenTrash = onOpenTrash,
-                                onOpenArchive = viewModel::openArchiveView,
-                                showSettingsEntry = showStandaloneSettingsEntry,
-                                onOpenSettings = onOpenStandaloneSettings,
-                                onScanFidoQr = onScanFidoQr
-                            )
                         }
                 }
             }
