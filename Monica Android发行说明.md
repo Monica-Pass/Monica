@@ -12,7 +12,7 @@
 
 - **截图保护**：关闭截图保护时，设置里的盾牌和状态文字会变红，方便一眼确认当前状态（[#192](https://github.com/Monica-Pass/Monica/issues/192)）。
 
-- **密码库**：把已有密码移到锁定的 Bitwarden 库时，现在可以直接解锁并继续保存；输错密码或取消都保留编辑内容（[#189](https://github.com/Monica-Pass/Monica/issues/189)）。搜索可匹配账号、账单地址和笔记的备注；「最近」和「常用」列表在大字号下也能显示完整账号和使用记录。「显示与分组」可先查看当前设置；批量堆叠时可先选择模式，再确认应用。 密码页不再单独聚合卡包、笔记等独立项目，原项目仍可在密码库查看。
+- **密码库**：把已有密码移到锁定的 Bitwarden 库时，现在可以直接解锁并继续保存；输错密码或取消都保留编辑内容（[#189](https://github.com/Monica-Pass/Monica/issues/189)）。搜索可匹配账号、账单地址和笔记的备注；「最近」和「常用」列表在大字号下也能显示完整账号和使用记录。「显示与分组」可先查看当前设置；批量堆叠时可先选择模式，再确认应用。 密码页不再单独聚合卡包、笔记等独立项目，原项目仍可在密码库查看。 密码列表为空或搜索无结果时显示明确提示。
 
 - **自动填充**：两个通知开关合并为一个「实况通知填充」，原来任意一项已开启都会保留。启用系统自动填充并允许通知后，可点通知选择项目、复制账号或密码；仅选择「无障碍填充」时才检查服务并提示开启，取消后仍可继续选择或复制。支持的系统可显示实况通知。修复 Alook 浏览器登录页因字段信息不完整而不显示填充建议的问题（[#195](https://github.com/Monica-Pass/Monica/issues/195)）。
 
@@ -36,7 +36,7 @@
 
 - **Screenshot protection**: When protection is off, the shield and status text in Settings turn red so you can see at a glance that screenshots are allowed ([#192](https://github.com/Monica-Pass/Monica/issues/192)).
 
-- **Vault**: Moving an existing password to a locked Bitwarden vault now prompts you to unlock and resumes the save. Canceling or entering the wrong password keeps your edits ([#189](https://github.com/Monica-Pass/Monica/issues/189)). Search now finds account, billing address and note remarks. Recent and Frequent lists give account names and usage details room to wrap at large text sizes. Review display and grouping settings at a glance, or choose a stack mode for selected items before applying it. The password tab no longer has a separate aggregation switch; standalone items remain in the vault.
+- **Vault**: Moving an existing password to a locked Bitwarden vault now prompts you to unlock and resumes the save. Canceling or entering the wrong password keeps your edits ([#189](https://github.com/Monica-Pass/Monica/issues/189)). Search now finds account, billing address and note remarks. Recent and Frequent lists give account names and usage details room to wrap at large text sizes. Review display and grouping settings at a glance, or choose a stack mode for selected items before applying it. The password tab no longer has a separate aggregation switch; standalone items remain in the vault. Empty password lists and searches now show a clear message.
 
 - **Autofill**: The two notification switches are now one live notification setting, preserving either previous opt-in. Enable Android autofill and notifications to pick entries or copy credentials from the notification. Accessibility is requested only when choosing Accessibility fill; cancelling keeps the picker open. Supported systems can display a Live Update. Login suggestions now survive incomplete form metadata in Alook ([#195](https://github.com/Monica-Pass/Monica/issues/195)).
 

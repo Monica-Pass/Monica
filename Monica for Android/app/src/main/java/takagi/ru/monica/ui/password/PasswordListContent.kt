@@ -1653,24 +1653,16 @@ fun PasswordListContent(
             hasVisibleListItems || hasScrollableHeaderContent || searchQuery.isNotEmpty()
         }
     }
-    val shouldShowEmptyState = remember(
-        nativeTokens.loading,
-        isPasswordPageListModelReady,
-        usesLazyColumn,
-        hasVisibleListItems,
-        searchQuery,
-        shouldGateInitialPasswordFirstFrame
-    ) {
-        isPasswordPageListModelReady &&
-            usesLazyColumn &&
-            !hasVisibleListItems &&
-            searchQuery.isEmpty() &&
-            !shouldGateInitialPasswordFirstFrame && !nativeTokens.loading
-    }
-    var showEmptyStateWithHeaders by remember {
+    // Empty content is independent of whether headers require a LazyColumn.
+    // A locked, pending or failed source must not be described as an empty vault.
+    val shouldShowEmptyState = isPasswordPageListModelReady && aggregateUiState.isReady &&
+        !hasVisibleListItems && !shouldGateInitialPasswordFirstFrame &&
+        nativeTokens.entries.isEmpty() && !nativeTokens.loading && !nativeTokens.failed &&
+        databaseLockStatus == null && listTransition == null && allVaultLoadingState == null
+    var showEmptyStateWithHeaders by remember(currentFilter, searchQuery, shouldShowEmptyState) {
         mutableStateOf(false)
     }
-    LaunchedEffect(shouldShowEmptyState) {
+    LaunchedEffect(currentFilter, searchQuery, shouldShowEmptyState) {
         if (!shouldShowEmptyState) {
             showEmptyStateWithHeaders = false
             return@LaunchedEffect

@@ -220,7 +220,7 @@ internal fun PasswordListScrollableContent(
             }
         }
 
-        if (showEmptyState && nativeTokens?.onlyTokens != true && nativeTokens?.entries.orEmpty().isEmpty() &&
+        if (showEmptyState && nativeTokens?.entries.orEmpty().isEmpty() &&
             nativeTokens?.loading != true && nativeTokens?.failed != true) {
             item(key = PASSWORD_LIST_EMPTY_STATE_WITH_HEADERS_KEY) {
                 Box(
@@ -230,8 +230,11 @@ internal fun PasswordListScrollableContent(
                     contentAlignment = Alignment.Center
                 ) {
                     PasswordListEmptyState(
-                        message = if (aggregateUiState.hasActiveContentTypeFilter) {
-                            PasswordListEmptyStateMessage(titleRes = R.string.no_results)
+                        message = if (searchQuery.isNotEmpty() || aggregateUiState.hasActiveContentTypeFilter || nativeTokens?.onlyTokens == true) {
+                            PasswordListEmptyStateMessage(
+                                titleRes = R.string.no_results,
+                                subtitleRes = R.string.passkey_no_search_results_hint.takeIf { searchQuery.isNotEmpty() }
+                            )
                         } else {
                             emptyStateMessage
                         }

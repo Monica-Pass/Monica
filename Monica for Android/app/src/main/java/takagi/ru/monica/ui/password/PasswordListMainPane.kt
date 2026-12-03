@@ -185,8 +185,11 @@ internal fun PasswordListMainPane(
                         contentAlignment = Alignment.Center
                     ) {
                         PasswordListEmptyState(
-                            message = if (aggregateUiState.hasActiveContentTypeFilter) {
-                                PasswordListEmptyStateMessage(titleRes = R.string.no_results)
+                            message = if (searchQuery.isNotEmpty() || aggregateUiState.hasActiveContentTypeFilter || nativeTokens?.onlyTokens == true) {
+                                PasswordListEmptyStateMessage(
+                                    titleRes = R.string.no_results,
+                                    subtitleRes = R.string.passkey_no_search_results_hint.takeIf { searchQuery.isNotEmpty() }
+                                )
                             } else {
                                 emptyStateMessage
                             }
