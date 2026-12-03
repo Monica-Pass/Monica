@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.Density
 import takagi.ru.monica.ui.theme.MonicaTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
@@ -38,6 +38,7 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class BitwardenJsonTransferInstrumentedTest {
+    // Queue coroutine continuations on the Compose scheduler when preview returns from IO.
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun realRoomImportStoresFiveTypesFoldersHistoryUriRulesAndProtectedPasskey() = withFixture { f -> runBlocking {

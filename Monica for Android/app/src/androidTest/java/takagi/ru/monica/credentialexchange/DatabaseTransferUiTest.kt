@@ -52,6 +52,12 @@ import takagi.ru.monica.utils.EncryptionHelper
 class DatabaseTransferUiTest {
     @get:Rule val compose = createComposeRule()
 
+    @org.junit.Before fun prepareApplicationStorage() = runBlocking {
+        // The real Activity prepares encrypted storage before displaying either transfer screen.
+        assertTrue(takagi.ru.monica.security.SecureStorageStartup.prepareWithRetry(
+            InstrumentationRegistry.getInstrumentation().targetContext) is takagi.ru.monica.security.SecureStartupResult.Ready)
+    }
+
     private fun screenshot(fixture: TransferFixture, name: String, waitForIdle: Boolean = true) {
         if (waitForIdle) compose.waitForIdle()
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -108,7 +114,11 @@ class DatabaseTransferUiTest {
                 }
             }
             fun text(id: Int) = localized.getString(id)
-            compose.onNodeWithText(text(R.string.exchange_files)).performClick()
+            // F-Droid opens file import directly and intentionally has no provider-transfer tabs.
+            if (compose.onAllNodesWithText(text(R.string.exchange_files)).fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithText(text(R.string.exchange_files)).performClick()
+            }
+            compose.onNodeWithText(text(R.string.import_type_monica_backup_title)).assertIsDisplayed()
             compose.runOnIdle { FileOperationHelper.handleImportResult(FileOperationHelper.REQUEST_CODE_IMPORT,
                 Activity.RESULT_OK, Intent().setData(Uri.fromFile(encrypted))) }
             compose.waitUntil(10_000) {

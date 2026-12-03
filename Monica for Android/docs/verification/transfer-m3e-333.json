@@ -1,0 +1,121 @@
+{
+  "edition": "main",
+  "sourceSha256": {
+    "app/src/main/java/takagi/ru/monica/transfer/TransferExpressiveMotion.kt": "e8549042115728582ab5ae95b0ca0f6bd75296ce0e7a44a57f56b4407a0bb4a5",
+    "app/src/main/java/takagi/ru/monica/transfer/TransferProgressCard.kt": "99fd32bf59af23f3e645c60f45a8a9e7a23c6d732c9a665317e6bc6a098740f7",
+    "app/src/main/java/takagi/ru/monica/transfer/BackgroundTaskResultCard.kt": "fa3c35adc6e2cf5bcc0c6c4e1ec1365a39ab8d5cf62d7209cfe04415e1c4fe96",
+    "app/src/main/java/takagi/ru/monica/credentialexchange/CredentialTransferUi.kt": "69f03ec159949d9f5507cd32f88eb2a51a352f985ed1c2a96dce28ba9ce953af",
+    "app/src/main/java/takagi/ru/monica/ui/screens/ImportDataScreen.kt": "d14dc02db93203b9449fdc255a855ded7772e04e94435d336c89f85dfdff67fb",
+    "app/src/main/java/takagi/ru/monica/ui/screens/ExportDataScreen.kt": "e8c3cfba0ac6f3bd49e19c0f73117a459dd8f62771a53b839739643cecf83573",
+    "app/src/main/java/takagi/ru/monica/ui/screens/ImportDialogs.kt": "21685ec2f5abb3d8dcbe8e2de3cc5c848f8481d6918022cdaa1e4e41e3aa0bb9",
+    "app/src/main/java/takagi/ru/monica/ui/screens/BitwardenJsonImportDialog.kt": "166bb879a8d1a645970746ec2d479dd56f1f6ee1f83cb17fcc96a5cc9527da46",
+    "app/src/main/java/takagi/ru/monica/ui/screens/BackupProtectionDialogs.kt": "9a7469f44c6918c1f5c20055ff55c9bb390ce3e2146e1a6b2a60e5f44786d14b",
+    "app/src/main/java/takagi/ru/monica/ui/screens/ImportTypeCard.kt": "b2a38bd4129242f7055520f054b23cda67b167730dc18fce8c5b28ff39aba07c",
+    "app/src/main/java/takagi/ru/monica/ui/screens/ExportOptionCard.kt": "2a3776d1084bfacdc08305122bbb06865b08884a9b1d5038f66f7cb16751ee83",
+    "app/src/androidTest/java/takagi/ru/monica/credentialexchange/TransferExpressiveUiTest.kt": "5e4f44782daa2ef23c61b18c5fccdde1af4fd20454e5b981238edf32d8038c31",
+    "app/src/androidTest/java/takagi/ru/monica/transfer/TransferShapeMotionTest.kt": "51199e49bc51b5dc127412e60f860f04cb9564e26fd3aa8f53fde9ba625d0230",
+    "app/src/androidTest/java/takagi/ru/monica/credentialexchange/DatabaseTransferUiTest.kt": "b006cc8773c34e483a7c25e93c81a6a6b07121cff289a5e70a06267ac3ff7414",
+    "app/src/androidTest/java/takagi/ru/monica/bitwarden/export/BitwardenJsonTransferInstrumentedTest.kt": "660563b7bf7e7932290ede0f25bfb8ca41daa52ac641eed46488292041c0da6f",
+    "app/src/main/java/takagi/ru/monica/ui/screens/TransferPasswordField.kt": "24248825dec6cd9b96c0b390a687ce3c7fc463535a4b0f2f1238776b222522a0",
+    "app/src/androidTest/java/takagi/ru/monica/credentialexchange/ImportScreenInstrumentedTest.kt": "0620d6aba7c93b4cdae32e983ef335e3bf4fff35efde7a03e5a35385e075a588"
+  },
+  "unchangedBusinessBlocks": {
+    "main:ImportDataScreen.kt": true,
+    "main:ExportDataScreen.kt": true,
+    "fd:ImportDataScreen.kt": true,
+    "fd:ExportDataScreen.kt": true
+  },
+  "backendHashesPreserved": [
+    "app/src/main/java/takagi/ru/monica/credentialexchange/ExportAuthorization.kt",
+    "app/src/main/java/takagi/ru/monica/credentialexchange/ImportDestination.kt",
+    "app/src/main/java/takagi/ru/monica/credentialexchange/ImportDestinationWriter.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/AttachmentExportError.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/BackgroundImportExecutor.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/DatabaseArchiveExporter.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/DatabaseExportService.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/DatabaseExportSnapshot.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/DatabaseKdbxExporter.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/DataTaskNavigation.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/MdbxConversionLogin.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/NativeTokenBackupAssets.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/TransferProgress.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/TransferStreams.kt",
+    "app/src/main/java/takagi/ru/monica/transfer/WebDavBackupTask.kt",
+    "app/src/main/java/takagi/ru/monica/util/DataExportImportManager.kt",
+    "app/src/main/java/takagi/ru/monica/viewmodel/DataExportImportViewModel.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/ExportFileNaming.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/ExportModels.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/ImportFormatDetection.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/ImportModels.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/ImportTypeOptions.kt"
+  ],
+  "apkSha256": {
+    "Monica-Android-x86_64-1.0.333-26120312-99.APK": "2b6662e3cf30fa3671647423695bf27a00680ae7aa4593415d4b3d5162e8cdbf",
+    "app-debug-androidTest.apk": "2aa6b668b1e5fe746e34887ccafc865a8466fb40f3358fe22f0cfde0d87f7b8a"
+  },
+  "jvm": [
+    {
+      "name": "takagi.ru.monica.credentialexchange.ImportDestinationTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.03"
+    },
+    {
+      "name": "takagi.ru.monica.credentialexchange.ExportAuthorizationTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.009"
+    },
+    {
+      "name": "takagi.ru.monica.ui.screens.BitwardenJsonExportRequestTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.003"
+    },
+    {
+      "name": "takagi.ru.monica.ui.screens.ExportFileNamingTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.005"
+    },
+    {
+      "name": "takagi.ru.monica.ui.screens.ImportFileDisplayNameTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.039"
+    }
+  ],
+  "device": {
+    "methods": 32,
+    "seconds": 60.703,
+    "selectors": [
+      "takagi.ru.monica.credentialexchange.TransferExpressiveUiTest",
+      "takagi.ru.monica.transfer.TransferShapeMotionTest",
+      "takagi.ru.monica.credentialexchange.ImportScreenInstrumentedTest",
+      "takagi.ru.monica.credentialexchange.DatabaseTransferUiTest",
+      "takagi.ru.monica.credentialexchange.ExportSourceRecordCountTest#actualExportPageAndPickerShowNativeCountAndLockStateWithoutWriting",
+      "takagi.ru.monica.credentialexchange.ExportSourceRecordCountTest#nativeWriteRefreshesSelectedSourceCountWithoutReopeningThePicker",
+      "takagi.ru.monica.bitwarden.export.BitwardenJsonTransferInstrumentedTest",
+      "takagi.ru.monica.ui.screens.BackupEncryptionFormatUiTest#zipStartsEncryptedV1AndSelectionNeedsConfirmation",
+      "takagi.ru.monica.ui.screens.BackupEncryptionFormatUiTest#zipPlaintextRequiresAnExplicitChoiceAndCancelDoesNotExport",
+      "takagi.ru.monica.ui.screens.BackupEncryptionFormatUiTest#protectedContentDisablesPlaintextAndChangedRequirementCannotBypassIt",
+      "takagi.ru.monica.ui.screens.BackupEncryptionFormatUiTest#reopeningZipDiscardsPreviousPlaintextOrV2Choice",
+      "takagi.ru.monica.ui.screens.BackupEncryptionFormatUiTest#largeDarkZipOptionsAndConfirmationRemainReachable"
+    ]
+  },
+  "systemFont150": {
+    "methodsRepeated": 4,
+    "seconds": 9.689,
+    "restored": true
+  }
+}

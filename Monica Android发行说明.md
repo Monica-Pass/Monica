@@ -16,6 +16,8 @@
 
 - **自动填充**：两个通知开关合并为一个「实况通知填充」，原来任意一项已开启都会保留。启用系统自动填充并允许通知后，可点通知选择项目、复制账号或密码；仅选择「无障碍填充」时才检查服务并提示开启，取消后仍可继续选择或复制。支持的系统可显示实况通知。修复 Alook 浏览器登录页因字段信息不完整而不显示填充建议的问题（[#195](https://github.com/Monica-Pass/Monica/issues/195)）。
 
+- **导入与导出**：采用 Material 3 Expressive 分组、格式图形形变和波浪进度；统一文件选择、内容范围与确认弹窗，密码输入改为圆角填充样式，改进大字号布局和格式切换。
+
 - **生成器**：历史页面采用圆角分组和固定高度面板，切换筛选时内容平滑过渡。仅复制或选择填充的生成密码进入历史，已有记录保留；数据库版本不变。
 
 - **Monica 键盘**：首排字母上滑即可输入对应数字。工具栏可粘贴最近两分钟复制的文本，不保存剪贴板历史，敏感文本和密码框不显示预览。密码、验证码和证件列表按组显示，展开后可直接填充。
@@ -37,6 +39,8 @@
 - **Vault**: Moving an existing password to a locked Bitwarden vault now prompts you to unlock and resumes the save. Canceling or entering the wrong password keeps your edits ([#189](https://github.com/Monica-Pass/Monica/issues/189)). Search now finds account, billing address and note remarks. Recent and Frequent lists give account names and usage details room to wrap at large text sizes. Review display and grouping settings at a glance, or choose a stack mode for selected items before applying it. The password tab no longer has a separate aggregation switch; standalone items remain in the vault.
 
 - **Autofill**: The two notification switches are now one live notification setting, preserving either previous opt-in. Enable Android autofill and notifications to pick entries or copy credentials from the notification. Accessibility is requested only when choosing Accessibility fill; cancelling keeps the picker open. Supported systems can display a Live Update. Login suggestions now survive incomplete form metadata in Alook ([#195](https://github.com/Monica-Pass/Monica/issues/195)).
+
+- **Import & export**: Material 3 Expressive groups, morphing format icons and wavy progress unify file selection, content scope and confirmations, with rounded filled password fields, improved large-text layouts and format switching.
 
 - **Generator**: History uses grouped cards and a stable sheet with smooth filter transitions. Only copied or fill-selected passwords enter history; existing records remain. No database version change.
 

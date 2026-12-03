@@ -1,28 +1,43 @@
 package takagi.ru.monica.ui.screens
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.Divider
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import takagi.ru.monica.transfer.ExpressiveMorphingBadge
+import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.animateMonicaContentSize
 
 /**
- * 导出选项卡片组件。
+ * 导出选项卡片组件 - M3 Expressive 形状与形变。
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExportOptionCard(
     icon: ImageVector,
@@ -35,85 +50,99 @@ fun ExportOptionCard(
     expanded: Boolean = false,
     expandedContent: @Composable (() -> Unit)? = null
 ) {
-    ElevatedCard(
+    val reduceAnimations = LocalReduceAnimations.current
+    val effectsSpec = if (reduceAnimations) snap<Color>() else MaterialTheme.motionScheme.fastEffectsSpec()
+    val spatialSpec = if (reduceAnimations) snap<Dp>() else MaterialTheme.motionScheme.fastSpatialSpec()
+
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = effectsSpec,
+        label = "exportCardContainer",
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (selected) 28.dp else 20.dp,
+        animationSpec = spatialSpec,
+        label = "exportCardCorner",
+    )
+
+    Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = if (selected)
-                MaterialTheme.colorScheme.primaryContainer
-            else
-                MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.elevatedCardElevation(
-            defaultElevation = if (selected) 4.dp else 2.dp
-        )
+        shape = RoundedCornerShape(cornerRadius),
+        color = containerColor,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier
+                .padding(16.dp)
+                .animateMonicaContentSize(),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (selected)
+                ExpressiveMorphingBadge(
+                    icon = icon,
+                    fromPolygon = MaterialShapes.Circle,
+                    toPolygon = MaterialShapes.Cookie9Sided,
+                    morphed = selected,
+                    containerColor = if (selected) {
                         MaterialTheme.colorScheme.primary
-                    else
-                        MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            icon,
-                            contentDescription = null,
-                            tint = if (selected)
-                                MaterialTheme.colorScheme.onPrimary
-                            else
-                                MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    contentColor = if (selected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    size = 48.dp,
+                    iconSize = 24.dp,
+                )
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        title,
+                        text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (selected)
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        else
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
                             MaterialTheme.colorScheme.onSurface
+                        },
                     )
                     Text(
-                        description,
+                        text = description,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (selected)
-                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        else
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f)
+                        } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
 
                 if (selected) {
                     Icon(
-                        Icons.Default.CheckCircle,
+                        imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
 
             if (expandable && expanded && expandedContent != null) {
-                Divider(
+                HorizontalDivider(
                     modifier = Modifier.padding(vertical = 12.dp),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f)
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.18f),
                 )
                 expandedContent()
             }
@@ -135,15 +164,16 @@ fun ExportContentCheckbox(
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (enabled)
-                MaterialTheme.colorScheme.onPrimaryContainer
-            else
-                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)
+            color = if (enabled) {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.5f)
+            },
         )
         Checkbox(
             checked = checked,
@@ -151,10 +181,10 @@ fun ExportContentCheckbox(
             enabled = enabled,
             colors = CheckboxDefaults.colors(
                 checkedColor = MaterialTheme.colorScheme.primary,
-                uncheckedColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f),
+                uncheckedColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.6f),
                 disabledCheckedColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                disabledUncheckedColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.3f)
-            )
+                disabledUncheckedColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.3f),
+            ),
         )
     }
 }

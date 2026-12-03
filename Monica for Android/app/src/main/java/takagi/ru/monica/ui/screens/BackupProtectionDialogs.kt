@@ -17,9 +17,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.BackupEncryptionFormat
+import takagi.ru.monica.transfer.ExpressiveDynamicBadge
+import takagi.ru.monica.transfer.rememberTransferGroupedShape
 
 @Composable
 private fun formatLabel(format: BackupEncryptionFormat): String = stringResource(
@@ -73,6 +76,7 @@ internal fun BackupEncryptionFormatDialog(
 }
 
 /** Every manual export starts with encrypted V1; protected content cannot select plaintext. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ZipBackupProtectionDialog(
     encryptionRequired: Boolean, onDismiss: () -> Unit,
@@ -81,8 +85,27 @@ internal fun ZipBackupProtectionDialog(
     var encrypted by remember { mutableStateOf(true) }
     var format by remember { mutableStateOf(BackupEncryptionFormat.COMPATIBLE_V1) }
     val effectiveEncrypted = encrypted || encryptionRequired
-    AlertDialog(onDismissRequest = onDismiss, icon = { Icon(Icons.Default.Lock, null) },
-        title = { Text(stringResource(R.string.zip_protection_title)) },
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            ExpressiveDynamicBadge(
+                icon = Icons.Default.Lock,
+                polygon = if (effectiveEncrypted) MaterialShapes.SoftBurst else MaterialShapes.Circle,
+                containerColor = if (effectiveEncrypted) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                },
+                contentColor = if (effectiveEncrypted) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                size = 48.dp,
+                iconSize = 24.dp,
+            )
+        },
+        title = { Text(stringResource(R.string.zip_protection_title), fontWeight = FontWeight.SemiBold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.zip_backup_password_desc), style = MaterialTheme.typography.bodyMedium)
@@ -101,26 +124,37 @@ internal fun ZipBackupProtectionDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { Button(onClick = { onConfirm(effectiveEncrypted, format) }, modifier = Modifier.testTag("zip_protection_continue")) {
-            Text(stringResource(R.string.zip_config_export_continue))
-        } },
-        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("zip_protection_cancel")) {
-            Text(stringResource(R.string.cancel))
-        } },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(effectiveEncrypted, format) },
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier.testTag("zip_protection_continue"),
+            ) {
+                Text(stringResource(R.string.zip_config_export_continue))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("zip_protection_cancel")) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ZipProtectionChoice(label: String, selected: Boolean, tag: String, index: Int,
     enabled: Boolean = true, onSelect: () -> Unit) {
-    Surface(shape = settingsSectionItemShape(index, 3),
+    Surface(
+        shape = rememberTransferGroupedShape(index = index, count = 3, selected = selected, outerRadius = 22.dp, innerRadius = 6.dp, selectedInnerRadius = 16.dp),
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface) {
+        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+    ) {
         Row(Modifier.fillMaxWidth().testTag(tag)
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
-            .alpha(if (enabled) 1f else 0.38f).padding(horizontal = 16.dp, vertical = 18.dp),
+            .alpha(if (enabled) 1f else 0.38f).padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
             RadioButton(selected = selected, onClick = null, enabled = enabled)
         }
     }
