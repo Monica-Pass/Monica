@@ -6,6 +6,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -25,7 +27,7 @@ import java.io.File
 class CredentialGeneratorSheetTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private var applied: String? = null
-    private fun show(username: Boolean = false, prefs: GeneratorPreferences = GeneratorPreferences(), large: Boolean = false, suggestions: List<GeneratorSuggestion>? = null) {
+    private fun show(username: Boolean = false, prefs: GeneratorPreferences = GeneratorPreferences(), large: Boolean = false, suggestions: List<GeneratorSuggestion>? = null, scale: Float = 1f, rtl: Boolean = false) {
         compose.runOnUiThread {
             compose.activity.setTurnScreenOn(true)
             compose.activity.setShowWhenLocked(true)
@@ -33,7 +35,8 @@ class CredentialGeneratorSheetTest {
         }
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, if (large) 2f else 1f)) {
+            CompositionLocalProvider(LocalDensity provides Density(density.density * scale, if (large) 2f else 1f),
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 MaterialTheme(colorScheme = if (large) darkColorScheme() else lightColorScheme()) {
                     CredentialGeneratorSheet(username, suggestions ?: listOf(GeneratorSuggestion("Fixture", if (username) "sample@example.com" else "test-template-secret")),
                         prefs, {}, { applied = it })
@@ -153,5 +156,61 @@ class CredentialGeneratorSheetTest {
     }
     @Test fun usernameSuggestionsKeepHeightWhenScrolling() = verifySuggestionHeight(username = true, large = false)
     @Test fun passwordSuggestionsKeepHeightAtDoubleFontScale() = verifySuggestionHeight(username = false, large = true)
+
+    @Test fun expressiveModeMenuRespectsFontScaleAndBackDoesNotApply() {
+        show(username = true, large = true, scale = 1.3f); awaitResult()
+        val before = result()
+        node("generator_kind").assertIsDisplayed()
+        val triggerBitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        try { File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "account-generator-trigger-large.png").outputStream().use {
+            triggerBitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        } } finally { triggerBitmap.recycle() }
+        compose.onNodeWithTag("generator_kind_chevron", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag("generator_kind_chevron", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.width > 0f)
+        node("generator_kind").performClick()
+        compose.onNodeWithTag("generator_kind_USERNAME").assertIsDisplayed()
+        compose.onNodeWithTag("generator_kind_EMAIL").assertIsDisplayed()
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        try { File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "account-generator-menu-large.png").outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        } } finally { bitmap.recycle() }
+        val text = compose.onNode(hasText(InstrumentationRegistry.getInstrumentation().targetContext.getString(takagi.ru.monica.R.string.cg_email_alias)) and hasAnyAncestor(isPopup()), useUnmergedTree = true)
+        text.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { action ->
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); action(layouts)
+            assertEquals(2f, layouts.single().layoutInput.density.fontScale, .001f)
+            val layout = layouts.single()
+            // Paragraph width can retain the larger measure constraint after CJK text shrinks.
+            // Check rendered line extents and complete text, not that unused paragraph width.
+            assertFalse(layout.multiParagraph.didExceedMaxLines)
+            assertEquals(layout.layoutInput.text.length, layout.getLineEnd(layout.lineCount - 1))
+            for (line in 0 until layout.lineCount) {
+                assertFalse(layout.isLineEllipsized(line))
+                assertTrue(layout.getLineLeft(line) >= -1f)
+                assertTrue(layout.getLineRight(line) <= layout.size.width + 1f)
+                assertTrue(layout.getLineTop(line) >= -1f)
+                assertTrue(layout.getLineBottom(line) <= layout.size.height + 1f)
+            }
+        }
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.onNodeWithTag("generator_kind_EMAIL").assertDoesNotExist()
+        assertNull(applied); assertEquals(before, result())
+        mode("EMAIL")
+        assertTrue(result().startsWith("sample+"))
+        node("generator_apply").performClick()
+        assertEquals(result(), applied)
+    }
+
+    @Test fun compactRtlMenuKeepsAllPasswordModesAndUseAction() {
+        show(scale = .9f, rtl = true); awaitResult()
+        node("generator_kind").performClick()
+        for (kind in listOf("SYMBOL", "PHRASE", "PIN")) compose.onNodeWithTag("generator_kind_$kind").assertIsDisplayed()
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        try { File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "account-generator-menu-rtl.png").outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        } } finally { bitmap.recycle() }
+        compose.onNodeWithTag("generator_kind_PIN").performClick(); awaitResult()
+        assertTrue(result().matches(Regex("[0-9]{6}")))
+        node("generator_apply").performClick(); assertEquals(result(), applied)
+    }
 
 }

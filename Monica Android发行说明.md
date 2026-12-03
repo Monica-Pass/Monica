@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **常用账号与新建生成器**：常用账号信息采用 M3E 地址摘要和连续模板分组，创建按钮固定在底部；新建页生成器统一模式菜单、结果和选项样式。保留原有生成、选择、保存与删除确认逻辑，不变更数据库或配置格式。
+
 - **移动与选库**：批量移动/复制和编辑器选库采用 M3E 分组界面；顶部切换与搜索数据库，文件夹独立搜索和滚动，多选按已选库分组。长名称可换行，保留原有选择、解锁与写入检查，确认按钮固定在底部。
 
 - **分类操作弹窗**：重命名、移动与复制改为连续分组条目，删除单独排列；保留原有操作与删除确认，支持界面缩放、大字号滚动及固定取消按钮。
@@ -33,6 +35,8 @@
 - **版本与链接**：新增可离线搜索和阅读的开源许可证。Android 12 及以上的版本与更新弹窗支持背景模糊。
 
 ## English
+
+- **Common accounts and entry generators**: M3E address summaries and connected template rows keep Create reachable. Entry generators use expressive mode menus, result cards and grouped options while retaining generation, selection, save and delete confirmation behavior; database and preference formats are unchanged.
 
 - **Move and storage pickers**: M3E sheets keep a compact database switcher above searchable folders. Search databases separately, group multiple selections by database and keep confirmation reachable. Wrapping names retain existing Move/Copy, selection, unlock and write checks.
 
