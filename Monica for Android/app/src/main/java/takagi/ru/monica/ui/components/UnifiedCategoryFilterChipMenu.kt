@@ -1,5 +1,8 @@
 package takagi.ru.monica.ui.components
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -168,10 +171,13 @@ private fun ChipMenuSection(
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterMenuSectionHeader(title, expanded, { onExpandedChange(!expanded) })
+        val animate = LocalExpansionAnimationsEnabled.current
+        val visibility = remember { MutableTransitionState(expanded) }
+        visibility.targetState = expanded
         AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(animationSpec = tween(180)) + fadeIn(animationSpec = tween(120)),
-            exit = shrinkVertically(animationSpec = tween(140)) + fadeOut(animationSpec = tween(100))
+            visibleState = visibility,
+            enter = if (animate) expandVertically(animationSpec = tween(180)) + fadeIn(animationSpec = tween(120)) else EnterTransition.None,
+            exit = if (animate) shrinkVertically(animationSpec = tween(140)) + fadeOut(animationSpec = tween(100)) else ExitTransition.None
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),

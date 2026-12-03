@@ -4,6 +4,10 @@
 
 ## 中文
 
+- **分类操作弹窗**：重命名、移动与复制改为连续分组条目，删除单独排列；保留原有操作与删除确认，支持界面缩放、大字号滚动及固定取消按钮。
+
+- **筛选菜单性能**：减少重复布局测量和展开设置加载时的控件重建，改善展开、收起的流畅度；保留现有外观和操作，分类与快捷筛选尊重展开动画开关。
+
 - **卡包**：长按进入多选时，卡叠保持收起，点箭头才展开。单卡和整叠可以混合拖动排序，拖过时相邻卡片会滑开，松手后记住顺序；管理卡叠时也能拖动调整成员顺序。修复了列表中有不完整的 MDBX 证件时拖动会闪退的问题。
 
 - **界面大小与动效**：默认 100% 相当于旧版的 90%，已调过的界面保留原来的实际大小。现在可以在 90%–130% 之间按 1% 调节，拖动时实时预览，松手保存。缩放和卡叠展开、收起时会请求屏幕支持的高刷新率。 密码、卡包、验证器、笔记、通行密钥、Steam 与密码库右上角菜单统一为一个 M3E 菜单，密码菜单顶部横排扫码、归档和回收站，其他操作及少项菜单显示完整文字，随界面大小缩放；按当前数据库显示操作，手动 Wi-Fi 同步仅在 Monica 本地显示。
@@ -27,6 +31,10 @@
 - **版本与链接**：新增可离线搜索和阅读的开源许可证。Android 12 及以上的版本与更新弹窗支持背景模糊。
 
 ## English
+
+- **Folder actions**: Group Rename, Move and Copy into connected rows, with Delete separate. Preserve existing actions and confirmation; retain interface/font scaling, scroll long content and keep Cancel reachable.
+
+- **Filter menu performance**: Reduce repeated layout measurement and chip recreation when expansion preferences load. Keep the existing appearance and interactions; folder and quick-filter sections respect the expansion animation setting.
 
 - **Wallet**: Long-press to select without opening a stack; tap its arrow to expand it. Drag cards and stacks into one saved order; neighbouring cards slide aside as you drag. You can also reorder cards within a stack. Fixed a crash when reordering a wallet that contained an incomplete MDBX document.
 

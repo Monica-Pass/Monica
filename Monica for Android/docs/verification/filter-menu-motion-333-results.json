@@ -1,0 +1,815 @@
+{
+  "version": "1.0.333 unreleased",
+  "scope": "Outer filter visuals retained; folder action dialog uses grouped rows",
+  "device": "MuMu Android 35 x86_64; Debug; synthetic data; portrait 1080x1920; 280dpi test user",
+  "clock": "Android Choreographer frame callback intervals, not rendered or presented display FPS",
+  "method": "36 actions per run: cold open once, warm opens five times, closes six times, database/folder expand and collapse four each, folder action open and close four each. Each action includes 460ms idle tail; p95 is nearest-rank across intervals of the same scenario. Cold open includes initial composition. Timings are diagnostic and affected by host load.",
+  "performance": {
+    "main-baseline01": {
+      "actions": 36,
+      "intrinsicQueries": 336,
+      "density": 1.75,
+      "scenarios": {
+        "open-cold": {
+          "actions": 1,
+          "intrinsicQueries": 6,
+          "measurePasses": 2,
+          "intervalCount": 2,
+          "p95Ms": 583.333,
+          "maxMs": 583.333,
+          "intervalsOver25Ms": 1
+        },
+        "close": {
+          "actions": 6,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 154,
+          "p95Ms": 16.667,
+          "maxMs": 66.667,
+          "intervalsOver25Ms": 4
+        },
+        "open-warm": {
+          "actions": 5,
+          "intrinsicQueries": 48,
+          "measurePasses": 16,
+          "intervalCount": 42,
+          "p95Ms": 200.0,
+          "maxMs": 266.667,
+          "intervalsOver25Ms": 11
+        },
+        "database-expand": {
+          "actions": 4,
+          "intrinsicQueries": 78,
+          "measurePasses": 26,
+          "intervalCount": 80,
+          "p95Ms": 33.333,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 19
+        },
+        "database-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 78,
+          "measurePasses": 26,
+          "intervalCount": 83,
+          "p95Ms": 33.333,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 16
+        },
+        "folders-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 60,
+          "measurePasses": 20,
+          "intervalCount": 101,
+          "p95Ms": 33.333,
+          "maxMs": 33.333,
+          "intervalsOver25Ms": 10
+        },
+        "folders-expand": {
+          "actions": 4,
+          "intrinsicQueries": 66,
+          "measurePasses": 22,
+          "intervalCount": 92,
+          "p95Ms": 33.333,
+          "maxMs": 50.0,
+          "intervalsOver25Ms": 15
+        },
+        "folder-actions-open": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 107,
+          "p95Ms": 16.667,
+          "maxMs": 33.333,
+          "intervalsOver25Ms": 2
+        },
+        "folder-actions-close": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 110,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        }
+      },
+      "rawSha256": "f3c22911704e46ffb718338d802f6d73bb8530815b292c32e15112f4ab21645e"
+    },
+    "main-baseline02": {
+      "actions": 36,
+      "intrinsicQueries": 342,
+      "density": 1.75,
+      "scenarios": {
+        "open-cold": {
+          "actions": 1,
+          "intrinsicQueries": 6,
+          "measurePasses": 2,
+          "intervalCount": 1,
+          "p95Ms": 550.0,
+          "maxMs": 550.0,
+          "intervalsOver25Ms": 1
+        },
+        "close": {
+          "actions": 6,
+          "intrinsicQueries": 3,
+          "measurePasses": 1,
+          "intervalCount": 150,
+          "p95Ms": 16.667,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 6
+        },
+        "open-warm": {
+          "actions": 5,
+          "intrinsicQueries": 45,
+          "measurePasses": 15,
+          "intervalCount": 51,
+          "p95Ms": 183.333,
+          "maxMs": 250.0,
+          "intervalsOver25Ms": 10
+        },
+        "database-expand": {
+          "actions": 4,
+          "intrinsicQueries": 78,
+          "measurePasses": 26,
+          "intervalCount": 82,
+          "p95Ms": 33.333,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 18
+        },
+        "database-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 81,
+          "measurePasses": 27,
+          "intervalCount": 85,
+          "p95Ms": 33.333,
+          "maxMs": 66.667,
+          "intervalsOver25Ms": 16
+        },
+        "folders-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 60,
+          "measurePasses": 20,
+          "intervalCount": 102,
+          "p95Ms": 33.333,
+          "maxMs": 33.333,
+          "intervalsOver25Ms": 9
+        },
+        "folders-expand": {
+          "actions": 4,
+          "intrinsicQueries": 69,
+          "measurePasses": 23,
+          "intervalCount": 96,
+          "p95Ms": 33.333,
+          "maxMs": 50.0,
+          "intervalsOver25Ms": 12
+        },
+        "folder-actions-open": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 107,
+          "p95Ms": 16.667,
+          "maxMs": 33.333,
+          "intervalsOver25Ms": 2
+        },
+        "folder-actions-close": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 111,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        }
+      },
+      "rawSha256": "d7af88205eaba3025847380dc0f45bb235a5d4d0f4bcec133ed6c04fb334cc54"
+    },
+    "main-baseline-repeat03": {
+      "actions": 36,
+      "intrinsicQueries": 339,
+      "density": 1.75,
+      "scenarios": {
+        "open-cold": {
+          "actions": 1,
+          "intrinsicQueries": 6,
+          "measurePasses": 2,
+          "intervalCount": 2,
+          "p95Ms": 550.0,
+          "maxMs": 550.0,
+          "intervalsOver25Ms": 1
+        },
+        "close": {
+          "actions": 6,
+          "intrinsicQueries": 3,
+          "measurePasses": 1,
+          "intervalCount": 155,
+          "p95Ms": 16.667,
+          "maxMs": 66.667,
+          "intervalsOver25Ms": 5
+        },
+        "open-warm": {
+          "actions": 5,
+          "intrinsicQueries": 45,
+          "measurePasses": 15,
+          "intervalCount": 48,
+          "p95Ms": 200.0,
+          "maxMs": 266.667,
+          "intervalsOver25Ms": 10
+        },
+        "database-expand": {
+          "actions": 4,
+          "intrinsicQueries": 78,
+          "measurePasses": 26,
+          "intervalCount": 83,
+          "p95Ms": 33.333,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 17
+        },
+        "database-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 84,
+          "measurePasses": 28,
+          "intervalCount": 81,
+          "p95Ms": 33.333,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 16
+        },
+        "folders-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 60,
+          "measurePasses": 20,
+          "intervalCount": 99,
+          "p95Ms": 33.333,
+          "maxMs": 33.333,
+          "intervalsOver25Ms": 10
+        },
+        "folders-expand": {
+          "actions": 4,
+          "intrinsicQueries": 63,
+          "measurePasses": 21,
+          "intervalCount": 99,
+          "p95Ms": 33.333,
+          "maxMs": 50.0,
+          "intervalsOver25Ms": 12
+        },
+        "folder-actions-open": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 104,
+          "p95Ms": 16.667,
+          "maxMs": 33.333,
+          "intervalsOver25Ms": 4
+        },
+        "folder-actions-close": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 111,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        }
+      },
+      "rawSha256": "49cffd8af6397b65afd597258fc26feb823c99b31ddd893a90783d5e9d97f8d0"
+    },
+    "main-final01": {
+      "actions": 36,
+      "intrinsicQueries": 0,
+      "density": 1.75,
+      "scenarios": {
+        "open-cold": {
+          "actions": 1,
+          "intrinsicQueries": 0,
+          "measurePasses": 1,
+          "intervalCount": 2,
+          "p95Ms": 466.667,
+          "maxMs": 466.667,
+          "intervalsOver25Ms": 1
+        },
+        "close": {
+          "actions": 6,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 148,
+          "p95Ms": 16.667,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 6
+        },
+        "open-warm": {
+          "actions": 5,
+          "intrinsicQueries": 0,
+          "measurePasses": 10,
+          "intervalCount": 58,
+          "p95Ms": 200.0,
+          "maxMs": 250.0,
+          "intervalsOver25Ms": 10
+        },
+        "database-expand": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 93,
+          "p95Ms": 16.667,
+          "maxMs": 100.0,
+          "intervalsOver25Ms": 4
+        },
+        "database-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 90,
+          "p95Ms": 16.667,
+          "maxMs": 133.333,
+          "intervalsOver25Ms": 4
+        },
+        "folders-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 16,
+          "intervalCount": 112,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        },
+        "folders-expand": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 12,
+          "intervalCount": 104,
+          "p95Ms": 16.667,
+          "maxMs": 50.0,
+          "intervalsOver25Ms": 4
+        },
+        "folder-actions-open": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 102,
+          "p95Ms": 16.667,
+          "maxMs": 66.667,
+          "intervalsOver25Ms": 4
+        },
+        "folder-actions-close": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 112,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        }
+      },
+      "rawSha256": "b9e04e070f84b9d3d05d14123bc173af139059bc256b19e7710d726fc5fe2853"
+    },
+    "main-final02": {
+      "actions": 36,
+      "intrinsicQueries": 0,
+      "density": 1.75,
+      "scenarios": {
+        "open-cold": {
+          "actions": 1,
+          "intrinsicQueries": 0,
+          "measurePasses": 2,
+          "intervalCount": 3,
+          "p95Ms": 400.0,
+          "maxMs": 400.0,
+          "intervalsOver25Ms": 2
+        },
+        "close": {
+          "actions": 6,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 150,
+          "p95Ms": 16.667,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 5
+        },
+        "open-warm": {
+          "actions": 5,
+          "intrinsicQueries": 0,
+          "measurePasses": 10,
+          "intervalCount": 76,
+          "p95Ms": 133.333,
+          "maxMs": 216.667,
+          "intervalsOver25Ms": 10
+        },
+        "database-expand": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 98,
+          "p95Ms": 16.667,
+          "maxMs": 66.667,
+          "intervalsOver25Ms": 4
+        },
+        "database-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 98,
+          "p95Ms": 16.667,
+          "maxMs": 66.667,
+          "intervalsOver25Ms": 4
+        },
+        "folders-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 16,
+          "intervalCount": 110,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        },
+        "folders-expand": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 12,
+          "intervalCount": 108,
+          "p95Ms": 16.667,
+          "maxMs": 33.333,
+          "intervalsOver25Ms": 3
+        },
+        "folder-actions-open": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 105,
+          "p95Ms": 16.667,
+          "maxMs": 33.333,
+          "intervalsOver25Ms": 4
+        },
+        "folder-actions-close": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 111,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        }
+      },
+      "rawSha256": "ae54be89a3328747aecf75c8f8c97a4211ec9c8eb3ee649393ed86fc244c33ed"
+    },
+    "fd-final01": {
+      "actions": 36,
+      "intrinsicQueries": 0,
+      "density": 1.75,
+      "scenarios": {
+        "open-cold": {
+          "actions": 1,
+          "intrinsicQueries": 0,
+          "measurePasses": 2,
+          "intervalCount": 3,
+          "p95Ms": 400.0,
+          "maxMs": 400.0,
+          "intervalsOver25Ms": 2
+        },
+        "close": {
+          "actions": 6,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 149,
+          "p95Ms": 16.667,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 6
+        },
+        "open-warm": {
+          "actions": 5,
+          "intrinsicQueries": 0,
+          "measurePasses": 10,
+          "intervalCount": 76,
+          "p95Ms": 150.0,
+          "maxMs": 216.667,
+          "intervalsOver25Ms": 10
+        },
+        "database-expand": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 100,
+          "p95Ms": 16.667,
+          "maxMs": 66.667,
+          "intervalsOver25Ms": 4
+        },
+        "database-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 97,
+          "p95Ms": 16.667,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 4
+        },
+        "folders-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 16,
+          "intervalCount": 112,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        },
+        "folders-expand": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 12,
+          "intervalCount": 106,
+          "p95Ms": 16.667,
+          "maxMs": 33.333,
+          "intervalsOver25Ms": 2
+        },
+        "folder-actions-open": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 104,
+          "p95Ms": 16.667,
+          "maxMs": 33.333,
+          "intervalsOver25Ms": 4
+        },
+        "folder-actions-close": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 110,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        }
+      },
+      "rawSha256": "f2f8e86287d9d758df08c0b4a9daf9870bee461876cae5dcd07ff08bd44a2bb0"
+    },
+    "main-final-dialog01": {
+      "actions": 36,
+      "intrinsicQueries": 0,
+      "density": 1.75,
+      "scenarios": {
+        "open-cold": {
+          "actions": 1,
+          "intrinsicQueries": 0,
+          "measurePasses": 1,
+          "intervalCount": 3,
+          "p95Ms": 433.333,
+          "maxMs": 433.333,
+          "intervalsOver25Ms": 1
+        },
+        "close": {
+          "actions": 6,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 151,
+          "p95Ms": 16.667,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 6
+        },
+        "open-warm": {
+          "actions": 5,
+          "intrinsicQueries": 0,
+          "measurePasses": 10,
+          "intervalCount": 68,
+          "p95Ms": 150.0,
+          "maxMs": 250.0,
+          "intervalsOver25Ms": 11
+        },
+        "database-expand": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 95,
+          "p95Ms": 16.667,
+          "maxMs": 83.333,
+          "intervalsOver25Ms": 4
+        },
+        "database-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 99,
+          "p95Ms": 16.667,
+          "maxMs": 66.667,
+          "intervalsOver25Ms": 4
+        },
+        "folders-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 16,
+          "intervalCount": 110,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        },
+        "folders-expand": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 12,
+          "intervalCount": 108,
+          "p95Ms": 16.667,
+          "maxMs": 33.333,
+          "intervalsOver25Ms": 3
+        },
+        "folder-actions-open": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 102,
+          "p95Ms": 16.667,
+          "maxMs": 50.0,
+          "intervalsOver25Ms": 4
+        },
+        "folder-actions-close": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 113,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        }
+      },
+      "rawSha256": "bd475bb109991286e23b8a000943d0d49722c5495c43ec897a7f092ac868d6b4"
+    },
+    "fd-final-dialog01": {
+      "actions": 36,
+      "intrinsicQueries": 0,
+      "density": 1.75,
+      "scenarios": {
+        "open-cold": {
+          "actions": 1,
+          "intrinsicQueries": 0,
+          "measurePasses": 2,
+          "intervalCount": 4,
+          "p95Ms": 400.0,
+          "maxMs": 400.0,
+          "intervalsOver25Ms": 2
+        },
+        "close": {
+          "actions": 6,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 151,
+          "p95Ms": 16.667,
+          "maxMs": 66.667,
+          "intervalsOver25Ms": 5
+        },
+        "open-warm": {
+          "actions": 5,
+          "intrinsicQueries": 0,
+          "measurePasses": 10,
+          "intervalCount": 80,
+          "p95Ms": 116.667,
+          "maxMs": 200.0,
+          "intervalsOver25Ms": 11
+        },
+        "database-expand": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 100,
+          "p95Ms": 16.667,
+          "maxMs": 66.667,
+          "intervalsOver25Ms": 4
+        },
+        "database-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 101,
+          "p95Ms": 16.667,
+          "maxMs": 50.0,
+          "intervalsOver25Ms": 4
+        },
+        "folders-collapse": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 16,
+          "intervalCount": 108,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        },
+        "folders-expand": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 12,
+          "intervalCount": 111,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        },
+        "folder-actions-open": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 103,
+          "p95Ms": 16.667,
+          "maxMs": 50.0,
+          "intervalsOver25Ms": 4
+        },
+        "folder-actions-close": {
+          "actions": 4,
+          "intrinsicQueries": 0,
+          "measurePasses": 0,
+          "intervalCount": 112,
+          "p95Ms": 16.667,
+          "maxMs": 16.667,
+          "intervalsOver25Ms": 0
+        }
+      },
+      "rawSha256": "0a30fa0ebf801055d7aed04ba0bc0782fc96a9e577bfb97c6e0d0741b259996c"
+    }
+  },
+  "functional": {
+    "main": {
+      "methods": 28,
+      "runnerSeconds": 38.57,
+      "logSha256": "fe8c501707a5965f7b6357b775693f49bc1a5d70ff80a512b31ee8e3f1855f8e",
+      "classes": [
+        "takagi.ru.monica.ui.FilterMenuMotionTest",
+        "takagi.ru.monica.ui.PasswordFilterPanelTest",
+        "takagi.ru.monica.ui.components.UnifiedFilterMenusTest",
+        "takagi.ru.monica.ui.components.DatabaseFilterChipMenuTest",
+        "takagi.ru.monica.ui.FilterFolderActionsTest"
+      ]
+    },
+    "fd": {
+      "methods": 28,
+      "runnerSeconds": 36.111,
+      "logSha256": "6a1290a5f1df9bcd9e228ee0b65a5a9c98b0655c72410cf9d7667760cbc9ed60",
+      "classes": [
+        "takagi.ru.monica.ui.FilterMenuMotionTest",
+        "takagi.ru.monica.ui.PasswordFilterPanelTest",
+        "takagi.ru.monica.ui.components.UnifiedFilterMenusTest",
+        "takagi.ru.monica.ui.components.DatabaseFilterChipMenuTest",
+        "takagi.ru.monica.ui.FilterFolderActionsTest"
+      ]
+    }
+  },
+  "jvm": {
+    "main": [
+      {
+        "name": "takagi.ru.monica.ui.components.DatabaseFilterChipRowsTest",
+        "tests": "2",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0",
+        "time": "0.029"
+      },
+      {
+        "name": "takagi.ru.monica.data.InterfaceScaleTest",
+        "tests": "5",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0",
+        "time": "0.013"
+      }
+    ],
+    "fd": [
+      {
+        "name": "takagi.ru.monica.ui.components.DatabaseFilterChipRowsTest",
+        "tests": "2",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0",
+        "time": "0.03"
+      },
+      {
+        "name": "takagi.ru.monica.data.InterfaceScaleTest",
+        "tests": "5",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0",
+        "time": "0.015"
+      }
+    ]
+  },
+  "apks": {
+    "main": {
+      "Monica-Android-x86_64-1.0.333-26120312-99.APK": "2c4a4fe6025fd6b01d84a999297b758bf0a2ed65d9eb631be8f7235e1bcd9efe",
+      "app-debug-androidTest.apk": "51844fd4fc125211d77633c6f6fee87591defdbcbb92d4e54fcfc6d278d04089"
+    },
+    "fd": {
+      "Monica-Android-x86_64-1.0.333.apk": "05964a7420a4f1ad8e94cd6248070b47dab04aa74455d39f5f5d0638a5ac2ce6",
+      "app-debug-androidTest.apk": "f1ea61d37fdcb4f791b4df62fd9eeac0cdfc5484d1a37b4df66778301b448aae"
+    }
+  },
+  "sharedSourceSha256": {
+    "app/src/main/java/takagi/ru/monica/ui/components/FilterMenuDatabaseSection.kt": "814c7add5d620d2a93f2b436f7be082fbfc40ded7d77ccdb81289bdccd0755af",
+    "app/src/main/java/takagi/ru/monica/ui/components/MonicaFilterMenu.kt": "cf9a56df37b6481a35a371954cd76e399cdeb7f2da4c3d9dcbe723d510a3680e",
+    "app/src/main/java/takagi/ru/monica/ui/components/UnifiedCategoryFilterChipMenu.kt": "35a250ebe55482321cbd739733a63f6bf06c472a9e9921431bff532cabd35c9d",
+    "app/src/main/java/takagi/ru/monica/ui/password/PasswordMenuSection.kt": "58fda1b27a1ded881df6440cbc537906a0342e565df2b6c770cd84137d9bb494",
+    "app/src/androidTest/java/takagi/ru/monica/ui/FilterMenuMotionBenchmark.kt": "08b712ce3992c6af2c80fd695ac38b56aad48791d705f94786212656c048e61e",
+    "app/src/androidTest/java/takagi/ru/monica/ui/FilterMenuMotionTest.kt": "c305596f2076f1820bde144056412acea0ccc8ca5ed967c10256e32d75164384",
+    "app/src/main/java/takagi/ru/monica/ui/password/FolderActionsDialog.kt": "3e219dc7f85ebdde9a27d860de65358e6b582ba7368b5318a9333ef17c93f975"
+  },
+  "limitations": [
+    "Main-thread callback intervals include idle tail; not physical FPS",
+    "Debug and synthetic MuMu API35 only; no OEM/high-Hz/R8 validation",
+    "Opening spikes remain; host load affects timing",
+    "Old dialog caller-font-only screenshots excluded from actual large-font acceptance"
+  ],
+  "failures": [
+    "Before fix: visible chip mounts 2 instead of 1 after preferences load",
+    "Before fix: expansion disabled but content remains after two frames",
+    "First functional batch 27/28: Espresso activity root focus timeout on Back; final driver uses system Back, same callbacks and assertions"
+  ]
+}
