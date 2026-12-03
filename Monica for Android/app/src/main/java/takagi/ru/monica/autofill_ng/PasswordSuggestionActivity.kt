@@ -103,8 +103,8 @@ class PasswordSuggestionActivity : ComponentActivity() {
                     generatedPassword = generatedPassword,
                     packageName = packageName,
                     webDomain = webDomain,
-                    onGenerated = { password ->
-                        lifecycleScope.launch { saveShownPassword(password) }
+                    onCopied = { password ->
+                        lifecycleScope.launch { saveUsedPassword(password) }
                     },
                     onAccept = { password ->
                         acceptSuggestion(password)
@@ -117,7 +117,7 @@ class PasswordSuggestionActivity : ComponentActivity() {
         }
     }
     
-    private suspend fun saveShownPassword(password: String): Boolean = try {
+    private suspend fun saveUsedPassword(password: String): Boolean = try {
         PasswordHistoryManager(applicationContext).addHistory(password, packageName, webDomain.orEmpty(), username)
         true
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -137,7 +137,7 @@ class PasswordSuggestionActivity : ComponentActivity() {
         
         lifecycleScope.launch {
             try {
-                if (!saveShownPassword(password)) return@launch
+                if (!saveUsedPassword(password)) return@launch
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && passwordFieldIds != null && passwordFieldIds!!.isNotEmpty()) {
                     // 🔐 构建包含建议密码的 Dataset
@@ -209,10 +209,9 @@ fun PasswordSuggestionDialog(
     webDomain: String?,
     onAccept: (String) -> Unit,
     onDismiss: () -> Unit,
-    onGenerated: (String) -> Unit = {}
+    onCopied: (String) -> Unit = {}
 ) {
     var currentPassword by remember { mutableStateOf(generatedPassword) }
-    LaunchedEffect(currentPassword) { onGenerated(currentPassword) }
     var showPassword by remember { mutableStateOf(false) }
     var showCopiedSnackbar by remember { mutableStateOf(false) }
     
@@ -381,6 +380,7 @@ fun PasswordSuggestionDialog(
                                                 label = context.getString(R.string.password),
                                                 sensitive = true
                                             )
+                                            onCopied(currentPassword)
                                             showCopiedSnackbar = true
                                         },
                                         modifier = Modifier.size(32.dp)

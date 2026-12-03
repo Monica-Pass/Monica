@@ -35,7 +35,7 @@ class GeneratorHistoryInstrumentedTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    @Test fun generatingAndRefreshingWithoutCopyPersistsEveryDisplayedPassword() = runBlocking {
+    @Test fun onlyCopyRecordsGeneratedPasswordsAndKeepsExistingHistory() = runBlocking {
         check(android.os.Process.myUid() / 100000 > 0) { "Use an isolated synthetic user" }
         assertTrue(SecureStorageStartup.prepareWithRetry(context) is SecureStartupResult.Ready)
         val security = SecurityManager(context)
@@ -57,10 +57,19 @@ class GeneratorHistoryInstrumentedTest {
             compose.waitUntil(10000) { generator.symbolResult.value.isNotEmpty() }
             compose.waitForIdle()
             val displayed = generator.symbolResult.value
-            compose.waitUntil(5000) { runBlocking { history.historyFlow.first().any { it.password == displayed } } }
+            assertTrue(history.historyFlow.first().isEmpty())
+            compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.copy)).performClick()
+            compose.waitUntil(5000) { runBlocking { history.historyFlow.first().singleOrNull()?.password == displayed } }
             for (type in listOf(GeneratorType.PASSWORD, GeneratorType.PASSPHRASE, GeneratorType.PIN)) {
                 compose.runOnIdle { generator.updateSelectedGenerator(type) }
-                compose.waitUntil(5000) { runBlocking { history.historyFlow.first().any { it.type == type.name } } }
+                compose.waitUntil(5000) { when (type) {
+                    GeneratorType.PASSWORD -> generator.passwordResult.value.isNotEmpty()
+                    GeneratorType.PASSPHRASE -> generator.passphraseResult.value.isNotEmpty()
+                    GeneratorType.PIN -> generator.pinResult.value.isNotEmpty()
+                    else -> false
+                } }
+                compose.waitForIdle()
+                assertEquals(displayed, history.historyFlow.first().single().password)
             }
             compose.onNodeWithContentDescription(context.getString(takagi.ru.monica.R.string.history)).performClick()
             compose.onNodeWithTag("generator-history-sheet").assertIsDisplayed()
@@ -169,6 +178,55 @@ class GeneratorHistoryInstrumentedTest {
             compose.onNodeWithTag("history-filter-all").performClick()
             compose.onNodeWithTag("generator-history-row-${records[1].timestamp}").assertIsDisplayed()
         } finally { preferences.updateFilterSettings(before); passwords.viewModelScope.cancel(); db.close() }
+    }
+
+    @Test fun filteringKeepsSheetBoundsAndAnimatesEmptyToManyRows() = filterMotion(false)
+    @Test fun reducedMotionFiltersImmediatelyAndLockRemovesTheSheet() = filterMotion(true)
+
+    private fun filterMotion(reduced: Boolean) = withHistory { history, security ->
+        val entries = (0 until 30).map { PasswordGenerationHistory("Synthetic-$it", 1000L + it,
+            packageName = "generator", type = "SYMBOL") }
+        val db = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()
+        val passwords = PasswordViewModel(PasswordRepository(db.passwordEntryDao(), categoryDao = db.categoryDao()),
+            security, customFieldRepository = CustomFieldRepository(db.customFieldDao()), strings = AppLocaleStringResolver(context))
+        try {
+            compose.setContent {
+                val scope = rememberCoroutineScope()
+                var filter by remember { mutableStateOf(HistoryFilterSettings.only("AUTOFILL")) }
+                MonicaTheme {
+                    CompositionLocalProvider(takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled provides !reduced) {
+                        GeneratorHistorySheet(true, {}, entries, filter, { filter = it }, history, scope, context, passwords)
+                    }
+                }
+            }
+            val empty = context.getString(takagi.ru.monica.R.string.generator_history_no_matches)
+            compose.onNodeWithText(empty).assertIsDisplayed()
+            val bounds = compose.onNodeWithTag("generator-history-sheet").fetchSemanticsNode().boundsInRoot
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithTag("history-filter-all").performClick()
+            compose.mainClock.advanceTimeBy(64)
+            compose.onNodeWithTag("generator-history-row-1000").assertExists()
+            if (reduced) compose.onNodeWithText(empty).assertDoesNotExist()
+            else compose.onNodeWithText(empty).assertExists()
+            val during = compose.onNodeWithTag("generator-history-sheet").fetchSemanticsNode().boundsInRoot
+            assertEquals(bounds.height, during.height, 1f)
+            assertEquals(bounds.top, during.top, 1f)
+            compose.mainClock.advanceTimeBy(1200)
+            compose.onNodeWithText(empty).assertDoesNotExist()
+            val after = compose.onNodeWithTag("generator-history-sheet").fetchSemanticsNode().boundsInRoot
+            assertEquals(bounds.height, after.height, 1f)
+            compose.onNodeWithTag("history-filter-AUTOFILL").performClick()
+            compose.mainClock.advanceTimeBy(32)
+            compose.runOnIdle { SessionManager.markLocked() }
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithTag("generator-history-sheet").assertDoesNotExist()
+            compose.onNodeWithTag("generator-history-row-1000").assertDoesNotExist()
+        } finally {
+            compose.mainClock.autoAdvance = true
+            security.unlockVaultWithPassword(InstrumentationRegistry.getArguments().getString("syntheticMasterPassword") ?: "GeneratorHistory-synthetic-332!")
+            SessionManager.markUnlocked()
+            passwords.viewModelScope.cancel(); db.close()
+        }
     }
 
     private fun sheetCase(dark: Boolean, scale: Float) = withHistory { history, security ->

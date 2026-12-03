@@ -2143,7 +2143,7 @@
     <string name="custom_mnemonic_words_optional">Özel Anımsatıcı Kelimeler (İsteğe Bağlı)</string>
     <string name="custom_mnemonic_words_placeholder">Örnek: bulut nehir akçaağacı</string>
     <string name="custom_mnemonic_words_hint">Kelimeleri boşluk veya virgülle ayırın. Oluşturulan ifade bu kelimeleri karıştıracaktır.</string>
-    <string name="generator_history_description">Oluşturucuda ve otomatik doldurmada gösterilen parolalar buraya otomatik kaydedilir. En fazla son 50 kayıt saklanır.</string>
+    <string name="generator_history_description">Yalnızca kopyaladığınız veya doldurmak için seçtiğiniz oluşturulmuş parolalar eklenir; en son 50 kayıt tutulur. Mevcut geçmiş korunur.</string>
     <string name="character_types">Karakter Türleri</string>
     <string name="include_uppercase">Büyük Harf Ekle (A-Z)</string>
     <string name="include_lowercase">Küçük Harf (a-z) Ekle</string>

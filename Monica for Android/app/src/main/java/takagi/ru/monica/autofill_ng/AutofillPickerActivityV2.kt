@@ -624,7 +624,6 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     onAutofillDocument = ::handleDocumentAutofill,
                     onAutofillBillingAddress = ::handleBillingAddressAutofill,
                     onFillGeneratedPassword = ::handleGeneratedPasswordFill,
-                    onGeneratedPasswordShown = { rememberGeneratedPassword(it) },
                     onCopyGeneratedPassword = { value -> rememberGeneratedPassword(value) { copyToClipboard(getString(R.string.autofill_password), value, true) } },
                     onCopy = ::copyToClipboard,
                     canPublishCredentials = ::canPublishCredentials,
@@ -1891,7 +1890,6 @@ private fun AutofillPickerContent(
     onAutofillDocument: (SecureItem, LiveFillValidation?) -> Unit,
     onAutofillBillingAddress: (SecureItem, LiveFillValidation?) -> Unit,
     onFillGeneratedPassword: (String) -> Unit,
-    onGeneratedPasswordShown: (String) -> Unit,
     onCopyGeneratedPassword: (String) -> Unit,
     onCopy: (String, String, Boolean) -> Unit,
     canPublishCredentials: () -> Boolean,
@@ -2978,9 +2976,6 @@ private fun AutofillPickerContent(
     }
 
     if (showGeneratedPasswordSheet) {
-        LaunchedEffect(generatedPassword) {
-            if (authorizedForRead() && canPublishCredentials()) onGeneratedPasswordShown(generatedPassword)
-        }
         GeneratedPasswordBottomSheet(
             fillLabelRes = if (notificationEntry) R.string.autofill_accessibility_fill else R.string.autofill_generated_password_fill,
             password = generatedPassword,

@@ -2142,7 +2142,7 @@
     <string name="custom_mnemonic_words_optional">Mots mnémoniques personnalisés (facultatif)</string>
     <string name="custom_mnemonic_words_placeholder">Ex. : nuage rivière érable</string>
     <string name="custom_mnemonic_words_hint">Séparez les mots par des espaces ou des virgules. La phrase générée mélangera ces mots.</string>
-    <string name="generator_history_description">Les mots de passe affichés dans le générateur et le remplissage automatique sont enregistrés ici automatiquement. Les 50 dernières entrées sont conservées.</string>
+    <string name="generator_history_description">Seuls les mots de passe générés que vous copiez ou choisissez de remplir sont ajoutés ici, dans la limite de 50 entrées récentes. L’historique existant est conservé.</string>
     <string name="character_types">Types de caractères</string>
     <string name="include_uppercase">Inclure les majuscules (A-Z)</string>
     <string name="include_lowercase">Inclure les minuscules (a-z)</string>

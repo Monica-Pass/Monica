@@ -437,7 +437,7 @@ class AutofillFlowInstrumentedTest {
         }
     }
 
-    @Test fun pickerGeneratedPasswordPersistsOnDisplayAndCopyWithoutDuplicates() = runBlocking {
+    @Test fun pickerGeneratedPasswordRecordsOnlyAfterCopy() = runBlocking {
         val history = takagi.ru.monica.data.PasswordHistoryManager(context)
         val original = history.historyFlow.first()
         settings.updateAutofillKeepUnlocked(true)
@@ -454,19 +454,20 @@ class AutofillFlowInstrumentedTest {
                 tap(waitNode { it.contentDescription?.toString() == context.getString(R.string.add) })
                 tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_generate_password) })
                 waitNode { it.text?.toString() == context.getString(R.string.autofill_generated_password_title) }
+                assertTrue(history.historyFlow.first().isEmpty())
+                tap(waitNode { it.contentDescription?.toString() == context.getString(R.string.copy_password_desc) ||
+                    it.text?.toString() == context.getString(R.string.copy) })
+                waitNode { it.text?.toString() == context.getString(R.string.autofill_suggested_fill) }
                 val until = SystemClock.elapsedRealtime() + 5000
                 while (history.historyFlow.first().isEmpty() && SystemClock.elapsedRealtime() < until) delay(50)
                 val generated = history.historyFlow.first().single()
                 assertEquals(target, generated.packageName)
-                tap(waitNode { it.contentDescription?.toString() == context.getString(R.string.copy_password_desc) ||
-                    it.text?.toString() == context.getString(R.string.copy) })
-                waitNode { it.text?.toString() == context.getString(R.string.autofill_suggested_fill) }
-                assertEquals(generated, history.historyFlow.first().single())
+                assertTrue(generated.password.isNotBlank())
             }
         } finally { history.importHistory(original) }
     }
 
-    @Test fun displayedStrongPasswordSurvivesDismissalWithoutAcceptOrCopy() = runBlocking {
+    @Test fun unusedStrongPasswordDoesNotEnterHistoryAfterDismissal() = runBlocking {
         preferences.setPasswordSuggestionEnabled(true)
         val history = takagi.ru.monica.data.PasswordHistoryManager(context)
         val original = history.historyFlow.first()
@@ -477,13 +478,9 @@ class AutofillFlowInstrumentedTest {
             tap(waitNode { it.contentDescription?.toString() == "fixture-field-1" })
             tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
             waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) }
-            val until = SystemClock.elapsedRealtime() + 5000
-            while (history.historyFlow.first().isEmpty() && SystemClock.elapsedRealtime() < until) delay(50)
-            val generated = history.historyFlow.first().single()
-            assertTrue(generated.password.isNotBlank())
-            assertEquals("AUTOFILL", generated.type)
+            assertTrue(history.historyFlow.first().isEmpty())
             tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_decline) })
-            assertEquals(generated, history.historyFlow.first().single())
+            assertTrue(history.historyFlow.first().isEmpty())
         } finally { history.importHistory(original) }
     }
 

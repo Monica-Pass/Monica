@@ -1195,7 +1195,7 @@
     <string name="add_number_at_end">末尾に数字を追加</string>
     <string name="custom_word_optional">カスタム単語（任意）</string>
     <string name="custom_word_placeholder">フレーズに含めるカスタム単語</string>
-    <string name="generator_history_description">生成ツールと自動入力で表示されたパスワードは、ここに自動保存されます。最新の50件まで保持されます。</string>
+    <string name="generator_history_description">生成したパスワードは、コピーまたは入力を選んだときだけ記録されます。最新50件まで保持され、既存の履歴も残ります。</string>
     <string name="character_types">文字タイプ</string>
     <string name="include_uppercase">大文字を含む (A-Z)</string>
     <string name="include_lowercase">小文字を含む (a-z)</string>

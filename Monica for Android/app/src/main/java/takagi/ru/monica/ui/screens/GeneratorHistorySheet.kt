@@ -2,6 +2,10 @@ package takagi.ru.monica.ui.screens
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +19,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.components.GroupedItemDefaults
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,7 +43,7 @@ import takagi.ru.monica.viewmodel.PasswordViewModel
 import java.text.DateFormat
 import java.util.Date
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun GeneratorHistorySheet(
     visible: Boolean,
@@ -44,11 +56,27 @@ internal fun GeneratorHistorySheet(
     context: Context,
     passwordViewModel: PasswordViewModel
 ) {
-    if (!visible) return
-    val filteredHistoryList = remember(historyList, filterSettings) { historyList.filter { filterSettings.shouldShow(it.type) } }
+    val unlocked by SessionManager.isUnlocked.collectAsState()
+    // Remove outgoing animation layers immediately when the vault locks.
+    if (!visible || !unlocked) return
+    val animate = !LocalReduceAnimations.current && LocalExpansionAnimationsEnabled.current
+    val filterState = remember(animate) { MutableTransitionState(filterSettings) }
+    filterState.targetState = filterSettings
+    val transition = rememberTransition(filterState, label = "historyFilter")
+    val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val movement = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
+    val records = remember(historyList) {
+        val occurrences = mutableMapOf<Long, Int>()
+        historyList.map { record ->
+            val ordinal = occurrences.getOrDefault(record.timestamp, 0)
+            occurrences[record.timestamp] = ordinal + 1
+            "${record.timestamp}:$ordinal" to record
+        }
+    }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var menuOpen by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
     val dateFormat = remember(context.resources.configuration.locales.toLanguageTags()) {
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
     }
@@ -64,9 +92,23 @@ internal fun GeneratorHistorySheet(
     }
     ModalBottomSheet(onDismissRequest = { dismiss() }, sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.fillMaxWidth().testTag("generator-history-sheet")) {
+        HighRefreshDuringMotion(animate && (transition.isRunning || sheet.currentValue != sheet.targetValue))
+        // Filters change only this viewport's content, never the sheet's expansion anchor.
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.86f).testTag("generator-history-sheet")) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Icon(Icons.Default.History, null, Modifier.padding(10.dp).size(24.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Spacer(Modifier.width(12.dp))
                 Text(stringResource(R.string.history), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+                    Text(java.text.NumberFormat.getIntegerInstance().format(historyList.size))
+                }
+                IconButton(onClick = { showHelp = true }) {
+                    Icon(Icons.Default.Info, stringResource(R.string.help))
+                }
                 Box {
                     IconButton(onClick = { menuOpen = true }, enabled = historyList.isNotEmpty()) {
                         Icon(Icons.Default.MoreVert, stringResource(R.string.more_options))
@@ -78,43 +120,55 @@ internal fun GeneratorHistorySheet(
                     }
                 }
             }
-            LazyRow(Modifier.fillMaxWidth().testTag("generator-history-filters"),
-                contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("generator-history-filters"),
+                contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 item {
-                    FilterChip(selected = filterSettings.isAll, onClick = { onFilterChange(HistoryFilterSettings()) },
-                        label = { Text(stringResource(R.string.generator_history_all)) }, modifier = Modifier.testTag("history-filter-all"))
+                    HistoryFilterChip(filterSettings.isAll, { onFilterChange(HistoryFilterSettings()) },
+                        stringResource(R.string.generator_history_all), "all", animate)
                 }
                 for ((type, label) in listOf("AUTOFILL" to R.string.history_type_autofill,
                     "SYMBOL" to R.string.history_type_symbol, "PASSWORD" to R.string.history_type_password,
                     "PASSPHRASE" to R.string.history_type_passphrase, "PIN" to R.string.history_type_pin)) {
                     item(key = type) {
-                        FilterChip(selected = !filterSettings.isAll && filterSettings.shouldShow(type),
-                            onClick = { onFilterChange(HistoryFilterSettings.only(type)) },
-                            label = { Text(stringResource(label)) }, modifier = Modifier.testTag("history-filter-$type"))
+                        HistoryFilterChip(!filterSettings.isAll && filterSettings.shouldShow(type),
+                            { onFilterChange(HistoryFilterSettings.only(type)) }, stringResource(label), type, animate)
                     }
                 }
             }
-            Text(stringResource(R.string.generator_history_vault_hint),
-                Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            transition.AnimatedContent(
+                modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds().testTag("history-filter-content"),
+                transitionSpec = {
+                    if (animate) (fadeIn(effects) + slideInVertically(movement) { it / 30 })
+                        .togetherWith(fadeOut(effects)).using(SizeTransform(sizeAnimationSpec = { _, _ -> snap() }))
+                    else (EnterTransition.None togetherWith ExitTransition.None)
+                        .using(SizeTransform(sizeAnimationSpec = { _, _ -> snap() }))
+                }
+            ) { activeFilter ->
+                val filteredRecords = remember(records, activeFilter) { records.filter { activeFilter.shouldShow(it.second.type) } }
+                val filteredHistoryList = filteredRecords.map { it.second }
             if (filteredHistoryList.isEmpty()) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.History, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+                    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Icon(Icons.Default.History, null, Modifier.padding(20.dp).size(36.dp),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                    }
                     Text(stringResource(if (historyList.isEmpty()) R.string.no_history else R.string.generator_history_no_matches), style = MaterialTheme.typography.titleMedium)
                     if (historyList.isNotEmpty()) {
                         TextButton(onClick = { onFilterChange(HistoryFilterSettings()) }, modifier = Modifier.testTag("history-reset-filter")) {
                             Text(stringResource(R.string.generator_history_show_all))
                         }
                     }
-                    Text(stringResource(R.string.generator_history_description), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.generator_history_description), style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).testTag("generator-history-list"),
+                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                HighRefreshDuringMotion(animate && listState.isScrollInProgress)
+                LazyColumn(Modifier.fillMaxSize().testTag("generator-history-list"), state = listState,
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    itemsIndexed(filteredHistoryList) { index, record ->
+                    itemsIndexed(filteredRecords, key = { _, pair -> pair.first }) { index, (_, record) ->
                         // Imported older histories may share a timestamp. Bind every disclosure
                         // and action state to the complete record, never to the slot alone.
                         var revealed by remember(record) { mutableStateOf(false) }
@@ -132,11 +186,10 @@ internal fun GeneratorHistorySheet(
                                 else -> R.string.history_type_autofill
                             })
                         } else record.domain.ifBlank { record.packageName }.ifBlank { stringResource(R.string.history_type_autofill) }
-                        Surface(Modifier.fillMaxWidth().testTag("generator-history-row-${record.timestamp}"),
-                            shape = RoundedCornerShape(topStart = if (index == 0) 20.dp else 4.dp,
-                                topEnd = if (index == 0) 20.dp else 4.dp,
-                                bottomStart = if (index == filteredHistoryList.lastIndex) 20.dp else 4.dp,
-                                bottomEnd = if (index == filteredHistoryList.lastIndex) 20.dp else 4.dp),
+                        Surface(Modifier.animateItem(
+                            fadeInSpec = effects.takeIf { animate }, placementSpec = movement.takeIf { animate },
+                            fadeOutSpec = effects.takeIf { animate }).fillMaxWidth().testTag("generator-history-row-${record.timestamp}"),
+                            shape = GroupedItemDefaults.shape(index, filteredHistoryList.size),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                             Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -184,10 +237,34 @@ internal fun GeneratorHistorySheet(
                     }
                 }
             }
+            }
         }
     }
+    if (showHelp) AlertDialog(onDismissRequest = { showHelp = false },
+        icon = { Icon(Icons.Default.History, null) }, title = { Text(stringResource(R.string.history)) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.generator_history_description))
+            Text(stringResource(R.string.generator_history_vault_hint))
+        } },
+        confirmButton = { TextButton(onClick = { showHelp = false }) { Text(stringResource(R.string.close)) } })
     if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false },
         title = { Text(stringResource(R.string.clear_history)) },
         confirmButton = { TextButton(onClick = { confirmClear = false; mutate { historyManager.clearHistory() } }) { Text(stringResource(R.string.confirm)) } },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } })
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun HistoryFilterChip(selected: Boolean, onClick: () -> Unit, label: String, type: String, animate: Boolean) {
+    val radius by animateDpAsState(if (selected) 16.dp else 24.dp,
+        if (animate) MaterialTheme.motionScheme.fastSpatialSpec() else snap(), label = "historyChipShape")
+    FilterChip(selected = selected, onClick = onClick, label = { Text(label) },
+        modifier = Modifier.heightIn(min = 48.dp).testTag("history-filter-$type"),
+        leadingIcon = { Icon(if (selected) Icons.Default.Check else Icons.Default.History, null, Modifier.size(18.dp)) },
+        shape = RoundedCornerShape(radius), border = null,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer))
 }

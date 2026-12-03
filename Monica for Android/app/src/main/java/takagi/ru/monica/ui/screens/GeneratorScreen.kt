@@ -203,7 +203,6 @@ fun GeneratorScreen(
         viewModel.recordGeneratedHistory(historyManager, password, domain, type)
     }
     val publishGeneratedPassword: (String, GeneratorType) -> Unit = { password, type ->
-        appendGeneratorHistory(password, generatorTypeTitle(type, context), type.name)
         when (type) {
             GeneratorType.SYMBOL -> viewModel.updateSymbolResult(password)
             GeneratorType.PASSWORD -> viewModel.updatePasswordResult(password)
