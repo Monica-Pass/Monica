@@ -1,213 +1,211 @@
 package takagi.ru.monica.ui.screens
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.model.SshKeyData
-import takagi.ru.monica.ui.components.OutlinedTextField
+import takagi.ru.monica.ui.components.GroupedItemDefaults
+import takagi.ru.monica.ui.components.MonicaExpandableContent
 import takagi.ru.monica.utils.SshKeyGenerator
 
 /**
- * SSH 密钥生成器的配置卡片。
+ * SSH 密钥生成器的配置区域。
  *
  * 独立出来避免 [GeneratorScreen] 继续膨胀。外部负责监听参数变化并驱动生成；
- * 本卡片只负责渲染并把用户选择写回 ViewModel 对应 `StateFlow`。
+ * 本组件只负责渲染并把用户选择写回 ViewModel 对应 `StateFlow`。
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun GeneratorSshKeySection(
     algorithm: String,
     onAlgorithmChange: (String) -> Unit,
     rsaKeySize: Int,
-    onRsaKeySizeChange: (Int) -> Unit
+    onRsaKeySizeChange: (Int) -> Unit,
 ) {
-    val fieldShape = RoundedCornerShape(12.dp)
     val isRsa = algorithm.equals(SshKeyData.ALGORITHM_RSA, ignoreCase = true)
+    val selectedAlgorithm = if (isRsa) SshKeyData.ALGORITHM_RSA else SshKeyData.ALGORITHM_ED25519
+    val algorithmOptions = remember {
+        listOf(SshKeyData.ALGORITHM_ED25519, SshKeyData.ALGORITHM_RSA)
+    }
+    val sizeOptions = remember { SshKeyGenerator.RSA_ALLOWED_KEY_SIZES.sorted() }
+    val animate = generatorExpressiveAnimationsEnabled()
+    val cornerSpec = if (animate) MaterialTheme.motionScheme.fastSpatialSpec<Dp>() else snap()
+    val algorithmBottomCorner by animateDpAsState(
+        targetValue = if (isRsa) 4.dp else 24.dp,
+        animationSpec = cornerSpec,
+        label = "sshAlgorithmBottomCorner",
+    )
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = stringResource(R.string.generator_ssh_key),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(
+                    topStart = 24.dp,
+                    topEnd = 24.dp,
+                    bottomStart = algorithmBottomCorner,
+                    bottomEnd = algorithmBottomCorner,
+                ),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(34.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Key,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.ssh_key_algorithm_label),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
 
-        SshKeyAlgorithmDropdown(
-            selected = algorithm,
-            onSelect = onAlgorithmChange,
-            fieldShape = fieldShape
-        )
+                    GeneratorConnectedToggleGroup(
+                        options = algorithmOptions,
+                        selectedValue = selectedAlgorithm,
+                        onSelect = onAlgorithmChange,
+                        label = { option ->
+                            stringResource(
+                                if (option == SshKeyData.ALGORITHM_RSA) {
+                                    R.string.ssh_key_algorithm_rsa
+                                } else {
+                                    R.string.ssh_key_algorithm_ed25519
+                                }
+                            )
+                        },
+                    )
+                }
+            }
 
-        if (isRsa) {
-            SshKeyRsaSizeDropdown(
-                selected = rsaKeySize,
-                onSelect = onRsaKeySizeChange,
-                fieldShape = fieldShape
-            )
+            MonicaExpandableContent(expanded = isRsa) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(GroupedItemDefaults.Spacing))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(
+                            topStart = 4.dp,
+                            topEnd = 4.dp,
+                            bottomStart = 24.dp,
+                            bottomEnd = 24.dp,
+                        ),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.ssh_key_size_label),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            GeneratorConnectedToggleGroup(
+                                options = sizeOptions,
+                                selectedValue = rsaKeySize,
+                                onSelect = onRsaKeySizeChange,
+                                label = { size -> "$size bits" },
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         AlgorithmDescriptionCard(isRsa = isRsa)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SshKeyAlgorithmDropdown(
-    selected: String,
-    onSelect: (String) -> Unit,
-    fieldShape: androidx.compose.ui.graphics.Shape
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val label = when {
-        selected.equals(SshKeyData.ALGORITHM_RSA, ignoreCase = true) ->
-            stringResource(R.string.ssh_key_algorithm_rsa)
-        else -> stringResource(R.string.ssh_key_algorithm_ed25519)
-    }
-
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it }
-    ) {
-        OutlinedTextField(
-            value = label,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(stringResource(R.string.ssh_key_algorithm_label)) },
-            leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            shape = fieldShape,
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.ssh_key_algorithm_ed25519)) },
-                onClick = {
-                    expanded = false
-                    onSelect(SshKeyData.ALGORITHM_ED25519)
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.ssh_key_algorithm_rsa)) },
-                onClick = {
-                    expanded = false
-                    onSelect(SshKeyData.ALGORITHM_RSA)
-                }
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SshKeyRsaSizeDropdown(
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    fieldShape: androidx.compose.ui.graphics.Shape
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val options = SshKeyGenerator.RSA_ALLOWED_KEY_SIZES.sorted()
-
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it }
-    ) {
-        OutlinedTextField(
-            value = "$selected bits",
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(stringResource(R.string.ssh_key_size_label)) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            shape = fieldShape,
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            options.forEach { size ->
-                DropdownMenuItem(
-                    text = { Text("$size bits") },
-                    onClick = {
-                        expanded = false
-                        onSelect(size)
-                    }
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun AlgorithmDescriptionCard(isRsa: Boolean) {
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                Icons.Default.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 2.dp)
-            )
+            Surface(
+                modifier = Modifier.size(32.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
             Text(
                 text = stringResource(
                     if (isRsa) R.string.ssh_key_rsa_description
                     else R.string.ssh_key_ed25519_description
                 ),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
             )
         }
     }
-
-    Spacer(Modifier.height(4.dp))
 }

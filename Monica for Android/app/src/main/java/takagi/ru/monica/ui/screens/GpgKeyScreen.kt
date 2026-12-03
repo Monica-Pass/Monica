@@ -11,11 +11,29 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.text.selection.SelectionContainer
+import takagi.ru.monica.ui.components.ConnectedFieldGroup
 import takagi.ru.monica.ui.components.EntryTypeChip
 import takagi.ru.monica.ui.components.EntryTypeChipOption
+import takagi.ru.monica.ui.components.LocalConnectedFieldEdges
+import takagi.ru.monica.ui.components.LocalFilledEntryForm
+import takagi.ru.monica.ui.components.LocalStandaloneTemplateFields
+import takagi.ru.monica.ui.components.LocalTemplateFieldShape
+import takagi.ru.monica.ui.components.MonicaExposedChoiceMenu
+import takagi.ru.monica.ui.components.MonicaMenuChoice
 import takagi.ru.monica.ui.components.MultiStorageTargetSelectorCard
 import takagi.ru.monica.ui.components.OutlinedTextField
 import androidx.compose.runtime.*
@@ -71,46 +89,174 @@ fun GpgKeyScreen(
 @Composable
 internal fun GpgGenerationForm(editor: GpgEditorViewModel, showHeading: Boolean = true) {
     var passphraseVisible by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (showHeading) Text(stringResource(R.string.gpg_options), style = MaterialTheme.typography.titleLarge)
-        OutlinedTextField(editor.name, { editor.name = it }, enabled = !editor.busy, singleLine = true,
-            shape = RoundedCornerShape(12.dp), leadingIcon = { Icon(Icons.Default.Person, null) },
-            isError = editor.nameInvalid,
-            supportingText = { if (editor.nameInvalid) Text(stringResource(R.string.gpg_name_invalid)) },
-            label = { Text(stringResource(R.string.gpg_name)) }, modifier = Modifier.fillMaxWidth().testTag("gpg_name"))
-        OutlinedTextField(editor.email, { editor.email = it }, enabled = !editor.busy, singleLine = true,
-            shape = RoundedCornerShape(12.dp), leadingIcon = { Icon(Icons.Default.Email, null) },
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
-            isError = editor.emailInvalid,
-            supportingText = { if (editor.emailInvalid) Text(stringResource(R.string.gpg_email_invalid)) },
-            label = { Text(stringResource(R.string.gpg_email)) }, modifier = Modifier.fillMaxWidth().testTag("gpg_email"))
-        GpgOptionDropdown(stringResource(R.string.ssh_key_algorithm_label), "RSA ${editor.bits}",
-            listOf(3072, 4096).map { it to "RSA $it" }, !editor.busy) { editor.bits = it }
-        val expiry = listOf(365, 730, 0).map { it to if (it == 0) stringResource(R.string.gpg_no_expiry) else stringResource(R.string.gpg_days, it) }
-        GpgOptionDropdown(stringResource(R.string.gpg_expiry), expiry.first { it.first == editor.days }.second,
-            expiry, !editor.busy) { editor.days = it }
-        OutlinedTextField(editor.passphrase, { editor.passphrase = it }, enabled = !editor.busy, singleLine = true,
-            saveTextState = false,
-            shape = RoundedCornerShape(12.dp), leadingIcon = { Icon(Icons.Default.Lock, null) },
-            label = { Text(stringResource(R.string.gpg_passphrase)) }, visualTransformation = if (passphraseVisible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = { IconButton(onClick = { passphraseVisible = !passphraseVisible }) {
-                Icon(if (passphraseVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    stringResource(if (passphraseVisible) R.string.hide_password else R.string.show_password))
-            } },
-            modifier = Modifier.fillMaxWidth().testTag("gpg_passphrase"))
+    val algorithmOptions = remember {
+        listOf(3072, 4096).map { MonicaMenuChoice(it, "RSA $it", Icons.Rounded.Key) }
+    }
+    val noExpiryLabel = stringResource(R.string.gpg_no_expiry)
+    val days365Label = stringResource(R.string.gpg_days, 365)
+    val days730Label = stringResource(R.string.gpg_days, 730)
+    val expiryOptions = remember(noExpiryLabel, days365Label, days730Label) {
+        listOf(
+            MonicaMenuChoice(365, days365Label, Icons.Rounded.Schedule),
+            MonicaMenuChoice(730, days730Label, Icons.Rounded.Schedule),
+            MonicaMenuChoice(0, noExpiryLabel, Icons.Rounded.Schedule),
+        )
+    }
+    val selectedExpiryLabel = expiryOptions.firstOrNull { it.value == editor.days }?.label ?: days365Label
+
+    CompositionLocalProvider(
+        LocalFilledEntryForm provides true,
+        LocalConnectedFieldEdges provides null,
+        LocalTemplateFieldShape provides false,
+        LocalStandaloneTemplateFields provides true,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (showHeading) {
+                GeneratorSectionHeader(title = stringResource(R.string.gpg_options))
+            }
+
+            ConnectedFieldGroup(
+                {
+                    OutlinedTextField(
+                        value = editor.name,
+                        onValueChange = { editor.name = it },
+                        enabled = !editor.busy,
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) },
+                        isError = editor.nameInvalid,
+                        supportingText = if (editor.nameInvalid) {
+                            { Text(stringResource(R.string.gpg_name_invalid)) }
+                        } else {
+                            null
+                        },
+                        label = { Text(stringResource(R.string.gpg_name)) },
+                        modifier = Modifier.fillMaxWidth().testTag("gpg_name"),
+                    )
+                },
+                {
+                    OutlinedTextField(
+                        value = editor.email,
+                        onValueChange = { editor.email = it },
+                        enabled = !editor.busy,
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Email,
+                        ),
+                        isError = editor.emailInvalid,
+                        supportingText = if (editor.emailInvalid) {
+                            { Text(stringResource(R.string.gpg_email_invalid)) }
+                        } else {
+                            null
+                        },
+                        label = { Text(stringResource(R.string.gpg_email)) },
+                        modifier = Modifier.fillMaxWidth().testTag("gpg_email"),
+                    )
+                },
+            )
+
+            ConnectedFieldGroup(
+                {
+                    GpgOptionDropdown(
+                        label = stringResource(R.string.ssh_key_algorithm_label),
+                        value = "RSA ${editor.bits}",
+                        selectedValue = editor.bits,
+                        options = algorithmOptions,
+                        leadingIcon = Icons.Rounded.Key,
+                        enabled = !editor.busy,
+                        onSelect = { editor.bits = it },
+                    )
+                },
+                {
+                    GpgOptionDropdown(
+                        label = stringResource(R.string.gpg_expiry),
+                        value = selectedExpiryLabel,
+                        selectedValue = editor.days,
+                        options = expiryOptions,
+                        leadingIcon = Icons.Rounded.Schedule,
+                        enabled = !editor.busy,
+                        onSelect = { editor.days = it },
+                    )
+                },
+            )
+
+            OutlinedTextField(
+                value = editor.passphrase,
+                onValueChange = { editor.passphrase = it },
+                enabled = !editor.busy,
+                singleLine = true,
+                saveTextState = false,
+                leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+                label = { Text(stringResource(R.string.gpg_passphrase)) },
+                visualTransformation = if (passphraseVisible) {
+                    androidx.compose.ui.text.input.VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
+                trailingIcon = {
+                    IconButton(onClick = { passphraseVisible = !passphraseVisible }) {
+                        Icon(
+                            imageVector = if (passphraseVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = stringResource(
+                                if (passphraseVisible) R.string.hide_password else R.string.show_password
+                            ),
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().testTag("gpg_passphrase"),
+            )
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GpgOptionDropdown(label: String, value: String, options: List<Pair<Int, String>>, enabled: Boolean, onSelect: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { if (enabled) expanded = it }) {
-        OutlinedTextField(value, {}, readOnly = true, enabled = enabled, label = { Text(label) },
-            shape = RoundedCornerShape(12.dp), trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable))
-        ExposedDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { (id, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { expanded = false; onSelect(id) }) }
+private fun GpgOptionDropdown(
+    label: String,
+    value: String,
+    selectedValue: Int,
+    options: List<MonicaMenuChoice<Int>>,
+    leadingIcon: ImageVector,
+    enabled: Boolean,
+    onSelect: (Int) -> Unit,
+) {
+    val menuLock = rememberGeneratorMenuLockState()
+    var expanded by remember(menuLock.lockGeneration) { mutableStateOf(false) }
+    val effectiveExpanded = expanded && enabled && !menuLock.locked
+    LaunchedEffect(enabled, menuLock.locked) {
+        if (!enabled || menuLock.locked) {
+            expanded = false
+        }
+    }
+    ExposedDropdownMenuBox(
+        expanded = effectiveExpanded,
+        onExpandedChange = { if (enabled && !menuLock.locked) expanded = it },
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            enabled = enabled,
+            label = { Text(label) },
+            leadingIcon = { Icon(leadingIcon, contentDescription = null) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(effectiveExpanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        if (!menuLock.locked) {
+            key(menuLock.lockGeneration) {
+                MonicaExposedChoiceMenu(
+                    expanded = effectiveExpanded,
+                    onDismissRequest = { expanded = false },
+                    choices = options,
+                    selectedValue = selectedValue,
+                    onSelect = { option -> menuLock.dispatchIfCurrent { if (enabled) onSelect(option) } },
+                )
+            }
         }
     }
 }
@@ -122,34 +268,51 @@ internal enum class GpgExportKind { PUBLIC, PRIVATE, PAIR }
 internal fun GpgKeyResult(key: GpgKeyGenerator.Key, privateVisible: Boolean, onReveal: () -> Unit,
     onCopy: (String, Boolean) -> Unit, onExport: (GpgExportKind) -> Unit,
     onCreateEntry: (() -> Unit)? = null) {
-    var actions by remember(key.fingerprint) { mutableStateOf(false) }
+    val menuLock = rememberGeneratorMenuLockState()
+    var actions by remember(key, menuLock.lockGeneration) { mutableStateOf(false) }
     Box {
-    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.testTag("gpg_result").clickable { actions = true }) {
+    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.testTag("gpg_result").clickable { menuLock.dispatchIfCurrent { actions = true } }) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(key.userId, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = { actions = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
+                IconButton(onClick = { menuLock.dispatchIfCurrent { actions = true } }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
             }
             SelectionContainer { Text(key.fingerprint.chunked(4).joinToString(" "), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("gpg_fingerprint")) }
             if (privateVisible) SelectionContainer { Text(key.privateKey, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("gpg_private")) }
         }
     }
-    DropdownMenu(expanded = actions, onDismissRequest = { actions = false },
-        modifier = Modifier.widthIn(max = 340.dp).testTag("gpg_actions")) {
-            DropdownMenuItem(leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) }, text = { Column { Text(stringResource(R.string.gpg_copy_public)); Text(key.publicKey.lineSequence().firstOrNull().orEmpty(), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, onClick = { actions = false; onCopy(key.publicKey, false) })
-            DropdownMenuItem(leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) }, text = { Column { Text(stringResource(R.string.gpg_copy_fingerprint)); Text(key.fingerprint, maxLines = 2, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, onClick = { actions = false; onCopy(key.fingerprint, false) })
-            if (key.privateKey.isNotBlank()) DropdownMenuItem(leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) }, text = { Text(stringResource(R.string.gpg_copy_private)) }, onClick = { actions = false; onCopy(key.privateKey, true) })
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            DropdownMenuItem(leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) }, text = { Text(stringResource(R.string.gpg_export_public)) }, onClick = { actions = false; onExport(GpgExportKind.PUBLIC) })
-            if (key.privateKey.isNotBlank()) {
-                DropdownMenuItem(leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) }, text = { Text(stringResource(R.string.gpg_export_private)) }, onClick = { actions = false; onExport(GpgExportKind.PRIVATE) })
-                DropdownMenuItem(leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) }, text = { Text(stringResource(R.string.gpg_export_pair)) }, onClick = { actions = false; onExport(GpgExportKind.PAIR) })
-            }
-            onCreateEntry?.let { create ->
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                DropdownMenuItem(leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) }, text = { Text(stringResource(R.string.gpg_create_entry)) }, onClick = { actions = false; create() })
-            }
+    if (!menuLock.locked) {
+        key(menuLock.lockGeneration) {
+            val publicActions = listOf(
+                GeneratorKeyAction(R.string.gpg_copy_public, Icons.Rounded.Key) {
+                    menuLock.dispatchIfCurrent { onCopy(key.publicKey, false) }
+                },
+                GeneratorKeyAction(R.string.gpg_copy_fingerprint, Icons.Rounded.Fingerprint) {
+                    menuLock.dispatchIfCurrent { onCopy(key.fingerprint, false) }
+                },
+                GeneratorKeyAction(R.string.gpg_export_public, Icons.Rounded.SaveAlt) {
+                    menuLock.dispatchIfCurrent { onExport(GpgExportKind.PUBLIC) }
+                },
+            )
+            val privateActions = if (key.privateKey.isNotBlank()) listOf(
+                GeneratorKeyAction(R.string.gpg_copy_private, Icons.Rounded.Lock) {
+                    menuLock.dispatchIfCurrent { onCopy(key.privateKey, true) }
+                },
+                GeneratorKeyAction(R.string.gpg_export_private, Icons.Rounded.SaveAlt) {
+                    menuLock.dispatchIfCurrent { onExport(GpgExportKind.PRIVATE) }
+                },
+                GeneratorKeyAction(R.string.gpg_export_pair, Icons.Rounded.SaveAlt) {
+                    menuLock.dispatchIfCurrent { onExport(GpgExportKind.PAIR) }
+                },
+            ) else emptyList()
+            val createActions = onCreateEntry?.let { create ->
+                listOf(GeneratorKeyAction(R.string.gpg_create_entry, Icons.Rounded.Add) {
+                    menuLock.dispatchIfCurrent(create)
+                })
+            }.orEmpty()
+            GeneratorKeyActionMenu(actions, { actions = false }, listOf(publicActions, privateActions, createActions), "gpg_actions")
         }
+    }
     }
 }
 

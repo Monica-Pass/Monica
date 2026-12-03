@@ -39,6 +39,13 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SpaceBar
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.*
@@ -90,6 +97,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
+import takagi.ru.monica.ui.components.ConnectedFieldGroup
+import takagi.ru.monica.ui.components.GroupedItemDefaults
+import takagi.ru.monica.ui.components.LocalConnectedFieldEdges
+import takagi.ru.monica.ui.components.LocalFilledEntryForm
+import takagi.ru.monica.ui.components.LocalStandaloneTemplateFields
+import takagi.ru.monica.ui.components.LocalTemplateFieldShape
 import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.ui.components.SshKeyGenerationProgressIndicator
 import takagi.ru.monica.utils.ClipboardUtils
@@ -558,25 +571,30 @@ fun GeneratorScreen(
                                 )
                             }
                             if (showStandaloneSettingsEntry) {
+                                val topMenuLock = rememberGeneratorMenuLockState()
+                                val effectiveTopMenu = showTopActionsMenu && !topMenuLock.locked
+                                LaunchedEffect(topMenuLock.lockGeneration, topMenuLock.locked) {
+                                    showTopActionsMenu = false
+                                }
                                 Box {
-                                    IconButton(onClick = { showTopActionsMenu = true }) {
+                                    IconButton(onClick = {
+                                        if (!topMenuLock.locked) {
+                                            showTopActionsMenu = true
+                                        }
+                                    }) {
                                         Icon(
                                             imageVector = Icons.Default.MoreVert,
                                             contentDescription = stringResource(R.string.more_options),
                                         )
                                     }
-                                    DropdownMenu(
-                                        expanded = showTopActionsMenu,
-                                        onDismissRequest = { showTopActionsMenu = false },
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.nav_settings)) },
-                                            leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                            onClick = {
-                                                showTopActionsMenu = false
-                                                onOpenStandaloneSettings()
-                                            },
-                                        )
+                                    if (!topMenuLock.locked) {
+                                        key(topMenuLock.lockGeneration) {
+                                            GeneratorOverflowActionMenu(
+                                                expanded = effectiveTopMenu,
+                                                onDismiss = { showTopActionsMenu = false },
+                                                onOpenSettings = { topMenuLock.dispatchIfCurrent(onOpenStandaloneSettings) },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -677,493 +695,364 @@ fun GeneratorScreen(
             }
 
             item {
-                // 根据选择的生成器类型显示相应的配置选项
-                ElevatedCard(
-                    modifier = if (selectedGenerator == GeneratorType.SSH_KEY) {
-                        Modifier.fillMaxWidth().fillParentMaxHeight(0.6f)
-                    } else {
-                        Modifier.fillMaxWidth()
-                    },
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    ),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+                // 根据选择的生成器类型显示统一的 Material 3 Expressive 分组配置区域
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        when (selectedGenerator) {
-                    GeneratorType.SYMBOL -> {
-                    // 随机符号生成器配置选项
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                    ) {
-                        Text(
-                            text = stringResource(R.string.symbol_password_generator),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(bottom = 16.dp)
-                        )
-                        
-                        IntegerSliderWithInput(
-                            label = stringResource(R.string.length_label, symbolLength),
-                            value = symbolLength,
-                            onValueChange = viewModel::updateSymbolLength,
-                            valueRange = 4..128
-                        )
-                        
-                        Spacer(modifier = Modifier.height(16.dp))
-                        
-                        // 字符类型复选框选项
-                        Text(
-                            text = stringResource(R.string.character_types),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            CheckboxWithText(
-                                text = stringResource(R.string.include_uppercase),
-                                checked = includeUppercase,
-                                onCheckedChange = { viewModel.updateIncludeUppercase(it) }
-                            )
-                            
-                            CheckboxWithText(
-                                text = stringResource(R.string.include_lowercase),
-                                checked = includeLowercase,
-                                onCheckedChange = { viewModel.updateIncludeLowercase(it) }
-                            )
-                            
-                            CheckboxWithText(
-                                text = stringResource(R.string.include_numbers),
-                                checked = includeNumbers,
-                                onCheckedChange = { viewModel.updateIncludeNumbers(it) }
-                            )
-                            
-                            CheckboxWithText(
-                                text = stringResource(R.string.include_symbols),
-                                checked = includeSymbols,
-                                onCheckedChange = {
-                                    viewModel.updateIncludeSymbols(it)
-                                    if (!it && symbolsMin > 0) {
-                                        viewModel.updateSymbolsMin(0)
-                                    }
-                                }
-                            )
-                            ElevatedCard(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                                colors = CardDefaults.elevatedCardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                                )
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = stringResource(R.string.generator_symbols_setup),
-                                                style = MaterialTheme.typography.titleSmall
-                                            )
-                                            Text(
-                                                text = stringResource(
-                                                    R.string.generator_effective_symbols,
-                                                    filteredAllowedSymbols.ifEmpty { "-" }
-                                                ),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = if (includeSymbols && filteredAllowedSymbols.isEmpty()) {
-                                                    MaterialTheme.colorScheme.error
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                }
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = { symbolRulesExpanded = !symbolRulesExpanded },
-                                            enabled = includeSymbols
-                                        ) {
-                                            Icon(
-                                                imageVector = if (symbolRulesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                                contentDescription = if (symbolRulesExpanded) "Collapse symbol rules" else "Expand symbol rules"
-                                            )
-                                        }
-                                    }
-
-                                    AnimatedVisibility(visible = symbolRulesExpanded) {
-                                        Column {
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                                                SegmentedButton(
-                                                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                                                    onClick = { viewModel.updateUseSymbolExclusionMode(true) },
-                                                    selected = useSymbolExclusionMode,
-                                                    enabled = includeSymbols
-                                                ) {
-                                                    Text(stringResource(R.string.generator_symbols_mode_exclude))
-                                                }
-                                                SegmentedButton(
-                                                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                                                    onClick = { viewModel.updateUseSymbolExclusionMode(false) },
-                                                    selected = !useSymbolExclusionMode,
-                                                    enabled = includeSymbols
-                                                ) {
-                                                    Text(stringResource(R.string.generator_symbols_mode_whitelist))
-                                                }
-                                            }
-
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            if (useSymbolExclusionMode) {
-                                                Text(
-                                                    text = stringResource(R.string.generator_symbols_exclude_hint),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Spacer(modifier = Modifier.height(6.dp))
-                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    OutlinedButton(
-                                                        onClick = { viewModel.clearExcludedSymbols() },
-                                                        enabled = includeSymbols
-                                                    ) {
-                                                        Text(stringResource(R.string.generator_custom_symbols_reset))
-                                                    }
-                                                    OutlinedButton(
-                                                        onClick = { viewModel.updateExcludedSymbols("&!") },
-                                                        enabled = includeSymbols
-                                                    ) {
-                                                        Text(stringResource(R.string.generator_exclude_amp_bang))
-                                                    }
-                                                }
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                FlowRow(
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    defaultSymbols.forEach { symbol ->
-                                                        FilterChip(
-                                                            selected = symbol in excludedSymbolsSet,
-                                                            onClick = { viewModel.toggleExcludedSymbol(symbol) },
-                                                            enabled = includeSymbols,
-                                                            label = { Text(symbol.toString()) }
-                                                        )
-                                                    }
-                                                }
-                                            } else {
-                                                OutlinedTextField(
-                                                    value = customSymbols,
-                                                    onValueChange = { viewModel.updateCustomSymbols(it) },
-                                                    label = { Text(stringResource(R.string.generator_custom_symbols_label)) },
-                                                    placeholder = { Text(stringResource(R.string.generator_custom_symbols_placeholder)) },
-                                                    singleLine = true,
-                                                    enabled = includeSymbols,
-                                                    modifier = Modifier.fillMaxWidth()
-                                                )
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.End
-                                                ) {
-                                                    TextButton(
-                                                        onClick = { viewModel.resetCustomSymbols() },
-                                                        enabled = includeSymbols
-                                                    ) {
-                                                        Text(text = stringResource(R.string.generator_custom_symbols_reset))
-                                                    }
-                                                }
-                                            }
-
-                                            if (includeSymbols && filteredAllowedSymbols.isEmpty()) {
-                                                Text(
-                                                    text = stringResource(R.string.generator_custom_symbols_empty_error),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.error
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                             
-                            CheckboxWithText(
-                                text = stringResource(R.string.generator_exclude_similar),
-                                checked = excludeSimilar,
-                                onCheckedChange = { viewModel.updateExcludeSimilar(it) }
-                            )
-                            
-                            CheckboxWithText(
-                                text = stringResource(R.string.generator_exclude_ambiguous),
-                                checked = excludeAmbiguous,
-                                onCheckedChange = { viewModel.updateExcludeAmbiguous(it) }
-                            )
-
-                            CheckboxWithText(
-                                text = stringResource(R.string.analyze_common_passwords),
-                                checked = analyzeCommonPasswords,
-                                onCheckedChange = { viewModel.updateAnalyzeCommonPasswords(it) }
-                            )
-                            if (analyzeCommonPasswords) {
-                                Text(
-                                    text = stringResource(R.string.analyze_common_passwords_desc),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp)
-                                )
-
-                                // 权重滑块：控制保留常见片段的强度
+                    when (selectedGenerator) {
+                        GeneratorType.SYMBOL -> {
+                            GeneratorControlCard {
                                 IntegerSliderWithInput(
-                                    label = stringResource(R.string.analyze_weight_label, analyzeWeight),
-                                    value = analyzeWeight,
-                                    onValueChange = viewModel::updateAnalyzeWeight,
-                                    valueRange = 0..100,
-                                    modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                                    label = stringResource(R.string.length_label, symbolLength),
+                                    value = symbolLength,
+                                    onValueChange = viewModel::updateSymbolLength,
+                                    valueRange = 4..128,
+                                )
+                            }
+
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                GeneratorSectionHeader(title = stringResource(R.string.character_types))
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(GroupedItemDefaults.Spacing),
+                                ) {
+                                    GeneratorToggleRow(
+                                        title = stringResource(R.string.include_uppercase),
+                                        checked = includeUppercase,
+                                        onCheckedChange = { viewModel.updateIncludeUppercase(it) },
+                                        glyph = GeneratorRowGlyph.Monogram("AZ"),
+                                        index = 0,
+                                        count = 5,
+                                    )
+                                    GeneratorToggleRow(
+                                        title = stringResource(R.string.include_lowercase),
+                                        checked = includeLowercase,
+                                        onCheckedChange = { viewModel.updateIncludeLowercase(it) },
+                                        glyph = GeneratorRowGlyph.Monogram("az"),
+                                        index = 1,
+                                        count = 5,
+                                    )
+                                    GeneratorToggleRow(
+                                        title = stringResource(R.string.include_numbers),
+                                        checked = includeNumbers,
+                                        onCheckedChange = { viewModel.updateIncludeNumbers(it) },
+                                        glyph = GeneratorRowGlyph.Monogram("09"),
+                                        index = 2,
+                                        count = 5,
+                                    )
+                                    GeneratorToggleRow(
+                                        title = stringResource(R.string.include_symbols),
+                                        checked = includeSymbols,
+                                        onCheckedChange = {
+                                            viewModel.updateIncludeSymbols(it)
+                                            if (!it) {
+                                                symbolRulesExpanded = false
+                                                if (symbolsMin > 0) {
+                                                    viewModel.updateSymbolsMin(0)
+                                                }
+                                            }
+                                        },
+                                        glyph = GeneratorRowGlyph.Monogram("#!"),
+                                        index = 3,
+                                        count = 5,
+                                    )
+                                    GeneratorSymbolRulesCard(
+                                        includeSymbols = includeSymbols,
+                                        expanded = symbolRulesExpanded,
+                                        onToggleExpanded = { symbolRulesExpanded = !symbolRulesExpanded },
+                                        useSymbolExclusionMode = useSymbolExclusionMode,
+                                        onUseSymbolExclusionModeChange = viewModel::updateUseSymbolExclusionMode,
+                                        defaultSymbols = defaultSymbols,
+                                        excludedSymbolsSet = excludedSymbolsSet,
+                                        filteredAllowedSymbols = filteredAllowedSymbols,
+                                        customSymbols = customSymbols,
+                                        onToggleExcludedSymbol = viewModel::toggleExcludedSymbol,
+                                        onClearExcludedSymbols = viewModel::clearExcludedSymbols,
+                                        onExcludeAmpBang = { viewModel.updateExcludedSymbols("&!") },
+                                        onCustomSymbolsChange = viewModel::updateCustomSymbols,
+                                        onResetCustomSymbols = viewModel::resetCustomSymbols,
+                                        index = 4,
+                                        count = 5,
+                                    )
+                                }
+                            }
+
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                GeneratorSectionHeader(title = stringResource(R.string.advanced_options))
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(GroupedItemDefaults.Spacing),
+                                ) {
+                                    GeneratorToggleRow(
+                                        title = stringResource(R.string.generator_exclude_similar),
+                                        checked = excludeSimilar,
+                                        onCheckedChange = { viewModel.updateExcludeSimilar(it) },
+                                        glyph = GeneratorRowGlyph.Vector(Icons.Rounded.VisibilityOff),
+                                        index = 0,
+                                        count = 4,
+                                    )
+                                    GeneratorToggleRow(
+                                        title = stringResource(R.string.generator_exclude_ambiguous),
+                                        checked = excludeAmbiguous,
+                                        onCheckedChange = { viewModel.updateExcludeAmbiguous(it) },
+                                        glyph = GeneratorRowGlyph.Vector(Icons.Rounded.Block),
+                                        index = 1,
+                                        count = 4,
+                                    )
+                                    GeneratorToggleRow(
+                                        title = stringResource(R.string.generator_require_symbol),
+                                        checked = includeSymbols && symbolsMin > 0,
+                                        onCheckedChange = { enabled ->
+                                            if (enabled) {
+                                                viewModel.updateIncludeSymbols(true)
+                                                viewModel.updateSymbolsMin(if (symbolsMin > 0) symbolsMin else 1)
+                                            } else {
+                                                viewModel.updateSymbolsMin(0)
+                                            }
+                                        },
+                                        glyph = GeneratorRowGlyph.Vector(Icons.Rounded.Shield),
+                                        enabled = includeSymbols || symbolsMin > 0,
+                                        index = 2,
+                                        count = 4,
+                                    )
+                                    GeneratorToggleRow(
+                                        title = stringResource(R.string.analyze_common_passwords),
+                                        supportingText = stringResource(R.string.analyze_common_passwords_desc),
+                                        checked = analyzeCommonPasswords,
+                                        onCheckedChange = { viewModel.updateAnalyzeCommonPasswords(it) },
+                                        glyph = GeneratorRowGlyph.Vector(Icons.Rounded.AutoAwesome),
+                                        index = 3,
+                                        count = 4,
+                                        expandableContent = {
+                                            IntegerSliderWithInput(
+                                                label = stringResource(R.string.analyze_weight_label, analyzeWeight),
+                                                value = analyzeWeight,
+                                                onValueChange = viewModel::updateAnalyzeWeight,
+                                                valueRange = 0..100,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                GeneratorSectionHeader(title = stringResource(R.string.minimum_characters_requirement))
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(GroupedItemDefaults.Spacing),
+                                ) {
+                                    GeneratorControlCard(index = 0, count = 4) {
+                                        IntegerSliderWithInput(
+                                            label = stringResource(R.string.min_uppercase, uppercaseMin),
+                                            value = uppercaseMin,
+                                            onValueChange = viewModel::updateUppercaseMin,
+                                            valueRange = 0..10,
+                                            enabled = includeUppercase,
+                                        )
+                                    }
+                                    GeneratorControlCard(index = 1, count = 4) {
+                                        IntegerSliderWithInput(
+                                            label = stringResource(R.string.min_lowercase, lowercaseMin),
+                                            value = lowercaseMin,
+                                            onValueChange = viewModel::updateLowercaseMin,
+                                            valueRange = 0..10,
+                                            enabled = includeLowercase,
+                                        )
+                                    }
+                                    GeneratorControlCard(index = 2, count = 4) {
+                                        IntegerSliderWithInput(
+                                            label = stringResource(R.string.min_numbers, numbersMin),
+                                            value = numbersMin,
+                                            onValueChange = viewModel::updateNumbersMin,
+                                            valueRange = 0..10,
+                                            enabled = includeNumbers,
+                                        )
+                                    }
+                                    GeneratorControlCard(index = 3, count = 4) {
+                                        IntegerSliderWithInput(
+                                            label = stringResource(R.string.min_symbols, symbolsMin),
+                                            value = symbolsMin,
+                                            onValueChange = viewModel::updateSymbolsMin,
+                                            valueRange = 0..10,
+                                            enabled = includeSymbols,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        GeneratorType.PASSWORD -> {
+                            GeneratorControlCard {
+                                IntegerSliderWithInput(
+                                    label = "${stringResource(R.string.generator_length)}: $passwordLength",
+                                    value = passwordLength,
+                                    onValueChange = viewModel::updatePasswordLength,
+                                    valueRange = 4..128,
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(GroupedItemDefaults.Spacing),
+                            ) {
+                                GeneratorToggleRow(
+                                    title = stringResource(R.string.generator_first_letter_uppercase),
+                                    checked = firstLetterUppercase,
+                                    onCheckedChange = { viewModel.updateFirstLetterUppercase(it) },
+                                    glyph = GeneratorRowGlyph.Monogram("AZ"),
+                                    index = 0,
+                                    count = 3,
+                                )
+                                GeneratorToggleRow(
+                                    title = stringResource(R.string.generator_include_numbers_in_password),
+                                    checked = includeNumbersInPassword,
+                                    onCheckedChange = { viewModel.updateIncludeNumbersInPassword(it) },
+                                    glyph = GeneratorRowGlyph.Monogram("09"),
+                                    index = 1,
+                                    count = 3,
+                                )
+                                GeneratorToggleRow(
+                                    title = stringResource(R.string.generator_separator_counts_towards_length),
+                                    checked = separatorCountsTowardsLength,
+                                    onCheckedChange = { viewModel.updateSeparatorCountsTowardsLength(it) },
+                                    glyph = GeneratorRowGlyph.Vector(Icons.Rounded.SpaceBar),
+                                    index = 2,
+                                    count = 3,
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                CompositionLocalProvider(
+                                    LocalFilledEntryForm provides true,
+                                    LocalConnectedFieldEdges provides null,
+                                    LocalTemplateFieldShape provides false,
+                                    LocalStandaloneTemplateFields provides true,
+                                ) {
+                                    OutlinedTextField(
+                                        value = customSeparator,
+                                        onValueChange = { viewModel.updateCustomSeparator(it) },
+                                        label = { Text(stringResource(R.string.generator_custom_separator)) },
+                                        leadingIcon = { Icon(Icons.Rounded.SpaceBar, contentDescription = null) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+
+                                GeneratorControlCard {
+                                    IntegerSliderWithInput(
+                                        label = "${stringResource(R.string.generator_segment_length)}: $segmentLength",
+                                        value = segmentLength,
+                                        onValueChange = viewModel::updateSegmentLength,
+                                        valueRange = 0..20,
+                                    )
+                                }
+                            }
+                        }
+
+                        GeneratorType.PASSPHRASE -> {
+                            GeneratorControlCard {
+                                IntegerSliderWithInput(
+                                    label = stringResource(R.string.word_count, passphraseWordCount),
+                                    value = passphraseWordCount,
+                                    onValueChange = viewModel::updatePassphraseWordCount,
+                                    valueRange = 1..20,
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(GroupedItemDefaults.Spacing),
+                            ) {
+                                GeneratorToggleRow(
+                                    title = stringResource(R.string.capitalize_first_letter),
+                                    checked = passphraseCapitalize,
+                                    onCheckedChange = { viewModel.updatePassphraseCapitalize(it) },
+                                    glyph = GeneratorRowGlyph.Monogram("AZ"),
+                                    index = 0,
+                                    count = 2,
+                                )
+                                GeneratorToggleRow(
+                                    title = stringResource(R.string.add_number_at_end),
+                                    checked = passphraseIncludeNumber,
+                                    onCheckedChange = { viewModel.updatePassphraseIncludeNumber(it) },
+                                    glyph = GeneratorRowGlyph.Monogram("09"),
+                                    index = 1,
+                                    count = 2,
+                                )
+                            }
+
+                            CompositionLocalProvider(
+                                LocalFilledEntryForm provides true,
+                                LocalConnectedFieldEdges provides null,
+                                LocalTemplateFieldShape provides false,
+                                LocalStandaloneTemplateFields provides true,
+                            ) {
+                                ConnectedFieldGroup(
+                                    {
+                                        OutlinedTextField(
+                                            value = passphraseDelimiter,
+                                            onValueChange = { viewModel.updatePassphraseDelimiter(it) },
+                                            label = { Text(stringResource(R.string.delimiter)) },
+                                            placeholder = { Text(stringResource(R.string.delimiter_placeholder)) },
+                                            leadingIcon = { Icon(Icons.Rounded.SpaceBar, contentDescription = null) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                        )
+                                    },
+                                    {
+                                        OutlinedTextField(
+                                            value = passphraseCustomWord,
+                                            onValueChange = { viewModel.updatePassphraseCustomWord(it) },
+                                            label = { Text(stringResource(R.string.custom_word_optional)) },
+                                            placeholder = { Text(stringResource(R.string.custom_word_placeholder)) },
+                                            leadingIcon = { Icon(Icons.Rounded.TextFields, contentDescription = null) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                        )
+                                    },
+                                    {
+                                        OutlinedTextField(
+                                            value = passphraseCustomWords,
+                                            onValueChange = { viewModel.updatePassphraseCustomWords(it) },
+                                            label = { Text(stringResource(R.string.custom_mnemonic_words_optional)) },
+                                            placeholder = { Text(stringResource(R.string.custom_mnemonic_words_placeholder)) },
+                                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                                            supportingText = {
+                                                Text(stringResource(R.string.custom_mnemonic_words_hint))
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            minLines = 2,
+                                            maxLines = 4,
+                                        )
+                                    },
                                 )
                             }
                         }
-                        
-                        Spacer(modifier = Modifier.height(16.dp))
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.generator_require_symbol),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Switch(
-                                checked = includeSymbols && symbolsMin > 0,
-                                onCheckedChange = { enabled ->
-                                    if (enabled) {
-                                        viewModel.updateIncludeSymbols(true)
-                                        viewModel.updateSymbolsMin(if (symbolsMin > 0) symbolsMin else 1)
-                                    } else {
-                                        viewModel.updateSymbolsMin(0)
-                                    }
-                                },
-                                enabled = includeSymbols || symbolsMin > 0
+                        GeneratorType.PIN -> {
+                            GeneratorControlCard {
+                                IntegerSliderWithInput(
+                                    label = stringResource(R.string.pin_length, pinLength),
+                                    value = pinLength,
+                                    onValueChange = viewModel::updatePinLength,
+                                    valueRange = 3..9,
+                                )
+                            }
+                        }
+
+                        GeneratorType.GPG_KEY -> GpgGenerationForm(gpgEditor)
+
+                        GeneratorType.SSH_KEY -> {
+                            GeneratorSshKeySection(
+                                algorithm = sshKeyAlgorithm,
+                                onAlgorithmChange = viewModel::updateSshKeyAlgorithm,
+                                rsaKeySize = sshKeyRsaSize,
+                                onRsaKeySizeChange = viewModel::updateSshKeyRsaSize,
                             )
                         }
-                         
-                        // 最小字符数要求
-                        Text(
-                            text = stringResource(R.string.minimum_characters_requirement),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                        
-                        Column {
-                            // 大写字母最小数量
-                            IntegerSliderWithInput(
-                                label = stringResource(R.string.min_uppercase, uppercaseMin),
-                                value = uppercaseMin,
-                                onValueChange = viewModel::updateUppercaseMin,
-                                valueRange = 0..10,
-                                enabled = includeUppercase
-                            )
-                            
-                            // 小写字母最小数量
-                            IntegerSliderWithInput(
-                                label = stringResource(R.string.min_lowercase, lowercaseMin),
-                                value = lowercaseMin,
-                                onValueChange = viewModel::updateLowercaseMin,
-                                valueRange = 0..10,
-                                enabled = includeLowercase
-                            )
-                            
-                            // 数字最小数量
-                            IntegerSliderWithInput(
-                                label = stringResource(R.string.min_numbers, numbersMin),
-                                value = numbersMin,
-                                onValueChange = viewModel::updateNumbersMin,
-                                valueRange = 0..10,
-                                enabled = includeNumbers
-                            )
-                            
-                            // 符号最小数量
-                            IntegerSliderWithInput(
-                                label = stringResource(R.string.min_symbols, symbolsMin),
-                                value = symbolsMin,
-                                onValueChange = viewModel::updateSymbolsMin,
-                                valueRange = 0..10,
-                                enabled = includeSymbols
-                            )
-                        }
-                    }
-                }
-                
-                    GeneratorType.PASSWORD -> {
-                    // 口令生成器配置选项
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                    ) {
-                        Text(
-                            text = stringResource(R.string.password_generator),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(bottom = 16.dp)
-                        )
-                        
-                        IntegerSliderWithInput(
-                            label = "${stringResource(R.string.generator_length)}: $passwordLength",
-                            value = passwordLength,
-                            onValueChange = viewModel::updatePasswordLength,
-                            valueRange = 4..128
-                        )
-                        
-                        // 复选框选项
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            CheckboxWithText(
-                                text = stringResource(R.string.generator_first_letter_uppercase),
-                                checked = firstLetterUppercase,
-                                onCheckedChange = { viewModel.updateFirstLetterUppercase(it) }
-                            )
-                            
-                            CheckboxWithText(
-                                text = stringResource(R.string.generator_include_numbers_in_password),
-                                checked = includeNumbersInPassword,
-                                onCheckedChange = { viewModel.updateIncludeNumbersInPassword(it) }
-                            )
-                            
-                            // 新增：分隔符是否计入长度
-                            CheckboxWithText(
-                                text = stringResource(R.string.generator_separator_counts_towards_length),
-                                checked = separatorCountsTowardsLength,
-                                onCheckedChange = { viewModel.updateSeparatorCountsTowardsLength(it) }
-                            )
-                        }
-                        
-                        // 自定义分隔符
-                        OutlinedTextField(
-                            value = customSeparator,
-                            onValueChange = { viewModel.updateCustomSeparator(it) },
-                            label = { Text(stringResource(R.string.generator_custom_separator)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp)
-                        )
-                        
-                        IntegerSliderWithInput(
-                            label = "${stringResource(R.string.generator_segment_length)}: $segmentLength",
-                            value = segmentLength,
-                            onValueChange = viewModel::updateSegmentLength,
-                            valueRange = 0..20,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                    }
-                }
-                
-                    GeneratorType.PASSPHRASE -> {
-                    // 密码短语生成器配置选项
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                    ) {
-                        Text(
-                            text = stringResource(R.string.passphrase_generator),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(bottom = 16.dp)
-                        )
-                        
-                        IntegerSliderWithInput(
-                            label = stringResource(R.string.word_count, passphraseWordCount),
-                            value = passphraseWordCount,
-                            onValueChange = viewModel::updatePassphraseWordCount,
-                            valueRange = 1..20
-                        )
-                        
-                        Spacer(modifier = Modifier.height(16.dp))
-                        
-                        // 分隔符输入
-                        OutlinedTextField(
-                            value = passphraseDelimiter,
-                            onValueChange = { viewModel.updatePassphraseDelimiter(it) },
-                            label = { Text(stringResource(R.string.delimiter)) },
-                            placeholder = { Text(stringResource(R.string.delimiter_placeholder)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-                        
-                        Spacer(modifier = Modifier.height(16.dp))
-                        
-                        // 选项设置
-                        CheckboxWithText(
-                            text = stringResource(R.string.capitalize_first_letter),
-                            checked = passphraseCapitalize,
-                            onCheckedChange = { viewModel.updatePassphraseCapitalize(it) }
-                        )
-                        
-                        CheckboxWithText(
-                            text = stringResource(R.string.add_number_at_end),
-                            checked = passphraseIncludeNumber,
-                            onCheckedChange = { viewModel.updatePassphraseIncludeNumber(it) }
-                        )
-                        
-                        Spacer(modifier = Modifier.height(16.dp))
-                        
-                        // 自定义单词
-                        OutlinedTextField(
-                            value = passphraseCustomWord,
-                            onValueChange = { viewModel.updatePassphraseCustomWord(it) },
-                            label = { Text(stringResource(R.string.custom_word_optional)) },
-                            placeholder = { Text(stringResource(R.string.custom_word_placeholder)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = passphraseCustomWords,
-                            onValueChange = { viewModel.updatePassphraseCustomWords(it) },
-                            label = { Text(stringResource(R.string.custom_mnemonic_words_optional)) },
-                            placeholder = { Text(stringResource(R.string.custom_mnemonic_words_placeholder)) },
-                            supportingText = {
-                                Text(stringResource(R.string.custom_mnemonic_words_hint))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 2,
-                            maxLines = 4
-                        )
-                    }
-                }
-                
-                    GeneratorType.PIN -> {
-                    // PIN码生成器配置选项
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                    ) {
-                        Text(
-                            text = stringResource(R.string.pin_generator),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(bottom = 16.dp)
-                        )
-                        
-                        IntegerSliderWithInput(
-                            label = stringResource(R.string.pin_length, pinLength),
-                            value = pinLength,
-                            onValueChange = viewModel::updatePinLength,
-                            valueRange = 3..9
-                        )
-                    }
-                }
-                    GeneratorType.GPG_KEY -> GpgGenerationForm(gpgEditor)
-                    GeneratorType.SSH_KEY -> {
-                        GeneratorSshKeySection(
-                            algorithm = sshKeyAlgorithm,
-                            onAlgorithmChange = viewModel::updateSshKeyAlgorithm,
-                            rsaKeySize = sshKeyRsaSize,
-                            onRsaKeySizeChange = viewModel::updateSshKeyRsaSize
-                        )
-                    }
-                }
                     }
                 }
             }
@@ -1758,8 +1647,15 @@ internal fun ResultCard(
     onCreateUsername: ((String) -> Unit)? = null,
     onCreatePassword: ((String) -> Unit)? = null
 ) {
+    val menuLock = rememberGeneratorMenuLockState()
     var showCopied by remember { mutableStateOf(false) }
-    var resultMenu by remember(result) { mutableStateOf(false) }
+    var resultMenu by remember(result, menuLock.lockGeneration) { mutableStateOf(false) }
+    val effectiveResultMenu = resultMenu && !menuLock.locked
+    LaunchedEffect(menuLock.locked) {
+        if (menuLock.locked) {
+            resultMenu = false
+        }
+    }
     val colorScheme = MaterialTheme.colorScheme
     val progress = compactProgress.coerceIn(0f, 1f)
     // Keep discrete text/layout changes until the continuous size transition is
@@ -1866,7 +1762,11 @@ internal fun ResultCard(
 
     Box {
     ElevatedCard(
-        onClick = { resultMenu = true },
+        onClick = {
+            if (!menuLock.locked) {
+                resultMenu = true
+            }
+        },
         modifier = modifier.testTag("generator_result")
             .fillMaxWidth()
             .graphicsLayer { alpha = cardAlpha },
@@ -2046,23 +1946,21 @@ internal fun ResultCard(
                 }
         }
     }
-    DropdownMenu(expanded = resultMenu, onDismissRequest = { resultMenu = false },
-        modifier = Modifier.widthIn(max = 360.dp)) {
-        DropdownMenuItem(text = { Column {
-            Text(stringResource(R.string.copy))
-            Text(result, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall)
-        } }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) },
-            onClick = { resultMenu = false; onCopy(result); showCopied = true })
-        if (onCreateUsername != null || onCreatePassword != null) HorizontalDivider()
-        onCreateUsername?.let { create -> DropdownMenuItem(
-            text = { Text(stringResource(R.string.generator_create_username)) },
-            leadingIcon = { Icon(Icons.Default.Add, null) },
-            onClick = { resultMenu = false; create(result) }) }
-        onCreatePassword?.let { create -> DropdownMenuItem(
-            text = { Text(stringResource(R.string.generator_create_password)) },
-            leadingIcon = { Icon(Icons.Default.Add, null) },
-            onClick = { resultMenu = false; create(result) }) }
+    if (!menuLock.locked) {
+        key(menuLock.lockGeneration) {
+            GeneratorResultActionMenu(
+                expanded = effectiveResultMenu,
+                onDismiss = { resultMenu = false },
+                onCopy = {
+                    menuLock.dispatchIfCurrent {
+                        onCopy(result)
+                        showCopied = true
+                    }
+                },
+                onCreateUsername = onCreateUsername?.let { create -> { menuLock.dispatchIfCurrent { create(result) } } },
+                onCreatePassword = onCreatePassword?.let { create -> { menuLock.dispatchIfCurrent { create(result) } } },
+            )
+        }
     }
     }
 
@@ -2086,16 +1984,6 @@ private fun generatorTypeTitle(type: GeneratorType, context: Context): String = 
     GeneratorType.SSH_KEY -> context.getString(R.string.generator_ssh_key)
 }
 
-@Composable
-private fun generatorTypeIcon(type: GeneratorType) = when (type) {
-    GeneratorType.SYMBOL -> Icons.Default.Refresh
-    GeneratorType.PASSWORD -> Icons.Default.Key
-    GeneratorType.PASSPHRASE -> Icons.Default.Info
-    GeneratorType.PIN -> Icons.Default.Visibility
-    GeneratorType.GPG_KEY -> Icons.Default.Key
-    GeneratorType.SSH_KEY -> Icons.Default.Key
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GeneratorTypeSplitButton(
@@ -2106,9 +1994,19 @@ private fun GeneratorTypeSplitButton(
     onSelectType: (GeneratorType) -> Unit
 ) {
     val context = LocalContext.current
+    val menuLock = rememberGeneratorMenuLockState()
+    val animate = generatorExpressiveAnimationsEnabled()
+    val effectiveExpanded = expanded && !menuLock.locked
+    LaunchedEffect(menuLock.lockGeneration, menuLock.locked) {
+        onExpandedChange(false)
+    }
     val rotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        targetValue = if (effectiveExpanded) 180f else 0f,
+        animationSpec = if (animate) {
+            tween(durationMillis = 220, easing = FastOutSlowInEasing)
+        } else {
+            snap()
+        },
         label = "generator_split_rotation"
     )
 
@@ -2119,7 +2017,7 @@ private fun GeneratorTypeSplitButton(
                     onClick = onGenerateCurrent
                 ) {
                     Icon(
-                        imageVector = generatorTypeIcon(selectedGenerator),
+                        imageVector = generatorModeIcon(selectedGenerator),
                         contentDescription = null,
                         modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize)
                     )
@@ -2129,8 +2027,12 @@ private fun GeneratorTypeSplitButton(
             },
             trailingButton = {
                 SplitButtonDefaults.TonalTrailingButton(
-                    checked = expanded,
-                    onCheckedChange = onExpandedChange
+                    checked = effectiveExpanded,
+                    onCheckedChange = { next ->
+                        if (!menuLock.locked || !next) {
+                            onExpandedChange(next)
+                        }
+                    }
                 ) {
                     Icon(
                         imageVector = Icons.Default.ExpandMore,
@@ -2143,79 +2045,14 @@ private fun GeneratorTypeSplitButton(
             }
         )
 
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { onExpandedChange(false) },
-            modifier = Modifier.width(240.dp),
-            offset = DpOffset(x = 0.dp, y = 10.dp),
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 8.dp,
-            shadowElevation = 12.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                GeneratorType.entries.forEach { type ->
-                    GeneratorTypeMenuItem(
-                        title = generatorTypeLabel(type, context),
-                        selected = type == selectedGenerator,
-                        icon = generatorTypeIcon(type),
-                        onClick = { onSelectType(type) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GeneratorTypeMenuItem(
-    title: String,
-    selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.padding(horizontal = 8.dp),
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f)
-        } else {
-            Color.Transparent
-        },
-        tonalElevation = if (selected) 2.dp else 0.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-            )
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Default.Done,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+        if (!menuLock.locked) {
+            key(menuLock.lockGeneration) {
+                GeneratorTypeDropdownMenu(
+                    expanded = effectiveExpanded,
+                    selectedGenerator = selectedGenerator,
+                    labelFor = { type -> generatorTypeLabel(type, context) },
+                    onDismiss = { onExpandedChange(false) },
+                    onSelectType = { type -> menuLock.dispatchIfCurrent { onSelectType(type) } },
                 )
             }
         }

@@ -29,6 +29,9 @@ class GpgKeyFlowTest {
     private lateinit var passwords: PasswordViewModel
     private lateinit var editor: GpgEditorViewModel
     @Before fun setup() {
+        check(android.os.Process.myUid() / 100000 > 0)
+        takagi.ru.monica.security.SessionManager.attachAppContext(context)
+        takagi.ru.monica.security.SessionManager.markUnlocked()
         runBlocking {
             assertTrue("Standalone UI fixture requires prepared secure storage",
                 takagi.ru.monica.security.SecureStorageStartup.prepareWithRetry(context) is
@@ -43,7 +46,10 @@ class GpgKeyFlowTest {
             editor = GpgEditorViewModel()
         }
     }
-    @After fun cleanup() { passwords.viewModelScope.cancel(); editor.viewModelScope.cancel(); db.close() }
+    @After fun cleanup() {
+        passwords.viewModelScope.cancel(); editor.viewModelScope.cancel(); db.close()
+        takagi.ru.monica.security.SessionManager.markLocked()
+    }
 
     @Test fun generatorResultCreatesUsernameDraftInIndependentEditor() {
         val generator = GeneratorViewModel()
@@ -115,6 +121,9 @@ class GpgKeyFlowTest {
         fun open() { compose.onNodeWithTag("gpg_result").performClick() }
         fun action(id: Int) { compose.onNodeWithText(context.getString(id)).performScrollTo().performClick() }
         open()
+        for (value in listOf(key.publicKey, key.fingerprint, key.privateKey)) {
+            compose.onAllNodes(hasText(value) and hasAnyAncestor(isPopup())).assertCountEquals(0)
+        }
         capture("result-actions.png")
         action(takagi.ru.monica.R.string.gpg_copy_public)
         assertEquals(key.publicKey to false, copied)
@@ -144,6 +153,21 @@ class GpgKeyFlowTest {
         compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.gpg_export_private)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.gpg_export_pair)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.gpg_create_entry)).assertDoesNotExist()
+    }
+
+    @Test fun lockedKeyMenuRejectsDelayedExportAndCloses() {
+        val key = GpgKeyGenerator.Key("public fixture", "private fixture", "AB12CD34", "Synthetic")
+        var actions = 0
+        compose.setContent { TestTheme {
+            takagi.ru.monica.ui.screens.GpgKeyResult(key, false, {}, { _, _ -> actions++ }, { actions++ })
+        } }
+        compose.onNodeWithTag("gpg_result").performClick()
+        val export = compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.gpg_export_private))
+            .performScrollTo().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!
+        compose.runOnIdle { takagi.ru.monica.security.SessionManager.markLocked(); export() }
+        compose.onNode(isPopup()).assertDoesNotExist()
+        assertEquals(0, actions)
+        compose.onNodeWithTag("gpg_private").assertDoesNotExist()
     }
 
     @Test fun actionsRemainReachableInDarkLargeText() {
@@ -365,7 +389,8 @@ class GpgKeyFlowTest {
 
     private fun capture(name: String) {
         compose.waitForIdle()
-        val file = File(context.getExternalFilesDir("gpg-verification"), name)
+        val file = File(context.filesDir, "gpg-verification/$name")
+        file.parentFile!!.mkdirs()
         InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().let { screenshot ->
             file.outputStream().use { screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             screenshot.recycle()

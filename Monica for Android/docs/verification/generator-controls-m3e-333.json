@@ -1,0 +1,671 @@
+{
+  "version": "1.0.333",
+  "databaseVersionChanged": false,
+  "sharedSha256": {
+    "app/src/androidTest/java/takagi/ru/monica/ui/GeneratorControlsInstrumentedTest.kt": "6fada5872bd9a15d2e9326761249404b7a1afcfe7cbcf485e92e0e7a8b3feb50",
+    "app/src/androidTest/java/takagi/ru/monica/ui/GeneratorResultMenuTest.kt": "3f93c1ba59018e97ff4f533703f90e20a08defa079cde6962641b9cbeea38234",
+    "app/src/androidTest/java/takagi/ru/monica/ui/GpgKeyFlowTest.kt": "44c3e67d34b96e23d29e2952130b6da755a4eb26dd4abd1c1a4ba2374a53dde2",
+    "app/src/main/java/takagi/ru/monica/ui/screens/GeneratorControlComponents.kt": "afe8447f46b3884f96f5e282374b51cee1ba3917f80a31040e71237d76f9b6b9",
+    "app/src/main/java/takagi/ru/monica/ui/screens/GeneratorKeyActionMenu.kt": "96b2a0176c3b63c72f05a313816d6baf0e6f7545db9e02419444de332d489522",
+    "app/src/main/java/takagi/ru/monica/ui/screens/GeneratorScreen.kt": "5b01de5d818b1c21e28805e7e6de046b3feecb9c742a201591f8fbc0d45f8e8d",
+    "app/src/main/java/takagi/ru/monica/ui/screens/GeneratorSshKeySection.kt": "5e19b21c9957342e7bad5d1fb253e06d79523791b6ebdf288a2c79ace7e724e5",
+    "app/src/main/java/takagi/ru/monica/ui/screens/GpgKeyScreen.kt": "8c71d5f2385e380683b69c180fc2b23d636ffe75835d3dd28961a6df0dd946fc",
+    "app/src/main/java/takagi/ru/monica/ui/screens/SshGeneratedResult.kt": "48d47e8cb12369c3a3312dde56653465a21c09c5c293e15760435579d5c4ab02"
+  },
+  "scope": "Generator controls and result action menu presentation",
+  "resources": {
+    "referencedStrings": 105,
+    "configurations": {
+      "values": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-ar": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-de": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-es": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-fr": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-in": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-it": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-ja": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-ko": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-pl": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-pt": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-pt-rBR": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-ru": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-tr": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-vi": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-zh": {
+        "covered": 105,
+        "missing": [],
+        "missingAfterLanguageFallback": []
+      },
+      "values-zh-rCN": {
+        "covered": 20,
+        "missing": [
+          "add_number_at_end",
+          "advanced_options",
+          "analyze_common_passwords",
+          "analyze_common_passwords_desc",
+          "analyze_weight_label",
+          "capitalize_first_letter",
+          "character_types",
+          "collapse",
+          "copied_to_clipboard",
+          "copy",
+          "custom_mnemonic_words_hint",
+          "custom_mnemonic_words_optional",
+          "custom_mnemonic_words_placeholder",
+          "custom_word_optional",
+          "custom_word_placeholder",
+          "delimiter",
+          "delimiter_placeholder",
+          "expand",
+          "generated_password",
+          "generator_copied",
+          "generator_copy",
+          "generator_create_password",
+          "generator_create_username",
+          "generator_custom_separator",
+          "generator_custom_symbols_empty_error",
+          "generator_custom_symbols_label",
+          "generator_custom_symbols_placeholder",
+          "generator_custom_symbols_reset",
+          "generator_effective_symbols",
+          "generator_exclude_ambiguous",
+          "generator_exclude_amp_bang",
+          "generator_exclude_similar",
+          "generator_first_letter_uppercase",
+          "generator_include_numbers_in_password",
+          "generator_length",
+          "generator_passphrase",
+          "generator_pin",
+          "generator_require_symbol",
+          "generator_result",
+          "generator_segment_length",
+          "generator_separator_counts_towards_length",
+          "generator_ssh_key",
+          "generator_switch_type",
+          "generator_symbol",
+          "generator_symbols_exclude_hint",
+          "generator_symbols_mode_exclude",
+          "generator_symbols_mode_whitelist",
+          "generator_symbols_setup",
+          "generator_title",
+          "generator_word",
+          "hide_password",
+          "history",
+          "include_lowercase",
+          "include_numbers",
+          "include_symbols",
+          "include_uppercase",
+          "legacy_ui_security_level",
+          "length_chars",
+          "length_label",
+          "min_lowercase",
+          "min_numbers",
+          "min_symbols",
+          "min_uppercase",
+          "minimum_characters_requirement",
+          "more_options",
+          "nav_settings",
+          "passphrase_generator",
+          "password_generator",
+          "pin_generator",
+          "pin_length",
+          "random_symbol_generator",
+          "regenerate",
+          "save_failed",
+          "show_password",
+          "ssh_key_algorithm_ed25519",
+          "ssh_key_algorithm_label",
+          "ssh_key_algorithm_rsa",
+          "ssh_key_copy_fingerprint",
+          "ssh_key_copy_private",
+          "ssh_key_copy_public",
+          "ssh_key_ed25519_description",
+          "ssh_key_generate_failed",
+          "ssh_key_rsa_description",
+          "ssh_key_size_label",
+          "word_count"
+        ],
+        "missingAfterLanguageFallback": []
+      },
+      "values-zh-rNY": {
+        "covered": 0,
+        "missing": [
+          "add_number_at_end",
+          "advanced_options",
+          "analyze_common_passwords",
+          "analyze_common_passwords_desc",
+          "analyze_weight_label",
+          "capitalize_first_letter",
+          "character_types",
+          "collapse",
+          "copied_to_clipboard",
+          "copy",
+          "custom_mnemonic_words_hint",
+          "custom_mnemonic_words_optional",
+          "custom_mnemonic_words_placeholder",
+          "custom_word_optional",
+          "custom_word_placeholder",
+          "delimiter",
+          "delimiter_placeholder",
+          "expand",
+          "generated_password",
+          "generator_copied",
+          "generator_copy",
+          "generator_create_password",
+          "generator_create_username",
+          "generator_custom_separator",
+          "generator_custom_symbols_empty_error",
+          "generator_custom_symbols_label",
+          "generator_custom_symbols_placeholder",
+          "generator_custom_symbols_reset",
+          "generator_effective_symbols",
+          "generator_exclude_ambiguous",
+          "generator_exclude_amp_bang",
+          "generator_exclude_similar",
+          "generator_first_letter_uppercase",
+          "generator_include_numbers_in_password",
+          "generator_length",
+          "generator_passphrase",
+          "generator_pin",
+          "generator_require_symbol",
+          "generator_result",
+          "generator_segment_length",
+          "generator_separator_counts_towards_length",
+          "generator_ssh_key",
+          "generator_switch_type",
+          "generator_symbol",
+          "generator_symbols_exclude_hint",
+          "generator_symbols_mode_exclude",
+          "generator_symbols_mode_whitelist",
+          "generator_symbols_setup",
+          "generator_title",
+          "generator_word",
+          "gpg_copy_fingerprint",
+          "gpg_copy_private",
+          "gpg_copy_public",
+          "gpg_create_entry",
+          "gpg_days",
+          "gpg_email",
+          "gpg_email_invalid",
+          "gpg_error",
+          "gpg_expiry",
+          "gpg_export_error",
+          "gpg_export_pair",
+          "gpg_export_private",
+          "gpg_export_public",
+          "gpg_name",
+          "gpg_name_invalid",
+          "gpg_no_expiry",
+          "gpg_options",
+          "gpg_passphrase",
+          "gpg_save",
+          "gpg_title",
+          "hide_password",
+          "history",
+          "include_lowercase",
+          "include_numbers",
+          "include_symbols",
+          "include_uppercase",
+          "legacy_ui_security_level",
+          "length_chars",
+          "length_label",
+          "min_lowercase",
+          "min_numbers",
+          "min_symbols",
+          "min_uppercase",
+          "minimum_characters_requirement",
+          "more_options",
+          "nav_settings",
+          "passphrase_generator",
+          "password_generator",
+          "pin_generator",
+          "pin_length",
+          "random_symbol_generator",
+          "regenerate",
+          "save_failed",
+          "show_password",
+          "ssh_key_algorithm_ed25519",
+          "ssh_key_algorithm_label",
+          "ssh_key_algorithm_rsa",
+          "ssh_key_copy_fingerprint",
+          "ssh_key_copy_private",
+          "ssh_key_copy_public",
+          "ssh_key_ed25519_description",
+          "ssh_key_generate_failed",
+          "ssh_key_rsa_description",
+          "ssh_key_size_label",
+          "word_count"
+        ],
+        "missingAfterLanguageFallback": []
+      },
+      "values-zh-rXB": {
+        "covered": 0,
+        "missing": [
+          "add_number_at_end",
+          "advanced_options",
+          "analyze_common_passwords",
+          "analyze_common_passwords_desc",
+          "analyze_weight_label",
+          "capitalize_first_letter",
+          "character_types",
+          "collapse",
+          "copied_to_clipboard",
+          "copy",
+          "custom_mnemonic_words_hint",
+          "custom_mnemonic_words_optional",
+          "custom_mnemonic_words_placeholder",
+          "custom_word_optional",
+          "custom_word_placeholder",
+          "delimiter",
+          "delimiter_placeholder",
+          "expand",
+          "generated_password",
+          "generator_copied",
+          "generator_copy",
+          "generator_create_password",
+          "generator_create_username",
+          "generator_custom_separator",
+          "generator_custom_symbols_empty_error",
+          "generator_custom_symbols_label",
+          "generator_custom_symbols_placeholder",
+          "generator_custom_symbols_reset",
+          "generator_effective_symbols",
+          "generator_exclude_ambiguous",
+          "generator_exclude_amp_bang",
+          "generator_exclude_similar",
+          "generator_first_letter_uppercase",
+          "generator_include_numbers_in_password",
+          "generator_length",
+          "generator_passphrase",
+          "generator_pin",
+          "generator_require_symbol",
+          "generator_result",
+          "generator_segment_length",
+          "generator_separator_counts_towards_length",
+          "generator_ssh_key",
+          "generator_switch_type",
+          "generator_symbol",
+          "generator_symbols_exclude_hint",
+          "generator_symbols_mode_exclude",
+          "generator_symbols_mode_whitelist",
+          "generator_symbols_setup",
+          "generator_title",
+          "generator_word",
+          "gpg_copy_fingerprint",
+          "gpg_copy_private",
+          "gpg_copy_public",
+          "gpg_create_entry",
+          "gpg_days",
+          "gpg_email",
+          "gpg_email_invalid",
+          "gpg_error",
+          "gpg_expiry",
+          "gpg_export_error",
+          "gpg_export_pair",
+          "gpg_export_private",
+          "gpg_export_public",
+          "gpg_name",
+          "gpg_name_invalid",
+          "gpg_no_expiry",
+          "gpg_options",
+          "gpg_passphrase",
+          "gpg_save",
+          "gpg_title",
+          "hide_password",
+          "history",
+          "include_lowercase",
+          "include_numbers",
+          "include_symbols",
+          "include_uppercase",
+          "legacy_ui_security_level",
+          "length_chars",
+          "length_label",
+          "min_lowercase",
+          "min_numbers",
+          "min_symbols",
+          "min_uppercase",
+          "minimum_characters_requirement",
+          "more_options",
+          "nav_settings",
+          "passphrase_generator",
+          "password_generator",
+          "pin_generator",
+          "pin_length",
+          "random_symbol_generator",
+          "regenerate",
+          "save_failed",
+          "show_password",
+          "ssh_key_algorithm_ed25519",
+          "ssh_key_algorithm_label",
+          "ssh_key_algorithm_rsa",
+          "ssh_key_copy_fingerprint",
+          "ssh_key_copy_private",
+          "ssh_key_copy_public",
+          "ssh_key_ed25519_description",
+          "ssh_key_generate_failed",
+          "ssh_key_rsa_description",
+          "ssh_key_size_label",
+          "word_count"
+        ],
+        "missingAfterLanguageFallback": []
+      }
+    }
+  },
+  "editions": {
+    "main": {
+      "finalBuildSeconds": 84.916,
+      "finalApkSha256": {
+        "Monica-Android-x86_64-1.0.333-26120312-99.APK": "51e649e0bc5bad7f568fb8405f64cb1226754ab12bee9f2c44b4d37cfdcbe905",
+        "app-debug-androidTest.apk": "88ead07a5ef16cb78320c2a8363cae7e98e1150788e47a4ba76e67b820e0a139"
+      },
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillGeneratorPreferencesTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "sha256": "f6d0cf4a11e5eb57e5f715a1cb2e19687a26581e8f2f90a760c4f97ad4562b2b"
+        },
+        {
+          "name": "takagi.ru.monica.data.GeneratorHistoryRecordsTest",
+          "tests": "6",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "sha256": "c4d78e57d79a6a12fc118f21c5ddb0c7d8a8ffdb0d48be71a69e9b28a94b13d4"
+        },
+        {
+          "name": "takagi.ru.monica.ui.AddPasswordGeneratorPreferencesTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "sha256": "628769706a734b368c5d9d43e2792cd233e9fbb749e622fcb517014eed0c4e7c"
+        },
+        {
+          "name": "takagi.ru.monica.ui.password.GeneratorFrequentValuesTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "sha256": "2391ef9b2b3d43a5e6819a19f04d67c1dcc72fa5dc7ed791b54eb48713a449c1"
+        },
+        {
+          "name": "takagi.ru.monica.ui.screens.GeneratorHistoryRegressionGuardTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "sha256": "e1218c9a8ce175b8246eeec5cea6adcb4a35db6524ade3f3c0d0b844c016e3ac"
+        }
+      ],
+      "beforeSpacing": [
+        {
+          "tests": 22,
+          "runnerSeconds": 61.389,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorControlsInstrumentedTest",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#publicOnlyResultOmitsPrivateActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#actionsRemainReachableInDarkLargeText",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#generatedResultCopiesActualClipboardAndCreatesEntry",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#lockedKeyMenuRejectsDelayedExportAndCloses",
+            "takagi.ru.monica.ui.GeneratorResultMenuTest",
+            "takagi.ru.monica.ui.GeneratorResultMotionTest",
+            "takagi.ru.monica.ui.GeneratorStrengthLocaleTest",
+            "takagi.ru.monica.viewmodel.GeneratorViewModelInitializationTest",
+            "takagi.ru.monica.ui.GeneratorFeedbackInstrumentedTest#generatorLengthDragTicksInBothDirectionsForAllTextModes",
+            "takagi.ru.monica.ui.GeneratorHistoryInstrumentedTest#everyGeneratedResultIsRecordedAndCopyPromotesItsExistingRow"
+          ]
+        },
+        {
+          "tests": 11,
+          "runnerSeconds": 33.234,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorControlsInstrumentedTest",
+            "takagi.ru.monica.ui.GeneratorResultMenuTest",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#publicOnlyResultOmitsPrivateActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#lockedKeyMenuRejectsDelayedExportAndCloses"
+          ]
+        },
+        {
+          "tests": 3,
+          "runnerSeconds": 15.443,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorControlsInstrumentedTest#textOptionsKeepTheirBindingsAndEveryModeRemainsReachable",
+            "takagi.ru.monica.ui.GeneratorResultMenuTest#sshCardAndOverflowCopyDistinctCompleteMaterials",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions"
+          ]
+        }
+      ],
+      "finalMenuRegression": [
+        {
+          "mode": "normal",
+          "tests": 9,
+          "runnerSeconds": 23.323,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorResultMenuTest",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#publicOnlyResultOmitsPrivateActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#actionsRemainReachableInDarkLargeText",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#generatedResultCopiesActualClipboardAndCreatesEntry",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#lockedKeyMenuRejectsDelayedExportAndCloses"
+          ]
+        },
+        {
+          "mode": "system150",
+          "tests": 7,
+          "runnerSeconds": 17.543,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorResultMenuTest",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#publicOnlyResultOmitsPrivateActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#lockedKeyMenuRejectsDelayedExportAndCloses"
+          ]
+        },
+        {
+          "mode": "zh-CN",
+          "tests": 2,
+          "runnerSeconds": 6.396,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorResultMenuTest#sshCardAndOverflowCopyDistinctCompleteMaterials",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions"
+          ]
+        }
+      ],
+      "fontAndLocaleRestored": true
+    },
+    "fd": {
+      "finalBuildSeconds": 74.26,
+      "finalApkSha256": {
+        "Monica-Android-x86_64-1.0.333.apk": "d7133296a6e9a1ae94c7d5bce33aa8350771bcda82eeb3dc24eed6ae84773eb0",
+        "app-debug-androidTest.apk": "5c83f922d03688c7959b89cee40cb4b2947149cd4f73ee4a08029b32bc06efae"
+      },
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillGeneratorPreferencesTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "sha256": "b6ff64395c1a20a513d4cdbf0ce9d04f4bdb57efb3b9dfc309cf9854476d6166"
+        },
+        {
+          "name": "takagi.ru.monica.data.GeneratorHistoryRecordsTest",
+          "tests": "6",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "sha256": "a91bc43c3dd0e546e01fe478f443e29627812b9c9fb4fa84dd753dd028318609"
+        },
+        {
+          "name": "takagi.ru.monica.ui.AddPasswordGeneratorPreferencesTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "sha256": "e3e7bef277c806902107dd3fab895a4688935bff4f8878b1352d9c6b88047c00"
+        },
+        {
+          "name": "takagi.ru.monica.ui.password.GeneratorFrequentValuesTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "sha256": "53b7e716c7561ac0910379ed4c8de7a53df51b5bc02ec64ad3a48d556cad5c95"
+        },
+        {
+          "name": "takagi.ru.monica.ui.screens.GeneratorHistoryRegressionGuardTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "sha256": "dcf87ff5bcf7f62f2aa5789c0024751753765efc71d1288a0076fdd06c3e87f0"
+        }
+      ],
+      "beforeSpacing": [
+        {
+          "tests": 22,
+          "runnerSeconds": 54.253,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorControlsInstrumentedTest",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#publicOnlyResultOmitsPrivateActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#actionsRemainReachableInDarkLargeText",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#generatedResultCopiesActualClipboardAndCreatesEntry",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#lockedKeyMenuRejectsDelayedExportAndCloses",
+            "takagi.ru.monica.ui.GeneratorResultMenuTest",
+            "takagi.ru.monica.ui.GeneratorResultMotionTest",
+            "takagi.ru.monica.ui.GeneratorStrengthLocaleTest",
+            "takagi.ru.monica.viewmodel.GeneratorViewModelInitializationTest",
+            "takagi.ru.monica.ui.GeneratorFeedbackInstrumentedTest#generatorLengthDragTicksInBothDirectionsForAllTextModes",
+            "takagi.ru.monica.ui.GeneratorHistoryInstrumentedTest#everyGeneratedResultIsRecordedAndCopyPromotesItsExistingRow"
+          ]
+        },
+        {
+          "tests": 11,
+          "runnerSeconds": 30.068,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorControlsInstrumentedTest",
+            "takagi.ru.monica.ui.GeneratorResultMenuTest",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#publicOnlyResultOmitsPrivateActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#lockedKeyMenuRejectsDelayedExportAndCloses"
+          ]
+        },
+        {
+          "tests": 3,
+          "runnerSeconds": 15.298,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorControlsInstrumentedTest#textOptionsKeepTheirBindingsAndEveryModeRemainsReachable",
+            "takagi.ru.monica.ui.GeneratorResultMenuTest#sshCardAndOverflowCopyDistinctCompleteMaterials",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions"
+          ]
+        }
+      ],
+      "finalMenuRegression": [
+        {
+          "mode": "normal",
+          "tests": 9,
+          "runnerSeconds": 23.331,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorResultMenuTest",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#publicOnlyResultOmitsPrivateActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#actionsRemainReachableInDarkLargeText",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#generatedResultCopiesActualClipboardAndCreatesEntry",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#lockedKeyMenuRejectsDelayedExportAndCloses"
+          ]
+        },
+        {
+          "mode": "system150",
+          "tests": 7,
+          "runnerSeconds": 17.148,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorResultMenuTest",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#publicOnlyResultOmitsPrivateActions",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#lockedKeyMenuRejectsDelayedExportAndCloses"
+          ]
+        },
+        {
+          "mode": "zh-CN",
+          "tests": 2,
+          "runnerSeconds": 6.175,
+          "selectors": [
+            "takagi.ru.monica.ui.GeneratorResultMenuTest#sshCardAndOverflowCopyDistinctCompleteMaterials",
+            "takagi.ru.monica.ui.GpgKeyFlowTest#resultCardAndMoreOpenGroupedActions"
+          ]
+        }
+      ],
+      "fontAndLocaleRestored": true
+    }
+  },
+  "limits": [
+    "MuMu API35/x86_64 Debug and isolated synthetic data",
+    "No physical OEM, ARM64, R8 or old/new FPS comparison",
+    "No new crypto/provider/export-file integration coverage; corresponding implementations unchanged"
+  ]
+}
