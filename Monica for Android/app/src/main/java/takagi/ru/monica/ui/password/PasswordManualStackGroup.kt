@@ -1,6 +1,5 @@
 package takagi.ru.monica.ui.password
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Arrangement
 import takagi.ru.monica.ui.LocalReduceAnimations
@@ -173,6 +172,6 @@ internal fun PasswordManualStackGroup(
     } else {
         val reveal = updateTransition(expanded, label = "manual password stack")
         HighRefreshDuringMotion(reveal.currentState != reveal.targetState || reveal.isRunning)
-        reveal.AnimatedContent { open -> content(open) }
+        reveal.PasswordStackContent { open -> content(open) }
     }
 }

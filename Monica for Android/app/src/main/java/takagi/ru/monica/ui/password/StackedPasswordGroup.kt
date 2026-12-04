@@ -182,13 +182,14 @@ fun StackedPasswordGroup(
     // ALWAYS_EXPANDED has returned above, so the stack transition only follows
     // the actual expanded state. One transition clock keeps all properties in sync.
     val effectiveExpanded = isExpanded
+    val reduceMotion = takagi.ru.monica.ui.LocalReduceAnimations.current
     val stackTransition = updateTransition(
         targetState = effectiveExpanded,
         label = "password_stack_transition"
     )
     HighRefreshDuringMotion(stackTransition.currentState != stackTransition.targetState || stackTransition.isRunning)
     val stackAlpha = stackTransition.animateFloat(
-        transitionSpec = { tween(200) },
+        transitionSpec = { if (reduceMotion) snap() else tween(200) },
         label = "stack_alpha"
     ) { expanded ->
         if (expanded) 0f else 1f
@@ -285,19 +286,7 @@ fun StackedPasswordGroup(
                 colors = cardColors
             ) {
                 // 内容切换：收起态(Header) vs 展开态(Column)
-                stackTransition.AnimatedContent(
-                        transitionSpec = {
-                            (fadeIn(animationSpec = tween(180)) togetherWith
-                                fadeOut(animationSpec = tween(140))).using(
-                                SizeTransform(clip = false) { initialSize, targetSize ->
-                                    tween(
-                                        durationMillis = if (targetSize.height < initialSize.height) 120 else 220,
-                                        easing = FastOutSlowInEasing
-                                    )
-                                }
-                            )
-                        }
-                    ) { expanded ->
+                stackTransition.PasswordStackContent { expanded ->
                         if (!expanded) {
                             // --- 收起状态的内容 ---
                             Row(
@@ -615,23 +604,30 @@ private fun AnimatedStackCard(
     colors: CardColors,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val cardElevation by transition.animateDp(
-        transitionSpec = { tween(200) },
+    val reduceMotion = takagi.ru.monica.ui.LocalReduceAnimations.current
+    val cardElevation = transition.animateDp(
+        transitionSpec = { if (reduceMotion) snap() else tween(200) },
         label = "elevation"
     ) { expanded ->
         if (expanded) 4.dp else 6.dp
     }
-    val cardShape by transition.animateDp(
-        transitionSpec = { tween(200) },
+    val cardRadius = transition.animateDp(
+        transitionSpec = { if (reduceMotion) snap() else tween(200) },
         label = "shape"
     ) { expanded ->
         if (expanded) 16.dp else 14.dp
     }
 
+    // Read animated decoration in the drawing phase. Passing a new elevation to
+    // Card on every frame also starts Material's own elevation animation.
     Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(cardShape),
-        elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
+        modifier = modifier.graphicsLayer {
+            shape = RoundedCornerShape(cardRadius.value)
+            shadowElevation = cardElevation.value.toPx()
+            clip = true
+        },
+        shape = androidx.compose.ui.graphics.RectangleShape,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = colors,
         content = content
     )
