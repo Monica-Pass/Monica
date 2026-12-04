@@ -23,8 +23,10 @@ class PasswordQuickAccessInteractionTest {
     @get:Rule val ui = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun rows(n: Int = 6) = (1..n).map {
-        PasswordQuickAccessItem(PasswordEntry(id = it.toLong(), title = "Demo $it",
-            username = if (it == 1) "" else "demo.account.$it@example.invalid", password = "", website = ""),
+        PasswordQuickAccessItem(PasswordEntry(id = it.toLong(),
+            title = if (it <= 2) "site$it.example.invalid" else "Demo $it",
+            username = if (it == 1) "" else "demo.account.$it@example.invalid", password = "",
+            website = "https://site$it.example.invalid/login"),
             openCount = it, lastOpenedAt = 1796100000000L - it * 60000L)
     }
     private fun shot(name: String) {
@@ -49,10 +51,14 @@ class PasswordQuickAccessInteractionTest {
             }
         }
         ui.onNodeWithTag("quick_access_entry_1").assertExists()
+        ui.onAllNodesWithText("site1.example.invalid", useUnmergedTree = true).assertCountEquals(1)
+        ui.onNodeWithText("demo.account.2@example.invalid", useUnmergedTree = true).assertIsDisplayed()
+        ui.onNodeWithText("demo.account.2@example.invalid • site2.example.invalid", useUnmergedTree = true).assertDoesNotExist()
         shot("light-recent")
         mode("FREQUENT").performClick()
         ui.onNodeWithTag("quick_access_entry_1").assertDoesNotExist()
         ui.onNodeWithTag("quick_access_entry_3").assertIsDisplayed()
+        ui.onNodeWithText("demo.account.3@example.invalid • site3.example.invalid", useUnmergedTree = true).assertIsDisplayed()
         ui.runOnIdle { entries = entries.map { if (it.entry.id == 1L) it.copy(openCount = 9) else it } }
         ui.onNodeWithTag("quick_access_entry_1").assertIsDisplayed()
             .assertTextContains(context.getString(R.string.password_quick_access_open_count, 9))

@@ -92,6 +92,15 @@ class PasswordQuickAccessSheetTest {
             "",
             passwordQuickAccessIdentity(passwordEntry(id = 2L))
         )
+        for (title in listOf("example.com", "https://www.example.com/", "EXAMPLE.COM", "https://example.com/login")) {
+            assertEquals("alice@example.com", passwordQuickAccessIdentity(entry.copy(title = title)))
+        }
+        assertEquals("example.com", passwordQuickAccessIdentity(entry.copy(title = entry.username)))
+        assertEquals("", passwordQuickAccessIdentity(entry.copy(title = "example.com", username = "")))
+        assertEquals("", passwordQuickAccessIdentity(entry.copy(title = "example.com", username = "example.com")))
+        assertEquals("example.com", passwordQuickAccessIdentity(entry.copy(title = "Work account", username = "example.com")))
+        assertEquals("alice@example.com • example.com", passwordQuickAccessIdentity(entry.copy(title = "Other account")))
+        assertEquals("alice@example.com • example.com", passwordQuickAccessIdentity(entry.copy(title = "other.example.com")))
     }
 
     @Test

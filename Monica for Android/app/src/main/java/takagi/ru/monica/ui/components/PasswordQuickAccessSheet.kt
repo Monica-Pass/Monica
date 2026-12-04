@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
@@ -145,26 +144,36 @@ internal fun rankFrequentPasswordQuickAccessItems(
 }
 
 internal fun passwordQuickAccessIdentity(entry: PasswordEntry): String {
+    val title = entry.title.trim()
     val username = entry.username.trim()
-    val website = entry.website.trim()
-    val websiteLabel = if (website.isBlank()) {
-        ""
-    } else {
-        val normalized = website.substringAfter("://", website)
-            .substringBefore('/')
-            .substringBefore('?')
-            .trim()
-        runCatching { URI("https://$normalized").host.orEmpty() }
-            .getOrNull()
-            .orEmpty()
-            .ifBlank { normalized }
-            .removePrefix("www.")
-    }
+    val websiteLabel = passwordQuickAccessWebsiteLabel(entry.website)
+    val titleWebsiteLabel = if (title.none(Char::isWhitespace) && '@' !in title) {
+        passwordQuickAccessWebsiteLabel(title)
+    } else ""
 
-    return listOf(username, websiteLabel)
-        .filter { it.isNotBlank() }
-        .distinct()
-        .joinToString(" • ")
+    return listOf(
+        username.takeUnless { it == title }.orEmpty(),
+        websiteLabel.takeUnless {
+            it.equals(titleWebsiteLabel, ignoreCase = true) || it.equals(username, ignoreCase = true)
+        }.orEmpty()
+    ).filter { it.isNotBlank() }.joinToString(" • ")
+}
+
+private fun passwordQuickAccessWebsiteLabel(value: String): String {
+    val website = value.trim()
+    if (website.isBlank()) return ""
+    val normalized = website.substringAfter("://", website)
+        .substringBefore('/')
+        .substringBefore('?')
+        .substringBefore('#')
+        .trim()
+    val host = runCatching { URI("https://$normalized").host.orEmpty() }
+        .getOrNull().orEmpty().ifBlank { normalized }
+    return if (host.startsWith("www.", ignoreCase = true)) {
+        host.substring(4)
+    } else {
+        host
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -363,29 +372,27 @@ private fun PasswordQuickAccessRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.Top) {
             PasswordQuickAccessLeadingIcon(item.entry, iconCardsEnabled)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(item.entry.title.ifBlank { stringResource(R.string.untitled) },
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (identity.isNotBlank()) {
-                    Text(identity, style = MaterialTheme.typography.bodyMedium,
+                    Text(identity, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
-                        Text(stringResource(R.string.password_quick_access_open_count, item.openCount),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
-                    }
+                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.password_quick_access_open_count, item.openCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(lastOpenedText, style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 3.dp).semantics { contentDescription = lastOpenedDescription })
+                        modifier = Modifier.semantics { contentDescription = lastOpenedDescription })
                 }
             }
         }
@@ -433,8 +440,8 @@ private fun PasswordQuickAccessLeadingIcon(
     } else null
 
     Surface(
-        modifier = Modifier.size(44.dp),
-        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.size(36.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.primaryContainer
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -444,20 +451,20 @@ private fun PasswordQuickAccessLeadingIcon(
                 ?: favicon
                 ?: appIcon
             if (emojiIcon != null) {
-                EmojiIconText(emoji = emojiIcon, size = 24.dp)
+                EmojiIconText(emoji = emojiIcon, size = 22.dp)
             } else if (image != null) {
                 Image(
                     bitmap = image,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             } else {
                 Icon(
                     imageVector = Icons.Outlined.Lock,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
