@@ -13,12 +13,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 
 /** Size and opacity have separate timing; only one animation controls the stack height. */
 @Composable
 internal fun Transition<Boolean>.PasswordStackContent(content: @Composable (Boolean) -> Unit) {
-    if (LocalReduceAnimations.current) {
+    // MainActivity disables shared transitions independently of local expansion.
+    if (!LocalExpansionAnimationsEnabled.current) {
         content(targetState)
         return
     }

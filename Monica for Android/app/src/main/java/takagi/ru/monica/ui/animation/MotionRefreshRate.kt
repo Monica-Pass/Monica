@@ -10,10 +10,16 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import takagi.ru.monica.ui.LocalReduceAnimations
 
-/** A temporary preference for the fastest mode at the window's current resolution. */
+/**
+ * A temporary preference for the fastest mode at the window's current resolution.
+ * Local animations can supply their own policy independently of shared-transition safe mode.
+ */
 @Composable
-internal fun HighRefreshDuringMotion(active: Boolean) {
-    if (!active || LocalReduceAnimations.current) return
+internal fun HighRefreshDuringMotion(
+    active: Boolean,
+    enabled: Boolean = !LocalReduceAnimations.current,
+) {
+    if (!active || !enabled) return
     val view = LocalView.current
     val window = (view.parent as? DialogWindowProvider)?.window ?: LocalActivity.current?.window ?: return
     DisposableEffect(view, window) {

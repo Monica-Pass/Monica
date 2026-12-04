@@ -25,6 +25,8 @@ import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 
 /** Real frames from the production stack in a lazy list; entirely in-memory synthetic entries. */
 class PasswordStackMotionBenchmark {
@@ -55,22 +57,27 @@ class PasswordStackMotionBenchmark {
                         output.put("displayHz", activity.window.decorView.display.refreshRate)
                         activity.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
                         activity.setContent {
-                            MaterialTheme {
-                                LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    item("stack") {
-                                        Box(Modifier.fillMaxWidth().onSizeChanged {
-                                            sizes.add(longArrayOf(System.nanoTime(), it.height.toLong()))
-                                            ready.countDown()
-                                        }) {
-                                            StackedPasswordGroup(entries, expanded, StackCardMode.AUTO,
-                                                onToggleExpand = { expanded = !expanded }, onPasswordClick = {},
-                                                onSwipeLeft = {}, onSwipeRight = {}, onGroupSwipeRight = {},
-                                                onToggleFavorite = {}, onToggleGroupCover = {}, isSelectionMode = false,
-                                                selectedPasswords = emptySet(), onToggleSelection = {},
-                                                onOpenMultiPasswordDialog = {}, onLongClick = {}, enableSharedBounds = false)
+                            CompositionLocalProvider(
+                                LocalReduceAnimations provides true,
+                                LocalExpansionAnimationsEnabled provides true,
+                            ) {
+                                MaterialTheme {
+                                    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        item("stack") {
+                                            Box(Modifier.fillMaxWidth().onSizeChanged {
+                                                sizes.add(longArrayOf(System.nanoTime(), it.height.toLong()))
+                                                ready.countDown()
+                                            }) {
+                                                StackedPasswordGroup(entries, expanded, StackCardMode.AUTO,
+                                                    onToggleExpand = { expanded = !expanded }, onPasswordClick = {},
+                                                    onSwipeLeft = {}, onSwipeRight = {}, onGroupSwipeRight = {},
+                                                    onToggleFavorite = {}, onToggleGroupCover = {}, isSelectionMode = false,
+                                                    selectedPasswords = emptySet(), onToggleSelection = {},
+                                                    onOpenMultiPasswordDialog = {}, onLongClick = {}, enableSharedBounds = false)
+                                            }
                                         }
+                                        items(20) { Text("Following row $it", Modifier.fillMaxWidth().padding(16.dp)) }
                                     }
-                                    items(20) { Text("Following row $it", Modifier.fillMaxWidth().padding(16.dp)) }
                                 }
                             }
                         }

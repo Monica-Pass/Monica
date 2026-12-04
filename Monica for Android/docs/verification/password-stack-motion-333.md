@@ -1,5 +1,7 @@
 # Password stack motion · 1.0.333 (unreleased)
 
+> Coverage correction: the original isolated tests and benchmark omitted MainActivity's `LocalReduceAnimations=true` shared-transition safe mode. The stack mistakenly read that flag, so the actual main screen skipped the animation despite the component tests passing. These historical results do not establish main-screen motion. See [the follow-up fix and corrected provider tests](password-stack-toggle-333.md).
+
 Scope: automatic password stacks, including their shared vault renderer, and manual password stacks. No database, encryption, authentication, sorting, grouping or persistence changes.
 
 The original transition used a 220 ms expansion and a 120 ms collapse. The existing MuMu animator duration scale was 0.5 and was deliberately retained for every comparison. The measured baseline had seven height updates on expansion and four on collapse. Initial entry composition remained an expensive part of opening a large stack.

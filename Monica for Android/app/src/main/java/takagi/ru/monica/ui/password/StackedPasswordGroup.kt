@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.data.PasswordCardDisplayField
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 
@@ -182,12 +183,15 @@ fun StackedPasswordGroup(
     // ALWAYS_EXPANDED has returned above, so the stack transition only follows
     // the actual expanded state. One transition clock keeps all properties in sync.
     val effectiveExpanded = isExpanded
-    val reduceMotion = takagi.ru.monica.ui.LocalReduceAnimations.current
+    val reduceMotion = !LocalExpansionAnimationsEnabled.current
     val stackTransition = updateTransition(
         targetState = effectiveExpanded,
         label = "password_stack_transition"
     )
-    HighRefreshDuringMotion(stackTransition.currentState != stackTransition.targetState || stackTransition.isRunning)
+    HighRefreshDuringMotion(
+        active = stackTransition.currentState != stackTransition.targetState || stackTransition.isRunning,
+        enabled = !reduceMotion,
+    )
     val stackAlpha = stackTransition.animateFloat(
         transitionSpec = { if (reduceMotion) snap() else tween(200) },
         label = "stack_alpha"
@@ -604,7 +608,7 @@ private fun AnimatedStackCard(
     colors: CardColors,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val reduceMotion = takagi.ru.monica.ui.LocalReduceAnimations.current
+    val reduceMotion = !LocalExpansionAnimationsEnabled.current
     val cardElevation = transition.animateDp(
         transitionSpec = { if (reduceMotion) snap() else tween(200) },
         label = "elevation"

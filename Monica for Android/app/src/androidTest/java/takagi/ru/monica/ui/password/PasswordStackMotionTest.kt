@@ -20,6 +20,10 @@ import org.junit.Test
 import takagi.ru.monica.R
 import takagi.ru.monica.data.*
 import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.ui.vaultv2.VaultV2PasswordStackCard
+import takagi.ru.monica.ui.vaultv2.buildVaultV2PasswordItems
 
 class PasswordStackMotionTest {
     @get:Rule val ui = createComposeRule()
@@ -32,9 +36,12 @@ class PasswordStackMotionTest {
     private var selecting by mutableStateOf(false)
     private var selected by mutableStateOf(emptySet<Long>())
     private var opened: Long? = null
+    private var groupSelections = 0
 
     private fun show(large: Boolean = false) = ui.setContent {
-        CompositionLocalProvider(LocalReduceAnimations provides reduced,
+        // Match MainActivity: shared transitions disabled, local expansion follows the setting.
+        CompositionLocalProvider(LocalReduceAnimations provides true,
+            LocalExpansionAnimationsEnabled provides !reduced,
             LocalDensity provides Density(LocalDensity.current.density, if (large) 1.5f else 1f)) {
             MaterialTheme {
                 LazyColumn(Modifier.fillMaxSize()) {
@@ -84,6 +91,15 @@ class PasswordStackMotionTest {
         ui.mainClock.advanceTimeBy(800)
         assertEquals(small, height(), 1f)
         ui.onNodeWithText(entries.last().title).assertDoesNotExist()
+        ui.runOnIdle { expanded = true }
+        ui.mainClock.advanceTimeBy(800)
+        ui.runOnIdle { expanded = false }
+        ui.mainClock.advanceTimeBy(112)
+        val closing = height()
+        capture("collapsing")
+        assertTrue("Expected intermediate collapse: $small/$closing/$full", closing > small && closing < full)
+        ui.mainClock.advanceTimeBy(800)
+        assertEquals(small, height(), 1f)
     }
 
     @Test fun reducedMotionSnapsBothDirectionsAndCanInterruptMotion() {
@@ -100,8 +116,15 @@ class PasswordStackMotionTest {
         ui.runOnIdle { expanded = false }
         ui.mainClock.advanceTimeByFrame()
         assertEquals(small, height(), 1f)
-        ui.runOnIdle { reduced = false; expanded = true }
+        ui.mainClock.advanceTimeBy(800)
+        // Changing the setting and then tapping a stack are separate UI events.
+        ui.runOnIdle { reduced = false }
+        ui.mainClock.advanceTimeByFrame()
+        assertEquals(small, height(), 1f)
+        ui.runOnIdle { expanded = true }
         ui.mainClock.advanceTimeBy(80)
+        val middle = height()
+        assertTrue("Re-enabled expansion must animate: $small/$middle/$full", middle > small && middle < full)
         ui.runOnIdle { reduced = true }
         ui.mainClock.advanceTimeByFrame()
         assertEquals(full, height(), 1f)
@@ -128,25 +151,34 @@ class PasswordStackMotionTest {
         ui.runOnIdle { assertEquals(setOf(entries[1].id), selected) }
     }
 
-    @Test fun manualStackStillExpandsAndSelectsWholeGroup() {
+    private fun showManual() {
         val cards = entries.map { PasswordPageCardItemUi("password:${it.id}", it, PasswordPageContentType.PASSWORD) }
-        var groupSelections = 0
         ui.setContent {
-            MaterialTheme {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    item {
-                        PasswordManualStackGroup("synthetic", cards, selecting, emptySet(),
-                            onCardClick = { opened = it.entry.id }, onToggleCardSelection = { selected = selected + it.entry.id },
-                            onToggleGroupSelection = { groupSelections++ }, onRequestDelete = {}, onToggleFavorite = {},
-                            iconCardsEnabled = false, unmatchedIconHandlingStrategy = UnmatchedIconHandlingStrategy.DEFAULT_ICON,
-                            passwordCardDisplayMode = PasswordCardDisplayMode.SHOW_ALL,
-                            passwordCardDisplayFields = PasswordCardDisplayField.DEFAULT_ORDER,
-                            showAuthenticator = false, hideOtherContentWhenAuthenticator = false,
-                            totpTimeOffsetSeconds = 0, smoothAuthenticatorProgress = false)
+            CompositionLocalProvider(LocalReduceAnimations provides true,
+                LocalExpansionAnimationsEnabled provides !reduced) {
+                MaterialTheme {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        item {
+                            if (mounted) Box(Modifier.fillMaxWidth().testTag("stack")) {
+                                PasswordManualStackGroup("synthetic", cards, selecting, emptySet(),
+                                    onCardClick = { opened = it.entry.id },
+                                    onToggleCardSelection = { selected = selected + it.entry.id },
+                                    onToggleGroupSelection = { groupSelections++ }, onRequestDelete = {}, onToggleFavorite = {},
+                                    iconCardsEnabled = false, unmatchedIconHandlingStrategy = UnmatchedIconHandlingStrategy.DEFAULT_ICON,
+                                    passwordCardDisplayMode = PasswordCardDisplayMode.SHOW_ALL,
+                                    passwordCardDisplayFields = PasswordCardDisplayField.DEFAULT_ORDER,
+                                    showAuthenticator = false, hideOtherContentWhenAuthenticator = false,
+                                    totpTimeOffsetSeconds = 0, smoothAuthenticatorProgress = false)
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    @Test fun manualStackStillExpandsAndSelectsWholeGroup() {
+        showManual()
         ui.runOnIdle { selecting = true }
         ui.onNodeWithText(entries.first().title).performClick()
         ui.runOnIdle { assertEquals(1, groupSelections); selecting = false }
@@ -154,5 +186,64 @@ class PasswordStackMotionTest {
         ui.onNodeWithText(entries[1].title).performScrollTo().performClick()
         capture("manual-expanded")
         ui.runOnIdle { assertEquals(entries[1].id, opened) }
+    }
+
+    @Test fun manualStackAnimatesWithSharedTransitionsDisabledAndHonorsPreferenceChange() {
+        showManual()
+        val small = height()
+        ui.mainClock.autoAdvance = false
+        ui.onNodeWithText(entries.first().title).performClick()
+        ui.mainClock.advanceTimeBy(112)
+        val middle = height()
+        capture("manual-expanding")
+        ui.runOnIdle { reduced = true }
+        ui.mainClock.advanceTimeByFrame()
+        val full = height()
+        assertTrue("Manual stack must have intermediate height: $small/$middle/$full", middle > small && middle < full)
+        ui.mainClock.advanceTimeBy(800)
+        assertEquals(full, height(), 1f)
+        ui.runOnIdle { mounted = false }
+        ui.mainClock.advanceTimeByFrame()
+        ui.onNodeWithTag("stack").assertDoesNotExist()
+    }
+
+    @Test fun overviewStackAnimatesExpansionAndCollapseWithMainScreenProviders() {
+        val items = buildVaultV2PasswordItems(entries)
+        val stack = items.first().copy(key = "stack:synthetic", stackedItems = items)
+        val manager = SecurityManager(context)
+        val selectedKeys = mutableStateListOf<String>()
+        ui.setContent {
+            CompositionLocalProvider(LocalReduceAnimations provides true,
+                LocalExpansionAnimationsEnabled provides !reduced) {
+                MaterialTheme {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        item {
+                            if (mounted) Box(Modifier.fillMaxWidth().testTag("stack")) {
+                                VaultV2PasswordStackCard(stack,
+                                    AppSettings(iconCardsEnabled = false, passwordCardShowAuthenticator = false),
+                                    manager, selectedKeys, onOpenItem = { opened = it.passwordEntry?.id },
+                                    onRequestDeleteItems = {}, onFavoriteItem = {}, onReorderStack = {})
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val small = height()
+        ui.mainClock.autoAdvance = false
+        ui.onNodeWithText(entries.first().title).performClick()
+        ui.mainClock.advanceTimeBy(112)
+        val opening = height()
+        capture("overview-expanding")
+        ui.mainClock.advanceTimeBy(800)
+        val full = height()
+        assertTrue("Overview expansion: $small/$opening/$full", opening > small && opening < full)
+        ui.onNodeWithContentDescription(context.getString(R.string.collapse)).performClick()
+        ui.mainClock.advanceTimeBy(112)
+        val closing = height()
+        capture("overview-collapsing")
+        assertTrue("Overview collapse: $small/$closing/$full", closing > small && closing < full)
+        ui.mainClock.advanceTimeBy(800)
+        assertEquals(small, height(), 1f)
     }
 }
