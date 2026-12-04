@@ -425,6 +425,28 @@ class CloudBackupUiTest {
         Espresso.closeSoftKeyboard()
     }
 
+    @Test fun realWebDavConnectionFormCarriesTheFolderChoiceAndKeepsTypedName() {
+        room = Room.inMemoryDatabaseBuilder(targetContext, PasswordDatabase::class.java).build()
+        show {
+            CompositionLocalProvider(LocalExpansionAnimationsEnabled provides false) {
+                WebDavBackupScreen(PasswordRepository(room!!.passwordEntryDao()), SecureItemRepository(room!!.secureItemDao()), {})
+            }
+        }
+        compose.onNodeWithTag("cloud_backup_subfolder_name")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("Monica_Backups")
+        // The connection form has one toggle: storing backups in a subfolder.
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        compose.onNodeWithTag("cloud_backup_subfolder_name").assertDoesNotExist()
+        compose.onNode(isToggleable()).performClick()
+        compose.onNodeWithTag("cloud_backup_subfolder_name")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("Monica_Backups")
+        capture("webdav-subfolder-form")
+    }
+
     @Test fun darkPressedBackupUsesRoundedFeedback() {
         dark = true
         show { Page() }

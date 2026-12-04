@@ -755,6 +755,13 @@
     <string name="webdav_connection_success">Kết nối thành công</string>
     <string name="webdav_connection_failed">Kết nối thất bại: %s</string>
     <string name="webdav_fill_all_fields">Vui lòng nhập URL máy chủ</string>
+    <string name="webdav_backup_subfolder">Lưu trong thư mục con</string>
+    <string name="webdav_backup_subfolder_description">Bản sao lưu được lưu trong một thư mục dưới URL máy chủ. Tắt để ghi trực tiếp vào URL.</string>
+    <string name="webdav_backup_subfolder_name">Tên thư mục</string>
+    <string name="webdav_backup_subfolder_name_hint">Một tên thư mục. Không có / hoặc \\</string>
+    <string name="webdav_backup_subfolder_name_required">Nhập tên thư mục hoặc tắt thư mục con</string>
+    <string name="webdav_backup_subfolder_name_invalid">Tên thư mục không được chứa / hoặc \\, hoặc là . hay ..</string>
+    <string name="webdav_backup_address_missing">URL máy chủ không tồn tại: %1$s. Hãy tạo nó hoặc bật thư mục con.</string>
     <string name="webdav_backup_list">Danh sách sao lưu</string>
     <string name="webdav_no_backups">Không tìm thấy bản sao lưu</string>
     <string name="delete_backup">Xóa bản sao lưu</string>

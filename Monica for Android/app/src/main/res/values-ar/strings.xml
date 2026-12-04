@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">تم الاتصال بنجاح</string>
     <string name="webdav_connection_failed">فشل الاتصال: %s</string>
     <string name="webdav_fill_all_fields">الرجاء إدخال الخادم URL</string>
+    <string name="webdav_backup_subfolder">الحفظ في مجلد فرعي</string>
+    <string name="webdav_backup_subfolder_description">تذهب النسخ الاحتياطية إلى مجلد داخل عنوان الخادم. أوقف هذا الخيار للكتابة مباشرة في العنوان.</string>
+    <string name="webdav_backup_subfolder_name">اسم المجلد</string>
+    <string name="webdav_backup_subfolder_name_hint">اسم مجلد واحد. بدون / أو \\</string>
+    <string name="webdav_backup_subfolder_name_required">أدخل اسم مجلد، أو أوقف المجلد الفرعي</string>
+    <string name="webdav_backup_subfolder_name_invalid">لا يمكن أن يحتوي اسم المجلد على / أو \\، أو أن يكون . أو ..</string>
+    <string name="webdav_backup_address_missing">عنوان الخادم غير موجود: %1$s. أنشئه أو فعّل المجلد الفرعي.</string>
     <string name="webdav_backup_list">قائمة النسخ الاحتياطي</string>
     <string name="webdav_no_backups">لم يتم العثور على نسخ احتياطية</string>
     <string name="delete_backup">حذف النسخة الاحتياطية</string>

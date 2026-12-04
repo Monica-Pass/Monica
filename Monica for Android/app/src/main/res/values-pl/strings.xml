@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">Połączenie udane</string>
     <string name="webdav_connection_failed">Połączenie nieudane: %s</string>
     <string name="webdav_fill_all_fields">Wpisz URL serwera</string>
+    <string name="webdav_backup_subfolder">Zapisuj w podfolderze</string>
+    <string name="webdav_backup_subfolder_description">Kopie zapasowe trafiają do folderu pod adresem serwera. Wyłącz, aby zapisywać bezpośrednio w adresie.</string>
+    <string name="webdav_backup_subfolder_name">Nazwa folderu</string>
+    <string name="webdav_backup_subfolder_name_hint">Jedna nazwa folderu. Bez / i \\</string>
+    <string name="webdav_backup_subfolder_name_required">Wpisz nazwę folderu lub wyłącz podfolder</string>
+    <string name="webdav_backup_subfolder_name_invalid">Nazwa folderu nie może zawierać / ani \\, ani być . lub ..</string>
+    <string name="webdav_backup_address_missing">Adres serwera nie istnieje: %1$s. Utwórz go lub włącz podfolder.</string>
     <string name="webdav_backup_list">Kopie zapasowe</string>
     <string name="webdav_no_backups">Nie znaleziono kopii</string>
     <string name="delete_backup">Usuń kopię</string>

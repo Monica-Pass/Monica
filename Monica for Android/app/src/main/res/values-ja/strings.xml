@@ -772,6 +772,13 @@
     <string name="webdav_connection_success">接続成功</string>
     <string name="webdav_connection_failed">接続失敗: %s</string>
     <string name="webdav_fill_all_fields">サーバーアドレスを入力してください</string>
+    <string name="webdav_backup_subfolder">サブフォルダーに保存</string>
+    <string name="webdav_backup_subfolder_description">バックアップはサーバーアドレス内のフォルダーに保存されます。オフにするとアドレス直下に保存します。</string>
+    <string name="webdav_backup_subfolder_name">フォルダー名</string>
+    <string name="webdav_backup_subfolder_name_hint">フォルダー名を1つ。 / と \\ は使用不可</string>
+    <string name="webdav_backup_subfolder_name_required">フォルダー名を入力するか、サブフォルダーをオフにしてください</string>
+    <string name="webdav_backup_subfolder_name_invalid">フォルダー名に / や \\ は使用できません。. や .. も使用できません</string>
+    <string name="webdav_backup_address_missing">サーバーアドレスが存在しません: %1$s。作成するか、サブフォルダーをオンにしてください。</string>
     <string name="webdav_backup_list">バックアップリスト</string>
     <string name="webdav_no_backups">バックアップが見つかりません</string>
     <string name="delete_backup">バックアップを削除</string>

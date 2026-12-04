@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">Koneksi berhasil</string>
     <string name="webdav_connection_failed">Koneksi gagal: %s</string>
     <string name="webdav_fill_all_fields">Silakan masuk ke server URL</string>
+    <string name="webdav_backup_subfolder">Simpan di subfolder</string>
+    <string name="webdav_backup_subfolder_description">Cadangan disimpan di folder dalam URL server. Matikan untuk menulis langsung di URL.</string>
+    <string name="webdav_backup_subfolder_name">Nama folder</string>
+    <string name="webdav_backup_subfolder_name_hint">Satu nama folder. Tanpa / atau \\</string>
+    <string name="webdav_backup_subfolder_name_required">Masukkan nama folder, atau matikan subfolder</string>
+    <string name="webdav_backup_subfolder_name_invalid">Nama folder tidak boleh berisi / atau \\, atau berupa . atau ..</string>
+    <string name="webdav_backup_address_missing">URL server tidak ada: %1$s. Buat URL tersebut atau aktifkan subfolder.</string>
     <string name="webdav_backup_list">Daftar Cadangan</string>
     <string name="webdav_no_backups">Tidak ada cadangan yang ditemukan</string>
     <string name="delete_backup">Hapus Cadangan</string>

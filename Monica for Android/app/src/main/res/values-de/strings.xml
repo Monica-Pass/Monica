@@ -1677,6 +1677,13 @@
     <string name="webdav_connection_success">Verbindung erfolgreich</string>
     <string name="webdav_connection_failed">Verbindung fehlgeschlagen: %s</string>
     <string name="webdav_fill_all_fields">Bitte geben Sie den Server URL ein</string>
+    <string name="webdav_backup_subfolder">In einem Unterordner speichern</string>
+    <string name="webdav_backup_subfolder_description">Backups liegen in einem Ordner unter der Server-URL. Aus: direkt in der URL speichern.</string>
+    <string name="webdav_backup_subfolder_name">Ordnername</string>
+    <string name="webdav_backup_subfolder_name_hint">Ein Ordnername. Ohne / oder \\</string>
+    <string name="webdav_backup_subfolder_name_required">Geben Sie einen Ordnernamen ein oder schalten Sie den Unterordner aus</string>
+    <string name="webdav_backup_subfolder_name_invalid">Der Ordnername darf kein / oder \\ enthalten und nicht . oder .. sein</string>
+    <string name="webdav_backup_address_missing">Die Server-URL existiert nicht: %1$s. Erstellen Sie sie oder schalten Sie den Unterordner ein.</string>
     <string name="webdav_backup_list">Backup Liste</string>
     <string name="webdav_no_backups">Keine Backups gefunden</string>
     <string name="delete_backup">Backup löschen</string>

@@ -126,4 +126,39 @@ object WebDavUrlBuilder {
             else "${parsed.host}:${parsed.port}"
         }.orEmpty()
     }
+
+    const val DEFAULT_BACKUP_FOLDER = "Monica_Backups"
+
+    /**
+     * 备份子目录名是否可以安全地用作单个路径段。
+     *
+     * 只允许一个非空段名；拒绝 `.`、`..` 以及包含 `/`、`\` 或控制字符的名字，
+     * 避免拼出用户指定范围之外的路径。
+     */
+    fun isValidBackupFolderName(name: String): Boolean {
+        val trimmed = name.trim()
+        return trimmed.isNotEmpty() &&
+            trimmed != "." &&
+            trimmed != ".." &&
+            trimmed.none { it == '/' || it == '\\' || it.isISOControl() }
+    }
+
+    /**
+     * 计算云备份文件所在目录。
+     *
+     * - [useSubfolder] 为 false 时直接使用 [baseUrl] 规范化后的地址，文件放在该地址内。
+     * - 为 true 时在地址下追加 [folderName]；名字无效（空白、`.`、`..`、含 `/` 或 `\`）
+     *   时使用 [DEFAULT_BACKUP_FOLDER]。
+     * - 地址已经以该目录名结尾时不再重复追加，兼容用户直接填写完整备份目录的情况。
+     */
+    fun backupDirectory(
+        baseUrl: String,
+        useSubfolder: Boolean,
+        folderName: String = DEFAULT_BACKUP_FOLDER,
+    ): String {
+        val base = normalizeServer(baseUrl)
+        if (!useSubfolder) return base
+        val name = folderName.trim().takeIf(::isValidBackupFolderName) ?: DEFAULT_BACKUP_FOLDER
+        return if (base.endsWith("/$name", ignoreCase = true)) base else join(base, name)
+    }
 }

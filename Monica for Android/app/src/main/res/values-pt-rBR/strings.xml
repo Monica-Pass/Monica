@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">"Conexão estabelecida"</string>
     <string name="webdav_connection_failed">"Falha na conexão: %s"</string>
     <string name="webdav_fill_all_fields">"Digite a URL do servidor"</string>
+    <string name="webdav_backup_subfolder">Salvar em uma subpasta</string>
+    <string name="webdav_backup_subfolder_description">Os backups ficam em uma pasta dentro da URL do servidor. Desative para gravar diretamente na URL.</string>
+    <string name="webdav_backup_subfolder_name">Nome da pasta</string>
+    <string name="webdav_backup_subfolder_name_hint">Um nome de pasta. Sem / ou \\</string>
+    <string name="webdav_backup_subfolder_name_required">Digite um nome de pasta ou desative a subpasta</string>
+    <string name="webdav_backup_subfolder_name_invalid">O nome da pasta não pode conter / ou \\, nem ser . ou ..</string>
+    <string name="webdav_backup_address_missing">A URL do servidor não existe: %1$s. Crie-a ou ative a subpasta.</string>
     <string name="webdav_backup_list">"Lista de backups"</string>
     <string name="webdav_no_backups">"Nenhum backup encontrado"</string>
     <string name="delete_backup">"Excluir backup"</string>

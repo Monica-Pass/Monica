@@ -93,6 +93,57 @@ class WebDavBackupDirectoryFailureTest {
         assertArrayEquals(bytes, uploaded.body.readByteArray())
     }
 
+    @Test fun subfolderOffUploadsDirectlyIntoTheAddressWithoutCreatingIt() = runBlocking {
+        directoryResponse(MockResponse().setResponseCode(207))
+        val result = helper(useSubfolder = false).uploadBackup(file)
+        assertTrue("Writing directly into the address must work", result.isSuccess)
+        assertEquals(2, server.requestCount)
+        val probe = server.takeRequest()
+        assertEquals("PROPFIND", probe.method)
+        assertEquals("/dav", probe.path)
+        val uploaded = server.takeRequest()
+        assertEquals("PUT", uploaded.method)
+        val path = uploaded.path.orEmpty()
+        assertTrue(path, path.startsWith("/dav/monica_backup_"))
+        assertTrue(path, path.endsWith(".zip"))
+        assertFalse(path, path.contains("Monica_Backups"))
+        assertArrayEquals(bytes, uploaded.body.readByteArray())
+    }
+
+    @Test fun subfolderOffMissingAddressFailsWithoutCreatingIt() = runBlocking {
+        directoryResponse(MockResponse().setResponseCode(404))
+        val result = helper(useSubfolder = false).uploadBackup(file)
+        assertTrue("A missing address must fail the backup", result.isFailure)
+        assertEquals(1, server.requestCount)
+        assertEquals("PROPFIND", server.takeRequest().method)
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue(message, message.contains(server.url("/dav").toString()))
+    }
+
+    @Test fun customSubfolderNameIsCreatedAndReceivesTheUpload() = runBlocking {
+        directoryResponse(MockResponse().setResponseCode(404))
+        assertTrue(helper(folderName = "team backups").uploadBackup(file).isSuccess)
+        assertEquals(3, server.requestCount)
+        assertEquals("/dav/team%20backups", server.takeRequest().path)
+        val created = server.takeRequest()
+        assertEquals("MKCOL", created.method)
+        assertEquals("/dav/team%20backups", created.path)
+        val uploaded = server.takeRequest()
+        assertEquals("PUT", uploaded.method)
+        assertTrue(uploaded.path.orEmpty(), uploaded.path.orEmpty().startsWith("/dav/team%20backups/monica_backup_"))
+        assertArrayEquals(bytes, uploaded.body.readByteArray())
+    }
+
+    @Test fun existingCustomSubfolderUploadsWithoutCreatingIt() = runBlocking {
+        directoryResponse(MockResponse().setResponseCode(207))
+        assertTrue(helper(folderName = "team backups").uploadBackup(file).isSuccess)
+        assertEquals(2, server.requestCount)
+        assertEquals("/dav/team%20backups", server.takeRequest().path)
+        val uploaded = server.takeRequest()
+        assertEquals("PUT", uploaded.method)
+        assertTrue(uploaded.path.orEmpty(), uploaded.path.orEmpty().startsWith("/dav/team%20backups/monica_backup_"))
+    }
+
     private fun directoryResponse(response: MockResponse) {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =
@@ -105,7 +156,10 @@ class WebDavBackupDirectoryFailureTest {
         assertEquals("PROPFIND", server.takeRequest(1, TimeUnit.SECONDS)?.method)
     }
 
-    private fun helper(): WebDavHelper {
+    private fun helper(
+        useSubfolder: Boolean = true,
+        folderName: String = "Monica_Backups",
+    ): WebDavHelper {
         val url = server.url("/dav").toString()
         val credentials = WebDavCredentials("fixture-user", "fixture-password")
         val client = WebDavGateway.buildHttpClient(credentials, url).newBuilder()
@@ -120,6 +174,8 @@ class WebDavBackupDirectoryFailureTest {
             setField(helper, "username", credentials.username)
             setField(helper, "password", credentials.password)
             setField(helper, "sardine", OkHttpSardine(client))
+            setField(helper, "backupSubfolderEnabled", useSubfolder)
+            setField(helper, "backupSubfolderName", folderName)
         }
     }
 
