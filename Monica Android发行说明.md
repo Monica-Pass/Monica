@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **笔记编辑界面**：新建与编辑笔记采用 M3E 色块分组、编辑/预览形变切换和弹簧按压反馈；标签、自定义字段与图片入口更清楚，格式工具栏与保存按钮统一放在底部并避让键盘。修复 Markdown 列表待办已勾选却仍显示未选中的问题；保留全屏编辑、草稿和原有保存逻辑，不变更数据库。
+
 - **密码库概览与列表性能**：解锁后首次打开密码库时，将中文标题排序转写和冷列表整理交给后台，减少界面停顿；概览条目和数据库列表改为按可见行创建，短时加载使用轻量指示器。保留筛选、排序、返回和锁库行为，不变更数据库。
 
 - **常用账号与新建生成器**：重做常用账号页、模板与地址编辑，以及新建页的全部凭据生成模式。使用 M3E 形状变化、按压反馈和弹簧动效；生成模式直接选择，字符选择与最少数量整合显示，卡片以色块区分。保留生成规则、保存与删除确认，不变更数据库或配置格式。
@@ -37,6 +39,8 @@
 - **版本与链接**：新增可离线搜索和阅读的开源许可证。Android 12 及以上的版本与更新弹窗支持背景模糊。
 
 ## English
+
+- **Note editor**: M3E tonal groups, a morphing Edit/Preview switch and spring press feedback. Tags, custom fields and image actions are clearer; the formatting toolbar and Save share a bottom dock above the keyboard. Checked Markdown list tasks now render as checked. Fullscreen editing, drafts and existing persistence are retained; no database changes.
 
 - **Vault overview and list performance**: prepare title transliteration and cold lists off the UI thread after unlock to reduce pauses. Overview entries and database rows are composed as needed, with a lightweight short-load indicator. Filters, sorting, back navigation and vault locks are preserved; no database changes.
 

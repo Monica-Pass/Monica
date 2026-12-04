@@ -90,8 +90,12 @@ class NoteBitwardenAutoSyncGuardTest {
         assertTrue(source.contains("onBitwardenScopeChanged(null)"))
         assertTrue(mainScreen.contains("BottomNavItem.Notes -> noteBitwardenVaultId != null"))
         assertTrue(mainScreen.contains("BottomNavItem.Notes -> noteBitwardenVaultId"))
-        assertEquals(2, Regex("bitwardenViewModel = bitwardenViewModel").findAll(notePane).count())
-        assertEquals(2, Regex("onBitwardenScopeChanged = onBitwardenScopeChanged").findAll(notePane).count())
+        // Compact and wide layouts share one list slot in AdaptiveListDetailLayout.
+        assertTrue(notePane.contains("compact = isCompactWidth"))
+        val listSlot = notePane.substringAfter("list = { NoteListScreen(")
+            .substringBefore("detail = {")
+        assertEquals(1, Regex("bitwardenViewModel = bitwardenViewModel").findAll(listSlot).count())
+        assertEquals(1, Regex("onBitwardenScopeChanged = onBitwardenScopeChanged").findAll(listSlot).count())
         assertTrue(mainScreen.contains("onBitwardenScopeChanged = { noteBitwardenVaultId = it }"))
     }
 

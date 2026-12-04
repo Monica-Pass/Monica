@@ -14,7 +14,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -24,45 +23,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
@@ -80,7 +62,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -135,7 +116,7 @@ private data class PendingNoteImageImport(
     val originalSizeBytes: Long?
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AddEditNoteScreen(
     noteId: Long,
@@ -190,12 +171,11 @@ fun AddEditNoteScreen(
     var pendingNoteImageImport by remember { mutableStateOf<PendingNoteImageImport?>(null) }
     var isSavingPendingNoteImage by remember { mutableStateOf(false) }
     var isFullScreenEditor by rememberSaveable { mutableStateOf(false) }
-    var isEditorModeAnimating by remember { mutableStateOf(false) }
-    var transitionFromFullScreen by remember { mutableStateOf(false) }
-    var transitionToFullScreen by remember { mutableStateOf(false) }
+    var hasToggledFullScreen by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
-    val editorModeProgress = remember { Animatable(1f) }
+    val modeEntranceScale = remember { Animatable(1f) }
+    val modeEntranceAlpha = remember { Animatable(1f) }
     val normalEditorScrollState = rememberScrollState()
     val imageManager = remember { ImageManager(context) }
     val isEditing = embeddedDraft == null && noteId != -1L
@@ -203,7 +183,6 @@ fun AddEditNoteScreen(
         (editorState.selectedStorageTargets.isEmpty() && editorState.bitwardenVaultId != null)
     val isMarkdown = embeddedDraft?.itemData?.get("isMarkdown")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull() } ?: true
     val canSave = editorViewModel.canSave()
-    val shouldLiftSaveFab = !isFullScreenEditor && !editorState.isMarkdownPreview
     
     val categories by database.categoryDao().getAllCategories().collectAsState(initial = emptyList())
     val keepassDatabases by database.localKeePassDatabaseDao().getAllDatabases().collectAsState(initial = emptyList())
@@ -561,20 +540,30 @@ fun AddEditNoteScreen(
         }
     }
 
-    fun animateEditorModeChange(targetFullScreen: Boolean) {
-        if (isFullScreenEditor == targetFullScreen || isEditorModeAnimating) return
-        scope.launch {
-            isEditorModeAnimating = true
-            transitionFromFullScreen = isFullScreenEditor
-            transitionToFullScreen = targetFullScreen
-            editorModeProgress.snapTo(0f)
-            editorModeProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 320)
-            )
-            isFullScreenEditor = targetFullScreen
-            isEditorModeAnimating = false
+    val expressiveMotionEnabled = noteExpressiveMotionEnabled()
+    val modeSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val modeEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+
+    LaunchedEffect(isFullScreenEditor, expressiveMotionEnabled) {
+        if (!hasToggledFullScreen || !expressiveMotionEnabled) {
+            modeEntranceScale.snapTo(1f)
+            modeEntranceAlpha.snapTo(1f)
+            return@LaunchedEffect
         }
+        modeEntranceScale.snapTo(0.975f)
+        modeEntranceAlpha.snapTo(0.2f)
+        launch {
+            modeEntranceScale.animateTo(1f, animationSpec = modeSpatialSpec)
+        }
+        launch {
+            modeEntranceAlpha.animateTo(1f, animationSpec = modeEffectsSpec)
+        }
+    }
+
+    fun animateEditorModeChange(targetFullScreen: Boolean) {
+        if (isFullScreenEditor == targetFullScreen) return
+        hasToggledFullScreen = true
+        isFullScreenEditor = targetFullScreen
     }
 
     fun togglePreviewTask(lineIndex: Int, checked: Boolean) {
@@ -757,129 +746,34 @@ fun AddEditNoteScreen(
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .height(NoteEditorTopBarHeight)
-                ) {
-                    if (isEditorModeAnimating) {
-                        NoteEditorModeTopBar(
-                            fullScreen = transitionFromFullScreen,
-                            isEditing = isEditing,
-                            isFavorite = editorState.isFavorite,
-                            isMarkdownPreview = editorState.isMarkdownPreview,
-                            canSave = canSave,
-                            isSaving = editorState.isSaving,
-                            alpha = 1f - editorModeProgress.value,
-                            scale = 1f - (0.06f * editorModeProgress.value),
-                            onNavigateBack = onNavigateBack,
-                            onToggleFavorite = { editorViewModel.toggleFavorite() },
-                            onDelete = { showConfirmDelete = true },
-                            onEnterFullScreen = { animateEditorModeChange(true) },
-                            onExitFullScreen = { animateEditorModeChange(false) },
-                            onPreviewModeChange = { editorViewModel.updatePreviewMode(it) },
-                            onSave = {
-                                saveNote(shouldNavigateBack = false)
-                                animateEditorModeChange(false)
-                            },
-                            enabled = false
-                        )
-                        NoteEditorModeTopBar(
-                            fullScreen = transitionToFullScreen,
-                            isEditing = isEditing,
-                            isFavorite = editorState.isFavorite,
-                            isMarkdownPreview = editorState.isMarkdownPreview,
-                            canSave = canSave,
-                            isSaving = editorState.isSaving,
-                            alpha = editorModeProgress.value,
-                            scale = 0.96f + (0.04f * editorModeProgress.value),
-                            onNavigateBack = onNavigateBack,
-                            onToggleFavorite = { editorViewModel.toggleFavorite() },
-                            onDelete = { showConfirmDelete = true },
-                            onEnterFullScreen = { animateEditorModeChange(true) },
-                            onExitFullScreen = { animateEditorModeChange(false) },
-                            onPreviewModeChange = { editorViewModel.updatePreviewMode(it) },
-                            onSave = {
-                                saveNote(shouldNavigateBack = false)
-                                animateEditorModeChange(false)
-                            },
-                            enabled = false
-                        )
-                    } else {
-                        NoteEditorModeTopBar(
-                            fullScreen = isFullScreenEditor,
-                            isEditing = isEditing,
-                            isFavorite = editorState.isFavorite,
-                            isMarkdownPreview = editorState.isMarkdownPreview,
-                            canSave = canSave,
-                            isSaving = editorState.isSaving,
-                            alpha = 1f,
-                            scale = 1f,
-                            onNavigateBack = onNavigateBack,
-                            onToggleFavorite = { editorViewModel.toggleFavorite() },
-                            onDelete = { showConfirmDelete = true },
-                            onEnterFullScreen = { animateEditorModeChange(true) },
-                            onExitFullScreen = { animateEditorModeChange(false) },
-                            onPreviewModeChange = { editorViewModel.updatePreviewMode(it) },
-                            onSave = {
-                                saveNote(shouldNavigateBack = false)
-                                animateEditorModeChange(false)
-                            },
-                            enabled = !isEditorModeAnimating
-                        )
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .heightIn(min = NoteEditorTopBarHeight)
+            ) {
+                NoteEditorModeTopBar(
+                    fullScreen = isFullScreenEditor,
+                    isEditing = isEditing,
+                    isFavorite = editorState.isFavorite,
+                    isMarkdownPreview = editorState.isMarkdownPreview,
+                    canSave = canSave,
+                    isSaving = editorState.isSaving,
+                    alpha = modeEntranceAlpha.value,
+                    scale = modeEntranceScale.value,
+                    onNavigateBack = onNavigateBack,
+                    onToggleFavorite = { editorViewModel.toggleFavorite() },
+                    onDelete = { showConfirmDelete = true },
+                    onEnterFullScreen = { animateEditorModeChange(true) },
+                    onExitFullScreen = { animateEditorModeChange(false) },
+                    onPreviewModeChange = { editorViewModel.updatePreviewMode(it) },
+                    onSave = {
+                        saveNote(shouldNavigateBack = false)
+                        animateEditorModeChange(false)
                     }
+                )
             }
         },
-        floatingActionButton = {
-            val fabAlpha = when {
-                isEditorModeAnimating && !transitionFromFullScreen && transitionToFullScreen -> {
-                    (1f - editorModeProgress.value * 1.25f).coerceIn(0f, 1f)
-                }
-
-                isEditorModeAnimating && transitionFromFullScreen && !transitionToFullScreen -> {
-                    ((editorModeProgress.value - 0.3f) / 0.7f).coerceIn(0f, 1f)
-                }
-
-                !isFullScreenEditor -> 1f
-                else -> 0f
-            }
-
-            if (fabAlpha > 0.01f) {
-                FloatingActionButton(
-                    onClick = { saveNote() },
-                    modifier = Modifier
-                        .navigationBarsPadding()
-                        .padding(bottom = if (shouldLiftSaveFab) NoteEditorFabToolbarClearance else 0.dp)
-                        .graphicsLayer {
-                            alpha = fabAlpha
-                            scaleX = 0.92f + (0.08f * fabAlpha)
-                            scaleY = 0.92f + (0.08f * fabAlpha)
-                        },
-                    containerColor = if (canSave && !editorState.isSaving) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    contentColor = if (canSave && !editorState.isSaving) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                ) {
-                    if (editorState.isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = stringResource(R.string.save)
-                        )
-                    }
-                }
-            }
-        },
+        floatingActionButton = {},
         bottomBar = {}
     ) { paddingValues ->
         val toolbarContent: @Composable () -> Unit = {
@@ -910,130 +804,51 @@ fun AddEditNoteScreen(
             )
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-            ) {
-                if (isEditorModeAnimating) {
-                    NoteEditorModeBody(
-                        fullScreen = transitionFromFullScreen,
-                        alpha = 1f - editorModeProgress.value,
-                        scale = 1f - (0.06f * editorModeProgress.value),
-                        editorState = editorState,
-                        noteImageBitmaps = noteImageBitmaps,
-                        normalEditorScrollState = normalEditorScrollState,
-                        isEditing = isEditing,
-                        isBitwardenNoteTarget = isBitwardenNoteTarget,
-                        toolbarContent = toolbarContent,
-                        storageSelectorContent = storageSelectorContent,
-                        attachmentsContent = attachmentsContent,
-                        onTitleChange = { editorViewModel.updateTitle(it) },
-                        onContentChange = { editorViewModel.updateContent(it) },
-                        onPreviewModeChange = { editorViewModel.updatePreviewMode(it) },
-                        onTaskItemToggle = ::togglePreviewTask,
-                        onPreviewInlineImage = { fileName -> showNoteImageDialog = fileName },
-                        onTagsTextChange = { editorViewModel.updateTagsText(it) },
-                        customFields = editorState.customFields,
-                        onCustomFieldsChange = editorViewModel::updateCustomFields,
-                        onAddImageClick = {
-                            if (isBitwardenNoteTarget) {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.note_bitwarden_inline_image_disabled_toast),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } else {
-                                pendingImageInsertionCursor = editorState.contentField.selection.start
-                                    .coerceIn(0, editorState.contentField.text.length)
-                                showAddImageDialog = true
-                            }
-                        },
-                        onRemoveImage = { fileName ->
-                            if (isBitwardenNoteTarget) return@NoteEditorModeBody
-                            editorViewModel.removeInlineImage(fileName)
-                        }
-                    )
-                    NoteEditorModeBody(
-                        fullScreen = transitionToFullScreen,
-                        alpha = editorModeProgress.value,
-                        scale = 0.96f + (0.04f * editorModeProgress.value),
-                        editorState = editorState,
-                        noteImageBitmaps = noteImageBitmaps,
-                        normalEditorScrollState = normalEditorScrollState,
-                        isEditing = isEditing,
-                        isBitwardenNoteTarget = isBitwardenNoteTarget,
-                        toolbarContent = toolbarContent,
-                        storageSelectorContent = storageSelectorContent,
-                        attachmentsContent = attachmentsContent,
-                        onTitleChange = { editorViewModel.updateTitle(it) },
-                        onContentChange = { editorViewModel.updateContent(it) },
-                        onPreviewModeChange = { editorViewModel.updatePreviewMode(it) },
-                        onTaskItemToggle = ::togglePreviewTask,
-                        onPreviewInlineImage = { fileName -> showNoteImageDialog = fileName },
-                        onTagsTextChange = { editorViewModel.updateTagsText(it) },
-                        customFields = editorState.customFields,
-                        onCustomFieldsChange = editorViewModel::updateCustomFields,
-                        onAddImageClick = {
-                            if (isBitwardenNoteTarget) {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.note_bitwarden_inline_image_disabled_toast),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } else {
-                                pendingImageInsertionCursor = editorState.contentField.selection.start
-                                    .coerceIn(0, editorState.contentField.text.length)
-                                showAddImageDialog = true
-                            }
-                        },
-                        onRemoveImage = { fileName ->
-                            if (isBitwardenNoteTarget) return@NoteEditorModeBody
-                            editorViewModel.removeInlineImage(fileName)
-                        }
-                    )
-                } else {
-                    NoteEditorModeBody(
-                        fullScreen = isFullScreenEditor,
-                        alpha = 1f,
-                        scale = 1f,
-                        editorState = editorState,
-                        noteImageBitmaps = noteImageBitmaps,
-                        normalEditorScrollState = normalEditorScrollState,
-                        isEditing = isEditing,
-                        isBitwardenNoteTarget = isBitwardenNoteTarget,
-                        toolbarContent = toolbarContent,
-                        storageSelectorContent = storageSelectorContent,
-                        attachmentsContent = attachmentsContent,
-                        onTitleChange = { editorViewModel.updateTitle(it) },
-                        onContentChange = { editorViewModel.updateContent(it) },
-                        onPreviewModeChange = { editorViewModel.updatePreviewMode(it) },
-                        onTaskItemToggle = ::togglePreviewTask,
-                        onPreviewInlineImage = { fileName -> showNoteImageDialog = fileName },
-                        onTagsTextChange = { editorViewModel.updateTagsText(it) },
-                        customFields = editorState.customFields,
-                        onCustomFieldsChange = editorViewModel::updateCustomFields,
-                        onAddImageClick = {
-                            if (isBitwardenNoteTarget) {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.note_bitwarden_inline_image_disabled_toast),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } else {
-                                pendingImageInsertionCursor = editorState.contentField.selection.start
-                                    .coerceIn(0, editorState.contentField.text.length)
-                                showAddImageDialog = true
-                            }
-                        },
-                        onRemoveImage = { fileName ->
-                            if (isBitwardenNoteTarget) return@NoteEditorModeBody
-                            editorViewModel.removeInlineImage(fileName)
-                        }
-                    )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            NoteEditorModeBody(
+                fullScreen = isFullScreenEditor,
+                alpha = modeEntranceAlpha.value,
+                scale = modeEntranceScale.value,
+                editorState = editorState,
+                noteImageBitmaps = noteImageBitmaps,
+                normalEditorScrollState = normalEditorScrollState,
+                isEditing = isEditing,
+                isBitwardenNoteTarget = isBitwardenNoteTarget,
+                canSave = canSave,
+                onNormalSave = { saveNote() },
+                toolbarContent = toolbarContent,
+                storageSelectorContent = storageSelectorContent,
+                attachmentsContent = attachmentsContent,
+                onTitleChange = { editorViewModel.updateTitle(it) },
+                onContentChange = { editorViewModel.updateContent(it) },
+                onPreviewModeChange = { editorViewModel.updatePreviewMode(it) },
+                onTaskItemToggle = ::togglePreviewTask,
+                onPreviewInlineImage = { fileName -> showNoteImageDialog = fileName },
+                onTagsTextChange = { editorViewModel.updateTagsText(it) },
+                customFields = editorState.customFields,
+                onCustomFieldsChange = editorViewModel::updateCustomFields,
+                onAddImageClick = {
+                    if (isBitwardenNoteTarget) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.note_bitwarden_inline_image_disabled_toast),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        pendingImageInsertionCursor = editorState.contentField.selection.start
+                            .coerceIn(0, editorState.contentField.text.length)
+                        showAddImageDialog = true
+                    }
+                },
+                onRemoveImage = { fileName ->
+                    if (isBitwardenNoteTarget) return@NoteEditorModeBody
+                    editorViewModel.removeInlineImage(fileName)
                 }
-            }
+            )
         }
     }
 
@@ -1125,9 +940,9 @@ fun AddEditNoteScreen(
                     
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = {
                                 showAddImageDialog = false
                                 pendingImageInsertionCursor = editorState.contentField.selection.start
@@ -1165,13 +980,16 @@ fun AddEditNoteScreen(
                                     }
                                 }
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(16.dp)
                         ) {
                             Icon(imageVector = Icons.Default.Image, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(stringResource(R.string.gallery))
                         }
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = {
                                 showAddImageDialog = false
                                 pendingImageInsertionCursor = editorState.contentField.selection.start
@@ -1186,7 +1004,10 @@ fun AddEditNoteScreen(
                                     noteCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                                 }
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(16.dp)
                         ) {
                             Icon(imageVector = Icons.Default.CameraAlt, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
@@ -1303,7 +1124,6 @@ fun AddEditNoteScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NoteEditorModeTopBar(
     fullScreen: Boolean,
@@ -1320,12 +1140,11 @@ private fun NoteEditorModeTopBar(
     onEnterFullScreen: () -> Unit,
     onExitFullScreen: () -> Unit,
     onPreviewModeChange: (Boolean) -> Unit,
-    onSave: () -> Unit,
-    enabled: Boolean
+    onSave: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .graphicsLayer {
                 this.alpha = alpha
                 scaleX = scale
@@ -1333,7 +1152,7 @@ private fun NoteEditorModeTopBar(
             }
     ) {
         if (fullScreen) {
-            FullScreenNoteTopBar(
+            NoteExpressiveFullScreenTopBar(
                 isMarkdownPreview = isMarkdownPreview,
                 onModeChange = onPreviewModeChange,
                 canSave = canSave,
@@ -1342,58 +1161,14 @@ private fun NoteEditorModeTopBar(
                 onSave = onSave
             )
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(NoteEditorTopBarHeight)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onNavigateBack, enabled = enabled) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back)
-                    )
-                }
-                Text(
-                    text = stringResource(
-                        if (isEditing) R.string.edit_note else R.string.new_note
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 4.dp),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Row(
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onToggleFavorite, enabled = enabled) {
-                        Icon(
-                            imageVector = if (isFavorite) {
-                                Icons.Default.Favorite
-                            } else {
-                                Icons.Default.FavoriteBorder
-                            },
-                            contentDescription = stringResource(R.string.favorite)
-                        )
-                    }
-                    if (isEditing) {
-                        IconButton(onClick = onDelete, enabled = enabled) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = stringResource(R.string.delete)
-                            )
-                        }
-                    }
-                    IconButton(onClick = onEnterFullScreen, enabled = enabled) {
-                        Icon(
-                            imageVector = Icons.Default.Fullscreen,
-                            contentDescription = stringResource(R.string.legacy_ui_fullscreen_edit)
-                        )
-                    }
-                }
-            }
+            NoteExpressiveNormalTopBar(
+                isEditing = isEditing,
+                isFavorite = isFavorite,
+                onNavigateBack = onNavigateBack,
+                onToggleFavorite = onToggleFavorite,
+                onDelete = onDelete,
+                onEnterFullScreen = onEnterFullScreen
+            )
         }
     }
 }
@@ -1409,6 +1184,8 @@ private fun NoteEditorModeBody(
     normalEditorScrollState: androidx.compose.foundation.ScrollState,
     isEditing: Boolean,
     isBitwardenNoteTarget: Boolean,
+    canSave: Boolean,
+    onNormalSave: () -> Unit,
     toolbarContent: @Composable () -> Unit,
     storageSelectorContent: @Composable () -> Unit,
     attachmentsContent: @Composable () -> Unit,
@@ -1425,15 +1202,17 @@ private fun NoteEditorModeBody(
 ) {
     val density = LocalDensity.current
     val showToolbar = !editorState.isMarkdownPreview
-    var toolbarHeight by remember { mutableStateOf(64.dp) }
-    val toolbarClearance = if (showToolbar) toolbarHeight + 24.dp else 0.dp
+    val showSaveButton = !fullScreen
+    val showBottomDock = showToolbar || showSaveButton
+    var dockHeight by remember { mutableStateOf(80.dp) }
+    val dockClearance = if (showBottomDock) dockHeight + 12.dp else 0.dp
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
-    val toolbarClearancePx = with(density) { toolbarClearance.toPx() }
-    val editorBringIntoViewSpec = remember(defaultBringIntoViewSpec, toolbarClearancePx) {
+    val dockClearancePx = with(density) { dockClearance.toPx() }
+    val editorBringIntoViewSpec = remember(defaultBringIntoViewSpec, dockClearancePx) {
         object : BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
                 defaultBringIntoViewSpec.calculateScrollDistance(
-                    offset, size, (containerSize - toolbarClearancePx).coerceAtLeast(1f)
+                    offset, size, (containerSize - dockClearancePx).coerceAtLeast(1f)
                 )
         }
     }
@@ -1449,11 +1228,15 @@ private fun NoteEditorModeBody(
             .navigationBarsPadding()
     ) {
         if (fullScreen) {
-            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp)
+            ) {
                 NoteEditorSection(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = toolbarClearance),
+                        .padding(bottom = if (showToolbar) dockClearance else 0.dp),
                     title = editorState.title,
                     onTitleChange = onTitleChange,
                     content = editorState.contentField,
@@ -1473,7 +1256,7 @@ private fun NoteEditorModeBody(
                 )
             }
         } else {
-            // Keep the viewport behind the toolbar. Only the scrollable content gets
+            // Keep the viewport behind the floating dock. Only the scrollable content gets
             // trailing space; focus requests use the unobscured portion of the viewport.
             CompositionLocalProvider(LocalBringIntoViewSpec provides editorBringIntoViewSpec) {
                 Column(
@@ -1481,8 +1264,8 @@ private fun NoteEditorModeBody(
                         .fillMaxSize()
                         .padding(horizontal = 16.dp)
                         .verticalScroll(normalEditorScrollState)
-                        .padding(top = 12.dp, bottom = toolbarClearance + 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .padding(top = 8.dp, bottom = dockClearance + 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // Nested text fields keep their own normal scrolling behavior.
                     CompositionLocalProvider(LocalBringIntoViewSpec provides defaultBringIntoViewSpec) {
@@ -1511,7 +1294,8 @@ private fun NoteEditorModeBody(
                         CustomFieldEditorSection(
                             fields = customFields,
                             onFieldsChange = onCustomFieldsChange,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            tonalExpressiveStyle = true
                         )
 
                         if (isEditing) {
@@ -1535,149 +1319,23 @@ private fun NoteEditorModeBody(
                 }
             }
         }
-        if (showToolbar) {
-            Surface(
+        if (showBottomDock) {
+            NoteExpressiveBottomDock(
+                showToolbar = showToolbar,
+                showSaveButton = showSaveButton,
+                canSave = canSave,
+                isSaving = editorState.isSaving,
+                onSaveClick = onNormalSave,
+                toolbarContent = toolbarContent,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .onSizeChanged { toolbarHeight = with(density) { it.height.toDp() } },
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
-                shadowElevation = 8.dp
-            ) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    toolbarContent()
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EditorModeCapsule(
-    isMarkdownPreview: Boolean,
-    onModeChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-        tonalElevation = 1.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            val editSelected = !isMarkdownPreview
-            val previewSelected = isMarkdownPreview
-
-            TextButton(
-                onClick = { onModeChange(false) },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.textButtonColors(
-                    containerColor = if (editSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = if (editSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) {
-                Text(text = stringResource(R.string.note_mode_edit))
-            }
-
-            TextButton(
-                onClick = { onModeChange(true) },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.textButtonColors(
-                    containerColor = if (previewSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = if (previewSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) {
-                Text(text = stringResource(R.string.note_mode_preview))
-            }
-        }
-    }
-}
-
-@Composable
-private fun FullScreenNoteTopBar(
-    isMarkdownPreview: Boolean,
-    onModeChange: (Boolean) -> Unit,
-    canSave: Boolean,
-    isSaving: Boolean,
-    onExit: () -> Unit,
-    onSave: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(NoteEditorTopBarHeight)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = 2.dp,
-            shadowElevation = 0.dp
-        ) {
-            IconButton(onClick = onExit) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.legacy_ui_fullscreen_exit)
-                )
-            }
-        }
-
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = androidx.compose.ui.Alignment.Center
-        ) {
-            EditorModeCapsule(
-                isMarkdownPreview = isMarkdownPreview,
-                onModeChange = onModeChange,
-                modifier = Modifier.widthIn(max = 220.dp)
+                    .onSizeChanged { dockHeight = with(density) { it.height.toDp() } }
             )
-        }
-
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = if (canSave && !isSaving) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            },
-            tonalElevation = 2.dp,
-            shadowElevation = 0.dp
-        ) {
-            IconButton(
-                onClick = onSave,
-                enabled = canSave && !isSaving
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = stringResource(R.string.save),
-                        tint = if (canSave) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                }
-            }
         }
     }
 }
 
 private val NoteEditorTopBarHeight = 64.dp
-private val NoteEditorFabToolbarClearance = 88.dp
 
 private fun toggleTaskLine(content: String, lineIndex: Int, checked: Boolean): String? {
     if (lineIndex < 0) return null
