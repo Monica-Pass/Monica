@@ -72,13 +72,14 @@ class CommonAccountTemplatesPresentationTest {
     private fun dialogButton(id: Int) = compose.onNode(hasText(context.getString(id)) and hasClickAction() and hasAnyAncestor(isDialog()))
     private fun capture(name: String) {
         compose.waitForIdle()
+        android.os.SystemClock.sleep(300) // Let the platform dialog window transition settle before capture.
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         try { File(context.cacheDir, "account-templates-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         finally { bitmap.recycle() }
     }
     @Test fun editKeepsIdentityCancelKeepsOriginalAndDeleteRequiresConfirmation() {
         show(); capture("overview")
-        row("account_edit_fixture-email").performClick()
+        row("account_template_fixture-email").performClick()
         tag("account_template_content").performTextReplacement("edited@example.invalid")
         tag("account_template_save").performScrollTo().performClick()
         compose.waitUntil { runBlocking { prefs.templatesFlow.first().any { it.id == "fixture-email" && it.content == "edited@example.invalid" } } }
@@ -92,7 +93,7 @@ class CommonAccountTemplatesPresentationTest {
         assertEquals(fixtures.drop(1), runBlocking { prefs.templatesFlow.first() })
     }
     @Test fun createBlankValidationAndFiltersPreserveStoredTypes() {
-        show(); tag("account_template_add").performClick()
+        show(); tag("account_template_add").performClick(); capture("editor-normal")
         tag("account_template_save").performScrollTo().assertIsNotEnabled()
         tag("account_template_content").performScrollTo().performTextReplacement("new-account")
         tag("account_template_save").performScrollTo().performClick()
@@ -105,7 +106,7 @@ class CommonAccountTemplatesPresentationTest {
         assertEquals(4, runBlocking { prefs.templatesFlow.first().size })
     }
     @Test fun addressEditsSaveCancelAndRemoveUseExistingPreference() {
-        show(); tag("billing_address_edit").performClick()
+        show(); tag("billing_address_edit").performClick(); capture("address-editor")
         val street = compose.onNode(hasText(context.getString(R.string.street_address)) and hasSetTextAction())
         street.performTextReplacement("34 New Example Street")
         dialogButton(R.string.cancel).performClick()

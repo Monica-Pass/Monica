@@ -1,0 +1,165 @@
+{
+  "version": "1.0.333 (unreleased)",
+  "environment": "MuMu API35/x86_64 Debug; isolated synthetic secondary Android user",
+  "editions": {
+    "main": {
+      "locale": "en",
+      "buildSeconds": 97.1630624999816,
+      "sourceHashes": {
+        "app/src/main/java/takagi/ru/monica/ui/components/CredentialGeneratorSheet.kt": "ec35e12d229598813f974c2dcb24dde682c1295db313389a533c0b147afa1621",
+        "app/src/main/java/takagi/ru/monica/ui/screens/CommonAccountTemplatesScreen.kt": "41aa30aa2d1f716e0b915b4b02950ee88b583a899d02558717beb6821a1655a4",
+        "app/src/androidTest/java/takagi/ru/monica/ui/CommonAccountTemplatesPresentationTest.kt": "1b493bd749f560c0e442bb35552fa82b7a604383da888508ce32fa79b3de97be",
+        "app/src/androidTest/java/takagi/ru/monica/ui/CredentialGeneratorSheetTest.kt": "2168c8e4bf7c12d6f4102b2c820172b809133a82892689d04fdab1c6e44c4d12"
+      },
+      "apkHashes": {
+        "Monica-Android-x86_64-1.0.333-26120412-99.APK": "606e7d995957d8e4c6252d5ef24e0efc99de35b4c3662f6696c3073517ccf46c",
+        "app-debug-androidTest.apk": "99b3f2d119acd7993ba406f0c80d6acffcda36531a80ae57a7c790d8395724dd"
+      },
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.data.GeneratorHistoryRecordsTest",
+          "tests": "6",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.147"
+        },
+        {
+          "name": "takagi.ru.monica.data.InterfaceScaleTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.004"
+        },
+        {
+          "name": "takagi.ru.monica.ui.AddPasswordGeneratorPreferencesTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.038"
+        },
+        {
+          "name": "takagi.ru.monica.ui.password.GeneratorFrequentValuesTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.027"
+        }
+      ],
+      "deviceTests": 23,
+      "deviceRunnerSeconds": 34.311,
+      "deviceDriverSeconds": 39.55345179999131,
+      "selectors": [
+        "takagi.ru.monica.ui.CredentialGeneratorSheetTest",
+        "takagi.ru.monica.ui.CommonAccountTemplatesPresentationTest",
+        "takagi.ru.monica.data.CommonAccountSecurityReuseTest",
+        "takagi.ru.monica.data.CommonAccountUnreadableMigrationTest"
+      ]
+    },
+    "fd": {
+      "locale": "zh-CN",
+      "buildSeconds": 76.75149500000407,
+      "sourceHashes": {
+        "app/src/main/java/takagi/ru/monica/ui/components/CredentialGeneratorSheet.kt": "ec35e12d229598813f974c2dcb24dde682c1295db313389a533c0b147afa1621",
+        "app/src/main/java/takagi/ru/monica/ui/screens/CommonAccountTemplatesScreen.kt": "41aa30aa2d1f716e0b915b4b02950ee88b583a899d02558717beb6821a1655a4",
+        "app/src/androidTest/java/takagi/ru/monica/ui/CommonAccountTemplatesPresentationTest.kt": "1b493bd749f560c0e442bb35552fa82b7a604383da888508ce32fa79b3de97be",
+        "app/src/androidTest/java/takagi/ru/monica/ui/CredentialGeneratorSheetTest.kt": "2168c8e4bf7c12d6f4102b2c820172b809133a82892689d04fdab1c6e44c4d12"
+      },
+      "apkHashes": {
+        "Monica-Android-x86_64-1.0.333.apk": "b7c333259b485e66c99095d37a76e8e7fbd486a2f7b87ad6d20fd5bb26429926",
+        "app-debug-androidTest.apk": "07b60452f88a09fad19de18c50b2998323b8fea2e94197aca0332ca41908064f"
+      },
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.data.GeneratorHistoryRecordsTest",
+          "tests": "6",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.109"
+        },
+        {
+          "name": "takagi.ru.monica.data.InterfaceScaleTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.004"
+        },
+        {
+          "name": "takagi.ru.monica.ui.AddPasswordGeneratorPreferencesTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.031"
+        },
+        {
+          "name": "takagi.ru.monica.ui.password.GeneratorFrequentValuesTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.02"
+        }
+      ],
+      "deviceTests": 23,
+      "deviceRunnerSeconds": 32.652,
+      "deviceDriverSeconds": 35.78477880000719,
+      "selectors": [
+        "takagi.ru.monica.ui.CredentialGeneratorSheetTest",
+        "takagi.ru.monica.ui.CommonAccountTemplatesPresentationTest",
+        "takagi.ru.monica.data.CommonAccountSecurityReuseTest",
+        "takagi.ru.monica.data.CommonAccountUnreadableMigrationTest"
+      ]
+    }
+  },
+  "unchangedStorageAndEditorHashes": {
+    "app/src/main/java/takagi/ru/monica/data/CommonAccountPreferences.kt": "014dce0364547ea1af2ac7e0f56a8242e3fa19b18cc3d8abf0cce3c25e61ca4b",
+    "app/src/main/java/takagi/ru/monica/data/PasswordDatabase.kt": "18a063bf045967d9e5d1aeef092d44341bfa5cf5d81280b08bacd74dd99e6893",
+    "app/src/main/java/takagi/ru/monica/data/GeneratorPreferences.kt": "2546eceed4550f7cc50e9e59176d70250fc8dfc93ca24f592c45da164d8696b7",
+    "app/src/main/java/takagi/ru/monica/ui/screens/AddEditPasswordScreen.kt": "724692be37a73ebf8eb9afaae02390f6348867082302dc21d3d108a3a4199266"
+  },
+  "sharedFilesIdentical": true,
+  "cleanup": {
+    "completed": true,
+    "displayBefore": {
+      "user": "0",
+      "size": "Physical size: 1080x1920",
+      "density": "Physical density: 280",
+      "rotation": "lock 0",
+      "fixed": "default"
+    },
+    "displayAfter": {
+      "user": "0",
+      "size": "Physical size: 1080x1920",
+      "density": "Physical density: 280",
+      "rotation": "lock 0",
+      "fixed": "default"
+    },
+    "preservedUsers": [
+      "0",
+      "10",
+      "11",
+      "12",
+      "15",
+      "16",
+      "19"
+    ],
+    "removedOwnedUser": "13",
+    "removedRetiredOwnedUsers": [
+      "20"
+    ],
+    "removedOwnedPackages": [
+      "takagi.ru.monica.cxfperf328main333.ccfreeui",
+      "takagi.ru.monica.cxfperf328main333.ccfreeui.test",
+      "takagi.ru.monica.cxfperf328fd333.ccfreeui",
+      "takagi.ru.monica.cxfperf328fd333.ccfreeui.test"
+    ],
+    "emulator": "left running",
+    "otherInstances": "untouched"
+  }
+}

@@ -1,0 +1,8 @@
+takagi.ru.monica.ui.CredentialGeneratorSheetTest:................
+takagi.ru.monica.ui.CommonAccountTemplatesPresentationTest:.....
+takagi.ru.monica.data.CommonAccountSecurityReuseTest:.
+takagi.ru.monica.data.CommonAccountUnreadableMigrationTest:.
+
+Time: 34.311
+
+OK (23 tests)

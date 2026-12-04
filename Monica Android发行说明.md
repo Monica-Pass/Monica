@@ -4,7 +4,7 @@
 
 ## 中文
 
-- **常用账号与新建生成器**：常用账号信息采用 M3E 地址摘要和连续模板分组，创建按钮固定在底部；新建页生成器统一模式菜单、结果和选项样式。保留原有生成、选择、保存与删除确认逻辑，不变更数据库或配置格式。
+- **常用账号与新建生成器**：重做常用账号页、模板与地址编辑，以及新建页的全部凭据生成模式。使用 M3E 形状变化、按压反馈和弹簧动效；生成模式直接选择，字符选择与最少数量整合显示，卡片以色块区分。保留生成规则、保存与删除确认，不变更数据库或配置格式。
 
 - **移动与选库**：批量移动/复制和编辑器选库采用 M3E 分组界面；顶部切换与搜索数据库，文件夹独立搜索和滚动，多选按已选库分组。长名称可换行，保留原有选择、解锁与写入检查，确认按钮固定在底部。
 
@@ -36,7 +36,7 @@
 
 ## English
 
-- **Common accounts and entry generators**: M3E address summaries and connected template rows keep Create reachable. Entry generators use expressive mode menus, result cards and grouped options while retaining generation, selection, save and delete confirmation behavior; database and preference formats are unchanged.
+- **Common accounts and entry generators**: Redesign account templates, address editing and every entry generator mode with M3E shapes, press feedback and spring motion. Select modes directly; compact character groups combine selection and minimum counts, using tonal fills instead of decorative outlines. Generation rules, save/delete confirmation and database/preference formats are retained.
 
 - **Move and storage pickers**: M3E sheets keep a compact database switcher above searchable folders. Search databases separately, group multiple selections by database and keep confirmation reachable. Wrapping names retain existing Move/Copy, selection, unlock and write checks.
 

@@ -27,7 +27,8 @@ import java.io.File
 class CredentialGeneratorSheetTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private var applied: String? = null
-    private fun show(username: Boolean = false, prefs: GeneratorPreferences = GeneratorPreferences(), large: Boolean = false, suggestions: List<GeneratorSuggestion>? = null, scale: Float = 1f, rtl: Boolean = false) {
+    private var dismissed = false
+    private fun show(username: Boolean = false, prefs: GeneratorPreferences = GeneratorPreferences(), large: Boolean = false, suggestions: List<GeneratorSuggestion>? = null, scale: Float = 1f, rtl: Boolean = false, motion: Boolean = true, motionState: State<Boolean>? = null) {
         compose.runOnUiThread {
             compose.activity.setTurnScreenOn(true)
             compose.activity.setShowWhenLocked(true)
@@ -36,10 +37,11 @@ class CredentialGeneratorSheetTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density * scale, if (large) 2f else 1f),
-                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled provides (motionState?.value ?: motion)) {
                 MaterialTheme(colorScheme = if (large) darkColorScheme() else lightColorScheme()) {
                     CredentialGeneratorSheet(username, suggestions ?: listOf(GeneratorSuggestion("Fixture", if (username) "sample@example.com" else "test-template-secret")),
-                        prefs, {}, { applied = it })
+                        prefs, { dismissed = true }, { applied = it })
                 }
             }
         }
@@ -50,7 +52,7 @@ class CredentialGeneratorSheetTest {
     } }
     private fun node(tag: String) = compose.onNodeWithTag(tag).performScrollTo()
     private fun mode(name: String) {
-        node("generator_kind").performClick(); compose.onNodeWithTag("generator_kind_$name").performClick(); awaitResult()
+        node("generator_kind_$name").performClick(); awaitResult()
     }
     private fun capture(name: String) {
         val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "generator-ui").apply { mkdirs() }
@@ -69,6 +71,37 @@ class CredentialGeneratorSheetTest {
         compose.waitUntil(5_000) { applied == "test-template-secret" }
         node("generator_symbols").assertIsDisplayed()
         capture("password-options-dark-large")
+        for (label in listOf("A-Z", "a-z", "0-9", "!@#")) {
+            compose.onNodeWithText(label, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { action ->
+                    val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); action(layouts)
+                    val layout = layouts.single()
+                    assertFalse(layout.multiParagraph.didExceedMaxLines)
+                    assertEquals(2f, layout.layoutInput.density.fontScale, .001f)
+                    for (line in 0 until layout.lineCount) {
+                        assertFalse(layout.isLineEllipsized(line))
+                        assertTrue(layout.getLineLeft(line) >= -1f)
+                        assertTrue(layout.getLineRight(line) <= layout.size.width + 1f)
+                        assertTrue(layout.getLineTop(line) >= -1f)
+                        assertTrue(layout.getLineBottom(line) <= layout.size.height + 1f)
+                    }
+                    assertEquals(label.length, layout.getLineEnd(layout.lineCount - 1))
+                }
+        }
+        node("generator_length_value").assertTextEquals("128")
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { action ->
+                val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); action(layouts)
+                val layout = layouts.single()
+                assertFalse(layout.multiParagraph.didExceedMaxLines)
+                assertEquals(3, layout.getLineEnd(layout.lineCount - 1))
+                for (line in 0 until layout.lineCount) {
+                    assertFalse(layout.isLineEllipsized(line))
+                    assertTrue(layout.getLineLeft(line) >= -1f)
+                    assertTrue(layout.getLineRight(line) <= layout.size.width + 1f)
+                    assertTrue(layout.getLineTop(line) >= -1f)
+                    assertTrue(layout.getLineBottom(line) <= layout.size.height + 1f)
+                }
+            }
     }
     @Test fun invalidCharacterSelectionCannotApplyStaleResult() {
         show(); awaitResult(); capture("password-light")
@@ -89,9 +122,9 @@ class CredentialGeneratorSheetTest {
         node("generator_apply").assertIsNotEnabled()
     }
     @Test fun pinAndPhraseSwitchAndLengthControlsRegenerate() {
-        show(); awaitResult(); mode("PIN"); assertTrue(result().matches(Regex("[0-9]{6}")))
+        show(); awaitResult(); mode("PIN"); assertTrue(result().matches(Regex("[0-9]{6}"))); capture("pin")
         node("generator_length_increase").performClick(); awaitResult(); assertEquals(7, result().length)
-        mode("PHRASE"); assertEquals(5, result().split('-').size)
+        mode("PHRASE"); assertEquals(5, result().split('-').size); capture("phrase")
         node("generator_length_decrease").performClick(); awaitResult(); assertEquals(4, result().split('-').size)
     }
     @Test fun draggingRetainsResultAndSliderPositionUntilRelease() {
@@ -157,60 +190,131 @@ class CredentialGeneratorSheetTest {
     @Test fun usernameSuggestionsKeepHeightWhenScrolling() = verifySuggestionHeight(username = true, large = false)
     @Test fun passwordSuggestionsKeepHeightAtDoubleFontScale() = verifySuggestionHeight(username = false, large = true)
 
-    @Test fun expressiveModeMenuRespectsFontScaleAndBackDoesNotApply() {
-        show(username = true, large = true, scale = 1.3f); awaitResult()
-        val before = result()
-        node("generator_kind").assertIsDisplayed()
-        val triggerBitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        try { File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "account-generator-trigger-large.png").outputStream().use {
-            triggerBitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-        } } finally { triggerBitmap.recycle() }
-        compose.onNodeWithTag("generator_kind_chevron", useUnmergedTree = true).assertIsDisplayed()
-        assertTrue(compose.onNodeWithTag("generator_kind_chevron", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.width > 0f)
-        node("generator_kind").performClick()
-        compose.onNodeWithTag("generator_kind_USERNAME").assertIsDisplayed()
-        compose.onNodeWithTag("generator_kind_EMAIL").assertIsDisplayed()
+    private fun captureWindow(name: String) {
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        try { File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "account-generator-menu-large.png").outputStream().use {
+        try { File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "account-generator-$name.png").outputStream().use {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
         } } finally { bitmap.recycle() }
-        val text = compose.onNode(hasText(InstrumentationRegistry.getInstrumentation().targetContext.getString(takagi.ru.monica.R.string.cg_email_alias)) and hasAnyAncestor(isPopup()), useUnmergedTree = true)
-        text.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { action ->
-            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); action(layouts)
-            assertEquals(2f, layouts.single().layoutInput.density.fontScale, .001f)
-            val layout = layouts.single()
-            // Paragraph width can retain the larger measure constraint after CJK text shrinks.
-            // Check rendered line extents and complete text, not that unused paragraph width.
-            assertFalse(layout.multiParagraph.didExceedMaxLines)
-            assertEquals(layout.layoutInput.text.length, layout.getLineEnd(layout.lineCount - 1))
-            for (line in 0 until layout.lineCount) {
-                assertFalse(layout.isLineEllipsized(line))
-                assertTrue(layout.getLineLeft(line) >= -1f)
-                assertTrue(layout.getLineRight(line) <= layout.size.width + 1f)
-                assertTrue(layout.getLineTop(line) >= -1f)
-                assertTrue(layout.getLineBottom(line) <= layout.size.height + 1f)
-            }
-        }
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-        compose.onNodeWithTag("generator_kind_EMAIL").assertDoesNotExist()
-        assertNull(applied); assertEquals(before, result())
-        mode("EMAIL")
-        assertTrue(result().startsWith("sample+"))
-        node("generator_apply").performClick()
-        assertEquals(result(), applied)
     }
 
-    @Test fun compactRtlMenuKeepsAllPasswordModesAndUseAction() {
-        show(scale = .9f, rtl = true); awaitResult()
-        node("generator_kind").performClick()
-        for (kind in listOf("SYMBOL", "PHRASE", "PIN")) compose.onNodeWithTag("generator_kind_$kind").assertIsDisplayed()
-        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        try { File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "account-generator-menu-rtl.png").outputStream().use {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-        } } finally { bitmap.recycle() }
-        compose.onNodeWithTag("generator_kind_PIN").performClick(); awaitResult()
-        assertTrue(result().matches(Regex("[0-9]{6}")))
+    @Test fun expressiveModesRespectFontScaleAndSelectionDoesNotApply() {
+        show(username = true, large = true, scale = 1.3f); awaitResult()
+        val before = result()
+        node("generator_kind_USERNAME").assertIsSelected()
+        node("generator_kind_EMAIL").assertIsDisplayed()
+        captureWindow("modes-large")
+        val label = InstrumentationRegistry.getInstrumentation().targetContext.getString(takagi.ru.monica.R.string.cg_email_alias)
+        compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("generator_kind_EMAIL")), useUnmergedTree = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { action ->
+                val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); action(layouts)
+                val layout = layouts.single()
+                assertEquals(2f, layout.layoutInput.density.fontScale, .001f)
+                assertFalse(layout.multiParagraph.didExceedMaxLines)
+                assertEquals(layout.layoutInput.text.length, layout.getLineEnd(layout.lineCount - 1))
+                for (line in 0 until layout.lineCount) {
+                    assertFalse(layout.isLineEllipsized(line))
+                    assertTrue(layout.getLineLeft(line) >= -1f)
+                    assertTrue(layout.getLineRight(line) <= layout.size.width + 1f)
+                    assertTrue(layout.getLineBottom(line) <= layout.size.height + 1f)
+                }
+            }
+        assertNull(applied); assertEquals(before, result())
+        mode("EMAIL"); node("generator_kind_EMAIL").assertIsSelected()
+        assertNull(applied); assertTrue(result().startsWith("sample+"))
         node("generator_apply").performClick(); assertEquals(result(), applied)
     }
 
+    @Test fun compactRtlKeepsAllPasswordModesAndUseAction() {
+        show(scale = .9f, rtl = true); awaitResult()
+        for (kind in listOf("SYMBOL", "PHRASE", "PIN")) node("generator_kind_$kind").assertIsDisplayed()
+        captureWindow("modes-rtl")
+        mode("PIN"); assertTrue(result().matches(Regex("[0-9]{6}")))
+        node("generator_apply").performClick(); assertEquals(result(), applied)
+    }
+
+    @Test fun systemBackDismissesWithoutApplyingGeneratedValue() {
+        show(); awaitResult(); assertNull(applied)
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitUntil { dismissed }; assertNull(applied)
+    }
+
+    @Test fun integratedMinimumControlsRetainValuesAcrossCharacterToggle() {
+        show(); awaitResult()
+        repeat(3) { node("generator_upper_increase").performClick() }
+        awaitResult(); node("generator_upper_value").assertTextEquals("3")
+        node("generator_upper").performClick(); awaitResult()
+        assertTrue(result().none { it.isUpperCase() })
+        node("generator_upper").performClick(); awaitResult()
+        node("generator_upper_value").assertTextEquals("3")
+        assertTrue(result().count { it.isUpperCase() } >= 3)
+        captureWindow("minimum-controls")
+    }
+
+    @Test fun allMinimumCountsApplyAndExcessBlocksUseWithoutLosingValues() {
+        show(); awaitResult()
+        for (kind in listOf("upper", "lower", "numbers", "symbols")) {
+            repeat(2) { node("generator_${kind}_increase").performClick() }
+            node("generator_$kind").assertIsOn()
+            node("generator_${kind}_value").assertTextEquals("2")
+        }
+        awaitResult()
+        repeat(5) { node("generator_upper_increase").performClick() }
+        node("generator_apply").assertIsNotEnabled(); assertNull(applied)
+        node("generator_upper").performClick(); awaitResult()
+        assertTrue(result().none { it.isUpperCase() })
+        node("generator_upper").performClick()
+        node("generator_apply").assertIsNotEnabled()
+        node("generator_upper_value").assertTextEquals("7")
+        node("generator_upper_decrease").performClick(); awaitResult()
+        val value = result()
+        assertEquals(12, value.length)
+        assertEquals(6, value.count { it.isUpperCase() })
+        assertEquals(2, value.count { it.isLowerCase() })
+        assertEquals(2, value.count { it.isDigit() })
+        assertEquals(2, value.count { !it.isLetterOrDigit() })
+        captureWindow("all-minimum-counts")
+        node("generator_apply").performClick(); assertEquals(value, applied)
+    }
+
+    @Test fun disablingMotionDuringRefreshReturnsToRest() {
+        val enabled = mutableStateOf(true)
+        show(username = true, suggestions = emptyList(), motionState = enabled); awaitResult()
+        node("generator_refresh")
+        val output = compose.onNodeWithTag("generator_result")
+        val restingWidth = output.fetchSemanticsNode().boundsInRoot.width
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("generator_refresh").performClick()
+            repeat(2) { compose.mainClock.advanceTimeByFrame() }
+            assertTrue(output.fetchSemanticsNode().boundsInRoot.width < restingWidth - 1f)
+            compose.runOnUiThread { enabled.value = false }
+            repeat(3) { compose.mainClock.advanceTimeByFrame() }
+            assertEquals(restingWidth, output.fetchSemanticsNode().boundsInRoot.width, 1f)
+            compose.mainClock.advanceTimeBy(400)
+            assertEquals(restingWidth, output.fetchSemanticsNode().boundsInRoot.width, 1f)
+        } finally { compose.mainClock.autoAdvance = true }
+        awaitResult(); node("generator_apply").performClick(); assertEquals(result(), applied)
+    }
+
+    private fun verifyRefreshMotion(enabled: Boolean) {
+        show(username = true, suggestions = emptyList(), motion = enabled); awaitResult()
+        node("generator_refresh")
+        val resultNode = compose.onNodeWithTag("generator_result")
+        val beforeWidth = resultNode.fetchSemanticsNode().boundsInRoot.width
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("generator_refresh").performClick()
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.advanceTimeByFrame()
+            val duringWidth = resultNode.fetchSemanticsNode().boundsInRoot.width
+            if (enabled) assertTrue("Refresh should visibly scale the result during the spring", duringWidth < beforeWidth - 1f)
+            else assertEquals(beforeWidth, duringWidth, 1f)
+            compose.mainClock.advanceTimeBy(1200)
+            assertEquals(beforeWidth, resultNode.fetchSemanticsNode().boundsInRoot.width, 1f)
+        } finally { compose.mainClock.autoAdvance = true }
+        awaitResult(); assertNull(applied)
+        node("generator_apply").performClick(); assertEquals(result(), applied)
+    }
+    @Test fun refreshSpringHasIntermediateFrameAndSettles() = verifyRefreshMotion(true)
+    @Test fun disabledMotionKeepsResultStationaryAndUseWorks() = verifyRefreshMotion(false)
 }

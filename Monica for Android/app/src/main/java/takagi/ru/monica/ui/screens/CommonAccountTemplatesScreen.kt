@@ -1,7 +1,7 @@
 package takagi.ru.monica.ui.screens
 
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import android.Manifest
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
@@ -15,8 +15,13 @@ import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,12 +34,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.Surface
-import takagi.ru.monica.ui.components.MonicaExpressiveFilterChip
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -43,53 +42,74 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import takagi.ru.monica.ui.components.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
@@ -105,17 +125,25 @@ import takagi.ru.monica.data.CommonAccountTemplate
 import takagi.ru.monica.data.model.BillingAddress
 import takagi.ru.monica.data.model.formatForDisplay
 import takagi.ru.monica.data.model.isEmpty
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.components.MonicaExpressiveFilterChip
+import takagi.ru.monica.ui.components.OutlinedTextField
 
 private data class TemplateTypeStyle(
     val icon: ImageVector,
     val containerColor: Color,
-    val contentColor: Color
+    val contentColor: Color,
+    val badgeShape: Shape,
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 fun CommonAccountTemplatesScreen(
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
@@ -135,6 +163,7 @@ fun CommonAccountTemplatesScreen(
     var editingId by remember { mutableStateOf<String?>(null) }
     var editingType by remember { mutableStateOf(accountType) }
     var editingContent by remember { mutableStateOf("") }
+    var hasEditedContent by remember { mutableStateOf(false) }
     var templateToDelete by remember { mutableStateOf<CommonAccountTemplate?>(null) }
     var selectedFilter by remember { mutableStateOf(allFilter) }
     var showBillingAddressEditor by remember { mutableStateOf(false) }
@@ -158,10 +187,11 @@ fun CommonAccountTemplatesScreen(
         }
     }
 
-    fun openCreateEditor(type: String = accountType) {
+    fun openCreateEditor(type: String = if (selectedFilter == allFilter) accountType else selectedFilter) {
         editingId = null
         editingType = normalizeType(type)
         editingContent = ""
+        hasEditedContent = false
         showEditor = true
     }
 
@@ -169,17 +199,18 @@ fun CommonAccountTemplatesScreen(
         editingId = template.id
         editingType = normalizeType(template.type)
         editingContent = template.content
+        hasEditedContent = false
         showEditor = true
     }
 
     fun hasLocationPermission(): Boolean {
         return ContextCompat.checkSelfPermission(
             context,
-            Manifest.permission.ACCESS_FINE_LOCATION
+            Manifest.permission.ACCESS_FINE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(
                 context,
-                Manifest.permission.ACCESS_COARSE_LOCATION
+                Manifest.permission.ACCESS_COARSE_LOCATION,
             ) == PackageManager.PERMISSION_GRANTED
     }
 
@@ -193,14 +224,14 @@ fun CommonAccountTemplatesScreen(
                     Toast.makeText(
                         context,
                         context.getString(R.string.common_account_billing_location_failed),
-                        Toast.LENGTH_SHORT
+                        Toast.LENGTH_SHORT,
                     ).show()
                 } else {
                     consumer(resolvedAddress)
                     Toast.makeText(
                         context,
                         context.getString(R.string.common_account_billing_location_filled),
-                        Toast.LENGTH_SHORT
+                        Toast.LENGTH_SHORT,
                     ).show()
                 }
             } finally {
@@ -211,7 +242,7 @@ fun CommonAccountTemplatesScreen(
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
         if (grants.values.any { it }) {
             resolvePendingLocationAddress()
@@ -220,7 +251,7 @@ fun CommonAccountTemplatesScreen(
             Toast.makeText(
                 context,
                 context.getString(R.string.common_account_billing_location_permission_denied),
-                Toast.LENGTH_SHORT
+                Toast.LENGTH_SHORT,
             ).show()
         }
     }
@@ -233,8 +264,8 @@ fun CommonAccountTemplatesScreen(
             locationPermissionLauncher.launch(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
             )
         }
     }
@@ -247,51 +278,70 @@ fun CommonAccountTemplatesScreen(
         }
     }
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            MediumTopAppBar(
                 title = {
                     Text(
                         text = stringResource(R.string.common_account_templates_title),
-                        style = MaterialTheme.typography.titleLarge
+                        fontWeight = FontWeight.SemiBold,
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    FilledTonalIconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier.padding(start = 8.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.go_back)
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.go_back),
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                )
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+                scrollBehavior = scrollBehavior,
             )
         },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
-                Button(
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 52.dp).testTag("account_template_add"),
-                    onClick = { openCreateEditor() },
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.common_account_template_add))
-                }
-            }
-        }
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { openCreateEditor() },
+                shape = RoundedCornerShape(20.dp),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                text = {
+                    Text(
+                        text = stringResource(R.string.common_account_template_add),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .testTag("account_template_add"),
+            )
+        },
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding).testTag("account_templates_list"),
-            contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+                .padding(padding)
+                .testTag("account_templates_list"),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            item {
-                BillingAddressSummaryCard(
+            item(key = "billing_address_hero") {
+                BillingAddressHeroCard(
                     billingAddress = billingAddress,
                     isResolvingLocation = isResolvingLocation,
                     onEdit = { showBillingAddressEditor = true },
@@ -308,106 +358,98 @@ fun CommonAccountTemplatesScreen(
                             Toast.makeText(
                                 context,
                                 context.getString(R.string.billing_address_removed),
-                                Toast.LENGTH_SHORT
+                                Toast.LENGTH_SHORT,
                             ).show()
                         }
-                    }
+                    },
                 )
             }
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            item(key = "filter_strip") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 20.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    (listOf(allFilter) + typeOptions).forEachIndexed { index, type ->
-                        MonicaExpressiveFilterChip(
-                            selected = selectedFilter == type,
-                            onClick = { selectedFilter = type }, label = type,
-                            modifier = Modifier.testTag("account_filter_$index"),
-                            leadingIcon = if (index == 0) null else templateTypeStyle(type, emailType, phoneType, passwordType, nameType).icon
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        (listOf(allFilter) + typeOptions).forEachIndexed { index, type ->
+                            val chipStyle = if (index == 0) {
+                                null
+                            } else {
+                                templateTypeStyle(type, emailType, phoneType, passwordType, nameType)
+                            }
+                            MonicaExpressiveFilterChip(
+                                selected = selectedFilter == type,
+                                onClick = { selectedFilter = type },
+                                label = type,
+                                modifier = Modifier.testTag("account_filter_$index"),
+                                leadingIcon = chipStyle?.icon,
+                                selectedLeadingIcon = Icons.Rounded.Check,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.common_account_templates_count, filteredTemplates.size),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-            }
-
-            item {
-                Text(
-                    text = stringResource(R.string.common_account_templates_count, filteredTemplates.size),
-                    modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 10.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
             if (templates.isEmpty()) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(22.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = stringResource(R.string.common_account_templates_empty_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = stringResource(R.string.common_account_templates_empty_desc),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Button(onClick = { openCreateEditor() }) {
-                                Text(stringResource(R.string.common_account_template_add))
-                            }
-                        }
-                    }
+                item(key = "empty_all") {
+                    TemplatesEmptyCard(
+                        icon = Icons.Rounded.Person,
+                        title = stringResource(R.string.common_account_templates_empty_title),
+                        description = stringResource(R.string.common_account_templates_empty_desc),
+                        actionLabel = stringResource(R.string.common_account_template_add),
+                        onAction = { openCreateEditor() },
+                    )
                 }
             } else if (filteredTemplates.isEmpty()) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = stringResource(R.string.no_results),
-                            modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                item(key = "empty_filtered") {
+                    TemplatesEmptyCard(
+                        icon = Icons.Rounded.SearchOff,
+                        title = stringResource(R.string.no_results),
+                        description = null,
+                        actionLabel = null,
+                        onAction = null,
+                    )
                 }
             } else {
-                itemsIndexed(items = filteredTemplates, key = { _, template -> template.id }) { index, template ->
-                    CommonAccountTemplateCard(
+                itemsIndexed(
+                    items = filteredTemplates,
+                    key = { _, template -> template.id },
+                ) { index, template ->
+                    CommonAccountTemplateRow(
                         template = template,
-                        index = index, lastIndex = filteredTemplates.lastIndex,
+                        index = index,
+                        lastIndex = filteredTemplates.lastIndex,
                         emailType = emailType,
                         accountType = accountType,
                         phoneType = phoneType,
                         passwordType = passwordType,
                         nameType = nameType,
                         onEdit = { openEditEditor(template) },
-                        onDelete = { templateToDelete = template }
+                        onDelete = { templateToDelete = template },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -432,281 +474,532 @@ fun CommonAccountTemplatesScreen(
                         } else {
                             context.getString(R.string.billing_address_saved)
                         },
-                        Toast.LENGTH_SHORT
+                        Toast.LENGTH_SHORT,
                     ).show()
                     showBillingAddressEditor = false
                 }
-            }
+            },
         )
     }
 
     if (showEditor) {
-        val isEditMode = editingId != null
-        val isValid = editingContent.isNotBlank()
-
-        val callerDensity = LocalDensity.current
-        val callerDirection = LocalLayoutDirection.current
-        ModalBottomSheet(
-            onDismissRequest = { showEditor = false },
-            dragHandle = { BottomSheetDefaults.DragHandle() },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        ) {
-            CompositionLocalProvider(LocalDensity provides callerDensity, LocalLayoutDirection provides callerDirection) {
-                val style = templateTypeStyle(
-                    type = editingType,
-                    emailType = emailType,
-                    phoneType = phoneType,
-                    passwordType = passwordType,
-                    nameType = nameType
-                )
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(style.containerColor, RoundedCornerShape(14.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = style.icon,
-                                contentDescription = null,
-                                tint = style.contentColor
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = if (isEditMode) {
-                                    stringResource(R.string.common_account_template_edit)
-                                } else {
-                                    stringResource(R.string.common_account_template_add)
-                                },
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = stringResource(R.string.common_account_templates_create_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+        TemplateEditorBottomSheet(
+            isEditMode = editingId != null,
+            editingType = editingType,
+            editingContent = editingContent,
+            hasEditedContent = hasEditedContent,
+            typeOptions = typeOptions,
+            emailType = emailType,
+            phoneType = phoneType,
+            passwordType = passwordType,
+            nameType = nameType,
+            onTypeChange = { editingType = it },
+            onContentChange = {
+                editingContent = it
+                hasEditedContent = true
+            },
+            onDismiss = { showEditor = false },
+            onSave = {
+                scope.launch {
+                    val id = editingId
+                    if (id == null) {
+                        preferences.addTemplate(
+                            type = normalizeType(editingType),
+                            content = editingContent,
+                        )
+                    } else {
+                        preferences.upsertTemplate(
+                            CommonAccountTemplate(
+                                id = id,
+                                type = normalizeType(editingType),
+                                content = editingContent,
+                            ),
+                        )
                     }
-
-                    Text(
-                        text = stringResource(R.string.common_account_template_type),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
-                    )
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        typeOptions.forEach { option ->
-                            FilterChip(
-                                selected = editingType == option,
-                                onClick = { editingType = option },
-                                label = { Text(option) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = when (option) {
-                                            emailType -> Icons.Default.Email
-                                            phoneType -> Icons.Default.Phone
-                                            passwordType -> Icons.Default.Lock
-                                            else -> Icons.Default.Person
-                                        },
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            )
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = editingContent,
-                        onValueChange = { editingContent = it },
-                        modifier = Modifier.fillMaxWidth().testTag("account_template_content"),
-                        minLines = 3,
-                        maxLines = 6,
-                        label = { Text(stringResource(R.string.common_account_template_content)) },
-                        isError = editingContent.isBlank()
-                    )
-
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.common_account_template_preview),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = editingType,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = editingContent.ifBlank { stringResource(R.string.common_account_template_content) },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-
-                    HorizontalDivider()
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        TextButton(
-                            onClick = { showEditor = false },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(stringResource(R.string.cancel))
-                        }
-                        Button(
-                            enabled = isValid,
-                            onClick = {
-                                scope.launch {
-                                    val id = editingId
-                                    if (id == null) {
-                                        preferences.addTemplate(
-                                            type = normalizeType(editingType),
-                                            content = editingContent
-                                        )
-                                    } else {
-                                        preferences.upsertTemplate(
-                                            CommonAccountTemplate(
-                                                id = id,
-                                                type = normalizeType(editingType),
-                                                content = editingContent
-                                            )
-                                        )
-                                    }
-                                    showEditor = false
-                                }
-                            },
-                            modifier = Modifier.weight(1f).testTag("account_template_save")
-                        ) {
-                            Text(stringResource(R.string.save))
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
+                    showEditor = false
                 }
-            }
-        }
+            },
+        )
     }
 
     templateToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { templateToDelete = null },
-            title = { Text(stringResource(R.string.common_account_template_delete_title)) },
-            text = { Text(target.content.ifBlank { stringResource(R.string.common_account_template_delete_message) }) },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Surface(
+                    modifier = Modifier.size(48.dp),
+                    shape = MaterialShapes.SoftBurst.toShape(),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.common_account_template_delete_title),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
+            text = {
+                Text(
+                    text = target.content.ifBlank { stringResource(R.string.common_account_template_delete_message) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         scope.launch {
                             preferences.deleteTemplate(target.id)
                             templateToDelete = null
                         }
-                    }
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
                 ) {
                     Text(stringResource(R.string.delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { templateToDelete = null }) {
+                TextButton(
+                    onClick = { templateToDelete = null },
+                    shape = CircleShape,
+                ) {
                     Text(stringResource(R.string.cancel))
                 }
-            }
+            },
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-private fun BillingAddressSummaryCard(
+private fun BillingAddressHeroCard(
     billingAddress: BillingAddress,
     isResolvingLocation: Boolean,
     onEdit: () -> Unit,
     onUseLocation: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
 ) {
     val hasAddress = !billingAddress.isEmpty()
 
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Surface(onClick = onEdit, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().testTag("billing_address_edit")) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Home, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.size(48.dp),
+                    shape = MaterialShapes.Clover4Leaf.toShape(),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Home,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                        )
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.common_account_billing_address_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(if (hasAddress) R.string.edit_billing_address else R.string.add_billing_address),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    }
-                    Icon(Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.primary)
                 }
-                Text(if (hasAddress) billingAddress.formatForDisplay() else stringResource(R.string.billing_address_empty),
-                    style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                Text(stringResource(R.string.common_account_billing_address_desc), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.common_account_billing_address_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.common_account_billing_address_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-        }
-        Surface(onClick = onUseLocation, enabled = !isResolvingLocation,
-            shape = accountGroupShape(if (hasAddress) 1 else 2, 2), color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth().testTag("billing_address_location")) {
-            Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (isResolvingLocation) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Default.LocationOn, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.common_account_billing_use_location), style = MaterialTheme.typography.labelLarge)
+
+            Surface(
+                onClick = onEdit,
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = if (hasAddress) {
+                        billingAddress.formatForDisplay()
+                    } else {
+                        stringResource(R.string.billing_address_empty)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (hasAddress) FontWeight.Medium else FontWeight.Normal,
+                    color = if (hasAddress) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
             }
-        }
-        if (hasAddress) Surface(onClick = onRemove, shape = accountGroupShape(2, 2),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().testTag("billing_address_remove")) {
-            Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Delete, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.error)
-                Text(stringResource(R.string.remove_billing_address), style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.error)
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilledTonalButton(
+                    onClick = onUseLocation,
+                    enabled = !isResolvingLocation,
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .testTag("billing_address_location"),
+                ) {
+                    if (isResolvingLocation) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.LocationOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.common_account_billing_use_location),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+
+                FilledTonalButton(
+                    onClick = onEdit,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .testTag("billing_address_edit"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(
+                            if (hasAddress) R.string.edit_billing_address else R.string.add_billing_address,
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+
+                if (hasAddress) {
+                    FilledTonalIconButton(
+                        onClick = onRemove,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                        modifier = Modifier
+                            .size(44.dp)
+                            .testTag("billing_address_remove"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = stringResource(R.string.remove_billing_address),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
+@Composable
+private fun TemplateEditorBottomSheet(
+    isEditMode: Boolean,
+    editingType: String,
+    editingContent: String,
+    hasEditedContent: Boolean,
+    typeOptions: List<String>,
+    emailType: String,
+    phoneType: String,
+    passwordType: String,
+    nameType: String,
+    onTypeChange: (String) -> Unit,
+    onContentChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+) {
+    val isValid = editingContent.isNotBlank()
+    val callerDensity = LocalDensity.current
+    val callerDirection = LocalLayoutDirection.current
+    val motionEnabled = LocalExpansionAnimationsEnabled.current && ValueAnimator.areAnimatorsEnabled()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    ) {
+        CompositionLocalProvider(
+            LocalDensity provides callerDensity,
+            LocalLayoutDirection provides callerDirection,
+        ) {
+            val style = templateTypeStyle(
+                type = editingType,
+                emailType = emailType,
+                phoneType = phoneType,
+                passwordType = passwordType,
+                nameType = nameType,
+            )
+            val colorSpec = if (motionEnabled) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
+            val spatialSpec = if (motionEnabled) MaterialTheme.motionScheme.defaultSpatialSpec<Float>() else snap()
+            val badgeContainerColor by animateColorAsState(
+                targetValue = style.containerColor,
+                animationSpec = colorSpec,
+                label = "editorBadgeContainer",
+            )
+            val badgeContentColor by animateColorAsState(
+                targetValue = style.contentColor,
+                animationSpec = colorSpec,
+                label = "editorBadgeContent",
+            )
+            val badgeScale = remember { Animatable(1f) }
+            LaunchedEffect(editingType, motionEnabled) {
+                if (!motionEnabled) {
+                    badgeScale.snapTo(1f)
+                } else {
+                    badgeScale.snapTo(0.86f)
+                    badgeScale.animateTo(1f, spatialSpec)
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .graphicsLayer {
+                                scaleX = badgeScale.value
+                                scaleY = badgeScale.value
+                            },
+                        shape = style.badgeShape,
+                        color = badgeContainerColor,
+                        contentColor = badgeContentColor,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = style.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = if (isEditMode) {
+                                stringResource(R.string.common_account_template_edit)
+                            } else {
+                                stringResource(R.string.common_account_template_add)
+                            },
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.common_account_templates_create_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    FilledTonalIconButton(
+                        onClick = onDismiss,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.close),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.common_account_template_type),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        typeOptions.forEach { option ->
+                            val optionStyle = templateTypeStyle(
+                                type = option,
+                                emailType = emailType,
+                                phoneType = phoneType,
+                                passwordType = passwordType,
+                                nameType = nameType,
+                            )
+                            MonicaExpressiveFilterChip(
+                                selected = editingType == option,
+                                onClick = { onTypeChange(option) },
+                                label = option,
+                                leadingIcon = optionStyle.icon,
+                                selectedLeadingIcon = Icons.Rounded.Check,
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = editingContent,
+                    onValueChange = onContentChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("account_template_content"),
+                    minLines = 3,
+                    maxLines = 6,
+                    shape = RoundedCornerShape(20.dp),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = style.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    label = { Text(stringResource(R.string.common_account_template_content)) },
+                    isError = hasEditedContent && editingContent.isBlank(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        errorContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.28f),
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = Color.Transparent,
+                        errorBorderColor = MaterialTheme.colorScheme.error,
+                    ),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    FilledTonalButton(
+                        onClick = onDismiss,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 50.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.cancel),
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Button(
+                        enabled = isValid,
+                        onClick = onSave,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 50.dp)
+                            .testTag("account_template_save"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.save),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BillingAddressEditorDialog(
     billingAddress: BillingAddress,
     isResolvingLocation: Boolean,
     onDismiss: () -> Unit,
     onUseLocation: ((BillingAddress) -> Unit) -> Unit,
-    onSave: (BillingAddress) -> Unit
+    onSave: (BillingAddress) -> Unit,
 ) {
     var streetAddress by remember(billingAddress) { mutableStateOf(billingAddress.streetAddress) }
     var apartment by remember(billingAddress) { mutableStateOf(billingAddress.apartment) }
@@ -715,15 +1008,46 @@ private fun BillingAddressEditorDialog(
     var postalCode by remember(billingAddress) { mutableStateOf(billingAddress.postalCode) }
     var country by remember(billingAddress) { mutableStateOf(billingAddress.country) }
 
+    val fieldShape = RoundedCornerShape(16.dp)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = Color.Transparent,
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.billing_address)) },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        icon = {
+            Surface(
+                modifier = Modifier.size(46.dp),
+                shape = MaterialShapes.Clover4Leaf.toShape(),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Home,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.billing_address),
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = {
                         onUseLocation { resolved ->
                             streetAddress = resolved.streetAddress
@@ -735,18 +1059,21 @@ private fun BillingAddressEditorDialog(
                         }
                     },
                     enabled = !isResolvingLocation,
-                    modifier = Modifier.fillMaxWidth()
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 46.dp),
                 ) {
                     if (isResolvingLocation) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp
+                            strokeWidth = 2.dp,
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Default.LocationOn,
+                            imageVector = Icons.Rounded.LocationOn,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -756,26 +1083,34 @@ private fun BillingAddressEditorDialog(
                     value = streetAddress,
                     onValueChange = { streetAddress = it },
                     label = { Text(stringResource(R.string.street_address)) },
-                    modifier = Modifier.fillMaxWidth()
+                    shape = fieldShape,
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = apartment,
                     onValueChange = { apartment = it },
                     label = { Text(stringResource(R.string.apartment)) },
-                    modifier = Modifier.fillMaxWidth()
+                    shape = fieldShape,
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = city,
                         onValueChange = { city = it },
                         label = { Text(stringResource(R.string.city)) },
-                        modifier = Modifier.weight(1f)
+                        shape = fieldShape,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         value = stateProvince,
                         onValueChange = { stateProvince = it },
                         label = { Text(stringResource(R.string.state_province)) },
-                        modifier = Modifier.weight(1f)
+                        shape = fieldShape,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -783,19 +1118,23 @@ private fun BillingAddressEditorDialog(
                         value = postalCode,
                         onValueChange = { postalCode = it },
                         label = { Text(stringResource(R.string.postal_code)) },
-                        modifier = Modifier.weight(1f)
+                        shape = fieldShape,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         value = country,
                         onValueChange = { country = it },
                         label = { Text(stringResource(R.string.country)) },
-                        modifier = Modifier.weight(1f)
+                        shape = fieldShape,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = {
                     onSave(
                         BillingAddress(
@@ -804,24 +1143,98 @@ private fun BillingAddressEditorDialog(
                             city = city.trim(),
                             stateProvince = stateProvince.trim(),
                             postalCode = postalCode.trim(),
-                            country = country.trim()
-                        )
+                            country = country.trim(),
+                        ),
                     )
-                }
+                },
+                shape = CircleShape,
             ) {
                 Text(stringResource(R.string.save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                shape = CircleShape,
+            ) {
                 Text(stringResource(R.string.cancel))
             }
-        }
+        },
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CommonAccountTemplateCard(
+private fun TemplatesEmptyCard(
+    icon: ImageVector,
+    title: String,
+    description: String?,
+    actionLabel: String?,
+    onAction: (() -> Unit)?,
+) {
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(
+                modifier = Modifier.size(60.dp),
+                shape = MaterialShapes.Sunny.toShape(),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (description != null) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (actionLabel != null && onAction != null) {
+                FilledTonalButton(
+                    onClick = onAction,
+                    shape = CircleShape,
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(actionLabel)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CommonAccountTemplateRow(
     template: CommonAccountTemplate,
     index: Int,
     lastIndex: Int,
@@ -831,7 +1244,8 @@ private fun CommonAccountTemplateCard(
     passwordType: String,
     nameType: String,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val normalizedType = when (template.type.trim().lowercase(Locale.ROOT)) {
         emailType.lowercase(Locale.ROOT), "email", "邮箱" -> emailType
@@ -846,68 +1260,153 @@ private fun CommonAccountTemplateCard(
         emailType = emailType,
         phoneType = phoneType,
         passwordType = passwordType,
-        nameType = nameType
+        nameType = nameType,
+    )
+    val motionEnabled = LocalExpansionAnimationsEnabled.current && ValueAnimator.areAnimatorsEnabled()
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val cornerSpec = if (motionEnabled) MaterialTheme.motionScheme.fastSpatialSpec<Dp>() else snap()
+    val topCorner by animateDpAsState(
+        targetValue = if (pressed) 14.dp else if (index == 0) 24.dp else 6.dp,
+        animationSpec = cornerSpec,
+        label = "accountRowTopCorner",
+    )
+    val bottomCorner by animateDpAsState(
+        targetValue = if (pressed) 14.dp else if (index == lastIndex) 24.dp else 6.dp,
+        animationSpec = cornerSpec,
+        label = "accountRowBottomCorner",
     )
 
-    Surface(shape = accountGroupShape(index, lastIndex), color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().testTag("account_template_${template.id}")) {
-        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(36.dp).background(style.containerColor, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                    Icon(style.icon, null, Modifier.size(20.dp), tint = style.contentColor)
+    Surface(
+        onClick = onEdit,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(
+            topStart = topCorner,
+            topEnd = topCorner,
+            bottomStart = bottomCorner,
+            bottomEnd = bottomCorner,
+        ),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("account_template_${template.id}"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.size(38.dp),
+                    shape = style.badgeShape,
+                    color = style.containerColor,
+                    contentColor = style.contentColor,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = style.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
                 }
-                Text(normalizedType, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                IconButton(onClick = onEdit, modifier = Modifier.testTag("account_edit_${template.id}")) {
-                    Icon(Icons.Default.Edit, stringResource(R.string.edit), Modifier.size(20.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = style.containerColor.copy(alpha = 0.55f),
+                        contentColor = style.contentColor,
+                    ) {
+                        Text(
+                            text = normalizedType,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.testTag("account_delete_${template.id}")) {
-                    Icon(Icons.Default.Delete, stringResource(R.string.delete), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.testTag("account_edit_${template.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = stringResource(R.string.edit),
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.testTag("account_delete_${template.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = stringResource(R.string.delete),
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
-            Text(template.content, Modifier.fillMaxWidth().padding(end = 4.dp), style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = template.content,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 8.dp),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = if (normalizedType == passwordType) FontFamily.Monospace else FontFamily.Default,
+                ),
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }
 
-private fun accountGroupShape(index: Int, lastIndex: Int) = RoundedCornerShape(
-    topStart = if (index == 0) 24.dp else 4.dp, topEnd = if (index == 0) 24.dp else 4.dp,
-    bottomStart = if (index == lastIndex) 24.dp else 4.dp, bottomEnd = if (index == lastIndex) 24.dp else 4.dp)
-
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun templateTypeStyle(
     type: String,
     emailType: String,
     phoneType: String,
     passwordType: String,
-    nameType: String
+    nameType: String,
 ): TemplateTypeStyle {
     return when (type) {
         emailType -> TemplateTypeStyle(
-            icon = Icons.Default.Email,
+            icon = Icons.Rounded.Email,
             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            badgeShape = MaterialShapes.Clover4Leaf.toShape(),
         )
         phoneType -> TemplateTypeStyle(
-            icon = Icons.Default.Phone,
+            icon = Icons.Rounded.Phone,
             containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            badgeShape = CircleShape,
         )
         passwordType -> TemplateTypeStyle(
-            icon = Icons.Default.Lock,
+            icon = Icons.Rounded.Lock,
             containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            badgeShape = MaterialShapes.Cookie7Sided.toShape(),
         )
         nameType -> TemplateTypeStyle(
-            icon = Icons.Default.Person,
+            icon = Icons.Rounded.Badge,
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            badgeShape = MaterialShapes.SoftBurst.toShape(),
         )
         else -> TemplateTypeStyle(
-            icon = Icons.Default.Person,
+            icon = Icons.Rounded.Person,
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            badgeShape = RoundedCornerShape(14.dp),
         )
     }
 }
@@ -949,18 +1448,18 @@ private suspend fun resolveBillingAddressFromCurrentLocation(context: Context): 
 private fun hasAnyLocationPermission(context: Context): Boolean {
     return ContextCompat.checkSelfPermission(
         context,
-        Manifest.permission.ACCESS_FINE_LOCATION
+        Manifest.permission.ACCESS_FINE_LOCATION,
     ) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(
             context,
-            Manifest.permission.ACCESS_COARSE_LOCATION
+            Manifest.permission.ACCESS_COARSE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED
 }
 
 @SuppressLint("MissingPermission")
 private suspend fun requestSingleLocation(
     locationManager: LocationManager,
-    provider: String
+    provider: String,
 ): Location? = withTimeoutOrNull(8_000L) {
     suspendCancellableCoroutine { continuation ->
         val listener = object : LocationListener {
@@ -995,7 +1494,7 @@ private suspend fun requestSingleLocation(
 
 private suspend fun reverseGeocodeBillingAddress(
     context: Context,
-    location: Location
+    location: Location,
 ): BillingAddress? = withContext(Dispatchers.IO) {
     if (!Geocoder.isPresent()) return@withContext null
     val geocoder = Geocoder(context, Locale.getDefault())
@@ -1011,7 +1510,7 @@ private suspend fun reverseGeocodeBillingAddress(
 private fun Address.toBillingAddress(): BillingAddress {
     val streetParts = listOfNotNull(
         subThoroughfare?.trim()?.takeIf { it.isNotBlank() },
-        thoroughfare?.trim()?.takeIf { it.isNotBlank() }
+        thoroughfare?.trim()?.takeIf { it.isNotBlank() },
     )
     val streetAddress = when {
         streetParts.isNotEmpty() -> streetParts.joinToString(" ")
@@ -1028,6 +1527,6 @@ private fun Address.toBillingAddress(): BillingAddress {
         city = locality ?: subAdminArea.orEmpty(),
         stateProvince = adminArea.orEmpty(),
         postalCode = postalCode.orEmpty(),
-        country = countryName.orEmpty()
+        country = countryName.orEmpty(),
     )
 }
