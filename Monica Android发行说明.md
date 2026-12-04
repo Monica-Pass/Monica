@@ -4,7 +4,7 @@
 
 ## 中文
 
-- **密码堆叠动效**：修复主页面误跳过堆叠动效、展开收起直接切换的问题；密码页与密码库概览统一使用展开动画设置。数量图标、标题与按钮连续过渡，消除中间叠字；展开箭头旋转一圈、缩小移入右上角，收起可中途反向。展开和收起改用可中断的连续弹簧过渡，统一淡入淡出节奏，减少圆角、阴影的逐帧界面更新；自动与手动堆叠统一节奏，保留原有点击与选择，尊重减少动画设置。
+- **密码堆叠动效**：修复主页面误跳过堆叠动效、展开收起直接切换的问题；密码页与密码库概览统一使用展开动画设置。折叠外观统一为两层浅叠卡，底卡随主卡高度变化，不再因数量或有无网址出现厚度差异。数量图标、标题与按钮连续过渡，消除中间叠字；展开箭头旋转一圈、缩小移入右上角，收起可中途反向。展开和收起改用可中断的连续弹簧过渡，统一淡入淡出节奏，减少圆角、阴影的逐帧界面更新；自动与手动堆叠统一节奏，保留原有点击与选择，尊重减少动画设置。
 
 - **笔记编辑界面**：新建与编辑笔记采用 M3E 色块分组、编辑/预览形变切换和弹簧按压反馈；标签、自定义字段与图片入口更清楚，格式工具栏与保存按钮统一放在底部并避让键盘。修复 Markdown 列表待办已勾选却仍显示未选中的问题；保留全屏编辑、草稿和原有保存逻辑，不变更数据库。
 
@@ -42,7 +42,7 @@
 
 ## English
 
-- **Password stack motion**: Fix stacks appearing and disappearing instantly on the main screen by honoring the local expansion setting in Passwords and Vault overview. Count icon, title and toggle move continuously without overlapping labels; the arrow turns once and shrinks into the corner, with reversible collapse. interruptible spring transitions make expansion and collapse continuous, with coordinated fades and draw-phase decoration updates. Automatic and manual stacks share the motion while retaining click/selection behavior and reduced-motion support.
+- **Password stack motion**: Fix stacks appearing and disappearing instantly on the main screen by honoring the local expansion setting in Passwords and Vault overview. Collapsed stacks use two shallow rear cards sized to the front card, keeping depth consistent across counts and subtitle heights. Count icon, title and toggle move continuously without overlapping labels; the arrow turns once and shrinks into the corner, with reversible collapse. interruptible spring transitions make expansion and collapse continuous, with coordinated fades and draw-phase decoration updates. Automatic and manual stacks share the motion while retaining click/selection behavior and reduced-motion support.
 
 - **Note editor**: M3E tonal groups, a morphing Edit/Preview switch and spring press feedback. Tags, custom fields and image actions are clearer; the formatting toolbar and Save share a bottom dock above the keyboard. Checked Markdown list tasks now render as checked. Fullscreen editing, drafts and existing persistence are retained; no database changes.
 

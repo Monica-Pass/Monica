@@ -223,35 +223,30 @@ fun StackedPasswordGroup(
     val haptic = rememberHapticFeedback()
 
     Box(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
     ) {
-        // Background layers remain structurally stable during the transition.
+        // Two shallow layers follow the front card's measured height, regardless
+        // of item count, subtitle presence or font size. Reserve their 4dp overhang above.
         // ModulateAlpha avoids an offscreen buffer for every visible stack.
-        val stackCount = passwords.size.coerceAtMost(3)
-        for (i in (stackCount - 1) downTo 1) {
-            val offsetDp = (i * 4).dp
+        for (i in 2 downTo 1) {
             val scaleFactor = 1f - (i * 0.02f)
             val baseLayerAlpha = 0.7f - (i * 0.2f)
 
             Card(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = offsetDp)
+                    .matchParentSize()
                     .graphicsLayer {
                         val p = stackMotion.spatialProgress().coerceIn(0f, 1f)
                         val currentStackAlpha = 1f - smoothstep(0f, 0.45f, p)
                         scaleX = scaleFactor
-                        scaleY = scaleFactor
                         alpha = baseLayerAlpha * currentStackAlpha
-                        translationY = (i * 4).dp.toPx() * (1f - currentStackAlpha)
+                        translationY = (i * 2).dp.toPx()
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     },
                 elevation = CardDefaults.cardElevation(defaultElevation = (i * 1.5).dp),
                 colors = CardDefaults.cardColors(),
                 shape = RoundedCornerShape(14.dp)
-            ) {
-                Box(modifier = Modifier.height(76.dp))
-            }
+            ) {}
         }
 
         // 🎯 主卡片 (持续存在，头部连续形变，单层高度展开列表)

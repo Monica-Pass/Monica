@@ -28,8 +28,9 @@ import takagi.ru.monica.ui.vaultv2.buildVaultV2PasswordItems
 class PasswordStackMotionTest {
     @get:Rule val ui = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val entries = List(4) { PasswordEntry(id = it + 1L, title = "Synthetic stack $it",
-        username = "account-$it", password = "", website = "example.invalid/$it") }
+    // A title-only cover exercises the shorter card from the reported stack-depth issue.
+    private val entries = List(6) { PasswordEntry(id = it + 1L, title = "Synthetic stack $it",
+        username = "account-$it", password = "", website = if (it == 0) "" else "example.invalid/$it") }
     private var expanded by mutableStateOf(false)
     private var reduced by mutableStateOf(false)
     private var mounted by mutableStateOf(true)
