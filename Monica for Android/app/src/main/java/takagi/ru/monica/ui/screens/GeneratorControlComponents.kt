@@ -988,7 +988,7 @@ internal fun GeneratorTypeDropdownMenu(
                     labelFor = labelFor,
                     onSelectType = onSelectType,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(2.dp))
                 GeneratorModeMenuGroup(
                     groupIndex = 1,
                     groupCount = 2,

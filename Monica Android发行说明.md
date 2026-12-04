@@ -26,7 +26,7 @@
 
 - **导入与导出**：采用 Material 3 Expressive 分组、格式图形形变和波浪进度；统一文件选择、内容范围与确认弹窗，密码输入改为圆角填充样式，改进大字号布局和格式切换。
 
-- **生成器**：统一各模式设置分组与结果操作菜单，保留原有滑块和振动反馈。历史卡片固定预览高度，点按即可复制、完整查看、保存或删除；按“仅生成 / 已复制 / 已使用”筛选，复制和成功保存更新原记录。仅生成与其他历史分别保留最近 50 条，兼容旧历史，数据库版本不变。
+- **生成器**：统一各模式设置分组与结果操作菜单，收紧类型选择菜单的分组间距，保留原有滑块和振动反馈。历史卡片固定预览高度，点按即可复制、完整查看、保存或删除；按“仅生成 / 已复制 / 已使用”筛选，复制和成功保存更新原记录。仅生成与其他历史分别保留最近 50 条，兼容旧历史，数据库版本不变。
 
 - **Monica 键盘**：首排字母上滑即可输入对应数字。工具栏可粘贴最近两分钟复制的文本，不保存剪贴板历史，敏感文本和密码框不显示预览。密码、验证码和证件列表按组显示，展开后可直接填充。
 
@@ -58,7 +58,7 @@
 
 - **Import & export**: Material 3 Expressive groups, morphing format icons and wavy progress unify file selection, content scope and confirmations, with rounded filled password fields, improved large-text layouts and format switching.
 
-- **Generator**: Grouped settings and result action menus across generator modes retain the existing sliders and haptic feedback. History cards keep stable preview heights with Copy, View, Save and Delete menus. Filter Generated only, Copied or Used; copying and successful saves update the same record. Keep 50 unused results separately from 50 retained entries, preserving older history without a database upgrade.
+- **Generator**: Grouped settings and result action menus across generator modes retain the existing sliders and haptic feedback; the type menu uses tighter group spacing. History cards keep stable preview heights with Copy, View, Save and Delete menus. Filter Generated only, Copied or Used; copying and successful saves update the same record. Keep 50 unused results separately from 50 retained entries, preserving older history without a database upgrade.
 
 - **Monica keyboard**: Swipe up on a top-row letter to type its number. The toolbar offers text copied in the last two minutes without keeping a clipboard history; sensitive clips and password fields hide the preview. Passwords, codes and wallet cards appear in grouped lists with a quick fill action.
 
