@@ -259,131 +259,155 @@ internal fun VaultOverviewScreen(
                                     .testTag("overview_modules"),
                                     userScrollEnabled = !cardStackState.expanded || isDetailVisible,
                                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 116.dp),
-                                    verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                                    verticalArrangement = Arrangement.Top) {
                                     if (currentScope == "all" && sources.any { it.locked }) item(key = "locked_notice") {
                                         Text(stringResource(R.string.vault_overview_locked_excluded, sources.count { it.locked }),
-                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(bottom = 20.dp))
                                     }
-                                    items(visibleModules, key = { it.name }, contentType = { it.name }) { module ->
+                                    visibleModules.forEachIndexed { moduleIndex, module ->
                                         val collapsed = module.name in config.collapsed
-                                        val count = when (module) {
-                                            VaultOverviewModule.RECENT -> snapshot.recentItems.size
-                                            VaultOverviewModule.CARDS -> snapshot.cards.size
-                                            VaultOverviewModule.ITEMS -> snapshot.frequentItems.size
-                                            VaultOverviewModule.FAVORITES -> snapshot.favorites.size
-                                            VaultOverviewModule.FOLDERS -> overviewFolders.size
-                                            VaultOverviewModule.DATABASES -> sources.size
-                                            else -> null
-                                        }
-                                        if (module == VaultOverviewModule.ARCHIVE || module == VaultOverviewModule.TRASH) {
-                                            OverviewNavigationRow(
-                                                title = stringResource(module.titleRes()),
-                                                icon = if (module == VaultOverviewModule.ARCHIVE) Icons.Default.Archive else Icons.Default.DeleteOutline,
-                                                count = if (module == VaultOverviewModule.ARCHIVE) snapshot.archiveCount else trashCount,
-                                                onClick = if (module == VaultOverviewModule.ARCHIVE) onArchive else onTrash,
-                                                modifier = Modifier.testTag("overview_${module.name.lowercase()}"),
-                                            )
-                                        } else Column(Modifier.testTag("overview_${module.name.lowercase()}")) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Row(Modifier.weight(1f).testTag("overview_toggle_${module.name}").clickable(
-                                                    interactionSource = remember { MutableInteractionSource() },
-                                                    indication = null,
-                                                    role = Role.Button,
-                                                ) {
-                                                    onConfigChange { it.copy(collapsed = if (collapsed) it.collapsed - module.name else it.collapsed + module.name) }
-                                                }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(if (collapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Default.ExpandMore, null, Modifier.size(18.dp))
-                                                    Text(stringResource(module.titleRes()), Modifier.padding(start = 6.dp),
-                                                        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                                    count?.let { Text(it.toString(), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                        val moduleTag = "overview_${module.name.lowercase()}"
+                                        item(key = module.name, contentType = "module_header") {
+                                            Column(Modifier.padding(top = if (moduleIndex == 0) 0.dp else 20.dp)
+                                                .then(if (module == VaultOverviewModule.ARCHIVE || module == VaultOverviewModule.TRASH) Modifier else Modifier.testTag(moduleTag))) {
+                                                val count = when (module) {
+                                                    VaultOverviewModule.RECENT -> snapshot.recentItems.size
+                                                    VaultOverviewModule.CARDS -> snapshot.cards.size
+                                                    VaultOverviewModule.ITEMS -> snapshot.frequentItems.size
+                                                    VaultOverviewModule.FAVORITES -> snapshot.favorites.size
+                                                    VaultOverviewModule.FOLDERS -> overviewFolders.size
+                                                    VaultOverviewModule.DATABASES -> sources.size
+                                                    else -> null
                                                 }
-                                                if (module == VaultOverviewModule.CARDS || module == VaultOverviewModule.ITEMS) {
-                                                    IconButton(onClick = { pinModule = module.name }, modifier = Modifier.testTag("overview_pin_${module.name.lowercase()}")) {
-                                                        Icon(Icons.Default.Add, stringResource(if (module == VaultOverviewModule.CARDS) R.string.vault_overview_pin_cards else R.string.vault_overview_pin_items))
+                                                if (module == VaultOverviewModule.ARCHIVE || module == VaultOverviewModule.TRASH) {
+                                                    OverviewNavigationRow(
+                                                        title = stringResource(module.titleRes()),
+                                                        icon = if (module == VaultOverviewModule.ARCHIVE) Icons.Default.Archive else Icons.Default.DeleteOutline,
+                                                        count = if (module == VaultOverviewModule.ARCHIVE) snapshot.archiveCount else trashCount,
+                                                        onClick = if (module == VaultOverviewModule.ARCHIVE) onArchive else onTrash,
+                                                        modifier = Modifier.testTag(moduleTag),
+                                                    )
+                                                } else {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Row(Modifier.weight(1f).testTag("overview_toggle_${module.name}").clickable(
+                                                            interactionSource = remember { MutableInteractionSource() },
+                                                            indication = null,
+                                                            role = Role.Button,
+                                                        ) {
+                                                            onConfigChange { it.copy(collapsed = if (collapsed) it.collapsed - module.name else it.collapsed + module.name) }
+                                                        }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Icon(if (collapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Default.ExpandMore, null, Modifier.size(18.dp))
+                                                            Text(stringResource(module.titleRes()), Modifier.padding(start = 6.dp),
+                                                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                                            count?.let { Text(it.toString(), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                                        }
+                                                        if (module == VaultOverviewModule.CARDS || module == VaultOverviewModule.ITEMS) {
+                                                            IconButton(onClick = { pinModule = module.name }, modifier = Modifier.testTag("overview_pin_${module.name.lowercase()}")) {
+                                                                Icon(Icons.Default.Add, stringResource(if (module == VaultOverviewModule.CARDS) R.string.vault_overview_pin_cards else R.string.vault_overview_pin_items))
+                                                            }
+                                                        } else if (module == VaultOverviewModule.FAVORITES) {
+                                                            TextButton(onClick = onFavorites) { Text(stringResource(R.string.vault_overview_view_all)) }
+                                                        }
                                                     }
-                                                } else if (module == VaultOverviewModule.FAVORITES) {
-                                                    TextButton(onClick = onFavorites) { Text(stringResource(R.string.vault_overview_view_all)) }
                                                 }
                                             }
-                                            if (!collapsed) when (module) {
-                                                VaultOverviewModule.CARDS -> if (snapshot.cards.isEmpty()) OverviewEmpty(R.string.vault_overview_empty_cards)
-                                                    else OverviewCards(walletCards, selectedCardKey, listState,
-                                                        cardStackState, isDetailVisible, onManage = { pinModule = VaultOverviewModule.CARDS.name })
-                                                VaultOverviewModule.ITEMS, VaultOverviewModule.FAVORITES -> {
-                                                    val frequent = module == VaultOverviewModule.ITEMS
-                                                    val preview = if (frequent) frequentPreview else favoritesPreview
-                                                    if (preview.isEmpty()) OverviewEmpty(if (frequent) R.string.vault_overview_empty_items else R.string.vault_overview_empty_favorites)
-                                                    else Column(verticalArrangement = Arrangement.spacedBy(GroupedItemDefaults.Spacing)) {
-                                                        preview.forEachIndexed { index, row ->
-                                                            key(row.key) {
-                                                                val shape = GroupedItemDefaults.shape(index, preview.size)
-                                                                SwipeActions(
-                                                                    onSwipeLeft = {
-                                                                        if (frequent) {
-                                                                            val identity = row.overviewIdentity()
-                                                                            onConfigChange { it.removeFrequentItems(listOf(identity)) }
-                                                                            selection.clear()
-                                                                        } else onRequestDeleteItem(row)
-                                                                    },
-                                                                    onSwipeRight = { selection.toggle(module, row.key) },
-                                                                    enabled = !isDetailVisible,
-                                                                    cardShape = shape,
-                                                                    leftActionLabel = stringResource(if (frequent) R.string.vault_overview_remove_frequent_items else R.string.swipe_action_delete),
-                                                                    leftActionIcon = if (frequent) Icons.Default.RemoveCircleOutline else Icons.Default.Delete,
-                                                                    leftActionColor = if (frequent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
-                                                                    leftActionContentColor = if (frequent) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
-                                                                ) {
-                                                                    OverviewItemRow(
-                                                                        item = row,
-                                                                        shape = shape,
-                                                                        selected = selection.isSelected(module, row.key),
-                                                                        selectionMode = selectionModule == module,
-                                                                        onClick = {
-                                                                            if (selectionModule != null) selection.toggle(module, row.key)
-                                                                            else onOpenItem(row)
-                                                                        },
-                                                                        onLongClick = { selection.toggle(module, row.key) },
-                                                                    )
-                                                                }
-                                                            }
+                                        }
+                                        if (!collapsed) when (module) {
+                                            VaultOverviewModule.CARDS -> item(key = "cards_content", contentType = "cards") {
+                                                if (snapshot.cards.isEmpty()) OverviewEmpty(R.string.vault_overview_empty_cards)
+                                                else OverviewCards(walletCards, selectedCardKey, listState,
+                                                    cardStackState, isDetailVisible, onManage = { pinModule = VaultOverviewModule.CARDS.name })
+                                            }
+                                            VaultOverviewModule.ITEMS, VaultOverviewModule.FAVORITES -> {
+                                                val frequent = module == VaultOverviewModule.ITEMS
+                                                val preview = if (frequent) frequentPreview else favoritesPreview
+                                                if (preview.isEmpty()) item(key = "${module.name}_empty", contentType = "empty") {
+                                                    OverviewEmpty(if (frequent) R.string.vault_overview_empty_items else R.string.vault_overview_empty_favorites)
+                                                } else items(preview.size, key = { "${module.name}_${preview[it].key}" }, contentType = { "selectable_item" }) { index ->
+                                                    val row = preview[index]
+                                                    val shape = GroupedItemDefaults.shape(index, preview.size)
+                                                    Box(Modifier.padding(top = if (index == 0) 0.dp else GroupedItemDefaults.Spacing)
+                                                        .testTag("${moduleTag}_rows")) {
+                                                        SwipeActions(
+                                                            onSwipeLeft = {
+                                                                if (frequent) {
+                                                                    val identity = row.overviewIdentity()
+                                                                    onConfigChange { it.removeFrequentItems(listOf(identity)) }
+                                                                    selection.clear()
+                                                                } else onRequestDeleteItem(row)
+                                                            },
+                                                            onSwipeRight = { selection.toggle(module, row.key) },
+                                                            enabled = !isDetailVisible,
+                                                            cardShape = shape,
+                                                            leftActionLabel = stringResource(if (frequent) R.string.vault_overview_remove_frequent_items else R.string.swipe_action_delete),
+                                                            leftActionIcon = if (frequent) Icons.Default.RemoveCircleOutline else Icons.Default.Delete,
+                                                            leftActionColor = if (frequent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+                                                            leftActionContentColor = if (frequent) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                                                        ) {
+                                                            OverviewItemRow(
+                                                                item = row,
+                                                                shape = shape,
+                                                                selected = selection.isSelected(module, row.key),
+                                                                selectionMode = selectionModule == module,
+                                                                onClick = {
+                                                                    if (selectionModule != null) selection.toggle(module, row.key)
+                                                                    else onOpenItem(row)
+                                                                },
+                                                                onLongClick = { selection.toggle(module, row.key) },
+                                                            )
                                                         }
                                                     }
                                                 }
-                                                VaultOverviewModule.RECENT -> {
-                                                    if (snapshot.recentItems.isEmpty()) OverviewEmpty(R.string.vault_overview_recent_empty)
-                                                    else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        snapshot.recentItems.forEachIndexed { index, row ->
-                                                            OverviewItemRow(item = row,
-                                                                shape = GroupedItemDefaults.shape(index, snapshot.recentItems.size),
-                                                                selected = false, selectionMode = false,
-                                                                onClick = { onOpenItem(row) }, rowTag = "overview_recent_${row.key}")
-                                                        }
+                                            }
+                                            VaultOverviewModule.RECENT -> {
+                                                if (snapshot.recentItems.isEmpty()) item(key = "recent_empty", contentType = "empty") {
+                                                    OverviewEmpty(R.string.vault_overview_recent_empty)
+                                                } else items(snapshot.recentItems.size, key = { "recent_${snapshot.recentItems[it].key}" }, contentType = { "recent_item" }) { index ->
+                                                    val row = snapshot.recentItems[index]
+                                                    Box(Modifier.padding(top = if (index == 0) 0.dp else 2.dp)) {
+                                                        OverviewItemRow(item = row,
+                                                            shape = GroupedItemDefaults.shape(index, snapshot.recentItems.size),
+                                                            selected = false, selectionMode = false,
+                                                            onClick = { onOpenItem(row) }, rowTag = "overview_recent_${row.key}")
                                                     }
                                                 }
-                                                VaultOverviewModule.TYPES -> VaultOverviewTypeGrid(snapshot.typeCounts, onOpenType)
-                                                VaultOverviewModule.FOLDERS -> {
-                                                    if (overviewFolders.isEmpty()) OverviewEmpty(R.string.vault_overview_empty_folders)
-                                                    else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                        overviewFolders.take(6).forEach { folder -> OverviewFolderRow(folder, sourceByKey, currentScope, onOpenFolder) }
-                                                        if (overviewFolders.size > 6) TextButton(onClick = { showAllFolders = true }) {
+                                            }
+                                            VaultOverviewModule.TYPES -> item(key = "types_content", contentType = "types") {
+                                                VaultOverviewTypeGrid(snapshot.typeCounts, onOpenType)
+                                            }
+                                            VaultOverviewModule.FOLDERS -> {
+                                                if (overviewFolders.isEmpty()) item(key = "folders_empty", contentType = "empty") {
+                                                    OverviewEmpty(R.string.vault_overview_empty_folders)
+                                                } else {
+                                                    items(overviewFolders.take(6), key = { "folder_${it.key}" }, contentType = { "folder" }) { folder ->
+                                                        Box(Modifier.padding(top = if (folder == overviewFolders.first()) 0.dp else 6.dp)) {
+                                                            OverviewFolderRow(folder, sourceByKey, currentScope, onOpenFolder)
+                                                        }
+                                                    }
+                                                    if (overviewFolders.size > 6) item(key = "all_folders") {
+                                                        TextButton(onClick = { showAllFolders = true }, modifier = Modifier.padding(top = 6.dp)) {
                                                             Text(stringResource(R.string.vault_overview_folder_list))
                                                         }
                                                     }
                                                 }
-                                                VaultOverviewModule.DATABASES -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    sources.forEach { source -> OverviewSourceRow(source, snapshot.sourceCounts[source.key],
+                                            }
+                                            VaultOverviewModule.DATABASES -> items(sources.size, key = { "source_${sources[it].key}" }, contentType = { "source" }) { index ->
+                                                val source = sources[index]
+                                                Box(Modifier.padding(top = if (index == 0) 0.dp else 6.dp)) {
+                                                    OverviewSourceRow(source, snapshot.sourceCounts[source.key],
                                                         selected = source.key == currentScope, onClick = {
                                                             if (source.locked) onSelectScope(source.key) else onOpenSource(source.key)
-                                                        }) }
+                                                        })
                                                 }
-                                                else -> Unit
                                             }
+                                            else -> Unit
                                         }
                                     }
                                     if (visibleModules.isEmpty()) item { OverviewEmpty(R.string.vault_overview_hidden_hint) }
                                     item(key = "all_items") {
-                                        FilledTonalButton(onClick = onAllItems, modifier = Modifier.fillMaxWidth().testTag("overview_all_items")) {
+                                        FilledTonalButton(onClick = onAllItems, modifier = Modifier.padding(top = 20.dp).fillMaxWidth().testTag("overview_all_items")) {
                                             Text(stringResource(R.string.vault_overview_all_items))
                                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.padding(start = 8.dp).size(18.dp))
                                         }

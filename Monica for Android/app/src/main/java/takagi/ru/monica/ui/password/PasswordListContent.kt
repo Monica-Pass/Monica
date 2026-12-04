@@ -293,11 +293,11 @@ private fun QuickStatusKeePassSyncState.dialogSuppressionKey(): String {
     return "$databaseId:$status:$phase:$coordinatorPhase:$coordinatorErrorKind:$coordinatorErrorMessage"
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PasswordListInitialLoadingIndicator() {
-    androidx.compose.material3.LoadingIndicator(
-        modifier = Modifier.size(64.dp),
+    // This short first-load state must not build a polygon morph sequence on Main.
+    androidx.compose.material3.CircularProgressIndicator(
+        modifier = Modifier.size(48.dp),
         color = MaterialTheme.colorScheme.primary
     )
 }

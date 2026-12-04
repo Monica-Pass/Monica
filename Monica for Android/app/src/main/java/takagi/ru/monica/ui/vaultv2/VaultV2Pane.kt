@@ -480,7 +480,7 @@ private const val VAULT_V2_EMPTY_STATE_DEBOUNCE_MS = 220L
 private const val VAULT_V2_CATEGORY_FILTER_SCOPE = "vault_v2"
 private const val MONICA_MANUAL_STACK_GROUP_FIELD_TITLE = "__monica_manual_stack_group"
 private const val MONICA_NO_STACK_FIELD_TITLE = "__monica_no_stack"
-private val vaultV2Transliterator: Transliterator by lazy(LazyThreadSafetyMode.NONE) {
+private val vaultV2Transliterator: Transliterator by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
 	Transliterator.getInstance("Any-Latin; Latin-ASCII")
 }
 
@@ -1511,42 +1511,14 @@ private fun buildVaultV2DisplayListStateFromItems(
 	)
 }
 
-internal fun buildVaultV2InitialDisplayListState(
-	currentPasswordEntries: List<PasswordEntry>,
-	config: VaultV2VisibleListConfig,
+// Composition may reuse a prepared snapshot, but must never build a cold list.
+internal fun seedVaultV2DisplayListState(
 	retainedComputedItems: List<VaultV2Item>?,
 	retainedVisibleListState: VaultV2VisibleListState?,
-): VaultV2DisplayListState {
-	if (retainedComputedItems != null && retainedVisibleListState != null) {
-		return VaultV2DisplayListState(
-			allItemsRaw = retainedComputedItems,
-			visibleListState = retainedVisibleListState,
-		)
-	}
-	return buildVaultV2DisplayListState(
-		computedItems = retainedVisibleListState?.filteredItems.orEmpty(),
-		currentPasswordEntries = currentPasswordEntries,
-		config = config,
-	)
-}
-
-private fun buildVaultV2InitialDisplayListStateFromItems(
-	currentPasswordItems: Lazy<List<VaultV2Item>>,
-	config: VaultV2VisibleListConfig,
-	retainedComputedItems: List<VaultV2Item>?,
-	retainedVisibleListState: VaultV2VisibleListState?,
-): VaultV2DisplayListState {
-	if (retainedComputedItems != null && retainedVisibleListState != null) {
-		return VaultV2DisplayListState(
-			allItemsRaw = retainedComputedItems,
-			visibleListState = retainedVisibleListState,
-		)
-	}
-	return buildVaultV2DisplayListStateFromItems(
-		computedItems = retainedVisibleListState?.filteredItems.orEmpty(),
-		currentPasswordItems = currentPasswordItems.value,
-		config = config,
-	)
+): VaultV2DisplayListState = if (retainedComputedItems != null && retainedVisibleListState != null) {
+	VaultV2DisplayListState(retainedComputedItems, retainedVisibleListState)
+} else {
+	VaultV2DisplayListState(emptyList(), VaultV2VisibleListState())
 }
 
 @OptIn(
@@ -2995,9 +2967,7 @@ fun VaultV2Pane(
 		if (showOverview) VaultV2DisplayListState(
 			allItemsRaw = computedSnapshotSeed.value.allItemsRaw,
 			visibleListState = VaultV2VisibleListState(),
-		) else buildVaultV2InitialDisplayListStateFromItems(
-			currentPasswordItems = currentPasswordItems,
-			config = visibleListConfig,
+		) else seedVaultV2DisplayListState(
 			retainedComputedItems = computedSnapshotSeed.value.allItemsRaw
 				.takeIf { computedSnapshotSeed.hasSnapshot },
 			retainedVisibleListState = visibleSnapshotSeed.value
@@ -3041,14 +3011,9 @@ fun VaultV2Pane(
 			}
 		}
 	}
-	// The overview can publish a fast first snapshot from password rows while secondary
-	// item payloads are still being decoded. The full computed snapshot replaces it later.
-	val overviewItems = if (computedListStateAsync.hasComputed) {
-		computedListState.allItemsRaw
-	} else {
-		currentPasswordItems.value
-	}
-	val allItems = if (showOverview) overviewItems else displayedListState.allItemsRaw
+	// Reading the lazy password batch here can either perform ICU work on Main or
+	// block Main behind the worker. Only consume the asynchronous stage's result.
+	val allItems = if (showOverview) computedListState.allItemsRaw else displayedListState.allItemsRaw
 	val visibleListState = displayedListState.visibleListState
 	LaunchedEffect(
 		visibleSnapshotKey,
@@ -3394,7 +3359,7 @@ fun VaultV2Pane(
 	) {
 		if (showOverview) {
 			VaultOverviewContent(
-				itemsReady = selectedPasswordEntriesReady,
+				itemsReady = selectedPasswordEntriesReady && computedListStateAsync.hasComputed,
 				allItems = allItems, archivedPasswords = archivedPasswordEntries, archivedSecureItems = archivedSecureItems, categories = categories,
 				keepassDatabases = keepassDatabases, mdbxDatabases = mdbxDatabases, bitwardenVaults = bitwardenVaults,
 				passwordViewModel = passwordViewModel, localKeePassViewModel = localKeePassViewModel,
@@ -5664,7 +5629,9 @@ internal fun normalizeAsciiVaultV2SortKey(raw: String): String? {
 private fun normalizedVaultV2SortKey(raw: String): String {
 	normalizeAsciiVaultV2SortKey(raw)?.let { return it }
 	val trimmed = raw.trim()
-	val latin = vaultV2Transliterator.transliterate(trimmed)
+	// Password and secondary batches may reach ICU together on different workers.
+	val transliterator = vaultV2Transliterator
+	val latin = synchronized(transliterator) { transliterator.transliterate(trimmed) }
 	val normalized = buildString(latin.length) {
 		latin.forEach { char ->
 			when {

@@ -1,0 +1,667 @@
+{
+  "fd-accepted01": {
+    "phase": "accepted01",
+    "entries": 3000,
+    "coldOverview": {
+      "elapsedMs": 2898,
+      "pulseCount": 136,
+      "maxDispatchDelayMs": 411,
+      "p95DispatchDelayMs": 1,
+      "delaysOver32Ms": 3
+    },
+    "openList": {
+      "elapsedMs": 1233,
+      "pulseCount": 20,
+      "maxDispatchDelayMs": 704,
+      "p95DispatchDelayMs": 704,
+      "delaysOver32Ms": 2
+    },
+    "returnOverview": {
+      "elapsedMs": 641,
+      "pulseCount": 22,
+      "maxDispatchDelayMs": 280,
+      "p95DispatchDelayMs": 17,
+      "delaysOver32Ms": 1
+    },
+    "driverSeconds": 9.266965499991784
+  },
+  "fd-accepted02": {
+    "phase": "accepted02",
+    "entries": 3000,
+    "coldOverview": {
+      "elapsedMs": 2876,
+      "pulseCount": 135,
+      "maxDispatchDelayMs": 465,
+      "p95DispatchDelayMs": 1,
+      "delaysOver32Ms": 2
+    },
+    "openList": {
+      "elapsedMs": 1170,
+      "pulseCount": 20,
+      "maxDispatchDelayMs": 661,
+      "p95DispatchDelayMs": 661,
+      "delaysOver32Ms": 2
+    },
+    "returnOverview": {
+      "elapsedMs": 584,
+      "pulseCount": 21,
+      "maxDispatchDelayMs": 250,
+      "p95DispatchDelayMs": 8,
+      "delaysOver32Ms": 1
+    },
+    "driverSeconds": 8.32292539998889
+  },
+  "fd-external-new01": {
+    "phase": "new01",
+    "edition": "fd",
+    "apkSha256": "03372fa95e25c7048af71e2fb07a1543eeacb628aeed98b15937489c18a2d44d",
+    "entries": 3000,
+    "compilation": "verify",
+    "density": "Physical density: 280\nOverride density: 420",
+    "size": "Physical size: 1080x1920",
+    "sampling": "6 seconds after IME unlock, before hierarchy check; Android gfxinfo histogram, not individual FrameMetrics",
+    "renderedFrames": 132,
+    "jankyFrames": 5,
+    "p95Ms": 23,
+    "p99Ms": 150,
+    "slowestBucketMs": 150,
+    "histogram": {
+      "17": 111,
+      "18": 12,
+      "20": 1,
+      "22": 1,
+      "23": 1,
+      "28": 1,
+      "34": 1,
+      "97": 1,
+      "150": 3
+    },
+    "driverSeconds": 8.45699639999657
+  },
+  "fd-external-new02": {
+    "phase": "new02",
+    "edition": "fd",
+    "apkSha256": "03372fa95e25c7048af71e2fb07a1543eeacb628aeed98b15937489c18a2d44d",
+    "entries": 3000,
+    "compilation": "verify",
+    "density": "Physical density: 280\nOverride density: 420",
+    "size": "Physical size: 1080x1920",
+    "sampling": "6 seconds after IME unlock, before hierarchy check; Android gfxinfo histogram, not individual FrameMetrics",
+    "renderedFrames": 131,
+    "jankyFrames": 6,
+    "p95Ms": 32,
+    "p99Ms": 200,
+    "slowestBucketMs": 200,
+    "histogram": {
+      "5": 5,
+      "6": 1,
+      "17": 110,
+      "18": 4,
+      "19": 1,
+      "21": 2,
+      "23": 1,
+      "32": 1,
+      "34": 1,
+      "36": 1,
+      "133": 1,
+      "150": 1,
+      "200": 2
+    },
+    "driverSeconds": 8.442650799988769
+  },
+  "fd-external-old03": {
+    "phase": "old03",
+    "edition": "fd",
+    "apkSha256": "74ce3fcb83d7761dbffee66ff78571c875660fe565de9f9481ba2dd7c3af0fd1",
+    "entries": 3000,
+    "compilation": "verify",
+    "density": "Physical density: 280\nOverride density: 420",
+    "size": "Physical size: 1080x1920",
+    "sampling": "6 seconds after IME unlock, before hierarchy check; Android gfxinfo histogram, not individual FrameMetrics",
+    "renderedFrames": 30,
+    "jankyFrames": 6,
+    "p95Ms": 1650,
+    "p99Ms": 1800,
+    "slowestBucketMs": 1800,
+    "histogram": {
+      "17": 16,
+      "18": 2,
+      "20": 2,
+      "21": 1,
+      "24": 1,
+      "25": 1,
+      "27": 1,
+      "31": 1,
+      "109": 1,
+      "150": 2,
+      "1650": 1,
+      "1800": 1
+    },
+    "driverSeconds": 8.40148319999571
+  },
+  "fd-external-old04": {
+    "phase": "old04",
+    "edition": "fd",
+    "apkSha256": "74ce3fcb83d7761dbffee66ff78571c875660fe565de9f9481ba2dd7c3af0fd1",
+    "entries": 3000,
+    "compilation": "verify",
+    "density": "Physical density: 280\nOverride density: 420",
+    "size": "Physical size: 1080x1920",
+    "sampling": "6 seconds after IME unlock, before hierarchy check; Android gfxinfo histogram, not individual FrameMetrics",
+    "renderedFrames": 30,
+    "jankyFrames": 8,
+    "p95Ms": 1550,
+    "p99Ms": 1700,
+    "slowestBucketMs": 1700,
+    "histogram": {
+      "5": 4,
+      "8": 2,
+      "9": 2,
+      "11": 1,
+      "17": 9,
+      "24": 1,
+      "27": 1,
+      "29": 1,
+      "30": 1,
+      "32": 1,
+      "42": 1,
+      "57": 1,
+      "121": 1,
+      "150": 2,
+      "1550": 1,
+      "1700": 1
+    },
+    "driverSeconds": 8.423275300010573
+  },
+  "fd-login-detail-final01": {
+    "phase": "login-detail-final01",
+    "entries": 3000,
+    "loginToOverview": {
+      "elapsedMs": 2889,
+      "pulseCount": 137,
+      "maxDispatchDelayMs": 410,
+      "p95DispatchDelayMs": 3,
+      "delaysOver32Ms": 3
+    },
+    "driverSeconds": 8.29809060000116
+  },
+  "fd-stage2-final01": {
+    "phase": "stage2-final01",
+    "entries": 3000,
+    "coldOverview": {
+      "elapsedMs": 2593,
+      "pulseCount": 119,
+      "maxDispatchDelayMs": 441,
+      "p95DispatchDelayMs": 1,
+      "delaysOver32Ms": 2
+    },
+    "openList": {
+      "elapsedMs": 1071,
+      "pulseCount": 20,
+      "maxDispatchDelayMs": 507,
+      "p95DispatchDelayMs": 507,
+      "delaysOver32Ms": 3
+    },
+    "returnOverview": {
+      "elapsedMs": 466,
+      "pulseCount": 20,
+      "maxDispatchDelayMs": 155,
+      "p95DispatchDelayMs": 155,
+      "delaysOver32Ms": 1
+    },
+    "driverSeconds": 7.983647699991707
+  },
+  "main-accepted01": {
+    "phase": "accepted01",
+    "entries": 3000,
+    "coldOverview": {
+      "elapsedMs": 2618,
+      "pulseCount": 122,
+      "maxDispatchDelayMs": 425,
+      "p95DispatchDelayMs": 1,
+      "delaysOver32Ms": 2
+    },
+    "openList": {
+      "elapsedMs": 1175,
+      "pulseCount": 20,
+      "maxDispatchDelayMs": 655,
+      "p95DispatchDelayMs": 655,
+      "delaysOver32Ms": 2
+    },
+    "returnOverview": {
+      "elapsedMs": 616,
+      "pulseCount": 22,
+      "maxDispatchDelayMs": 252,
+      "p95DispatchDelayMs": 19,
+      "delaysOver32Ms": 1
+    },
+    "driverSeconds": 8.207757199998014
+  },
+  "main-accepted02": {
+    "phase": "accepted02",
+    "entries": 3000,
+    "coldOverview": {
+      "elapsedMs": 3009,
+      "pulseCount": 140,
+      "maxDispatchDelayMs": 470,
+      "p95DispatchDelayMs": 1,
+      "delaysOver32Ms": 3
+    },
+    "openList": {
+      "elapsedMs": 1306,
+      "pulseCount": 21,
+      "maxDispatchDelayMs": 758,
+      "p95DispatchDelayMs": 160,
+      "delaysOver32Ms": 2
+    },
+    "returnOverview": {
+      "elapsedMs": 629,
+      "pulseCount": 21,
+      "maxDispatchDelayMs": 289,
+      "p95DispatchDelayMs": 11,
+      "delaysOver32Ms": 1
+    },
+    "driverSeconds": 9.023654999997234
+  },
+  "main-baseline02": {
+    "phase": "baseline02",
+    "entries": 3000,
+    "coldOverview": {
+      "elapsedMs": 2993,
+      "pulseCount": 31,
+      "maxDispatchDelayMs": 1886,
+      "p95DispatchDelayMs": 480,
+      "delaysOver32Ms": 3
+    },
+    "openList": {
+      "elapsedMs": 1535,
+      "pulseCount": 33,
+      "maxDispatchDelayMs": 730,
+      "p95DispatchDelayMs": 129,
+      "delaysOver32Ms": 4
+    },
+    "returnOverview": {
+      "elapsedMs": 589,
+      "pulseCount": 22,
+      "maxDispatchDelayMs": 236,
+      "p95DispatchDelayMs": 8,
+      "delaysOver32Ms": 1
+    },
+    "driverSeconds": 9.359179099992616
+  },
+  "main-baseline03": {
+    "phase": "baseline03",
+    "entries": 3000,
+    "coldOverview": {
+      "elapsedMs": 2931,
+      "pulseCount": 31,
+      "maxDispatchDelayMs": 1755,
+      "p95DispatchDelayMs": 455,
+      "delaysOver32Ms": 3
+    },
+    "openList": {
+      "elapsedMs": 1274,
+      "pulseCount": 19,
+      "maxDispatchDelayMs": 760,
+      "p95DispatchDelayMs": 760,
+      "delaysOver32Ms": 2
+    },
+    "returnOverview": {
+      "elapsedMs": 577,
+      "pulseCount": 21,
+      "maxDispatchDelayMs": 236,
+      "p95DispatchDelayMs": 13,
+      "delaysOver32Ms": 1
+    },
+    "driverSeconds": 8.613136999978451
+  },
+  "main-external-lazy01": {
+    "phase": "lazy01",
+    "edition": "main",
+    "apkSha256": "35eda03e203d285c1b00de3ef3dfcf44689ff1d42781d43575f8bbdbc92c2d6b",
+    "entries": 3000,
+    "compilation": "verify",
+    "sampling": "6 seconds after IME unlock, before hierarchy check; Android gfxinfo histogram, not individual FrameMetrics",
+    "renderedFrames": 141,
+    "jankyFrames": 6,
+    "p95Ms": 28,
+    "p99Ms": 250,
+    "slowestBucketMs": 350,
+    "histogram": {
+      "17": 109,
+      "18": 20,
+      "19": 1,
+      "25": 1,
+      "26": 1,
+      "27": 1,
+      "28": 1,
+      "32": 1,
+      "38": 2,
+      "150": 1,
+      "250": 2,
+      "350": 1
+    },
+    "driverSeconds": 8.593833199993242
+  },
+  "main-external-new01": {
+    "phase": "new01",
+    "edition": "main",
+    "apkSha256": "38511e029aa6d0c637845444256425738f0a0fa6f891060a769ace6a445d3f62",
+    "entries": 3000,
+    "compilation": "verify",
+    "density": "Physical density: 280\nOverride density: 420",
+    "size": "Physical size: 1080x1920",
+    "sampling": "6 seconds after IME unlock, before hierarchy check; Android gfxinfo histogram, not individual FrameMetrics",
+    "renderedFrames": 124,
+    "jankyFrames": 7,
+    "p95Ms": 27,
+    "p99Ms": 150,
+    "slowestBucketMs": 150,
+    "histogram": {
+      "5": 9,
+      "17": 99,
+      "18": 5,
+      "19": 1,
+      "20": 1,
+      "23": 1,
+      "25": 1,
+      "27": 1,
+      "30": 1,
+      "61": 1,
+      "81": 1,
+      "97": 1,
+      "150": 2
+    },
+    "driverSeconds": 8.412229600013234
+  },
+  "main-external-new02": {
+    "phase": "new02",
+    "edition": "main",
+    "apkSha256": "38511e029aa6d0c637845444256425738f0a0fa6f891060a769ace6a445d3f62",
+    "entries": 3000,
+    "compilation": "verify",
+    "density": "Physical density: 280\nOverride density: 420",
+    "size": "Physical size: 1080x1920",
+    "sampling": "6 seconds after IME unlock, before hierarchy check; Android gfxinfo histogram, not individual FrameMetrics",
+    "renderedFrames": 129,
+    "jankyFrames": 7,
+    "p95Ms": 34,
+    "p99Ms": 150,
+    "slowestBucketMs": 200,
+    "histogram": {
+      "17": 114,
+      "18": 4,
+      "24": 1,
+      "25": 1,
+      "27": 1,
+      "34": 2,
+      "44": 1,
+      "57": 1,
+      "129": 1,
+      "150": 2,
+      "200": 1
+    },
+    "driverSeconds": 8.4227155999979
+  },
+  "main-external-old01": {
+    "phase": "old01",
+    "edition": "main",
+    "apkSha256": "5dca6b760ca41c42766e7bfe11be31a5d42df3c342fe523a65581df35fa60b0d",
+    "entries": 3000,
+    "compilation": "verify",
+    "sampling": "6 seconds after IME unlock, before hierarchy check; Android gfxinfo histogram, not individual FrameMetrics",
+    "renderedFrames": 30,
+    "jankyFrames": 7,
+    "p95Ms": 1700,
+    "p99Ms": 1850,
+    "slowestBucketMs": 1850,
+    "histogram": {
+      "17": 20,
+      "18": 1,
+      "24": 1,
+      "28": 1,
+      "30": 1,
+      "34": 1,
+      "150": 2,
+      "200": 1,
+      "1700": 1,
+      "1850": 1
+    },
+    "driverSeconds": 8.558821100014029
+  },
+  "main-external-old02": {
+    "phase": "old02",
+    "edition": "main",
+    "apkSha256": "5dca6b760ca41c42766e7bfe11be31a5d42df3c342fe523a65581df35fa60b0d",
+    "entries": 3000,
+    "compilation": "verify",
+    "sampling": "6 seconds after IME unlock, before hierarchy check; Android gfxinfo histogram, not individual FrameMetrics",
+    "renderedFrames": 32,
+    "jankyFrames": 8,
+    "p95Ms": 1950,
+    "p99Ms": 2200,
+    "slowestBucketMs": 2200,
+    "histogram": {
+      "5": 7,
+      "6": 1,
+      "17": 8,
+      "18": 4,
+      "24": 1,
+      "28": 1,
+      "29": 1,
+      "38": 1,
+      "42": 1,
+      "65": 1,
+      "77": 1,
+      "200": 2,
+      "300": 1,
+      "1950": 1,
+      "2200": 1
+    },
+    "driverSeconds": 8.640378099982627
+  },
+  "main-external-old03": {
+    "phase": "old03",
+    "edition": "main",
+    "apkSha256": "5dca6b760ca41c42766e7bfe11be31a5d42df3c342fe523a65581df35fa60b0d",
+    "entries": 3000,
+    "compilation": "verify",
+    "density": "Physical density: 280\nOverride density: 420",
+    "size": "Physical size: 1080x1920",
+    "sampling": "6 seconds after IME unlock, before hierarchy check; Android gfxinfo histogram, not individual FrameMetrics",
+    "renderedFrames": 30,
+    "jankyFrames": 6,
+    "p95Ms": 1500,
+    "p99Ms": 1650,
+    "slowestBucketMs": 1650,
+    "histogram": {
+      "17": 17,
+      "22": 1,
+      "23": 2,
+      "24": 3,
+      "25": 1,
+      "27": 1,
+      "105": 1,
+      "150": 2,
+      "1500": 1,
+      "1650": 1
+    },
+    "driverSeconds": 8.409203700022772
+  },
+  "main-external-old04": {
+    "phase": "old04",
+    "edition": "main",
+    "apkSha256": "5dca6b760ca41c42766e7bfe11be31a5d42df3c342fe523a65581df35fa60b0d",
+    "entries": 3000,
+    "compilation": "verify",
+    "density": "Physical density: 280\nOverride density: 420",
+    "size": "Physical size: 1080x1920",
+    "sampling": "6 seconds after IME unlock, before hierarchy check; Android gfxinfo histogram, not individual FrameMetrics",
+    "renderedFrames": 30,
+    "jankyFrames": 8,
+    "p95Ms": 1600,
+    "p99Ms": 1850,
+    "slowestBucketMs": 1850,
+    "histogram": {
+      "5": 6,
+      "9": 1,
+      "13": 1,
+      "17": 9,
+      "18": 3,
+      "26": 1,
+      "38": 2,
+      "42": 1,
+      "57": 1,
+      "129": 1,
+      "150": 1,
+      "200": 1,
+      "1600": 1,
+      "1850": 1
+    },
+    "driverSeconds": 8.444363599992357
+  },
+  "main-login-detail-before01": {
+    "phase": "login-detail-before01",
+    "entries": 3000,
+    "loginToOverview": {
+      "elapsedMs": 3381,
+      "pulseCount": 150,
+      "maxDispatchDelayMs": 547,
+      "p95DispatchDelayMs": 2,
+      "delaysOver32Ms": 3
+    },
+    "driverSeconds": 11.362484600016614
+  },
+  "main-login-detail-compiled-diagnostic01": {
+    "phase": "login-detail-compiled-diagnostic01",
+    "entries": 3000,
+    "loginToOverview": {
+      "elapsedMs": 3999,
+      "pulseCount": 166,
+      "maxDispatchDelayMs": 609,
+      "p95DispatchDelayMs": 1,
+      "delaysOver32Ms": 3
+    },
+    "driverSeconds": 8.087085800012574
+  },
+  "main-login-detail-final01": {
+    "phase": "login-detail-final01",
+    "entries": 3000,
+    "loginToOverview": {
+      "elapsedMs": 2915,
+      "pulseCount": 136,
+      "maxDispatchDelayMs": 476,
+      "p95DispatchDelayMs": 1,
+      "delaysOver32Ms": 3
+    },
+    "driverSeconds": 7.987770100007765
+  },
+  "main-login-detail-lazy01": {
+    "phase": "login-detail-lazy01",
+    "entries": 3000,
+    "loginToOverview": {
+      "elapsedMs": 3468,
+      "pulseCount": 158,
+      "maxDispatchDelayMs": 474,
+      "p95DispatchDelayMs": 2,
+      "delaysOver32Ms": 3
+    },
+    "driverSeconds": 10.131503900018288
+  },
+  "main-stage2-final01": {
+    "phase": "stage2-final01",
+    "entries": 3000,
+    "coldOverview": {
+      "elapsedMs": 2699,
+      "pulseCount": 128,
+      "maxDispatchDelayMs": 426,
+      "p95DispatchDelayMs": 1,
+      "delaysOver32Ms": 2
+    },
+    "openList": {
+      "elapsedMs": 1099,
+      "pulseCount": 21,
+      "maxDispatchDelayMs": 462,
+      "p95DispatchDelayMs": 162,
+      "delaysOver32Ms": 3
+    },
+    "returnOverview": {
+      "elapsedMs": 502,
+      "pulseCount": 21,
+      "maxDispatchDelayMs": 173,
+      "p95DispatchDelayMs": 1,
+      "delaysOver32Ms": 1
+    },
+    "driverSeconds": 8.543986500008032
+  },
+  "verification": {
+    "main": {
+      "sourceSha256": {
+        "app/src/androidTest/java/takagi/ru/monica/ui/vaultv2/VaultMainThreadProbe.kt": "8d62117511d2a43d3eb8120c752a9573499a6945b837d7decbeed4248b610e89",
+        "app/src/androidTest/java/takagi/ru/monica/ui/vaultv2/VaultOverviewPaneTest.kt": "258d1286de0762fd3a2b867b6c7abc8909a3efcdfea4da19436c3813b786338d",
+        "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt": "e8b50fb68f99ff27da0bbdd852bb0fd4d0278a334f2e375e6425180a5f748daf",
+        "app/src/test/java/takagi/ru/monica/ui/vaultv2/VaultV2FirstFramePipelineGuardTest.kt": "141cfbc3ac798026435948e5fac06f2086fc5aca3ca398e18fb80e12ba9d9263",
+        "app/src/test/java/takagi/ru/monica/ui/vaultv2/VaultV2SecurityWiringGuardTest.kt": "701b9f8a6babb45e0a65d262dbd51df0dc6edfa3942e4fb23feab7e9ff9ff7c9",
+        "app/src/androidTest/java/takagi/ru/monica/ui/vaultv2/VaultLoginPerformanceTest.kt": "c627549c0bf94b2ae6372c8a72eca6d30522cb23f691f59f45130b80ab6827d8",
+        "app/src/androidTest/java/takagi/ru/monica/ui/vaultv2/VaultOverviewScreenTest.kt": "9a854ff60262352a2266cbe0d987a871b208f79ff93af0f366bcb9edd77b5ff7",
+        "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultOverviewScreen.kt": "95619f3594372f35c9926bab812f35a2e0b8c7adc64e1657c756b522d3d948e1",
+        "app/src/main/java/takagi/ru/monica/ui/password/PasswordListContent.kt": "f819ba4de377a23d5443eb44839a9832d89a9570987dc7b2bb6d1086fae42a3d"
+      },
+      "apkSha256": {
+        "Monica-Android-x86_64-1.0.333-26120412-99.APK": "38511e029aa6d0c637845444256425738f0a0fa6f891060a769ace6a445d3f62",
+        "app-debug-androidTest.apk": "d754978c484e00adc6134c6d6c9fa3ffefb1bda6098b146579dca2139d447b3e"
+      },
+      "jvm": {
+        "tests": 109,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "deviceBatch": {
+        "executed": 48,
+        "passed": 46,
+        "failed": 2,
+        "seconds": 125.521
+      },
+      "additionalRealLoginPassed": 1,
+      "knownFailures": [
+        "groupedSearchResultsKeepSelectionSwipeAndSingleResultNavigation",
+        "sharedTopBarSearchKeepsResultsAfterImeActionAndRestoresTheOverview"
+      ]
+    },
+    "fd": {
+      "sourceSha256": {
+        "app/src/androidTest/java/takagi/ru/monica/ui/vaultv2/VaultMainThreadProbe.kt": "8d62117511d2a43d3eb8120c752a9573499a6945b837d7decbeed4248b610e89",
+        "app/src/androidTest/java/takagi/ru/monica/ui/vaultv2/VaultOverviewPaneTest.kt": "258d1286de0762fd3a2b867b6c7abc8909a3efcdfea4da19436c3813b786338d",
+        "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt": "e8b50fb68f99ff27da0bbdd852bb0fd4d0278a334f2e375e6425180a5f748daf",
+        "app/src/test/java/takagi/ru/monica/ui/vaultv2/VaultV2FirstFramePipelineGuardTest.kt": "141cfbc3ac798026435948e5fac06f2086fc5aca3ca398e18fb80e12ba9d9263",
+        "app/src/test/java/takagi/ru/monica/ui/vaultv2/VaultV2SecurityWiringGuardTest.kt": "0767e190877e87af0618429fe0ae87ebc50aec511bebc52b6e721bd067f79876",
+        "app/src/androidTest/java/takagi/ru/monica/ui/vaultv2/VaultLoginPerformanceTest.kt": "c627549c0bf94b2ae6372c8a72eca6d30522cb23f691f59f45130b80ab6827d8",
+        "app/src/androidTest/java/takagi/ru/monica/ui/vaultv2/VaultOverviewScreenTest.kt": "9a854ff60262352a2266cbe0d987a871b208f79ff93af0f366bcb9edd77b5ff7",
+        "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultOverviewScreen.kt": "95619f3594372f35c9926bab812f35a2e0b8c7adc64e1657c756b522d3d948e1",
+        "app/src/main/java/takagi/ru/monica/ui/password/PasswordListContent.kt": "f819ba4de377a23d5443eb44839a9832d89a9570987dc7b2bb6d1086fae42a3d"
+      },
+      "apkSha256": {
+        "Monica-Android-x86_64-1.0.333.apk": "03372fa95e25c7048af71e2fb07a1543eeacb628aeed98b15937489c18a2d44d",
+        "app-debug-androidTest.apk": "765b0277ab6eb6b44a1ce87e08ba56df5a9f8935757c7802462812f3d168f91a"
+      },
+      "jvm": {
+        "tests": 109,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "deviceBatch": {
+        "executed": 48,
+        "passed": 46,
+        "failed": 2,
+        "seconds": 111.593
+      },
+      "additionalRealLoginPassed": 1,
+      "knownFailures": [
+        "groupedSearchResultsKeepSelectionSwipeAndSingleResultNavigation",
+        "sharedTopBarSearchKeepsResultsAfterImeActionAndRestoresTheOverview"
+      ]
+    }
+  }
+}
