@@ -3443,14 +3443,35 @@ fun VaultV2Pane(
 						}
 					}
 					if (!state.isArchiveView) {
-						Box {
 						IconButton(onClick = { isStorageFilterSheetVisible = true }) {
 							Icon(
 								imageVector = Icons.Default.Folder,
 								contentDescription = stringResource(R.string.category),
 							)
 						}
-						if (appSettings.categorySelectionUiMode == CategorySelectionUiMode.CHIP_MENU) {
+					}
+					IconButton(onClick = { isSearchExpanded = true }) {
+						Icon(
+							imageVector = Icons.Default.Search,
+							contentDescription = stringResource(R.string.search),
+						)
+					}
+					Box {
+						IconButton(
+							onClick = {
+								if (isAuthenticated) {
+									isTopActionsMenuExpanded = true
+								}
+							},
+							enabled = isAuthenticated
+						) {
+							Icon(
+								imageVector = Icons.Default.MoreVert,
+								contentDescription = stringResource(R.string.more_options),
+							)
+						}
+						// Match PasswordListTopSection: anchor the filter at the trailing action.
+						if (!state.isArchiveView && appSettings.categorySelectionUiMode == CategorySelectionUiMode.CHIP_MENU) {
 						takagi.ru.monica.ui.PasswordFilterPanel(
 							expanded = isStorageFilterSheetVisible,
 							onDismissRequest = { isStorageFilterSheetVisible = false },
@@ -3598,28 +3619,6 @@ fun VaultV2Pane(
 									getKeePassGroups = localKeePassViewModel::getGroups,
 								)
 							}
-						}
-						}
-					}
-					IconButton(onClick = { isSearchExpanded = true }) {
-						Icon(
-							imageVector = Icons.Default.Search,
-							contentDescription = stringResource(R.string.search),
-						)
-					}
-					Box {
-						IconButton(
-							onClick = {
-								if (isAuthenticated) {
-									isTopActionsMenuExpanded = true
-								}
-							},
-							enabled = isAuthenticated
-						) {
-							Icon(
-								imageVector = Icons.Default.MoreVert,
-								contentDescription = stringResource(R.string.more_options),
-							)
 						}
 					PasswordTopActionsDropdownMenu(
 						expanded = isAuthenticated && isTopActionsMenuExpanded,

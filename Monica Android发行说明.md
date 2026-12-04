@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **筛选菜单定位**：密码库列表的筛选菜单与密码页统一从顶栏右侧弹出，修复误贴左侧的问题，保留原筛选与返回操作。
+
 - **密码堆叠动效**：修复主页面误跳过堆叠动效、展开收起直接切换的问题；密码页与密码库概览统一使用展开动画设置。折叠外观统一为两层浅叠卡，底卡随主卡高度变化，不再因数量或有无网址出现厚度差异。数量图标、标题与按钮连续过渡，消除中间叠字；展开箭头旋转一圈、缩小移入右上角，收起可中途反向。展开和收起改用可中断的连续弹簧过渡，统一淡入淡出节奏，减少圆角、阴影的逐帧界面更新；自动与手动堆叠统一节奏，保留原有点击与选择，尊重减少动画设置。
 
 - **笔记编辑界面**：新建与编辑笔记采用 M3E 色块分组、编辑/预览形变切换和弹簧按压反馈；标签、自定义字段与图片入口更清楚，格式工具栏与保存按钮统一放在底部并避让键盘。修复 Markdown 列表待办已勾选却仍显示未选中的问题；保留全屏编辑、草稿和原有保存逻辑，不变更数据库。
@@ -41,6 +43,8 @@
 - **版本与链接**：新增可离线搜索和阅读的开源许可证。Android 12 及以上的版本与更新弹窗支持背景模糊。
 
 ## English
+
+- **Filter menu placement**: Vault list filters now open from the trailing top-bar anchor, matching Passwords instead of falling back to the left edge. Filter actions and Back behavior are retained.
 
 - **Password stack motion**: Fix stacks appearing and disappearing instantly on the main screen by honoring the local expansion setting in Passwords and Vault overview. Collapsed stacks use two shallow rear cards sized to the front card, keeping depth consistent across counts and subtitle heights. Count icon, title and toggle move continuously without overlapping labels; the arrow turns once and shrinks into the corner, with reversible collapse. interruptible spring transitions make expansion and collapse continuous, with coordinated fades and draw-phase decoration updates. Automatic and manual stacks share the motion while retaining click/selection behavior and reduced-motion support.
 

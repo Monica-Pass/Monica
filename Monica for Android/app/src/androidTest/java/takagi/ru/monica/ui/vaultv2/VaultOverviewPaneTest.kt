@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -78,6 +79,7 @@ class VaultOverviewPaneTest {
     private lateinit var testPasswordModel: PasswordViewModel
     private lateinit var testKeepassModel: LocalKeePassViewModel
     private var fixtureFontScale by mutableFloatStateOf(1f)
+    private var fixtureInterfaceScale by mutableFloatStateOf(1f)
     private var testBitwardenVaults by mutableStateOf<List<BitwardenVault>>(emptyList())
 
     @Before fun prepareVault(): Unit = runBlocking {
@@ -138,7 +140,7 @@ class VaultOverviewPaneTest {
                 }
             }
             CompositionLocalProvider(
-                LocalDensity provides androidx.compose.ui.unit.Density(LocalDensity.current.density, fixtureFontScale),
+                LocalDensity provides androidx.compose.ui.unit.Density(LocalDensity.current.density * fixtureInterfaceScale, fixtureFontScale),
                 takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled provides !reduceFolderMotion,
             ) {
             MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
@@ -159,7 +161,7 @@ class VaultOverviewPaneTest {
                     onOpenBillingAddress = {}, onOpenNote = {}, onOpenPasskey = {}, onOpenMdbxCommitHistory = {},
                     onOpenTrashPage = {}, onOpenArchivePage = {}, onOpenCommonAccountTemplates = {},
                     appSettings = appSettings, securityManager = security, biometricEnabled = false,
-                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("vault_pane_fixture"))
             }
             }
         }
@@ -262,10 +264,32 @@ class VaultOverviewPaneTest {
     }
 
     @Test fun typeNavigationUsesTheRealListAndBackRestoresTheOverview() {
+        appSettings = appSettings.copy(categorySelectionUiMode = CategorySelectionUiMode.CHIP_MENU)
         showPane()
         compose.onNodeWithTag("overview_modules").performScrollToNode(hasTestTag("overview_type_PASSWORD"))
         compose.onNodeWithTag("overview_type_PASSWORD").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Overview password 1").fetchSemanticsNodes().isNotEmpty() }
+        for (scale in listOf(1f, 0.9f, 1.3f)) {
+            compose.runOnIdle {
+                fixtureInterfaceScale = scale
+                fixtureFontScale = if (scale == 1.3f) 1.5f else 1f
+            }
+            compose.onNodeWithContentDescription(context.getString(R.string.category)).performClick()
+            val frame = compose.onNodeWithTag("password_filter_menu_frame").fetchSemanticsNode()
+            val pane = compose.onNodeWithTag("vault_pane_fixture").fetchSemanticsNode()
+            val more = compose.onNodeWithContentDescription(context.getString(R.string.more_options)).fetchSemanticsNode()
+            // Popup and activity have separate roots; compare their actual screen coordinates.
+            assertEquals("Filter must reach the trailing edge at scale $scale",
+                pane.positionOnScreen.x + pane.size.width,
+                frame.positionOnScreen.x + frame.size.width, 2f)
+            assertTrue("Filter must open below the top bar",
+                frame.positionOnScreen.y >= more.positionOnScreen.y + more.size.height)
+            sortScreenshot("vault-filter-anchor-$scale.png")
+            Espresso.pressBack()
+            compose.onNodeWithTag("password_filter_menu_frame").assertDoesNotExist()
+            compose.runOnIdle { assertTrue(state.overviewListOpen) }
+        }
+        compose.runOnIdle { fixtureInterfaceScale = 1f; fixtureFontScale = 1f }
         compose.onNodeWithText("Overview password 1").performClick()
         compose.runOnIdle { assertEquals(1L, openedPassword); assertEquals("PASSWORD", state.overviewItemType) }
         Espresso.pressBack()

@@ -1,0 +1,84 @@
+{
+  "status": "verified",
+  "version": "1.0.333 unreleased",
+  "negativeControl": {
+    "log": "main-device-1796386039547157900.txt",
+    "expectedFailure": true,
+    "appAndTestApks": {
+      "D:\\MonicaEvidence\\20261204-password-stack-appearance\\main\\app\\Monica-Android-x86_64-1.0.333-26120412-99.APK": "b32d4329ffd0ae34aaf471318d20c045f9f50a4bcd51a4980ae68ddd03337b45",
+      "D:\\MonicaEvidence\\20261204-vault-filter-anchor\\main\\test\\app-debug-androidTest.apk": "2516f4e184d13939cbe990bf8b8242aa45e389fcd21cbb9ae212482908213be1"
+    }
+  },
+  "editions": {
+    "main": {
+      "sourceHashes": {
+        "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt": "0fc0251c5b8226bf3a690ee3b724b7a65164b4495a622adde341b16551ba939b",
+        "app/src/androidTest/java/takagi/ru/monica/ui/vaultv2/VaultOverviewPaneTest.kt": "2267597f290a091938d95eb2ec6b92da41ac135f37a100f18eb6b02319d23a8c"
+      },
+      "sourceUnchanged": true,
+      "exit": 0,
+      "seconds": 160.1827112000028,
+      "log": "C:\\Users\\joyins\\Desktop\\Monica-all\\.codex-tasks\\20261204-vault-filter-anchor\\main-build-1796385824283024800.log",
+      "apks": {
+        "D:\\MonicaEvidence\\20261204-vault-filter-anchor\\main\\app\\Monica-Android-x86_64-1.0.333-26120412-99.APK": "5a2f3ee2c6c55b1c22103edd5d4c8e61d062c7ed3ecc7928cabf078cd170dc78",
+        "D:\\MonicaEvidence\\20261204-vault-filter-anchor\\main\\test\\app-debug-androidTest.apk": "2516f4e184d13939cbe990bf8b8242aa45e389fcd21cbb9ae212482908213be1"
+      },
+      "deviceTests": 6,
+      "deviceSeconds": 43.953,
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.data.InterfaceScaleTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.012"
+        },
+        {
+          "name": "takagi.ru.monica.ui.components.DatabaseFilterChipRowsTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.026"
+        }
+      ],
+      "deviceLog": "main-device-1796386094800773600.txt"
+    },
+    "fd": {
+      "sourceHashes": {
+        "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt": "0fc0251c5b8226bf3a690ee3b724b7a65164b4495a622adde341b16551ba939b",
+        "app/src/androidTest/java/takagi/ru/monica/ui/vaultv2/VaultOverviewPaneTest.kt": "2267597f290a091938d95eb2ec6b92da41ac135f37a100f18eb6b02319d23a8c"
+      },
+      "sourceUnchanged": true,
+      "exit": 0,
+      "seconds": 148.80117379999137,
+      "log": "C:\\Users\\joyins\\Desktop\\Monica-all\\.codex-tasks\\20261204-vault-filter-anchor\\fd-build-1796385984567635000.log",
+      "apks": {
+        "D:\\MonicaEvidence\\20261204-vault-filter-anchor\\fd\\app\\Monica-Android-x86_64-1.0.333.apk": "036b897f341d8955bd7a83c2b48be22b3ee6dc8bd362f01e106145db9e3aff32",
+        "D:\\MonicaEvidence\\20261204-vault-filter-anchor\\fd\\test\\app-debug-androidTest.apk": "125a2a1814ed17db31573a8182e5089cb66eb7d39c0c9f94b9f46a0808ec8087"
+      },
+      "deviceTests": 6,
+      "deviceSeconds": 31.738,
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.data.InterfaceScaleTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.015"
+        },
+        {
+          "name": "takagi.ru.monica.ui.components.DatabaseFilterChipRowsTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.032"
+        }
+      ],
+      "deviceLog": "fd-device-1796386186425739800.txt"
+    }
+  }
+}
