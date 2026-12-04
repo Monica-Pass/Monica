@@ -1,31 +1,47 @@
 package takagi.ru.monica.ui.password
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardColors
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import takagi.ru.monica.R
+import androidx.compose.ui.unit.lerp
+import takagi.ru.monica.data.PasswordCardDisplayField
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
-import takagi.ru.monica.data.PasswordCardDisplayField
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -63,7 +79,7 @@ fun StackedPasswordGroup(
     val collapsedTitle = displayTitle?.takeIf { it.isNotBlank() } ?: leadPassword.title
     val summary = remember(passwords) { summarizePasswordStack(passwords) }
     val isMergedPasswordCard = summary.isMergedPasswordCard
-    
+
     // Expand stacks between projects; each project's password rows still form one card.
     if (stackCardMode == StackCardMode.ALWAYS_EXPANDED && passwords.size > 1 && !isMergedPasswordCard) {
         val projects = remember(passwords) { passwords.groupBy(::getPasswordInfoKey) }
@@ -176,36 +192,38 @@ fun StackedPasswordGroup(
         }
         return
     }
-    
+
     // 否则使用原有的堆叠逻辑
     val isGroupFavorited = summary.isGroupFavorited
-    
+
     // ALWAYS_EXPANDED has returned above, so the stack transition only follows
     // the actual expanded state. One transition clock keeps all properties in sync.
     val effectiveExpanded = isExpanded
-    val reduceMotion = !LocalExpansionAnimationsEnabled.current
+    val animateExpansion = LocalExpansionAnimationsEnabled.current
     val stackTransition = updateTransition(
         targetState = effectiveExpanded,
         label = "password_stack_transition"
     )
     HighRefreshDuringMotion(
         active = stackTransition.currentState != stackTransition.targetState || stackTransition.isRunning,
-        enabled = !reduceMotion,
+        enabled = animateExpansion,
     )
-    val stackAlpha = stackTransition.animateFloat(
-        transitionSpec = { if (reduceMotion) snap() else tween(200) },
-        label = "stack_alpha"
-    ) { expanded ->
-        if (expanded) 0f else 1f
+    val stackMotion = stackTransition.rememberPasswordStackMotion()
+
+    // Keep the expanded list mounted only while expanded or actively collapsing;
+    // collapsed stacks and reduced-motion snaps immediately drop hidden credentials.
+    val showExpandedBody = if (animateExpansion) {
+        effectiveExpanded || stackTransition.currentState || stackTransition.isRunning
+    } else {
+        effectiveExpanded
     }
 
     // 🎯 下滑手势状态
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     val haptic = rememberHapticFeedback()
-    
+
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = Modifier.fillMaxWidth()
     ) {
         // Background layers remain structurally stable during the transition.
         // ModulateAlpha avoids an offscreen buffer for every visible stack.
@@ -220,7 +238,8 @@ fun StackedPasswordGroup(
                     .fillMaxWidth()
                     .padding(top = offsetDp)
                     .graphicsLayer {
-                        val currentStackAlpha = stackAlpha.value
+                        val p = stackMotion.spatialProgress().coerceIn(0f, 1f)
+                        val currentStackAlpha = 1f - smoothstep(0f, 0.45f, p)
                         scaleX = scaleFactor
                         scaleY = scaleFactor
                         alpha = baseLayerAlpha * currentStackAlpha
@@ -235,7 +254,7 @@ fun StackedPasswordGroup(
             }
         }
 
-        // 🎯 主卡片 (持续存在，内容和属性变化)
+        // 🎯 主卡片 (持续存在，头部连续形变，单层高度展开列表)
         val isSelected = selectedPasswords.contains(leadPassword.id)
         val cardColors = if (isSelected) {
             CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
@@ -254,7 +273,7 @@ fun StackedPasswordGroup(
             enabled = !effectiveExpanded
         ) {
             AnimatedStackCard(
-                transition = stackTransition,
+                motion = stackMotion,
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
@@ -289,100 +308,24 @@ fun StackedPasswordGroup(
                     },
                 colors = cardColors
             ) {
-                // 内容切换：收起态(Header) vs 展开态(Column)
-                stackTransition.PasswordStackContent { expanded ->
-                        if (!expanded) {
-                            // --- 收起状态的内容 ---
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onToggleExpand() }
-                                    .padding(start = 16.dp, top = 16.dp, end = PasswordActionEndInset, bottom = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            // 🏷️ 数量徽章
-                                            Surface(
-                                                shape = RoundedCornerShape(18.dp),
-                                                color = MaterialTheme.colorScheme.primaryContainer,
-                                                shadowElevation = 2.dp
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Icon(
-                                                        Icons.Default.Layers,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(16.dp),
-                                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                                    )
-                                                    Text(
-                                                        text = "${passwords.size}",
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                                    )
-                                                }
-                                            }
-                                            
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = collapsedTitle,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                if (leadPassword.website.isNotBlank()) {
-                                                    Text(
-                                                        text = leadPassword.website,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            if (isGroupFavorited) {
-                                                Box(Modifier.size(20.dp)) {
-                                                    if (!isSelectionMode) Icon(
-                                                        Icons.Default.Favorite, stringResource(R.string.favorite),
-                                                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxSize()
-                                                    )
-                                                }
-                                            }
-                                            PasswordCardEndAction(isSelectionMode, isSelected, { onGroupSwipeRight(passwords) }) {
-                                                Icon(
-                                                    Icons.Default.ExpandMore,
-                                                    contentDescription = stringResource(R.string.expand),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            // --- 展开状态的内容 ---
+                PasswordStackCardLayout(
+                    motion = stackMotion,
+                    header = {
+                        PasswordStackHeader(
+                            collapsedTitle = collapsedTitle,
+                            website = leadPassword.website,
+                            passwordCount = passwords.size,
+                            effectiveExpanded = effectiveExpanded,
+                            isGroupFavorited = isGroupFavorited,
+                            isSelectionMode = isSelectionMode,
+                            isSelected = isSelected,
+                            motion = stackMotion,
+                            onToggleExpand = onToggleExpand,
+                            onToggleGroupSelection = { onGroupSwipeRight(passwords) },
+                        )
+                    },
+                    body = if (showExpandedBody) {
+                        {
                             val edgeInteractionSource = remember { MutableInteractionSource() }
                             val edgeContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f)
                             val edgeBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
@@ -393,59 +336,33 @@ fun StackedPasswordGroup(
                                 indication = null,
                                 onClick = onToggleExpand
                             )
+
                             Column(
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(if (!effectiveExpanded) Modifier.clearAndSetSemantics {} else Modifier)
                             ) {
-                                // 📌 1. 顶部标题栏
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // 左侧：密码数量标签
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Layers,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.passwords_count, passwords.size),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                    
-                                    // 右侧：收起按钮
-                                    FilledTonalIconButton(
-                                        onClick = onToggleExpand,
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.ExpandLess,
-                                            contentDescription = stringResource(R.string.collapse),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                                
-                                // 分隔线
+                                // 分隔线：贴齐变形中的头部下缘，随展开进度平滑浮现
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    modifier = Modifier
+                                        .padding(horizontal = 16.dp)
+                                        .graphicsLayer {
+                                            val p = stackMotion.spatialProgress().coerceIn(0f, 1f)
+                                            alpha = smoothstep(0.18f, 0.58f, p)
+                                        },
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                 )
-                                
-                                // 📦 2. 密码列表内容
+
+                                // 📦 密码列表内容：从头部下方柔和舒展展开，不与头部重叠
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .graphicsLayer {
+                                            val p = stackMotion.spatialProgress().coerceIn(0f, 1f)
+                                            alpha = smoothstep(0.06f, 0.50f, p)
+                                            translationY = -10.dp.toPx() * (1f - p)
+                                            // Nested card surfaces need normal group alpha compositing.
+                                        }
                                         .padding(horizontal = 12.dp, vertical = 10.dp)
                                         .clip(RoundedCornerShape(16.dp))
                                         .background(edgeContainerColor)
@@ -471,7 +388,7 @@ fun StackedPasswordGroup(
                                                         .takeIf { it.isNotEmpty() }
                                                 }
                                         }
-                                        
+
                                         groupedByInfo.forEach { passwordGroup ->
                                             val groupLeadPassword = passwordGroup.firstOrNull()
                                                 ?: return@forEach
@@ -556,7 +473,7 @@ fun StackedPasswordGroup(
                                             }
                                         }
                                     }
-                                    
+
                                     // Expanded state edge zones: only these non-card areas collapse the stack.
                                     Box(
                                         modifier = Modifier
@@ -589,9 +506,12 @@ fun StackedPasswordGroup(
                                 }
                             }
                         }
-                    }
-                }
+                    } else {
+                        null
+                    },
+                )
             }
+        }
     }
 }
 
@@ -603,34 +523,21 @@ internal data class PasswordStackSummary(
 
 @Composable
 private fun AnimatedStackCard(
-    transition: Transition<Boolean>,
+    motion: PasswordStackMotion,
     modifier: Modifier,
     colors: CardColors,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val reduceMotion = !LocalExpansionAnimationsEnabled.current
-    val cardElevation = transition.animateDp(
-        transitionSpec = { if (reduceMotion) snap() else tween(200) },
-        label = "elevation"
-    ) { expanded ->
-        if (expanded) 4.dp else 6.dp
-    }
-    val cardRadius = transition.animateDp(
-        transitionSpec = { if (reduceMotion) snap() else tween(200) },
-        label = "shape"
-    ) { expanded ->
-        if (expanded) 16.dp else 14.dp
-    }
-
     // Read animated decoration in the drawing phase. Passing a new elevation to
     // Card on every frame also starts Material's own elevation animation.
     Card(
         modifier = modifier.graphicsLayer {
-            shape = RoundedCornerShape(cardRadius.value)
-            shadowElevation = cardElevation.value.toPx()
+            val p = motion.spatialProgress().coerceIn(0f, 1f)
+            shape = RoundedCornerShape(lerp(14.dp, 16.dp, p))
+            shadowElevation = lerp(6.dp, 4.dp, p).toPx()
             clip = true
         },
-        shape = androidx.compose.ui.graphics.RectangleShape,
+        shape = RectangleShape,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = colors,
         content = content
