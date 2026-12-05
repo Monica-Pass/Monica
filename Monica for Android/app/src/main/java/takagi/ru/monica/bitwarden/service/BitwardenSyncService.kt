@@ -1408,7 +1408,7 @@ class BitwardenSyncService(
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
         } catch (error: Exception) {
-            android.util.Log.w(TAG, "Cipher update deferred: ${error.javaClass.simpleName}")
+            android.util.Log.w(TAG, "Cipher update deferred: ${if (error is BitwardenCipherFieldException) error.message else error.javaClass.simpleName}")
             UploadAttemptResult(success = false, authRequired = isMdkUnavailableException(error), reason = SyncIssueReason.from(error.javaClass.simpleName + " " + error.message))
         }
     }
@@ -1418,6 +1418,8 @@ class BitwardenSyncService(
         symmetricKey: SymmetricCryptoKey, baselineCipher: CipherApiResponse, sessionKey: SymmetricCryptoKey
     ): UploadAttemptResult {
         val vaultApi = apiManager.getVaultApi(vault)
+        // Validate before field merging can alter the local custom-field projection or send a PUT.
+        BitwardenCipherFieldValidator.validate(baselineCipher, symmetricKey)
         val customFieldsInitialized = passwordCustomFieldSyncState.isInitialized(vault.id, cipherId)
         val mergedFields = baselineCipher?.let { baseline ->
             mergeCipherFieldsPreservingUnknown(

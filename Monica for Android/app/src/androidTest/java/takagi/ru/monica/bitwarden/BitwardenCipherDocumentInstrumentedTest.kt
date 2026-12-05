@@ -16,6 +16,7 @@ import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
 import takagi.ru.monica.bitwarden.service.*
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.bitwarden.BitwardenVault
+import takagi.ru.monica.data.model.PasswordUrlRules
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 
@@ -94,6 +95,95 @@ class BitwardenCipherDocumentInstrumentedTest {
             }
             assertEquals("Synthetic notes", db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, "field1")?.notes)
             assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+        }
+    }
+
+    @Test fun unreadableCustomFieldBaselineBlocksUploadWithoutChangingLocalOrRemoteData(): Unit = runBlocking {
+        scenario {
+            for (part in listOf("name", "value")) {
+                seed("custom-$part", 1)
+                val original = remote.getValue("custom-$part")
+                remote["custom-$part"] = JsonObject(original + ("fields" to JsonArray(listOf(buildJsonObject {
+                    put("name", BitwardenCrypto.encryptString("Synthetic custom field", key))
+                    put("value", BitwardenCrypto.encryptString("Synthetic retained value", key))
+                    put("type", 0)
+                }))))
+            }
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val readable = remote.toMap()
+            val wrong = SymmetricCryptoKey(ByteArray(32) { 55 }, ByteArray(32) { 77 })
+            val bad = try { JsonPrimitive(BitwardenCrypto.encryptString("unreadable-synthetic", wrong)) }
+                finally { wrong.clear() }
+            val localBefore = listOf("name", "value").map { part ->
+                val id = "custom-$part"
+                val source = remote.getValue(id)
+                val field = source.getValue("fields").jsonArray.single().jsonObject
+                remote[id] = JsonObject(source + ("fields" to JsonArray(listOf(JsonObject(field + (part to bad))))))
+                val entry = requireNotNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, id))
+                    .copy(notes = "Local pending edit", bitwardenLocalModified = true)
+                db.passwordEntryDao().update(entry)
+                entry
+            }
+            val damaged = remote.toMap()
+            val result = service.uploadModifiedEntries(vault, token, key) as UploadResult.Success
+            assertEquals(0, result.uploaded)
+            assertEquals(2, result.failed)
+            assertTrue("No PUT may send an unreadable baseline", bodies.isEmpty())
+            assertEquals(damaged, remote.toMap())
+            localBefore.forEach { assertEquals(it, db.passwordEntryDao().getPasswordEntryById(it.id)) }
+            remote.putAll(readable)
+            val retry = service.uploadModifiedEntries(vault, token, key) as UploadResult.Success
+            assertEquals(2, retry.uploaded)
+            assertEquals(0, retry.failed)
+            remote.values.forEach { source ->
+                val fields = source.getValue("fields").jsonArray.map { field ->
+                    BitwardenCrypto.decryptToString(field.jsonObject.getValue("name").jsonPrimitive.content, key) to
+                        BitwardenCrypto.decryptToString(field.jsonObject.getValue("value").jsonPrimitive.content, key)
+                }
+                // Native URI metadata is an existing additional field, not a duplicate user field.
+                assertEquals(2, fields.size)
+                assertEquals("Synthetic retained value", fields.single { it.first == "Synthetic custom field" }.second)
+                assertNotNull(PasswordUrlRules.decode(fields.single { it.first == PasswordUrlRules.FIELD }.second))
+            }
+        }
+    }
+
+    @Test fun personalItemKeyEditKeepsEnvelopeAndEveryCustomFieldReadable(): Unit = runBlocking {
+        scenario {
+            seed("personal-item-key", 1)
+            val itemKey = SymmetricCryptoKey(ByteArray(32) { 67 }, ByteArray(32) { 98 })
+            try {
+                fun enc(s: String) = JsonPrimitive(BitwardenCrypto.encryptString(s, itemKey))
+                val envelope = JsonPrimitive(BitwardenCrypto.encrypt(itemKey.encKey + itemKey.macKey, key))
+                val original = remote.getValue("personal-item-key")
+                remote["personal-item-key"] = JsonObject(original + mapOf(
+                    "name" to enc("Synthetic personal entry"), "notes" to enc("Original note"), "key" to envelope,
+                    "login" to buildJsonObject { put("username", enc("synthetic-user")); put("password", enc("synthetic-password")) },
+                    "passwordHistory" to JsonArray(emptyList()),
+                    "fields" to JsonArray(listOf("Synthetic custom field", "monica_app_package", "appPackageName", "monica_app_name", "appName").map { name ->
+                        buildJsonObject { put("name", enc(name)); put("value", enc("synthetic.app")); put("type", 0) }
+                    })
+                ))
+                assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+                val entry = requireNotNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, "personal-item-key"))
+                db.passwordEntryDao().update(entry.copy(notes = "Local edit with item key", bitwardenLocalModified = true))
+                val result = service.uploadModifiedEntries(vault, token, key) as UploadResult.Success
+                assertEquals(1, result.uploaded); assertEquals(0, result.failed)
+                val written = remote.getValue("personal-item-key")
+                assertEquals(envelope, written["key"])
+                val fields = written.getValue("fields").jsonArray
+                val plain = fields.map { field ->
+                    BitwardenCrypto.decryptToString(field.jsonObject.getValue("name").jsonPrimitive.content, itemKey) to
+                        BitwardenCrypto.decryptToString(field.jsonObject.getValue("value").jsonPrimitive.content, itemKey)
+                }
+                val originalNames = setOf("Synthetic custom field", "monica_app_package", "appPackageName", "monica_app_name", "appName")
+                assertEquals(6, plain.size)
+                assertEquals(originalNames + PasswordUrlRules.FIELD, plain.map { it.first }.toSet())
+                plain.filter { it.first in originalNames }.forEach { assertEquals("synthetic.app", it.second) }
+                assertEquals(emptyList<PasswordUrlRules.Rule>(), PasswordUrlRules.decode(plain.single { it.first == PasswordUrlRules.FIELD }.second))
+                assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+                assertEquals("Local edit with item key", db.passwordEntryDao().getPasswordEntryById(entry.id)?.notes)
+            } finally { itemKey.clear() }
         }
     }
 

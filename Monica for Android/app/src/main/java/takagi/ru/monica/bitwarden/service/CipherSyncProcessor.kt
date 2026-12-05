@@ -239,7 +239,7 @@ class CipherSyncProcessor(
         val historySession = if (cipher.type == 1) passwordHistoryStore.captureSession(vault.id) else null
         return BitwardenCipherKeyResolver.withCipherKey(cipher, symmetricKey, TAG, organizationKeys) { effectiveKey ->
             // Validate every encrypted field before any projection or source revision is committed.
-            validateEncryptedFields(cipher, effectiveKey)
+            BitwardenCipherFieldValidator.validate(cipher, effectiveKey)
             val serverDeletedAt = parseBitwardenDeletedAt(cipher.deletedDate)
             val serverArchivedAt = parseBitwardenArchivedAt(cipher.archivedDate)
             val metrics = if (forensicsCollector != null) {
@@ -1674,46 +1674,6 @@ class CipherSyncProcessor(
                 publicKeyAlgorithm = publicKeyAlgorithm
             )
         }
-    }
-
-    private fun validateEncryptedFields(cipher: CipherApiResponse, key: SymmetricCryptoKey) {
-        fun encrypted(value: String?) {
-            if (!value.isNullOrEmpty()) BitwardenCrypto.decryptToString(value, key)
-        }
-        // Legacy extension metadata may be plaintext; recognizable ciphertext must still authenticate.
-        fun compatible(value: String?) {
-            if (value != null && looksLikeCipherString(value)) encrypted(value)
-        }
-        encrypted(requireNotNull(cipher.name))
-        encrypted(cipher.notes)
-        cipher.login?.let { login ->
-            listOf(login.username, login.password, login.totp).forEach(::encrypted)
-            login.uris.orEmpty().forEach { encrypted(it.uri); encrypted(it.uriChecksum) }
-            login.fido2Credentials.orEmpty().forEach { credential ->
-                listOf(credential.credentialId, credential.keyType, credential.keyAlgorithm,
-                    credential.keyCurve, credential.keyValue, credential.rpId, credential.rpName,
-                    credential.counter, credential.userHandle, credential.userName,
-                    credential.userDisplayName, credential.discoverable, credential.creationDate)
-                    .forEach(::compatible)
-            }
-        }
-        cipher.card?.let { card ->
-            listOf(card.cardholderName, card.brand, card.number, card.expMonth, card.expYear, card.code)
-                .forEach(::encrypted)
-        }
-        cipher.identity?.let { identity ->
-            listOf(identity.title, identity.firstName, identity.middleName, identity.lastName,
-                identity.address1, identity.address2, identity.address3, identity.city, identity.state,
-                identity.postalCode, identity.country, identity.company, identity.email, identity.phone,
-                identity.ssn, identity.username, identity.passportNumber, identity.licenseNumber)
-                .forEach(::encrypted)
-        }
-        cipher.sshKey?.let { ssh ->
-            listOf(ssh.privateKey, ssh.publicKey, ssh.keyFingerprint).forEach(::encrypted)
-        }
-        cipher.fields.orEmpty().forEach { compatible(it.name); compatible(it.value) }
-        cipher.attachments.orEmpty().forEach { compatible(it.fileName) }
-        BitwardenPasswordHistory.decode(cipher.passwordHistory, key)
     }
 
     private fun decryptOrPlain(value: String?, key: SymmetricCryptoKey): String? {

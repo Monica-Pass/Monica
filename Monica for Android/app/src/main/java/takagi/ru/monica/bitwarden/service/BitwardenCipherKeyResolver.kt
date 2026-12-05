@@ -50,8 +50,10 @@ internal object BitwardenCipherKeyResolver {
         }
         val encryptedKey = cipher.key?.takeIf(String::isNotBlank)
         if (encryptedKey == null) return SymmetricCryptoKey(parent.encKey.copyOf(), parent.macKey.copyOf())
-        require(BitwardenCrypto.parseCipherString(encryptedKey).type == 2) { "Item key must be authenticated" }
-        return BitwardenCrypto.decryptSymmetricKey(encryptedKey, parent)
+        return BitwardenCipherFieldValidator.at("key") {
+            require(BitwardenCrypto.parseCipherString(encryptedKey).type == 2) { "Item key must be authenticated" }
+            BitwardenCrypto.decryptSymmetricKey(encryptedKey, parent)
+        }
     }
 
     fun clearIfDerived(effectiveKey: SymmetricCryptoKey?, vaultKey: SymmetricCryptoKey?) {
