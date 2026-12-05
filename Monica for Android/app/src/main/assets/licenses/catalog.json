@@ -1,0 +1,424 @@
+[
+  {
+    "id": "com.google.accompanist:accompanist-permissions",
+    "name": "Accompanist Permissions",
+    "version": "0.32.0",
+    "author": "Google",
+    "description": "Utilities for Jetpack Compose",
+    "url": "https://github.com/google/accompanist/",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "androidx.core:core",
+    "name": "AndroidX Core",
+    "version": "1.19.1",
+    "author": "The Android Open Source Project",
+    "description": "Provides backward-compatible implementations of Android platform APIs and features.",
+    "url": "https://developer.android.com/jetpack/androidx/releases/core#1.19.1",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "com.lambdapioneer.argon2kt:argon2kt",
+    "name": "Argon2Kt",
+    "version": "1.6.0",
+    "author": "Daniel Hugenroth",
+    "description": "Android bindings for the Argon2 password hashing function.",
+    "url": "https://github.com/lambdapioneer/argon2kt",
+    "license": "MIT",
+    "texts": [
+      "licenses/third-party/argon2kt.txt"
+    ]
+  },
+  {
+    "id": "authnkey",
+    "name": "AuthnKey",
+    "version": "e8bc219301",
+    "author": "Michel Le Bihan",
+    "description": "CTAP and authenticator protocol components adapted for Monica.",
+    "license": "MIT",
+    "url": "https://github.com/mimi89999/Authnkey",
+    "texts": [
+      "hardware_authnkey_license.txt"
+    ]
+  },
+  {
+    "id": "org.bouncycastle:bcprov-jdk18on",
+    "name": "Bouncy Castle",
+    "version": "1.78.1",
+    "author": "The Legion of the Bouncy Castle Inc.",
+    "description": "Cryptographic algorithms for Java.",
+    "url": "https://www.bouncycastle.org/",
+    "license": "Bouncy Castle (MIT)",
+    "texts": [
+      "licenses/third-party/bouncycastle.txt"
+    ]
+  },
+  {
+    "id": "org.commonmark:commonmark",
+    "name": "CommonMark Java",
+    "version": "0.22.0",
+    "author": "Atlassian and CommonMark contributors",
+    "description": "CommonMark parsing and rendering for Java.",
+    "url": "https://github.com/commonmark/commonmark-java",
+    "license": "BSD-2-Clause",
+    "texts": [
+      "licenses/third-party/commonmark.txt"
+    ]
+  },
+  {
+    "id": "androidx.datastore:datastore-preferences-android",
+    "name": "DataStore",
+    "version": "1.3.0",
+    "author": "The Android Open Source Project",
+    "description": "Android Preferences DataStore",
+    "url": "https://developer.android.com/jetpack/androidx/releases/datastore#1.3.0",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "hyperpasskey",
+    "name": "HyperPasskey",
+    "version": "da8569a9e9",
+    "author": "Howard20181 and contributors",
+    "description": "Optional HyperOS integration; includes Monica modifications.",
+    "license": "GPL-3.0",
+    "url": "https://github.com/Howard20181/HyperPasskey",
+    "texts": [
+      "licenses/hyperos-builtins.txt",
+      "licenses/HyperPasskey-GPL-3.0.txt"
+    ]
+  },
+  {
+    "id": "imagetoolbox",
+    "name": "ImageToolbox",
+    "version": "ab763ce76e",
+    "author": "T8RIN (Malik Mukhametzyanov)",
+    "description": "Slider and shape components adapted for Monica.",
+    "license": "Apache-2.0",
+    "url": "https://github.com/T8RIN/ImageToolbox",
+    "texts": [
+      "licenses/ImageToolbox.txt",
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "androidx.compose.material3:material3-android",
+    "name": "Jetpack Compose Material 3",
+    "version": "1.5.0-rc01",
+    "author": "The Android Open Source Project",
+    "description": "Compose Material You Design Components library",
+    "url": "https://developer.android.com/jetpack/androidx/releases/compose-material3#1.5.0-rc01",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "org.jetbrains.kotlin:kotlin-stdlib",
+    "name": "Kotlin",
+    "version": "2.4.21",
+    "author": "Kotlin Team",
+    "description": "Kotlin Standard Library",
+    "url": "https://kotlinlang.org/",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+    "name": "Kotlin Coroutines",
+    "version": "1.9.0",
+    "author": "JetBrains Team",
+    "description": "Coroutines support libraries for Kotlin",
+    "url": "https://github.com/Kotlin/kotlinx.coroutines",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "org.redundent:kotlin-xml-builder",
+    "name": "Kotlin XML Builder",
+    "version": "1.9.1",
+    "author": "Jason Blackwell",
+    "description": "A lightweight type safe builder to build xml documents in Kotlin",
+    "url": "https://github.com/redundent/kotlin-xml-builder",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "kotpass",
+    "name": "Kotpass",
+    "version": "0.10.0-monica.1",
+    "author": "Denis T.",
+    "description": "KeePass database library; includes Monica modifications.",
+    "license": "MIT",
+    "url": "https://github.com/keemobile/kotpass",
+    "texts": [
+      "licenses/third-party/kotpass.txt"
+    ]
+  },
+  {
+    "id": "com.googlecode.libphonenumber:libphonenumber",
+    "name": "libphonenumber",
+    "version": "9.0.17",
+    "author": "Google",
+    "description": "Library for parsing, formatting, and validating international phone numbers.",
+    "url": "https://github.com/google/libphonenumber",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/third-party/phonenumber.txt"
+    ]
+  },
+  {
+    "id": "io.github.libxposed:service",
+    "name": "libxposed Service",
+    "version": "102.0.0",
+    "author": "libxposed",
+    "description": "Modern Xposed Service Interface",
+    "url": "https://github.com/libxposed/service",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "com.microsoft.identity.client:msal",
+    "name": "Microsoft Authentication Library",
+    "version": "8.3.2",
+    "author": "Microsoft",
+    "description": "Microsoft identity authentication library.",
+    "url": "https://github.com/AzureAD/microsoft-authentication-library-for-android",
+    "license": "MIT",
+    "texts": [
+      "licenses/third-party/msal.txt"
+    ]
+  },
+  {
+    "id": "androidx.navigation:navigation-compose",
+    "name": "Navigation Compose",
+    "version": "2.10.2",
+    "author": "The Android Open Source Project",
+    "description": "Compose integration with Navigation",
+    "url": "https://developer.android.com/jetpack/androidx/releases/navigation#2.10.2",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "com.squareup.okhttp3:okhttp",
+    "name": "OkHttp",
+    "version": "4.12.0",
+    "author": "Square, Inc.",
+    "description": "Square’s meticulous HTTP client for Java and Kotlin.",
+    "url": "https://square.github.io/okhttp/",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "com.squareup.okio:okio-jvm",
+    "name": "Okio",
+    "version": "3.17.0",
+    "author": "Square, Inc.",
+    "description": "A modern I/O library for Android, Java, and Kotlin Multiplatform.",
+    "url": "https://github.com/square/okio/",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "password-manager-switch",
+    "name": "password-manager-switch",
+    "version": "1f409c6d3e",
+    "author": "cr-zhichen",
+    "description": "Password manager configuration integration.",
+    "license": "MIT",
+    "url": "https://github.com/cr-zhichen/password-manager-switch",
+    "texts": [
+      "licenses/password-manager-switch.txt"
+    ]
+  },
+  {
+    "id": "public-suffix",
+    "name": "Public Suffix List",
+    "version": "",
+    "author": "Public Suffix List contributors",
+    "description": "Public suffix data used for domain boundaries.",
+    "license": "MPL-2.0",
+    "url": "https://publicsuffix.org/",
+    "texts": [
+      "hardware_public_suffix_license.txt"
+    ]
+  },
+  {
+    "id": "com.google.re2j:re2j",
+    "name": "RE2/J",
+    "version": "1.8",
+    "author": "The RE2/J Contributors",
+    "description": "Linear-time regular expression matching in Java.",
+    "url": "https://github.com/google/re2j",
+    "license": "BSD-3-Clause",
+    "texts": [
+      "licenses/third-party/re2j.txt"
+    ]
+  },
+  {
+    "id": "sh.calvin.reorderable:reorderable-android",
+    "name": "Reorderable",
+    "version": "3.0.0",
+    "author": "Calvin Liang",
+    "description": "A library for reordering items in a LazyColumn",
+    "url": "https://github.com/Calvin-LL/Reorderable",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "com.squareup.retrofit2:retrofit",
+    "name": "Retrofit",
+    "version": "2.11.0",
+    "author": "Square, Inc.",
+    "description": "A type-safe HTTP client for Android and Java.",
+    "url": "https://github.com/square/retrofit",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "androidx.room:room-runtime-android",
+    "name": "Room",
+    "version": "2.8.5",
+    "author": "The Android Open Source Project",
+    "description": "Android Room-Runtime",
+    "url": "https://developer.android.com/jetpack/androidx/releases/room#2.8.5",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "com.github.thegrizzlylabs:sardine-android",
+    "name": "Sardine Android",
+    "version": "0.8",
+    "author": "The Grizzly Labs and Sardine contributors",
+    "description": "WebDAV client for Android.",
+    "url": "https://github.com/thegrizzlylabs/sardine-android",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/third-party/sardine.txt"
+    ]
+  },
+  {
+    "id": "com.lambdaworks:scrypt",
+    "name": "scrypt",
+    "version": "1.4.0",
+    "author": "Will Glozer",
+    "description": "Java implementation of scrypt",
+    "url": "http://github.com/wg/scrypt",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "dev.rikka.shizuku:api",
+    "name": "Shizuku API",
+    "version": "13.1.5",
+    "author": "Rikka",
+    "description": "API for integrating with Shizuku.",
+    "url": "https://github.com/RikkaApps/Shizuku-API",
+    "license": "MIT",
+    "texts": [
+      "licenses/third-party/shizuku.txt"
+    ]
+  },
+  {
+    "id": "stratum",
+    "name": "Stratum Auth icons",
+    "version": "1.4.0",
+    "author": "Stratum Auth contributors",
+    "description": "Bundled brand icons. Trademarks belong to their respective owners.",
+    "license": "GPL-3.0",
+    "url": "https://github.com/stratumauth/app/tree/v1.4.0/icons",
+    "texts": [
+      "licenses/third-party/stratum.txt"
+    ]
+  },
+  {
+    "id": "unicode",
+    "name": "Unicode Emoji",
+    "version": "17.0",
+    "author": "Unicode, Inc.",
+    "description": "Unicode emoji sequences and properties.",
+    "license": "Unicode-3.0",
+    "url": "https://www.unicode.org/license.txt",
+    "texts": [
+      "licenses/third-party/unicode.txt"
+    ]
+  },
+  {
+    "id": "androidx.work:work-runtime",
+    "name": "WorkManager",
+    "version": "2.12.0",
+    "author": "The Android Open Source Project",
+    "description": "Android WorkManager runtime library",
+    "url": "https://developer.android.com/jetpack/androidx/releases/work#2.12.0",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
+    "id": "com.nulab-inc:zxcvbn",
+    "name": "zxcvbn4j",
+    "version": "1.9.0",
+    "author": "Nulab and zxcvbn contributors",
+    "description": "Java port of the zxcvbn password strength estimator.",
+    "url": "https://github.com/nulab/zxcvbn4j",
+    "license": "MIT",
+    "texts": [
+      "licenses/third-party/zxcvbn.txt"
+    ]
+  },
+  {
+    "id": "com.google.zxing:core",
+    "name": "ZXing",
+    "version": "3.5.3",
+    "author": "ZXing authors",
+    "description": "Barcode image processing library.",
+    "url": "https://github.com/zxing/zxing",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/third-party/zxing.txt"
+    ]
+  },
+  {
+    "id": "com.journeyapps:zxing-android-embedded",
+    "name": "ZXing Android Embedded",
+    "version": "4.3.0",
+    "author": "Ralf Kistner",
+    "description": "Barcode scanner library for Android, based on the ZXing decoder",
+    "url": "https://github.com/journeyapps/zxing-android-embedded",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  }
+]

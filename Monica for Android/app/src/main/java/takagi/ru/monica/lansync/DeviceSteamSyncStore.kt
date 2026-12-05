@@ -36,18 +36,18 @@ internal class DeviceSteamSyncStore(
     private suspend fun snapshot(entity: SteamAccountEntity): DevicePasswordSnapshot {
         identities()
         var global = ""
-        var saved = JSONObject()
+        var saved = ExactJson.objectValue()
         database.openHelper.readableDatabase.query(
             "SELECT global_id,payload FROM device_sync_steam_identity WHERE local_id=?", arrayOf(entity.id)
         ).use {
             if (it.moveToFirst()) {
                 global = it.getString(0)
-                saved = JSONObject(security.decryptData(it.getString(1)))
+                saved = ExactJson.objectValue(security.decryptData(it.getString(1)))
             }
         }
         val account = repository.decryptEntity(entity)
         val parent = folder(account.categoryId)
-        val payload = saved.optJSONObject("payload") ?: JSONObject()
+        val payload = saved.optJSONObject("payload") ?: ExactJson.objectValue()
         payload.put("kind", "steam_mafile").put("mafile_json", SteamMaFileBackupCodec.encode(account))
             .put("sort_order", account.sortOrder).put("created_at", account.createdAt)
         saved.put("entry_type", "steam-mafile").put("title", account.displayName)
@@ -72,7 +72,7 @@ internal class DeviceSteamSyncStore(
         if (current?.guard != expected && !(previous == null && expected.isNullOrEmpty())) return@withTransaction null
         if (deleted) {
             previous?.let { repository.delete(it.id) }
-            return@withTransaction DevicePasswordSnapshot(address.orEmpty(), globalId, "steam", "", true, JSONObject())
+            return@withTransaction DevicePasswordSnapshot(address.orEmpty(), globalId, "steam", "", true, ExactJson.objectValue())
         }
         val parsed = parse(data)
         if ((data.optJSONArray("assets")?.length() ?: 0) != 0) throw LanSyncException("unsupported_vault_content")

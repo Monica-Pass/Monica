@@ -21,10 +21,12 @@ import android.os.Process
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -33,14 +35,18 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.graphics.shapes.RoundedPolygon
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -50,8 +56,9 @@ import takagi.ru.monica.data.BackupPreferences
 import takagi.ru.monica.data.SteamMaFileExportCandidate
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.transfer.*
+import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.components.M3IdentityVerifyDialog
-import takagi.ru.monica.ui.components.OutlinedTextField
+import takagi.ru.monica.ui.components.animateMonicaContentSize
 import takagi.ru.monica.utils.BiometricHelper
 
 private class PendingDatabaseExport(
@@ -71,7 +78,7 @@ private class SteamExportVerificationRequest(
     val generation: Long,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExportDataScreen(
     onNavigateBack: () -> Unit,
@@ -348,117 +355,383 @@ fun ExportDataScreen(
             password = ""; confirmation = ""; passwordError = null; showPassword = true
         } else chooseLocation()
     }
-    val formatTitle = when (option) {
-        ExportOption.ZIP_BACKUP -> R.string.transfer_zip_title
-        ExportOption.KDBX -> R.string.export_option_kdbx
-        ExportOption.BITWARDEN_JSON -> R.string.bw_json_title
-        ExportOption.BITWARDEN_JSON_ENCRYPTED -> R.string.bw_json_encrypted_title
-        ExportOption.STEAM_MAFILE -> R.string.steam_mafile_export_title
-    }
+    val formatTitle = option.titleRes()
+    val topBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val fontScale = LocalDensity.current.fontScale
+    val selectedScopeCount = listOf(
+        preferences.includePasswords,
+        preferences.includePasskeys,
+        preferences.includeAuthenticators,
+        preferences.includeBankCards || preferences.includeDocuments,
+        preferences.includeNotes,
+        preferences.includeImages,
+        preferences.includeTrash,
+    ).count { it }
+
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.export_data_title)) },
-            navigationIcon = { IconButton(onClick = onNavigateBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.go_back))
-            } }) },
+        modifier = Modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection),
+        topBar = {
+            MediumFlexibleTopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.export_data_title),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                subtitle = if (fontScale < 1.3f) {
+                    {
+                        Text(
+                            text = stringResource(R.string.export_data_description),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else null,
+                navigationIcon = {
+                    TransferTopBarBackButton(onClick = onNavigateBack)
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+                scrollBehavior = topBarScrollBehavior,
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            Surface {
-                Button(onClick = { if (exporting) onNavigateBack() else begin() },
+            TransferExpressiveBottomBar {
+                Button(
+                    onClick = { if (exporting) onNavigateBack() else begin() },
+                    shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),
                     enabled = exporting || (dataJob?.status != ExportJobStatus.RUNNING && pending == null && (option != ExportOption.ZIP_BACKUP || preferences.hasDatabaseExportContent()) &&
                         (option != ExportOption.STEAM_MAFILE || (!loadingSteam && selectedSteamIds.isNotEmpty()))),
-                    modifier = Modifier.testTag("database_export_start").fillMaxWidth().navigationBarsPadding().padding(12.dp).heightIn(min = 56.dp),
-                    shape = RoundedCornerShape(28.dp)) {
-                    Icon(if (exporting) Icons.AutoMirrored.Filled.ArrowBack else Icons.Default.Upload, null)
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(if (exporting) R.string.transfer_background_continue else R.string.transfer_choose_location))
+                    modifier = Modifier
+                        .testTag("database_export_start")
+                        .fillMaxWidth()
+                        .heightIn(min = ButtonDefaults.MediumContainerHeight),
+                    contentPadding = ButtonDefaults.MediumContentPadding,
+                ) {
+                    Icon(
+                        imageVector = if (exporting) Icons.AutoMirrored.Filled.ArrowBack else Icons.Default.Upload,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.MediumIconSize),
+                    )
+                    Spacer(Modifier.width(ButtonDefaults.MediumIconSpacing))
+                    Text(
+                        text = stringResource(
+                            if (exporting) R.string.transfer_background_continue else R.string.transfer_choose_location
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            TransferDestinationField(source, { sourceKey = it.key; DatabaseExportJobs.dismiss() },
-                enabled = !exporting && pending == null, forExport = true)
-            TransferChoiceRow(stringResource(formatTitle), stringResource(when(option) {
-                ExportOption.ZIP_BACKUP -> R.string.transfer_zip_description
-                ExportOption.KDBX -> R.string.transfer_kdbx_description
-                ExportOption.BITWARDEN_JSON, ExportOption.BITWARDEN_JSON_ENCRYPTED -> R.string.bw_json_description
-                ExportOption.STEAM_MAFILE -> R.string.steam_mafile_export_desc
-            }), if (option == ExportOption.ZIP_BACKUP) Icons.Default.Archive else Icons.Default.Description,
-                enabled = !exporting && pending == null, onClick = { showFormats = true })
-            if (exporting) TransferProgressCard(job!!.progress, background = true)
-            else job?.let { state ->
-                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(if (state.status == ExportJobStatus.SUCCEEDED) R.string.transfer_export_done
-                            else R.string.export_data_error), style = MaterialTheme.typography.titleLarge)
-                        state.message?.let { Text(it) }
-                        TextButton(onClick = DatabaseExportJobs::dismiss) { Text(stringResource(R.string.close)) }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            if (exporting) {
+                TransferProgressCard(job!!.progress, background = true)
+            } else job?.let { state ->
+                val succeeded = state.status == ExportJobStatus.SUCCEEDED
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = if (succeeded) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.errorContainer
+                    },
+                    contentColor = if (succeeded) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            ExpressiveDynamicBadge(
+                                icon = if (succeeded) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
+                                polygon = if (succeeded) MaterialShapes.Sunny else MaterialShapes.SoftBurst,
+                                containerColor = if (succeeded) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                },
+                                contentColor = if (succeeded) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onError
+                                },
+                                size = 46.dp,
+                                iconSize = 24.dp,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (succeeded) R.string.transfer_export_done else R.string.export_data_error
+                                    ),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                state.message?.let {
+                                    Text(
+                                        text = it,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            FilledTonalButton(
+                                onClick = DatabaseExportJobs::dismiss,
+                                shapes = ButtonDefaults.shapes(),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                                    contentColor = if (succeeded) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    },
+                                ),
+                            ) {
+                                Text(stringResource(R.string.close))
+                            }
+                        }
                     }
                 }
             }
+
+            TransferDestinationField(
+                destination = source,
+                onSelect = { sourceKey = it.key; DatabaseExportJobs.dismiss() },
+                enabled = !exporting && pending == null,
+                forExport = true,
+            )
+
+            TransferSectionHeader(title = stringResource(R.string.content_block_format))
+            TransferChoiceRow(
+                title = stringResource(formatTitle),
+                subtitle = stringResource(option.descriptionRes()),
+                icon = option.transferIcon(),
+                enabled = !exporting && pending == null,
+                iconPolygon = option.transferPolygon(),
+                morphOnPolygonChange = true,
+                onClick = { showFormats = true },
+            )
+
             if (jsonOption) {
-                Text(stringResource(R.string.bw_json_boundary), Modifier.fillMaxWidth().padding(12.dp))
-                if (option == ExportOption.BITWARDEN_JSON) Text(stringResource(R.string.bw_json_plain_warning),
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TransferTonalNoticeCard(
+                        text = stringResource(R.string.bw_json_boundary),
+                        icon = Icons.Default.Info,
+                        iconPolygon = MaterialShapes.Pentagon,
+                    )
+                    if (option == ExportOption.BITWARDEN_JSON) {
+                        TransferTonalNoticeCard(
+                            text = stringResource(R.string.bw_json_plain_warning),
+                            icon = Icons.Default.WarningAmber,
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            badgeContainerColor = MaterialTheme.colorScheme.error,
+                            badgeContentColor = MaterialTheme.colorScheme.onError,
+                            iconPolygon = MaterialShapes.SoftBurst,
+                        )
+                    }
+                }
             }
             if (jsonIssues.isNotEmpty()) BitwardenJsonIssueList(jsonIssues)
-            if (!exporting && option == ExportOption.ZIP_BACKUP) {
-                Text(stringResource(R.string.transfer_contents), style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    ExportScopeToggle(stringResource(R.string.backup_content_passwords), preferences.includePasswords, 0, 7) {
-                        preferences = preferences.copy(includePasswords = it)
-                    }
-                    ExportScopeToggle(stringResource(R.string.backup_content_passkeys), preferences.includePasskeys, 1, 7) {
-                        preferences = preferences.copy(includePasskeys = it)
-                    }
-                    ExportScopeToggle(stringResource(R.string.backup_content_authenticators), preferences.includeAuthenticators, 2, 7) {
-                        preferences = preferences.copy(includeAuthenticators = it)
-                    }
-                    ExportScopeToggle(stringResource(R.string.backup_content_wallet), preferences.includeBankCards || preferences.includeDocuments, 3, 7) {
-                        preferences = preferences.copy(includeBankCards = it, includeDocuments = it)
-                    }
-                    ExportScopeToggle(stringResource(R.string.backup_content_notes), preferences.includeNotes, 4, 7) {
-                        preferences = preferences.copy(includeNotes = it)
-                    }
-                    ExportScopeToggle(stringResource(R.string.transfer_images_attachments), preferences.includeImages, 5, 7) {
-                        preferences = preferences.copy(includeImages = it)
-                    }
-                    ExportScopeToggle(stringResource(R.string.backup_content_trash), preferences.includeTrash, 6, 7) {
-                        preferences = preferences.copy(includeTrash = it, includeTrashAndHistory = it,
-                            includeGeneratorHistory = false, )
-                    }
-                }
-                ExportScopeToggle(stringResource(R.string.backup_content_webdav_config), preferences.includeWebDavConfig, 0, 1) {
-                    preferences = preferences.copy(includeWebDavConfig = it)
-                }
-                Text(stringResource(R.string.zip_config_backup_hint), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
 
+            if (!exporting && option == ExportOption.ZIP_BACKUP) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TransferSectionHeader(
+                        title = stringResource(R.string.transfer_contents),
+                        badgeText = "$selectedScopeCount/7",
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        ExportScopeToggle(
+                            title = stringResource(R.string.backup_content_passwords),
+                            checked = preferences.includePasswords,
+                            icon = Icons.Default.Password,
+                            index = 0,
+                            count = 7,
+                        ) {
+                            preferences = preferences.copy(includePasswords = it)
+                        }
+                        ExportScopeToggle(
+                            title = stringResource(R.string.backup_content_passkeys),
+                            checked = preferences.includePasskeys,
+                            icon = Icons.Default.Key,
+                            index = 1,
+                            count = 7,
+                        ) {
+                            preferences = preferences.copy(includePasskeys = it)
+                        }
+                        ExportScopeToggle(
+                            title = stringResource(R.string.backup_content_authenticators),
+                            checked = preferences.includeAuthenticators,
+                            icon = Icons.Default.Security,
+                            index = 2,
+                            count = 7,
+                        ) {
+                            preferences = preferences.copy(includeAuthenticators = it)
+                        }
+                        ExportScopeToggle(
+                            title = stringResource(R.string.backup_content_wallet),
+                            checked = preferences.includeBankCards || preferences.includeDocuments,
+                            icon = Icons.Default.CreditCard,
+                            index = 3,
+                            count = 7,
+                        ) {
+                            preferences = preferences.copy(includeBankCards = it, includeDocuments = it)
+                        }
+                        ExportScopeToggle(
+                            title = stringResource(R.string.backup_content_notes),
+                            checked = preferences.includeNotes,
+                            icon = Icons.Default.Description,
+                            index = 4,
+                            count = 7,
+                        ) {
+                            preferences = preferences.copy(includeNotes = it)
+                        }
+                        ExportScopeToggle(
+                            title = stringResource(R.string.transfer_images_attachments),
+                            checked = preferences.includeImages,
+                            icon = Icons.Default.Image,
+                            index = 5,
+                            count = 7,
+                        ) {
+                            preferences = preferences.copy(includeImages = it)
+                        }
+                        ExportScopeToggle(
+                            title = stringResource(R.string.backup_content_trash),
+                            checked = preferences.includeTrash,
+                            icon = Icons.Default.DeleteOutline,
+                            index = 6,
+                            count = 7,
+                        ) {
+                            preferences = preferences.copy(
+                                includeTrash = it,
+                                includeTrashAndHistory = it,
+                                includeGeneratorHistory = false,
+                            )
+                        }
+                    }
+                    ExportScopeToggle(
+                        title = stringResource(R.string.backup_content_webdav_config),
+                        checked = preferences.includeWebDavConfig,
+                        icon = Icons.Default.Tune,
+                        index = 0,
+                        count = 1,
+                        checkedPolygon = MaterialShapes.Clover4Leaf,
+                    ) {
+                        preferences = preferences.copy(includeWebDavConfig = it)
+                    }
+                    TransferTonalNoticeCard(
+                        text = stringResource(R.string.zip_config_backup_hint),
+                        icon = Icons.Default.Lock,
+                        iconPolygon = MaterialShapes.Clover4Leaf,
+                    )
+                }
             }
             if (!exporting && option == ExportOption.STEAM_MAFILE) {
-                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    Box(Modifier.padding(16.dp)) { SteamMaFileExportOptionsContent(steamCandidates, selectedSteamIds, loadingSteam,
-                        onToggle = { selectedSteamIds = if (it in selectedSteamIds) selectedSteamIds - it else selectedSteamIds + it },
-                        onSelectAll = { selectedSteamIds = steamCandidates.map { it.id }.toSet() },
-                        onClear = { selectedSteamIds = emptySet() }, onRefresh = ::loadSteam) }
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(Modifier.padding(16.dp)) {
+                        SteamMaFileExportOptionsContent(
+                            candidates = steamCandidates,
+                            selectedIds = selectedSteamIds,
+                            isLoading = loadingSteam,
+                            onToggle = { selectedSteamIds = if (it in selectedSteamIds) selectedSteamIds - it else selectedSteamIds + it },
+                            onSelectAll = { selectedSteamIds = steamCandidates.map { it.id }.toSet() },
+                            onClear = { selectedSteamIds = emptySet() },
+                            onRefresh = ::loadSteam,
+                        )
+                    }
                 }
             }
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
-    if (showFormats) ModalBottomSheet(onDismissRequest = { showFormats = false },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            ExportOption.entries.forEachIndexed { index, value ->
-                TransferChoiceRow(stringResource(when(value) {
-                    ExportOption.ZIP_BACKUP -> R.string.transfer_zip_title
-                    ExportOption.KDBX -> R.string.export_option_kdbx
-                    ExportOption.BITWARDEN_JSON -> R.string.bw_json_title
-        ExportOption.BITWARDEN_JSON_ENCRYPTED -> R.string.bw_json_encrypted_title
-        ExportOption.STEAM_MAFILE -> R.string.steam_mafile_export_title
-                }), "", Icons.Default.Description, selected = option == value, index = index, count = ExportOption.entries.size,
-                    onClick = { formatKey = value.name; DatabaseExportJobs.dismiss(); showFormats = false })
+    if (showFormats) ModalBottomSheet(
+        onDismissRequest = { showFormats = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(start = 12.dp, end = 12.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.size(44.dp),
+                    shape = MaterialShapes.Cookie9Sided.toShape(),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Archive, contentDescription = null, modifier = Modifier.size(22.dp))
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.content_block_format),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                ExportOption.entries.forEachIndexed { index, value ->
+                    TransferChoiceRow(
+                        title = stringResource(value.titleRes()),
+                        subtitle = stringResource(value.descriptionRes()),
+                        icon = value.transferIcon(),
+                        selected = option == value,
+                        index = index,
+                        count = ExportOption.entries.size,
+                        selectionOption = true,
+                        inSheet = true,
+                        iconPolygon = MaterialShapes.Circle,
+                        selectedPolygon = value.transferPolygon(),
+                        onClick = {
+                            formatKey = value.name
+                            DatabaseExportJobs.dismiss()
+                            showFormats = false
+                        },
+                    )
+                }
             }
         }
     }
@@ -544,22 +817,113 @@ fun ExportDataScreen(
     }
 }
 
+private fun ExportOption.titleRes(): Int = when (this) {
+    ExportOption.ZIP_BACKUP -> R.string.transfer_zip_title
+    ExportOption.KDBX -> R.string.export_option_kdbx
+    ExportOption.BITWARDEN_JSON -> R.string.bw_json_title
+    ExportOption.BITWARDEN_JSON_ENCRYPTED -> R.string.bw_json_encrypted_title
+    ExportOption.STEAM_MAFILE -> R.string.steam_mafile_export_title
+}
+
+private fun ExportOption.descriptionRes(): Int = when (this) {
+    ExportOption.ZIP_BACKUP -> R.string.transfer_zip_description
+    ExportOption.KDBX -> R.string.transfer_kdbx_description
+    ExportOption.BITWARDEN_JSON, ExportOption.BITWARDEN_JSON_ENCRYPTED -> R.string.bw_json_description
+    ExportOption.STEAM_MAFILE -> R.string.steam_mafile_export_desc
+}
+
+private fun ExportOption.transferIcon(): ImageVector = when (this) {
+    ExportOption.ZIP_BACKUP -> Icons.Default.Archive
+    ExportOption.KDBX -> Icons.Default.Key
+    ExportOption.BITWARDEN_JSON -> Icons.Default.Description
+    ExportOption.BITWARDEN_JSON_ENCRYPTED -> Icons.Default.Lock
+    ExportOption.STEAM_MAFILE -> Icons.Default.Security
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun ExportOption.transferPolygon(): RoundedPolygon = when (this) {
+    ExportOption.ZIP_BACKUP -> MaterialShapes.Cookie9Sided
+    ExportOption.KDBX -> MaterialShapes.Gem
+    ExportOption.BITWARDEN_JSON -> MaterialShapes.Pentagon
+    ExportOption.BITWARDEN_JSON_ENCRYPTED -> MaterialShapes.SoftBurst
+    ExportOption.STEAM_MAFILE -> MaterialShapes.Clover4Leaf
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ExportScopeToggle(title: String, checked: Boolean, index: Int, count: Int,
-    enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+private fun ExportScopeToggle(
+    title: String,
+    checked: Boolean,
+    icon: ImageVector,
+    index: Int,
+    count: Int,
+    enabled: Boolean = true,
+    checkedPolygon: RoundedPolygon = MaterialShapes.Cookie4Sided,
+    onChange: (Boolean) -> Unit,
+) {
     val toggle = takagi.ru.monica.ui.haptic.switchCheckedChange(checked, enabled, onCheckedChange = onChange)
-    Surface(onClick = { toggle(!checked) }, enabled = enabled,
-        shape = RoundedCornerShape(topStart = if (index == 0) 24.dp else 4.dp, topEnd = if (index == 0) 24.dp else 4.dp,
-            bottomStart = if (index == count - 1) 24.dp else 4.dp, bottomEnd = if (index == count - 1) 24.dp else 4.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    val reduceAnimations = LocalReduceAnimations.current
+    val effectsSpec = if (reduceAnimations) snap<Color>() else MaterialTheme.motionScheme.fastEffectsSpec()
+    val containerColor by animateColorAsState(
+        targetValue = if (checked) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = effectsSpec,
+        label = "scopeToggleContainer",
+    )
+    val shape = rememberTransferGroupedShape(
+        index = index,
+        count = count,
+        selected = false,
+        outerRadius = 24.dp,
+        innerRadius = 6.dp,
+    )
+    Surface(
+        onClick = { toggle(!checked) },
+        enabled = enabled,
+        shape = shape,
+        color = containerColor,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ExpressiveMorphingBadge(
+                icon = icon,
+                fromPolygon = MaterialShapes.Circle,
+                toPolygon = checkedPolygon,
+                morphed = checked,
+                containerColor = if (checked) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                },
+                contentColor = if (checked) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                size = 36.dp,
+                iconSize = 18.dp,
+            )
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal,
+            )
             Switch(checked, onCheckedChange = null, enabled = enabled)
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ZipEncryptionPasswordDialog(
     password: String,
@@ -578,21 +942,27 @@ private fun ZipEncryptionPasswordDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
-            Icon(
-                imageVector = Icons.Default.Lock,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+            ExpressiveDynamicBadge(
+                icon = Icons.Default.Lock,
+                polygon = MaterialShapes.SoftBurst,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                size = 48.dp,
+                iconSize = 24.dp,
             )
         },
-        title = { Text(title) },
+        title = { Text(title, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (hintMessage != null) {
                     Text(
@@ -601,59 +971,38 @@ private fun ZipEncryptionPasswordDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                OutlinedTextField(
-                    saveTextState = false,
-                    value = password,
-                    onValueChange = onPasswordChange,
-                    label = { Text(stringResource(R.string.zip_backup_password_label)) },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    trailingIcon = {
-                        IconButton(onClick = { onPasswordVisibleChange(!passwordVisible) }) {
-                            Icon(
-                                imageVector = if (passwordVisible) {
-                                    Icons.Default.VisibilityOff
-                                } else {
-                                    Icons.Default.Visibility
-                                },
-                                contentDescription = stringResource(
-                                    if (passwordVisible) R.string.hide_password else R.string.show_password
-                                ),
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = errorMessage != null && password.isEmpty(),
-                )
-                OutlinedTextField(
-                    saveTextState = false,
-                    value = confirmation,
-                    onValueChange = onConfirmationChange,
-                    label = { Text(stringResource(R.string.zip_backup_password_confirm_label)) },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = errorMessage != null,
-                    supportingText = errorMessage?.let { message ->
-                        { Text(message) }
-                    },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TransferPasswordField(
+                        value = password,
+                        onValueChange = onPasswordChange,
+                        label = stringResource(R.string.zip_backup_password_label),
+                        passwordVisible = passwordVisible,
+                        onTogglePasswordVisible = { onPasswordVisibleChange(!passwordVisible) },
+                        showVisibilityToggle = true,
+                        isError = errorMessage != null && password.isEmpty(),
+                        groupPosition = TransferFieldGroupPosition.Top,
+                        imeAction = ImeAction.Next,
+                    )
+                    TransferPasswordField(
+                        value = confirmation,
+                        onValueChange = onConfirmationChange,
+                        label = stringResource(R.string.zip_backup_password_confirm_label),
+                        passwordVisible = passwordVisible,
+                        showVisibilityToggle = false,
+                        isError = errorMessage != null,
+                        errorMessage = errorMessage,
+                        groupPosition = TransferFieldGroupPosition.Bottom,
+                        imeAction = ImeAction.Done,
+                        keyboardActions = KeyboardActions(onDone = { onConfirm() }),
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            Button(
+                onClick = onConfirm,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(R.string.zip_backup_password_export))
             }
         },
@@ -665,6 +1014,7 @@ private fun ZipEncryptionPasswordDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SteamMaFileExportOptionsContent(
     candidates: List<SteamMaFileExportCandidate>,
@@ -675,75 +1025,110 @@ private fun SteamMaFileExportOptionsContent(
     onClear: () -> Unit,
     onRefresh: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.steam_mafile_export_selected_count, selectedIds.size),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Text(
+                    text = stringResource(R.string.steam_mafile_export_selected_count, selectedIds.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = onSelectAll, enabled = candidates.isNotEmpty()) {
                 Text(stringResource(R.string.steam_mafile_export_select_all))
             }
             TextButton(onClick = onClear, enabled = selectedIds.isNotEmpty()) {
                 Text(stringResource(R.string.steam_mafile_export_clear))
             }
-            IconButton(onClick = onRefresh, enabled = !isLoading) {
+            FilledTonalIconButton(onClick = onRefresh, enabled = !isLoading) {
                 Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.refresh))
             }
         }
 
         if (isLoading) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                LoadingIndicator(
+                    modifier = Modifier.size(32.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                )
                 Text(
                     text = stringResource(R.string.steam_mafile_export_loading),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else if (candidates.isEmpty()) {
-            Text(
+            TransferTonalNoticeCard(
                 text = stringResource(R.string.steam_mafile_export_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                icon = Icons.Default.Security,
+                iconPolygon = MaterialShapes.Clover4Leaf,
             )
         } else {
-            candidates.forEach { account ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(
-                        checked = account.id in selectedIds,
-                        onCheckedChange = { onToggle(account.id) },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = MaterialTheme.colorScheme.primary,
-                            uncheckedColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                        )
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = account.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = account.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                        )
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                candidates.forEachIndexed { index, account ->
+                    val checked = account.id in selectedIds
+                    Surface(
+                        onClick = { onToggle(account.id) },
+                        shape = rememberTransferGroupedShape(
+                            index = index,
+                            count = candidates.size,
+                            selected = checked,
+                            outerRadius = 20.dp,
+                            innerRadius = 6.dp,
+                            selectedInnerRadius = 14.dp,
+                        ),
+                        color = if (checked) {
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = null,
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = MaterialTheme.colorScheme.primary,
+                                    uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = account.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    text = account.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             }

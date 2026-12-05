@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bitwarden_vault_remark">اسم مخصص للخزنة</string>
+    <string name="bitwarden_vault_remark_hint">على هذا الجهاز فقط. اتركه فارغًا لاستخدام اسم المستخدم، ثم البريد الإلكتروني.</string>
+</resources>

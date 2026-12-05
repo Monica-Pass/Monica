@@ -1,0 +1,102 @@
+{
+  "main": {
+    "jvm": {
+      "tests": 34,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0
+    },
+    "device": [
+      {
+        "label": "flows and guards",
+        "methods": [
+          "liveNotificationFillsNativeLogin",
+          "liveNotificationFillsWebLogin",
+          "liveNotificationFillsBillingAddress",
+          "liveNotificationOpensPickerWithoutSecondSuggestionTap",
+          "liveNotificationWithoutAccessibilityShowsSetupAndCancelKeepsFieldsEmpty",
+          "liveNotificationCancelCannotReplayAndLeavesFieldsEmpty",
+          "liveNotificationScreenOffRevokesPendingTap",
+          "liveNotificationDoesNotOfferSearchOrReusePreviousRequest",
+          "liveNotificationOffKeepsOrdinaryFill",
+          "liveNotificationExpiresWithoutFillingOrOpeningPicker",
+          "liveDestinationRejectsReplacementFormInTheSameApplication",
+          "liveDestinationRechecksAuthorizationBeforeEachField",
+          "takagi.ru.monica.autofill_ng.WalletAutofillRepositoryTest#notificationSelectionSurvivesPickerDisposalButRejectsEditsDeletionAndRevocation",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#notificationWalletRevalidatesRevisionAfterPickerSourceIsCleared"
+        ],
+        "seconds": 54.171
+      },
+      {
+        "label": "notifications denied",
+        "methods": [
+          "liveNotificationDeniedKeepsOrdinaryFill"
+        ],
+        "seconds": 1.321
+      },
+      {
+        "label": "wallet motion",
+        "methods": [
+          "takagi.ru.monica.ui.cardwallet.WalletReorderScreenTest#manualStackDisclosureRevealsAndRetractsMembersThroughIntermediateHeights",
+          "takagi.ru.monica.ui.cardwallet.WalletReorderScreenTest#draggedCardLiftsAndNeighbourMovesThroughIntermediatePositions",
+          "takagi.ru.monica.ui.cardwallet.WalletCollapsedSelectionStackTest#manualDisclosureAnimatesBothDirectionsAndHonorsReducedMotion"
+        ],
+        "seconds": 5.692
+      }
+    ],
+    "debugApkSha256": {
+      "Monica-Android-x86_64-1.0.333-26120212-99.APK": "1bd774a82450a2033dfa0ea8b0d9139582e87877f8775bac52a5696a43f644ff",
+      "app-debug-androidTest.apk": "4b795756d38c5f8dae9c397b2a924143816865211e79e826cc19a5a52693bbe1"
+    }
+  },
+  "fd": {
+    "jvm": {
+      "tests": 34,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0
+    },
+    "device": [
+      {
+        "label": "flows and guards",
+        "methods": [
+          "liveNotificationFillsNativeLogin",
+          "liveNotificationFillsWebLogin",
+          "liveNotificationFillsBillingAddress",
+          "liveNotificationOpensPickerWithoutSecondSuggestionTap",
+          "liveNotificationWithoutAccessibilityShowsSetupAndCancelKeepsFieldsEmpty",
+          "liveNotificationCancelCannotReplayAndLeavesFieldsEmpty",
+          "liveNotificationScreenOffRevokesPendingTap",
+          "liveNotificationDoesNotOfferSearchOrReusePreviousRequest",
+          "liveNotificationOffKeepsOrdinaryFill",
+          "liveNotificationExpiresWithoutFillingOrOpeningPicker",
+          "liveDestinationRejectsReplacementFormInTheSameApplication",
+          "liveDestinationRechecksAuthorizationBeforeEachField",
+          "takagi.ru.monica.autofill_ng.WalletAutofillRepositoryTest#notificationSelectionSurvivesPickerDisposalButRejectsEditsDeletionAndRevocation",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#notificationWalletRevalidatesRevisionAfterPickerSourceIsCleared"
+        ],
+        "seconds": 53.613
+      },
+      {
+        "label": "notifications denied",
+        "methods": [
+          "liveNotificationDeniedKeepsOrdinaryFill"
+        ],
+        "seconds": 1.272
+      },
+      {
+        "label": "wallet motion",
+        "methods": [
+          "takagi.ru.monica.ui.cardwallet.WalletReorderScreenTest#manualStackDisclosureRevealsAndRetractsMembersThroughIntermediateHeights",
+          "takagi.ru.monica.ui.cardwallet.WalletReorderScreenTest#draggedCardLiftsAndNeighbourMovesThroughIntermediatePositions",
+          "takagi.ru.monica.ui.cardwallet.WalletCollapsedSelectionStackTest#manualDisclosureAnimatesBothDirectionsAndHonorsReducedMotion"
+        ],
+        "seconds": 5.647
+      }
+    ],
+    "debugApkSha256": {
+      "Monica-Android-x86_64-1.0.333.apk": "53c714758bdf0e05dd49fe904848c9db64db0d28c332f16a499266715f9bc457",
+      "app-debug-androidTest.apk": "84cda2db8fc676765a62a0e41a616a999e5bef3f63dbfe0a6472af6548ecdf90"
+    }
+  }
+}

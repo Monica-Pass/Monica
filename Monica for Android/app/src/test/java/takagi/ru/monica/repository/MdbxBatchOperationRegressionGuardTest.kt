@@ -36,8 +36,8 @@ class MdbxBatchOperationRegressionGuardTest {
         assertTrue(mixedMoveSource.contains("viewModel.moveSecureItemsToMdbxBatch("))
         assertTrue(mixedMoveSource.contains("passkeyViewModel?.updateMdbxDatabaseForPasskeys("))
         assertTrue(passwordViewModelSource.contains("secureRepository.insertItems(pendingCopies.map"))
-        assertTrue(passwordViewModelSource.contains("secureRepository.insertItems(prepared.map"))
-        assertTrue(passwordViewModelSource.contains("secureRepository.updateItems(prepared)"))
+        assertTrue(passwordViewModelSource.contains("transfer.item(source, target, folderId, copy)"))
+        assertTrue(passwordViewModelSource.contains("secureRepository.updateItems(current.map"))
     }
 
     private fun projectFile(relativePath: String): File {

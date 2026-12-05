@@ -16,4 +16,6 @@
     <string name="passkey_portability_restricted">Trasferimento limitato</string>
     <string name="passkey_portability_unknown">Non verificato</string>
     <string name="passkey_portability_unknown_hint">Impossibile verificare la funzionalità della chiave. Sblocca il database di origine e riprova.</string>
+    <string name="passkey_verifying_identity">Verifica dell’identità…</string>
+    <string name="passkey_signing_in">Accesso in corso…</string>
 </resources>

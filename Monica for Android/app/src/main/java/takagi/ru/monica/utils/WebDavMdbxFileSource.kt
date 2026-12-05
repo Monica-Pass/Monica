@@ -3,6 +3,7 @@ package takagi.ru.monica.utils
 import takagi.ru.monica.keepass.KeePassSourceChangedException
 
 import takagi.ru.monica.R
+import takagi.ru.monica.webdav.WebDavUrlBuilder
 
 import com.thegrizzlylabs.sardineandroid.DavResource
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
@@ -47,7 +48,9 @@ class WebDavMdbxFileSource internal constructor(
                 normalizedServerUrl, path
             )
             val resources: List<DavResource> = sardine.list(targetUrl)
-            resources.filter { it.name != "." && it.name != ".." }.map { resource ->
+            resources.filterNot { it.name == "." || it.name == ".." ||
+                WebDavUrlBuilder.isCollectionItself(targetUrl, it.href?.toString())
+            }.map { resource ->
                 FileSourceEntry(
                     name = resource.name,
                     path = WebDavKeePassFileSource.buildChildPath(

@@ -1,0 +1,475 @@
+{
+  "version": "1.0.332 (unreleased)",
+  "device": "MuMu API35 x86_64, isolated synthetic user",
+  "editions": {
+    "main": {
+      "mainBuildSeconds": 298.01,
+      "finalTestBuildSeconds": 78.09,
+      "apkSha256": [
+        "b3799d0f22404834ed29b3ba2f23b4764ddf94894ba4ff620c4dc8db6a4f582f",
+        "0247c1ec8169e025dc3f9fe44e1f2fe9d92b04d4693e0bfe74ec043f71adcf3b"
+      ],
+      "batches": {
+        "folder-ui": {
+          "receipt": "main-folder-ui-1795767815.json",
+          "count": 3,
+          "runnerSeconds": 11.371,
+          "apkSha256": [
+            "b3799d0f22404834ed29b3ba2f23b4764ddf94894ba4ff620c4dc8db6a4f582f",
+            "9bebe6b87e088c43ccd61f123934122f7b18674ff29fb507f1507390252077dc"
+          ],
+          "methods": [
+            "takagi.ru.monica.ui.screens.FolderBackupUiTest#arabicLargeDarkSetupScrollsAndImmediatelyHidesOnLock",
+            "takagi.ru.monica.ui.screens.FolderBackupUiTest#chineseSetupRequiresFolderAndConfirmationAndBackWorks",
+            "takagi.ru.monica.ui.screens.FolderBackupUiTest#selectedDirectorySaveHistoryAndCancelledEditUseOneDestination"
+          ]
+        },
+        "shared-ui": {
+          "receipt": "main-shared-ui-1795769065.json",
+          "count": 21,
+          "runnerSeconds": 27.016,
+          "apkSha256": [
+            "b3799d0f22404834ed29b3ba2f23b4764ddf94894ba4ff620c4dc8db6a4f582f",
+            "0247c1ec8169e025dc3f9fe44e1f2fe9d92b04d4693e0bfe74ec043f71adcf3b"
+          ],
+          "methods": [
+            "takagi.ru.monica.ui.screens.BackupRestoreFlowTest#lockRemovesPasswordPromptAndNoFurtherReadOccurs",
+            "takagi.ru.monica.ui.screens.BackupRestoreFlowTest#replacementChoiceSurvivesPasswordPromptAndCancelDoesNotReadAgain",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#backupMenuTargetsTheSelectedFileAndRequiresRestoreConfirmation",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#bothProvidersKeepCreationAtTwelveDpWhileBrowsingLongHistory",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#connectionEditorReturnsToHistoryFromEitherEntryPoint",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#contentSelectionPreservesLegacyFlagsAndUnavailableSources",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#darkPressedBackupUsesRoundedFeedback",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#encryptionExpansionHonorsReducedMotionAndKeepsTypedText",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#errorStateOffersRefreshWithoutMisreportingAnEmptyHistory",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#failedOrLoadingFolderCannotReplaceTheSavedDestination",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#folderBrowsingNeverSavesUntilConfirmationAndKeepsSaveReachable",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#initialConnectionBackStillLeavesTheRoute",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#mergeDedupCanBeChosenWithoutAffectingReplacementPolicy",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#narrowPolishLayoutKeepsSettingsAndActionsInsideTheFrame",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#oneDriveKeepsWebDavConfigurationOutOfItsContentChoices",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#realWebDavConnectionFormKeepsTestButtonAboveTheKeyboard",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#replacementWarningIsReadableAndConfirmationStaysVisibleWithLargeText",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#settingsAndHistoryRetainEditsExpansionAndScrollPosition",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#settingsSystemBackReturnsToHistoryForBothProviders",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#settingsToolbarBackReturnsToHistoryBeforeLeavingRoute",
+            "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#folderBackupSearchOpensUnconfiguredPageWithoutChangingSettings"
+          ]
+        },
+        "storage": {
+          "receipt": "main-storage-1795768836.json",
+          "count": 37,
+          "runnerSeconds": 17.311,
+          "apkSha256": [
+            "b3799d0f22404834ed29b3ba2f23b4764ddf94894ba4ff620c4dc8db6a4f582f",
+            "54f1b0f485acb177e71b513c0db4f32262780f80b523304ec5004c4e3adcb9f1"
+          ],
+          "methods": [
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#cancellationDuringWriteDoesNotDeletePreviousDocument",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#changesDisabledWaitsForPeriodicBackupEvenWithNewRevision",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#completionDoesNotLoseMutationThatArrivedDuringBackup",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#corruptReadbackIsNotPublishedAndOldBackupSurvives",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#folderMergeKeepsNewLocalRowsAndReplacementKeepsExternalRows",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#folderRestoreRejectsIncompleteAndLockedRequestsWithoutChangingOriginal",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#folderRestoreRequiresOwnPasswordAndForwardsMergeAndReplacement",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#lockedAndBackgroundRequestsNeverCreateDocuments",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#nullAndLoadingDirectoryListsNeverBecomeEmptySuccess",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#providerCleanupFailurePreservesBackupsThenRetriesOnlyOwnedOldGenerations",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#realEncryptedArchiveRoundTripsWithoutWebDavConfiguration",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#revokedFolderGrantDoesNotChangeLedgerOrExistingFiles",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#unreadableGeneratorHistoryBlocksCompleteBackupInsteadOfExportingEmptyHistory",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#unreadableRecordPreventsArchivePublication",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#workManagerDefersWhileLockedThenCreatesVerifiedAutomaticArchive",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#writeFailurePreservesExistingBackupAndRecordsIncompleteAttempt",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#anExistingAttachmentPreventsCollapsingAnIncomingStandaloneItem",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#boundNoteCreatesIndependentPasswordAndRemapsOnlyTheNewRelationship",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#cancellationBeforeNoteImportNeverPersistsTheSourceNoteIdOnNewPassword",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#completeScalarMetadataDifferencesNeverCollapseIntoAnExistingCard",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#failedNoteInsertReportsIncompletePasswordAndNeverLeavesAnUnrelatedBinding",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#identicalStandaloneCardsDocumentsAndNotesCanBeRetriedWithoutNewRows",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#incomingAttachmentGetsIndependentOwnerAndRepeatedRestoreKeepsVerifiedBytes",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#legacyAttachmentWithAmbiguousOrMissingSourceOwnerRejectsArchiveAndPreservesOriginalBlob",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#lockBeforeNoteImportRevokesLatePasswordBinding",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#lockThenUnlockBeforeNoteImportDoesNotReviveOldBindingAuthorization",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#missingWrongTypeOrAmbiguousSourceNoteNeverBindsAnExistingDestinationId",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#portableAttachmentWithAmbiguousOrMissingSourceOwnerRejectsArchiveBeforeAnyWrite",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#sameCardNumberWithDifferentCvvExpiryOrHolderPreservesEveryPayload",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#sameCardNumberWithDifferentTitleOrNotesDoesNotReplaceOriginalMetadata",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#sameDocumentNumberWithDifferentExpiryOrNamePreservesBothVersions",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#sameNoteTitleWithDifferentBodyOrProtectedFieldPreservesBoth",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#unknownPayloadMembersAreRetainedWithoutClaimingSafeProjectEquality",
+            "takagi.ru.monica.utils.LocalBackupReplacementTest#cancellationRollsBackRows",
+            "takagi.ru.monica.utils.LocalBackupReplacementTest#failureCountsRollbackRowsAndCascadedCustomFields",
+            "takagi.ru.monica.utils.LocalBackupReplacementTest#successfulReplacementOnlyReplacesLocalRowsAndSurvivesReopen",
+            "takagi.ru.monica.utils.LocalBackupReplacementTest#writeExceptionRollsBackRows"
+          ]
+        }
+      },
+      "deviceDistinctPassing": 61,
+      "jvm": {
+        "tests": 40,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "jvmSeconds": 64.17
+    },
+    "fd": {
+      "mainBuildSeconds": 279.12,
+      "finalTestBuildSeconds": 80.14,
+      "apkSha256": [
+        "d3a8d4379b153a113357ddce681792f4ab68c62a875d2b2566d481d8b9d7ff49",
+        "33107baf5a174328b79fc4822952d509abaedfd9eb1779db4555078abce99471"
+      ],
+      "batches": {
+        "folder-ui": {
+          "receipt": "fd-folder-ui-1795768302.json",
+          "count": 3,
+          "runnerSeconds": 9.963,
+          "apkSha256": [
+            "d3a8d4379b153a113357ddce681792f4ab68c62a875d2b2566d481d8b9d7ff49",
+            "2ec172a552ba23523e8b92e1cbd1605c6884cbef74b54dacccc9a5ae89467d2a"
+          ],
+          "methods": [
+            "takagi.ru.monica.ui.screens.FolderBackupUiTest#arabicLargeDarkSetupScrollsAndImmediatelyHidesOnLock",
+            "takagi.ru.monica.ui.screens.FolderBackupUiTest#chineseSetupRequiresFolderAndConfirmationAndBackWorks",
+            "takagi.ru.monica.ui.screens.FolderBackupUiTest#selectedDirectorySaveHistoryAndCancelledEditUseOneDestination"
+          ]
+        },
+        "shared-ui": {
+          "receipt": "fd-shared-ui-1795768938.json",
+          "count": 21,
+          "runnerSeconds": 28.092,
+          "apkSha256": [
+            "d3a8d4379b153a113357ddce681792f4ab68c62a875d2b2566d481d8b9d7ff49",
+            "33107baf5a174328b79fc4822952d509abaedfd9eb1779db4555078abce99471"
+          ],
+          "methods": [
+            "takagi.ru.monica.ui.screens.BackupRestoreFlowTest#lockRemovesPasswordPromptAndNoFurtherReadOccurs",
+            "takagi.ru.monica.ui.screens.BackupRestoreFlowTest#replacementChoiceSurvivesPasswordPromptAndCancelDoesNotReadAgain",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#backupMenuTargetsTheSelectedFileAndRequiresRestoreConfirmation",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#bothProvidersKeepCreationAtTwelveDpWhileBrowsingLongHistory",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#connectionEditorReturnsToHistoryFromEitherEntryPoint",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#contentSelectionPreservesLegacyFlagsAndUnavailableSources",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#darkPressedBackupUsesRoundedFeedback",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#encryptionExpansionHonorsReducedMotionAndKeepsTypedText",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#errorStateOffersRefreshWithoutMisreportingAnEmptyHistory",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#failedOrLoadingFolderCannotReplaceTheSavedDestination",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#folderBrowsingNeverSavesUntilConfirmationAndKeepsSaveReachable",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#initialConnectionBackStillLeavesTheRoute",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#mergeDedupCanBeChosenWithoutAffectingReplacementPolicy",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#narrowPolishLayoutKeepsSettingsAndActionsInsideTheFrame",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#oneDriveKeepsWebDavConfigurationOutOfItsContentChoices",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#realWebDavConnectionFormKeepsTestButtonAboveTheKeyboard",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#replacementWarningIsReadableAndConfirmationStaysVisibleWithLargeText",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#settingsAndHistoryRetainEditsExpansionAndScrollPosition",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#settingsSystemBackReturnsToHistoryForBothProviders",
+            "takagi.ru.monica.ui.screens.CloudBackupUiTest#settingsToolbarBackReturnsToHistoryBeforeLeavingRoute",
+            "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#folderBackupSearchOpensUnconfiguredPageWithoutChangingSettings"
+          ]
+        },
+        "storage": {
+          "receipt": "fd-storage-1795768958.json",
+          "count": 37,
+          "runnerSeconds": 16.982,
+          "apkSha256": [
+            "d3a8d4379b153a113357ddce681792f4ab68c62a875d2b2566d481d8b9d7ff49",
+            "33107baf5a174328b79fc4822952d509abaedfd9eb1779db4555078abce99471"
+          ],
+          "methods": [
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#cancellationDuringWriteDoesNotDeletePreviousDocument",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#changesDisabledWaitsForPeriodicBackupEvenWithNewRevision",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#completionDoesNotLoseMutationThatArrivedDuringBackup",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#corruptReadbackIsNotPublishedAndOldBackupSurvives",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#folderMergeKeepsNewLocalRowsAndReplacementKeepsExternalRows",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#folderRestoreRejectsIncompleteAndLockedRequestsWithoutChangingOriginal",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#folderRestoreRequiresOwnPasswordAndForwardsMergeAndReplacement",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#lockedAndBackgroundRequestsNeverCreateDocuments",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#nullAndLoadingDirectoryListsNeverBecomeEmptySuccess",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#providerCleanupFailurePreservesBackupsThenRetriesOnlyOwnedOldGenerations",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#realEncryptedArchiveRoundTripsWithoutWebDavConfiguration",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#revokedFolderGrantDoesNotChangeLedgerOrExistingFiles",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#unreadableGeneratorHistoryBlocksCompleteBackupInsteadOfExportingEmptyHistory",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#unreadableRecordPreventsArchivePublication",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#workManagerDefersWhileLockedThenCreatesVerifiedAutomaticArchive",
+            "takagi.ru.monica.backup.FolderBackupInstrumentedTest#writeFailurePreservesExistingBackupAndRecordsIncompleteAttempt",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#anExistingAttachmentPreventsCollapsingAnIncomingStandaloneItem",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#boundNoteCreatesIndependentPasswordAndRemapsOnlyTheNewRelationship",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#cancellationBeforeNoteImportNeverPersistsTheSourceNoteIdOnNewPassword",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#completeScalarMetadataDifferencesNeverCollapseIntoAnExistingCard",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#failedNoteInsertReportsIncompletePasswordAndNeverLeavesAnUnrelatedBinding",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#identicalStandaloneCardsDocumentsAndNotesCanBeRetriedWithoutNewRows",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#incomingAttachmentGetsIndependentOwnerAndRepeatedRestoreKeepsVerifiedBytes",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#legacyAttachmentWithAmbiguousOrMissingSourceOwnerRejectsArchiveAndPreservesOriginalBlob",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#lockBeforeNoteImportRevokesLatePasswordBinding",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#lockThenUnlockBeforeNoteImportDoesNotReviveOldBindingAuthorization",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#missingWrongTypeOrAmbiguousSourceNoteNeverBindsAnExistingDestinationId",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#portableAttachmentWithAmbiguousOrMissingSourceOwnerRejectsArchiveBeforeAnyWrite",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#sameCardNumberWithDifferentCvvExpiryOrHolderPreservesEveryPayload",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#sameCardNumberWithDifferentTitleOrNotesDoesNotReplaceOriginalMetadata",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#sameDocumentNumberWithDifferentExpiryOrNamePreservesBothVersions",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#sameNoteTitleWithDifferentBodyOrProtectedFieldPreservesBoth",
+            "takagi.ru.monica.credentialexchange.OrdinaryRestoreDuplicateSafetyTest#unknownPayloadMembersAreRetainedWithoutClaimingSafeProjectEquality",
+            "takagi.ru.monica.utils.LocalBackupReplacementTest#cancellationRollsBackRows",
+            "takagi.ru.monica.utils.LocalBackupReplacementTest#failureCountsRollbackRowsAndCascadedCustomFields",
+            "takagi.ru.monica.utils.LocalBackupReplacementTest#successfulReplacementOnlyReplacesLocalRowsAndSurvivesReopen",
+            "takagi.ru.monica.utils.LocalBackupReplacementTest#writeExceptionRollsBackRows"
+          ]
+        }
+      },
+      "deviceDistinctPassing": 61,
+      "jvm": {
+        "tests": 40,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "jvmSeconds": 60.29
+    }
+  },
+  "source": {
+    "main": {
+      "app/src/main/java/takagi/ru/monica/MainActivity.kt": "e314b2a334d85a8d4249179bc7bd128475cf34d3d5b65f5a853e71832cfc2b0b",
+      "app/src/main/java/takagi/ru/monica/ui/screens/CloudBackupComponents.kt": "551517bd6c131e92111da570a0e972c96ec8b3aa06121ceb87c76c9e8da39ba1",
+      "app/src/main/java/takagi/ru/monica/ui/screens/BackupRestoreDialogs.kt": "7943e3236c527dcce47b7078ef80eaa46015491ad35393c17e1fb0f87fe5a839",
+      "app/src/main/java/takagi/ru/monica/ui/screens/FolderBackupScreen.kt": "19eef542fef7eb16bc3877460d6fe0329f68df419062aa38f67a739815c3be28",
+      "app/src/main/java/takagi/ru/monica/ui/screens/FolderBackupPresentation.kt": "00ea3af6402eec828443d1c2472c15b145a32186e2afef252f096d7173a102e5",
+      "app/src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt": "3dd7a1e0600c72d4b36a6c0c37cb9d92c995c8b87b07e2d28deee5094451276f",
+      "app/src/main/java/takagi/ru/monica/backup/FolderBackupRestore.kt": "1ead4acf722df755a0a688da5c05c5854b98ccaadee0b92dda417f22de282a34",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/FolderBackupUiTest.kt": "bd32ac5b31bfdbb0a36cb16c48bda09eaa1a1e6cfb41c4a2fa2a60cd656aeb55",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/BackupRestoreFlowTest.kt": "f96c2f56872a2a389e825e3aae9327c5c8237304f6a5b018b03f8f7832f87842",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt": "fb76d271cae299326b00185c8eb86c9c631f078d6b1762b614cec52125c4cf72",
+      "app/src/androidTest/java/takagi/ru/monica/backup/FolderBackupInstrumentedTest.kt": "035a946df728b1e4dfa38e1c88e88c2082eadec55e4c7712f40ac58042c85650",
+      "app/src/main/java/takagi/ru/monica/ui/screens/OneDriveBackupScreen.kt": "1044fa753940d87eb07f7dc42c843543c9569496d9abe4c42e60e09f4d2bedd6",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/CloudBackupUiTest.kt": "1d2de800cdd6a522106f2b117f646a9d0c2b3b5238df1e8802fd9a74d239bd95"
+    },
+    "fd": {
+      "app/src/main/java/takagi/ru/monica/MainActivity.kt": "64d6bba5c21590675f7849419dec4308e26e142b45dbb4a5ea455d2081daa39c",
+      "app/src/main/java/takagi/ru/monica/ui/screens/CloudBackupComponents.kt": "551517bd6c131e92111da570a0e972c96ec8b3aa06121ceb87c76c9e8da39ba1",
+      "app/src/main/java/takagi/ru/monica/ui/screens/BackupRestoreDialogs.kt": "7943e3236c527dcce47b7078ef80eaa46015491ad35393c17e1fb0f87fe5a839",
+      "app/src/main/java/takagi/ru/monica/ui/screens/FolderBackupScreen.kt": "19eef542fef7eb16bc3877460d6fe0329f68df419062aa38f67a739815c3be28",
+      "app/src/main/java/takagi/ru/monica/ui/screens/FolderBackupPresentation.kt": "00ea3af6402eec828443d1c2472c15b145a32186e2afef252f096d7173a102e5",
+      "app/src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt": "82559c45241fbcaff9933df19220b4457fb9d17f0e6c845edff32d30d4a13202",
+      "app/src/main/java/takagi/ru/monica/backup/FolderBackupRestore.kt": "1ead4acf722df755a0a688da5c05c5854b98ccaadee0b92dda417f22de282a34",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/FolderBackupUiTest.kt": "bd32ac5b31bfdbb0a36cb16c48bda09eaa1a1e6cfb41c4a2fa2a60cd656aeb55",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/BackupRestoreFlowTest.kt": "f96c2f56872a2a389e825e3aae9327c5c8237304f6a5b018b03f8f7832f87842",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt": "fb76d271cae299326b00185c8eb86c9c631f078d6b1762b614cec52125c4cf72",
+      "app/src/androidTest/java/takagi/ru/monica/backup/FolderBackupInstrumentedTest.kt": "035a946df728b1e4dfa38e1c88e88c2082eadec55e4c7712f40ac58042c85650",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/CloudBackupUiTest.kt": "1d2de800cdd6a522106f2b117f646a9d0c2b3b5238df1e8802fd9a74d239bd95"
+    }
+  },
+  "previousDeviceRuns": [
+    {
+      "receipt": "main-connection-ui-1795767161.json",
+      "passed": true,
+      "seconds": 6.45,
+      "apkSha256": null
+    },
+    {
+      "receipt": "main-folder-ui-1795766864.json",
+      "passed": false,
+      "seconds": 16.05,
+      "apkSha256": null
+    },
+    {
+      "receipt": "main-folder-ui-1795767815.json",
+      "passed": true,
+      "seconds": 15.03,
+      "apkSha256": [
+        "b3799d0f22404834ed29b3ba2f23b4764ddf94894ba4ff620c4dc8db6a4f582f",
+        "9bebe6b87e088c43ccd61f123934122f7b18674ff29fb507f1507390252077dc"
+      ]
+    },
+    {
+      "receipt": "main-shared-ui-1795766930.json",
+      "passed": false,
+      "seconds": 36.64,
+      "apkSha256": null
+    },
+    {
+      "receipt": "main-shared-ui-1795767906.json",
+      "passed": false,
+      "seconds": 44.4,
+      "apkSha256": [
+        "b3799d0f22404834ed29b3ba2f23b4764ddf94894ba4ff620c4dc8db6a4f582f",
+        "9bebe6b87e088c43ccd61f123934122f7b18674ff29fb507f1507390252077dc"
+      ]
+    },
+    {
+      "receipt": "main-shared-ui-1795768410.json",
+      "passed": false,
+      "seconds": 35.72,
+      "apkSha256": [
+        "b3799d0f22404834ed29b3ba2f23b4764ddf94894ba4ff620c4dc8db6a4f582f",
+        "0a92d3444c7a33554ae4d7afa2e6bee5449c1eaff5e004bd1c0efb1a56d1e6ca"
+      ]
+    },
+    {
+      "receipt": "main-shared-ui-1795768553.json",
+      "passed": true,
+      "seconds": 31.57,
+      "apkSha256": [
+        "b3799d0f22404834ed29b3ba2f23b4764ddf94894ba4ff620c4dc8db6a4f582f",
+        "0a92d3444c7a33554ae4d7afa2e6bee5449c1eaff5e004bd1c0efb1a56d1e6ca"
+      ]
+    },
+    {
+      "receipt": "main-shared-ui-1795769065.json",
+      "passed": true,
+      "seconds": 29.58,
+      "apkSha256": [
+        "b3799d0f22404834ed29b3ba2f23b4764ddf94894ba4ff620c4dc8db6a4f582f",
+        "0247c1ec8169e025dc3f9fe44e1f2fe9d92b04d4693e0bfe74ec043f71adcf3b"
+      ]
+    },
+    {
+      "receipt": "main-storage-1795767003.json",
+      "passed": true,
+      "seconds": 26.18,
+      "apkSha256": null
+    },
+    {
+      "receipt": "main-storage-1795768575.json",
+      "passed": false,
+      "seconds": 20.96,
+      "apkSha256": [
+        "b3799d0f22404834ed29b3ba2f23b4764ddf94894ba4ff620c4dc8db6a4f582f",
+        "0a92d3444c7a33554ae4d7afa2e6bee5449c1eaff5e004bd1c0efb1a56d1e6ca"
+      ]
+    },
+    {
+      "receipt": "main-storage-1795768836.json",
+      "passed": true,
+      "seconds": 20.13,
+      "apkSha256": [
+        "b3799d0f22404834ed29b3ba2f23b4764ddf94894ba4ff620c4dc8db6a4f582f",
+        "54f1b0f485acb177e71b513c0db4f32262780f80b523304ec5004c4e3adcb9f1"
+      ]
+    },
+    {
+      "receipt": "fd-folder-ui-1795768302.json",
+      "passed": true,
+      "seconds": 13.13,
+      "apkSha256": [
+        "d3a8d4379b153a113357ddce681792f4ab68c62a875d2b2566d481d8b9d7ff49",
+        "2ec172a552ba23523e8b92e1cbd1605c6884cbef74b54dacccc9a5ae89467d2a"
+      ]
+    },
+    {
+      "receipt": "fd-shared-ui-1795768634.json",
+      "passed": true,
+      "seconds": 29.62,
+      "apkSha256": [
+        "d3a8d4379b153a113357ddce681792f4ab68c62a875d2b2566d481d8b9d7ff49",
+        "fec8abd577dc62b10ce4d43e1c3e5a075cd2f3c9f38a285fd17d7b52b6ab2409"
+      ]
+    },
+    {
+      "receipt": "fd-shared-ui-1795768938.json",
+      "passed": true,
+      "seconds": 30.87,
+      "apkSha256": [
+        "d3a8d4379b153a113357ddce681792f4ab68c62a875d2b2566d481d8b9d7ff49",
+        "33107baf5a174328b79fc4822952d509abaedfd9eb1779db4555078abce99471"
+      ]
+    },
+    {
+      "receipt": "fd-storage-1795768321.json",
+      "passed": true,
+      "seconds": 18.53,
+      "apkSha256": [
+        "d3a8d4379b153a113357ddce681792f4ab68c62a875d2b2566d481d8b9d7ff49",
+        "2ec172a552ba23523e8b92e1cbd1605c6884cbef74b54dacccc9a5ae89467d2a"
+      ]
+    },
+    {
+      "receipt": "fd-storage-1795768958.json",
+      "passed": true,
+      "seconds": 19.64,
+      "apkSha256": [
+        "d3a8d4379b153a113357ddce681792f4ab68c62a875d2b2566d481d8b9d7ff49",
+        "33107baf5a174328b79fc4822952d509abaedfd9eb1779db4555078abce99471"
+      ]
+    }
+  ],
+  "sharedByteIdenticalPaths": [
+    "app/src/main/java/takagi/ru/monica/ui/screens/CloudBackupComponents.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/BackupRestoreDialogs.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/FolderBackupScreen.kt",
+    "app/src/main/java/takagi/ru/monica/ui/screens/FolderBackupPresentation.kt",
+    "app/src/main/java/takagi/ru/monica/backup/FolderBackupRestore.kt",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/FolderBackupUiTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/BackupRestoreFlowTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/backup/FolderBackupInstrumentedTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/CloudBackupUiTest.kt"
+  ],
+  "variantDifferences": [
+    "MainActivity routes retain variant features",
+    "WebDavBackupScreen retains F-Droid HTTP/provider differences",
+    "OneDriveBackupScreen modified only in ordinary edition"
+  ],
+  "cleanup": {
+    "restored": "0",
+    "removed": "21",
+    "unchangedUsers": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123"
+    },
+    "MuMuRunning": true
+  },
+  "visualReview": {
+    "main": [
+      {
+        "name": "folder-restore-dark.png",
+        "sha256": "7959c505dca8f67ef4a3ecd4366861f603a9b89c50181c31c891695ba285c960"
+      },
+      {
+        "name": "folder-settings-dark.png",
+        "sha256": "92ba9ffc755773106592c2e29e0c04604e092a18df2a26afdd716d9bf5f38897"
+      },
+      {
+        "name": "restore-replace-german-dark-large.png",
+        "sha256": "44fb97f6483e20077054edb118d9c39a8904f4e3bd0de76183e4f4f909703898"
+      },
+      {
+        "name": "restore-merge-light.png",
+        "sha256": "150fbf702d9df52ca0e64eb4d6e17d94b61cc0c4e3a1900628c59d937dcc0daf"
+      },
+      {
+        "name": "onedrive-folder-light.png",
+        "sha256": "8e26925db52c6bc4dee74b6b7177912f4decf8d80c17f1162a8d2d5e65383640"
+      }
+    ],
+    "fd": [
+      {
+        "name": "folder-restore-dark.png",
+        "sha256": "0baa9ebb3d847d3030423c21821c210bac420333aa842c8fb8ee355a12d935c5"
+      },
+      {
+        "name": "folder-settings-dark.png",
+        "sha256": "9ef76311022ad8fd66470db964ecb10eb611674401104d9886e973829d7c0fed"
+      },
+      {
+        "name": "folder-backup-ar-large-dark.png",
+        "sha256": "651620ccd51196d9025666474127b066c1e360251e34ecc9698402e132ed648e"
+      },
+      {
+        "name": "restore-replace-german-dark-large.png",
+        "sha256": "385c62b61a73783845e88ef70cc4f573fea8377f821b01ce950f63539d345b34"
+      },
+      {
+        "name": "settings-polish-dark-large.png",
+        "sha256": "c38eaa21e80d9aa1f055de5ae40e17b6a469fb883d178e05eaa1c65318b38e17"
+      },
+      {
+        "name": "webdav-connect-keyboard.png",
+        "sha256": "8d3388c2232bb9eca9ac600226ef6c439bb4c8ea3a515bd07dc21939b0e70551"
+      }
+    ],
+    "notes": "Inspected native component captures; narrow page frame and full-window sheet differ intentionally. Keyboard capture lacks IME; visibility/avoidance validated by device assertions only. All images remain git-ignored."
+  }
+}

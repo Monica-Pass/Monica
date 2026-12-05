@@ -1,6 +1,7 @@
 package takagi.ru.monica.repository
 
 import takagi.ru.monica.attachments.model.Attachment
+import takagi.ru.monica.data.CustomFieldDraft
 import takagi.ru.monica.data.PasskeyEntry
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.SecureItem
@@ -57,6 +58,18 @@ interface MdbxRepository {
         parentFolderId: String?
     ): MdbxStoredFolderEntry = throw UnsupportedOperationException("MDBX folder restore is unavailable")
 
+    suspend fun loadNativePassword(entry: PasswordEntry): PasswordEntry =
+        throw UnsupportedOperationException("Native MDBX password editor is unavailable")
+    suspend fun readPasswordDetail(entry: PasswordEntry): PasswordDetailSnapshot =
+        throw UnsupportedOperationException("Native MDBX password details are unavailable")
+    suspend fun readPasswordDetailGroup(primary: PasswordDetailSnapshot): PasswordDetailGroupSnapshot =
+        throw UnsupportedOperationException("Native MDBX password groups are unavailable")
+    /** Rows without an editor baseline (id == 0) take their custom fields from [newEntryFields]. */
+    suspend fun saveNativePasswords(
+        entries: List<PasswordEntry>,
+        newEntryFields: ((PasswordEntry) -> List<CustomFieldDraft>)? = null,
+    ): List<PasswordEntry> =
+        throw UnsupportedOperationException("Native MDBX password editor is unavailable")
     suspend fun upsertPassword(entry: PasswordEntry)
     suspend fun deletePassword(entry: PasswordEntry)
     suspend fun upsertPasswords(entries: List<PasswordEntry>) {
@@ -64,6 +77,16 @@ interface MdbxRepository {
     }
     suspend fun deletePasswords(entries: List<PasswordEntry>) {
         entries.forEach { deletePassword(it) }
+    }
+
+    /** Native editor boundary. Implementations own both commit and replaceable Room projection. */
+    suspend fun loadNativeSecureItem(item: SecureItem): SecureItem =
+        throw UnsupportedOperationException("Native MDBX secure editor is unavailable")
+    suspend fun saveNativeSecureItems(items: List<SecureItem>): List<SecureItem> =
+        throw UnsupportedOperationException("Native MDBX secure editor is unavailable")
+
+    suspend fun reorderNativeSecureItems(items: List<SecureItem>) {
+        throw UnsupportedOperationException("Native MDBX ordering is unavailable")
     }
 
     suspend fun upsertSecureItem(item: SecureItem)
@@ -74,6 +97,12 @@ interface MdbxRepository {
     suspend fun deleteSecureItems(items: List<SecureItem>) {
         items.forEach { deleteSecureItem(it) }
     }
+
+    suspend fun loadNativePasskey(passkey: PasskeyEntry, request: (() -> Boolean)? = null): PasskeyEntry =
+        throw UnsupportedOperationException("Native MDBX credential editor is unavailable")
+    suspend fun saveNativePasskeys(passkeys: List<PasskeyEntry>, delete: Boolean = false,
+        request: (() -> Boolean)? = null): List<PasskeyEntry> =
+        throw UnsupportedOperationException("Native MDBX credential editor is unavailable")
 
     suspend fun upsertPasskey(passkey: PasskeyEntry)
     suspend fun deletePasskey(passkey: PasskeyEntry)
@@ -113,6 +142,13 @@ interface MdbxRepository {
     suspend fun upsertSteamMaFileEntryInFolder(
         databaseId: Long, entryId: String?, title: String, maFileJson: String, folderId: String?
     ): String = throw UnsupportedOperationException("Steam folder writes are unavailable")
+
+    suspend fun saveSteamMaFileEntry(databaseId: Long, entryId: String, original: MdbxStoredVaultEntry?,
+        title: String, payloadJson: String, folderId: String?): String =
+        throw UnsupportedOperationException("Native Steam editing is unavailable")
+
+    suspend fun deleteSteamMaFileRecord(databaseId: Long, original: MdbxStoredVaultEntry): Unit =
+        throw UnsupportedOperationException("Native Steam deletion is unavailable")
 
     suspend fun deleteSteamMaFileEntry(databaseId: Long, entryId: String)
 
@@ -189,6 +225,8 @@ interface MdbxRepository {
         attachment: Attachment,
         externalUri: String
     )
+    suspend fun refreshAttachmentProjection(databaseId: Long, parentEntryId: String, attachment: Attachment): Attachment? = attachment
+
     suspend fun deleteAttachment(
         databaseId: Long,
         parentEntryId: String,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +56,8 @@ internal fun WalletStackCard(
     coverVisible: Boolean = true,
     controlsVisible: Boolean = coverVisible,
     modifier: Modifier = Modifier,
+    showBackplates: Boolean = true,
+    selectionControls: (@Composable BoxScope.() -> Unit)? = null,
     cardFace: @Composable (WalletListItem, Modifier) -> Unit = { card, faceModifier -> WalletStackFace(card, faceModifier) },
 ) {
     val navigation = LocalAnimatedVisibilityScope.current?.transition
@@ -67,10 +70,10 @@ internal fun WalletStackCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("wallet_stack_${entry.stack.id}")
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
+            .then(if (selectionControls == null) Modifier.testTag("wallet_stack_${entry.stack.id}") else Modifier)
+            .then(if (selectionControls == null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button) else Modifier)
     ) {
-        Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+        Box(Modifier.fillMaxWidth().padding(bottom = if (showBackplates) 14.dp else 0.dp)) {
             Box(
                 Modifier.fillMaxWidth()
                     .aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
@@ -88,9 +91,10 @@ internal fun WalletStackCard(
                     }
                     .graphicsLayer { alpha = if (coverVisible) 1f else 0f }
             ) {
-                WalletStackBackplates((entry.cards.size - 1).coerceAtMost(3), Modifier.fillMaxSize())
+                if (showBackplates) WalletStackBackplates((entry.cards.size - 1).coerceAtMost(3), Modifier.fillMaxSize())
                 cardFace(entry.cover, Modifier.fillMaxSize())
-                WalletStackControls(entry.cards.size, onManage,
+                if (selectionControls != null) selectionControls()
+                else WalletStackControls(entry.cards.size, onManage,
                     enabled = controlsVisible,
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
                         .graphicsLayer { alpha = controlsAlpha })

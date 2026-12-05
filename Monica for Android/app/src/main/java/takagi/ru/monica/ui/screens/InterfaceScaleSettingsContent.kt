@@ -1,6 +1,10 @@
 package takagi.ru.monica.ui.screens
 
 import android.util.DisplayMetrics
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
+import takagi.ru.monica.ui.scale.LocalInterfaceScaleMoving
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,10 +29,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.DisposableEffect
+import takagi.ru.monica.ui.scale.LocalInterfaceScalePreview
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,10 +56,11 @@ fun InterfaceScaleSettingsItem(
     scalePercent: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    sectionShape: androidx.compose.ui.graphics.Shape? = null
+    sectionShape: androidx.compose.ui.graphics.Shape? = null,
+    displayPercent: Int? = null
 ) {
     val baseDensityDpi = LocalConfiguration.current.densityDpi
-    val normalizedPercent = InterfaceScale.normalizePercent(scalePercent)
+    val normalizedPercent = InterfaceScale.resolveSystemPercent(scalePercent, displayPercent)
     val effectiveDpi = InterfaceScale.calculateEffectiveDpi(
         baseDensityDpi = baseDensityDpi,
         percent = normalizedPercent
@@ -63,7 +71,7 @@ fun InterfaceScaleSettingsItem(
         setting = Setting.INTERFACE_SCALE_TITLE,
         subtitle = stringResource(
             R.string.interface_scale_current,
-            normalizedPercent,
+            InterfaceScale.displayPercent(normalizedPercent).roundToInt(),
             effectiveDpi
         ),
         onClick = onClick,
@@ -76,9 +84,12 @@ fun InterfaceScaleSettingsItem(
 @Composable
 fun InterfaceScaleSelectionSheet(
     currentPercent: Int,
-    onPercentChanged: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onDisplayPercentChanged: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    currentDisplayPercent: Int? = null
 ) {
+    val preview = LocalInterfaceScalePreview.current
+    DisposableEffect(preview) { onDispose { preview?.value = null } }
     val configuration = LocalConfiguration.current
     val systemDensity = remember(configuration.densityDpi, configuration.fontScale) {
         Density(
@@ -99,7 +110,9 @@ fun InterfaceScaleSelectionSheet(
             InterfaceScaleSheetContent(
                 currentPercent = currentPercent,
                 baseDensityDpi = configuration.densityDpi,
-                onPercentChanged = onPercentChanged,
+                onDisplayPercentChanged = onDisplayPercentChanged,
+                currentDisplayPercent = currentDisplayPercent,
+                onPreview = { preview?.value = it },
                 onDismiss = onDismiss
             )
         }
@@ -110,20 +123,28 @@ fun InterfaceScaleSelectionSheet(
 private fun InterfaceScaleSheetContent(
     currentPercent: Int,
     baseDensityDpi: Int,
-    onPercentChanged: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onDisplayPercentChanged: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    onPreview: (Int) -> Unit,
+    currentDisplayPercent: Int? = null
 ) {
-    val normalizedCurrentPercent = InterfaceScale.normalizePercent(currentPercent)
+    val interaction = remember { MutableInteractionSource() }
+    val dragging by interaction.collectIsDraggedAsState()
+    HighRefreshDuringMotion(dragging || LocalInterfaceScaleMoving.current)
+    val normalizedCurrentPercent = InterfaceScale.resolveSystemPercent(currentPercent, currentDisplayPercent)
     var draftPercent by remember(normalizedCurrentPercent) {
-        mutableIntStateOf(normalizedCurrentPercent)
+        mutableIntStateOf(currentDisplayPercent ?: InterfaceScale.displayPercent(normalizedCurrentPercent).roundToInt())
     }
+    var edited by remember(normalizedCurrentPercent) { mutableStateOf(false) }
     val effectiveDpi = InterfaceScale.calculateEffectiveDpi(
         baseDensityDpi = baseDensityDpi,
-        percent = draftPercent
+        percent = if (edited) InterfaceScale.resolveSystemPercent(currentPercent, draftPercent)
+            else normalizedCurrentPercent
     )
+    val displayPercent = draftPercent
     val currentStateDescription = stringResource(
         R.string.interface_scale_current,
-        draftPercent,
+        displayPercent,
         effectiveDpi
     )
 
@@ -171,7 +192,7 @@ private fun InterfaceScaleSheetContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "$draftPercent%",
+                    text = "${displayPercent}%",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
@@ -186,21 +207,20 @@ private fun InterfaceScaleSheetContent(
         Spacer(modifier = Modifier.height(20.dp))
 
         Slider(
-            value = draftPercent.toFloat(),
+            interactionSource = interaction,
+            value = InterfaceScale.normalizeDisplayPercent(displayPercent).toFloat(),
             onValueChange = { value ->
-                draftPercent = value.roundToInt().coerceIn(
-                    InterfaceScale.MIN_PERCENT,
-                    InterfaceScale.MAX_PERCENT
-                )
+                edited = true
+                draftPercent = InterfaceScale.normalizeDisplayPercent(value.roundToInt())
+                onPreview(draftPercent)
             },
             onValueChangeFinished = {
-                if (draftPercent != normalizedCurrentPercent) {
-                    onPercentChanged(draftPercent)
+                if (currentDisplayPercent != draftPercent) {
+                    onDisplayPercentChanged(draftPercent)
                 }
             },
-            valueRange = InterfaceScale.MIN_PERCENT.toFloat()..
-                InterfaceScale.MAX_PERCENT.toFloat(),
-            steps = InterfaceScale.MAX_PERCENT - InterfaceScale.MIN_PERCENT - 1,
+            valueRange = InterfaceScale.MIN_DISPLAY_PERCENT.toFloat()..InterfaceScale.MAX_DISPLAY_PERCENT.toFloat(),
+            steps = InterfaceScale.MAX_DISPLAY_PERCENT - InterfaceScale.MIN_DISPLAY_PERCENT - 1,
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics {
@@ -213,12 +233,12 @@ private fun InterfaceScaleSheetContent(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "${InterfaceScale.MIN_PERCENT}%",
+                text = "${InterfaceScale.MIN_DISPLAY_PERCENT}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "${InterfaceScale.MAX_PERCENT}%",
+                text = "${InterfaceScale.MAX_DISPLAY_PERCENT}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -228,12 +248,12 @@ private fun InterfaceScaleSheetContent(
 
         TextButton(
             onClick = {
-                draftPercent = InterfaceScale.DEFAULT_PERCENT
-                if (normalizedCurrentPercent != InterfaceScale.DEFAULT_PERCENT) {
-                    onPercentChanged(InterfaceScale.DEFAULT_PERCENT)
-                }
+                edited = true
+                draftPercent = 100
+                onPreview(100)
+                onDisplayPercentChanged(100)
             },
-            enabled = draftPercent != InterfaceScale.DEFAULT_PERCENT,
+            enabled = draftPercent != 100,
             modifier = Modifier.align(Alignment.End)
         ) {
             Icon(

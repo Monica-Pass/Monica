@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.password.TopMenuQuickAction
+import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -116,6 +118,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import takagi.ru.monica.util.VibrationPatterns
 import java.util.Locale
+import takagi.ru.monica.ui.password.showsNearbySyncMenu
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -152,7 +155,7 @@ fun NoteListScreen(
     var showPasswordDialog by remember { mutableStateOf(false) }
     var showTopActionsMenu by remember { mutableStateOf(false) }
 
-    
+
     // 防止重复点击
     var isNavigating by remember { mutableStateOf(false) }
 
@@ -178,7 +181,7 @@ fun NoteListScreen(
             onBitwardenScopeChanged(null)
         }
     }
-    
+
     val context = LocalContext.current
     val activity = context as? FragmentActivity
     val database = remember { PasswordDatabase.getDatabase(context) }
@@ -361,7 +364,7 @@ fun NoteListScreen(
     val isTopBarSyncing = selectedBitwardenVaultId?.let { vaultId ->
         bitwardenSyncStatusByVault[vaultId].isUserVisibleSyncInProgress()
     } == true
-    
+
     LaunchedEffect(selectedCategoryFilter, searchQuery, selectedTag, hasRestoredCategoryFilter) {
         if (hasRestoredCategoryFilter) {
             viewModel.updateNoteListQuery(NoteListQuery(selectedCategoryFilter, searchQuery, selectedTag))
@@ -653,46 +656,27 @@ fun NoteListScreen(
                         }
                         PasswordTopActionsDropdownMenu(
                             expanded = showTopActionsMenu,
-                            onDismissRequest = { showTopActionsMenu = false }
+                            showNearbySync = selectedUnifiedFilter.showsNearbySyncMenu(),
+                            quickActions = buildList {
+                            add(TopMenuQuickAction(stringResource(if (isGridLayout) R.string.authenticator_layout_standard else R.string.authenticator_layout_tile), if (isGridLayout) Icons.Default.ViewList else Icons.Default.GridView, {
+                                    showTopActionsMenu = false
+                                    settingsViewModel.updateNoteGridLayout(!isGridLayout)
+                                }))
+                            if (showStandaloneSettingsEntry) add(TopMenuQuickAction(stringResource(R.string.nav_settings), Icons.Default.Settings, {
+                                        showTopActionsMenu = false
+                                        onOpenStandaloneSettings()
+                                    }))
+                        },
+                        onDismissRequest = { showTopActionsMenu = false }
                         ) {
                         DatabaseManagerMenuItem(
                             selectedKeePassDatabaseId?.let { takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.KEEPASS, it) }
                                 ?: (selectedCategoryFilter as? NoteCategoryFilter.MdbxDatabase)?.let { takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, it.databaseId) }
                         ) { showTopActionsMenu = false }
 
-                            if (showStandaloneSettingsEntry) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.nav_settings)) },
-                                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                    onClick = {
-                                        showTopActionsMenu = false
-                                        onOpenStandaloneSettings()
-                                    }
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (isGridLayout) {
-                                            stringResource(R.string.authenticator_layout_standard)
-                                        } else {
-                                            stringResource(R.string.authenticator_layout_tile)
-                                        }
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isGridLayout) Icons.Default.ViewList else Icons.Default.GridView,
-                                        contentDescription = null
-                                    )
-                                },
-                                onClick = {
-                                    showTopActionsMenu = false
-                                    settingsViewModel.updateNoteGridLayout(!isGridLayout)
-                                }
-                            )
+
                             if (selectedBitwardenVaultId != null) {
-                                DropdownMenuItem(
+                                TopActionsMenuItem(
                                     text = {
                                         Text(
                                             if (isTopBarSyncing) {
@@ -714,7 +698,7 @@ fun NoteListScreen(
                                     },
                                     enabled = !isTopBarSyncing,
                                     onClick = {
-                                        if (isTopBarSyncing) return@DropdownMenuItem
+                                        if (isTopBarSyncing) return@TopActionsMenuItem
                                         val vaultId = selectedBitwardenVaultId
                                         showTopActionsMenu = false
                                         bitwardenViewModel.requestManualSync(vaultId)
@@ -722,7 +706,7 @@ fun NoteListScreen(
                                 )
                             }
                             if (selectedKeePassDatabaseId != null) {
-                                DropdownMenuItem(
+                                TopActionsMenuItem(
                                     text = {
                                         Text("${stringResource(R.string.refresh)} ${stringResource(R.string.filter_keepass)}")
                                     },
@@ -777,7 +761,7 @@ fun NoteListScreen(
                 title = { Text(stringResource(R.string.delete)) },
                 text = { Text(stringResource(R.string.notes_delete_selected_confirm, selectedNoteIds.size)) },
                 confirmButton = {
-                    TextButton(onClick = { 
+                    TextButton(onClick = {
                         showDeleteDialog = false
                         showPasswordDialog = true
                     }) {

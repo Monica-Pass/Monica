@@ -1,0 +1,164 @@
+{
+  "version": "1.0.332",
+  "date": "2026-11-29",
+  "editions": {
+    "main": {
+      "jvmTests": 70,
+      "jvmFailures": 0,
+      "deviceDistinctMethods": 11,
+      "finalBuildSeconds": 127.7943400000222,
+      "batches": [
+        {
+          "name": "main-final04-framework",
+          "tests": 2,
+          "runnerSeconds": 9.361,
+          "hostSeconds": 11.980341200018302,
+          "methods": [
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#frameworkPickerCanChooseAccessibilityFillIndependently",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#landscapePickerKeepsDirectionAndWaitsForDelayedExit"
+          ]
+        },
+        {
+          "name": "main-final04-accessibility",
+          "tests": 9,
+          "runnerSeconds": 17.774,
+          "hostSeconds": 20.22742789995391,
+          "methods": [
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#imePickerCanChooseAccessibilityFillIndependently",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityActionFromDetailsReturnsToTarget",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityFillsChineseFieldsWithNonstandardInputTypes",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityRegistrationLeavesNewAndConfirmationEmpty",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityChangePasswordOnlyFillsTheCurrentPassword",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityHandlesBothStepsAndReportsSuccess",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityLeavesOtpAndSearchUntouched",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityFillsWebViewAndDispatchesInputEvents",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityWillNotFillAnotherActiveApp"
+          ]
+        }
+      ],
+      "artifacts": [
+        {
+          "kind": "app",
+          "file": "Monica-Android-x86_64-1.0.332-26112912-99.APK",
+          "bytes": 95674010,
+          "sha256": "078d59d97ab3b2e9ae13cc8f31caa2ddcbf24a8fd4cd253f1d461c789adb29fb"
+        },
+        {
+          "kind": "test",
+          "file": "app-debug-androidTest.apk",
+          "bytes": 12926431,
+          "sha256": "e2746a1f83229ad1e0817d89a182fb7fae65b6d37c0b16a24ca8bae1b2a3712b"
+        }
+      ]
+    },
+    "fd": {
+      "jvmTests": 70,
+      "jvmFailures": 0,
+      "deviceDistinctMethods": 11,
+      "finalBuildSeconds": 117.81870020000497,
+      "batches": [
+        {
+          "name": "fd-final04-framework",
+          "tests": 2,
+          "runnerSeconds": 9.505,
+          "hostSeconds": 11.866087800008245,
+          "methods": [
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#frameworkPickerCanChooseAccessibilityFillIndependently",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#landscapePickerKeepsDirectionAndWaitsForDelayedExit"
+          ]
+        },
+        {
+          "name": "fd-final04-accessibility",
+          "tests": 9,
+          "runnerSeconds": 13.906,
+          "hostSeconds": 16.096859399985988,
+          "methods": [
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#imePickerCanChooseAccessibilityFillIndependently",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityActionFromDetailsReturnsToTarget",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityFillsChineseFieldsWithNonstandardInputTypes",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityRegistrationLeavesNewAndConfirmationEmpty",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityChangePasswordOnlyFillsTheCurrentPassword",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityHandlesBothStepsAndReportsSuccess",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityLeavesOtpAndSearchUntouched",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityFillsWebViewAndDispatchesInputEvents",
+            "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#accessibilityWillNotFillAnotherActiveApp"
+          ]
+        }
+      ],
+      "artifacts": [
+        {
+          "kind": "app",
+          "file": "Monica-Android-x86_64-1.0.332.apk",
+          "bytes": 91192537,
+          "sha256": "da5fe8a9b3df403d1dc987b2ee1d60c97d93d2e23b926db50b2c832051226bed"
+        },
+        {
+          "kind": "test",
+          "file": "app-debug-androidTest.apk",
+          "bytes": 12835579,
+          "sha256": "e52d761de52d52ae9466f37080a9b3ef5295192b10bf6bb5b6078f23171dc1ad"
+        }
+      ]
+    }
+  },
+  "sharedSourceSha256": {
+    "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPickerActivityV2.kt": "057562af731735fb65186e56828bdb57dd50247e42c146f12beb18f4117bf7f2",
+    "app/src/main/java/takagi/ru/monica/autofill_ng/ManualFillContinuation.kt": "b54177a38aee4904ef9ba65d81fb8f8a8b4a60ed5d7231a08e4ac77381843ae6",
+    "app/src/test/java/takagi/ru/monica/autofill_ng/ManualAccessibilityReturnTest.kt": "e3202cd53179bb56cedb2da0bf614cb8fc7c2d8ed1f34e65857490614a6277df",
+    "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillFlowInstrumentedTest.kt": "34b89a3b122b5fd6a0b8925232d7f95bd2030a9ae19e86d0419ddb32682a63b0",
+    "app/src/androidTest/java/takagi/ru/monica/autofill_ng/fixture/AutofillFormFixtureActivity.java": "8594cceb3edaadef2b20b2e535336928fc8a75009d263b1d40767a24ed75004e"
+  },
+  "manifest": [
+    {
+      "edition": "main",
+      "apkSha256": "078d59d97ab3b2e9ae13cc8f31caa2ddcbf24a8fd4cd253f1d461c789adb29fb",
+      "orientation": "behind (3)",
+      "abis": [
+        "x86_64"
+      ]
+    },
+    {
+      "edition": "fd",
+      "apkSha256": "da5fe8a9b3df403d1dc987b2ee1d60c97d93d2e23b926db50b2c832051226bed",
+      "orientation": "behind (3)",
+      "abis": [
+        "x86_64"
+      ]
+    }
+  ],
+  "checks": {
+    "main": {
+      "sourceUnchanged": true,
+      "diffCheck": true
+    },
+    "fd": {
+      "sourceUnchanged": true,
+      "diffCheck": true
+    },
+    "sharedFiles": 5,
+    "debugProbesRemoved": true,
+    "fdMetadata": true,
+    "fdScriptTests": 6
+  },
+  "limits": [
+    "Synthetic MuMu API35/x86_64/Debug only",
+    "No user Xiaomi API37/game reproduction",
+    "No new R8 validation",
+    "Earlier failures retained; final batches 2+9 per edition"
+  ],
+  "deviceCleanup": {
+    "testUserRemoved": 13,
+    "currentUser": "0",
+    "remainingUsers": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123"
+    },
+    "originalUsersPreserved": true,
+    "emulatorRunning": true,
+    "emulatorPid": 51792,
+    "note": "Immediate first remove attempt returned exit 1 while switch/stop settled; explicit stop then remove succeeded. No other users or emulator data removed."
+  }
+}

@@ -1184,11 +1184,13 @@ class TotpViewModel internal constructor(
         mdbxDatabaseId: Long? = null,
         mdbxFolderId: String? = null,
         bitwardenVaultId: Long? = null,
-        bitwardenFolderId: String? = null
+        bitwardenFolderId: String? = null,
+        expectedMdbxRef: String? = null
     ) {
         viewModelScope.launch {
             try {
                 saveTotpItemInternal(
+                    expectedMdbxRef = expectedMdbxRef,
                     id = id,
                     title = title,
                     notes = notes,
@@ -1220,6 +1222,7 @@ class TotpViewModel internal constructor(
         totpData: TotpData,
         isFavorite: Boolean = false,
         targets: List<StorageTarget>,
+        expectedMdbxRef: String? = null,
         onFailure: (String) -> Unit = {},
         onComplete: (Boolean) -> Unit = {}
     ) {
@@ -1256,6 +1259,7 @@ class TotpViewModel internal constructor(
                     suspend fun saveIntoTarget(target: StorageTarget, targetId: Long?): Boolean {
                         val savedId = when (target) {
                             is StorageTarget.MonicaLocal -> saveTotpItemInternal(
+                                expectedMdbxRef = if (targetId == id) expectedMdbxRef else existingReplicasByKey[target.stableKey]?.mdbxNativeRef,
                                 id = targetId,
                                 title = title,
                                 notes = notes,
@@ -1272,6 +1276,7 @@ class TotpViewModel internal constructor(
                                 replicaGroupId = replicaGroupId
                             )
                             is StorageTarget.KeePass -> saveTotpItemInternal(
+                                expectedMdbxRef = if (targetId == id) expectedMdbxRef else existingReplicasByKey[target.stableKey]?.mdbxNativeRef,
                                 id = targetId,
                                 title = title,
                                 notes = notes,
@@ -1288,6 +1293,7 @@ class TotpViewModel internal constructor(
                                 replicaGroupId = replicaGroupId
                             )
                             is StorageTarget.Mdbx -> saveTotpItemInternal(
+                                expectedMdbxRef = if (targetId == id) expectedMdbxRef else existingReplicasByKey[target.stableKey]?.mdbxNativeRef,
                                 id = targetId,
                                 title = title,
                                 notes = notes,
@@ -1304,6 +1310,7 @@ class TotpViewModel internal constructor(
                                 replicaGroupId = replicaGroupId
                             )
                             is StorageTarget.Bitwarden -> saveTotpItemInternal(
+                                expectedMdbxRef = if (targetId == id) expectedMdbxRef else existingReplicasByKey[target.stableKey]?.mdbxNativeRef,
                                 id = targetId,
                                 title = title,
                                 notes = notes,
@@ -1483,9 +1490,12 @@ class TotpViewModel internal constructor(
         bitwardenVaultId: Long?,
         bitwardenFolderId: String?,
         followBoundPasswordStorage: Boolean,
-        replicaGroupId: String? = null
+        replicaGroupId: String? = null,
+        expectedMdbxRef: String? = null
     ): Long? {
-        val existingItem = if (id != null && id > 0) repository.getItemById(id) else null
+        val latest = if (id != null && id > 0) repository.getItemById(id) else null
+        require(latest?.mdbxDatabaseId == null || expectedMdbxRef != null) { "Reload the MDBX editor before saving" }
+        val existingItem = if (latest?.mdbxDatabaseId != null) latest.copy(mdbxNativeRef = expectedMdbxRef) else latest
         if (id != null && id > 0 && existingItem == null) {
             Log.e("TotpViewModel", "saveTotpItemInternal failed because item does not exist id=$id")
             return null

@@ -201,7 +201,8 @@ class AutofillFlowInstrumentedTest {
             if (others.isEmpty()) shell("settings --user $user delete secure enabled_accessibility_services")
             else shell("settings --user $user put secure enabled_accessibility_services ${componentArgument(others.joinToString(":"))}")
             val end = SystemClock.elapsedRealtime() + 2000
-            while (MonicaAccessibilityService.isCredentialFillAvailable(context) && SystemClock.elapsedRealtime() < end) Thread.sleep(25)
+            while (MonicaAccessibilityService.connectionState.value && SystemClock.elapsedRealtime() < end) Thread.sleep(25)
+            assertFalse("Previous accessibility binding must finish before the next test", MonicaAccessibilityService.connectionState.value)
         }
         notificationCleanupFailure?.let { throw it }
     }
@@ -230,18 +231,24 @@ class AutofillFlowInstrumentedTest {
             "document=OK person=OK")
     }
 
-    private suspend fun embeddedWalletForm(scenario: String, item: takagi.ru.monica.data.SecureItem, expected: String) {
+    private suspend fun embeddedWalletForm(scenario: String, item: takagi.ru.monica.data.SecureItem, expected: String, live: Boolean = false) {
         val owner = dao.insertPasswordEntry(PasswordEntry(title = "Wallet fixture", website = "", username = "", password = ""))
         insertedIds += owner
         val snapshot = takagi.ru.monica.data.model.EmbeddedWalletContent.create(item)
         PasswordDatabase.getDatabase(context).customFieldDao().insert(takagi.ru.monica.data.CustomField(entryId = owner,
             title = takagi.ru.monica.data.model.EmbeddedWalletContent.fieldName(snapshot.kind),
             value = security.encryptData(snapshot.encode()), isProtected = true))
+        if (live) {
+            AutofillSessionGrants.clear()
+            SessionManager.markLocked()
+        }
         open(scenario)
-        focusFirstField()
-        tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_manual_entry_title) ||
+        if (live) focusLiveField() else focusFirstField()
+        if (live) tapLiveOffer() else tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_manual_entry_title) ||
             it.contentDescription?.toString() == context.getString(R.string.autofill_manual_entry_title) })
-        tap(waitNode { it.text?.toString() == "Wallet fixture · ${item.title}" })
+        if (live) unlockActionPicker("Wallet fixture · ${item.title}")
+        val entry = waitNode { it.text?.toString() == "Wallet fixture · ${item.title}" }
+        if (live) clickLiveNode(entry) else tap(entry)
         expectStatus(expected)
         val screenshot = ui.takeScreenshot()
         if (screenshot != null) {
@@ -430,6 +437,53 @@ class AutofillFlowInstrumentedTest {
         }
     }
 
+    @Test fun pickerGeneratedPasswordRecordsOnlyAfterCopy() = runBlocking {
+        val history = takagi.ru.monica.data.PasswordHistoryManager(context)
+        val original = history.historyFlow.first()
+        settings.updateAutofillKeepUnlocked(true)
+        val target = fixturePackage
+        AutofillSessionGrants.grant(takagi.ru.monica.autofill_ng.auth.AutofillGrantContext(target, null, null, null), enabled = true)
+        val request = AutofillPickerActivityV2.getIntent(context, AutofillPickerActivityV2.Args(
+            applicationId = target, webDomain = null, suggestedPasswordIds = null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            .putExtra(AutofillPickerActivityV2.EXTRA_MANUAL_MODE, true)
+        try {
+            history.clearHistory()
+            androidx.test.core.app.ActivityScenario.launch<AutofillPickerActivityV2>(request).use {
+                waitNode { it.text?.toString() == context.getString(R.string.autofill_suggested_fill) }
+                tap(waitNode { it.contentDescription?.toString() == context.getString(R.string.add) })
+                tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_generate_password) })
+                waitNode { it.text?.toString() == context.getString(R.string.autofill_generated_password_title) }
+                assertTrue(history.historyFlow.first().isEmpty())
+                tap(waitNode { it.contentDescription?.toString() == context.getString(R.string.copy_password_desc) ||
+                    it.text?.toString() == context.getString(R.string.copy) })
+                waitNode { it.text?.toString() == context.getString(R.string.autofill_suggested_fill) }
+                val until = SystemClock.elapsedRealtime() + 5000
+                while (history.historyFlow.first().isEmpty() && SystemClock.elapsedRealtime() < until) delay(50)
+                val generated = history.historyFlow.first().single()
+                assertEquals(target, generated.packageName)
+                assertTrue(generated.password.isNotBlank())
+            }
+        } finally { history.importHistory(original) }
+    }
+
+    @Test fun unusedStrongPasswordDoesNotEnterHistoryAfterDismissal() = runBlocking {
+        preferences.setPasswordSuggestionEnabled(true)
+        val history = takagi.ru.monica.data.PasswordHistoryManager(context)
+        val original = history.historyFlow.first()
+        try {
+            history.clearHistory()
+            open("signup")
+            fillFromSystem(NATIVE_TITLE)
+            tap(waitNode { it.contentDescription?.toString() == "fixture-field-1" })
+            tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
+            waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) }
+            assertTrue(history.historyFlow.first().isEmpty())
+            tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_decline) })
+            assertTrue(history.historyFlow.first().isEmpty())
+        } finally { history.importHistory(original) }
+    }
+
     @Test fun generatedRegistrationKeepsRecoveryHistoryWhenAndroidSuppressesUnchangedAutofill() = runBlocking {
         preferences.setRequestSaveDataEnabled(true)
         preferences.setPasswordSuggestionEnabled(true)
@@ -484,7 +538,11 @@ class AutofillFlowInstrumentedTest {
     @Test fun frameworkSavesTheNewPasswordAfterChangeFormCommit() = runBlocking {
         preferences.setRequestSaveDataEnabled(true)
         open("change")
-        fillFromSystem(NATIVE_TITLE)
+        focusFirstField()
+        val credential = waitNode { it.text?.toString() == NATIVE_TITLE }
+        assertTrue(generateSequence(credential) { it.parent }.first { it.isClickable }
+            .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        expectStatus("user=OK password=OK")
         setFixtureText(2,"Updated-synthetic-42!")
         setFixtureText(3,"Updated-synthetic-42!")
         submitAndReviewSavedPassword()
@@ -539,8 +597,12 @@ class AutofillFlowInstrumentedTest {
             ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         }
         tap(waitNode { it.text?.toString().equals("Submit fixture",ignoreCase=true) })
-        tap(waitNode { it.viewIdResourceName == "android:id/autofill_save_yes" ||
-            (it.packageName?.toString() == "android" && it.text?.toString().equals("Save",ignoreCase=true)) })
+        val systemSave = waitNode { it.viewIdResourceName == "android:id/autofill_save_yes" ||
+            (it.packageName?.toString() == "android" && it.text?.toString().equals("Save",ignoreCase=true)) }
+        // Finishing the portrait fixture may rotate the launcher/SaveUI. Activate
+        // the actual system action instead of coordinates captured before rotation.
+        assertTrue(generateSequence(systemSave) { it.parent }.first { it.isClickable }
+            .performAction(AccessibilityNodeInfo.ACTION_CLICK))
         if (preferences.isHyperOsSaveCompatibilityEnabled.first()) {
             tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_save_overlay_continue) })
         }
@@ -571,7 +633,7 @@ class AutofillFlowInstrumentedTest {
         return pending
     }
 
-    private fun assertOverlayTokenCanceled(pending: android.app.PendingIntent) {
+    private fun assertPendingIntentCanceled(pending: android.app.PendingIntent) {
         assertThrows(android.app.PendingIntent.CanceledException::class.java) { pending.send() }
     }
 
@@ -597,7 +659,7 @@ class AutofillFlowInstrumentedTest {
         }
         tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_save_overlay_continue) })
         waitNode { it.isEditable && it.packageName?.toString() == context.packageName }
-        assertOverlayTokenCanceled(pending)
+        assertPendingIntentCanceled(pending)
         assertFalse(SessionManager.isUnlocked.value)
         tap(waitNode { it.text?.toString() == context.getString(R.string.cancel) })
         delay(300)
@@ -609,10 +671,10 @@ class AutofillFlowInstrumentedTest {
         val original = requireNotNull(dao.getPasswordEntryById(insertedIds.first()))
         val first = showSaveOverlay()
         val second = showSaveOverlay()
-        assertOverlayTokenCanceled(first)
+        assertPendingIntentCanceled(first)
         ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         delay(400)
-        assertOverlayTokenCanceled(second)
+        assertPendingIntentCanceled(second)
         assertEquals(original, dao.getPasswordEntryById(original.id))
     }
 
@@ -621,11 +683,11 @@ class AutofillFlowInstrumentedTest {
         val first = showSaveOverlay()
         SessionManager.markLocked()
         delay(400)
-        assertOverlayTokenCanceled(first)
+        assertPendingIntentCanceled(first)
         val second = showSaveOverlay()
         preferences.setHyperOsSaveCompatibilityEnabled(false)
         delay(400)
-        assertOverlayTokenCanceled(second)
+        assertPendingIntentCanceled(second)
         takagi.ru.monica.autofill_ng.core.AutofillLogger.clear()
         val third = showSaveOverlay()
         try {
@@ -635,7 +697,7 @@ class AutofillFlowInstrumentedTest {
                 SystemClock.elapsedRealtime() < deadline) delay(100)
             assertTrue("Wait for the actual screen-off broadcast, not a fixed animation delay",
                 takagi.ru.monica.autofill_ng.core.AutofillLogger.exportLogs().contains("SCREEN_OFF"))
-            assertOverlayTokenCanceled(third)
+            assertPendingIntentCanceled(third)
         } finally {
             shell("input keyevent KEYCODE_WAKEUP")
             shell("wm dismiss-keyguard")
@@ -647,7 +709,7 @@ class AutofillFlowInstrumentedTest {
         val original = requireNotNull(dao.getPasswordEntryById(insertedIds.first()))
         val pending = showSaveOverlay()
         delay(61_000)
-        assertOverlayTokenCanceled(pending)
+        assertPendingIntentCanceled(pending)
         assertEquals(original, dao.getPasswordEntryById(original.id))
         assertTrue(takagi.ru.monica.autofill_ng.core.AutofillLogger.exportLogs().contains("OVERLAY_EXPIRED"))
     }
@@ -664,7 +726,7 @@ class AutofillFlowInstrumentedTest {
             instrumentation.runOnMainSync {
                 assertThrows(SecurityException::class.java) { AutofillSaveOverlay.show(context, pending, id) }
             }
-            assertOverlayTokenCanceled(pending)
+            assertPendingIntentCanceled(pending)
         } finally { shell("appops set --user $user ${context.packageName} SYSTEM_ALERT_WINDOW allow") }
     }
 
@@ -1080,6 +1142,12 @@ class AutofillFlowInstrumentedTest {
         waitNode { it.text?.contains("web=READY") == true }
         fillFromSystem(WEB_TITLE, web = true)
         expectStatus("user=OK password=OK newsletter=EMPTY")
+    }
+
+    @Test fun systemAutofillFillsLoginBesideSearchWithIncompleteBrowserMetadata() {
+        open("incomplete_html")
+        fillFromSystem(WEB_TITLE)
+        expectStatus("user=OK password=OK otp=ABSENT other=EMPTY")
     }
 
     @Test fun systemAutofillUsesComputedHtmlHintsWithoutLabels() {
@@ -1608,7 +1676,11 @@ class AutofillFlowInstrumentedTest {
     @Test fun generatorCancellationPreservesAllExistingFields() = runBlocking {
         preferences.setPasswordSuggestionEnabled(true)
         open("change")
-        fillFromSystem(NATIVE_TITLE)
+        focusFirstField()
+        val credential = waitNode { it.text?.toString() == NATIVE_TITLE }
+        assertTrue(generateSequence(credential) { it.parent }.first { it.isClickable }
+            .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        expectStatus("user=OK password=OK")
         tap(waitNode { it.contentDescription?.toString() == "fixture-field-2" })
         tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
         waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) }
@@ -1796,11 +1868,51 @@ class AutofillFlowInstrumentedTest {
         open("standard")
         awaitAccessibility()
         focusFirstField()
-        tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_manual_entry_title) ||
-            it.contentDescription?.toString() == context.getString(R.string.autofill_manual_entry_title) })
+        // Rotation and dropdown layout can change screen coordinates after the
+        // node is read. Wait for the actual accessible menu action to be accepted.
+        waitNode { node ->
+            val label = context.getString(R.string.autofill_manual_entry_title)
+            (node.text?.toString() == label || node.contentDescription?.toString() == label) &&
+                generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+                    ?.let { it.refresh() && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
+        }
         unlockActionPicker()
         tap(waitNode { it.text?.toString() == NATIVE_TITLE })
         tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) })
+        expectStatus("user=OK password=OK")
+    }
+
+    @Test fun landscapePickerKeepsDirectionAndWaitsForDelayedExit() {
+        open("landscape_return")
+        awaitAccessibility()
+        focusFirstField()
+        // Rotation and dropdown layout can change screen coordinates after the
+        // node is read. Wait for the actual accessible menu action to be accepted.
+        waitNode { node ->
+            val label = context.getString(R.string.autofill_manual_entry_title)
+            (node.text?.toString() == label || node.contentDescription?.toString() == label) &&
+                generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+                    ?.let { it.refresh() && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
+        }
+        unlockActionPicker()
+        lateinit var picker: AutofillPickerActivityV2
+        instrumentation.runOnMainSync {
+            picker = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                .filterIsInstance<AutofillPickerActivityV2>().single()
+            assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_BEHIND, picker.requestedOrientation)
+            assertEquals(android.content.res.Configuration.ORIENTATION_LANDSCAPE, picker.resources.configuration.orientation)
+            // Hold the real picker window after selection to model a slow return
+            // animation. Only this test controls finish; production still finishes immediately.
+            val schedule = AutofillPickerActivityV2::class.java.declaredMethods.single {
+                it.name == "scheduleManualAccessibilityFill"
+            }.apply { isAccessible = true }
+            assertEquals(true, schedule.invoke(picker, AutofillFormFixtureActivity.USERNAME,
+                AutofillFormFixtureActivity.PASSWORD, false, fixturePackage, false, null, false))
+        }
+        SystemClock.sleep(3_000)
+        assertEquals(context.packageName, MonicaAccessibilityService.getActiveWindowPackageName())
+        instrumentation.runOnMainSync { picker.finish() }
         expectStatus("user=OK password=OK")
     }
 
@@ -1836,14 +1948,318 @@ class AutofillFlowInstrumentedTest {
         expectStatus("user=OK password=OK")
     }
 
-    private fun unlockActionPicker() {
+    private suspend fun withLiveFill(block: suspend () -> Unit) {
+        awaitAccessibility()
+        val old = preferences.liveNotificationFill.first()
+        try {
+            preferences.setLiveNotificationFill(true)
+            block()
+        } finally {
+            preferences.setLiveNotificationFill(old)
+        }
+    }
+
+    private fun focusLiveField(web: Boolean = false) {
+        val field = waitNode { it.packageName?.toString() == fixturePackage && it.isEditable &&
+            (web || it.contentDescription?.toString() == "fixture-field-0") }
+        if (web) field.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_FOCUS) || field.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    }
+
+    private fun clickLiveNode(node: AccessibilityNodeInfo) {
+        val target = generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+        if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) tap(node)
+    }
+
+    private fun tapLiveOffer() {
+        val deadline = SystemClock.elapsedRealtime() + 8_000
+        while (notifications.activeNotifications.none { it.notification.channelId == LiveFillNotification.CHANNEL } &&
+            SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50)
+        check(notifications.activeNotifications.any { it.notification.channelId == LiveFillNotification.CHANNEL })
+        check(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
+        clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.live_notification_prompt) })
+        // One notification tap must open the picker. Never tap the system suggestion here.
+    }
+
+    @Test fun liveNotificationOpensPickerWithoutSecondSuggestionTap() = runBlocking { withLiveFill {
+        AutofillSessionGrants.clear()
+        SessionManager.markLocked()
+        open("standard")
+        focusLiveField()
+        tapLiveOffer()
+        unlockActionPicker(NATIVE_TITLE)
+    } }
+
+    @Test fun liveNotificationWithoutAccessibilityAllowsCopyAndOnlyPromptsForExplicitFill() = runBlocking {
+        val old = preferences.liveNotificationFill.first()
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+        suspend fun assertCopied(expected: String) = kotlinx.coroutines.withTimeout(5_000) {
+            while (withContext(Dispatchers.Main) { clipboard.primaryClip?.getItemAt(0)?.text?.toString() } != expected) delay(50)
+        }
+        try {
+            assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+            preferences.setLiveNotificationFill(true)
+            AutofillSessionGrants.clear()
+            SessionManager.markLocked()
+            open("standard")
+            focusLiveField()
+            tapLiveOffer()
+            unlockActionPicker(NATIVE_TITLE)
+            clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.copy_username) })
+            assertCopied(AutofillFormFixtureActivity.USERNAME)
+            clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) })
+            waitNode { it.text?.toString() == context.getString(R.string.live_notification_setup_message) }
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.cancel) })
+            clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.copy_password) })
+            assertCopied(AutofillFormFixtureActivity.PASSWORD)
+            clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) })
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_open_settings) })
+            waitNode { it.packageName?.toString() == "com.android.settings" }
+            assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+            ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            expectStatus("user=EMPTY password=EMPTY")
+        } finally {
+            instrumentation.runOnMainSync { clipboard.clearPrimaryClip() }
+            preferences.setLiveNotificationFill(old)
+        }
+    }
+
+    @Test fun unifiedNotificationKeepsTheOptionalAccessibilityTrigger() = runBlocking { withLiveFill {
+        AutofillSessionGrants.clear()
+        SessionManager.markLocked()
+        open("standard", accessibilityOnly = true)
+        focusLiveField()
+        kotlinx.coroutines.withTimeout(8_000) {
+            while (notifications.activeNotifications.none { it.notification.channelId == "active_fill_channel" }) delay(50)
+        }
+        assertTrue(notifications.activeNotifications.none { it.notification.channelId == LiveFillNotification.CHANNEL })
+        assertTrue(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
+        clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.autofill_active_fill_notification_content_title) })
+        unlockActionPicker(NATIVE_TITLE)
+        clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+        clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) })
+        expectStatus("user=OK password=OK")
+    } }
+
+    @Test fun unifiedNotificationDoesNotDuplicateTheAccessibilityOfferAndDisablesBoth() = runBlocking { withLiveFill {
+        open("standard")
+        focusLiveField()
+        awaitLivePendingIntent()
+        delay(400) // Let the optional accessibility callback finish its bound-login lookup.
+        assertEquals(1, notifications.activeNotifications.count {
+            it.notification.channelId in setOf(LiveFillNotification.CHANNEL, "active_fill_channel")
+        })
+        val pending = awaitLivePendingIntent()
+        preferences.setActiveFillNotificationEnabled(false)
+        assertFalse(preferences.liveNotificationFill.first())
+        assertTrue(notifications.activeNotifications.none {
+            it.notification.channelId in setOf(LiveFillNotification.CHANNEL, "active_fill_channel")
+        })
+        assertPendingIntentCanceled(pending)
+    } }
+
+    @Test fun liveNotificationCancelCannotReplayAndLeavesFieldsEmpty() = runBlocking { withLiveFill {
+        AutofillSessionGrants.clear()
+        SessionManager.markLocked()
+        open("standard")
+        focusLiveField()
+        val pending = awaitLivePendingIntent()
+        tapLiveOffer()
+        clickLiveNode(waitNode { it.packageName?.toString() == context.packageName && it.text?.toString() == context.getString(R.string.cancel) })
+        expectStatus("user=EMPTY password=EMPTY")
+        assertPendingIntentCanceled(pending)
+    } }
+
+    @Test fun liveNotificationScreenOffRevokesPendingTap() = runBlocking { withLiveFill {
+        open("standard")
+        focusLiveField()
+        val pending = awaitLivePendingIntent()
+        shell("input keyevent KEYCODE_SLEEP")
+        try {
+            kotlinx.coroutines.withTimeout(5_000) {
+                while (notifications.activeNotifications.any { it.notification.channelId == LiveFillNotification.CHANNEL }) delay(50)
+            }
+            assertPendingIntentCanceled(pending)
+        } finally { shell("input keyevent KEYCODE_WAKEUP"); shell("wm dismiss-keyguard") }
+    } }
+
+    private suspend fun awaitLivePendingIntent(): android.app.PendingIntent = kotlinx.coroutines.withTimeout(8_000) {
+        while (notifications.activeNotifications.none { it.notification.channelId == LiveFillNotification.CHANNEL }) delay(50)
+        notifications.activeNotifications.single { it.notification.channelId == LiveFillNotification.CHANNEL }.notification.contentIntent
+    }
+
+    @Test fun liveNotificationExpiresWithoutFillingOrOpeningPicker() = runBlocking { withLiveFill {
+        open("standard")
+        focusLiveField()
+        val pending = awaitLivePendingIntent()
+        kotlinx.coroutines.withTimeout(35_000) {
+            while (notifications.activeNotifications.any { it.notification.channelId == LiveFillNotification.CHANNEL }) delay(100)
+        }
+        assertPendingIntentCanceled(pending)
+        expectStatus("user=EMPTY password=EMPTY")
+    } }
+
+    private suspend fun captureLiveDestination(): Pair<LiveFillRequest, takagi.ru.monica.service.NotificationFillTarget> {
+        awaitLivePendingIntent()
+        return withContext(Dispatchers.Main) {
+            // Capture the real framework request, without exposing a production testing API.
+            val field = LiveFillNotification::class.java.getDeclaredField("request").apply { isAccessible = true }
+            val request = field.get(LiveFillNotification) as LiveFillRequest
+            val destination = kotlinx.coroutines.withTimeout(3_000) {
+                var captured = MonicaAccessibilityService.captureNotificationTarget(request)
+                while (captured == null) { delay(50); captured = MonicaAccessibilityService.captureNotificationTarget(request) }
+                captured
+            }
+            request to destination
+        }
+    }
+
+    @Test fun liveDestinationRejectsReplacementFormInTheSameApplication() = runBlocking { withLiveFill {
+        open("standard")
+        focusLiveField()
+        val (request, destination) = captureLiveDestination()
+        open("standard") // Same labels and package; different Activity/window/field identities.
+        focusLiveField()
+        val filled = withContext(Dispatchers.Main) {
+            destination.fill(request.fields.associate { it.id to "must-not-fill" }) { true }
+        }
+        assertFalse(filled)
+        expectStatus("user=EMPTY password=EMPTY")
+    } }
+
+    @Test fun liveDestinationRechecksAuthorizationBeforeEachField() = runBlocking { withLiveFill {
+        open("standard")
+        focusLiveField()
+        val (request, destination) = captureLiveDestination()
+        var checks = 0
+        val filled = withContext(Dispatchers.Main) {
+            destination.fill(request.fields.associate {
+                it.id to if (it.password) AutofillFormFixtureActivity.PASSWORD else AutofillFormFixtureActivity.USERNAME
+            }) { ++checks == 1 }
+        }
+        assertFalse(filled)
+        assertEquals(2, checks)
+        expectStatus("user=OK password=EMPTY")
+    } }
+
+    @Test fun liveNotificationFillsNativeLogin() = runBlocking { withLiveFill {
+        AutofillSessionGrants.clear()
+        SessionManager.markLocked()
+        open("standard")
+        focusLiveField()
+        tapLiveOffer()
+        unlockActionPicker(NATIVE_TITLE)
+        clickLiveNode(waitNode { it.text?.toString() == NATIVE_TITLE })
+        val action = waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) ||
+            (it.contentDescription?.toString() == "fixture-status" && it.text?.toString() == "user=OK password=OK") }
+        if (action.contentDescription?.toString() != "fixture-status") clickLiveNode(action)
+        expectStatus("user=OK password=OK")
+    } }
+
+    @Test fun liveNotificationFillsWebLogin() = runBlocking { withLiveFill {
+        AutofillSessionGrants.clear()
+        SessionManager.markLocked()
+        open("web")
+        waitNode { it.contentDescription?.toString() == "fixture-status" && it.text?.contains("web=READY") == true }
+        focusLiveField(web = true)
+        tapLiveOffer()
+        unlockActionPicker(WEB_TITLE)
+        clickLiveNode(waitNode { it.text?.toString() == WEB_TITLE })
+        val action = waitNode { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) ||
+            (it.contentDescription?.toString() == "fixture-status" && it.text?.toString() == "user=OK password=OK") }
+        if (action.contentDescription?.toString() != "fixture-status") clickLiveNode(action)
+        expectStatus("user=OK password=OK")
+    } }
+
+    /** The host opens the synthetic browser-notification-fixture.html in Chrome. */
+    @Test fun liveNotificationFillsChromeLogin() = runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("liveChromeFixture") == "true")
+        withLiveFill {
+            AutofillSessionGrants.clear()
+            SessionManager.markLocked()
+            android.util.Log.i("LiveChromeFixture", "READY")
+            waitNode(timeoutMs = 35_000) {
+                it.packageName?.toString() == "com.android.chrome" && it.isEditable &&
+                    notifications.activeNotifications.any { n -> n.notification.channelId == LiveFillNotification.CHANNEL }
+            }
+            tapLiveOffer()
+            unlockActionPicker(WEB_TITLE)
+            clickLiveNode(waitNode { it.text?.toString() == WEB_TITLE })
+            val receipt = "Browser fill verified"
+            val next = waitNode { it.text?.toString() in setOf(context.getString(R.string.autofill_accessibility_fill), receipt) }
+            if (next.text?.toString() != receipt) clickLiveNode(next)
+            waitNode { it.packageName?.toString() == "com.android.chrome" && it.text?.toString() == receipt }
+        }
+    }
+
+    @Test fun liveNotificationFillsBillingAddress() = runBlocking { withLiveFill {
+        embeddedWalletForm("wallet_address", takagi.ru.monica.data.SecureItem(
+            itemType = takagi.ru.monica.data.ItemType.BILLING_ADDRESS, title = "Office",
+            itemData = Json.encodeToString(takagi.ru.monica.data.model.BillingAddressData(
+                streetAddress = "123 Main Street", city = "Shanghai", stateProvince = "Shanghai", postalCode = "200000", country = "CN"))),
+            "street=OK city=OK region=OK country=OK zip=OK", live = true)
+    } }
+
+    @Test fun liveNotificationDoesNotOfferSearchOrReusePreviousRequest() = runBlocking { withLiveFill {
+        open("standard")
+        focusLiveField()
+        val first = kotlinx.coroutines.withTimeout(7_000) {
+            while (notifications.activeNotifications.none { it.notification.channelId == LiveFillNotification.CHANNEL }) delay(50)
+            notifications.activeNotifications.single { it.notification.channelId == LiveFillNotification.CHANNEL }.notification.contentIntent
+        }
+        open("search")
+        focusLiveField()
+        kotlinx.coroutines.withTimeout(7_000) {
+            while (notifications.activeNotifications.any { it.notification.channelId == LiveFillNotification.CHANNEL }) delay(100)
+        }
+        assertPendingIntentCanceled(first)
+        assertFalse(notifications.activeNotifications.any { it.notification.channelId == LiveFillNotification.CHANNEL })
+    } }
+
+    @Test fun liveNotificationOffKeepsOrdinaryFill() = runBlocking {
+        val old = preferences.liveNotificationFill.first()
+        try {
+            preferences.setLiveNotificationFill(false)
+            verifyOrdinaryFillWithoutLiveOffer()
+        } finally {
+            preferences.setLiveNotificationFill(old)
+        }
+    }
+
+    @Test fun liveNotificationDeniedKeepsOrdinaryFill() = runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("notificationDenied") == "true")
+        check(!notifications.areNotificationsEnabled())
+        withLiveFill { verifyOrdinaryFillWithoutLiveOffer() }
+    }
+
+    private fun verifyOrdinaryFillWithoutLiveOffer() {
+        open("requested_login")
+        clickLiveNode(waitNode { it.text?.toString().equals("Request login suggestions", ignoreCase = true) })
+        val ordinary = waitNode { it.text?.toString() == NATIVE_TITLE || it.contentDescription?.contains(NATIVE_TITLE) == true }
+        assertFalse(notifications.activeNotifications.any { it.notification.channelId == LiveFillNotification.CHANNEL })
+        clickLiveNode(ordinary)
+        expectStatus("user=OK password=OK")
+    }
+
+    private fun unlockActionPicker(expectedTitle: String = NATIVE_TITLE) {
         // Exercise the real Monica master-password verification, never a test bypass.
         val input = waitNode { it.packageName?.toString() == context.packageName && it.isEditable }
         assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, MASTER_PASSWORD)
         }))
-        tap(waitNode { it.text?.toString() == context.getString(R.string.confirm) })
-        waitNode { it.text?.toString() == NATIVE_TITLE }
+        // Keyboard/landscape insets can move the button after reading its bounds.
+        // Invoke the real accessible button action, still running normal verification.
+        waitNode { node ->
+            if (node.packageName?.toString() != context.packageName ||
+                node.text?.toString() != context.getString(R.string.confirm)) false
+            else generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+                ?.let { it.refresh() && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
+        }
+        waitNode { it.packageName?.toString() == context.packageName && it.text?.toString() == expectedTitle }
     }
 
     @Test fun accessibilityPickerHandlesAWebViewThatReplacesThePasswordField() {
@@ -1905,7 +2321,10 @@ class AutofillFlowInstrumentedTest {
     private fun fillFromSystem(title: String, web: Boolean = false) {
         val started = SystemClock.elapsedRealtime()
         focusFirstField(web)
-        tap(waitNode { it.text?.toString() == title || it.contentDescription?.contains(title) == true })
+        val suggestion = waitNode { it.text?.toString() == title || it.contentDescription?.contains(title) == true }
+        // A dropdown can move as the IME opens. Select its actual dataset row, independent of its screen bounds.
+        val row = generateSequence(suggestion) { it.parent }.firstOrNull { it.isClickable }
+        if (row?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) tap(suggestion)
         android.util.Log.i("AutofillFlowTest","Suggestion selection after ${SystemClock.elapsedRealtime()-started}ms")
     }
 
@@ -1956,7 +2375,9 @@ class AutofillFlowInstrumentedTest {
             } else {
                 shell("settings --user $user put secure enabled_accessibility_services ${componentArgument(otherServices.joinToString(":"))}")
             }
-            Thread.sleep(200)
+            val disconnectedDeadline = SystemClock.elapsedRealtime() + 2_000
+            while (MonicaAccessibilityService.connectionState.value && SystemClock.elapsedRealtime() < disconnectedDeadline) Thread.sleep(25)
+            check(!MonicaAccessibilityService.connectionState.value)
             shell("settings --user $user put secure enabled_accessibility_services " +
                 componentArgument((otherServices + component.flattenToString()).joinToString(":")))
             shell("settings --user $user put secure accessibility_enabled 1")
@@ -2157,7 +2578,9 @@ class AutofillFlowInstrumentedTest {
     }
 
     companion object {
-        private const val MASTER_PASSWORD = "Monica-Autofill-Test-2026!"
+        private val MASTER_PASSWORD: String
+            get() = InstrumentationRegistry.getArguments().getString("syntheticMasterPassword")
+                ?: "Monica-Autofill-Test-2026!"
         private const val NATIVE_TITLE = "Autofill native test credential"
         private const val WEB_TITLE = "Autofill web test credential"
         private const val OTP_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"

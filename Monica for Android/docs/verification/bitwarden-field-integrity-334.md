@@ -1,0 +1,24 @@
+# Bitwarden field diagnostics and upload integrity — 1.0.334
+
+Both editions remain unreleased. A remote record can have a readable title/password but an unreadable custom-field name or value. Download already rejected the complete record, while the ordinary-field upload merge could retain or replace unreadable data and still issue an update. Validate the remote baseline with the same integrity checks before any custom-field merge or HTTP PUT, for login and supported secure-item updates. Failed validation retains the local pending edit and leaves the remote record untouched.
+
+The shared validator reports fixed schema paths such as `fields[1].value`, `login.uris[0].uriChecksum`, `passwordHistory[0].password` and `key`, with bounded categories. It does not report custom-field labels, values, plaintext, ciphertext or provider exception causes. Cancellation propagates. Existing compatibility for legacy plaintext extension metadata is preserved. Database schema, encryption algorithm and key selection remain unchanged.
+
+## Historical investigation
+
+A synthetic replay of historical revision `eae28e6ceb` uses the original custom-field merge function and adapter plus production CBC/HMAC code, with storage/system-field inputs stubbed. Its caller used the account key without resolving an existing per-item key, and its update request omitted the key envelope. Both initialized/uninitialized cases preserve four unreadable old field pairs while writing four readable replacement metadata pairs. Correct item-key controls contain only four readable pairs. All four replay/control cases pass.
+
+This historical key-selection/envelope defect was corrected by `e4497501bd0a92eb0e1623acf342db5b00c1adb4` on 2026-10-17. Version 1.0.333 includes that correction. The replay establishes a historical defect and a possible explanation for reports; it is not an old-APK/server replay and cannot prove the origin or recovery key of any particular user record. Existing damaged ciphertext is not automatically repaired by this change. No personal log, account identifier, screenshot or ciphertext is included in this report.
+
+## Verification
+
+- Ordinary: build 106.681s; 69 JVM tests passed; eleven MuMu instrumentation methods passed in 6.720s including driver overhead.
+- F-Droid: build 118.033s; 69 JVM tests passed; eleven MuMu instrumentation methods passed in 7.586s including driver overhead.
+
+The same new instrumentation test fails against the retained pre-fix ordinary APK: one record was reported uploaded where zero were expected. The first negative-control driver incorrectly expected two successes; its failed driver assertion is retained and the expectation corrected to the observed one. The product regression assertion remains zero. With the fix, corrupted custom-field names and values produce no PUT, preserve pending local data and remote bytes, then upload successfully after the remote baseline is restored. A personal per-item-key edit retains the original envelope and every custom field through a subsequent pull. Existing checks cover eleven corrupted field locations, successful per-item-key downloads, issue-list recovery, revision conflicts, failed PUT preservation and revocation before/after PUT.
+
+JVM tests check exact diagnostic paths, no secret/cause leakage, cancellation, legacy metadata compatibility and key-envelope errors, alongside existing history, organization-key, source-document and issue-list regressions. Raw outputs and old failures remain local; source/APK/log hashes are in `bitwarden-field-integrity-334-results.json`.
+
+Initial compilation stopped on an unrelated in-progress M3E helper calling composable `toShape()` inside `remember`; correcting those calls preserved the designed shapes. A subsequent production build succeeded but the joint autofill test fixture omitted its required website; that fixture was completed. The first Bitwarden device batch passed five of seven methods: both new tests reached the successful retry/item-key upload, then failed because their expected field lists omitted the existing native URL-rule metadata. The fixtures now assert exact original field contents, absence of duplicates and readable URL metadata. Product code and the zero-PUT/data-preservation assertions were unchanged. All failed logs are retained. Validation uses only synthetic accounts and disposable packages on the existing MuMu API35/x86_64, not the reporter's API36 phone, real cloud accounts or R8. All build output, shared incremental caches and temporary compiler files are physically on D. No clean build, APK delivery, tag or release was performed.
+
+The shared emulator and temporary application packages remain owned by the concurrent autofill task until its final cleanup; original users and data are preserved. No attempt was made to delete user fields, bypass authentication, fabricate recovered values or overwrite a damaged remote record.

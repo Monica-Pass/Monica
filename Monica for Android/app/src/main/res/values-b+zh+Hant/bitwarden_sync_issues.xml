@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">未能同步的項目</string>
+    <string name="bitwarden_sync_issues_title">存在同步問題的項目</string>
     <string name="bitwarden_sync_issues_button">查看同步問題（%1$d）</string>
     <string name="bitwarden_sync_issues_help">顯示此帳號最近一次同步的結果。能讀取時會顯示標題；標題無法讀取時，可用項目 ID 定位。此帳號鎖定後會清除這些詳細資料。</string>
     <string name="bitwarden_sync_issues_empty">本次同步沒有項目失敗。</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">未能完成操作，本機修改已保留。</string>
     <string name="bitwarden_sync_issue_reason_attachment">無法傳輸或驗證此附件。</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">請先上傳所屬項目並檢查附件是否可用，然後重試。</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">可讀內容已同步。部分自訂欄位無法解密，原始密文已保留；此項目的編輯暫不上傳。</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">此項目含無法解密的自訂欄位，已暫停上傳以保留遠端原始資料；本機修改已保留。</string>
 </resources>

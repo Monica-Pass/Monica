@@ -80,6 +80,7 @@ private fun PasskeyPortability.label(): Int = when (this) {
 }
 
 internal fun PasskeyPortability.description(): Int = when (this) {
+    PasskeyPortability.REQUIRES_EXTENSIONS -> R.string.passkey_portability_exportable_hint
     PasskeyPortability.PORTABLE -> R.string.passkey_portability_exportable_hint
     PasskeyPortability.DEVICE_ONLY -> R.string.passkey_portability_local_hint
     PasskeyPortability.KEY_UNAVAILABLE -> R.string.passkey_portability_missing_hint

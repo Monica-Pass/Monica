@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_source_licenses">"Лицензии открытого ПО"</string>
+    <string name="open_source_licenses_summary">"Основные открытые библиотеки и ресурсы, используемые Monica"</string>
+    <string name="licenses_search">"Поиск библиотек, авторов или лицензий"</string>
+    <string name="licenses_empty">"Подходящие библиотеки не найдены"</string>
+    <string name="licenses_project">"Сайт проекта"</string>
+    <string name="licenses_load_error">"Не удалось загрузить сведения о лицензиях."</string>
+</resources>

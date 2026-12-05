@@ -1,0 +1,167 @@
+{
+  "version": "1.0.334",
+  "unreleased": true,
+  "databaseSchemaChanged": false,
+  "sharedSourceHashes": {
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/CipherSyncProcessor.kt": "98ddfee38ff0add2210dd2e5f3644c9f5127f1248af962e427c6f635ad926094",
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordHistory.kt": "4dcf6d1f5f215950b3a490b0b26999ef8555e6d6b6e530c742d0c0f0b5ffa3cf",
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCipherKeyResolver.kt": "b4ff69300c91db1eb2cde38b504f44a8c2dd4e1a670febcd09533e6d31ef1e95",
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncService.kt": "e9498ee1c92d4dd2e38aa5a89028d24aa159bc028bca6b65ecbed912be56f714",
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/CipherUploadProcessor.kt": "1ce1120afb215ee9591c32cd4acbdcdc8e207b3e0078af8c4ea119f042d33d00",
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCipherFieldValidator.kt": "4668583f120dd8458f01b89a84bd0243bc53ae0b1e9419247fcb4e9b3ec70a6e",
+    "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenCipherDocumentInstrumentedTest.kt": "e7e5d91db74dd25ac23c632c6928f50d9408d96adc3e516fb753fcde90003918",
+    "app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenCipherFieldValidatorTest.kt": "9c2ed728165b5b2f49c546d3af64d1345afb0dac8119497d3450312077507b8d"
+  },
+  "historicalReplay": {
+    "passed": true,
+    "seconds": 16.36502929998096,
+    "historicalRevision": "eae28e6ceb",
+    "scope": "Exact historical merge function and adapter, production CBC/HMAC functions; synthetic storage/system-field stubs. Caller key choice and missing request key verified from original source; not an old APK/server replay or proof of user history.",
+    "sourceHashes": {
+      "Base64.kt": "2f1c4b2ab1811b631c1d548aed3067d4794842873f072ccca5150fe8d8b59465",
+      "BitwardenCrypto.kt": "d72b25f5744f66100a94028d3b46806d44f6227e8dcc4dd70f38e36fd703e468",
+      "BitwardenPasswordCustomFieldAdapter.kt": "4f321ec1acd3b82271775c1b8efb46735dd1acb3be6aafbef167b3d038718755",
+      "Replay.kt": "2d5b952f74eb9c7d9141770cd7ec014d76f6b98ce5d5ab8ad8bddfeb33921db7"
+    }
+  },
+  "editions": {
+    "main": {
+      "buildSeconds": 106.68100719997892,
+      "buildLogHash": "52af53a19974d04b0f497781e77134de0e6694faa534047beadd26e3299d03fc",
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.bitwarden.BitwardenOrganizationKeysTest",
+          "tests": "8",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "1.63"
+        },
+        {
+          "name": "takagi.ru.monica.bitwarden.service.BitwardenCipherDocumentTest",
+          "tests": "33",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "1.502"
+        },
+        {
+          "name": "takagi.ru.monica.bitwarden.service.BitwardenCipherFieldValidatorTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.152"
+        },
+        {
+          "name": "takagi.ru.monica.bitwarden.service.BitwardenPasswordHistoryTest",
+          "tests": "18",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.498"
+        },
+        {
+          "name": "takagi.ru.monica.bitwarden.service.BitwardenSyncIssuesTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.01"
+        }
+      ],
+      "deviceSeconds": 6.720303300011437,
+      "methods": [
+        "unreadableCustomFieldBaselineBlocksUploadWithoutChangingLocalOrRemoteData",
+        "personalItemKeyEditKeepsEnvelopeAndEveryCustomFieldReadable",
+        "corruptEncryptedFieldsCannotReplaceReadableDataOrAcceptTheirRevision",
+        "newLegacyLoginWithWrappingKeyIdAndPerItemKeyIsPulled",
+        "syncIssuesIdentifyBrokenItemsAndVerifiedTitlesThenClearOnSuccessfulRetry",
+        "noteCardAndIdentityEditsUseSameDocumentLayerAndKeepArchiveAndUnknownSections",
+        "loginEditRetainsArchivedStateHistoryAndUnknownDataThroughColdPull",
+        "freshRemoteRevisionDoesNotReplaceOriginalEditAuthorizationAndConflictKeepsUnknownData",
+        "malformedSyncNeverTriggersDeletionAndFailedPutKeepsLocalChanges",
+        "revocationBetweenSourceReadAndPutKeepsLocalEditAndDoesNotSendMutation",
+        "sessionRevocationAfterPutCannotPublishAcknowledgmentOrRetirePendingEdit"
+      ],
+      "deviceLogHash": "1c97f709d068209e32b9acedb3e3ed05248c115ea23a0889ce28d71eee2ea621",
+      "apks": {
+        "Monica-Android-x86_64-1.0.334-26120512-99.APK": "6bb3d363161773a157d73c84d5297ff4bada9421902f335726391f85a022135c",
+        "app-debug-androidTest.apk": "d87f70526ce788524066726d7b1f32753a042d02c188a1b1023ec13477bbaa8b"
+      }
+    },
+    "fd": {
+      "buildSeconds": 118.03343449998647,
+      "buildLogHash": "790d8ed7c46fcdda9f81b91ffcc3b75b08a811add18b582b2c6dcc6bd9e8a6e5",
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.bitwarden.BitwardenOrganizationKeysTest",
+          "tests": "8",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "1.146"
+        },
+        {
+          "name": "takagi.ru.monica.bitwarden.service.BitwardenCipherDocumentTest",
+          "tests": "33",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "1.251"
+        },
+        {
+          "name": "takagi.ru.monica.bitwarden.service.BitwardenCipherFieldValidatorTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.112"
+        },
+        {
+          "name": "takagi.ru.monica.bitwarden.service.BitwardenPasswordHistoryTest",
+          "tests": "18",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.404"
+        },
+        {
+          "name": "takagi.ru.monica.bitwarden.service.BitwardenSyncIssuesTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.011"
+        }
+      ],
+      "deviceSeconds": 7.586418199993204,
+      "methods": [
+        "unreadableCustomFieldBaselineBlocksUploadWithoutChangingLocalOrRemoteData",
+        "personalItemKeyEditKeepsEnvelopeAndEveryCustomFieldReadable",
+        "corruptEncryptedFieldsCannotReplaceReadableDataOrAcceptTheirRevision",
+        "newLegacyLoginWithWrappingKeyIdAndPerItemKeyIsPulled",
+        "syncIssuesIdentifyBrokenItemsAndVerifiedTitlesThenClearOnSuccessfulRetry",
+        "noteCardAndIdentityEditsUseSameDocumentLayerAndKeepArchiveAndUnknownSections",
+        "loginEditRetainsArchivedStateHistoryAndUnknownDataThroughColdPull",
+        "freshRemoteRevisionDoesNotReplaceOriginalEditAuthorizationAndConflictKeepsUnknownData",
+        "malformedSyncNeverTriggersDeletionAndFailedPutKeepsLocalChanges",
+        "revocationBetweenSourceReadAndPutKeepsLocalEditAndDoesNotSendMutation",
+        "sessionRevocationAfterPutCannotPublishAcknowledgmentOrRetirePendingEdit"
+      ],
+      "deviceLogHash": "00fd6b33799c6e9400b8ca3b123568497f872c1d738bc9517fdd6ced10ab738a",
+      "apks": {
+        "Monica-Android-x86_64-1.0.334.apk": "46981121985a6ea9b09b827c5c3933885717f01186129369e8b9dcf1cd55b342",
+        "app-debug-androidTest.apk": "6882091fe08f5ea302ebbecd3c169f474bf14fec22e7e59088c67f36ec0b98a7"
+      }
+    }
+  },
+  "negativeControl": {
+    "expected": "Existing implementation reports one uploaded record despite an unreadable ordinary custom-field baseline; new test expects zero uploads.",
+    "logHash": "210cc8f98b7e1804dfbe17abf5e0ab7282088fcbda71c4f594ea933e3ae5ad17",
+    "apks": {
+      "app-debug-androidTest.apk": "dffea04090c39ea527b86f4a3a5c342675dad2e7899cbc7ed76fcd007ad2f693",
+      "ordinary-before-scroll-fix.apk": "42ad09edb68d1260d056976cb0ddb637621047a16f64ec233a05b192ead24f88"
+    }
+  }
+}

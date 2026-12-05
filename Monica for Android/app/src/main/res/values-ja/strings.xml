@@ -772,6 +772,13 @@
     <string name="webdav_connection_success">接続成功</string>
     <string name="webdav_connection_failed">接続失敗: %s</string>
     <string name="webdav_fill_all_fields">サーバーアドレスを入力してください</string>
+    <string name="webdav_backup_subfolder">サブフォルダーに保存</string>
+    <string name="webdav_backup_subfolder_description">バックアップはサーバーアドレス内のフォルダーに保存されます。オフにするとアドレス直下に保存します。</string>
+    <string name="webdav_backup_subfolder_name">フォルダー名</string>
+    <string name="webdav_backup_subfolder_name_hint">フォルダー名を1つ。 / と \\ は使用不可</string>
+    <string name="webdav_backup_subfolder_name_required">フォルダー名を入力するか、サブフォルダーをオフにしてください</string>
+    <string name="webdav_backup_subfolder_name_invalid">フォルダー名に / や \\ は使用できません。. や .. も使用できません</string>
+    <string name="webdav_backup_address_missing">サーバーアドレスが存在しません: %1$s。作成するか、サブフォルダーをオンにしてください。</string>
     <string name="webdav_backup_list">バックアップリスト</string>
     <string name="webdav_no_backups">バックアップが見つかりません</string>
     <string name="delete_backup">バックアップを削除</string>
@@ -1195,7 +1202,7 @@
     <string name="add_number_at_end">末尾に数字を追加</string>
     <string name="custom_word_optional">カスタム単語（任意）</string>
     <string name="custom_word_placeholder">フレーズに含めるカスタム単語</string>
-    <string name="generator_history_description">オートフィルで生成・使用されたパスワードがここに表示されます</string>
+    <string name="generator_history_description">生成したパスワードを毎回保存します。「生成のみ」には未使用の最新50件、コピー済み・使用済み・以前の履歴には別途50件を保持します。コピーや保存をすると同じ履歴の状態が更新されます。</string>
     <string name="character_types">文字タイプ</string>
     <string name="include_uppercase">大文字を含む (A-Z)</string>
     <string name="include_lowercase">小文字を含む (a-z)</string>
@@ -2094,7 +2101,7 @@
     <string name="archive_empty_hint">アーカイブされた項目はまだありません</string>
     <string name="archive_item_subtitle_empty">ユーザー名もウェブサイトもありません</string>
     <string name="group_mode_menu_title">スタッキングスタイル</string>
-    <string name="group_mode_smart">スマート (ノート &gt; ウェブ &gt; アプリ &gt; タイトル)</string>
+    <string name="group_mode_smart">スマート</string>
     <string name="filter_title">フィルター</string>
     <string name="filter_monica">Monica</string>
     <string name="filter_bitwarden">Bitwarden</string>
@@ -2184,11 +2191,11 @@
     <string name="label_username">ユーザー名</string>
     <string name="label_notes">注意事項</string>
     <string name="copied_text">%s コピーしました</string>
-    <string name="oled_pure_black">OLEDピュアブラック</string>
-    <string name="oled_pure_black_description">ダーク モードで背景とサーフェス コンテナーに絶対的な黒を使用するように強制します。</string>
+    <string name="oled_pure_black">Amoled モード</string>
+    <string name="oled_pure_black_description">ダークモードでは背景を純黒にし、カードを濃いグレーで表示します。</string>
     <string name="oled_pure_black_dark_mode_hint">ピュアブラックは、アプリがダークモードの場合にのみ有効です。</string>
-    <string name="appearance_sheet_description">アプリの外観モードを選択し、暗い表面を OLED ピュアブラックに切り替えるかどうかを決定します。</string>
-    <string name="appearance_with_oled_subtitle">%1$s・OLEDピュアブラック</string>
+    <string name="appearance_sheet_description">アプリの外観と Amoled モードの有効・無効を設定します。</string>
+    <string name="appearance_with_oled_subtitle">%1$s・Amoled モード</string>
     <string name="verify_to_delete">削除を確認してください</string>
     <string name="verify_identity_to_delete">削除する身元を確認してください</string>
     <string name="nav_timeline">タイムライン</string>
@@ -4398,7 +4405,7 @@
     <string name="wallet_stack_selected_count">カード %1$d 枚を選択済み</string>
     <string name="wallet_stack_add_to_existing">既存のスタックに追加</string>
     <string name="wallet_stack_manage">スタックを管理</string>
-    <string name="wallet_stack_manage_hint">スタック内のカードを並べ替えたり取り出したりできます。取り出したカードはウォレットに個別で表示されます。</string>
+    <string name="wallet_stack_manage_hint">長押ししてドラッグすると並べ替えられます。取り出したカードはウォレットに個別で表示されます。</string>
     <string name="wallet_stack_unavailable_card">利用できないカード</string>
     <string name="wallet_stack_remove_card">スタックから取り出す</string>
     <string name="wallet_stack_single_hint">カードが 2 枚未満の状態で保存すると、スタックは解除されます。</string>

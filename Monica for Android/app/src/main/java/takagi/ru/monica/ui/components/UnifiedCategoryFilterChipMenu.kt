@@ -1,5 +1,10 @@
 package takagi.ru.monica.ui.components
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -168,10 +173,13 @@ private fun ChipMenuSection(
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterMenuSectionHeader(title, expanded, { onExpandedChange(!expanded) })
+        val animate = LocalExpansionAnimationsEnabled.current
+        val visibility = remember { MutableTransitionState(expanded) }
+        visibility.targetState = expanded
         AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(animationSpec = tween(180)) + fadeIn(animationSpec = tween(120)),
-            exit = shrinkVertically(animationSpec = tween(140)) + fadeOut(animationSpec = tween(100))
+            visibleState = visibility,
+            enter = if (animate) expandVertically(animationSpec = tween(180)) + fadeIn(animationSpec = tween(120)) else EnterTransition.None,
+            exit = if (animate) shrinkVertically(animationSpec = tween(140)) + fadeOut(animationSpec = tween(100)) else ExitTransition.None
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -488,9 +496,10 @@ private fun DatabaseChipMenuSection(
     collapsible: Boolean = true,
     showAllDatabases: Boolean = true,
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
         val allLabel = stringResource(R.string.category_all)
         val localLabel = stringResource(R.string.category_selection_menu_local_database)
-        val items = remember(keepassDatabases, mdbxDatabases, bitwardenVaults, allLabel, localLabel, showAllDatabases) {
+        val items = remember(vaultRemarks, keepassDatabases, mdbxDatabases, bitwardenVaults, allLabel, localLabel, showAllDatabases) {
             buildList<DatabaseFilterChipItem<UnifiedCategoryFilterSelection>> {
                 if (showAllDatabases) add(DatabaseFilterChipItem("all", allLabel, Icons.Default.List, UnifiedCategoryFilterSelection.All))
                 add(DatabaseFilterChipItem("local", localLabel, Icons.Default.Smartphone, UnifiedCategoryFilterSelection.Local))
@@ -509,7 +518,7 @@ private fun DatabaseChipMenuSection(
                 }
                 bitwardenVaults.forEach { vault ->
                     add(DatabaseFilterChipItem(
-                        "bitwarden:${vault.id}", vault.email.ifBlank { "Bitwarden" }, Icons.Default.CloudSync,
+                        "bitwarden:${vault.id}", vault.displayLabel(vaultRemarks), Icons.Default.CloudSync,
                         UnifiedCategoryFilterSelection.BitwardenVaultFilter(vault.id),
                         if (vault.hasHealthyConnection()) StorageHealthyGreen else null,
                     ))

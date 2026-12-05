@@ -55,10 +55,10 @@ object AppIconCache {
         } catch (e: PackageManager.NameNotFoundException) {
             null
         } catch (e: OutOfMemoryError) {
-            android.util.Log.e("AppIconCache", "getIcon: OOM loading icon for $packageName", e)
+            takagi.ru.monica.autofill_ng.core.AutofillLogger.e("AppIconCache", "getIcon: OOM loading icon for $packageName", e)
             null
         } catch (e: Exception) {
-            android.util.Log.e("AppIconCache", "getIcon: error loading icon for $packageName", e)
+            takagi.ru.monica.autofill_ng.core.AutofillLogger.e("AppIconCache", "getIcon: error loading icon for $packageName", e)
             null
         }
         

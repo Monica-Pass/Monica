@@ -186,7 +186,7 @@
     <string name="archive_empty_hint">Belum ada item yang diarsipkan</string>
     <string name="archive_item_subtitle_empty">Tidak ada nama pengguna atau situs web</string>
     <string name="group_mode_menu_title">Gaya susun</string>
-    <string name="group_mode_smart">Cerdas (catatan &gt; web &gt; aplikasi &gt; judul)</string>
+    <string name="group_mode_smart">Cerdas</string>
     <string name="smart_deduplication">Deduplikasi Cerdas</string>
     <string name="smart_deduplication_desc">Gabungkan entri duplikat dari sumber berbeda dalam tampilan \'Semua\'</string>
     <string name="separate_username_account_title">Nama Pengguna/Akun Terpisah</string>
@@ -679,11 +679,11 @@
     <string name="theme_system">Default Sistem</string>
     <string name="theme_light">Ringan</string>
     <string name="theme_dark">Gelap</string>
-    <string name="oled_pure_black">OLED Hitam Murni</string>
-    <string name="oled_pure_black_description">Paksa latar belakang dan wadah permukaan untuk menggunakan warna hitam pekat dalam mode gelap.</string>
+    <string name="oled_pure_black">Mode Amoled</string>
+    <string name="oled_pure_black_description">Dalam mode gelap, latar tetap hitam pekat dan kartu berwarna abu-abu gelap.</string>
     <string name="oled_pure_black_dark_mode_hint">Hitam murni hanya berlaku saat aplikasi dalam mode gelap.</string>
-    <string name="appearance_sheet_description">Pilih mode tampilan aplikasi dan putuskan apakah permukaan gelap harus beralih ke OLED hitam murni.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED Hitam Murni</string>
+    <string name="appearance_sheet_description">Pilih tampilan aplikasi dan apakah mode Amoled akan diaktifkan.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Mode Amoled</string>
     <string name="auto_lock_immediately">Segera</string>
     <string name="auto_lock_1_minute">1 menit</string>
     <string name="auto_lock_5_minutes">5 menit</string>
@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">Koneksi berhasil</string>
     <string name="webdav_connection_failed">Koneksi gagal: %s</string>
     <string name="webdav_fill_all_fields">Silakan masuk ke server URL</string>
+    <string name="webdav_backup_subfolder">Simpan di subfolder</string>
+    <string name="webdav_backup_subfolder_description">Cadangan disimpan di folder dalam URL server. Matikan untuk menulis langsung di URL.</string>
+    <string name="webdav_backup_subfolder_name">Nama folder</string>
+    <string name="webdav_backup_subfolder_name_hint">Satu nama folder. Tanpa / atau \\</string>
+    <string name="webdav_backup_subfolder_name_required">Masukkan nama folder, atau matikan subfolder</string>
+    <string name="webdav_backup_subfolder_name_invalid">Nama folder tidak boleh berisi / atau \\, atau berupa . atau ..</string>
+    <string name="webdav_backup_address_missing">URL server tidak ada: %1$s. Buat URL tersebut atau aktifkan subfolder.</string>
     <string name="webdav_backup_list">Daftar Cadangan</string>
     <string name="webdav_no_backups">Tidak ada cadangan yang ditemukan</string>
     <string name="delete_backup">Hapus Cadangan</string>
@@ -2143,7 +2150,7 @@
     <string name="custom_mnemonic_words_optional">Kata Mnemonik Khusus (Opsional)</string>
     <string name="custom_mnemonic_words_placeholder">Contoh: maple sungai awan</string>
     <string name="custom_mnemonic_words_hint">Pisahkan kata dengan spasi atau koma. Frasa yang dihasilkan akan menggabungkan kata-kata ini.</string>
-    <string name="generator_history_description">Kata sandi yang dibuat dan digunakan melalui pengisian otomatis akan muncul di sini</string>
+    <string name="generator_history_description">Setiap kata sandi yang dibuat disimpan. “Hanya dibuat” menyimpan 50 hasil terakhir yang belum digunakan; hasil yang disalin, digunakan, dan riwayat lama menyimpan 50 lainnya. Menyalin atau menyimpan memperbarui entri yang sama.</string>
     <string name="character_types">Jenis Karakter</string>
     <string name="include_uppercase">Sertakan Huruf Besar (A-Z)</string>
     <string name="include_lowercase">Sertakan Huruf Kecil (a-z)</string>
@@ -4193,7 +4200,7 @@
     <string name="wallet_stack_selected_count">Kartu %1$d dipilih</string>
     <string name="wallet_stack_add_to_existing">Tambahkan ke tumpukan yang ada</string>
     <string name="wallet_stack_manage">Kelola tumpukan</string>
-    <string name="wallet_stack_manage_hint">Susun ulang kartu atau keluarkan dari tumpukan ini. Kartu yang dihapus akan muncul satu per satu di dompet Anda.</string>
+    <string name="wallet_stack_manage_hint">Tekan lama dan seret untuk mengubah urutan. Kartu yang dikeluarkan dari tumpukan tetap ditampilkan satu per satu di dompet Anda.</string>
     <string name="wallet_stack_unavailable_card">Kartu tidak tersedia</string>
     <string name="wallet_stack_remove_card">Hapus dari tumpukan</string>
     <string name="wallet_stack_single_hint">Menyimpan kurang dari dua kartu akan melarutkan tumpukan.</string>

@@ -1244,8 +1244,13 @@ internal fun PasswordBatchMoveSheet(
                                                     viewModel.materializeEntryCopySideTables(source.id, persistedId)
                                                 }
                                             },
+                                            // 源条目随副本按位传入：MDBX 复制在原生提交时
+                                            // 定型载荷，字段只能取自源 id（副本 id 已归零）。
                                             addMdbxCopiedEntriesBatch = { entries ->
-                                                viewModel.createMdbxPasswordEntriesBatchAlreadyEncrypted(entries)
+                                                viewModel.createMdbxPasswordEntriesBatchAlreadyEncrypted(
+                                                    entries = entries,
+                                                    sourceEntries = groupEntries
+                                                )
                                             },
                                             buildCopiedEntryForTarget = { entry, fallbackTarget ->
                                                 val resolvedTarget = if (
@@ -1418,7 +1423,8 @@ internal fun PasswordBatchMoveSheet(
                                                 if (mdbxEntries.isNotEmpty()) {
                                                     viewModel.moveMdbxPasswordsToMonicaCategoryAwait(
                                                         entries = mdbxEntries,
-                                                        categoryId = categoryId
+                                                        categoryId = categoryId,
+                                                        sourceDeleteGate = sourceDeleteGate
                                                     )
                                                 }
                                                 if (localIds.isNotEmpty()) {

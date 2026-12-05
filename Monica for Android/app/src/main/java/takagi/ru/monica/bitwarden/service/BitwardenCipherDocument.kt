@@ -155,6 +155,7 @@ internal object BitwardenCipherDocument {
         val cipher = decode(source)
         require(canProject(cipher)) { "Cipher format is not editable by this client" }
         require(BitwardenCipherRevisionGuard.matches(request.lastKnownRevisionDate, cipher.revisionDate)) { "Cipher baseline changed" }
+        if (key != null) BitwardenCustomFieldRecovery.requireReadableForUpdate(cipher.fields, key)
         // Typed serializers can use aliases such as Identity.Address1. Normalize them before
         // merging with the canonical source so a repeated edit cannot create address1/Address1.
         val patch = canonical(json.encodeToJsonElement(BitwardenCipherOwnership.preserve(request, cipher)).jsonObject)

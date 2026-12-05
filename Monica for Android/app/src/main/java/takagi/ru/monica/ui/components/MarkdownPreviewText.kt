@@ -604,10 +604,9 @@ private fun parseMarkdownLines(markdown: String): List<MarkdownElement> {
         }
 
         if (trimmed.matches(Regex("^\\[[ xX]]( .*)?")) || trimmed.matches(Regex("^[\\-*+]\\s+\\[[ xX]]\\s+.+"))) {
-            val checked = trimmed.startsWith("[x]", true)
-            val text = trimmed
-                .replace(Regex("^[\\-*+]\\s+"), "")
-                .replace(Regex("^\\[[ xX]] ?"), "")
+            val taskText = trimmed.replace(Regex("^[\\-*+]\\s+"), "")
+            val checked = taskText.startsWith("[x]", true)
+            val text = taskText.replace(Regex("^\\[[ xX]] ?"), "")
             output += MarkdownElement.CheckboxItem(
                 text = text,
                 checked = checked,

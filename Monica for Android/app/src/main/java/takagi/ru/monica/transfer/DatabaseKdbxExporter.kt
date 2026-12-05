@@ -49,7 +49,7 @@ internal class DatabaseKdbxExporter(context: Context) {
             KeePassDatabaseCredentialEditor.replace(session.database, credentials)
         } else {
             val snapshot = DatabaseExportSnapshotLoader(context).load(source, BackupPreferences())
-            val entries = mutableListOf<Pair<String?, Entry>>()
+            val entries = mutableListOf<Pair<Long?, Entry>>()
             val owners = mutableMapOf<AttachmentOwner, UUID>()
             val passwords = snapshot.passwords.filterNot { it.isDeleted }
             val items = snapshot.secureItems.filterNot { it.isDeleted }
@@ -62,14 +62,14 @@ internal class DatabaseKdbxExporter(context: Context) {
                     KeePassCustomFieldData(field.title, field.value, field.isProtected, index)
                 }.toMutableList()
                 val exported = service.buildEntry(entry, security.decryptDataIfMonicaCiphertext(entry.password), fields)
-                entries += snapshot.categories[entry.categoryId] to exported
+                entries += entry.categoryId to exported
                 owners[AttachmentOwner.password(entry.id)] = exported.uuid
                 added()
             }
             for (item in items) {
                 currentCoroutineContext().ensureActive()
                 val exported = service.buildSecureItemEntry(item)
-                entries += snapshot.categories[item.categoryId] to exported
+                entries += item.categoryId to exported
                 owners[AttachmentOwner.secureItem(item.id)] = exported.uuid
                 added()
             }
@@ -77,7 +77,7 @@ internal class DatabaseKdbxExporter(context: Context) {
                 check(PasskeyPrivateKeyStore.hasUsablePrivateKey(context, key.privateKeyAlias)) {
                     strings.get(R.string.passkey_backup_private_key_missing)
                 }
-                entries += snapshot.categories[key.categoryId] to service.buildPasskeyEntry(key)
+                entries += key.categoryId to service.buildPasskeyEntry(key)
                 added()
             }
             for (token in snapshot.nativeTokens) {
@@ -107,12 +107,16 @@ internal class DatabaseKdbxExporter(context: Context) {
                     SteamMaFileBackupCodec.encode(account).toByteArray(Charsets.UTF_8))
                 added()
             }
+            val folders = snapshot.nativeFolders.takeIf { it.isNotEmpty() }
+                ?: entries.mapNotNull { it.first }.distinct().map { id ->
+                    ExportFolder(id, null, snapshot.categories.getValue(id)) }
+            fun group(folder: ExportFolder): Group = Group(uuid = UUID.randomUUID(), name = folder.name,
+                entries = entries.filter { it.first == folder.id }.map { it.second },
+                groups = folders.filter { it.parentId == folder.id }.map(::group))
             var output: KeePassDatabase = KeePassDatabase.Ver4x.create("Monica",
                 Meta(generator = "Monica", name = "Monica Export"), credentials).modifyParentGroup {
                 copy(entries = entries.filter { it.first == null }.map { it.second },
-                    groups = entries.filter { it.first != null }.groupBy { it.first!! }.map { (name, values) ->
-                        Group(uuid = UUID.randomUUID(), name = name, entries = values.map { it.second })
-                    })
+                    groups = folders.filter { it.parentId == null }.map(::group))
             }
             for ((index, attachment) in snapshot.attachments.withIndex()) {
                 val uuid = owners[attachment.owner] ?: continue

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">Các mục không thể đồng bộ</string>
+    <string name="bitwarden_sync_issues_title">Mục có sự cố đồng bộ</string>
     <string name="bitwarden_sync_issues_button">Xem sự cố đồng bộ (%1$d)</string>
     <string name="bitwarden_sync_issues_help">Lần thử gần nhất của tài khoản này. Tiêu đề được hiển thị khi đọc được; nếu không, hãy dùng ID mục để tìm mục đó. Chi tiết này sẽ bị xóa khi tài khoản bị khóa.</string>
     <string name="bitwarden_sync_issues_empty">Không có mục nào bị lỗi trong lần thử này.</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">Không thể hoàn tất thao tác. Các thay đổi cục bộ vẫn được giữ lại.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Không thể truyền hoặc xác minh tệp đính kèm.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Hãy tải mục chứa tệp đính kèm lên và kiểm tra xem tệp có sẵn không trước khi thử lại.</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">Nội dung đọc được đã đồng bộ. Một số trường tùy chỉnh không thể giải mã. Bản mã gốc được giữ lại; các chỉnh sửa của mục này không được tải lên.</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">Đã tạm dừng tải lên vì không thể giải mã trường tùy chỉnh. Dữ liệu gốc trên máy chủ và thay đổi cục bộ được giữ lại.</string>
 </resources>

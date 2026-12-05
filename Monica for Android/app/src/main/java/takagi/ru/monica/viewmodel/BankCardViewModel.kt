@@ -14,6 +14,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -448,9 +449,12 @@ class BankCardViewModel internal constructor(
         bitwardenVaultId: Long? = null,
         bitwardenFolderId: String? = null,
         replicaGroupId: String? = null,
+        expectedMdbxRef: String? = null,
         onUpdated: suspend (Long) -> Unit = {}
     ): Deferred<Long> = viewModelScope.async {
-        repository.getItemById(id)?.let { existingItem ->
+        repository.getItemById(id)?.let { latest ->
+            require(latest.mdbxDatabaseId == null || expectedMdbxRef != null) { "Reload the MDBX editor before saving" }
+            val existingItem = if (latest.mdbxDatabaseId != null) latest.copy(mdbxNativeRef = expectedMdbxRef) else latest
             val keepassIdentity = resolveKeePassMutationIdentity(
                 existingItem = existingItem,
                 targetDatabaseId = keepassDatabaseId,
@@ -513,7 +517,7 @@ class BankCardViewModel internal constructor(
                         onUpdated(id)
                         pendingSourceDelete?.invoke()?.getOrThrow()
                     } catch (error: Exception) {
-                        repository.updateItem(existingItem)
+                        if (existingItem.mdbxDatabaseId == null) repository.updateItem(existingItem)
                         throw error
                     }
                 }
@@ -671,6 +675,7 @@ class BankCardViewModel internal constructor(
         isFavorite: Boolean = false,
         imagePaths: String = "",
         targets: List<StorageTarget>,
+        expectedMdbxRef: String? = null,
         cardFaceImageBytes: ByteArray? = null,
         onPrimaryCreated: suspend (Long) -> Unit = {},
         onPrimarySaved: suspend (Long) -> Unit = {},
@@ -757,7 +762,7 @@ class BankCardViewModel internal constructor(
                             mdbxFolderId = (target as? StorageTarget.Mdbx)?.folderId,
                             bitwardenVaultId = (target as? StorageTarget.Bitwarden)?.vaultId,
                             bitwardenFolderId = (target as? StorageTarget.Bitwarden)?.folderId,
-                            replicaGroupId = replicaGroupId, onUpdated = afterSave
+                            replicaGroupId = replicaGroupId, expectedMdbxRef = if (previous.id == id) expectedMdbxRef else previous.mdbxNativeRef, onUpdated = afterSave
                         ).await()
                     }
                     if (index == 0) primaryId = savedId
@@ -1047,9 +1052,19 @@ class BankCardViewModel internal constructor(
     }
 
     // 更新排序顺序
-    fun updateSortOrders(items: List<Pair<Long, Int>>) {
-        viewModelScope.launch {
-            repository.updateSortOrders(items)
+    private val sortWrites = kotlinx.coroutines.sync.Mutex()
+
+    fun updateSortOrders(items: List<Pair<Long, Int>>): Deferred<Boolean> = viewModelScope.async {
+        sortWrites.withLock {
+            try {
+                repository.updateSortOrders(items)
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                android.util.Log.w("WalletOrder", "Could not save order: ${failure.javaClass.simpleName}")
+                false
+            }
         }
     }
 

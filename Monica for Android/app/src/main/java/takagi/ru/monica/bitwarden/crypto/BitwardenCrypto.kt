@@ -7,6 +7,7 @@ import com.lambdapioneer.argon2kt.Argon2Version
 import kotlinx.coroutines.CancellationException
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
+import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -452,7 +453,7 @@ object BitwardenCrypto {
         val parts = data.split('|')
         return when (type) {
             CIPHER_TYPE_AES_CBC -> {
-                require(parts.size >= 2) { "AES-CBC requires at least iv|data" }
+                require(parts.size == 2) { "AES-CBC requires iv|data" }
                 ParsedCipherString(
                     type = type,
                     iv = decodeBase64Part(parts[0], "iv", type),
@@ -461,7 +462,7 @@ object BitwardenCrypto {
                 )
             }
             CIPHER_TYPE_AES_CBC_HMAC -> {
-                require(parts.size >= 3) { "AES-CBC-HMAC requires iv|data|mac" }
+                require(parts.size == 3) { "AES-CBC-HMAC requires iv|data|mac" }
                 ParsedCipherString(
                     type = type,
                     iv = decodeBase64Part(parts[0], "iv", type),
@@ -501,13 +502,24 @@ object BitwardenCrypto {
     fun decryptToString(cipherString: String, key: SymmetricCryptoKey): String {
         val decrypted = decrypt(cipherString, key)
         return try {
-            String(decrypted, StandardCharsets.UTF_8)
+            StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(decrypted)).toString()
         } finally {
             decrypted.fill(0)
         }
     }
 
     fun decrypt(parsed: ParsedCipherString, key: SymmetricCryptoKey): ByteArray {
+        // This key type always contains both halves of an authenticated type-2 key.
+        // Accepting type 0 here would let a caller strip the MAC from valid ciphertext.
+        require(parsed.type == CIPHER_TYPE_AES_CBC_HMAC && parsed.mac?.size == MAC_KEY_SIZE) {
+            "Authenticated Bitwarden ciphertext required for this key type"
+        }
+        require(parsed.iv.size == IV_SIZE && parsed.data.isNotEmpty() && parsed.data.size % IV_SIZE == 0) {
+            "Invalid authenticated Bitwarden ciphertext shape"
+        }
         if (parsed.mac != null) {
             val computedMac = computeMac(parsed.iv, parsed.data, key.macKey)
             try {

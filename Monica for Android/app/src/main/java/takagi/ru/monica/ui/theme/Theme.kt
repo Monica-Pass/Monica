@@ -12,11 +12,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ColorScheme as MaterialColorScheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import takagi.ru.monica.data.ColorScheme
+import takagi.ru.monica.data.PaletteTuning
 
 // ============================================
 // 📱 默认配色方案 (Material Design 3 默认紫色)
@@ -448,244 +450,6 @@ private val GreyStyleDarkColorScheme = darkColorScheme(
 )
 
 // ============================================
-// 🎨 莫奈印象派系列 (Monet Impressionist Collection)
-// ============================================
-
-// 1. 《睡莲·绿色和谐》（Water Lilies）
-private val WaterLiliesLightColorScheme = lightColorScheme(
-    primary = WaterLiliesPrimary,
-    onPrimary = WaterLiliesOnPrimary,
-    primaryContainer = WaterLiliesPrimaryContainer,
-    onPrimaryContainer = WaterLiliesOnPrimaryContainer,
-    secondary = WaterLiliesSecondary,
-    onSecondary = WaterLiliesOnSecondary,
-    secondaryContainer = WaterLiliesSecondaryContainer,
-    onSecondaryContainer = WaterLiliesOnSecondaryContainer,
-    tertiary = WaterLiliesTertiary,
-    onTertiary = WaterLiliesOnTertiary,
-    tertiaryContainer = WaterLiliesTertiaryContainer,
-    onTertiaryContainer = WaterLiliesOnTertiaryContainer,
-    background = WaterLiliesBackground,
-    onBackground = WaterLiliesOnBackground,
-    surface = WaterLiliesSurface,
-    onSurface = WaterLiliesOnSurface,
-)
-
-private val WaterLiliesDarkColorScheme = darkColorScheme(
-    primary = WaterLiliesPrimaryDark,
-    onPrimary = WaterLiliesOnPrimaryDark,
-    primaryContainer = WaterLiliesPrimaryContainerDark,
-    onPrimaryContainer = WaterLiliesOnPrimaryContainerDark,
-    secondary = WaterLiliesSecondaryDark,
-    onSecondary = WaterLiliesOnSecondaryDark,
-    secondaryContainer = WaterLiliesSecondaryContainerDark,
-    onSecondaryContainer = WaterLiliesOnSecondaryContainerDark,
-    tertiary = WaterLiliesTertiaryDark,
-    onTertiary = WaterLiliesOnTertiaryDark,
-    tertiaryContainer = WaterLiliesTertiaryContainerDark,
-    onTertiaryContainer = WaterLiliesOnTertiaryContainerDark,
-    background = WaterLiliesBackgroundDark,
-    onBackground = WaterLiliesOnBackgroundDark,
-    surface = WaterLiliesSurfaceDark,
-    onSurface = WaterLiliesOnSurfaceDark,
-)
-
-// 2. 《印象·日出》（Impression, Sunrise）
-private val ImpressionSunriseLightColorScheme = lightColorScheme(
-    primary = ImpressionSunrisePrimary,
-    onPrimary = ImpressionSunriseOnPrimary,
-    primaryContainer = ImpressionSunrisePrimaryContainer,
-    onPrimaryContainer = ImpressionSunriseOnPrimaryContainer,
-    secondary = ImpressionSunriseSecondary,
-    onSecondary = ImpressionSunriseOnSecondary,
-    secondaryContainer = ImpressionSunriseSecondaryContainer,
-    onSecondaryContainer = ImpressionSunriseOnSecondaryContainer,
-    tertiary = ImpressionSunriseTertiary,
-    onTertiary = ImpressionSunriseOnTertiary,
-    tertiaryContainer = ImpressionSunriseTertiaryContainer,
-    onTertiaryContainer = ImpressionSunriseOnTertiaryContainer,
-    background = ImpressionSunriseBackground,
-    onBackground = ImpressionSunriseOnBackground,
-    surface = ImpressionSunriseSurface,
-    onSurface = ImpressionSunriseOnSurface,
-)
-
-private val ImpressionSunriseDarkColorScheme = darkColorScheme(
-    primary = ImpressionSunrisePrimaryDark,
-    onPrimary = ImpressionSunriseOnPrimaryDark,
-    primaryContainer = ImpressionSunrisePrimaryContainerDark,
-    onPrimaryContainer = ImpressionSunriseOnPrimaryContainerDark,
-    secondary = ImpressionSunriseSecondaryDark,
-    onSecondary = ImpressionSunriseOnSecondaryDark,
-    secondaryContainer = ImpressionSunriseSecondaryContainerDark,
-    onSecondaryContainer = ImpressionSunriseOnSecondaryContainerDark,
-    tertiary = ImpressionSunriseTertiaryDark,
-    onTertiary = ImpressionSunriseOnTertiaryDark,
-    tertiaryContainer = ImpressionSunriseTertiaryContainerDark,
-    onTertiaryContainer = ImpressionSunriseOnTertiaryContainerDark,
-    background = ImpressionSunriseBackgroundDark,
-    onBackground = ImpressionSunriseOnBackgroundDark,
-    surface = ImpressionSunriseSurfaceDark,
-    onSurface = ImpressionSunriseOnSurfaceDark,
-)
-
-// 3. 《日本桥》（The Bridge at Argenteuil）
-private val JapaneseBridgeLightColorScheme = lightColorScheme(
-    primary = JapaneseBridgePrimary,
-    onPrimary = JapaneseBridgeOnPrimary,
-    primaryContainer = JapaneseBridgePrimaryContainer,
-    onPrimaryContainer = JapaneseBridgeOnPrimaryContainer,
-    secondary = JapaneseBridgeSecondary,
-    onSecondary = JapaneseBridgeOnSecondary,
-    secondaryContainer = JapaneseBridgeSecondaryContainer,
-    onSecondaryContainer = JapaneseBridgeOnSecondaryContainer,
-    tertiary = JapaneseBridgeTertiary,
-    onTertiary = JapaneseBridgeOnTertiary,
-    tertiaryContainer = JapaneseBridgeTertiaryContainer,
-    onTertiaryContainer = JapaneseBridgeOnTertiaryContainer,
-    background = JapaneseBridgeBackground,
-    onBackground = JapaneseBridgeOnBackground,
-    surface = JapaneseBridgeSurface,
-    onSurface = JapaneseBridgeOnSurface,
-)
-
-private val JapaneseBridgeDarkColorScheme = darkColorScheme(
-    primary = JapaneseBridgePrimaryDark,
-    onPrimary = JapaneseBridgeOnPrimaryDark,
-    primaryContainer = JapaneseBridgePrimaryContainerDark,
-    onPrimaryContainer = JapaneseBridgeOnPrimaryContainerDark,
-    secondary = JapaneseBridgeSecondaryDark,
-    onSecondary = JapaneseBridgeOnSecondaryDark,
-    secondaryContainer = JapaneseBridgeSecondaryContainerDark,
-    onSecondaryContainer = JapaneseBridgeOnSecondaryContainerDark,
-    tertiary = JapaneseBridgeTertiaryDark,
-    onTertiary = JapaneseBridgeOnTertiaryDark,
-    tertiaryContainer = JapaneseBridgeTertiaryContainerDark,
-    onTertiaryContainer = JapaneseBridgeOnTertiaryContainerDark,
-    background = JapaneseBridgeBackgroundDark,
-    onBackground = JapaneseBridgeOnBackgroundDark,
-    surface = JapaneseBridgeSurfaceDark,
-    onSurface = JapaneseBridgeOnSurfaceDark,
-)
-
-// 4. 《干草堆·落日》（Haystacks, Sunset）
-private val HaystacksLightColorScheme = lightColorScheme(
-    primary = HaystacksPrimary,
-    onPrimary = HaystacksOnPrimary,
-    primaryContainer = HaystacksPrimaryContainer,
-    onPrimaryContainer = HaystacksOnPrimaryContainer,
-    secondary = HaystacksSecondary,
-    onSecondary = HaystacksOnSecondary,
-    secondaryContainer = HaystacksSecondaryContainer,
-    onSecondaryContainer = HaystacksOnSecondaryContainer,
-    tertiary = HaystacksTertiary,
-    onTertiary = HaystacksOnTertiary,
-    tertiaryContainer = HaystacksTertiaryContainer,
-    onTertiaryContainer = HaystacksOnTertiaryContainer,
-    background = HaystacksBackground,
-    onBackground = HaystacksOnBackground,
-    surface = HaystacksSurface,
-    onSurface = HaystacksOnSurface,
-)
-
-private val HaystacksDarkColorScheme = darkColorScheme(
-    primary = HaystacksPrimaryDark,
-    onPrimary = HaystacksOnPrimaryDark,
-    primaryContainer = HaystacksPrimaryContainerDark,
-    onPrimaryContainer = HaystacksOnPrimaryContainerDark,
-    secondary = HaystacksSecondaryDark,
-    onSecondary = HaystacksOnSecondaryDark,
-    secondaryContainer = HaystacksSecondaryContainerDark,
-    onSecondaryContainer = HaystacksOnSecondaryContainerDark,
-    tertiary = HaystacksTertiaryDark,
-    onTertiary = HaystacksOnTertiaryDark,
-    tertiaryContainer = HaystacksTertiaryContainerDark,
-    onTertiaryContainer = HaystacksOnTertiaryContainerDark,
-    background = HaystacksBackgroundDark,
-    onBackground = HaystacksOnBackgroundDark,
-    surface = HaystacksSurfaceDark,
-    onSurface = HaystacksOnSurfaceDark,
-)
-
-// 5. 《鲁昂大教堂·正午》（Rouen Cathedral）
-private val RouenCathedralLightColorScheme = lightColorScheme(
-    primary = RouenCathedralPrimary,
-    onPrimary = RouenCathedralOnPrimary,
-    primaryContainer = RouenCathedralPrimaryContainer,
-    onPrimaryContainer = RouenCathedralOnPrimaryContainer,
-    secondary = RouenCathedralSecondary,
-    onSecondary = RouenCathedralOnSecondary,
-    secondaryContainer = RouenCathedralSecondaryContainer,
-    onSecondaryContainer = RouenCathedralOnSecondaryContainer,
-    tertiary = RouenCathedralTertiary,
-    onTertiary = RouenCathedralOnTertiary,
-    tertiaryContainer = RouenCathedralTertiaryContainer,
-    onTertiaryContainer = RouenCathedralOnTertiaryContainer,
-    background = RouenCathedralBackground,
-    onBackground = RouenCathedralOnBackground,
-    surface = RouenCathedralSurface,
-    onSurface = RouenCathedralOnSurface,
-)
-
-private val RouenCathedralDarkColorScheme = darkColorScheme(
-    primary = RouenCathedralPrimaryDark,
-    onPrimary = RouenCathedralOnPrimaryDark,
-    primaryContainer = RouenCathedralPrimaryContainerDark,
-    onPrimaryContainer = RouenCathedralOnPrimaryContainerDark,
-    secondary = RouenCathedralSecondaryDark,
-    onSecondary = RouenCathedralOnSecondaryDark,
-    secondaryContainer = RouenCathedralSecondaryContainerDark,
-    onSecondaryContainer = RouenCathedralOnSecondaryContainerDark,
-    tertiary = RouenCathedralTertiaryDark,
-    onTertiary = RouenCathedralOnTertiaryDark,
-    tertiaryContainer = RouenCathedralTertiaryContainerDark,
-    onTertiaryContainer = RouenCathedralOnTertiaryContainerDark,
-    background = RouenCathedralBackgroundDark,
-    onBackground = RouenCathedralOnBackgroundDark,
-    surface = RouenCathedralSurfaceDark,
-    onSurface = RouenCathedralOnSurfaceDark,
-)
-
-// 6. 《国会大厦·雾霾》（Houses of Parliament）
-private val ParliamentFogLightColorScheme = lightColorScheme(
-    primary = ParliamentFogPrimary,
-    onPrimary = ParliamentFogOnPrimary,
-    primaryContainer = ParliamentFogPrimaryContainer,
-    onPrimaryContainer = ParliamentFogOnPrimaryContainer,
-    secondary = ParliamentFogSecondary,
-    onSecondary = ParliamentFogOnSecondary,
-    secondaryContainer = ParliamentFogSecondaryContainer,
-    onSecondaryContainer = ParliamentFogOnSecondaryContainer,
-    tertiary = ParliamentFogTertiary,
-    onTertiary = ParliamentFogOnTertiary,
-    tertiaryContainer = ParliamentFogTertiaryContainer,
-    onTertiaryContainer = ParliamentFogOnTertiaryContainer,
-    background = ParliamentFogBackground,
-    onBackground = ParliamentFogOnBackground,
-    surface = ParliamentFogSurface,
-    onSurface = ParliamentFogOnSurface,
-)
-
-private val ParliamentFogDarkColorScheme = darkColorScheme(
-    primary = ParliamentFogPrimaryDark,
-    onPrimary = ParliamentFogOnPrimaryDark,
-    primaryContainer = ParliamentFogPrimaryContainerDark,
-    onPrimaryContainer = ParliamentFogOnPrimaryContainerDark,
-    secondary = ParliamentFogSecondaryDark,
-    onSecondary = ParliamentFogOnSecondaryDark,
-    secondaryContainer = ParliamentFogSecondaryContainerDark,
-    onSecondaryContainer = ParliamentFogOnSecondaryContainerDark,
-    tertiary = ParliamentFogTertiaryDark,
-    onTertiary = ParliamentFogOnTertiaryDark,
-    tertiaryContainer = ParliamentFogTertiaryContainerDark,
-    onTertiaryContainer = ParliamentFogOnTertiaryContainerDark,
-    background = ParliamentFogBackgroundDark,
-    onBackground = ParliamentFogOnBackgroundDark,
-    surface = ParliamentFogSurfaceDark,
-    onSurface = ParliamentFogOnSurfaceDark,
-)
-
-// ============================================
 // 🐱 Catppuccin (Plus)
 // ============================================
 private val CatLatteLightColorScheme = lightColorScheme(
@@ -909,22 +673,6 @@ private fun customLightColorScheme(
 
 private fun Color.toSeedLong(): Long = toArgb().toLong() and 0xFFFFFFFF
 
-private fun generatedSchemeForMonet(
-    darkTheme: Boolean,
-    primary: Color,
-    secondary: Color,
-    tertiary: Color,
-    neutral: Color,
-    neutralVariant: Color
-) = generateCustomMaterialColorScheme(
-    darkTheme = darkTheme,
-    primarySeed = primary.toSeedLong(),
-    secondarySeed = secondary.toSeedLong(),
-    tertiarySeed = tertiary.toSeedLong(),
-    neutralSeed = neutral.toSeedLong(),
-    neutralVariantSeed = neutralVariant.toSeedLong()
-)
-
 private fun generatedSchemeForCatppuccin(
     darkTheme: Boolean,
     primary: Color,
@@ -941,6 +689,8 @@ private fun generatedSchemeForCatppuccin(
     neutralVariantSeed = neutralVariant.toSeedLong()
 )
 
+internal val LocalPureBlackAppearance = compositionLocalOf { false }
+
 @Composable
 fun MonicaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -951,11 +701,73 @@ fun MonicaTheme(
     customTertiaryColor: Long = 0xFF7D5260,
     customNeutralColor: Long = 0xFF605D66,
     customNeutralVariantColor: Long = 0xFF625B71,
+    animateThemeChanges: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val baseColorScheme = when {
+    val context = LocalContext.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val entrySettingsManager = remember(context) { takagi.ru.monica.utils.SettingsManager(context) }
+    val entrySettings by entrySettingsManager.settingsFlow.collectAsState(initial = null)
+    val tuning = entrySettings?.paletteAdjustments?.get(colorScheme) ?: PaletteTuning.Default
+    val target = remember(context, configuration, darkTheme, oledPureBlackEnabled, colorScheme, tuning,
+        customPrimaryColor, customSecondaryColor, customTertiaryColor, customNeutralColor, customNeutralVariantColor
+    ) {
+        val base = basePalette(context, darkTheme, oledPureBlackEnabled, colorScheme,
+            customPrimaryColor, customSecondaryColor, customTertiaryColor, customNeutralColor, customNeutralVariantColor)
+        tunePalette(base, tuning)
+    }
+    val finalColorScheme = animatedPalette(target, animateThemeChanges)
+    val lightBars = finalColorScheme.background.luminance() > 0.179f
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val activity = view.context as? Activity ?: return@SideEffect
+            val window = activity.window
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = lightBars
+            insetsController.isAppearanceLightNavigationBars = lightBars
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+            }
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalPureBlackAppearance provides (darkTheme && oledPureBlackEnabled),
+        takagi.ru.monica.ui.components.LocalEntryContentStyle provides (entrySettings?.passwordContentEditorEnabled == true),
+        takagi.ru.monica.ui.components.LocalEntryFieldMotion provides
+            (entrySettings?.passwordContentEditorEnabled == true && entrySettings?.reduceAnimations == false),
+    ) {
+    MaterialTheme(
+        colorScheme = finalColorScheme,
+        typography = Typography,
+        content = content
+    )
+    }
+}
+
+internal fun basePalette(
+    context: android.content.Context, dark: Boolean, oled: Boolean, preset: ColorScheme,
+    primary: Long, secondary: Long, tertiary: Long, neutral: Long, variant: Long,
+): MaterialColorScheme {
+    MonetPalette.forPreset(preset)?.let { return it.colors(dark, oled) }
+    val base = resolvePalette(context, dark, preset, primary, secondary, tertiary, neutral, variant)
+    return if (dark && oled) base.withPureBlackSurfaces() else base
+}
+
+private fun resolvePalette(
+    context: android.content.Context,
+    darkTheme: Boolean,
+    colorScheme: ColorScheme,
+    customPrimaryColor: Long,
+    customSecondaryColor: Long,
+    customTertiaryColor: Long,
+    customNeutralColor: Long,
+    customNeutralVariantColor: Long
+): MaterialColorScheme = when {
         colorScheme == ColorScheme.DEFAULT && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         
@@ -981,138 +793,6 @@ fun MonicaTheme(
         
         colorScheme == ColorScheme.GREY_STYLE -> {
             if (darkTheme) GreyStyleDarkColorScheme else GreyStyleLightColorScheme
-        }
-
-        colorScheme == ColorScheme.WATER_LILIES -> {
-            if (darkTheme) {
-                generatedSchemeForMonet(
-                    darkTheme = true,
-                    primary = WaterLiliesPrimaryDark,
-                    secondary = WaterLiliesSecondaryDark,
-                    tertiary = WaterLiliesTertiaryDark,
-                    neutral = WaterLiliesBackgroundDark,
-                    neutralVariant = WaterLiliesSurfaceDark
-                )
-            } else {
-                generatedSchemeForMonet(
-                    darkTheme = false,
-                    primary = WaterLiliesPrimary,
-                    secondary = WaterLiliesSecondary,
-                    tertiary = WaterLiliesTertiary,
-                    neutral = WaterLiliesBackground,
-                    neutralVariant = WaterLiliesSurface
-                )
-            }
-        }
-
-        colorScheme == ColorScheme.IMPRESSION_SUNRISE -> {
-            if (darkTheme) {
-                generatedSchemeForMonet(
-                    darkTheme = true,
-                    primary = ImpressionSunrisePrimaryDark,
-                    secondary = ImpressionSunriseSecondaryDark,
-                    tertiary = ImpressionSunriseTertiaryDark,
-                    neutral = ImpressionSunriseBackgroundDark,
-                    neutralVariant = ImpressionSunriseSurfaceDark
-                )
-            } else {
-                generatedSchemeForMonet(
-                    darkTheme = false,
-                    primary = ImpressionSunrisePrimary,
-                    secondary = ImpressionSunriseSecondary,
-                    tertiary = ImpressionSunriseTertiary,
-                    neutral = ImpressionSunriseBackground,
-                    neutralVariant = ImpressionSunriseSurface
-                )
-            }
-        }
-
-        colorScheme == ColorScheme.JAPANESE_BRIDGE -> {
-            if (darkTheme) {
-                generatedSchemeForMonet(
-                    darkTheme = true,
-                    primary = JapaneseBridgePrimaryDark,
-                    secondary = JapaneseBridgeSecondaryDark,
-                    tertiary = JapaneseBridgeTertiaryDark,
-                    neutral = JapaneseBridgeBackgroundDark,
-                    neutralVariant = JapaneseBridgeSurfaceDark
-                )
-            } else {
-                generatedSchemeForMonet(
-                    darkTheme = false,
-                    primary = JapaneseBridgePrimary,
-                    secondary = JapaneseBridgeSecondary,
-                    tertiary = JapaneseBridgeTertiary,
-                    neutral = JapaneseBridgeBackground,
-                    neutralVariant = JapaneseBridgeSurface
-                )
-            }
-        }
-
-        colorScheme == ColorScheme.HAYSTACKS -> {
-            if (darkTheme) {
-                generatedSchemeForMonet(
-                    darkTheme = true,
-                    primary = HaystacksPrimaryDark,
-                    secondary = HaystacksSecondaryDark,
-                    tertiary = HaystacksTertiaryDark,
-                    neutral = HaystacksBackgroundDark,
-                    neutralVariant = HaystacksSurfaceDark
-                )
-            } else {
-                generatedSchemeForMonet(
-                    darkTheme = false,
-                    primary = HaystacksPrimary,
-                    secondary = HaystacksSecondary,
-                    tertiary = HaystacksTertiary,
-                    neutral = HaystacksBackground,
-                    neutralVariant = HaystacksSurface
-                )
-            }
-        }
-
-        colorScheme == ColorScheme.ROUEN_CATHEDRAL -> {
-            if (darkTheme) {
-                generatedSchemeForMonet(
-                    darkTheme = true,
-                    primary = RouenCathedralPrimaryDark,
-                    secondary = RouenCathedralSecondaryDark,
-                    tertiary = RouenCathedralTertiaryDark,
-                    neutral = RouenCathedralBackgroundDark,
-                    neutralVariant = RouenCathedralSurfaceDark
-                )
-            } else {
-                generatedSchemeForMonet(
-                    darkTheme = false,
-                    primary = RouenCathedralPrimary,
-                    secondary = RouenCathedralSecondary,
-                    tertiary = RouenCathedralTertiary,
-                    neutral = RouenCathedralBackground,
-                    neutralVariant = RouenCathedralSurface
-                )
-            }
-        }
-
-        colorScheme == ColorScheme.PARLIAMENT_FOG -> {
-            if (darkTheme) {
-                generatedSchemeForMonet(
-                    darkTheme = true,
-                    primary = ParliamentFogPrimaryDark,
-                    secondary = ParliamentFogSecondaryDark,
-                    tertiary = ParliamentFogTertiaryDark,
-                    neutral = ParliamentFogBackgroundDark,
-                    neutralVariant = ParliamentFogSurfaceDark
-                )
-            } else {
-                generatedSchemeForMonet(
-                    darkTheme = false,
-                    primary = ParliamentFogPrimary,
-                    secondary = ParliamentFogSecondary,
-                    tertiary = ParliamentFogTertiary,
-                    neutral = ParliamentFogBackground,
-                    neutralVariant = ParliamentFogSurface
-                )
-            }
         }
 
         colorScheme == ColorScheme.CATPPUCCIN_LATTE -> {
@@ -1226,61 +906,23 @@ fun MonicaTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
-    val finalColorScheme = if (darkTheme && oledPureBlackEnabled) {
-        baseColorScheme.withPureBlackSurfaces()
-    } else {
-        baseColorScheme
-    }
 
-    val view = LocalView.current
-    if (!view.isInEditMode) {
-        SideEffect {
-            val activity = view.context as? Activity ?: return@SideEffect
-            val window = activity.window
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
-            val insetsController = WindowCompat.getInsetsController(window, view)
-            insetsController.isAppearanceLightStatusBars = !darkTheme
-            insetsController.isAppearanceLightNavigationBars = !darkTheme
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                window.isNavigationBarContrastEnforced = false
-            }
-        }
-    }
-
-    val entryContext = LocalContext.current
-    val entrySettingsManager = remember(entryContext) { takagi.ru.monica.utils.SettingsManager(entryContext) }
-    val entrySettings by entrySettingsManager.settingsFlow.collectAsState(initial = null)
-    CompositionLocalProvider(
-        takagi.ru.monica.ui.components.LocalEntryContentStyle provides (entrySettings?.passwordContentEditorEnabled == true),
-        takagi.ru.monica.ui.components.LocalEntryFieldMotion provides
-            (entrySettings?.passwordContentEditorEnabled == true && entrySettings?.reduceAnimations == false),
-    ) {
-    MaterialTheme(
-        colorScheme = finalColorScheme,
-        typography = Typography,
-        content = content
-    )
-    }
-}
-
-private fun MaterialColorScheme.withPureBlackSurfaces(): MaterialColorScheme {
-    val pureBlack = Color(0xFF000000)
-    val elevatedBlack = Color(0xFF050505)
-    val outlineBlack = Color(0xFF141414)
-    return copy(
-        background = pureBlack,
-        surface = pureBlack,
-        surfaceDim = pureBlack,
-        surfaceBright = elevatedBlack,
-        surfaceContainerLowest = pureBlack,
-        surfaceContainerLow = pureBlack,
-        surfaceContainer = pureBlack,
-        surfaceContainerHigh = elevatedBlack,
-        surfaceContainerHighest = outlineBlack,
-        inverseSurface = Color(0xFFF2F2F2),
-        surfaceVariant = outlineBlack,
-        outlineVariant = Color(0xFF1F1F1F),
-        scrim = pureBlack
-    )
-}
+// OLED uses one near-black tonal ladder. Folder and authenticator fills retain at least
+// 1.3:1 against the black canvas; low-emphasis overview rows use its recessed level.
+internal fun MaterialColorScheme.withPureBlackSurfaces(
+    tone: (Int) -> Color = { Color(androidx.core.graphics.ColorUtils.LABToColor(it.toDouble(), 0.0, 0.0)) },
+): MaterialColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceContainerLowest = tone(8),
+    surfaceContainerLow = tone(13),
+    surfaceContainer = tone(14),
+    surfaceContainerHigh = tone(15),
+    surfaceContainerHighest = tone(16),
+    surfaceBright = tone(19),
+    surfaceVariant = tone(16),
+    inverseSurface = Color(0xFFF2F2F2),
+    outlineVariant = tone(29),
+    scrim = Color.Black,
+)

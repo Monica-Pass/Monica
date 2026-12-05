@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_source_licenses">"Open source licenses"</string>
+    <string name="open_source_licenses_summary">"Major open source libraries and resources used by Monica"</string>
+    <string name="licenses_search">"Search libraries, authors or licenses"</string>
+    <string name="licenses_empty">"No matching libraries"</string>
+    <string name="licenses_project">"Project website"</string>
+    <string name="licenses_load_error">"Could not load license information."</string>
+</resources>

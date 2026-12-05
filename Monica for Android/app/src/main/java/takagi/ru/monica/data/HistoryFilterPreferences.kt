@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,7 @@ class HistoryFilterPreferences(private val context: Context) {
         private val SHOW_PASSPHRASE = booleanPreferencesKey("show_passphrase")
         private val SHOW_PIN = booleanPreferencesKey("show_pin")
         private val SHOW_AUTOFILL = booleanPreferencesKey("show_autofill")
+        private val USAGE = stringPreferencesKey("usage")
     }
     
     /**
@@ -34,7 +36,8 @@ class HistoryFilterPreferences(private val context: Context) {
                 showPassword = preferences[SHOW_PASSWORD] ?: true,
                 showPassphrase = preferences[SHOW_PASSPHRASE] ?: true,
                 showPin = preferences[SHOW_PIN] ?: true,
-                showAutofill = preferences[SHOW_AUTOFILL] ?: true
+                showAutofill = preferences[SHOW_AUTOFILL] ?: true,
+                usage = preferences[USAGE]?.takeIf { it in setOf("ALL", "GENERATED", "COPIED", "USED") } ?: "ALL"
             )
         }
     
@@ -48,6 +51,7 @@ class HistoryFilterPreferences(private val context: Context) {
             preferences[SHOW_PASSPHRASE] = settings.showPassphrase
             preferences[SHOW_PIN] = settings.showPin
             preferences[SHOW_AUTOFILL] = settings.showAutofill
+            preferences[USAGE] = settings.usage
         }
     }
 }
@@ -60,8 +64,18 @@ data class HistoryFilterSettings(
     val showPassword: Boolean = true,
     val showPassphrase: Boolean = true,
     val showPin: Boolean = true,
-    val showAutofill: Boolean = true
+    val showAutofill: Boolean = true,
+    val usage: String = "ALL"
 ) {
+    val isAll: Boolean get() = showSymbol && showPassword && showPassphrase && showPin && showAutofill
+
+    companion object {
+        fun only(type: String): HistoryFilterSettings = HistoryFilterSettings(
+            showSymbol = type == "SYMBOL", showPassword = type == "PASSWORD",
+            showPassphrase = type == "PASSPHRASE", showPin = type == "PIN", showAutofill = type == "AUTOFILL"
+        )
+    }
+
     /**
      * 检查是否应该显示指定类型的历史记录
      */
@@ -72,7 +86,14 @@ data class HistoryFilterSettings(
             "PASSPHRASE" -> showPassphrase
             "PIN" -> showPin
             "AUTOFILL" -> showAutofill
-            else -> true
+            else -> isAll
         }
+    }
+
+    fun shouldShow(record: PasswordGenerationHistory): Boolean = shouldShow(record.type) && when (usage) {
+        "GENERATED" -> record.usage == "GENERATED"
+        "COPIED" -> record.usage == "COPIED"
+        "USED" -> record.usage == "USED" || (record.usage == "LEGACY" && record.type == "AUTOFILL")
+        else -> true
     }
 }

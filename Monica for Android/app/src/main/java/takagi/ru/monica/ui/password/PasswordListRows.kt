@@ -241,6 +241,9 @@ internal fun LazyListScope.passwordPageListRows(
                     aggregateUiState.notes.firstOrNull { it.id == noteId }?.let { note ->
                         val decoded = NoteContentCodec.decodeFromItem(note)
                         aggregateUiState.noteViewModel?.updateNote(
+                            expectedMdbxRef = note.mdbxNativeRef,
+                            mdbxDatabaseId = note.mdbxDatabaseId,
+                            mdbxFolderId = note.mdbxFolderId,
                             id = note.id,
                             content = decoded.content,
                             title = note.title,

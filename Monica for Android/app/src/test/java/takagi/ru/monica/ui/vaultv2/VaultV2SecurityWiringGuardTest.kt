@@ -33,7 +33,11 @@ class VaultV2SecurityWiringGuardTest {
         )
         assertTrue(itemCard.contains("decryptAuthenticatorKey = { value: String ->"))
         assertTrue(itemCard.contains("securityManager.decryptDataIfMonicaCiphertext(value)"))
-        assertTrue(pane.contains("if (securityManager.unlockVaultWithPassword(password))"))
+        assertTrue(pane.contains("onPasswordVerified = {"))
+        assertTrue(pane.contains("isRequestCurrent = { showDeleteConfirmDialog && selectedItems.toList() == selection }"))
+        val confirm = source("ui/common/dialog/DeleteConfirmDialog.kt")
+        assertTrue(confirm.contains("SecondaryPasswordVerificationDialog("))
+        assertTrue(confirm.contains("onSuccess = { accept(if (skipIdentityVerification) onConfirmWithoutVerification else onPasswordVerified) }"))
         assertFalse(pane.contains("if (sm != null && sm.unlockVaultWithPassword(password))"))
     }
 

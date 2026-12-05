@@ -104,6 +104,7 @@ import takagi.ru.monica.util.TotpDataResolver
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -320,7 +321,8 @@ class PasswordViewModel internal constructor(
     private val customFieldRepository: CustomFieldRepository? = null,
     context: Context? = null,
     private val localKeePassDatabaseDao: LocalKeePassDatabaseDao? = null,
-    private val strings: StringResolver
+    private val strings: StringResolver,
+    private val runStartupMaintenance: Boolean = true,
 ) : ViewModel() {
     private val decryptLock = Any()
     private val appContext: Context? = context?.applicationContext
@@ -328,11 +330,37 @@ class PasswordViewModel internal constructor(
         appContext?.let { takagi.ru.monica.repository.MdbxPasswordEditor(it,
             takagi.ru.monica.data.PasswordDatabase.getDatabase(it), securityManager) }
     }
-    fun beginNativePasswordEditor(isRequestAuthorized: (() -> Boolean)? = null): AutoCloseable? =
-        mdbxPasswordEditor?.begin(isRequestAuthorized)
-    private val bitwardenPasswordHistoryStore by lazy {
+    private var bitwardenEditorAuthorization: takagi.ru.monica.bitwarden.service.BitwardenEditorAuthorization? = null
+    private var bitwardenEditorHistoryStore: takagi.ru.monica.bitwarden.service.BitwardenPasswordHistoryStore? = null
+    fun beginNativePasswordEditor(isRequestAuthorized: (() -> Boolean)? = null): AutoCloseable {
+        bitwardenEditorAuthorization?.close()
+        val authorization = if (isRequestAuthorized != null) appContext?.let {
+            takagi.ru.monica.bitwarden.service.BitwardenEditorAuthorization(it, securityManager, isRequestAuthorized)
+        } else null
+        bitwardenEditorAuthorization = authorization
+        bitwardenEditorHistoryStore = authorization?.let { scope ->
+            takagi.ru.monica.bitwarden.service.BitwardenPasswordHistoryStore(requireNotNull(appContext), editorAuthorization = scope)
+        }
+        val native = mdbxPasswordEditor?.begin(isRequestAuthorized)
+        // Keep the revoked store attached until a fresh editor starts: late callbacks
+        // must fail rather than fall back to a subsequently unlocked main session.
+        return AutoCloseable { authorization?.close(); native?.close() }
+    }
+    private val defaultBitwardenPasswordHistoryStore by lazy {
         appContext?.let { takagi.ru.monica.bitwarden.service.BitwardenPasswordHistoryStore(it) }
     }
+    private data class BitwardenSaveStore(val value: takagi.ru.monica.bitwarden.service.BitwardenPasswordHistoryStore?)
+    private val bitwardenOperationStore = ThreadLocal<BitwardenSaveStore>()
+    private val bitwardenPasswordHistoryStore: takagi.ru.monica.bitwarden.service.BitwardenPasswordHistoryStore?
+        get() {
+            bitwardenOperationStore.get()?.let { return it.value }
+            return bitwardenEditorHistoryStore ?: defaultBitwardenPasswordHistoryStore
+        }
+
+    // Freeze the request at dispatch, including suspension before the Room transaction.
+    // A replacement editor must never authorize an older queued save.
+    private fun bitwardenSaveContext() = bitwardenOperationStore.asContextElement(
+        BitwardenSaveStore(bitwardenPasswordHistoryStore))
     private val _keepassPermissionRepairRequests = MutableSharedFlow<KeePassPermissionRepairRequest>(extraBufferCapacity = 1)
     val keepassPermissionRepairRequests: SharedFlow<KeePassPermissionRepairRequest> =
         _keepassPermissionRepairRequests.asSharedFlow()
@@ -961,7 +989,7 @@ class PasswordViewModel internal constructor(
     // metadata and categories have emitted once, then give the UI a short settling
     // window before starting CPU/I/O-heavy maintenance.
     init {
-        viewModelScope.launch {
+        if (runStartupMaintenance) viewModelScope.launch {
             combine(
                 passwordEntriesReady,
                 allPasswordsForUiReady,
@@ -1389,13 +1417,21 @@ class PasswordViewModel internal constructor(
 
     fun hasOwnershipConflict(entry: PasswordEntry): Boolean = entry.hasOwnershipConflict()
 
+    internal suspend fun readPasswordDetail(id: Long): takagi.ru.monica.repository.PasswordDetailSnapshot? {
+        repository.readMdbxPasswordDetail(id)?.let { return it }
+        val entry = getRawPasswordEntryById(id) ?: return null
+        return takagi.ru.monica.repository.PasswordDetailSnapshot(entry, getCustomFieldsByEntryIdSync(id))
+    }
+    internal suspend fun readMdbxPasswordDetailGroup(primary: takagi.ru.monica.repository.PasswordDetailSnapshot) =
+        repository.readMdbxPasswordDetailGroup(primary)
+
     suspend fun getRawPasswordEntryById(id: Long, forEdit: Boolean = false): PasswordEntry? {
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(id)) return monicaKeePassStore?.get(id, forEdit)
-        val entry = repository.getPasswordEntryById(id) ?: return null
-        if (entry.mdbxDatabaseId != null && entry.keepassDatabaseId == null && entry.bitwardenVaultId == null) {
-            if (forEdit) return requireNotNull(mdbxPasswordEditor).load(entry)
-            mdbxPasswordEditor?.entry(id)?.let { return it }
+        mdbxPasswordEditor?.takeIf { it.isOpen }?.let { editor ->
+            if (!forEdit) editor.entry(id)?.let { return it }
+            repository.getMdbxEditorIdentity(id)?.let { return editor.load(it) }
         }
+        val entry = repository.getPasswordEntryById(id) ?: return null
         return normalizeLegacyOwnershipMetadata(entry)
     }
 
@@ -1679,7 +1715,7 @@ class PasswordViewModel internal constructor(
     }
 
     private suspend fun decodeHistoryPasswordForDisplay(entry: PasswordHistoryEntry): String {
-        val parent = repository.getPasswordEntryById(entry.entryId)
+        val parent = repository.readPasswordHistoryOwner(entry.entryId)
         val vaultId = parent?.bitwardenVaultId
         if (vaultId != null) {
             val store = requireNotNull(bitwardenPasswordHistoryStore)
@@ -3070,110 +3106,32 @@ class PasswordViewModel internal constructor(
         sourceDeleteGate: PasswordMoveSourceDeleteGate? = null
     ) {
         if (folderIdsByPasswordId.isEmpty()) return
-        val ids = folderIdsByPasswordId.keys.toList()
-        val entries = repository.getPasswordsByIds(ids)
-        // U7/R8 确认点：原库直移 callee 删源内嵌，确认必须先于该分支；
-        // 递归复用同一门（单决策覆盖整批，R7 汇总一致性）。
-        confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, entries, MdbxTarget, "MDBX move")
-        val native = entries.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.id) }
-        if (native.isNotEmpty()) {
-            transferOriginalKeePassPasswords(native) { source -> buildMonicaLocalCopy(source, null).copy(
-                mdbxDatabaseId = databaseId, mdbxFolderId = folderIdsByPasswordId[source.id]) }
-            movePasswordsToMdbxFoldersAwait(
-                databaseId = databaseId,
-                folderIdsByPasswordId = folderIdsByPasswordId - native.map { it.id }.toSet(),
-                sourceDeleteGate = sourceDeleteGate
-            )
-            return
-        }
-        val now = Date()
-        val targetEntries = entries.map { entry ->
-            entry.copy(
-                keepassDatabaseId = null,
-                keepassGroupPath = null,
-                keepassEntryUuid = null,
-                keepassGroupUuid = null,
-                mdbxDatabaseId = databaseId,
-                mdbxFolderId = folderIdsByPasswordId[entry.id],
-                bitwardenVaultId = null,
-                bitwardenFolderId = null,
-                bitwardenCipherId = null,
-                bitwardenRevisionDate = null,
-                bitwardenLocalModified = false,
-                updatedAt = now
-            )
-        }
-        repository.updatePasswordEntries(targetEntries)
-        val movedEntriesById = repository.getPasswordsByIds(ids).associateBy(PasswordEntry::id)
-        val facade = appContext?.let(AttachmentContainer::facade)
-        try {
-            if (facade != null) {
-                entries.forEach { sourceEntry ->
-                    val targetEntry = movedEntriesById[sourceEntry.id]
-                        ?: throw IllegalStateException("MDBX target password is missing")
-                    facade.relocateMdbxAttachments(sourceEntry, targetEntry)
-                }
-            }
-        } catch (error: Throwable) {
-            repository.updatePasswordEntries(entries)
-            throw error
-        }
-        // U7/R-C：删源收尾——再核验 + 按流回滚 + 失败浮现（此前 KeePass 源返回值被忽略）。
-        val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            restoreOriginals = { repository.updatePasswordEntries(entries) },
-            verifySourcesFreshForDeletion = {
-                passwordMoveSourcesFreshForDeletion(entries) { it.mdbxDatabaseId == databaseId }
-            },
-            deleteSources = {
-                deleteMovedKeePassPasswordSources(entries, "mdbx") &&
-                    deleteMovedBitwardenPasswordSources(entries, "mdbx")
-            },
-        )
-        requireRebindingMoveClosedOrThrow(
-            outcome,
-            abortedMessage = "MDBX move aborted before source deletion; originals preserved",
-            deleteFailedMessage = "Source delete failed after MDBX move; originals preserved",
-        )
+        val entries = repository.getPasswordsByIds(folderIdsByPasswordId.keys.toList())
+        check(entries.size == folderIdsByPasswordId.size) { "The selection changed; refresh and try again" }
+        val (sameVault, crossStore) = entries.partition { it.mdbxDatabaseId == databaseId }
+        // U7/R8 确认点：跨库部分经校验式可移植传输复制，删源内嵌于传输；确认必须先于
+        // 任何变更。同库改夹不删源，不入门。
+        confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, crossStore, MdbxTarget, "MDBX move")
+        if (sameVault.isNotEmpty()) repository.updatePasswordEntries(sameVault.map {
+            it.copy(mdbxFolderId = folderIdsByPasswordId[it.id], categoryId = null)
+        })
+        val transfer = MdbxListTransfer(requireNotNull(appContext))
+        val target = takagi.ru.monica.credentialexchange.ImportDestination(
+            takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, databaseId)
+        crossStore.forEach { transfer.password(it, target, folderIdsByPasswordId[it.id]) }
     }
 
     suspend fun moveMdbxPasswordsToMonicaCategoryAwait(
         entries: List<PasswordEntry>,
-        categoryId: Long?
+        categoryId: Long?,
+        sourceDeleteGate: PasswordMoveSourceDeleteGate? = null
     ) {
-        if (entries.isEmpty()) return
-        val now = Date()
-        repository.updatePasswordEntries(
-            entries.map { entry ->
-                entry.copy(
-                    categoryId = categoryId,
-                    keepassDatabaseId = null,
-                    keepassGroupPath = null,
-                    keepassEntryUuid = null,
-                    keepassGroupUuid = null,
-                    mdbxDatabaseId = null,
-                    mdbxFolderId = null,
-                    bitwardenVaultId = null,
-                    bitwardenCipherId = null,
-                    bitwardenFolderId = null,
-                    bitwardenRevisionDate = null,
-                    bitwardenLocalModified = false,
-                    replicaGroupId = null,
-                    isArchived = false,
-                    archivedAt = null,
-                    updatedAt = now
-                )
-            }
-        )
-        val facade = appContext?.let(AttachmentContainer::facade)
-        try {
-            if (facade != null) {
-                entries.forEach { sourceEntry ->
-                    facade.removeAttachmentsFromMdbxSource(sourceEntry)
-                }
-            }
-        } catch (error: Throwable) {
-            repository.updatePasswordEntries(entries)
-            throw error
+        // U7/R8 确认点：同上的可移植传输（删源内嵌）；Monica 本地目标当前零提示类结局。
+        confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, entries, MonicaLocalTarget, "MDBX move to Monica local")
+        val transfer = MdbxListTransfer(requireNotNull(appContext))
+        entries.forEach { entry ->
+            require(entry.mdbxDatabaseId != null)
+            transfer.password(entry, takagi.ru.monica.credentialexchange.ImportDestination.Local, categoryId?.let { "folder:$it" })
         }
     }
 
@@ -3486,7 +3444,8 @@ class PasswordViewModel internal constructor(
 
                         skipCategoryBinding = skipCategoryBinding,
                         passwordAlreadyEncrypted = passwordAlreadyEncrypted,
-                        onEntryPersisted = onEntryPersisted
+                        onEntryPersisted = onEntryPersisted,
+                        localCommit = true
                     )
                 }
                 onResult(id)
@@ -3507,13 +3466,17 @@ class PasswordViewModel internal constructor(
         skipCategoryBinding: Boolean = false,
         passwordAlreadyEncrypted: Boolean = false,
         customFieldsOverride: List<CustomFieldDraft>? = null,
-        onEntryPersisted: (suspend (persistedId: Long) -> Unit)? = null
+        onEntryPersisted: (suspend (persistedId: Long) -> Unit)? = null,
+        localCommit: Boolean = false
     ): Long? {
         if (entry.mdbxDatabaseId != null && entry.keepassDatabaseId == null && entry.bitwardenVaultId == null &&
             mdbxPasswordEditor?.isOpen == true) {
-            return requireNotNull(mdbxPasswordEditor).save(entry.mdbxDatabaseId, listOf(
-                entry.copy(id = 0L, password = if (passwordAlreadyEncrypted) securityManager.decryptData(entry.password) else entry.password)
-                    to customFieldsOverride.orEmpty())).single().id
+            val editor = requireNotNull(mdbxPasswordEditor)
+            val rows = listOf(entry.copy(id = 0L,
+                password = if (passwordAlreadyEncrypted) securityManager.decryptData(entry.password) else entry.password)
+                to customFieldsOverride.orEmpty())
+            return (if (localCommit) editor.saveLocally(entry.mdbxDatabaseId, rows)
+                else editor.save(entry.mdbxDatabaseId, rows)).single().id
         }
         if (entry.keepassDatabaseId != null && entry.mdbxDatabaseId == null && entry.bitwardenVaultId == null &&
             monicaKeePassStore != null && synchronized(nativeKeePassReaders) { entry.keepassDatabaseId in nativeKeePassReaders }) {
@@ -3830,13 +3793,13 @@ class PasswordViewModel internal constructor(
     
     
     fun updatePasswordEntry(entry: PasswordEntry) {
-        viewModelScope.launch {
+        viewModelScope.launch(bitwardenSaveContext()) {
             updatePasswordEntryInternal(entry)
         }
     }
 
     fun updateBoundNoteId(id: Long, noteId: Long?) {
-        viewModelScope.launch {
+        viewModelScope.launch(bitwardenSaveContext()) {
             repository.getPasswordEntryById(id)?.let { entry ->
                 val resolvedNoteId = if (noteId != null && entry.mdbxDatabaseId != null) {
                     val note = secureItemRepository?.getItemById(noteId)
@@ -3863,7 +3826,7 @@ class PasswordViewModel internal constructor(
     ): Boolean {
         if (entry.mdbxDatabaseId != null && mdbxPasswordEditor?.entry(entry.id) != null) {
             return runCatching {
-                requireNotNull(mdbxPasswordEditor).save(entry.mdbxDatabaseId,
+                requireNotNull(mdbxPasswordEditor).saveLocally(entry.mdbxDatabaseId,
                     listOf(entry to (customFieldsOverride ?: mdbxPasswordEditor?.fields(entry.id)?.map(CustomFieldDraft::fromCustomField).orEmpty())))
                 true
             }.getOrElse { if (it is CancellationException) throw it; false }
@@ -3898,7 +3861,7 @@ class PasswordViewModel internal constructor(
         }
         
         val historySession = entryToUpdate.bitwardenVaultId?.let {
-            requireNotNull(bitwardenPasswordHistoryStore).captureSession(it)
+            requireNotNull(bitwardenPasswordHistoryStore).run { prepareEditorVault(it); captureSession(it) }
         }
         val oldPassword = oldEntry?.let { decryptForDisplay(it.password) } ?: ""
         val resolvedPassword = resolvePasswordForUpdate(
@@ -4640,7 +4603,7 @@ class PasswordViewModel internal constructor(
             return monicaKeePassStore?.history(passwordId) ?: flowOf(emptyList())
         val ownerFlow = appContext?.let {
             takagi.ru.monica.data.PasswordDatabase.getDatabase(it).passwordHistoryDao().observeOwningEntry(passwordId)
-        } ?: flow { emit(repository.getPasswordEntryById(passwordId)) }
+        } ?: flow { emit(repository.readPasswordHistoryOwner(passwordId)) }
         return ownerFlow.flatMapLatest { owner ->
             if (owner == null) return@flatMapLatest flowOf(emptyList())
             val vaultId = owner.bitwardenVaultId
@@ -4667,7 +4630,7 @@ class PasswordViewModel internal constructor(
                     return@combine emptyList()
                 }
                 if (!SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != globalGeneration ||
-                    repository.getPasswordEntryById(passwordId) != owner ||
+                    repository.readPasswordHistoryOwner(passwordId) != owner ||
                     (session != null && store?.isSessionCurrent(session) != true)) emptyList() else decoded
             }
         }.flowOn(Dispatchers.IO)
@@ -4805,110 +4768,36 @@ class PasswordViewModel internal constructor(
     private fun normalizeMdbxTransferParent(parentFolderId: String?): String =
         parentFolderId?.takeIf { it.isNotBlank() } ?: "root"
 
-    internal suspend fun copySecureItemsToMdbxBatch(
-        items: List<SecureItem>,
-        databaseId: Long,
-        folderId: String?
-    ): MdbxSecureItemBatchResult {
-        val secureRepository = secureItemRepository
-            ?: return MdbxSecureItemBatchResult(successCount = 0, failedCount = items.size)
+    internal suspend fun copySecureItemsToMdbxBatch(items: List<SecureItem>, databaseId: Long, folderId: String?) =
+        transferSecureItemsToMdbx(items, databaseId, folderId, copy = true)
+
+    internal suspend fun moveSecureItemsToMdbxBatch(items: List<SecureItem>, databaseId: Long, folderId: String?) =
+        transferSecureItemsToMdbx(items, databaseId, folderId, copy = false)
+
+    private suspend fun transferSecureItemsToMdbx(items: List<SecureItem>, databaseId: Long, folderId: String?, copy: Boolean): MdbxSecureItemBatchResult {
         if (items.isEmpty()) return MdbxSecureItemBatchResult(0, 0)
-
-        val prepared = items.mapNotNull { source ->
-            val storedItemData = prepareSecureItemDataForMdbx(source, isCopy = true)
-                ?: return@mapNotNull null
-            source to source.asMdbxBatchCopy(
-                databaseId = databaseId,
-                folderId = folderId,
-                storedItemData = storedItemData
-            )
+        val secureRepository = requireNotNull(secureItemRepository)
+        val transfer = MdbxListTransfer(requireNotNull(appContext))
+        val target = takagi.ru.monica.credentialexchange.ImportDestination(
+            takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, databaseId)
+        val conflicts = if (copy) emptySet() else findMdbxReplicaTargetConflictIds(items,
+            secureRepository.getAllItemsIncludingArchived().first(), databaseId, folderId)
+        var success = 0
+        val same = items.filter { !copy && it.mdbxDatabaseId == databaseId && it.id !in conflicts }
+        if (same.isNotEmpty()) {
+            try {
+                val current = same.map { requireNotNull(secureRepository.getItemById(it.id)) }
+                secureRepository.updateItems(current.map { it.copy(mdbxFolderId = folderId, categoryId = null) })
+                success += same.size
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { Log.w("PasswordViewModel", "Native folder move failed: ${failure.javaClass.simpleName}") }
         }
-        if (prepared.isEmpty()) {
-            return MdbxSecureItemBatchResult(successCount = 0, failedCount = items.size)
+        items.filter { it.id !in conflicts && it !in same }.forEach { source ->
+            try { transfer.item(source, target, folderId, copy); success++ }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { Log.w("PasswordViewModel", "Verified MDBX transfer failed: ${failure.javaClass.simpleName}") }
         }
-
-        return runCatching {
-            val createdIds = secureRepository.insertItems(prepared.map { it.second })
-            check(createdIds.size == prepared.size) { "MDBX secure item copy returned an incomplete ID list" }
-
-            MdbxSecureItemBatchResult(
-                successCount = prepared.size,
-                failedCount = items.size - prepared.size,
-                createdIds = createdIds
-            )
-        }.getOrElse { error ->
-            Log.e("PasswordViewModel", "MDBX secure item batch copy failed", error)
-            MdbxSecureItemBatchResult(successCount = 0, failedCount = items.size)
-        }
-    }
-
-    internal suspend fun moveSecureItemsToMdbxBatch(
-        items: List<SecureItem>,
-        databaseId: Long,
-        folderId: String?
-    ): MdbxSecureItemBatchResult {
-        val secureRepository = secureItemRepository
-            ?: return MdbxSecureItemBatchResult(successCount = 0, failedCount = items.size)
-        if (items.isEmpty()) return MdbxSecureItemBatchResult(0, 0)
-
-        val conflictIds = findMdbxReplicaTargetConflictIds(
-            selectedItems = items,
-            activeItems = secureRepository.getAllItemsIncludingArchived().first(),
-            databaseId = databaseId,
-            folderId = folderId
-        )
-        val prepared = mutableListOf<SecureItem>()
-        val queuedBitwardenVaultIds = linkedSetOf<Long>()
-        items.forEach { source ->
-            if (source.id in conflictIds) return@forEach
-            when (val ownership = source.resolveOwnership()) {
-                SecureItemOwnership.MonicaLocal,
-                is SecureItemOwnership.Mdbx -> Unit
-
-                is SecureItemOwnership.Bitwarden -> {
-                    val vaultId = ownership.vaultId ?: return@forEach
-                    val cipherId = ownership.cipherId?.takeIf(String::isNotBlank) ?: return@forEach
-                    val pendingItemType = source.itemType.toBitwardenPendingItemTypeOrNull()
-                        ?: return@forEach
-                    val queued = bitwardenRepository?.queueCipherDelete(
-                        vaultId = vaultId,
-                        cipherId = cipherId,
-                        entryId = source.id,
-                        itemType = pendingItemType
-                    )?.isSuccess == true
-                    if (!queued) return@forEach
-                    queuedBitwardenVaultIds += vaultId
-                }
-
-                is SecureItemOwnership.KeePass,
-                is SecureItemOwnership.Conflict -> return@forEach
-            }
-
-            val storedItemData = prepareSecureItemDataForMdbx(source, isCopy = false)
-                ?: return@forEach
-            prepared += source.asMdbxBatchMove(
-                databaseId = databaseId,
-                folderId = folderId,
-                storedItemData = storedItemData
-            )
-        }
-        if (prepared.isEmpty()) {
-            return MdbxSecureItemBatchResult(successCount = 0, failedCount = items.size)
-        }
-
-        return runCatching {
-            secureRepository.updateItems(prepared)
-            queuedBitwardenVaultIds.forEach { vaultId ->
-                bitwardenRepository?.requestLocalMutationSync(vaultId)
-            }
-            MdbxSecureItemBatchResult(
-                successCount = prepared.size,
-                failedCount = items.size - prepared.size
-            )
-        }.getOrElse { error ->
-            Log.e("PasswordViewModel", "MDBX secure item batch move failed", error)
-            MdbxSecureItemBatchResult(successCount = 0, failedCount = items.size)
-        }
+        return MdbxSecureItemBatchResult(success, items.size - success)
     }
 
     private fun prepareSecureItemDataForMdbx(item: SecureItem, isCopy: Boolean): String? {
@@ -5356,7 +5245,7 @@ class PasswordViewModel internal constructor(
         onComplete: (firstPasswordId: Long?) -> Unit = {}
     ) {
         val expectedLocalGeneration = SessionManager.lockGeneration.value
-        viewModelScope.launch {
+        viewModelScope.launch(bitwardenSaveContext()) {
             val firstPasswordId = withContext(Dispatchers.IO) {
                 saveGroupedPasswordsInternal(
                     originalIds = originalIds,
@@ -5383,7 +5272,7 @@ class PasswordViewModel internal constructor(
         onComplete: (firstPasswordId: Long?) -> Unit = {}
     ) {
         val expectedLocalGeneration = SessionManager.lockGeneration.value
-        viewModelScope.launch {
+        viewModelScope.launch(bitwardenSaveContext()) {
             if (projectCredentials != null) {
                 // Acquire before Room: native/cross-storage saves use the same project lock.
                 projectCredentialSaveMutex.lock()
@@ -5429,7 +5318,7 @@ class PasswordViewModel internal constructor(
                             return@save PasswordSaveAcrossTargetsResult(null, emptyList())
                         }
 
-                        val currentEntry = originalIds.firstOrNull()?.let { repository.getPasswordEntryById(it) }
+                        val currentEntry = originalIds.firstOrNull()?.let { getRawPasswordEntryById(it) }
                         val replicaGroupId = currentEntry?.replicaGroupId
                             ?.takeIf { it.isNotBlank() }
                             ?: commonEntry.replicaGroupId?.takeIf { it.isNotBlank() }
@@ -5605,7 +5494,7 @@ class PasswordViewModel internal constructor(
         onComplete: (List<SavedPasswordCredential>) -> Unit = {}
     ) {
         val expectedLocalGeneration = SessionManager.lockGeneration.value
-        viewModelScope.launch {
+        viewModelScope.launch(bitwardenSaveContext()) {
             val distinctTargets = targets.distinctBy(StorageTarget::stableKey)
             val normalizedCredentials = credentials.map {
                 it.copy(
@@ -5781,7 +5670,7 @@ class PasswordViewModel internal constructor(
             val rows = takagi.ru.monica.data.model.ProjectCredentialGroup.rows(groups)
             val destinations = targets.distinctBy(StorageTarget::stableKey)
             check(destinations.isNotEmpty() && canWriteKeePassTargets(destinations))
-            val original = originalIds.map { requireNotNull(repository.getPasswordEntryById(it)) }
+            val original = originalIds.map { requireNotNull(getRawPasswordEntryById(it)) }
             check(original.none { it.isDeleted || it.hasOwnershipConflict() })
             val projectId = original.firstOrNull()?.explicitPasswordGroupId()
                 ?: commonEntry.explicitPasswordGroupId() ?: UUID.randomUUID().toString()
@@ -5834,7 +5723,8 @@ class PasswordViewModel internal constructor(
                             embeddedContentSave.initialFields(finalFields[index], fieldsById[existing?.id].orEmpty()) else finalFields[index]
                     }
                     val removed = targetRows.filter { it.id in originalIds && it.id !in originals.mapNotNull { old -> old?.id } }.map { it.id }
-                    val committed = editor.save(target.databaseId, batch, removed)
+                    val committed = if (destinations.size == 1) editor.saveLocally(target.databaseId, batch, removed)
+                        else editor.save(target.databaseId, batch, removed)
                     nativeBatchCommitted = true
                     nativeRemoved += removed
                     committed.forEachIndexed { index, entry ->
@@ -6040,7 +5930,7 @@ class PasswordViewModel internal constructor(
         embeddedContentSave: takagi.ru.monica.data.model.DeferredEmbeddedContentSave? = null,
         expectedLocalGeneration: Long = SessionManager.lockGeneration.value
     ): Long? {
-        val localEntry = requestedEntry.takeIf { it.isLocalOnlyEntry() }?.let {
+        val localEntry = requestedEntry.takeIf { it.isLocalOnlyEntry() && it.bitwardenVaultId == null }?.let {
             if (skipCategoryBinding) it else applyCategoryBinding(it).takeIf { bound -> bound.isLocalOnlyEntry() }
         }
         if (localEntry != null && originalIds.all { repository.getPasswordEntryById(it)?.isLocalOnlyEntry() == true }) {
@@ -6081,12 +5971,17 @@ class PasswordViewModel internal constructor(
             requestedEntry.mdbxDatabaseId == null) {
             // A failed field save used to lose the inserted ID before the caller could
             // track it for rollback. Sync could also observe that incomplete row.
-            return requireNotNull(bitwardenPasswordHistoryStore).commitLocalCreate(vaultId) {
+            check(requestedEntry.id == 0L && requestedEntry.bitwardenCipherId.isNullOrEmpty()) {
+                "Pending create must not reference an existing Bitwarden item"
+            }
+            val saved = requireNotNull(bitwardenPasswordHistoryStore).commitPendingLoginCreate(vaultId, expectedLocalGeneration) {
                 requireNotNull(saveGroupedPasswordContents(originalIds, requestedEntry, passwords,
-                    requestedCustomFields, skipCategoryBinding, embeddedContentSave)) {
+                    requestedCustomFields, skipCategoryBinding, embeddedContentSave, pendingBitwardenCreate = true)) {
                     "Incomplete Bitwarden local create"
                 }
             }
+            bitwardenRepository?.requestLocalMutationSync(vaultId)
+            return saved
         }
         return saveGroupedPasswordContents(originalIds, requestedEntry, passwords,
             requestedCustomFields, skipCategoryBinding, embeddedContentSave)
@@ -6098,7 +5993,8 @@ class PasswordViewModel internal constructor(
         passwords: List<String>,
         requestedCustomFields: List<CustomFieldDraft>,
         skipCategoryBinding: Boolean,
-        embeddedContentSave: takagi.ru.monica.data.model.DeferredEmbeddedContentSave?
+        embeddedContentSave: takagi.ru.monica.data.model.DeferredEmbeddedContentSave?,
+        pendingBitwardenCreate: Boolean = false,
     ): Long? {
         requestedEntry.mdbxDatabaseId?.let { databaseId ->
             val editor = requireNotNull(mdbxPasswordEditor)
@@ -6106,7 +6002,7 @@ class PasswordViewModel internal constructor(
             val previous = source?.let { editor.fields(it.id)?.map(CustomFieldDraft::fromCustomField) }.orEmpty()
             val finalFields = embeddedContentSave?.initialFields(requestedCustomFields, previous) ?: requestedCustomFields
             val values = passwords.ifEmpty { listOf("") }
-            val groupId = source?.passwordGroupId ?: requestedEntry.passwordGroupId ?: UUID.randomUUID().toString()
+            val groupId = source?.passwordGroupId ?: requestedEntry.passwordGroupId ?: if (values.size > 1) UUID.randomUUID().toString() else null
             val rows = values.mapIndexed { index, value ->
                 val original = originalIds.getOrNull(index)?.let { requireNotNull(editor.entry(it)) }
                 requestedEntry.copy(id = original?.id ?: 0L, password = value,
@@ -6114,7 +6010,7 @@ class PasswordViewModel internal constructor(
                     createdAt = original?.createdAt ?: Date()) to
                     if (index == 0) finalFields else original?.let { editor.fields(it.id)?.map(CustomFieldDraft::fromCustomField) }.orEmpty()
             }
-            val committed = editor.save(databaseId, rows, originalIds.drop(values.size))
+            val committed = editor.saveLocally(databaseId, rows, originalIds.drop(values.size))
             committed.firstOrNull()?.let { embeddedContentSave?.record(it.id, requestedCustomFields, requestedEntry.boundNoteId) }
             return committed.firstOrNull()?.id
         }
@@ -6295,7 +6191,17 @@ class PasswordViewModel internal constructor(
         }
 
         firstId?.let { entryId ->
-            saveCustomFieldsForEntry(entryId, customFields)
+            if (pendingBitwardenCreate) {
+                check(originalIds.isEmpty() && boundCommonEntry.bitwardenVaultId != null &&
+                    boundCommonEntry.bitwardenCipherId.isNullOrEmpty())
+                // No previous field/history exists on this new row. Keep the same shared
+                // field encoding as the normal editor; the outer transaction owns all rows.
+                val valid = customFields.filter { it.title.isNotBlank() && (!it.isPreset || it.value.isNotEmpty()) }
+                val dao = takagi.ru.monica.data.PasswordDatabase.getDatabase(requireNotNull(appContext)).customFieldDao()
+                dao.replaceFieldsForEntry(entryId, valid.mapIndexed { index, draft ->
+                    draft.copy(value = securityManager.decryptDataIfMonicaCiphertext(draft.value)).toCustomField(entryId, index)
+                })
+            } else saveCustomFieldsForEntry(entryId, customFields)
             embeddedContentSave?.record(entryId, requestedCustomFields, requestedEntry.boundNoteId)
         }
 
@@ -6326,31 +6232,25 @@ class PasswordViewModel internal constructor(
     }
 
     /**
-     * MDBX 批量复制（已加密密文直存）：默认随 [createMdbxPasswordEntriesBatchAlreadyEncrypted]
-     * 的两参形态在 Room 提交相位内物化源条目的自定义字段行/历史行（U6/KTD-5），
-     * 使镜像载荷按新 id 读到 `custom_fields`。条目与 id 按位对应。
-     */
-    suspend fun createMdbxPasswordEntriesBatchAlreadyEncrypted(entries: List<PasswordEntry>): List<Long> =
-        createMdbxPasswordEntriesBatchAlreadyEncrypted(entries) { ids ->
-            ids.forEachIndexed { index, newId ->
-                entries.getOrNull(index)?.let { source ->
-                    materializeEntryCopySideTables(source.id, newId)
-                }
-            }
-        }
-
-    /**
-     * MDBX 批量复制（挂点形态，U6/KTD-5）：[onEntriesPersisted] 在新 id 生成后、镜像
-     * 读取侧表字段前按序回调（语义同 [PasswordRepository.insertPasswordEntries]）。
+     * MDBX 批量复制（已加密密文直存，U6/KTD-5 在原生优先写入下的形态）。
+     *
+     * MDBX 行不经 Room 提交相位：副本没有编辑器基线，载荷又在原生提交时定型，所以
+     * 源条目的自定义字段按位取自 [sourceEntries]、随草稿显式传入，由原生编辑器分批提交
+     * 写出；Room 投影（含字段行）在提交后由原生状态重建。副本的 id 已归零，不能拿副本
+     * 当源去读侧表。密码历史对 MDBX 是提示类结局，不随副本物化（进入复制汇总提示）。
+     * 条目与返回的 id 按位对应，所在批次失败的位置为 0。
      *
      * 归属冲突（ownership conflict）不再静默整批失败为空列表：检测到冲突即抛出
      * [IllegalStateException]（未插入任何行，调用方既有 catch 会把失败浮现到结果面），
-     * 避免零提示的全部失败。
+     * 避免零提示的全部失败。全部批次都被拒绝时同样上抛（见仓库层）。
      */
     suspend fun createMdbxPasswordEntriesBatchAlreadyEncrypted(
         entries: List<PasswordEntry>,
-        onEntriesPersisted: (suspend (persistedIds: List<Long>) -> Unit)?,
+        sourceEntries: List<PasswordEntry>,
     ): List<Long> {
+        require(entries.size == sourceEntries.size) {
+            "MDBX batch copy requires one source entry per copied entry"
+        }
         if (entries.isEmpty()) return emptyList()
         val encryptedEntries = entries.map { entry ->
             val normalizedEntry = BitwardenMutationStateHelper.normalizePasswordInsert(entry)
@@ -6365,8 +6265,25 @@ class PasswordViewModel internal constructor(
                 updatedAt = Date()
             )
         }
-        return repository.insertPasswordEntries(encryptedEntries, onEntriesPersisted)
+        // 字段按副本的标识配对：两条内容相同的副本可能来自不同的源，不能按值查找。
+        val sourceFields = java.util.IdentityHashMap<PasswordEntry, List<CustomFieldDraft>>()
+        encryptedEntries.zip(sourceEntries).forEach { (copied, source) ->
+            sourceFields[copied] = mdbxCopyFieldDrafts(source.id)
+        }
+        return repository.insertNativeMdbxPasswordCopies(encryptedEntries) { copied ->
+            sourceFields[copied].orEmpty()
+        }
     }
+
+    /**
+     * 复制到 MDBX 的字段草稿：保留 title/value/isProtected，按 (sortOrder, id) 保序；
+     * 空标题字段不写出（与 `custom_fields` 载荷通道的既有口径一致）。
+     */
+    private suspend fun mdbxCopyFieldDrafts(sourceId: Long): List<CustomFieldDraft> =
+        getCustomFieldsByEntryIdSync(sourceId)
+            .filter { it.title.isNotBlank() }
+            .sortedWith(compareBy<CustomField> { it.sortOrder }.thenBy { it.id })
+            .map { CustomFieldDraft.fromCustomField(it).copy(id = 0) }
     
     // =============== 自定义字段相关方法 ===============
     
@@ -6470,6 +6387,7 @@ class PasswordViewModel internal constructor(
         if (fieldOwner?.bitwardenVaultId != null && fieldOwner.bitwardenCipherType == 1 &&
             !fieldOwner.loginType.equals("ssh_key", true)) {
             val store = requireNotNull(bitwardenPasswordHistoryStore)
+            store.prepareEditorVault(requireNotNull(fieldOwner.bitwardenVaultId))
             val session = store.captureSession(requireNotNull(fieldOwner.bitwardenVaultId))
             check(store.persistHiddenFieldTransition(fieldOwner, fields, session))
             bitwardenRepository?.requestLocalMutationSync(requireNotNull(fieldOwner.bitwardenVaultId))
@@ -6497,6 +6415,16 @@ class PasswordViewModel internal constructor(
             // 更新密码条目的 updatedAt 以确保 WebDAV 同步能检测到自定义字段的变化
             repository.updatePasswordUpdatedAt(entryId, updatedAt)
         }
+    }
+
+    /** Search only the supplied visible rows. Native KeePass fields come from its open snapshot. */
+    internal suspend fun vaultAccountRemarks(ids: List<Long>): Map<Long, String> {
+        if (ids.isEmpty() || !SessionManager.isUnlocked.value) return emptyMap()
+        val generation = SessionManager.lockGeneration.value
+        val (native, room) = ids.distinct().partition(takagi.ru.monica.keepass.KeePassMonicaPasswordStore::isUiId)
+        val remarks = customFieldRepository?.accountRemarks(room).orEmpty() +
+            monicaKeePassStore?.accountRemarks(native).orEmpty()
+        return remarks.takeIf { SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation }.orEmpty()
     }
 
     private suspend fun copyCustomFieldsForEntryCopy(

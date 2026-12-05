@@ -54,6 +54,28 @@ class WalletAutofillRepositoryTest {
         } finally { db.close() }
     }
 
+    @Test fun notificationSelectionSurvivesPickerDisposalButRejectsEditsDeletionAndRevocation() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()
+        try {
+            val owner = db.passwordEntryDao().insertPasswordEntry(parent())
+            val fieldId = save(db, owner, address())
+            val repo = WalletAutofillRepository(db, security::decryptDataIfMonicaCiphertext)
+            val selected = repo.loadEmbeddedItems().single()
+            val check = requireNotNull(repo.notificationValidation(selected))
+            repo.clear()
+            assertTrue(check.validate { true })
+            assertFalse(check.validate { false })
+            val field = requireNotNull(db.customFieldDao().getFieldById(fieldId))
+            db.customFieldDao().update(field.copy(value = security.encryptData(
+                EmbeddedWalletContent.create(address("Changed Street"), "fixture").encode())))
+            assertFalse(check.validate { true })
+            db.customFieldDao().update(field)
+            assertTrue(check.validate { true })
+            db.passwordEntryDao().deletePasswordEntryById(owner)
+            assertFalse(check.validate { true })
+        } finally { db.close() }
+    }
+
     @Test fun latestSnapshotIsUsedButMovedDeletedArchivedOrReplacedOwnersAreRejected() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()
         try {

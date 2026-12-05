@@ -186,7 +186,7 @@
     <string name="archive_empty_hint">Ainda não há itens arquivados</string>
     <string name="archive_item_subtitle_empty">"Sem nome de utilizador ou site"</string>
     <string name="group_mode_menu_title">"Estilo de empilhamento"</string>
-    <string name="group_mode_smart">"Inteligente (notas &gt; web &gt; aplicação &gt; título)"</string>
+    <string name="group_mode_smart">Inteligente</string>
     <string name="smart_deduplication">"Remoção inteligente de duplicados"</string>
     <string name="smart_deduplication_desc">"Unir entradas duplicadas de diferentes origens na vista \'Todas\'"</string>
     <string name="separate_username_account_title">"Separar nome de utilizador/conta"</string>
@@ -679,11 +679,11 @@
     <string name="theme_system">"Predefinição do sistema"</string>
     <string name="theme_light">"Claro"</string>
     <string name="theme_dark">"Escuro"</string>
-    <string name="oled_pure_black">"Preto puro OLED"</string>
-    <string name="oled_pure_black_description">"Forçar fundos e superfícies dos contentores a usar preto absoluto no modo escuro."</string>
+    <string name="oled_pure_black">"Modo Amoled"</string>
+    <string name="oled_pure_black_description">No modo escuro, o fundo mantém-se preto puro e os cartões aparecem a cinzento escuro.</string>
     <string name="oled_pure_black_dark_mode_hint">"O preto puro só tem efeito quando a aplicação está no modo escuro."</string>
-    <string name="appearance_sheet_description">"Escolha a aparência da aplicação e se as superfícies escuras devem usar preto puro OLED."</string>
-    <string name="appearance_with_oled_subtitle">"%1$s · Preto puro OLED"</string>
+    <string name="appearance_sheet_description">"Escolha a aparência da aplicação e se pretende ativar o modo Amoled."</string>
+    <string name="appearance_with_oled_subtitle">"%1$s · Modo Amoled"</string>
     <string name="auto_lock_immediately">"Imediatamente"</string>
     <string name="auto_lock_1_minute">"1 minuto"</string>
     <string name="auto_lock_5_minutes">"5 minutos"</string>
@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">"Ligação estabelecida"</string>
     <string name="webdav_connection_failed">"Falha na ligação: %s"</string>
     <string name="webdav_fill_all_fields">"Introduza o URL do servidor"</string>
+    <string name="webdav_backup_subfolder">Guardar numa subpasta</string>
+    <string name="webdav_backup_subfolder_description">As cópias de segurança ficam numa pasta dentro do URL do servidor. Desative para escrever diretamente no URL.</string>
+    <string name="webdav_backup_subfolder_name">Nome da pasta</string>
+    <string name="webdav_backup_subfolder_name_hint">Um nome de pasta. Sem / ou \\</string>
+    <string name="webdav_backup_subfolder_name_required">Introduza um nome de pasta ou desative a subpasta</string>
+    <string name="webdav_backup_subfolder_name_invalid">O nome da pasta não pode conter / ou \\, nem ser . ou ..</string>
+    <string name="webdav_backup_address_missing">O URL do servidor não existe: %1$s. Crie-o ou ative a subpasta.</string>
     <string name="webdav_backup_list">"Lista de cópias de segurança"</string>
     <string name="webdav_no_backups">"Nenhuma cópia de segurança encontrada"</string>
     <string name="delete_backup">"Eliminar cópia de segurança"</string>
@@ -2143,7 +2150,7 @@
     <string name="custom_mnemonic_words_optional">"Palavras mnemónicas personalizadas (opcional)"</string>
     <string name="custom_mnemonic_words_placeholder">"Exemplo: nuvem rio ácer"</string>
     <string name="custom_mnemonic_words_hint">"Separe as palavras com espaços ou vírgulas. A frase gerada incluirá estas palavras."</string>
-    <string name="generator_history_description">"As palavras-passe geradas e usadas no preenchimento automático aparecerão aqui"</string>
+    <string name="generator_history_description">Cada palavra-passe gerada é guardada. «Apenas geradas» mantém os últimos 50 resultados não utilizados; os copiados, utilizados e o histórico anterior têm mais 50 lugares. Copiar ou guardar atualiza o mesmo registo.</string>
     <string name="character_types">"Tipos de caracteres"</string>
     <string name="include_uppercase">"Incluir maiúsculas (A-Z)"</string>
     <string name="include_lowercase">"Incluir minúsculas (a-z)"</string>
@@ -4194,7 +4201,7 @@
     <string name="wallet_stack_selected_count">"%1$d cartões selecionados"</string>
     <string name="wallet_stack_add_to_existing">"Adicionar a uma pilha existente"</string>
     <string name="wallet_stack_manage">"Gerir pilha"</string>
-    <string name="wallet_stack_manage_hint">"Reordene os cartões ou remova-os desta pilha. Os cartões removidos aparecem individualmente na carteira."</string>
+    <string name="wallet_stack_manage_hint">Prima sem soltar e arraste para reordenar. Os cartões removidos da pilha continuam a aparecer individualmente na carteira.</string>
     <string name="wallet_stack_unavailable_card">"Cartão indisponível"</string>
     <string name="wallet_stack_remove_card">"Remover da pilha"</string>
     <string name="wallet_stack_single_hint">"Guardar menos de dois cartões desfaz a pilha."</string>

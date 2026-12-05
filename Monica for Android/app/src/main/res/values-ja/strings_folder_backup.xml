@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">未完了または未検証 — 成功したバックアップではありません</string>
     <string name="folder_backup_permanent">手動バックアップ · 無期限保存</string>
     <string name="folder_backup_restore">バックアップを復元</string>
+    <string name="folder_backup_new_password_hint">バックアップ専用のパスワードを使用します。復元時に必要なので大切に保管してください。</string>
+    <string name="folder_backup_rules">バックアップのルール</string>
 </resources>

@@ -1,0 +1,317 @@
+{
+  "status": "complete",
+  "at": "2026-11-28T15:22:16",
+  "scope": "Android + canonical F-Droid only; P2-01 follow-up; no KMP, subagents, commit/push/release/APK delivery",
+  "sharedSourceFiles": {
+    "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSaveTransparentActivity.kt": "7422e80f3790dbfb05ea1f5a016ac069584f2e73f5de949f4873802af74ed31f",
+    "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSaveReview.kt": "333c13809e5dd705a6fb28ed1605e09069547cdc8838c295429afc02bad49485",
+    "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSaveCandidateScan.kt": "eabf3c2a9fc1493399a280fe2aae197a3ffe9dab354889edf66b6dc6373d1b98",
+    "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSaveCandidateLoader.kt": "32d41a99c0ca6263228e9a98d379eb917e8ada2782ecc56fc91b5eb9fb8655c3",
+    "app/src/androidTest/java/takagi/ru/monica/autofill_ng/MdbxSaveCandidateRetryUiTest.kt": "d837c6899133717d085c3efe3e6ffb644c581010d395b040868476edddf9f1bf",
+    "app/src/test/java/takagi/ru/monica/autofill_ng/AutofillSaveCandidateScanTest.kt": "ed907589ce622f0891c53ebf09d1e1fb8a1a7c21952083c5edcc1a5571a12197",
+    "app/src/main/res/values/autofill_save_scan.xml": "0aebff943f023330b34725023b2f6899608df2c9d10cd33ff9399c64018f907b",
+    "app/src/main/res/values-zh/autofill_save_scan.xml": "ae020c9034fde8333efe75b7c2473ea094ef1ceee7906560e94a6283a5d26804",
+    "app/src/main/res/values-zh-rCN/autofill_save_scan.xml": "ae020c9034fde8333efe75b7c2473ea094ef1ceee7906560e94a6283a5d26804",
+    "app/src/main/res/values-b+zh+Hant/autofill_save_scan.xml": "677faff479ad58e13973ca0b7fe1b98cabf33b1799a933fb03bb8bcee087fee3",
+    "app/src/main/res/values-b+zh+Hant+TW/autofill_save_scan.xml": "677faff479ad58e13973ca0b7fe1b98cabf33b1799a933fb03bb8bcee087fee3",
+    "app/src/main/res/values-b+lzh/autofill_save_scan.xml": "7c5a5aad3e58e059b24cf160c569d44fe0ff9e4324f6e9b80be69ccca4a4efbb",
+    "app/src/main/res/values-ar/autofill_save_scan.xml": "3328ba592439b4d37b6973d248e250b3426f6d9e9986c36ab677a7a64e9230b9",
+    "app/src/main/res/values-de/autofill_save_scan.xml": "1a6f9256bb6fb6939bc38980a2f8e1b76469dab385a18bbda7dade8be735cdf2",
+    "app/src/main/res/values-es/autofill_save_scan.xml": "6b787b78c10035dc84f80684f3931d3ee1b226e2477a427c1289f95761be9693",
+    "app/src/main/res/values-fr/autofill_save_scan.xml": "536ebb78b8c7cde00f0ed831b801d997abfa0c73f3b09fdd46716363766732ed",
+    "app/src/main/res/values-in/autofill_save_scan.xml": "a36e628f52693d66313fdae539a060465c474055bb48f0db9bb37739b2ac6b28",
+    "app/src/main/res/values-it/autofill_save_scan.xml": "c5f47282d9bfd4a0e9192d81f476b8ecff5ed58f6d3f9131dae5e45a9a337711",
+    "app/src/main/res/values-ja/autofill_save_scan.xml": "11ec66c764ec915d660203281288dd29f5ae3b6ddf839286740b36902ea67f72",
+    "app/src/main/res/values-ko/autofill_save_scan.xml": "404bc168c92b33feac89435c8daf0e6c20d1c1ac01b7d05701eb16108ae79589",
+    "app/src/main/res/values-pl/autofill_save_scan.xml": "dec28711f7f5962383a1a597a36641467b04547f60f0d6f04a7c173c599fbeb6",
+    "app/src/main/res/values-pt/autofill_save_scan.xml": "c43a64055e344d71337e73233a5e714d29ea2eaffe01f1dad17bc26b725badcc",
+    "app/src/main/res/values-pt-rBR/autofill_save_scan.xml": "e3e3cb42bd022841bf17e120b4c9eb9a63fc52b4930c8af3cc6c4bf7685a0b4b",
+    "app/src/main/res/values-ru/autofill_save_scan.xml": "8543f03fd0b55d9df8ef6f01b555833c726c77c950dbd3c1460765aac9956598",
+    "app/src/main/res/values-tr/autofill_save_scan.xml": "983b9264f880e3c9ad5fcc44f09a9b23176f3753930c6b9e5e823158fe854fbf",
+    "app/src/main/res/values-vi/autofill_save_scan.xml": "87af983a47c0156be3718941a29ab767544e24ee699766abdf39c9b8279596d0",
+    "app/src/main/res/values-zh-rXB/autofill_save_scan.xml": "ae020c9034fde8333efe75b7c2473ea094ef1ceee7906560e94a6283a5d26804",
+    "app/src/main/res/values-zh-rNY/autofill_save_scan.xml": "ae020c9034fde8333efe75b7c2473ea094ef1ceee7906560e94a6283a5d26804",
+    "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillSaveReviewLayoutTest.kt": "a437c7f83f10fc672c160ea5de5be226a31dfc1209d17b7f901b041b515f0b28"
+  },
+  "resourceValues": 44,
+  "negative": {
+    "originalPackage": {
+      "user": "13",
+      "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+      "outputs": [
+        {
+          "path": "D:\\MonicaEvidence\\20261128-mdbx-gap-closure\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+          "sha256": "b7dee53ef290cdfea602142b3fbf0a2c6a982819e3f7bb163e96b546d2d17668"
+        },
+        {
+          "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\main\\test\\app-debug-androidTest.apk",
+          "sha256": "1cf18ee888d362d7906f042669322d8729edb42e7eb3b670d1f59dbb36df734e"
+        }
+      ]
+    },
+    "expectedFailure": true,
+    "newEditorObserved": true,
+    "protectedEditableFieldsRedacted": true
+  },
+  "editions": {
+    "main": {
+      "buildSeconds": 368.09019990003435,
+      "jvm": {
+        "tests": 32,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "device": [
+        {
+          "label": "main-candidate-ui02",
+          "tests": 6,
+          "runnerSeconds": 14.468,
+          "logSha256": "50b27a8696513f09e0ad854fa943263f914b6b2b3d445d8a28c6333b6007edd2",
+          "installed": {
+            "user": "13",
+            "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+                "sha256": "854d72ac92558aafe647aaf3bdb23f26c203390b696bb8f223bfe9da23773b52"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\main\\test\\app-debug-androidTest.apk",
+                "sha256": "a20a3ccae6088c2e31929f0bf98706b38956fe16175aff43a275b37892c8fc7f"
+              }
+            ]
+          }
+        },
+        {
+          "label": "main-save-regression01",
+          "tests": 10,
+          "runnerSeconds": 31.983,
+          "logSha256": "35a4c2529aa42a64aca6c95130115727731440d734b92a2bf0e7259f86b19dde",
+          "installed": {
+            "user": "13",
+            "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+                "sha256": "854d72ac92558aafe647aaf3bdb23f26c203390b696bb8f223bfe9da23773b52"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\main\\test\\app-debug-androidTest.apk",
+                "sha256": "a20a3ccae6088c2e31929f0bf98706b38956fe16175aff43a275b37892c8fc7f"
+              }
+            ]
+          }
+        },
+        {
+          "label": "main-layout03",
+          "tests": 2,
+          "runnerSeconds": 2.572,
+          "logSha256": "fc21ebc895c6452afcfd52eb887c8a6c642631cb8f7716f2d7fc2a26745bf483",
+          "installed": {
+            "user": "13",
+            "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+                "sha256": "854d72ac92558aafe647aaf3bdb23f26c203390b696bb8f223bfe9da23773b52"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\main\\test\\app-debug-androidTest.apk",
+                "sha256": "bce24416996e8a378b06fe84f9be5e3a45a455948f632bc61e927703627b383f"
+              }
+            ]
+          }
+        }
+      ],
+      "finalApks": {
+        "user": "13",
+        "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+        "outputs": [
+          {
+            "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+            "sha256": "854d72ac92558aafe647aaf3bdb23f26c203390b696bb8f223bfe9da23773b52"
+          },
+          {
+            "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\main\\test\\app-debug-androidTest.apk",
+            "sha256": "bce24416996e8a378b06fe84f9be5e3a45a455948f632bc61e927703627b383f"
+          }
+        ]
+      },
+      "productionUnchangedSinceBuild": true,
+      "globalDiffCheckExit": 2
+    },
+    "fd": {
+      "buildSeconds": 416.6089660000289,
+      "jvm": {
+        "tests": 32,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "device": [
+        {
+          "label": "fd-candidate-ui01",
+          "tests": 6,
+          "runnerSeconds": 13.794,
+          "logSha256": "6d3a853408d32be780221e274efa518bea252ab01a921aa7bfc6e1e90ebc73ea",
+          "installed": {
+            "user": "13",
+            "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+                "sha256": "53832511cf4909c707dfc16c8f0a603b00bf1af59515078511b526b377bb3612"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\fd\\test\\app-debug-androidTest.apk",
+                "sha256": "bdd32f4885c655f789eb5acf920464ee612d7d3f79b5392e567640d52885ebb6"
+              }
+            ]
+          }
+        },
+        {
+          "label": "fd-save-regression01",
+          "tests": 10,
+          "runnerSeconds": 33.676,
+          "logSha256": "52bb5c3e6a69093018f7af9a1337014ca911635363f95b43928b98ada29142d9",
+          "installed": {
+            "user": "13",
+            "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+                "sha256": "53832511cf4909c707dfc16c8f0a603b00bf1af59515078511b526b377bb3612"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\fd\\test\\app-debug-androidTest.apk",
+                "sha256": "bdd32f4885c655f789eb5acf920464ee612d7d3f79b5392e567640d52885ebb6"
+              }
+            ]
+          }
+        },
+        {
+          "label": "fd-layout02",
+          "tests": 2,
+          "runnerSeconds": 2.232,
+          "logSha256": "b10c14b3141a316c1c0ca6504a484cd4868c59cb7b6209639f9a70bdb5334a43",
+          "installed": {
+            "user": "13",
+            "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+            "outputs": [
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+                "sha256": "53832511cf4909c707dfc16c8f0a603b00bf1af59515078511b526b377bb3612"
+              },
+              {
+                "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\fd\\test\\app-debug-androidTest.apk",
+                "sha256": "e3f3d394a188ec0d3b59ec497deefddd786c45791c19bc878ef9a2437b2af53c"
+              }
+            ]
+          }
+        }
+      ],
+      "finalApks": {
+        "user": "13",
+        "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+        "outputs": [
+          {
+            "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+            "sha256": "53832511cf4909c707dfc16c8f0a603b00bf1af59515078511b526b377bb3612"
+          },
+          {
+            "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\fd\\test\\app-debug-androidTest.apk",
+            "sha256": "e3f3d394a188ec0d3b59ec497deefddd786c45791c19bc878ef9a2437b2af53c"
+          }
+        ]
+      },
+      "productionUnchangedSinceBuild": true,
+      "globalDiffCheckExit": 2
+    }
+  },
+  "failuresRetained": [
+    "main-red-build01: nonexistent string resolver getString; corrected get; original compiler log retained.",
+    "main-negative01: nullable Unit teardown rejected by JUnit; explicit Unit corrected. Not treated as negative proof.",
+    "main-negative02: expected old-app failure plus redacted UI evidence proves automatic new editor on unreadable matching native account; no duplicate actually written.",
+    "main-candidate-ui01: 5/6; background page destroyed but result caller remained behind ActivityScenario EmptyActivity. Test now uses real Home and resumes existing caller task, preserving canceled result and unchanged native data assertions. main-candidate-ui02 6/6.",
+    "main-layout02: 1/2; offscreen LazyColumn item was not composed and performScrollTo could not find it. Test scrolls the parent with performScrollToNode, then retains displayed/action assertions; final main-layout03 and fd-layout02 2/2.",
+    "Initial screenshot pull used wrong run-as argument order; corrected package --user 13, PNG signature validated; no application changes.",
+    "Whole-repo diff-check reports existing generated UniFFI whitespace; binding bytes match prior gap-closure inputs. Focused changed files and all new files pass; generated file not reformatted."
+  ],
+  "limits": [
+    "MuMu API35 x86_64 synthetic isolated user, Debug only for this follow-up.",
+    "No new R8 upgrade, physical ARM/OEM, real cloud, power-loss or disk-full validation.",
+    "Late-result revocation/cancellation uses JVM suspended/noncancellable reads; lock/Home device checks act on completed review.",
+    "Layout captures production component at 360dp width and normal/1.5 font scale in a test host; not every locale/device.",
+    "Native format MDBX-2/schema17, SDK, KDF, unknown-extension and existing write/recovery semantics unchanged."
+  ],
+  "nativeInputChecks": {
+    "main": {
+      "mdbx-engine/src/main/AndroidManifest.xml": true,
+      "mdbx-engine/src/main/jniLibs/arm64-v8a/libmdbx_ffi.so": true,
+      "mdbx-engine/src/main/jniLibs/armeabi-v7a/libmdbx_ffi.so": true,
+      "mdbx-engine/src/main/jniLibs/x86_64/libmdbx_ffi.so": true,
+      "mdbx-engine/src/main/java/uniffi/mdbx_ffi/mdbx_ffi.kt": true
+    },
+    "fd": {
+      "mdbx-engine/src/main/AndroidManifest.xml": true,
+      "mdbx-engine/src/main/java/uniffi/mdbx_ffi/mdbx_ffi.kt": true
+    }
+  },
+  "cleanup": {
+    "completed": true,
+    "reclaimedBytes": 241016122.0,
+    "removed": [
+      {
+        "path": "D:\\MonicaEvidence\\20261128-mdbx-gap-closure\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+        "bytes": 109201562,
+        "sha256": "b7dee53ef290cdfea602142b3fbf0a2c6a982819e3f7bb163e96b546d2d17668",
+        "reason": "Completed negative baseline and previous Debug package superseded by verified follow-up. Unique Release/mapping/recovery evidence retained."
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-mdbx-gap-closure\\main\\test\\app-debug-androidTest.apk",
+        "bytes": 13602694,
+        "sha256": "86269bc5f7e36765b5c2ca1735bb739cb6df7a3acf58266f97531eaad43d1491",
+        "reason": "Completed negative baseline and previous Debug package superseded by verified follow-up. Unique Release/mapping/recovery evidence retained."
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-mdbx-gap-closure\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+        "bytes": 104717173,
+        "sha256": "49110168c02b49ae1c26802d6cf3395fd6af9e5c93d83c9a7e601ca447971662",
+        "reason": "Completed negative baseline and previous Debug package superseded by verified follow-up. Unique Release/mapping/recovery evidence retained."
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-mdbx-gap-closure\\fd\\test\\app-debug-androidTest.apk",
+        "bytes": 13494693,
+        "sha256": "2ad7e74d223f2e34a4550e67225a18ff287728018befd81b48e724de42d80433",
+        "reason": "Completed negative baseline and previous Debug package superseded by verified follow-up. Unique Release/mapping/recovery evidence retained."
+      }
+    ],
+    "retained": "Current main/FD Debug app and tests; prior unique Release APKs, R8 mapping, sources, builds, failures and recovery materials."
+  },
+  "deviceCleanup": {
+    "before": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123"
+    },
+    "initial": "0",
+    "testUser": "13",
+    "pid": 51792,
+    "api": "35",
+    "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+    "status": "complete",
+    "currentUser": "0",
+    "finalUsers": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123"
+    },
+    "removedOwnedUser": "13",
+    "mumuStillRunning": true
+  }
+}

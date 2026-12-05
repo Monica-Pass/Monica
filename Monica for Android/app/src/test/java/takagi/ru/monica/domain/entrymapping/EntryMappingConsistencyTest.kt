@@ -18,8 +18,10 @@ import takagi.ru.monica.repository.MdbxWriteMapping
  * R13 保真底线的例外保留（复制走 Notice、移动硬失败守卫并存不是 R7 违反——
  * 守卫属流程层，不在字段结局声明内）。
  *
- * R13 底线钉位：Monica 本地自定义字段 PROTECTED 通道；MDBX ENTRY_UUID rebind 通道
- * （rebind 移动保持 Room 行 id）；KeePass ENTRY_UUID 确定性 UUID 通道。
+ * R13 底线钉位：Monica 本地自定义字段 PROTECTED 通道；MDBX ENTRY_UUID 载荷标识通道；
+ * KeePass ENTRY_UUID 确定性 UUID 通道。同步上游后，跨库移入 MDBX 不再是保留 Room 行 id
+ * 的 rebind 流（上游改为校验式可移植传输，目标记录取全新标识），这一层变化记在
+ * `docs/residual-review-findings/refactor-entry-mapping-registry.md`，声明本身未改。
  */
 class EntryMappingConsistencyTest {
 
@@ -70,9 +72,9 @@ class EntryMappingConsistencyTest {
     }
 
     @Test
-    fun `mdbx entry uuid declares the rebind channel keeping room identity`() {
-        // rebind 移动保持 Room 行 id（movePasswordsToMdbxFoldersAwait 原行更新），
-        // ENTRY_UUID 是通道而非降级——id/镜像标识随行保留（R13）。
+    fun `mdbx entry uuid declares the payload identity channel`() {
+        // 载荷构建器通道把条目标识写进 monica_entry_id/room_id，ENTRY_UUID 是通道而非降级（R13）。
+        // 该通道服务导入批次与可移植传输；批量复制与编辑走原生编辑器通道（见映射 KDoc）。
         val outcome = registry.requireMappingFor(MdbxTarget).outcome(EntryFieldRole.ENTRY_UUID)
         assertEquals(
             FieldOutcome.Channel("monica_entry_id + room_id", Protection.PLAINTEXT),

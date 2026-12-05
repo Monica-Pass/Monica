@@ -19,8 +19,16 @@ import java.util.UUID;
 
 /** A separate UID; plain Java because test APK processes do not include the app's Kotlin runtime. */
 public final class TransferReceiverTestProvider extends ContentProvider {
-    private static final String RECIPIENT = "takagi.ru.monica";
-    private static final String AUTHORITY = "takagi.ru.monica.test.exchange-receiver";
+    private String recipient() {
+        try {
+            android.content.ComponentName runner = new android.content.ComponentName(getContext(), "androidx.test.runner.AndroidJUnitRunner");
+            return getContext().getPackageManager().getInstrumentationInfo(runner, 0).targetPackage;
+        } catch (PackageManager.NameNotFoundException error) {
+            throw new SecurityException(error);
+        }
+    }
+
+    private String authority() { return getContext().getPackageName() + ".exchange-receiver"; }
     private static final int FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
 
     @Override public boolean onCreate() { return true; }
@@ -28,7 +36,7 @@ public final class TransferReceiverTestProvider extends ContentProvider {
     private void requireTestCaller() {
         try {
             int uid = Binder.getCallingUid();
-            if (uid != Process.myUid() && uid != getContext().getPackageManager().getApplicationInfo(RECIPIENT, 0).uid) {
+            if (uid != Process.myUid() && uid != getContext().getPackageManager().getApplicationInfo(recipient(), 0).uid) {
                 throw new SecurityException("Unexpected test caller");
             }
         } catch (PackageManager.NameNotFoundException error) {
@@ -44,12 +52,12 @@ public final class TransferReceiverTestProvider extends ContentProvider {
     @Override public Bundle call(String method, String arg, Bundle extras) {
         requireTestCaller();
         File file = file(arg);
-        Uri uri = Uri.parse("content://" + AUTHORITY + "/" + arg);
+        Uri uri = Uri.parse("content://" + authority() + "/" + arg);
         if ("create".equals(method)) {
             try (FileOutputStream output = new FileOutputStream(file)) {
                 output.write("untouched".getBytes(StandardCharsets.UTF_8));
             } catch (IOException error) { throw new IllegalStateException(error); }
-            getContext().grantUriPermission(RECIPIENT, uri, FLAGS);
+            getContext().grantUriPermission(recipient(), uri, FLAGS);
         } else if ("release".equals(method)) {
             getContext().revokeUriPermission(uri, FLAGS);
             file.delete();
@@ -59,7 +67,7 @@ public final class TransferReceiverTestProvider extends ContentProvider {
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         requireTestCaller();
-        if (!AUTHORITY.equals(uri.getAuthority()) || uri.getPathSegments().size() != 1) {
+        if (!authority().equals(uri.getAuthority()) || uri.getPathSegments().size() != 1) {
             throw new FileNotFoundException("Invalid test URI");
         }
         return ParcelFileDescriptor.open(file(uri.getLastPathSegment()), ParcelFileDescriptor.parseMode(mode));

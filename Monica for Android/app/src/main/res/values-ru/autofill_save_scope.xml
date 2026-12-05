@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">Базы для проверки при сохранении</string>
+    <string name="autofill_save_scope_description">Поиск существующих аккаунтов в этих базах для обновления. Место сохранения новых записей не ограничено.</string>
+    <string name="autofill_save_scope_follow">Следовать области списка по умолчанию</string>
+    <string name="autofill_save_scope_custom">Выбрать несколько баз</string>
+    <string name="autofill_save_scope_count">Выбрано: %1$d</string>
+</resources>

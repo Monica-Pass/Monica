@@ -65,7 +65,7 @@ class PasswordBatchDispatchGuardTest {
 
     @Test
     fun `copy funnel materializes side tables inside the room commit phase`() {
-        // U6/KTD-5：Bitwarden 单条复制经挂点物化；MDBX 批量复制默认在 VM 侧物化。
+        // U6/KTD-5：Bitwarden 单条复制经挂点在 Room 提交相位内物化。
         val moveSupportSource = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveSupport.kt"
         ).readText().replace("\r\n", "\n")
@@ -75,10 +75,45 @@ class PasswordBatchDispatchGuardTest {
 
         assertTrue(moveSupportSource.contains("viewModel.materializeEntryCopySideTables(source.id, persistedId)"))
         assertTrue(viewModelSource.contains("internal suspend fun materializeEntryCopySideTables(sourceId: Long, targetId: Long)"))
+    }
+
+    @Test
+    fun `mdbx batch copy reads copied fields from the source entries`() {
+        // MDBX 写入是原生优先的：副本没有编辑器基线、载荷在原生提交时定型，字段只能按位
+        // 取自源条目随草稿传入。副本 id 已归零，拿副本当源读侧表是静默丢字段的缺陷。
+        val moveSupportSource = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveSupport.kt"
+        ).readText().replace("\r\n", "\n")
+        val mixedMoveSupportSource = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveMixedSupport.kt"
+        ).readText().replace("\r\n", "\n")
+        val viewModelSource = projectFile(
+            "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt"
+        ).readText().replace("\r\n", "\n")
+        val batchCopyBody = viewModelSource
+            .substringAfter("suspend fun createMdbxPasswordEntriesBatchAlreadyEncrypted(")
+            .substringBefore("// =============== 自定义字段相关方法 ===============")
+
         assertTrue(
-            viewModelSource.contains(
-                "suspend fun createMdbxPasswordEntriesBatchAlreadyEncrypted(entries: List<PasswordEntry>): List<Long>"
-            )
+            "批量复制必须同时接收副本与源条目",
+            batchCopyBody.contains("sourceEntries: List<PasswordEntry>,") &&
+                batchCopyBody.contains("require(entries.size == sourceEntries.size)")
+        )
+        assertTrue(
+            "字段草稿必须按位取自源条目并随原生提交传入",
+            batchCopyBody.contains("mdbxCopyFieldDrafts(source.id)") &&
+                batchCopyBody.contains("repository.insertNativeMdbxPasswordCopies(encryptedEntries)")
+        )
+        assertFalse(
+            "不得再把副本当源去物化侧表（副本 id 为 0，物化会被直接跳过）",
+            batchCopyBody.contains("materializeEntryCopySideTables(source.id, newId)")
+        )
+        assertFalse("MDBX 复制不得再走 Room 提交相位的挂点", batchCopyBody.contains("onEntriesPersisted"))
+        assertTrue(
+            "两个复制漏斗都必须把源条目随副本按位传入",
+            moveSupportSource.contains("sourceEntries = groupEntries") &&
+                mixedMoveSupportSource.contains("entries = copiedEntries,") &&
+                mixedMoveSupportSource.contains("sourceEntries = selectedEntries")
         )
     }
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">最近コピーした内容</string>
+    <string name="ime_clipboard_paste">最近コピーした内容を貼り付け</string>
+    <string name="ime_clipboard_dismiss">クリップボードの候補を閉じる</string>
+</resources>

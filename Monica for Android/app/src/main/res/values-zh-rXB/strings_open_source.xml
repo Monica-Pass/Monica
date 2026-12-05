@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_source_licenses">"开源许可证"</string>
+    <string name="open_source_licenses_summary">"Monica 使用的主要开源库与资源"</string>
+    <string name="licenses_search">"搜索库、作者或许可证"</string>
+    <string name="licenses_empty">"没有找到匹配的开源库"</string>
+    <string name="licenses_project">"项目主页"</string>
+    <string name="licenses_load_error">"无法加载许可证信息。"</string>
+</resources>

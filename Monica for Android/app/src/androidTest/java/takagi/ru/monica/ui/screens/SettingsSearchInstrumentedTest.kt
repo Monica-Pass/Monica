@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -83,6 +84,7 @@ class SettingsSearchInstrumentedTest {
             onSecurityQuestions = { destructiveCalls++ },
             onNavigateToMasterPasswordLocking = {},
             onNavigateToDeveloperSettings = { nav.navigate(Screen.DeveloperSettings.route) },
+            onNavigateToOpenSourceLicenses = { nav.navigate(Screen.OpenSourceLicenses.route) },
             onClearAllData = { _, _, _, _, _, _ -> destructiveCalls++ },
             showTopBar = showTopBar,
         )
@@ -114,6 +116,7 @@ class SettingsSearchInstrumentedTest {
                             composable(Screen.DeveloperSettings.route) {
                                 DeveloperSettingsScreen(model, onNavigateBack = { nav.popBackStack() }, onNavigateToLogs = {})
                             }
+                            composable(Screen.OpenSourceLicenses.route) { OpenSourceLicensesScreen({ nav.popBackStack() }, {}) }
                             composable(Screen.AutofillSettings.route) {
                                 AutofillSettingsV2Screen(
                                     onNavigateBack = { nav.popBackStack() },
@@ -128,7 +131,9 @@ class SettingsSearchInstrumentedTest {
                             }
                             composable(Screen.BottomNavSettings.route) { BottomNavSettingsScreen(model, { nav.popBackStack() }) }
                             composable(Screen.Extensions.route) { ExtensionsScreen(onNavigateBack = { nav.popBackStack() }, isPlusActivated = plus) }
-                            composable(Screen.FolderBackup.route) { FolderBackupScreen({ nav.popBackStack() }, {}) }
+                            composable(Screen.FolderBackup.route) { FolderBackupScreen({ nav.popBackStack() },
+                                takagi.ru.monica.repository.PasswordRepository(takagi.ru.monica.data.PasswordDatabase.getDatabase(androidx.compose.ui.platform.LocalContext.current).passwordEntryDao()),
+                                takagi.ru.monica.repository.SecureItemRepository(takagi.ru.monica.data.PasswordDatabase.getDatabase(androidx.compose.ui.platform.LocalContext.current).secureItemDao())) }
                             composable(Screen.SyncBackup.route) { SyncBackupScreen(onNavigateBack = { nav.popBackStack() }) }
                             composable(Screen.PageAdjustmentCustomization.route) {
                                 PageAdjustmentCustomizationScreen(model, { nav.popBackStack() }, {}, {}, {}, {}, {})
@@ -157,6 +162,28 @@ class SettingsSearchInstrumentedTest {
         }
     }
 
+
+    @Test fun versionDialogOpensLicensesThroughSettingsNavigation() {
+        show()
+        query("版本")
+        compose.onNodeWithTag("settings_search_result_version").performClick()
+        compose.onNodeWithText("版本", useUnmergedTree = false).performScrollTo().performClick()
+        compose.onNodeWithTag("version-open-licenses").performScrollTo().performClick()
+        compose.waitUntil(10_000) { nav.currentDestination?.route == Screen.OpenSourceLicenses.route }
+        compose.onNodeWithTag("licenses-back").performClick()
+        compose.onNodeWithTag("version-info-dialog").assertDoesNotExist()
+        assertEquals(0, destructiveCalls)
+    }
+
+    @Test fun licenseSearchOpensRealSubpageAndReturnsToQuery() {
+        show(large = true)
+        query("许可证")
+        compose.onNodeWithTag("settings_search_result_open_source_licenses").performClick()
+        compose.waitUntil(10_000) { nav.currentDestination?.route == Screen.OpenSourceLicenses.route }
+        compose.onNodeWithTag("licenses-back").performClick()
+        compose.onNodeWithTag("settings_search_input").assertTextContains("许可证")
+        assertEquals(0, destructiveCalls)
+    }
 
     @Test fun everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData() {
         val tags = listOf("en", "zh-CN", "zh-Hant-HK", "zh-Hant-TW", "lzh", "vi", "ja", "ko", "de", "fr", "es", "it", "ru", "pl", "pt-BR", "pt-PT")
@@ -326,6 +353,26 @@ class SettingsSearchInstrumentedTest {
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
         File(context.filesDir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
+    }
+
+    @Test fun liveFillSearchOpensAutofillAndPreservesTheExistingPreference() {
+        val preferences = takagi.ru.monica.autofill_ng.AutofillPreferences(context)
+        val original = runBlocking { preferences.liveNotificationFill.first() }
+        try {
+            runBlocking { preferences.setLiveNotificationFill(true) }
+            show()
+            query("实况通知填充")
+            compose.onNodeWithTag("settings_search_result_live_notification_fill").performClick()
+            compose.waitUntil(10_000) { nav.currentDestination?.route == Screen.AutofillSettings.route }
+            val target = compose.onNode(SemanticsMatcher.expectValue(SettingsSearchTarget, true), useUnmergedTree = true)
+            target.assertIsDisplayed()
+            assertTrue(runBlocking { preferences.liveNotificationFill.first() })
+            compose.onNodeWithText("实况通知填充").performClick()
+            compose.waitUntil(5_000) { !runBlocking { preferences.liveNotificationFill.first() } }
+            assertFalse(runBlocking { preferences.isActiveFillNotificationEnabled.first() })
+        } finally {
+            runBlocking { preferences.setLiveNotificationFill(original) }
+        }
     }
 
     @Test fun keyboardResultNavigatesToSpecificRowWithoutTogglingAndReturnsToQuery() {

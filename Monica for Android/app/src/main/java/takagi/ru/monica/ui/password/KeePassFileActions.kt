@@ -88,12 +88,27 @@ internal fun rememberKeePassFileActions(
 
 @Composable
 internal fun KeePassFileMenuItems(actions: KeePassFileActions, dismiss: () -> Unit) {
-    DropdownMenuItem(text = { Text(stringResource(R.string.kp_file_save)) }, leadingIcon = { Icon(Icons.Default.Save, null) },
-        enabled = actions.writable && !actions.busy, onClick = { dismiss(); actions.save() }, modifier = Modifier.testTag("keepass-file-save"))
-    DropdownMenuItem(text = { Text(stringResource(R.string.kp_file_merge)) }, leadingIcon = { Icon(Icons.Default.Merge, null) },
-        enabled = actions.writable && !actions.busy, onClick = { dismiss(); actions.merge() }, modifier = Modifier.testTag("keepass-file-merge"))
-    DropdownMenuItem(text = { Text(stringResource(R.string.kp_file_reload)) }, leadingIcon = { Icon(Icons.Default.Refresh, null) },
-        enabled = actions.available && !actions.busy, onClick = { dismiss(); actions.reload() }, modifier = Modifier.testTag("keepass-file-reload"))
+    TopActionsMenuItem(
+        text = { Text(stringResource(R.string.kp_file_save)) },
+        leadingIcon = { Icon(Icons.Default.Save, null) },
+        enabled = actions.writable && !actions.busy,
+        onClick = { dismiss(); actions.save() },
+        modifier = Modifier.testTag("keepass-file-save"),
+    )
+    TopActionsMenuItem(
+        text = { Text(stringResource(R.string.kp_file_merge)) },
+        leadingIcon = { Icon(Icons.Default.Merge, null) },
+        enabled = actions.writable && !actions.busy,
+        onClick = { dismiss(); actions.merge() },
+        modifier = Modifier.testTag("keepass-file-merge"),
+    )
+    TopActionsMenuItem(
+        text = { Text(stringResource(R.string.kp_file_reload)) },
+        leadingIcon = { Icon(Icons.Default.Refresh, null) },
+        enabled = actions.available && !actions.busy,
+        onClick = { dismiss(); actions.reload() },
+        modifier = Modifier.testTag("keepass-file-reload"),
+    )
 }
 
 @Composable

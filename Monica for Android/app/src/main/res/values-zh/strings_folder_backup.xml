@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">未完成或未经校验，不计作成功备份</string>
     <string name="folder_backup_permanent">手动备份 · 永久保留</string>
     <string name="folder_backup_restore">恢复备份</string>
+    <string name="folder_backup_new_password_hint">使用独立密码加密备份，恢复时需要此密码。</string>
+    <string name="folder_backup_rules">备份规则</string>
 </resources>

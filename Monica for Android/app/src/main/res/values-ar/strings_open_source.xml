@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_source_licenses">"تراخيص المصادر المفتوحة"</string>
+    <string name="open_source_licenses_summary">"أهم المكتبات والموارد مفتوحة المصدر التي يستخدمها Monica"</string>
+    <string name="licenses_search">"البحث عن مكتبات أو مؤلفين أو تراخيص"</string>
+    <string name="licenses_empty">"لا توجد مكتبات مطابقة"</string>
+    <string name="licenses_project">"موقع المشروع"</string>
+    <string name="licenses_load_error">"تعذر تحميل معلومات التراخيص."</string>
+</resources>

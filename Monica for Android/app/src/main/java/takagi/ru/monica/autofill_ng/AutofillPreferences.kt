@@ -42,6 +42,7 @@ class AutofillPreferences(private val context: Context) {
         private val KEY_AUTOFILL_ENABLED = booleanPreferencesKey("autofill_enabled")
         private val KEY_ACTIVE_FILL_NOTIFICATION_ENABLED =
             booleanPreferencesKey("active_fill_notification_enabled")
+        private val browserPrompt = booleanPreferencesKey("developer_browser_fill_notification")
         private val KEY_DOMAIN_MATCH_STRATEGY = stringPreferencesKey("domain_match_strategy")
         private val KEY_FILL_SUGGESTIONS_ENABLED = booleanPreferencesKey("fill_suggestions_enabled")
         private val KEY_MANUAL_SELECTION_ENABLED = booleanPreferencesKey("manual_selection_enabled")
@@ -65,6 +66,9 @@ class AutofillPreferences(private val context: Context) {
         private val KEY_V2_DEFAULT_KEEPASS_DATABASE_ID = longPreferencesKey("v2_default_keepass_database_id")
         private val KEY_V2_DEFAULT_BITWARDEN_VAULT_ID = longPreferencesKey("v2_default_bitwarden_vault_id")
         private val KEY_V2_DEFAULT_MDBX_DATABASE_ID = longPreferencesKey("v2_default_mdbx_database_id")
+
+        private val KEY_SAVE_SCOPE_FOLLOW_DEFAULT = booleanPreferencesKey("save_scope_follow_default")
+        private val KEY_SAVE_SCOPE_SOURCES = stringSetPreferencesKey("save_scope_sources")
 
         // 内联建议（输入法候选栏内嵌自动填充）
         private val KEY_INLINE_SUGGESTIONS_ENABLED = booleanPreferencesKey("inline_suggestions_enabled")
@@ -143,16 +147,26 @@ class AutofillPreferences(private val context: Context) {
         }
     }
 
+    // Both legacy switches represent the same feature. Preserve either opt-in on upgrade.
     val isActiveFillNotificationEnabled: Flow<Boolean> = context.dataStore.data.map { preferences ->
-        preferences[KEY_ACTIVE_FILL_NOTIFICATION_ENABLED] ?: false
+        (preferences[KEY_ACTIVE_FILL_NOTIFICATION_ENABLED] ?: false) || (preferences[browserPrompt] ?: false)
     }
+    val liveNotificationFill: Flow<Boolean> = isActiveFillNotificationEnabled
+
+    suspend fun setLiveNotificationFill(enabled: Boolean) = setActiveFillNotificationEnabled(enabled)
 
     suspend fun setActiveFillNotificationEnabled(enabled: Boolean) {
         context.dataStore.edit { preferences ->
+            // Write both keys together so disabling also survives an older-version restore.
             preferences[KEY_ACTIVE_FILL_NOTIFICATION_ENABLED] = enabled
+            preferences[browserPrompt] = enabled
+        }
+        if (!enabled) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+            LiveFillNotification.clear(context)
+            ActiveFillNotificationHelper.dismissNotification(context)
         }
     }
-    
+
     /**
      * 域名匹配策略
      */
@@ -324,6 +338,26 @@ class AutofillPreferences(private val context: Context) {
 
     /** Read source and its ID from one DataStore version, including legacy keys. */
     val v2DefaultScope: Flow<AutofillScope> = context.dataStore.data.map(::readV2DefaultScope)
+
+    val saveCheckScope: Flow<AutofillSaveScope> = context.dataStore.data.map(::readSaveCheckScope)
+
+    // Resolve both settings atomically. Following the default remains dynamic.
+    val effectiveSaveCheckScopes: Flow<Set<AutofillScope>> = context.dataStore.data.map {
+        readSaveCheckScope(it).resolve(readV2DefaultScope(it))
+    }
+
+    private fun readSaveCheckScope(preferences: Preferences) = AutofillSaveScope(
+        preferences[KEY_SAVE_SCOPE_FOLLOW_DEFAULT] ?: true,
+        preferences[KEY_SAVE_SCOPE_SOURCES].orEmpty(),
+    )
+
+    suspend fun setSaveCheckScope(scope: AutofillSaveScope) {
+        require(scope.followDefault || scope.sources.isNotEmpty())
+        context.dataStore.edit {
+            it[KEY_SAVE_SCOPE_FOLLOW_DEFAULT] = scope.followDefault
+            it[KEY_SAVE_SCOPE_SOURCES] = scope.sources
+        }
+    }
 
     private fun readV2DefaultScope(preferences: Preferences): AutofillScope {
         val source = runCatching {

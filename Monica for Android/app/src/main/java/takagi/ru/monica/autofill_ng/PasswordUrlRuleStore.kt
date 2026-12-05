@@ -7,7 +7,7 @@ internal object PasswordUrlRuleStore {
     suspend fun load(dao: CustomFieldDao, ids: List<Long>): Map<Long, List<PasswordUrlRules.Rule>> =
         ids.distinct().chunked(800).flatMap { dao.getUrlMatchRules(it) }.groupBy { it.entryId }
             .mapValues { (_, fields) ->
-                // Duplicate, malformed or future metadata cannot silently broaden matching.
-                fields.singleOrNull()?.let { PasswordUrlRules.decode(it.value) }.orEmpty()
+                // Only identical understood copies agree; conflicts still disable matching.
+                PasswordUrlRules.readValues(fields.map { it.value }).orEmpty()
             }
 }

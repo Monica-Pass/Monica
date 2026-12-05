@@ -1,5 +1,8 @@
 package takagi.ru.monica.viewmodel
 
+import takagi.ru.monica.bitwarden.displayLabel
+import takagi.ru.monica.bitwarden.BitwardenVaultLabels
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -48,7 +51,8 @@ class SecurityAnalysisViewModel(
     private val localKeePassDatabaseDao: LocalKeePassDatabaseDao,
     private val bitwardenVaultDao: BitwardenVaultDao,
     private val passkeyDao: PasskeyDao,
-    private val passkeySupportCatalog: PasskeySupportCatalog
+    private val passkeySupportCatalog: PasskeySupportCatalog,
+    private val labelContext: Context? = null
 ) : ViewModel() {
 
     private val tag = "SecurityAnalysisVM"
@@ -71,6 +75,23 @@ class SecurityAnalysisViewModel(
 
     private var keepassNameByIdCache: Map<Long, String> = emptyMap()
     private var bitwardenNameByIdCache: Map<Long, String> = emptyMap()
+
+    init {
+        labelContext?.let { context ->
+            viewModelScope.launch {
+                kotlinx.coroutines.flow.combine(bitwardenVaultDao.getAllVaultsFlow(), BitwardenVaultLabels.observe(context)) { vaults, remarks ->
+                    vaults.associate { it.id to it.displayLabel(remarks) }
+                }.collect { labels ->
+                    analysisMutex.withLock {
+                        bitwardenNameByIdCache = labels
+                        _analysisData.value = _analysisData.value.copy(availableScopes = _analysisData.value.availableScopes.map { scope ->
+                            if (scope.type == SecurityAnalysisScopeType.BITWARDEN) scope.copy(displayName = labels[scope.sourceId]) else scope
+                        })
+                    }
+                }
+            }
+        }
+    }
 
     private val knownTwoFaDomains = setOf(
         "google.com", "gmail.com", "facebook.com", "twitter.com", "x.com",
@@ -791,10 +812,10 @@ class SecurityAnalysisViewModel(
                 }
         }
         val bitwardenMap = withContext(Dispatchers.IO) {
+            val remarks = labelContext?.let { BitwardenVaultLabels.observe(it).first() }.orEmpty()
             bitwardenVaultDao.getAllVaults()
                 .associate { vault ->
-                    val fallback = vault.email
-                    val label = vault.displayName?.trim().takeUnless { it.isNullOrBlank() } ?: fallback
+                    val label = vault.displayLabel(remarks)
                     vault.id to label
                 }
         }

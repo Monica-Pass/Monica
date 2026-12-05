@@ -1,0 +1,194 @@
+package takagi.ru.monica.repository
+
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import takagi.ru.monica.autofill_ng.MdbxAutofillFixture
+import takagi.ru.monica.data.*
+import takagi.ru.monica.security.SessionManager
+import uniffi.mdbx_ffi.*
+import java.io.File
+import java.util.UUID
+
+class MdbxExternalPublicationQueueTest : MdbxAutofillFixture() {
+    private val uri get() = StaleSizeContentProvider.uriFor(InstrumentationRegistry.getInstrumentation().context, false)
+    private fun repo() = Mdbx2Repository(context, database.localMdbxDatabaseDao(), security)
+    private fun queue() = MdbxExternalPublicationQueue(context, database.localMdbxDatabaseDao(), security)
+    private fun fault(enabled: Boolean) { context.contentResolver.call(uri, "write-fault", if (enabled) "enabled" else "disabled", null) }
+    private suspend fun external(): Fixture {
+        SessionManager.markUnlocked(); Mdbx2NativeReadSessions.updateForeground(true)
+        val f = fixture(mode = uniffi.mdbx_ffi.MdbxTigaMode.MULTI); fault(false)
+        val temporary = File(context.cacheDir, "queue-fixture-${UUID.randomUUID()}.mdbx")
+        try {
+            createPortableBackup(f.file.path, temporary.path)
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { output -> temporary.inputStream().use { it.copyTo(output) } }
+        } finally { temporary.delete() }
+        val row = database.localMdbxDatabaseDao().getDatabaseById(f.databaseId)!!
+        database.localMdbxDatabaseDao().updateDatabase(row.copy(sourceType = MdbxSourceType.LOCAL_EXTERNAL.name,
+            filePath = uri.toString(), workingCopyPath = f.file.path, lastSyncStatus = MdbxSyncStatus.IN_SYNC.name))
+        return f
+    }
+    private suspend fun save(f: Fixture, name: String) = repo().saveNativeObjectLocally(f.databaseId,
+        null, name, "login", LOGIN, targetCollectionId = f.folderId)
+    private suspend fun row(f: Fixture) = database.localMdbxDatabaseDao().getDatabaseById(f.databaseId)!!
+    private fun published(): Set<String> {
+        val temporary = File(context.cacheDir, "queue-readback-${UUID.randomUUID()}.mdbx")
+        try {
+            context.contentResolver.openInputStream(uri)!!.use { input -> temporary.outputStream().use { input.copyTo(it) } }
+            val vault = openVault(temporary.path, vaultPassword, "queue-readback")
+            return try { readMdbxNativeBrowser(vault).objects.keys } finally { vault.close() }
+        } finally { temporary.delete() }
+    }
+
+    @Test fun failedExternalWriteDoesNotFailLocalSaveAndRetryPublishesSameObject() = runBlocking {
+        val f = external()
+        try {
+            fault(true)
+            val id = save(f, "Local save succeeds")
+            assertEquals(MdbxSyncStatus.PENDING_UPLOAD.name, row(f).lastSyncStatus)
+            assertFalse(published().contains(id))
+            assertTrue(runCatching { queue().flush(f.databaseId) }.isFailure)
+            val state = MdbxPublicationState(context, security).read(row(f))!!
+            assertNotNull(state.batch); assertNull(state.confirmed)
+            fault(false)
+            assertTrue(queue().flush(f.databaseId))
+            assertTrue(published().contains(id))
+            assertNull(MdbxPublicationState(context, security).read(row(f))!!.batch)
+            assertEquals(MdbxSyncStatus.IN_SYNC.name, row(f).lastSyncStatus)
+        } finally { fault(false); context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun publicationOfBatchNDoesNotAcknowledgeLaterLocalCommit() = runBlocking {
+        val f = external()
+        try {
+            val first = save(f, "First")
+            var second = ""
+            assertFalse(queue().flush(f.databaseId) { stage -> if (stage == "prepared") second = save(f, "Later") })
+            assertTrue(published().contains(first)); assertFalse(published().contains(second))
+            assertEquals(MdbxSyncStatus.PENDING_UPLOAD.name, row(f).lastSyncStatus)
+            assertTrue(queue().flush(f.databaseId))
+            assertTrue(published().containsAll(listOf(first, second)))
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun nativeInventoryRecoversMissingSchedulerAndIncorrectRoomSyncedFlag() = runBlocking {
+        val f = external()
+        try {
+            assertTrue(queue().flush(f.databaseId))
+            val id = UUID.randomUUID().toString()
+            Mdbx2NativeReadSessions.clear()
+            val native = openVault(f.file.path, vaultPassword, "native-crash-boundary")
+            try { native.executeWriteOperation(UUID.randomUUID().toString(), "commit-before-scheduler", listOf(
+                MdbxWriteCommand.CreateEntry(id, f.folderId, "login", "Unscheduled", LOGIN))) } finally { native.close() }
+            assertEquals(MdbxSyncStatus.IN_SYNC.name, row(f).lastSyncStatus)
+            assertFalse(published().contains(id))
+            assertTrue(queue().flush(f.databaseId))
+            assertTrue(published().contains(id))
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun lostPublicationResponseRetainsMaterialAndRecoversWithoutDuplicateCommit() = runBlocking {
+        val f = external()
+        try {
+            val id = save(f, "Lost response")
+            assertTrue(runCatching { queue().flush(f.databaseId) { stage ->
+                if (stage == "published") error("Synthetic response loss")
+            } }.isFailure)
+            assertTrue(published().contains(id))
+            assertEquals("published", MdbxPublicationState(context, security).read(row(f))!!.batch!!.phase)
+            Mdbx2NativeReadSessions.clear()
+            assertTrue(queue().flush(f.databaseId))
+            assertEquals(2, published().size)
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun requiredSaveSettlesEarlierFrozenBatchBeforePublishingNewCommit() = runBlocking {
+        val f = external()
+        try {
+            val first = save(f, "Queued")
+            assertTrue(runCatching { queue().flush(f.databaseId) { if (it == "published") error("Lost response") } }.isFailure)
+            val next = repo().saveNativeObject(f.databaseId, null, "Required", "login", LOGIN, targetCollectionId = f.folderId)
+            assertTrue(published().containsAll(listOf(first, next)))
+            assertNull(MdbxPublicationState(context, security).read(row(f))!!.batch)
+            assertEquals(MdbxSyncStatus.IN_SYNC.name, row(f).lastSyncStatus)
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun refreshRecoversNativeEditEvenWhenRoomClaimsSynced() = runBlocking {
+        val f = external()
+        try {
+            assertTrue(queue().flush(f.databaseId))
+            Mdbx2NativeReadSessions.clear()
+            val id = UUID.randomUUID().toString()
+            val native = openVault(f.file.path, vaultPassword, "refresh-crash-boundary")
+            try { native.executeWriteOperation(UUID.randomUUID().toString(), "unscheduled-edit", listOf(
+                MdbxWriteCommand.CreateEntry(id, f.folderId, "login", "Retained", LOGIN))) } finally { native.close() }
+            repo().refreshExternalWorkingCopy(f.databaseId)
+            assertTrue(published().contains(id))
+            assertNotNull(repo().nativeObject(f.databaseId, id))
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun lockAfterPreparationRetainsBatchAndPreventsPublication() = runBlocking {
+        val f = external()
+        try {
+            val id = save(f, "Lock test")
+            assertTrue(runCatching { queue().flush(f.databaseId) { if (it == "prepared") SessionManager.markLocked() } }.isFailure)
+            assertFalse(published().contains(id))
+            assertNotNull(MdbxPublicationState(context, security).read(row(f))!!.batch)
+            SessionManager.markUnlocked()
+            assertTrue(queue().flush(f.databaseId))
+            assertTrue(published().contains(id))
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun rolledBackWorkingCopyCannotUsePreparedBaseDeltaShortcut() = runBlocking {
+        val f = external()
+        val original = File(context.cacheDir, "queue-rollback-${UUID.randomUUID()}.mdbx")
+        try {
+            createPortableBackup(f.file.path, original.path)
+            val first = save(f, "Must survive rollback")
+            assertTrue(queue().flush(f.databaseId) { stage -> if (stage == "prepared") {
+                Mdbx2NativeReadSessions.clear()
+                original.copyTo(f.file, overwrite = true)
+            } })
+            assertTrue(published().contains(first))
+            assertEquals(first, repo().nativeObject(f.databaseId, first).summary.id)
+        } finally { original.delete(); context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun reconciliationDeltaPagesPreserveAllIndependentRemoteCommits() = runBlocking {
+        val f = external(); val remote = File(context.cacheDir, "queue-peer-${UUID.randomUUID()}.mdbx")
+        val ids = mutableListOf<String>()
+        try {
+            context.contentResolver.openInputStream(uri)!!.use { input -> remote.outputStream().use { input.copyTo(it) } }
+            val peer = openVault(remote.path, vaultPassword, "queue-independent-pages")
+            try { repeat(270) {
+                val id = UUID.randomUUID().toString(); ids += id
+                peer.executeWriteOperation(UUID.randomUUID().toString(), "remote-page", listOf(
+                    MdbxWriteCommand.CreateEntry(id, f.folderId, "login", "Remote", LOGIN)))
+            } } finally { peer.close() }
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { output -> remote.inputStream().use { it.copyTo(output) } }
+            ids += save(f, "Local")
+            assertTrue(queue().flush(f.databaseId))
+            assertTrue(published().containsAll(ids))
+            assertTrue(repo().nativeBrowser(f.databaseId).objects.keys.containsAll(ids))
+        } finally { remote.delete(); context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun switchedSourceCannotReceiveEarlierQueuedMaterial() = runBlocking {
+        val f = external(); val original = row(f); val other = fixture()
+        try {
+            val id = save(f, "Old source")
+            assertTrue(runCatching { queue().flush(f.databaseId) { stage ->
+                if (stage == "prepared") database.localMdbxDatabaseDao().updateDatabase(original.copy(workingCopyPath = other.file.path))
+            } }.isFailure)
+            assertFalse(published().contains(id))
+            assertNotNull(MdbxPublicationState(context, security).read(original)!!.batch)
+            database.localMdbxDatabaseDao().updateDatabase(original)
+            assertTrue(queue().flush(f.databaseId))
+            assertTrue(published().contains(id))
+        } finally { database.localMdbxDatabaseDao().updateDatabase(original); context.contentResolver.delete(uri, null, null) }
+    }
+}

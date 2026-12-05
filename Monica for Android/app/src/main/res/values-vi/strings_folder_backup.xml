@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">Chưa hoàn tất hoặc chưa xác minh — không tính là sao lưu thành công</string>
     <string name="folder_backup_permanent">Bản thủ công · giữ vĩnh viễn</string>
     <string name="folder_backup_restore">Khôi phục bản sao lưu</string>
+    <string name="folder_backup_new_password_hint">Dùng mật khẩu riêng và giữ lại để khôi phục bản sao lưu.</string>
+    <string name="folder_backup_rules">Quy tắc sao lưu</string>
 </resources>

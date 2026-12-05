@@ -1,26 +1,30 @@
-# Monica ローカルパスワード保管庫
+<h1 align="center">Monica ローカルパスワード保管庫</h1>
 
 <div align="center">
 
 [中文](README.md) | [English](README_EN.md) | **日本語** | [Tiếng Việt](README_VI.md) | [Русский](README_RU.md) | [黑羽川](彩蛋语言备份/README_Nya.md)
 
-<img src="image/themepng.png" alt="Monica App Icon" width="500" />
+<img src="image/themepng.png" alt="Monica App Icon" width="420" />
 
 <p><strong>Bitwarden と KeePass をつなぐローカル優先のパスワード保管庫</strong></p>
 <p>Android · Local Vault · TOTP · WebDAV Backup</p>
 
-[![Release](https://img.shields.io/github/v/release/Monica-Pass/Monica?style=flat-square)](https://github.com/Monica-Pass/Monica/releases)
-[![Downloads](https://img.shields.io/github/downloads/Monica-Pass/Monica/total?style=flat-square)](https://github.com/Monica-Pass/Monica/releases)
-[![Last Commit](https://img.shields.io/github/last-commit/Monica-Pass/Monica?style=flat-square)](https://github.com/Monica-Pass/Monica/commits)
-[![QQ グループ](https://img.shields.io/badge/QQ%20Group-1087865010-12B7F5?style=flat-square&logo=tencentqq&logoColor=white)](https://qm.qq.com/q/2vTdTkHV3u)
-[![Telegram](https://img.shields.io/badge/Telegram-Monica%20Community-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/+IZUDLL-vWOA1Y2U1)
+[![Android 8.0+](image/badges/android-8.svg)](#getting-started) [![Kotlin](image/badges/kotlin.svg)](#getting-started) [![GPL-3.0](https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceGPLv3/licencegplv32.svg)](LICENSE) [![Stars](https://m3-markdown-badges.vercel.app/stars/1/3/Monica-Pass/Monica)](https://github.com/Monica-Pass/Monica/stargazers) [![Issues](https://m3-markdown-badges.vercel.app/issues/1/2/Monica-Pass/Monica)](https://github.com/Monica-Pass/Monica/issues)
 
-[![愛発電](https://img.shields.io/badge/愛発電-JoyinJoester-ea4aaa?style=flat-square)](https://afdian.com/a/JoyinJoester)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-joyinjoester-29ABE0?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/joyinjoester)
-[![PayPal](https://img.shields.io/badge/PayPal-Support%20Monica-FFD140?style=flat-square&logo=paypal&logoColor=00457C)](https://www.paypal.com/ncp/payment/BHSYWK73CA8FW)
-[![Liberapay · EUR](https://img.shields.io/badge/Liberapay-EUR-F6C915?style=flat-square&logo=liberapay&logoColor=black)](https://liberapay.com/JoyinJoester)
-<br>
-<a href="https://trendshift.io/repositories/27059" target="_blank"><img src="https://trendshift.io/api/badge/repositories/27059" alt="JoyinJoester%2FMonica | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+<a href="https://github.com/Monica-Pass/Monica/releases"><img src="image/badges/release.svg" alt="Release" height="24" /></a> <a href="https://github.com/Monica-Pass/Monica/releases"><img src="image/badges/downloads.svg" alt="Downloads" height="24" /></a>
+
+<a href="https://t.me/+IZUDLL-vWOA1Y2U1"><img src="image/badges/telegram-monica.svg" alt="Telegram" height="24" /></a> <a href="https://qm.qq.com/q/2vTdTkHV3u"><img src="image/badges/qq-group.svg" alt="QQ 1087865010" height="24" /></a>
+
+<p align="center">
+  <a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/afdian-joyinjoester.svg" alt="Afdian" height="24" /></a>
+  <a href="https://ko-fi.com/joyinjoester"><img src="image/badges/kofi-support.svg" alt="Ko-fi" height="24" /></a>
+  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/paypal-support.svg" alt="PayPal" height="24" /></a>
+  <a href="https://liberapay.com/JoyinJoester"><img src="image/badges/liberapay-eur.svg" alt="Liberapay" height="24" /></a>
+</p>
+
+<a href="https://trendshift.io/repositories/27059"><img src="https://trendshift.io/api/badge/repositories/27059" alt="Monica | Trendshift" width="250" height="55" /></a>
+
+[ドキュメント](https://monica-pass.github.io/MonicaDocs/) · [寄付・支援](#support) · [はじめに](#getting-started) · [開発ガイド](#development) · [コミュニティとサポート](#community) · [謝辞と出典](#credits) · [貢献者](#contributors)
 
 </div>
 
@@ -30,6 +34,8 @@ Monica は **Bitwarden** と **KeePass** を統合するローカルパスワー
 サイト: https://monica-pass.github.io/MonicaDocs/
 
 ---
+
+<a id="getting-started"></a>
 
 ## まずユーザー向け情報
 
@@ -87,33 +93,39 @@ MDBX は Monica が開発中のローカル優先暗号化 vault 形式です。
 
 ---
 
-## サポート
+<a id="support"></a>
+
+## 寄付・支援
 
 Monica が役に立った場合は、継続開発とセキュリティ強化への支援をご検討ください。
 
 <div align="center">
-<img src="image/support_author.jpg" alt="Support Monica" width="320"/>
+<a href="image/support_author.jpg"><img src="image/support_author.webp" alt="WeChat・Alipay の寄付用QRコード" width="320"/></a>
 <br/>
 <sub>WeChat / Alipay で支援</sub>
 </div>
 
 <br/>
 
-<p align="center">
-  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW">
-    <img src="https://img.shields.io/badge/PayPal-Support%20Monica-FFD140?style=for-the-badge&amp;logo=paypal&amp;logoColor=003087" alt="PayPal で Monica を支援" />
-  </a>
-  <a href="https://liberapay.com/JoyinJoester">
-    <img src="https://img.shields.io/badge/Liberapay-EUR-F6C915?style=for-the-badge&amp;logo=liberapay&amp;logoColor=black" alt="Liberapay · EUR (€)" />
-  </a>
-</p>
+<div align="center">
+<a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/ja/pay-afdian.svg" alt="Afdianで支援" height="48" /></a>&nbsp;&nbsp;
+<a href="https://ko-fi.com/joyinjoester"><img src="image/badges/ja/pay-kofi.svg" alt="Ko-fiで支援" height="48" /></a>
+<br />
+<a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/ja/pay-paypal.svg" alt="PayPalで支援" height="48" /></a>&nbsp;&nbsp;
+<a href="https://liberapay.com/JoyinJoester"><img src="image/badges/ja/pay-liberapay.svg" alt="Liberapayで支援" height="48" /></a>
+</div>
 
 支援金の主な用途:
+
 - セキュリティ強化と監査。
+
 - Android UX と安定性改善。
+
 - クロスプラットフォーム整合性とドキュメント整備。
 
 ---
+
+<a id="development"></a>
 
 ## 開発者向け情報
 
@@ -168,25 +180,53 @@ cd "Monica for Android"
 
 ---
 
-## 謝辞
+<a id="community"></a>
 
-Monica の設計、互換性対応、そして一部の機能方針は、以下の優れたオープンソースプロジェクトやソフトウェアから多くの着想と支援を受けています。
+## コミュニティとサポート
 
-- [Keyguard](https://github.com/AChep/keyguard-app) - Android 向けパスワードマネージャーの操作設計と UX の参考。
-- [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer) - Android 版のパスワード保管庫のスクロールバースタイルの参考。
-- [Bitwarden](https://bitwarden.com/) - オープンソースのパスワード管理エコシステム、Vault モデル、同期機能における重要な参考。
-- [KeePass](https://keepass.info/) - ローカル Vault という思想と `.kdbx` エコシステム互換性の基盤。
-- [Stratum Auth](https://github.com/stratumauth/app) - 認証アプリ体験、アイコン資産、関連互換対応の参考。
-- [Steam Desktop Authenticator](https://github.com/Jessecar96/SteamDesktopAuthenticator) - Steam maFile 形式、Steam Guard、取引確認互換性の参考。
-- [steamguard-cli](https://github.com/dyc3/steamguard-cli) - Steam Guard ログイン、認証器移行、確認プロトコル実装の参考。
-- [AnotherVaporAuth](https://github.com/freefrank/AnotherVaporAuth) - Steam モバイル認証器、ログイン承認、確認フロー体験の参考。
+Telegram または QQ グループで交流できます。不具合の報告や機能のリクエストは GitHub Issues へどうぞ。
+
+[![Telegram グループに参加](https://ziadoua.github.io/m3-Markdown-Badges/badges/Telegram/telegram2.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![QQ グループ 1087865010 に参加](image/badges/qq-community.svg)](https://qm.qq.com/q/2vTdTkHV3u) [![GitHub で不具合を報告・機能をリクエスト](https://ziadoua.github.io/m3-Markdown-Badges/badges/Github/github2.svg)](https://github.com/Monica-Pass/Monica/issues) [![Monica を支援](https://ziadoua.github.io/m3-Markdown-Badges/badges/Sponsor/sponsor2.svg)](#support)
+
+### F-Droid のパッケージと連絡先
+
+F-Droid のメタデータやパッケージに関するお問い合わせは、メールでご連絡ください。
+
+[![メールを送る](https://ziadoua.github.io/m3-Markdown-Badges/badges/Mail/mail2.svg) joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
+
+**友好リンク** · [Linux.do](https://linux.do) · [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
 
 ---
 
-## 友好リンク
+<a id="credits"></a>
 
-- [Linux.do](https://linux.do)
-- [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
+## 謝辞と出典
+
+Monica の設計、互換性対応、そして一部の機能方針は、以下のプロジェクトやソフトウェアから多くの着想と支援を受けています。
+
+| プロジェクト | 参考・利用範囲 | ライセンス / 出典 |
+| --- | --- | --- |
+| [Keyguard](https://github.com/AChep/keyguard-app) | Android 向けパスワードマネージャーの操作設計と UX の参考。 | [All Rights Reserved](https://github.com/AChep/keyguard-app/blob/master/LICENSE) |
+| [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer) | Android 版のパスワード保管庫のスクロールバースタイルの参考。 | [Proprietary License](https://github.com/PixelPlayerHQ/PixelPlayer/blob/master/LICENSE) |
+| [Bitwarden](https://bitwarden.com/) | オープンソースのパスワード管理エコシステム、Vault モデル、同期機能における重要な参考。 | クライアント: [GPL-3.0](https://github.com/bitwarden/clients/blob/main/LICENSE.txt); サーバー: [AGPL-3.0](https://github.com/bitwarden/server/blob/main/LICENSE.txt); 一部のコンポーネント: [Bitwarden License](https://github.com/bitwarden/clients/blob/main/LICENSE_BITWARDEN.txt) |
+| [KeePass](https://keepass.info/) | ローカル Vault という思想と `.kdbx` エコシステム互換性の基盤。 | [GPL-2.0-or-later](https://keepass.info/help/v2/license.html) |
+| [Stratum Auth](https://github.com/stratumauth/app) | 認証アプリアイコン：v1.4.0 の icons / extraicons。 | GPL-3.0 · [v1.4.0](https://github.com/stratumauth/app/releases/tag/v1.4.0) · [icons](https://github.com/stratumauth/app/tree/v1.4.0/icons) / [extraicons](https://github.com/stratumauth/app/tree/v1.4.0/extraicons) |
+| [Steam Desktop Authenticator](https://github.com/Jessecar96/SteamDesktopAuthenticator) | Steam maFile 形式、Steam Guard、取引確認互換性の参考。 | [MIT](https://github.com/Jessecar96/SteamDesktopAuthenticator/blob/master/LICENSE) |
+| [steamguard-cli](https://github.com/dyc3/steamguard-cli) | Steam Guard ログイン、認証器移行、確認プロトコル実装の参考。 | [GPL-3.0](https://github.com/dyc3/steamguard-cli/blob/master/LICENSE) |
+| [AnotherVaporAuth](https://github.com/freefrank/AnotherVaporAuth) | Steam モバイル認証器、ログイン承認、確認フロー体験の参考。 | [MIT](https://github.com/freefrank/AnotherVaporAuth/blob/main/LICENSE) |
+| [SVG Credit Card & Payment Icons](https://github.com/aaronfagan/svg-credit-card-payment-icons) | 銀行カード・決済アイコン。 | [Apache-2.0](https://github.com/aaronfagan/svg-credit-card-payment-icons/blob/main/LICENSE) |
+| [HyperPasskey](https://github.com/Howard20181/HyperPasskey) | 任意の HyperOS モジュールの一部 Hook 実装。 | [GPL-3.0](Monica%20for%20Android/app/src/main/assets/licenses/HyperPasskey-GPL-3.0.txt) · [出典](Monica%20for%20Android/app/src/main/assets/licenses/hyperos-builtins.txt) |
+| [CredentialProviderManager](https://github.com/dingwen07/CredentialProviderManager) | 認証情報プロバイダーとシステム設定診断の参考。 | GPL-3.0 · [出典](Monica%20for%20Android/app/src/main/assets/licenses/hyperos-builtins.txt) |
+| [password-manager-switch](https://github.com/cr-zhichen/password-manager-switch) | Shizuku による既定のパスワード管理アプリ設定ロジック。 | [MIT](Monica%20for%20Android/app/src/main/assets/licenses/password-manager-switch.txt) |
+| [ImageToolbox](https://github.com/T8RIN/ImageToolbox) | T8RIN のスライダーのトラックと花形つまみを改変。 | [Apache-2.0](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox-Apache-2.0.txt) · [出典](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox.txt) |
+
+ブランド名およびロゴの商標権は各権利者に帰属します。
+
+### ライセンス
+
+Copyright (c) 2025 JoyinJoester
+
+Monica は [GNU General Public License v3.0](LICENSE) で公開されています。
 
 ---
 
@@ -194,33 +234,42 @@ Monica の設計、互換性対応、そして一部の機能方針は、以下�
 
 [![Star History Chart](https://api.star-history.com/svg?repos=Monica-Pass/Monica&type=Date)](https://star-history.com/#Monica-Pass/Monica&Date)
 
----
+[Trendshift](https://trendshift.io/repositories/27059)
+
+<a id="contributors"></a>
 
 ## 貢献者
 
-![貢献者](.github/assets/contributor-flag.svg)
+コード、翻訳、テスト、不具合報告、ドキュメントに協力してくださる皆様に感謝します。
 
----
+<p align="center">
+  <img src=".github/assets/contributor-flag.svg" alt="貢献者" width="660" />
+</p>
 
-## コミュニティとサポート
+Monica メインリポジトリと F-Droid リポジトリの GitHub 貢献アカウントを、重複なく掲載しています。
 
-- Telegram グループ: [Monica コミュニティに参加](https://t.me/+IZUDLL-vWOA1Y2U1)
+<!-- contributors:start -->
+<table align="center">
+<tbody>
+<tr>
+  <td align="center"><a href="https://github.com/JoyinJoester"><img src="https://avatars.githubusercontent.com/u/87232423?v=4&amp;s=96" width="64" height="64" alt="JoyinJoester" /><br /><sub><b>JoyinJoester</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Junyxor"><img src="https://avatars.githubusercontent.com/u/130233273?v=4&amp;s=96" width="64" height="64" alt="Junyxor" /><br /><sub><b>Junyxor</b></sub></a></td>
+  <td align="center"><a href="https://github.com/aiguozhi123456"><img src="https://avatars.githubusercontent.com/u/126325311?v=4&amp;s=96" width="64" height="64" alt="aiguozhi123456" /><br /><sub><b>aiguozhi123456</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Mrmiaomrzh"><img src="https://avatars.githubusercontent.com/u/189438881?v=4&amp;s=96" width="64" height="64" alt="Mrmiaomrzh" /><br /><sub><b>Mrmiaomrzh</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Chaniug"><img src="https://avatars.githubusercontent.com/u/35595273?v=4&amp;s=96" width="64" height="64" alt="Chaniug" /><br /><sub><b>Chaniug</b></sub></a></td>
+  <td align="center"><a href="https://github.com/claude"><img src="https://avatars.githubusercontent.com/u/81847?v=4&amp;s=96" width="64" height="64" alt="claude" /><br /><sub><b>claude</b></sub></a></td>
+  <td align="center"><a href="https://github.com/buzhidao10068"><img src="https://avatars.githubusercontent.com/u/200157145?v=4&amp;s=96" width="64" height="64" alt="buzhidao10068" /><br /><sub><b>buzhidao10068</b></sub></a></td>
+  <td align="center"><a href="https://github.com/tommynok"><img src="https://avatars.githubusercontent.com/u/69355171?v=4&amp;s=96" width="64" height="64" alt="tommynok" /><br /><sub><b>tommynok</b></sub></a></td>
+</tr>
+<tr>
+  <td align="center"><a href="https://github.com/qisumi"><img src="https://avatars.githubusercontent.com/u/29310111?v=4&amp;s=96" width="64" height="64" alt="qisumi" /><br /><sub><b>qisumi</b></sub></a></td>
+  <td align="center"><a href="https://github.com/1parado"><img src="https://avatars.githubusercontent.com/u/98088789?v=4&amp;s=96" width="64" height="64" alt="1parado" /><br /><sub><b>1parado</b></sub></a></td>
+  <td align="center"><a href="https://github.com/XMZO"><img src="https://avatars.githubusercontent.com/u/50775621?v=4&amp;s=96" width="64" height="64" alt="XMZO" /><br /><sub><b>XMZO</b></sub></a></td>
+  <td align="center"><a href="https://github.com/wzcv"><img src="https://avatars.githubusercontent.com/u/16702445?v=4&amp;s=96" width="64" height="64" alt="wzcv" /><br /><sub><b>wzcv</b></sub></a></td>
+  <td align="center"><a href="https://github.com/wan-ans"><img src="https://avatars.githubusercontent.com/u/104829459?v=4&amp;s=96" width="64" height="64" alt="wan-ans" /><br /><sub><b>wan-ans</b></sub></a></td>
+</tr>
+</tbody>
+</table>
+<!-- contributors:end -->
 
----
-
-## ライセンス
-
-Copyright (c) 2025 JoyinJoester
-
-Monica は [GNU General Public License v3.0](LICENSE) で公開されています。
-
-## サードパーティアイコン表記
-
-- 本プロジェクトには [Stratum Auth app](https://github.com/stratumauth/app) のアイコン資産をローカル同梱しています（バージョン [v1.4.0](https://github.com/stratumauth/app/releases/tag/v1.4.0)、ディレクトリ [icons](https://github.com/stratumauth/app/tree/v1.4.0/icons) / [extraicons](https://github.com/stratumauth/app/tree/v1.4.0/extraicons)、GPL-3.0）。
-- 銀行カード／決済カードアイコンの出典：[SVG Credit Card & Payment Icons](https://github.com/aaronfagan/svg-credit-card-payment-icons)（Apache-2.0）。
-- ブランド名およびロゴの商標権は各権利者に帰属します。
-
-## F-Droid contact
-
-For F-Droid metadata or packaging issues, contact: joyin8888@foxmail.com
-
+すべての貢献履歴：[Monica](https://github.com/Monica-Pass/Monica/graphs/contributors) · [F-Droid](https://github.com/Monica-Pass/Monica-Fdroid/graphs/contributors)

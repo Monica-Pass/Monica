@@ -173,17 +173,20 @@ internal class TransferFixture {
         BitwardenMutationSyncBridge.unregister(this)
         val attachmentFacade = AttachmentContainer.facade(context)
         db.passkeyDao().getAllPasskeysSync().filter { it.credentialId == credentialId || it.rpName.startsWith(prefix) }
-            .forEach { passkeys.deletePasskeyByRecordId(it.id) }
+            .forEach { db.passkeyDao().deleteByRecordId(it.id) }
         (db.secureItemDao().getAllItems().first() + db.secureItemDao().getDeletedItemsSync()).distinctBy { it.id }.filter { it.title.startsWith(prefix) || it.keepassDatabaseId in keepassFiles ||
             it.mdbxDatabaseId in mdbxFiles || it.bitwardenVaultId in vaultIds }.forEach {
             attachmentFacade.list(takagi.ru.monica.attachments.model.AttachmentOwner.secureItem(it.id))
-                .forEach { attachment -> attachmentFacade.forgetLocalAttachment(attachment.id) }
-            secureItems.deleteItemById(it.id)
+                .forEach { attachment ->
+                    attachment.localPath?.let { path -> takagi.ru.monica.attachments.storage.AttachmentStorage(context).delete(path) }
+                    db.attachmentDao().deleteById(attachment.id)
+                }
+            db.secureItemDao().deleteItemById(it.id)
         }
         (db.passwordEntryDao().getAllPasswordEntriesSync() + db.passwordEntryDao().getDeletedEntriesSync()).distinctBy { it.id }.filter { it.title.startsWith(prefix) || it.keepassDatabaseId in keepassFiles ||
             it.mdbxDatabaseId in mdbxFiles || it.bitwardenVaultId in vaultIds }.forEach {
             attachmentFacade.purgeByPassword(it.id)
-            passwords.deletePasswordEntryById(it.id)
+            db.passwordEntryDao().deletePasswordEntryById(it.id)
         }
         keepassFiles.keys.forEach {
             KeePassKdbxService.invalidateProcessCache(it)
@@ -191,7 +194,14 @@ internal class TransferFixture {
             db.localKeePassDatabaseDao().deleteDatabaseById(it)
         }
         Mdbx2NativeReadSessions.clear()
-        mdbxFiles.forEach { (id, file) -> db.localMdbxDatabaseDao().deleteDatabaseById(id); mdbx.deleteOwnedVaultFile(file) }
+        mdbxFiles.forEach { (id, file) ->
+            listOf("password","secure","passkey","attachment","manager","token","steam","import","import-resume","manager-batch","manager-delete","manager-move").forEach { kind ->
+                val journal=MdbxOperationJournal(context,security,kind)
+                journal.read(id)?.let { journal.complete(id,it.operationId) }
+            }
+            MdbxImportResumeStore(context).list(id).forEach { MdbxImportResumeStore(context).complete(it.id) }
+            db.localMdbxDatabaseDao().deleteDatabaseById(id); mdbx.deleteOwnedVaultFile(file)
+        }
         vaultIds.forEach {
             takagi.ru.monica.bitwarden.BitwardenVaultPremiumStore.clear(context, it)
             db.bitwardenPendingOperationDao().deleteByVault(it)

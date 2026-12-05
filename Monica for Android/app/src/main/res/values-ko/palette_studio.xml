@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">선택한 팔레트를 다시 누르면 세부 조정할 수 있습니다.</string>
+    <string name="palette_adjust">팔레트 조정</string>
+    <string name="palette_classic">클래식</string>
+    <string name="palette_monet">모네</string>
+    <string name="palette_style">팔레트 스타일</string>
+    <string name="palette_original">원본</string>
+    <string name="palette_soft">부드럽게</string>
+    <string name="palette_vivid">선명하게</string>
+    <string name="palette_mono">단색</string>
+    <string name="palette_contrast">대비</string>
+    <string name="palette_invert">색상 반전</string>
+</resources>

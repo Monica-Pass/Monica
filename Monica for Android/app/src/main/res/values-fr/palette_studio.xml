@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">Touchez à nouveau la palette sélectionnée pour la régler.</string>
+    <string name="palette_adjust">Ajuster la palette</string>
+    <string name="palette_classic">Classiques</string>
+    <string name="palette_monet">Monet</string>
+    <string name="palette_style">Style de palette</string>
+    <string name="palette_original">Original</string>
+    <string name="palette_soft">Doux</string>
+    <string name="palette_vivid">Vif</string>
+    <string name="palette_mono">Monochrome</string>
+    <string name="palette_contrast">Contraste</string>
+    <string name="palette_invert">Inverser les teintes</string>
+</resources>

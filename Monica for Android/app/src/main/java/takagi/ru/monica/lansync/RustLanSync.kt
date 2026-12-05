@@ -19,7 +19,7 @@ internal object RustLanSync {
         if (!available) throw LanSyncException("native_unavailable", operation)
         val response = try { nativeRequest(request.toString()) }
         catch (_: LinkageError) { throw LanSyncException("native_unavailable", operation) }
-        val envelope = JSONObject(response ?: throw LanSyncException("native_unavailable", operation))
+        val envelope = ExactJson.objectValue(response ?: throw LanSyncException("native_unavailable", operation))
         if (!envelope.optBoolean("ok")) throw LanSyncException(envelope.optString("error", "failed"), operation)
         return envelope.getJSONObject("data")
     }

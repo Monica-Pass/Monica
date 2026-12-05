@@ -12,22 +12,27 @@ from verify_mdbx3_bundled_runtime import source_sha256, verify
 def prepare(root: Path, source: Path) -> None:
     verify(root)
     engine = root / "Monica for Android/mdbx-engine"
-    manifest = json.loads((engine / "GLITTER_SOURCE_MANIFEST.json").read_text(encoding="utf-8"))
+    provenance = json.loads((engine / "MDBX3_RUNTIME_PROVENANCE.json").read_text(encoding="utf-8"))
+    manifest = json.loads((engine / provenance["source_manifest"]).read_text(encoding="utf-8"))
+    native = provenance["schema"] == "monica-mdbx-native-integration-provenance-v3"
+    base = manifest["baseCommit" if native else "base_commit"]
+    expected_patch = manifest["patchSha256" if native else "patch_sha256"]
+    files = manifest["inputs" if native else "files"]
     head = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
-    if head != manifest["base_commit"]:
+    if head != base:
         raise ValueError("MDBX checkout does not match the Android source manifest")
     if subprocess.check_output(["git", "-C", str(source), "status", "--porcelain"], text=True).strip():
         raise ValueError("Apply the runtime overlay only to a clean, isolated checkout")
     patch = (engine / manifest["patch"]).resolve()
-    if not patch.is_relative_to(engine) or source_sha256(patch) != manifest["patch_sha256"]:
+    if not patch.is_relative_to(engine) or source_sha256(patch) != expected_patch:
         raise ValueError("MDBX source overlay SHA-256 mismatch")
     subprocess.run(["git", "-C", str(source), "apply", "--check", str(patch)], check=True)
     subprocess.run(["git", "-C", str(source), "apply", str(patch)], check=True)
-    for name, expected in manifest["files"].items():
+    for name, expected in files.items():
         path = (source / name).resolve()
         if not path.is_relative_to(source) or source_sha256(path) != expected:
             raise ValueError(f"Reconstructed MDBX source mismatch: {name}")
-    print(f"Verified {len(manifest['files'])} MDBX source files for the current Android bindings")
+    print(f"Verified {len(files)} MDBX source files for the current Android bindings")
 
 
 if __name__ == "__main__":

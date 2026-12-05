@@ -66,11 +66,7 @@ internal fun PasswordListSingleCardItem(
                             badge = badgeData,
                             modifier = Modifier.padding(
                                 top = 10.dp,
-                                end = when {
-                                    isSelectionMode -> 44.dp
-                                    onToggleFavorite != null -> 52.dp
-                                    else -> 12.dp
-                                }
+                                end = PasswordActionEndInset + PasswordActionSize + 4.dp
                             )
                         )
                     }

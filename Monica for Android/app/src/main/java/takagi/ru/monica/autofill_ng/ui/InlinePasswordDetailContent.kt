@@ -43,6 +43,7 @@ fun InlinePasswordDetailContent(
     resolveCurrent: suspend () -> PasswordEntry? = { password },
     modifier: Modifier = Modifier,
     onAccessibilityFill: (() -> Unit)? = null,
+    showFrameworkFillActions: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -224,7 +225,7 @@ fun InlinePasswordDetailContent(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Button(
+            if (showFrameworkFillActions) Button(
                 onClick = { if (canUseSecrets()) onAutofill() },
                 enabled = readable,
                 modifier = Modifier.fillMaxWidth()
@@ -241,7 +242,7 @@ fun InlinePasswordDetailContent(
                     Text(stringResource(R.string.autofill_accessibility_fill))
                 }
             }
-            if (password.mdbxDatabaseId == null) {
+            if (showFrameworkFillActions && password.mdbxDatabaseId == null) {
                 OutlinedButton(
                     onClick = { if (canUseSecrets()) onAutofillAndSaveUri() },
                     enabled = readable,

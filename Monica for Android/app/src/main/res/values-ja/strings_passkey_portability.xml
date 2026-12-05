@@ -16,4 +16,6 @@
     <string name="passkey_portability_restricted">転送制限あり</string>
     <string name="passkey_portability_unknown">未検証</string>
     <string name="passkey_portability_unknown_hint">キーの機能をチェックできませんでした。ソース データベースのロックを解除して、再試行してください。</string>
+    <string name="passkey_verifying_identity">本人確認中…</string>
+    <string name="passkey_signing_in">ログイン中…</string>
 </resources>

@@ -1,26 +1,30 @@
-# Monica Local Password Vault
+<h1 align="center">Monica Local Password Vault</h1>
 
 <div align="center">
 
 [中文](README.md) | **English** | [日本語](README_JA.md) | [Tiếng Việt](README_VI.md) | [Русский](README_RU.md) | [黑羽川](彩蛋语言备份/README_Nya.md)
 
-<img src="image/themepng.png" alt="Monica App Icon" width="500" />
+<img src="image/themepng.png" alt="Monica App Icon" width="420" />
 
 <p><strong>A local-first password vault that bridges Bitwarden and KeePass</strong></p>
 <p>Android · Local Vault · TOTP · WebDAV Backup</p>
 
-[![Release](https://img.shields.io/github/v/release/Monica-Pass/Monica?style=flat-square)](https://github.com/Monica-Pass/Monica/releases)
-[![Downloads](https://img.shields.io/github/downloads/Monica-Pass/Monica/total?style=flat-square)](https://github.com/Monica-Pass/Monica/releases)
-[![Last Commit](https://img.shields.io/github/last-commit/Monica-Pass/Monica?style=flat-square)](https://github.com/Monica-Pass/Monica/commits)
-[![QQ Group](https://img.shields.io/badge/QQ%20Group-1087865010-12B7F5?style=flat-square&logo=tencentqq&logoColor=white)](https://qm.qq.com/q/2vTdTkHV3u)
-[![Telegram](https://img.shields.io/badge/Telegram-Monica%20Community-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/+IZUDLL-vWOA1Y2U1)
+[![Android 8.0+](image/badges/android-8.svg)](#getting-started) [![Kotlin](image/badges/kotlin.svg)](#getting-started) [![GPL-3.0](https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceGPLv3/licencegplv32.svg)](LICENSE) [![Stars](https://m3-markdown-badges.vercel.app/stars/1/3/Monica-Pass/Monica)](https://github.com/Monica-Pass/Monica/stargazers) [![Issues](https://m3-markdown-badges.vercel.app/issues/1/2/Monica-Pass/Monica)](https://github.com/Monica-Pass/Monica/issues)
 
-[![Afdian](https://img.shields.io/badge/Afdian-JoyinJoester-ea4aaa?style=flat-square)](https://afdian.com/a/JoyinJoester)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-joyinjoester-29ABE0?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/joyinjoester)
-[![PayPal](https://img.shields.io/badge/PayPal-Support%20Monica-FFD140?style=flat-square&logo=paypal&logoColor=00457C)](https://www.paypal.com/ncp/payment/BHSYWK73CA8FW)
-[![Liberapay · EUR](https://img.shields.io/badge/Liberapay-EUR-F6C915?style=flat-square&logo=liberapay&logoColor=black)](https://liberapay.com/JoyinJoester)
-<br>
-<a href="https://trendshift.io/repositories/27059" target="_blank"><img src="https://trendshift.io/api/badge/repositories/27059" alt="JoyinJoester%2FMonica | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+<a href="https://github.com/Monica-Pass/Monica/releases"><img src="image/badges/release.svg" alt="Release" height="24" /></a> <a href="https://github.com/Monica-Pass/Monica/releases"><img src="image/badges/downloads.svg" alt="Downloads" height="24" /></a>
+
+<a href="https://t.me/+IZUDLL-vWOA1Y2U1"><img src="image/badges/telegram-monica.svg" alt="Telegram" height="24" /></a> <a href="https://qm.qq.com/q/2vTdTkHV3u"><img src="image/badges/qq-group.svg" alt="QQ 1087865010" height="24" /></a>
+
+<p align="center">
+  <a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/afdian-joyinjoester.svg" alt="Afdian" height="24" /></a>
+  <a href="https://ko-fi.com/joyinjoester"><img src="image/badges/kofi-support.svg" alt="Ko-fi" height="24" /></a>
+  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/paypal-support.svg" alt="PayPal" height="24" /></a>
+  <a href="https://liberapay.com/JoyinJoester"><img src="image/badges/liberapay-eur.svg" alt="Liberapay" height="24" /></a>
+</p>
+
+<a href="https://trendshift.io/repositories/27059"><img src="https://trendshift.io/api/badge/repositories/27059" alt="Monica | Trendshift" width="250" height="55" /></a>
+
+[Documentation](https://monica-pass.github.io/MonicaDocs/) · [Sponsorship and support](#support) · [Get started](#getting-started) · [Development](#development) · [Community and support](#community) · [Acknowledgments and attribution](#credits) · [Contributors](#contributors)
 
 </div>
 
@@ -33,10 +37,12 @@ Website: https://monica-pass.github.io/MonicaDocs/
 
 > [!IMPORTANT]
 > **Android key environment and backups**: Before enabling or switching OMK / OhMyKeymint, replacing Keystore / KeyMint components, flashing a ROM, or migrating the system on a device that holds vault data, export an independent encrypted backup and verify restoration without overwriting the original vault. Knowing the master password or copying the app data directory alone does not guarantee that every historical record will remain decryptable after such changes.
-
-Version 1.0.331 adds an explicitly confirmed recovery path using the original master password: valid existing recovery material can restore the original MDK and encrypted configuration even when Android Keystore is unavailable. Normal use does not automatically switch backends, and original files and system aliases are retained. This cannot recreate permanently lost keys or prove recovery of hardware-bound or unmigrated historical data.
+>
+> Version 1.0.331 adds an explicitly confirmed recovery path using the original master password: valid existing recovery material can restore the original MDK and encrypted configuration even when Android Keystore is unavailable. Normal use does not automatically switch backends, and original files and system aliases are retained. This cannot recreate permanently lost keys or prove recovery of hardware-bound or unmigrated historical data.
 >
 > If records are already unreadable, preserve the app data and recovery material. Avoid clearing app data, uninstalling the app, or regenerating keys. See [Android key environments and data recovery](Monica%20for%20Android/docs/security/keystore-environment.md) for details and limitations.
+
+<a id="getting-started"></a>
 
 ## User First
 
@@ -101,33 +107,39 @@ If you want to integrate MDBX in another client, start with the [MDBX workspace 
 
 ---
 
-## Support
+<a id="support"></a>
+
+## Sponsorship and support
 
 If Monica helps your workflow, consider supporting development and security improvements.
 
 <div align="center">
-<img src="image/support_author.jpg" alt="Support Monica" width="320"/>
+<a href="image/support_author.jpg"><img src="image/support_author.webp" alt="WeChat and Alipay donation QR codes" width="320"/></a>
 <br/>
 <sub>Scan with WeChat or Alipay</sub>
 </div>
 
 <br/>
 
-<p align="center">
-  <a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW">
-    <img src="https://img.shields.io/badge/PayPal-Support%20Monica-FFD140?style=for-the-badge&amp;logo=paypal&amp;logoColor=003087" alt="Support Monica with PayPal" />
-  </a>
-  <a href="https://liberapay.com/JoyinJoester">
-    <img src="https://img.shields.io/badge/Liberapay-EUR-F6C915?style=for-the-badge&amp;logo=liberapay&amp;logoColor=black" alt="Liberapay · EUR (€)" />
-  </a>
-</p>
+<div align="center">
+<a href="https://afdian.com/a/JoyinJoester"><img src="image/badges/en/pay-afdian.svg" alt="Donate via Afdian" height="48" /></a>&nbsp;&nbsp;
+<a href="https://ko-fi.com/joyinjoester"><img src="image/badges/en/pay-kofi.svg" alt="Donate via Ko-fi" height="48" /></a>
+<br />
+<a href="https://www.paypal.com/ncp/payment/BHSYWK73CA8FW"><img src="image/badges/en/pay-paypal.svg" alt="Donate via PayPal" height="48" /></a>&nbsp;&nbsp;
+<a href="https://liberapay.com/JoyinJoester"><img src="image/badges/en/pay-liberapay.svg" alt="Donate via Liberapay" height="48" /></a>
+</div>
 
 Your support mainly funds:
+
 - Security hardening and audits.
+
 - Android UX and stability improvements.
+
 - Cross-platform consistency and documentation maintenance.
 
 ---
+
+<a id="development"></a>
 
 ## Developer Notes
 
@@ -187,25 +199,53 @@ Contributions via Issues and PRs are welcome.
 
 ---
 
-## Acknowledgments
+<a id="community"></a>
 
-Monica's design, compatibility work, and several feature directions have been inspired and supported by the following excellent open-source projects and software:
+## Community and support
 
-- [Keyguard](https://github.com/AChep/keyguard-app) - reference for Android password manager interaction design and UX.
-- [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer) - inspiration for the Android vault scrollbar style.
-- [Bitwarden](https://bitwarden.com/) - an important reference for the open-source password management ecosystem, vault model, and sync capabilities.
-- [KeePass](https://keepass.info/) - a foundational influence for the local vault philosophy and `.kdbx` ecosystem compatibility.
-- [Stratum Auth](https://github.com/stratumauth/app) - reference for authenticator experience, icon resources, and related compatibility support.
-- [Steam Desktop Authenticator](https://github.com/Jessecar96/SteamDesktopAuthenticator) - reference for Steam maFile format, Steam Guard, and trade confirmation compatibility.
-- [steamguard-cli](https://github.com/dyc3/steamguard-cli) - reference for Steam Guard login, authenticator transfer, and confirmation protocol implementation.
-- [AnotherVaporAuth](https://github.com/freefrank/AnotherVaporAuth) - reference for Steam mobile authenticator, login approval, and confirmation UX.
+Join the conversation on Telegram or QQ. Use GitHub Issues for bug reports and feature requests.
+
+[![Join the Telegram group](https://ziadoua.github.io/m3-Markdown-Badges/badges/Telegram/telegram2.svg)](https://t.me/+IZUDLL-vWOA1Y2U1) [![Join QQ group 1087865010](image/badges/qq-community.svg)](https://qm.qq.com/q/2vTdTkHV3u) [![Report a bug or request a feature on GitHub](https://ziadoua.github.io/m3-Markdown-Badges/badges/Github/github2.svg)](https://github.com/Monica-Pass/Monica/issues) [![Sponsor Monica](https://ziadoua.github.io/m3-Markdown-Badges/badges/Sponsor/sponsor2.svg)](#support)
+
+### F-Droid packaging and contact
+
+For F-Droid metadata or packaging questions, email:
+
+[![Send email](https://ziadoua.github.io/m3-Markdown-Badges/badges/Mail/mail2.svg) joyin8888@foxmail.com](mailto:joyin8888@foxmail.com)
+
+**Friend Links** · [Linux.do](https://linux.do) · [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
 
 ---
 
-## Friend Links
+<a id="credits"></a>
 
-- [Linux.do](https://linux.do)
-- [TinadecOffice](https://github.com/Tinadec/TinadecOffice)
+## Acknowledgments and attribution
+
+Monica's design, compatibility work, and several feature directions have been inspired and supported by the following projects and software:
+
+| Project | Reference and use | License / source |
+| --- | --- | --- |
+| [Keyguard](https://github.com/AChep/keyguard-app) | reference for Android password manager interaction design and UX. | [All Rights Reserved](https://github.com/AChep/keyguard-app/blob/master/LICENSE) |
+| [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer) | inspiration for the Android vault scrollbar style. | [Proprietary License](https://github.com/PixelPlayerHQ/PixelPlayer/blob/master/LICENSE) |
+| [Bitwarden](https://bitwarden.com/) | an important reference for the open-source password management ecosystem, vault model, and sync capabilities. | Clients: [GPL-3.0](https://github.com/bitwarden/clients/blob/main/LICENSE.txt); Server: [AGPL-3.0](https://github.com/bitwarden/server/blob/main/LICENSE.txt); Some components: [Bitwarden License](https://github.com/bitwarden/clients/blob/main/LICENSE_BITWARDEN.txt) |
+| [KeePass](https://keepass.info/) | a foundational influence for the local vault philosophy and `.kdbx` ecosystem compatibility. | [GPL-2.0-or-later](https://keepass.info/help/v2/license.html) |
+| [Stratum Auth](https://github.com/stratumauth/app) | Authenticator icons from v1.4.0: icons / extraicons. | GPL-3.0 · [v1.4.0](https://github.com/stratumauth/app/releases/tag/v1.4.0) · [icons](https://github.com/stratumauth/app/tree/v1.4.0/icons) / [extraicons](https://github.com/stratumauth/app/tree/v1.4.0/extraicons) |
+| [Steam Desktop Authenticator](https://github.com/Jessecar96/SteamDesktopAuthenticator) | reference for Steam maFile format, Steam Guard, and trade confirmation compatibility. | [MIT](https://github.com/Jessecar96/SteamDesktopAuthenticator/blob/master/LICENSE) |
+| [steamguard-cli](https://github.com/dyc3/steamguard-cli) | reference for Steam Guard login, authenticator transfer, and confirmation protocol implementation. | [GPL-3.0](https://github.com/dyc3/steamguard-cli/blob/master/LICENSE) |
+| [AnotherVaporAuth](https://github.com/freefrank/AnotherVaporAuth) | reference for Steam mobile authenticator, login approval, and confirmation UX. | [MIT](https://github.com/freefrank/AnotherVaporAuth/blob/main/LICENSE) |
+| [SVG Credit Card & Payment Icons](https://github.com/aaronfagan/svg-credit-card-payment-icons) | Bank card and payment icons. | [Apache-2.0](https://github.com/aaronfagan/svg-credit-card-payment-icons/blob/main/LICENSE) |
+| [HyperPasskey](https://github.com/Howard20181/HyperPasskey) | Parts of the optional HyperOS hooks. | [GPL-3.0](Monica%20for%20Android/app/src/main/assets/licenses/HyperPasskey-GPL-3.0.txt) · [Attribution](Monica%20for%20Android/app/src/main/assets/licenses/hyperos-builtins.txt) |
+| [CredentialProviderManager](https://github.com/dingwen07/CredentialProviderManager) | Credential-provider and system-settings diagnostics reference. | GPL-3.0 · [Attribution](Monica%20for%20Android/app/src/main/assets/licenses/hyperos-builtins.txt) |
+| [password-manager-switch](https://github.com/cr-zhichen/password-manager-switch) | Shizuku default password manager settings logic. | [MIT](Monica%20for%20Android/app/src/main/assets/licenses/password-manager-switch.txt) |
+| [ImageToolbox](https://github.com/T8RIN/ImageToolbox) | Filled slider track and floral thumb, adapted from T8RIN. | [Apache-2.0](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox-Apache-2.0.txt) · [Attribution](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox.txt) |
+
+Brand names and logos remain the property of their respective owners.
+
+### License
+
+Copyright (c) 2025 JoyinJoester
+
+Monica is released under [GNU General Public License v3.0](LICENSE).
 
 ---
 
@@ -213,61 +253,42 @@ Monica's design, compatibility work, and several feature directions have been in
 
 [![Star History Chart](https://api.star-history.com/svg?repos=Monica-Pass/Monica&type=Date)](https://star-history.com/#Monica-Pass/Monica&Date)
 
----
+[Trendshift](https://trendshift.io/repositories/27059)
+
+<a id="contributors"></a>
 
 ## Contributors
 
-![Contributors](.github/assets/contributor-flag.svg)
+Thank you to everyone contributing code, translations, testing, reports and documentation.
 
----
+<p align="center">
+  <img src=".github/assets/contributor-flag.svg" alt="Contributors" width="660" />
+</p>
 
-## Community and support
+GitHub contributor accounts from the main Monica and F-Droid repositories, with duplicate accounts listed once.
 
-- Telegram group: [Join the Monica community](https://t.me/+IZUDLL-vWOA1Y2U1)
+<!-- contributors:start -->
+<table align="center">
+<tbody>
+<tr>
+  <td align="center"><a href="https://github.com/JoyinJoester"><img src="https://avatars.githubusercontent.com/u/87232423?v=4&amp;s=96" width="64" height="64" alt="JoyinJoester" /><br /><sub><b>JoyinJoester</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Junyxor"><img src="https://avatars.githubusercontent.com/u/130233273?v=4&amp;s=96" width="64" height="64" alt="Junyxor" /><br /><sub><b>Junyxor</b></sub></a></td>
+  <td align="center"><a href="https://github.com/aiguozhi123456"><img src="https://avatars.githubusercontent.com/u/126325311?v=4&amp;s=96" width="64" height="64" alt="aiguozhi123456" /><br /><sub><b>aiguozhi123456</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Mrmiaomrzh"><img src="https://avatars.githubusercontent.com/u/189438881?v=4&amp;s=96" width="64" height="64" alt="Mrmiaomrzh" /><br /><sub><b>Mrmiaomrzh</b></sub></a></td>
+  <td align="center"><a href="https://github.com/Chaniug"><img src="https://avatars.githubusercontent.com/u/35595273?v=4&amp;s=96" width="64" height="64" alt="Chaniug" /><br /><sub><b>Chaniug</b></sub></a></td>
+  <td align="center"><a href="https://github.com/claude"><img src="https://avatars.githubusercontent.com/u/81847?v=4&amp;s=96" width="64" height="64" alt="claude" /><br /><sub><b>claude</b></sub></a></td>
+  <td align="center"><a href="https://github.com/buzhidao10068"><img src="https://avatars.githubusercontent.com/u/200157145?v=4&amp;s=96" width="64" height="64" alt="buzhidao10068" /><br /><sub><b>buzhidao10068</b></sub></a></td>
+  <td align="center"><a href="https://github.com/tommynok"><img src="https://avatars.githubusercontent.com/u/69355171?v=4&amp;s=96" width="64" height="64" alt="tommynok" /><br /><sub><b>tommynok</b></sub></a></td>
+</tr>
+<tr>
+  <td align="center"><a href="https://github.com/qisumi"><img src="https://avatars.githubusercontent.com/u/29310111?v=4&amp;s=96" width="64" height="64" alt="qisumi" /><br /><sub><b>qisumi</b></sub></a></td>
+  <td align="center"><a href="https://github.com/1parado"><img src="https://avatars.githubusercontent.com/u/98088789?v=4&amp;s=96" width="64" height="64" alt="1parado" /><br /><sub><b>1parado</b></sub></a></td>
+  <td align="center"><a href="https://github.com/XMZO"><img src="https://avatars.githubusercontent.com/u/50775621?v=4&amp;s=96" width="64" height="64" alt="XMZO" /><br /><sub><b>XMZO</b></sub></a></td>
+  <td align="center"><a href="https://github.com/wzcv"><img src="https://avatars.githubusercontent.com/u/16702445?v=4&amp;s=96" width="64" height="64" alt="wzcv" /><br /><sub><b>wzcv</b></sub></a></td>
+  <td align="center"><a href="https://github.com/wan-ans"><img src="https://avatars.githubusercontent.com/u/104829459?v=4&amp;s=96" width="64" height="64" alt="wan-ans" /><br /><sub><b>wan-ans</b></sub></a></td>
+</tr>
+</tbody>
+</table>
+<!-- contributors:end -->
 
----
-
-## License
-
-Copyright (c) 2025 JoyinJoester
-
-Monica is released under [GNU General Public License v3.0](LICENSE).
-
-## Third-Party Icon Attribution
-
-- This project locally bundles icon assets from the [Stratum Auth app](https://github.com/stratumauth/app) (version [v1.4.0](https://github.com/stratumauth/app/releases/tag/v1.4.0), directories [icons](https://github.com/stratumauth/app/tree/v1.4.0/icons) / [extraicons](https://github.com/stratumauth/app/tree/v1.4.0/extraicons), GPL-3.0).
-- Bank card/payment icon source: [SVG Credit Card & Payment Icons](https://github.com/aaronfagan/svg-credit-card-payment-icons) (Apache-2.0).
-- Brand names and logos remain the property of their respective owners.
-
-## F-Droid contact
-
-For F-Droid metadata or packaging issues, contact: joyin8888@foxmail.com
-
-
-
-## HyperOS references and acknowledgments
-
-Monica's HyperOS compatibility work benefits from these open-source projects:
-
-- [Howard20181/HyperPasskey](https://github.com/Howard20181/HyperPasskey) (GPL-3.0): source for parts of the optional built-in hooks covering Security Center configuration resets, system settings pages, credential selection and cross-device compatibility.
-- [dingwen07/CredentialProviderManager](https://github.com/dingwen07/CredentialProviderManager) (GPL-3.0): design reference for credential-provider, autofill-service and system-configuration diagnostics.
-- [cr-zhichen/password-manager-switch](https://github.com/cr-zhichen/password-manager-switch) (MIT): source for the default password manager helper's secure-settings read/write, verification and restoration logic.
-
-See the [HyperOS attribution notice](Monica%20for%20Android/app/src/main/assets/licenses/hyperos-builtins.txt) for the referenced revisions and adaptation scope. The [HyperPasskey GPL-3.0 license](Monica%20for%20Android/app/src/main/assets/licenses/HyperPasskey-GPL-3.0.txt) and [password-manager-switch MIT notice](Monica%20for%20Android/app/src/main/assets/licenses/password-manager-switch.txt) are bundled with the app. The built-in module in 1.0.328 is experimental, disabled by default, requires a compatible module framework and has not been tested on physical HyperOS devices.
-
-### Shizuku default password manager / 默认密码管理器
-
-The Android 14+ helper in developer and autofill settings adapts the secure-settings transaction logic from [cr-zhichen/password-manager-switch](https://github.com/cr-zhichen/password-manager-switch) (MIT, copyright 2026 cr-zhichen). It targets the installed Monica edition for the current Android user, verifies writes, and supports restoring the previous configuration. The original MIT notice is included in [MIT notice](Monica%20for%20Android/app/src/main/assets/licenses/password-manager-switch.txt).
-
-开发者设置与自动填充设置中的 Shizuku 入口参考上述原项目（MIT），用于 HyperOS 隐藏第三方密码管理器设置入口的情况。仅设置当前 Monica 版本，不导入原项目的自更新等功能；系统设置读回成功不代表所有 HyperOS 通行密钥流程均已验证。
-
-On multi-user devices, Shizuku may also require Monica to be installed for the owner user before starting the helper for a secondary user. Only the calling user settings are changed.
-多用户设备上，Shizuku 可能需要主用户也安装 Monica 才能启动副用户的辅助服务；实际更改仍限定于调用用户。
-
-## ImageToolbox slider attribution
-
-The filled slider track and rotating floral thumb are adapted from [T8RIN/ImageToolbox](https://github.com/T8RIN/ImageToolbox), specifically `FancySlider.kt` and `MaterialStarShape.kt`, by T8RIN (Malik Mukhametzyanov), under Apache-2.0. Monica uses Material3 input handling, distance-based rotation in either direction, and drag haptics that respect app/system preferences. The [attribution notice](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox.txt) records the revision and modifications; the complete [Apache-2.0 license](Monica%20for%20Android/app/src/main/assets/licenses/ImageToolbox-Apache-2.0.txt) is bundled with the app.
-
-Interaction strength also follows ImageToolbox’s 1/light (CONTEXT_CLICK) and 2/strong (LONG_PRESS) choices. Monica adds a test button and one touch-attributed fallback for rejected requests, while respecting the system feedback setting.
-
-Selection toolbars also take visual inspiration from ImageToolbox’s filled circular icon buttons; Monica implements its own theme contrast and narrow-screen layout.
+Full contribution history：[Monica](https://github.com/Monica-Pass/Monica/graphs/contributors) · [F-Droid](https://github.com/Monica-Pass/Monica-Fdroid/graphs/contributors)

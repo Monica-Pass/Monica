@@ -13,11 +13,38 @@ class InterfaceScaleTest {
     }
 
     @Test
-    fun densityScalingPreservesDefaultAndAppliesBoundsPredictably() {
+    fun newDefaultAndAllLegacyDetentsKeepTheirPhysicalScale() {
+        assertEquals(90, InterfaceScale.normalizePercent(null))
+        assertEquals(100f, InterfaceScale.displayPercent(90), 0f)
+        assertEquals(396, InterfaceScale.calculateEffectiveDpi(440, InterfaceScale.DEFAULT_PERCENT))
+        for (stored in 80..120) {
+            val shown = InterfaceScale.displayPercent(stored)
+            assertEquals(stored, InterfaceScale.systemPercent(shown))
+            assertEquals(stored, InterfaceScale.systemPercent(kotlin.math.round(shown)))
+            assertEquals(3f * stored / 100f, InterfaceScale.calculateDensity(3f, stored), 0f)
+        }
+    }
+
+    @Test
+    fun densityScalingPreservesStoredSizesAndAppliesBoundsPredictably() {
         assertEquals(3f, InterfaceScale.calculateDensity(3f, 100), 0.0001f)
         assertEquals(2.4f, InterfaceScale.calculateDensity(3f, 80), 0.0001f)
         assertEquals(3.6f, InterfaceScale.calculateDensity(3f, 120), 0.0001f)
         assertEquals(2.4f, InterfaceScale.calculateDensity(3f, 20), 0.0001f)
+    }
+
+    @Test
+    fun wholePercentChoicesAreExactAndLegacyValuesStayUnchanged() {
+        for (shown in 90..130) {
+            val system = InterfaceScale.resolveSystemPercent(80, shown)
+            assertEquals(shown.toFloat(), InterfaceScale.displayPercent(system), .0001f)
+            assertEquals(3f * .9f * shown / 100f, InterfaceScale.calculateDensity(3f, system), .0001f)
+        }
+        for (stored in 80..120) {
+            assertEquals(stored.toFloat(), InterfaceScale.resolveSystemPercent(stored, null), 0f)
+        }
+        assertEquals(81f, InterfaceScale.resolveSystemPercent(120, 10), 0f)
+        assertEquals(117f, InterfaceScale.resolveSystemPercent(80, 180), 0f)
     }
 
     @Test

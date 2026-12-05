@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_title">"Sincronização automática"</string>
     <string name="mdbx_auto_sync_manual_hint">"Desativada · Sincronize manualmente quando necessário"</string>
     <string name="mdbx_auto_sync_enabled_hint">"Envia ao salvar; verifica atualizações enquanto desbloqueado em primeiro plano"</string>
+    <string name="mdbx_remote_move_hint">Ao mover um cofre com sincronização incremental, copie o arquivo .mdbx e a pasta .mdbx.sync correspondente. A pasta contém as alterações posteriores e os anexos.</string>
 </resources>

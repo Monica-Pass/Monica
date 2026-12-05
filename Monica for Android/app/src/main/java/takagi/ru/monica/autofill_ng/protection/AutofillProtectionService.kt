@@ -50,7 +50,7 @@ class AutofillProtectionService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
         } catch (error: RuntimeException) {
-            Log.w("AutofillProtection", "Could not start foreground protection", error)
+            takagi.ru.monica.autofill_ng.core.AutofillLogger.w("AutofillProtection", "Could not start foreground protection", error)
             AutofillProtection.runtime.value = ProtectionRuntime.STOPPED
             stopSelf()
             return START_NOT_STICKY

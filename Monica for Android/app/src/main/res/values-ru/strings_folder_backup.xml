@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">Неполная или непроверенная — не считается успешной копией</string>
     <string name="folder_backup_permanent">Ручная копия · хранится постоянно</string>
     <string name="folder_backup_restore">Восстановить копию</string>
+    <string name="folder_backup_new_password_hint">Используйте отдельный пароль. Сохраните его для восстановления копий.</string>
+    <string name="folder_backup_rules">Правила копирования</string>
 </resources>

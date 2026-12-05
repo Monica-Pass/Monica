@@ -16,4 +16,6 @@
     <string name="passkey_portability_restricted">Chuyển khoản bị hạn chế</string>
     <string name="passkey_portability_unknown">Chưa được xác minh</string>
     <string name="passkey_portability_unknown_hint">Không thể kiểm tra khả năng chính. Mở khóa cơ sở dữ liệu nguồn và thử lại.</string>
+    <string name="passkey_verifying_identity">Đang xác minh danh tính…</string>
+    <string name="passkey_signing_in">Đang đăng nhập…</string>
 </resources>

@@ -251,7 +251,7 @@
     <string name="separate_username_account_title">用户名/账号分离</string>
     <string name="separate_username_account_desc">实验功能：将“账号”作为独立登录标识，自动填充时优先填账号而不是邮箱别名</string>
     <string name="group_mode_menu_title">堆叠方式</string>
-    <string name="group_mode_smart">智能堆叠（备注>网站>应用>标题）</string>
+    <string name="group_mode_smart">智能堆叠</string>
     <string name="group_mode_smart_desc">优先备注，其次网站/应用，最后标题</string>
     <string name="group_mode_note">按备注堆叠</string>
     <string name="group_mode_note_desc">取备注首个非空行</string>
@@ -785,11 +785,11 @@
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
-    <string name="oled_pure_black">OLED绝对深色</string>
-    <string name="oled_pure_black_description">在深色模式下将背景和表面容器强制切换为纯黑。</string>
+    <string name="oled_pure_black">Amoled 模式</string>
+    <string name="oled_pure_black_description">深色模式下保留纯黑背景，用深灰色区分卡片。</string>
     <string name="oled_pure_black_dark_mode_hint">仅在应用处于深色模式时生效。</string>
-    <string name="appearance_sheet_description">选择应用外观模式，并决定深色表面是否切换为 OLED 绝对深色。</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED绝对深色</string>
+    <string name="appearance_sheet_description">选择应用外观，并设置是否启用 Amoled 模式。</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Amoled 模式</string>
 
     <!-- Auto Lock Options -->
     <string name="auto_lock_immediately">立即</string>
@@ -1660,6 +1660,13 @@
     <string name="webdav_connection_success">连接成功</string>
     <string name="webdav_connection_failed">连接失败: %s</string>
     <string name="webdav_fill_all_fields">请输入服务器地址</string>
+    <string name="webdav_backup_subfolder">保存在子目录中</string>
+    <string name="webdav_backup_subfolder_description">备份文件放在服务器地址下的文件夹中。关闭后直接写入该地址。</string>
+    <string name="webdav_backup_subfolder_name">文件夹名</string>
+    <string name="webdav_backup_subfolder_name_hint">一个文件夹名，不含 / 或 \\</string>
+    <string name="webdav_backup_subfolder_name_required">请输入文件夹名，或关闭子目录</string>
+    <string name="webdav_backup_subfolder_name_invalid">文件夹名不能包含 / 或 \\，也不能是 . 或 ..</string>
+    <string name="webdav_backup_address_missing">服务器地址不存在：%1$s。请创建该地址，或开启子目录。</string>
     <string name="webdav_backup_list">备份列表</string>
     <string name="webdav_no_backups">未找到备份</string>
     <string name="delete_backup">删除备份</string>
@@ -2231,7 +2238,7 @@
     <string name="custom_mnemonic_words_optional">自定义助记词（可选）</string>
     <string name="custom_mnemonic_words_placeholder">例如: 云 河 枫叶</string>
     <string name="custom_mnemonic_words_hint">可用空格或逗号分隔多个词，生成时会混入这些词。</string>
-    <string name="generator_history_description">通过自动填充生成并使用的密码将显示在这里</string>
+    <string name="generator_history_description">每次生成的密码都会保留。“仅生成”保留最近 50 条未使用结果；已复制、已使用和旧历史另保留 50 条。复制或保存会更新同一条记录。</string>
     <string name="character_types">字符类型</string>
     <string name="include_uppercase">包含大写字母 (A-Z)</string>
     <string name="include_lowercase">包含小写字母 (a-z)</string>
@@ -4358,7 +4365,7 @@
     <string name="wallet_stack_selected_count">已选择 %1$d 张卡片</string>
     <string name="wallet_stack_add_to_existing">加入已有卡叠</string>
     <string name="wallet_stack_manage">管理卡叠</string>
-    <string name="wallet_stack_manage_hint">调整卡片顺序，或将卡片移出卡叠。移出的卡片会在卡包中单独显示。</string>
+    <string name="wallet_stack_manage_hint">长按拖动调整顺序。移出的卡片仍会在卡包中单独显示。</string>
     <string name="wallet_stack_unavailable_card">暂不可用的卡片</string>
     <string name="wallet_stack_remove_card">移出卡叠</string>
     <string name="wallet_stack_single_hint">少于两张卡片时，保存后将自动解散卡叠。</string>

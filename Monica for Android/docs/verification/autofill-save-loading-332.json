@@ -1,0 +1,75 @@
+{
+  "version": "1.0.332",
+  "environment": "MuMu API35 x86_64 synthetic test user",
+  "performance": [
+    {
+      "scenario": "room rows=3000",
+      "before": {
+        "samplesMs": [
+          234.959983,
+          174.721406,
+          162.851731
+        ],
+        "medianMs": 174.721406
+      },
+      "after": {
+        "samplesMs": [
+          94.918254,
+          74.042953,
+          65.062885
+        ],
+        "medianMs": 74.042953
+      },
+      "reductionPercent": 57.62227726120748
+    },
+    {
+      "scenario": "native vaults=1 loginsPerVault=100 cardsPerVault=100",
+      "before": {
+        "samplesMs": [
+          497.360815,
+          300.385254,
+          276.731777
+        ],
+        "medianMs": 300.385254
+      },
+      "after": {
+        "samplesMs": [
+          248.481018,
+          187.506715,
+          162.175163
+        ],
+        "medianMs": 187.506715
+      },
+      "reductionPercent": 37.57792284970153
+    },
+    {
+      "scenario": "native vaults=4 loginsPerVault=100 cardsPerVault=100",
+      "before": {
+        "samplesMs": [
+          971.157602,
+          932.057759,
+          916.943861
+        ],
+        "medianMs": 932.057759
+      },
+      "after": {
+        "samplesMs": [
+          572.988865,
+          522.353074,
+          511.380602
+        ],
+        "medianMs": 522.353074
+      },
+      "reductionPercent": 43.95700599494715
+    }
+  ],
+  "jvmTestsPerEdition": 56,
+  "uniquePassingDeviceMethodsPerEdition": 35,
+  "mainFirstBatch": {
+    "tests": 35,
+    "failures": 8
+  },
+  "releaseUpgrade": true,
+  "sharedSourceFiles": 13,
+  "limits": "MuMu API35/x86_64; synthetic vaults and test-signed R8 upgrade. No physical OEM device or real cloud account. Scanner timing is not total cold-start time; KDF/secure storage/device speed still apply."
+}

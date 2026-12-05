@@ -22,7 +22,7 @@ class WalletStackNativeDecodeTest {
             assertEquals(projectWalletStacksKotlin(cards, stacks, selectionMode = selection),
                 decodeWalletStackProjection(cards, stacks, selection, indices))
         }
-        val group = decodeWalletStackProjection(cards, stacks, false, indices)!!.first() as WalletStackListEntry.Stack
+        val group = decodeWalletStackProjection(cards, stacks, false, indices)!!.filterIsInstance<WalletStackListEntry.Stack>().first()
         assertSame(stacks[1], group.stack)
         assertSame(cards[2], group.cover)
     }
@@ -32,7 +32,7 @@ class WalletStackNativeDecodeTest {
         val stack = WalletStack("trip", listOf(1, 2, 3), coverId = 3)
         val selection = decodeWalletStackProjection(cards, listOf(stack), true, intArrayOf(1, 1, 0, 1, 1, 1, 0))!!
         assertEquals(projectWalletStacksKotlin(cards, listOf(stack), selectionMode = true), selection)
-        val header = selection.first() as WalletStackListEntry.SelectionHeader
+        val header = selection.filterIsInstance<WalletStackListEntry.SelectionHeader>().first()
         assertSame(cards[1], header.cover)
         assertSame(stack, header.stack)
         assertEquals(listOf(1L, 2L, 3L), stack.memberIds)

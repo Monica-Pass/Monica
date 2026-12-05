@@ -260,6 +260,8 @@ class DatabaseTransferInstrumentedTest {
             } catch (_: CancellationException) { }
             assertEquals(1, importedPasswords(target).size)
             assertEquals(1, mdbx.readStoredEntries(target.databaseId).count { !it.deleted })
+            assertTrue(runCatching { importer.apply(content, target) }.isFailure)
+            ImportDestinationWriter.resumePending(context, target.databaseId)
             assertEquals(0, importer.apply(content, target).imported)
         }
     }
@@ -383,26 +385,22 @@ class DatabaseTransferInstrumentedTest {
                     }
                     fail("Cancellation must stop before the next native batch")
                 } catch (_: CancellationException) { }
-                val committed = importedPasswords(target)
-                assertEquals(256, committed.size)
-                assertEquals(committed.size, mdbx.readStoredEntries(target.databaseId).count { !it.deleted })
+                val committed = mdbx.readStoredEntries(target.databaseId).filterNot { it.deleted }
+                assertEquals(64, committed.size)
+                assertEquals("Uncommitted drafts remain recoverable", size, importedPasswords(target).size)
+                assertTrue(runCatching { importer.apply(content, target) }.isFailure)
                 val progress = mutableListOf<Long>()
-                val result = importer.apply(content, target, progress = TransferProgressReporter {
+                ImportDestinationWriter.resumePending(context, target.databaseId, TransferProgressReporter {
                     if (it.phase == TransferPhase.WRITING && it.completed > 0) progress += it.completed
                 })
-                assertEquals(size - committed.size, result.imported)
-                assertEquals(committed.size, result.skipped)
-                assertEquals(0, result.failed)
                 assertEquals(size, importedPasswords(target).size)
                 val native = mdbx.readStoredEntries(target.databaseId).filterNot { it.deleted }
                 assertEquals(rows.map { it.title }.toSet(), native.map { it.title }.toSet())
                 assertTrue(native.all { JSONObject(it.payloadJson).getString("password_plain") == rawPassword })
-                assertTrue((listOf(0L) + progress).zipWithNext().all { (before, after) -> after - before in 1..256 })
-                val report = File(context.getExternalFilesDir(null), "database-transfer-validation").apply { mkdirs() }
-                File(report, "mdbx-large-import.txt").writeText(
-                    "Rows: $size\nCommitted before cancellation: ${committed.size}\n" +
-                        "Retry imported: ${result.imported}; skipped: ${result.skipped}; failed: ${result.failed}\n" +
-                        "Retry batch acknowledgements: ${progress.joinToString()}\n")
+                assertTrue((listOf(committed.size.toLong()) + progress).zipWithNext().all { (before, after) -> after - before in 1..64 })
+                assertTrue(MdbxImportResumeStore(context).list(target.databaseId).isEmpty())
+                val result = importer.apply(content, target)
+                assertEquals(0, result.imported); assertEquals(size, result.skipped); assertEquals(0, result.failed)
             } finally {
                 importingJob.cancel()
                 // The fixture owns this database. Remove its projections in Room directly;
@@ -489,7 +487,7 @@ class DatabaseTransferInstrumentedTest {
         }
     }
 
-    @Test fun mdbxImportRetriesLargeTitleGroupsOnlyAfterNativeRollback() = runBlocking {
+    @Test fun mdbxImportBoundsLargeTitlesAlongsidePayload() = runBlocking {
         scenario {
             val target = mdbx()
             val before = mdbx.withReadVaultForSync(target.databaseId) { _, vault -> vault.listCommitHistory(100u, null).items.size }
@@ -504,11 +502,11 @@ class DatabaseTransferInstrumentedTest {
                 })
                 assertEquals(rows.size, result.imported)
                 assertEquals(0, result.failed)
-                assertEquals(listOf(20L, 40L), acknowledgements)
+                assertEquals((2L..40L step 2).toList(), acknowledgements)
                 assertEquals(rows.map { it.title }.toSet(), importedPasswords(target).map { it.title }.toSet())
                 assertEquals(rows.size, mdbx.readStoredEntries(target.databaseId).size)
                 val after = mdbx.withReadVaultForSync(target.databaseId) { _, vault -> vault.listCommitHistory(100u, null).items.size }
-                assertEquals("The failed parent must not leave a commit or acknowledge rows", 2, after - before)
+                assertEquals("Each title-aware bounded batch commits once", 20, after - before)
             } finally {
                 db.passwordEntryDao().deleteAllByMdbxDatabaseId(target.databaseId)
             }

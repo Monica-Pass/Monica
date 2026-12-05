@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.viewmodel
 
+import takagi.ru.monica.bitwarden.BitwardenVaultLabels
 import takagi.ru.monica.bitwarden.sync.SyncBlockReason
 
 import takagi.ru.monica.utils.AppLocaleStringResolver
@@ -1941,7 +1942,7 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
                 val offlineReadyCount = maxOf(result.availableOfflineCount, warmedCount)
                 val syncSummary = BitwardenSyncSummary(
                     vaultId = vault.id,
-                    vaultLabel = vault.displayName?.takeIf { it.isNotBlank() } ?: vault.email,
+                    vaultLabel = BitwardenVaultLabels.label(getApplication(), vault),
                     appliedChangeCount = result.appliedChangeCount,
                     offlineReadyCount = offlineReadyCount,
                     conflictCount = result.conflictCount,

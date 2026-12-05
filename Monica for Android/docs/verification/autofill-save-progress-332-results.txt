@@ -1,0 +1,77 @@
+Final targeted validation: regular 39/39; F-Droid 38/39 then corrected partial-progress UI retry group 6/6.
+Both editions: 61 JVM tests, 0 failures/errors/skips; R8 same-signature upgrade old data/new write/backup/cold read passed.
+Earlier failures and fixture corrections are detailed in the accompanying report; full settings target sweep is not all green.
+
+scope-main-regression03
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=0 scanMs=51.952846
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=1 scanMs=32.787778
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=2 scanMs=30.283043
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=0 scanMs=349.749957
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=1 scanMs=284.265068
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=2 scanMs=207.329252
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=0 scanMs=901.590318
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=1 scanMs=752.431581
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=2 scanMs=635.85026
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 blockedWorker firstActionMs=207
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 blockedWorker clickToEditorMs=432
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=0 activityToEditorMs=1268
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=1 activityToEditorMs=1182
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=2 activityToEditorMs=1103
+Time: 98.011
+OK (39 tests)
+
+scope-fd-regression02
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=0 scanMs=53.70898
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=1 scanMs=45.23378
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=2 scanMs=30.700278
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=0 scanMs=430.122899
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=1 scanMs=370.207671
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=2 scanMs=288.979916
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=0 scanMs=1060.178614
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=1 scanMs=713.78676
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=2 scanMs=617.331214
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 blockedWorker firstActionMs=274
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 blockedWorker clickToEditorMs=517
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=0 activityToEditorMs=2106
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=1 activityToEditorMs=1653
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=2 activityToEditorMs=1660
+Time: 125.822
+Tests run: 39,  Failures: 1
+
+scope-fd-retry03
+Time: 14.947
+OK (6 tests)
+
+scope-baseline-isolated01
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=0 scanMs=188.026817
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=1 scanMs=131.597877
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=2 scanMs=96.85184
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=0 scanMs=430.673979
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=1 scanMs=303.593718
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=2 scanMs=246.265435
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=0 scanMs=845.981207
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=1 scanMs=820.852786
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=2 scanMs=882.552267
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=0 activityToEditorMs=2950
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=1 activityToEditorMs=1766
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=2 activityToEditorMs=2185
+Time: 20.588
+OK (3 tests)
+
+scope-main-isolated01
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=0 scanMs=95.280177
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=1 scanMs=39.015002
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 room rows=3000 round=2 scanMs=35.443809
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=0 scanMs=393.824752
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=1 scanMs=269.555886
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=1 loginsPerVault=100 cardsPerVault=100 round=2 scanMs=247.572243
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=0 scanMs=919.500807
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=1 scanMs=753.531249
+INSTRUMENTATION_STATUS: stream=SAVE_LOAD332 native vaults=4 loginsPerVault=100 cardsPerVault=100 round=2 scanMs=854.936627
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 blockedWorker firstActionMs=994
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 blockedWorker clickToEditorMs=1715
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=0 activityToEditorMs=1918
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=1 activityToEditorMs=1755
+INSTRUMENTATION_STATUS: stream=SAVE_MIXED332 round=2 activityToEditorMs=1490
+Time: 34.506
+OK (5 tests)

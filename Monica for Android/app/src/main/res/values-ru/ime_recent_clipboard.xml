@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">Недавно скопировано</string>
+    <string name="ime_clipboard_paste">Вставить недавно скопированный текст</string>
+    <string name="ime_clipboard_dismiss">Скрыть подсказку буфера обмена</string>
+</resources>

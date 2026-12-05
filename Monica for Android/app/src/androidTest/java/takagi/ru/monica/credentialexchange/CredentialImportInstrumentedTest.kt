@@ -16,6 +16,10 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
+import takagi.ru.monica.bitwarden.service.BitwardenSyncIssues
+import takagi.ru.monica.bitwarden.service.SyncIssueKind
+import takagi.ru.monica.bitwarden.service.SyncIssuePhase
+import takagi.ru.monica.bitwarden.service.SyncIssueReason
 import takagi.ru.monica.bitwarden.service.BitwardenSyncService
 import takagi.ru.monica.data.PasskeyEntry
 import takagi.ru.monica.keepass.KeePassDxPasskeyCodec
@@ -98,15 +102,26 @@ class CredentialImportInstrumentedTest {
             assertTrue(result.queuedToBitwarden)
             val vault = checkNotNull(db.bitwardenVaultDao().getVaultById(target.databaseId))
             val sync = BitwardenSyncService(context)
+            val issues = BitwardenSyncIssues()
+            suspend fun uploadAndReadPasskeyIssues() = issues.begin(vault.id).let { attempt ->
+                sync.uploadLocalEntries(vault, accessToken, vaultKey, attempt)
+                attempt.finish()
+                issues.reports.value.getValue(vault.id).items.filter { it.kind == SyncIssueKind.PASSKEY }
+            }
+            val original = importedKeys(target).single()
             remote.rejectWrites = true
-            sync.uploadLocalEntries(vault, accessToken, vaultKey)
+            val rejected = uploadAndReadPasskeyIssues().single()
+            assertEquals("passkey:" + original.id, rejected.itemId)
+            assertEquals(SyncIssuePhase.CREATE, rejected.phase)
+            assertEquals(SyncIssueReason.REJECTED, rejected.reason)
+            assertEquals(original.privateKeyAlias, importedKeys(target).single().privateKeyAlias)
             assertTrue(remote.created.isEmpty())
             assertNull(importedPasswords(target).single().bitwardenCipherId)
             assertEquals("FAILED", importedKeys(target).single().syncStatus)
             assertTrue(db.passkeyDao().getLocalEntriesPendingUpload(target.databaseId)
                 .any { it.id == importedKeys(target).single().id })
             remote.rejectWrites = false
-            sync.uploadLocalEntries(vault, accessToken, vaultKey)
+            assertTrue(uploadAndReadPasskeyIssues().isEmpty())
             assertEquals(2, remote.created.size)
             fun plain(cipher: JSONObject, value: String): String {
                 val encryptedKey = cipher.optString("key").takeIf { it.isNotBlank() && it != "null" }
@@ -127,6 +142,21 @@ class CredentialImportInstrumentedTest {
             assertEquals("SYNCED", importedKeys(target).single().syncStatus)
             sync.uploadLocalEntries(vault, accessToken, vaultKey)
             assertEquals("Retry after acknowledgement must not upload duplicates", 2, remote.created.size)
+
+            val restricted = original.copy(id = 0, credentialId = java.util.UUID.randomUUID().toString(),
+                rpName = "$prefix-restricted", boundPasswordId = null, backupEligible = false,
+                backupState = false, bitwardenCipherId = null, syncStatus = "PENDING")
+            val restrictedId = db.passkeyDao().insertCopy(restricted)
+            val issue = uploadAndReadPasskeyIssues().single()
+            assertEquals("passkey:" + restrictedId, issue.itemId)
+            assertEquals(SyncIssuePhase.CREATE, issue.phase)
+            assertEquals(SyncIssueReason.REJECTED, issue.reason)
+            assertEquals(2, remote.created.size)
+            val retained = db.passkeyDao().getAllPasskeysSync().single { it.id == restrictedId }
+            assertEquals("FAILED", retained.syncStatus)
+            assertNull(retained.bitwardenCipherId)
+            assertEquals(false, retained.backupEligible)
+            assertEquals(restricted.privateKeyAlias, retained.privateKeyAlias)
         }
     }
 

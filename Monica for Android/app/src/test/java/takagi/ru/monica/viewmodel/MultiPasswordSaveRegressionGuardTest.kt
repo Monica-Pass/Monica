@@ -2390,10 +2390,11 @@ class MultiPasswordSaveRegressionGuardTest {
         )
         assertTrue(
             "Copying encrypted password rows into MDBX needs a dedicated batch path so it does not call addPasswordEntryWithResult once per selected item.",
-            viewModelSource.contains("suspend fun createMdbxPasswordEntriesBatchAlreadyEncrypted(entries: List<PasswordEntry>): List<Long>") &&
+            viewModelSource.contains("suspend fun createMdbxPasswordEntriesBatchAlreadyEncrypted(") &&
+                encryptedBatchCopyBody.contains("sourceEntries: List<PasswordEntry>,") &&
                 encryptedBatchCopyBody.contains("password = normalizedEntry.password") &&
-                // 仍是单次批量提交；第二个参数是 Room 提交相位内物化复制侧表的挂点。
-                encryptedBatchCopyBody.contains("repository.insertPasswordEntries(encryptedEntries, onEntriesPersisted)") &&
+                // 仍是单次批量提交；MDBX 行原生优先，字段随草稿显式传入，不经 Room 提交相位的挂点。
+                encryptedBatchCopyBody.contains("repository.insertNativeMdbxPasswordCopies(encryptedEntries)") &&
                 !encryptedBatchCopyBody.contains("addPasswordEntryWithResult(")
         )
         assertTrue(
@@ -2402,12 +2403,14 @@ class MultiPasswordSaveRegressionGuardTest {
                 batchCopyBody.contains("target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget || target is UnifiedMoveCategoryTarget.MdbxFolderTarget") &&
                 batchCopyBody.contains("val copiedEntries = selectedEntries.map { entry -> buildCopiedEntryForTarget(entry, target) }") &&
                 batchCopyBody.contains("val createdIds = addMdbxCopiedEntriesBatch(copiedEntries)") &&
-                moveSupportSource.contains("viewModel.createMdbxPasswordEntriesBatchAlreadyEncrypted(entries)")
+                moveSupportSource.contains("sourceEntries = groupEntries")
         )
         assertTrue(
             "The mixed aggregate page must use the same MDBX password batch insert; mixed selections must not create one MDBX commit per password row.",
             mixedMoveSupportSource.contains("target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget || target is UnifiedMoveCategoryTarget.MdbxFolderTarget") &&
-                mixedMoveSupportSource.contains("val createdIds = viewModel.createMdbxPasswordEntriesBatchAlreadyEncrypted(copiedEntries)") &&
+                mixedMoveSupportSource.contains("val createdIds = viewModel.createMdbxPasswordEntriesBatchAlreadyEncrypted(") &&
+                mixedMoveSupportSource.contains("entries = copiedEntries,") &&
+                mixedMoveSupportSource.contains("sourceEntries = selectedEntries") &&
                 mixedMoveSupportSource.contains("reportProgress(selectedEntries.size)")
         )
     }

@@ -525,12 +525,15 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val oledPureBlackEnabled: Boolean = false,
     val colorScheme: ColorScheme = ColorScheme.DEFAULT,
+    val paletteAdjustments: Map<ColorScheme, PaletteTuning> = emptyMap(),
     val customPrimaryColor: Long = 0xFF6650a4, // 默认紫色
     val customSecondaryColor: Long = 0xFF625b71, // 默认紫色灰色
     val customTertiaryColor: Long = 0xFF7D5260, // 默认粉色
     val customNeutralColor: Long = 0xFF605D66, // 默认中性色
     val customNeutralVariantColor: Long = 0xFF625B71, // 默认中性变体色
     val interfaceScalePercent: Int = InterfaceScale.DEFAULT_PERCENT,
+    // Absent until the user explicitly selects a whole percent on the new slider.
+    val interfaceScaleDisplayPercent: Int? = null,
     val language: Language = Language.SYSTEM,
     val biometricEnabled: Boolean = false, // 生物识别认证默认关闭
     val autoLockMinutes: Int = 5, // Auto lock after X minutes of inactivity
@@ -597,7 +600,6 @@ data class AppSettings(
     val addButtonBehaviorMode: AddButtonBehaviorMode = AddButtonBehaviorMode.DIRECT_PASSWORD, // 添加按钮行为
     val addButtonMenuOrder: List<AddButtonMenuAction> = AddButtonMenuAction.DEFAULT_ORDER, // 添加按钮展开菜单顺序
     val addButtonMenuEnabledActions: List<AddButtonMenuAction> = AddButtonMenuAction.DEFAULT_ENABLED_ACTIONS, // 添加按钮展开菜单启用项
-    val passwordPageAggregateEnabled: Boolean = false, // 密码页聚合内容开关（默认关闭）
     val passwordPageVisibleContentTypes: List<PasswordPageContentType> =
         PasswordPageContentType.DEFAULT_VISIBLE_TYPES, // 密码页可显示内容类型
     val categorySelectionUiMode: CategorySelectionUiMode = CategorySelectionUiMode.DEFAULT, // 分类选择 UI 形式

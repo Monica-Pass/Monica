@@ -1,0 +1,313 @@
+{
+  "date": "2026-12-03",
+  "version": "1.0.333 (unreleased)",
+  "device": "MuMu Android 15 / API 35 / x86_64, isolated synthetic users",
+  "sharedFiles": [
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/lansync/NearbySyncMenuTest.kt",
+      "sha256": "c35797087723e29c33494dddcd2bc74aff8887e48436927d35647e2bc7f73d52"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/passkey/PasskeyScanMenuTest.kt",
+      "sha256": "82fde6a3693d4bf5908bb5f2176a5ffe99f92971572dd85631246c9382e3afd3"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/vaultv2/VaultOverviewScreenTest.kt",
+      "sha256": "3e51bdf4ef02facc2bb09c57f50ec65cfaa6e3025d62e286386d1c14dfa2092d"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/steam/ui/SteamScreen.kt",
+      "sha256": "a47e2706d09a419cdca5c4dbb8fbf0519163e1018113fe64de85e42ff9ec9119"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/KeePassFileActions.kt",
+      "sha256": "f0939bd3c62f11b6351bd71fef4b5caeedd243c51b99fb214769fd1fec55714a"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/NearbySyncTopActionsMenuItem.kt",
+      "sha256": "2cd18f5157c67e9d9f90e02e6db52cebd3686cf7e78d9581e949bf38828b5d46"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/PasswordListTopSection.kt",
+      "sha256": "4b486730c1932f51427b8c6f50233bf110b3f8fe43d5f17b2b18ed53cb6f02ba"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/PasswordTopActionsMenu.kt",
+      "sha256": "4c636a20dd5c634031891178d5d9709a56b614f9644bdb5fb16841ccb586cf5d"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/CardWalletScreen.kt",
+      "sha256": "fa4aad888b3f932b398009b10ef03f9302a17dcdc374751dbf980b87c32c3830"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/NoteListScreen.kt",
+      "sha256": "a10fc1f068fcf37178b5dc37022e92682ea2b8d2157ae15f6b67c9da24f33e0f"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/PasskeyListScreen.kt",
+      "sha256": "bf74f128d5e0ee8edc1d0ddb5085b8bce5f9d9a1a358a769f780cee92ca7f81b"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/totp/TotpListContent.kt",
+      "sha256": "aed9fec6b2a0a8e808f201277c96c29f427ace971baba1e469a691cdfe1a2d74"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultOverviewScreen.kt",
+      "sha256": "0cf8c4cc97bcfbd6d75235f068a5b6ef6d54a0bcb0c04d07debc0292c2d634ff"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt",
+      "sha256": "08dac417fae69747fce2017e2630c7409fd3a7d88da40d33748011cb91891736"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2SortSheet.kt",
+      "sha256": "122a5c4790f4dda939096e8da98df3ebdf281cb043cdd95d68d9c7c96c846fb9"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/TopActionsMenuComponents.kt",
+      "sha256": "1ed1fc54a8212bb85986bbaf9389f863410b3d03900d4b0634f147f90d678818"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/NearbySyncMenuScope.kt",
+      "sha256": "bee43131e8cfc0cdb48d190197007bfd5f64d4f3dc5b6ad5a586efc028aaa72d"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/TopActionsMenuUiTest.kt",
+      "sha256": "f0832f409f64f9b594254db94ebe34fc90733f33458f4518fb5cf0161401dbb9"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/TotpListInteractionTest.kt",
+      "sha256": "fff910e20c63ce4fb92b12f76d73574158dccda6105921ffa816659b305d4c74"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/OtherTopMenusUiTest.kt",
+      "sha256": "1d31697a01d1e1a1f7ce276d6ad6fa672b540f2283057adde5fb5837e67d488b"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/TrashNavigationTest.kt",
+      "sha256": "8c5c2fb4edc7cfeb0a7742ae6e31d881116cb6fda19cb222d0296146a4657b72"
+    }
+  ],
+  "editions": {
+    "main": {
+      "buildSeconds": 55.898031799995806,
+      "apks": [
+        {
+          "file": "Monica-Android-x86_64-1.0.333-26120312-99.APK",
+          "sha256": "61ecb60b48c5dc9a5819b283265aa6eda8e5417600fe88c6aae4f241eec5b074",
+          "bytes": 101456827
+        },
+        {
+          "file": "app-debug-androidTest.apk",
+          "sha256": "ef0a2de22929bc5433a6bff5c4d3eb19a972973e9afe11fbd2380c180264c67b",
+          "bytes": 16276444
+        }
+      ],
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.ui.password.MdbxPasswordMenuQuickActionsTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.065"
+        },
+        {
+          "name": "takagi.ru.monica.data.InterfaceScaleTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.021"
+        }
+      ],
+      "deviceRuns": [
+        {
+          "selectors": [
+            "takagi.ru.monica.ui.TopActionsMenuUiTest",
+            "takagi.ru.monica.lansync.NearbySyncMenuTest",
+            "takagi.ru.monica.passkey.PasskeyScanMenuTest",
+            "takagi.ru.monica.ui.OtherTopMenusUiTest",
+            "takagi.ru.monica.ui.TotpListInteractionTest",
+            "takagi.ru.monica.ui.TrashNavigationTest#classicPasswordMenuKeepsTheLocalDatabaseWhenOpeningTrash",
+            "takagi.ru.monica.ui.TrashNavigationTest#vaultListMenuKeepsLocalScopeAndQuickActions",
+            "takagi.ru.monica.ui.vaultv2.VaultOverviewScreenTest#passkeyScanMenuOpensExistingRouteAndKeepsCustomization",
+            "takagi.ru.monica.keepass.KeePassPathStatusUiTest#realMergeMenuNeedsNoSourcePickerAndSuccessRestoresPath"
+          ],
+          "seconds": 40.13876020000316,
+          "log": "main-device-1796304778860492000.txt",
+          "mode": "en",
+          "tests": 21,
+          "runnerSeconds": 37.224
+        },
+        {
+          "selectors": [
+            "takagi.ru.monica.ui.TopActionsMenuUiTest",
+            "takagi.ru.monica.ui.OtherTopMenusUiTest",
+            "takagi.ru.monica.ui.TotpListInteractionTest",
+            "takagi.ru.monica.passkey.PasskeyScanMenuTest",
+            "takagi.ru.monica.ui.vaultv2.VaultOverviewScreenTest#passkeyScanMenuOpensExistingRouteAndKeepsCustomization"
+          ],
+          "seconds": 28.26058170000033,
+          "log": "main-device-1796304808740791200.txt",
+          "mode": "zh-CN",
+          "tests": 12,
+          "runnerSeconds": 25.333
+        }
+      ],
+      "priorOverlayAffectedRuns": [
+        {
+          "selectors": [
+            "takagi.ru.monica.ui.TopActionsMenuUiTest",
+            "takagi.ru.monica.lansync.NearbySyncMenuTest",
+            "takagi.ru.monica.passkey.PasskeyScanMenuTest",
+            "takagi.ru.monica.ui.OtherTopMenusUiTest",
+            "takagi.ru.monica.ui.TotpListInteractionTest",
+            "takagi.ru.monica.ui.TrashNavigationTest#classicPasswordMenuKeepsTheLocalDatabaseWhenOpeningTrash",
+            "takagi.ru.monica.ui.TrashNavigationTest#vaultListMenuKeepsLocalScopeAndQuickActions",
+            "takagi.ru.monica.ui.vaultv2.VaultOverviewScreenTest#passkeyScanMenuOpensExistingRouteAndKeepsCustomization",
+            "takagi.ru.monica.keepass.KeePassPathStatusUiTest#realMergeMenuNeedsNoSourcePickerAndSuccessRestoresPath"
+          ],
+          "seconds": 36.638501000008546,
+          "log": "main-device-1796304377541763000.txt",
+          "mode": "en",
+          "tests": 21,
+          "runnerSeconds": 33.748
+        },
+        {
+          "selectors": [
+            "takagi.ru.monica.ui.TopActionsMenuUiTest",
+            "takagi.ru.monica.ui.OtherTopMenusUiTest",
+            "takagi.ru.monica.ui.TotpListInteractionTest",
+            "takagi.ru.monica.passkey.PasskeyScanMenuTest",
+            "takagi.ru.monica.ui.vaultv2.VaultOverviewScreenTest#passkeyScanMenuOpensExistingRouteAndKeepsCustomization"
+          ],
+          "seconds": 25.9852719999908,
+          "log": "main-device-1796304404742085700.txt",
+          "mode": "zh-CN",
+          "tests": 12,
+          "runnerSeconds": 23.288
+        }
+      ]
+    },
+    "fd": {
+      "buildSeconds": 56.610032199998386,
+      "apks": [
+        {
+          "file": "Monica-Android-x86_64-1.0.333.apk",
+          "sha256": "0b0eb64e3ae5861f297caf7366cb070dd8cffb797bc2e67dfc7e744d6b5da733",
+          "bytes": 96952851
+        },
+        {
+          "file": "app-debug-androidTest.apk",
+          "sha256": "e7d7c88c1614b62df1697bd74b5c7162991d233dd97d8d911500a3ae55c90a7c",
+          "bytes": 16178424
+        }
+      ],
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.ui.password.MdbxPasswordMenuQuickActionsTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.078"
+        },
+        {
+          "name": "takagi.ru.monica.data.InterfaceScaleTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.012"
+        }
+      ],
+      "deviceRuns": [
+        {
+          "selectors": [
+            "takagi.ru.monica.ui.TopActionsMenuUiTest",
+            "takagi.ru.monica.lansync.NearbySyncMenuTest",
+            "takagi.ru.monica.passkey.PasskeyScanMenuTest",
+            "takagi.ru.monica.ui.OtherTopMenusUiTest",
+            "takagi.ru.monica.ui.TotpListInteractionTest",
+            "takagi.ru.monica.ui.TrashNavigationTest#classicPasswordMenuKeepsTheLocalDatabaseWhenOpeningTrash",
+            "takagi.ru.monica.ui.TrashNavigationTest#vaultListMenuKeepsLocalScopeAndQuickActions",
+            "takagi.ru.monica.ui.vaultv2.VaultOverviewScreenTest#passkeyScanMenuOpensExistingRouteAndKeepsCustomization",
+            "takagi.ru.monica.keepass.KeePassPathStatusUiTest#realMergeMenuNeedsNoSourcePickerAndSuccessRestoresPath"
+          ],
+          "seconds": 39.149777900005574,
+          "log": "fd-device-1796304864514181400.txt",
+          "mode": "en",
+          "tests": 21,
+          "runnerSeconds": 36.385
+        },
+        {
+          "selectors": [
+            "takagi.ru.monica.ui.TopActionsMenuUiTest",
+            "takagi.ru.monica.ui.OtherTopMenusUiTest",
+            "takagi.ru.monica.ui.TotpListInteractionTest",
+            "takagi.ru.monica.passkey.PasskeyScanMenuTest",
+            "takagi.ru.monica.ui.vaultv2.VaultOverviewScreenTest#passkeyScanMenuOpensExistingRouteAndKeepsCustomization"
+          ],
+          "seconds": 28.43016340000031,
+          "log": "fd-device-1796304894513750500.txt",
+          "mode": "zh-CN",
+          "tests": 12,
+          "runnerSeconds": 25.609
+        }
+      ],
+      "priorOverlayAffectedRuns": [
+        {
+          "selectors": [
+            "takagi.ru.monica.ui.TopActionsMenuUiTest",
+            "takagi.ru.monica.lansync.NearbySyncMenuTest",
+            "takagi.ru.monica.passkey.PasskeyScanMenuTest",
+            "takagi.ru.monica.ui.OtherTopMenusUiTest",
+            "takagi.ru.monica.ui.TotpListInteractionTest",
+            "takagi.ru.monica.ui.TrashNavigationTest#classicPasswordMenuKeepsTheLocalDatabaseWhenOpeningTrash",
+            "takagi.ru.monica.ui.TrashNavigationTest#vaultListMenuKeepsLocalScopeAndQuickActions",
+            "takagi.ru.monica.ui.vaultv2.VaultOverviewScreenTest#passkeyScanMenuOpensExistingRouteAndKeepsCustomization",
+            "takagi.ru.monica.keepass.KeePassPathStatusUiTest#realMergeMenuNeedsNoSourcePickerAndSuccessRestoresPath"
+          ],
+          "seconds": 36.83577790000709,
+          "log": "fd-device-1796304464303225900.txt",
+          "mode": "en",
+          "tests": 21,
+          "runnerSeconds": 33.81
+        },
+        {
+          "selectors": [
+            "takagi.ru.monica.ui.TopActionsMenuUiTest",
+            "takagi.ru.monica.ui.OtherTopMenusUiTest",
+            "takagi.ru.monica.ui.TotpListInteractionTest",
+            "takagi.ru.monica.passkey.PasskeyScanMenuTest",
+            "takagi.ru.monica.ui.vaultv2.VaultOverviewScreenTest#passkeyScanMenuOpensExistingRouteAndKeepsCustomization"
+          ],
+          "seconds": 25.613533000010648,
+          "log": "fd-device-1796304491196900700.txt",
+          "mode": "zh-CN",
+          "tests": 12,
+          "runnerSeconds": 23.169
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "Debug only; no new R8 or physical OEM-device validation.",
+    "Provider button gates/callbacks and real local KeePass merge tested; no real cloud operations.",
+    "Vault-list popup pixel capture showed the background and is excluded from visual acceptance; its displayed/click/scope assertions passed."
+  ],
+  "cleanup": {
+    "originalUsersPreserved": true,
+    "ownedFixturesRemoved": true,
+    "displaySettingsRestored": true,
+    "emulatorKeptRunning": true
+  },
+  "visualEnvironmentCorrection": {
+    "user": "13",
+    "package": "com.mumu.store",
+    "reason": "Synthetic user advertising overlay carried DIM_BEHIND and dimmed native captures. Stopped only in task-owned user; original users untouched.",
+    "windowAbsentAfterStop": true,
+    "sameApksRecheck": true
+  }
+}

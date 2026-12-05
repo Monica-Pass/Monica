@@ -61,6 +61,7 @@ internal fun PasswordListMainPane(
     quickStatusBitwardenSyncState: QuickStatusBitwardenSyncState? = null,
     quickStatusKeePassSyncState: QuickStatusKeePassSyncState? = null,
     keePassFileActions: KeePassFileActions? = null,
+    databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus? = null,
     allVaultLoadingState: AllVaultLoadingState? = null,
     currentFilter: CategoryFilter,
     onNavigateFilter: (CategoryFilter) -> Unit,
@@ -141,7 +142,8 @@ internal fun PasswordListMainPane(
                     bitwardenSyncState = quickStatusBitwardenSyncState,
                     keePassSyncState = quickStatusKeePassSyncState,
                     allVaultLoadingState = allVaultLoadingState,
-                    keePassFileActions = keePassFileActions
+                    keePassFileActions = keePassFileActions,
+                    databaseLockStatus = databaseLockStatus
                 )
             }
 
@@ -183,8 +185,11 @@ internal fun PasswordListMainPane(
                         contentAlignment = Alignment.Center
                     ) {
                         PasswordListEmptyState(
-                            message = if (aggregateUiState.hasActiveContentTypeFilter) {
-                                PasswordListEmptyStateMessage(titleRes = R.string.no_results)
+                            message = if (searchQuery.isNotEmpty() || aggregateUiState.hasActiveContentTypeFilter || nativeTokens?.onlyTokens == true) {
+                                PasswordListEmptyStateMessage(
+                                    titleRes = R.string.no_results,
+                                    subtitleRes = R.string.passkey_no_search_results_hint.takeIf { searchQuery.isNotEmpty() }
+                                )
                             } else {
                                 emptyStateMessage
                             }

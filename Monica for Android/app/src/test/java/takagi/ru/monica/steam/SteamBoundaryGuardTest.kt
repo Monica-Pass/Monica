@@ -349,7 +349,9 @@ class SteamBoundaryGuardTest {
 
         assertTrue(steamMdbxStoreSource.contains("repository.listSteamMaFileEntries(databaseId)"))
         assertTrue(steamMdbxStoreSource.contains("parser.parse("))
-        assertTrue(steamMdbxStoreSource.contains("SteamMaFileBackupCodec.encode(account)"))
+        assertTrue(steamMdbxStoreSource.contains("repository.saveSteamMaFileEntry("))
+        assertTrue(steamMdbxStoreSource.contains("account.mdbxBaseline"))
+        assertTrue(steamMdbxStoreSource.contains("SteamMaFileBackupCodec.encode(account.copy(rawSteamGuardJson = raw))"))
         assertTrue(steamMdbxStoreSource.contains("runtimeAccountId(databaseId, entry.entryId)"))
 
         assertTrue(steamViewModelSource.contains("SteamStorageSource.Mdbx"))

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_hint">Нажмите на выбранную палитру ещё раз, чтобы настроить её.</string>
+    <string name="palette_adjust">Настроить палитру</string>
+    <string name="palette_classic">Классические</string>
+    <string name="palette_monet">Моне</string>
+    <string name="palette_style">Стиль палитры</string>
+    <string name="palette_original">Исходный</string>
+    <string name="palette_soft">Мягкий</string>
+    <string name="palette_vivid">Яркий</string>
+    <string name="palette_mono">Монохромный</string>
+    <string name="palette_contrast">Контраст</string>
+    <string name="palette_invert">Инвертировать оттенки</string>
+</resources>

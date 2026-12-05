@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_enabled_hint">保存即上传；前台启封时检查更新</string>
     <string name="mdbx_auto_sync_manual_hint">已关 · 需时手动同步</string>
     <string name="mdbx_auto_sync_title">自动同步</string>
+    <string name="mdbx_remote_move_hint">遷增量同步庫，當並存 .mdbx 檔與其 .mdbx.sync 目錄。後有更易及附件，皆存於此目錄。</string>
 </resources>

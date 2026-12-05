@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.password
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
@@ -59,6 +61,8 @@ fun PasswordEntryCard(
     leadingIconOverride: (@Composable () -> Unit)? = null,
     enableSharedBounds: Boolean = true,
     shape: androidx.compose.ui.graphics.Shape? = null,
+    rowModifier: Modifier = Modifier,
+    checked: Boolean = isSelected,
 ) {
     val displayTitle = entry.title.ifBlank { stringResource(R.string.untitled) }
     val sharedTransitionScope = takagi.ru.monica.ui.LocalSharedTransitionScope.current
@@ -96,13 +100,20 @@ fun PasswordEntryCard(
         },
         shape = cardShape
     ) {
-        Box {
+        // The same live content is measured in both modes. Animate only a real
+        // content resize; an expanded stack already drives its own size transition.
+        Box(if (isSingleCard && !reduceAnimations) Modifier.animateContentSize(tween(180)) else Modifier) {
             Row(
-                modifier = Modifier
+                modifier = rowModifier
                     .fillMaxWidth()
                     .clip(cardShape)
                     .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                    .padding(if (isSingleCard) 20.dp else 10.dp),
+                    .padding(
+                        start = if (isSingleCard) 20.dp else 10.dp,
+                        end = PasswordActionEndInset,
+                        top = if (isSingleCard) 20.dp else 10.dp,
+                        bottom = if (isSingleCard) 20.dp else 10.dp
+                    ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (iconCardsEnabled) {
@@ -216,7 +227,7 @@ fun PasswordEntryCard(
                     verticalArrangement = Arrangement.spacedBy(if (isSingleCard) 8.dp else 4.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = PasswordActionSize),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -280,28 +291,6 @@ fun PasswordEntryCard(
                                             Icons.Default.Star,
                                             contentDescription = stringResource(R.string.legacy_ui_cover),
                                             tint = MaterialTheme.colorScheme.tertiary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier.size(36.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelectionMode) {
-                                    Checkbox(
-                                        checked = isSelected,
-                                        onCheckedChange = { onClick() },
-                                        modifier = Modifier.size(36.dp)
-                                    )
-                                } else if (onToggleFavorite != null) {
-                                    IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
-                                        Icon(
-                                            if (entry.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                            contentDescription = stringResource(R.string.favorite),
-                                            tint = if (entry.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -372,6 +361,18 @@ fun PasswordEntryCard(
                                 state = authenticatorState,
                                 isSingleCard = isSingleCard,
                                 smoothProgress = smoothAuthenticatorProgress
+                            )
+                        }
+                    }
+                }
+                PasswordCardEndAction(isSelectionMode, checked, onClick) {
+                    if (onToggleFavorite != null) {
+                        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(PasswordActionSize)) {
+                            Icon(
+                                if (entry.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = stringResource(R.string.favorite),
+                                tint = if (entry.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }

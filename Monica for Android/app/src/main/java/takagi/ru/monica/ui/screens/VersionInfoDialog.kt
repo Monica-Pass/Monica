@@ -8,6 +8,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -22,8 +24,10 @@ import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.components.BlurredDialogSurface
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun VersionInfoDialog(fullVersion: String, onOpenLink: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun VersionInfoDialog(fullVersion: String, onOpenLink: (String) -> Unit, onDismiss: () -> Unit,
+    onOpenLicenses: () -> Unit = {}) {
     BlurredDialogSurface(onDismiss, Modifier.testTag("version-info-dialog")) {
         val shortWindow = LocalConfiguration.current.screenHeightDp < 520
         val scroll = rememberScrollState()
@@ -33,7 +37,7 @@ internal fun VersionInfoDialog(fullVersion: String, onOpenLink: (String) -> Unit
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Surface(shape = MaterialShapes.Sunny.toShape(), color = MaterialTheme.colorScheme.primaryContainer) {
                         Icon(Icons.Default.Info, null, Modifier.padding(12.dp).size(28.dp))
                     }
                     Text(stringResource(R.string.version_info_dialog_title), style = MaterialTheme.typography.headlineSmall)
@@ -60,6 +64,18 @@ internal fun VersionInfoDialog(fullVersion: String, onOpenLink: (String) -> Unit
                             ProjectLink(R.string.version_info_github_label, Icons.Default.Code, github, Modifier.fillMaxWidth())
                             ProjectLink(R.string.version_info_website_label, Icons.Default.Language, website, Modifier.fillMaxWidth())
                         }
+                    }
+                }
+                Surface(onClick = onOpenLicenses, shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.testTag("version-open-licenses")) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Default.WorkspacePremium, null, Modifier.size(24.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(Setting.OPEN_SOURCE_LICENSES.titleRes), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(Setting.OPEN_SOURCE_LICENSES.summaryRes), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp))
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

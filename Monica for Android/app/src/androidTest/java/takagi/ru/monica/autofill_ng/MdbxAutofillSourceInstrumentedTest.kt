@@ -6,6 +6,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -22,32 +23,63 @@ import uniffi.mdbx_ffi.openVault
 /** All files/registrations are synthetic and private to an explicitly owned Android user. */
 abstract class MdbxAutofillFixture {
     protected val context = InstrumentationRegistry.getInstrumentation().targetContext
+    protected open val useAppDatabaseForNativeWriters: Boolean = false
     protected lateinit var database: PasswordDatabase
     protected lateinit var security: SecurityManager
     protected val active = AtomicBoolean(true)
     private val files = mutableListOf<File>()
     private val sources = mutableListOf<AutofillPasswordSource>()
+    private val ownedDatabaseIds = mutableListOf<Long>()
     protected val vaultPassword = "Mdbx-source328-synthetic!"
     protected data class Fixture(val databaseId: Long, val file: File, val objectId: String, val folderId: String)
 
     @Before fun prepare() = runBlocking {
         val user = android.os.Process.myUid() / 100000
-        check(user > 0 && InstrumentationRegistry.getArguments().getString("autofillBatchUser") == user.toString())
+        val arguments = InstrumentationRegistry.getArguments()
+        val isolatedOwner = user == 0 &&
+            context.packageName.matches(Regex("takagi\\.ru\\.monica\\.autofilllandscape(main|fd)334\\.scrollfix")) &&
+            arguments.getString("isolatedPackage") == context.packageName
+        check(isolatedOwner || (user > 0 && arguments.getString("autofillBatchUser") == user.toString()))
+        if (isolatedOwner) {
+            // MuMu may route guest ActivityScenario launches to user 0. This opt-in only permits
+            // the two disposable UI-test application IDs, never the installed product package.
+            val appDb = PasswordDatabase.getDatabase(context)
+            check(appDb.passwordEntryDao().getAllPasswordEntriesSync().isEmpty())
+            check(appDb.secureItemDao().getAllItemsIncludingArchived().first().isEmpty())
+            check(appDb.localKeePassDatabaseDao().getAllDatabases().first().isEmpty())
+            check(appDb.localMdbxDatabaseDao().getAllDatabases().first().isEmpty())
+            check(appDb.bitwardenVaultDao().getAllVaults().isEmpty())
+        }
         security = SecurityManager(context)
-        val password = "Batch328-synthetic-master!"
+        val password = InstrumentationRegistry.getArguments().getString("syntheticMasterPassword") ?: "Batch328-synthetic-master!"
         if (!security.isMasterPasswordSet()) check(security.setMasterPassword(password))
         SessionManager.attachAppContext(context)
         SessionManager.markLocked()
         check(security.unlockVaultWithPassword(password))
         assertFalse(SessionManager.isUnlocked.value)
         Mdbx2NativeRuntime.ensureLoaded()
-        database = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()
+        database = if (useAppDatabaseForNativeWriters) PasswordDatabase.getDatabase(context)
+            else Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()
     }
 
     @After fun cleanup() {
         active.set(false)
         sources.forEach { it.clear() }
-        if (::database.isInitialized) database.close()
+        if (::security.isInitialized) ownedDatabaseIds.forEach { id ->
+            listOf("password", "secure", "passkey", "attachment", "native-editor", "device-sync").forEach { kind ->
+                val journal = takagi.ru.monica.repository.MdbxOperationJournal(context, security, kind)
+                journal.read(id)?.let { journal.complete(id, it.operationId) }
+            }
+        }
+        if (::database.isInitialized) {
+            if (useAppDatabaseForNativeWriters) runBlocking {
+                ownedDatabaseIds.forEach { id ->
+                    database.passwordEntryDao().deleteAllByMdbxDatabaseId(id)
+                    database.secureItemDao().deleteAllByMdbxDatabaseId(id)
+                    database.localMdbxDatabaseDao().deleteDatabaseById(id)
+                }
+            } else database.close()
+        }
         files.forEach { file ->
             listOf(file, File(file.path + "-wal"), File(file.path + "-shm"), File(file.path + "-journal")).forEach { it.delete() }
         }
@@ -57,21 +89,25 @@ abstract class MdbxAutofillFixture {
     protected fun source(): AutofillPasswordSource = AutofillPasswordSource(context, security,
         SecurityManager.dataReadGeneration.value, active::get, database).also(sources::add)
 
-    protected suspend fun fixture(type: String = "login", payload: String = LOGIN): Fixture {
+    protected suspend fun fixture(type: String = "login", payload: String = LOGIN,
+        mode: NativeMode = NativeMode.SKY): Fixture {
         val file = File(context.cacheDir, "autofill-source-${UUID.randomUUID()}.mdbx").also(files::add)
         val objectId = UUID.randomUUID().toString()
         val folderId = UUID.randomUUID().toString()
-        val vault = createVaultWithTigaMode(file.path, vaultPassword, "autofill-source-test", NativeMode.SKY)
+        val vault = createVaultWithTigaMode(file.path, vaultPassword, "autofill-source-test", mode)
         try {
             vault.executeWriteOperation(UUID.randomUUID().toString(), "synthetic-fixture", listOf(
                 MdbxWriteCommand.CreateProject(folderId, "Synthetic folder"),
                 MdbxWriteCommand.CreateEntry(objectId, folderId, type, "Native source record", payload)))
         } finally { vault.close() }
         val id = database.localMdbxDatabaseDao().insertDatabase(LocalMdbxDatabase(
+            // Isolate persisted recovery journals across the in-memory fixture databases.
+            id = (UUID.randomUUID().mostSignificantBits and Long.MAX_VALUE).coerceAtLeast(1L),
             name = "Synthetic native vault", filePath = file.path,
             storageLocation = MdbxStorageLocation.INTERNAL.name, sourceType = MdbxSourceType.LOCAL_INTERNAL.name,
-            engineType = MdbxEngineType.RUST_MDBX2.name, tigaMode = MdbxTigaMode.SKY.name,
+            engineType = MdbxEngineType.RUST_MDBX2.name, tigaMode = mode.name,
             encryptedPassword = security.encryptData(vaultPassword)))
+        ownedDatabaseIds += id
         return Fixture(id, file, objectId, folderId)
     }
 
@@ -191,6 +227,19 @@ class MdbxAutofillSourceInstrumentedTest : MdbxAutofillFixture() {
         source.clear()
         assertFalse(source.isWalletCurrent(item))
         assertTrue(source.nativeWalletItems.isEmpty())
+    }
+
+    @Test fun notificationWalletRevalidatesRevisionAfterPickerSourceIsCleared() = runBlocking {
+        val native = fixture("card", CARD)
+        val source = source()
+        source.load(AutofillScope.Mdbx(native.databaseId))
+        val item = source.nativeWalletItems.single()
+        val validation = requireNotNull(source.notificationWalletValidation(item))
+        source.clear()
+        assertTrue(validation.validate { true })
+        assertFalse(validation.validate { false })
+        replace(native, "card", CARD.replace("4111111111111111", "4000000000000002"))
+        assertFalse(validation.validate { true })
     }
 
     @Test fun unsupportedNativeTypesStayUnchangedAndDoNotFill() = runBlocking {

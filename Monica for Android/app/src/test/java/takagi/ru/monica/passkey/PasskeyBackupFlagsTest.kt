@@ -40,10 +40,10 @@ class PasskeyBackupFlagsTest {
     @Test fun actualAuthenticatorDataUsesExplicitFlagsWithoutChangingKeyOrStoredCounter() {
         val activity = PasskeyAuthActivity()
         val method = PasskeyAuthActivity::class.java.getDeclaredMethod("createAuthenticatorData",
-            String::class.java, Int::class.javaPrimitiveType, PasskeyEntry::class.java).apply { isAccessible = true }
+            String::class.java, Int::class.javaPrimitiveType, PasskeyEntry::class.java, ByteArray::class.java).apply { isAccessible = true }
         for ((be, bs, expected) in listOf(Triple(false, false, 5), Triple(true, false, 13), Triple(true, true, 29))) {
             val row = entry().copy(backupEligible = be, backupState = bs)
-            val data = method.invoke(activity, row.rpId, 0, row) as ByteArray
+            val data = method.invoke(activity, row.rpId, 0, row, byteArrayOf()) as ByteArray
             assertEquals(37, data.size)
             assertEquals(expected, data[32].toInt())
             assertEquals(0, ByteBuffer.wrap(data, 33, 4).int)
@@ -52,7 +52,7 @@ class PasskeyBackupFlagsTest {
             assertEquals("Y3JlZGVudGlhbA", row.credentialId)
         }
         try {
-            method.invoke(activity, "example.test", 0, entry().copy(backupEligible = false, backupState = true))
+            method.invoke(activity, "example.test", 0, entry().copy(backupEligible = false, backupState = true), byteArrayOf())
             fail("Inconsistent flags must not be signed")
         } catch (error: InvocationTargetException) { assertTrue(error.cause is IllegalArgumentException) }
     }

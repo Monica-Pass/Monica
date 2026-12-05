@@ -314,6 +314,67 @@ class MdbxFrameworkAutofillInstrumentedTest {
         assertNoRoomChanges()
     }
 
+    @Test fun generatedStrongPasswordSavesToNativeCandidateAndIndependentReceiver(): Unit = runBlocking {
+        val history=takagi.ru.monica.data.PasswordHistoryManager(context)
+        val oldHistory=history.historyFlow.first()
+        val oldCompatibility=preferences.isHyperOsSaveCompatibilityEnabled.first()
+        val remote=MdbxGeneratedRemoteFixture(context,database,security,databaseId)
+        try {
+            SessionManager.markUnlocked();Mdbx2NativeReadSessions.updateForeground(true)
+            remote.prepare()
+            SessionManager.markLocked()
+            preferences.setRequestSaveDataEnabled(true)
+            preferences.setPasswordSuggestionEnabled(true)
+            preferences.setHyperOsSaveCompatibilityEnabled(false)
+            enableFramework(); authenticatePickerForFixture()
+            openForm(0,"signup"); focusForm();tapFrameworkSuggestion(title(0))
+            expectForm("user=OK")
+            tap(waitNode { it.contentDescription?.toString()=="fixture-field-1" })
+            tap(waitText(uiStrings.getString(R.string.password_suggestion_title)))
+            val accept=waitText(uiStrings.getString(R.string.password_suggestion_accept))
+            assertTrue(generateSequence(accept) { it.parent }.first { it.isClickable }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            expectForm("new=MATCH confirmation=SET")
+            val generated=history.historyFlow.first().first()
+            assertEquals("AUTOFILL",generated.type);assertTrue(generated.password.isNotBlank())
+            // Select the second existing account for this site. This changes the filled baseline
+            // and makes the real Android SaveUI eligible while retaining an exact native candidate.
+            val changedUser=username(1)
+            assertTrue(waitNode { it.contentDescription?.toString()=="fixture-field-0" }.performAction(
+                AccessibilityNodeInfo.ACTION_SET_TEXT,Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,changedUser)
+                }))
+            if(ui.windows.any { it.type==android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD })
+                ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            tap(waitNode { it.text?.toString().equals("Submit fixture",ignoreCase=true) })
+            val save=waitNode { it.viewIdResourceName=="android:id/autofill_save_yes" }
+            assertTrue(generateSequence(save) { it.parent }.first { it.isClickable }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            waitText(uiStrings.getString(R.string.autofill_save_review_title))
+            tap(waitText(title(1)))
+            tap(waitNode { it.isEnabled && (it.text?.toString()==uiStrings.getString(R.string.save)||it.contentDescription?.toString()==uiStrings.getString(R.string.save)) })
+            val end=SystemClock.elapsedRealtime()+15000
+            var stored=false
+            while(!stored&&SystemClock.elapsedRealtime()<end) {
+                stored=openVault(file.path,VAULT_PASSWORD,"generated-observer").use { vault ->
+                    val payload=org.json.JSONObject(vault.revealObjectWithLimits(objectIds[1],MdbxObjectDisclosureLimits(1048576uL)).`object`!!.payloadJson)
+                    payload.optString("password_plain")==generated.password
+                }
+                if(!stored) kotlinx.coroutines.delay(100)
+            }
+            assertTrue("Actual system save must update the selected original native object",stored)
+            SessionManager.markUnlocked();Mdbx2NativeReadSessions.updateForeground(true)
+            remote.verify(objectIds[1],generated.password,VAULT_PASSWORD)
+            assertTrue(history.historyFlow.first().any { it.password==generated.password && it.type=="AUTOFILL" })
+        } finally {
+            database.passwordEntryDao().getAllPasswordEntriesSync().filter { it.mdbxDatabaseId==databaseId }.forEach {
+                database.customFieldDao().deleteByEntryId(it.id)
+                database.passwordEntryDao().deletePasswordEntryById(it.id)
+            }
+            remote.close();history.importHistory(oldHistory)
+            preferences.setHyperOsSaveCompatibilityEnabled(oldCompatibility)
+            SessionManager.markLocked()
+        }
+    }
+
     private fun authenticatePickerForFixture() {
         ActivityScenario.launch<AutofillPickerActivityV2>(pickerIntent()).use {
             verifyMasterPassword()
@@ -430,12 +491,12 @@ class MdbxFrameworkAutofillInstrumentedTest {
         assertEquals(ime, Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD))
     }
 
-    private fun openForm(index: Int) {
+    private fun openForm(index: Int, scenario: String = "standard") {
         val instance = UUID.randomUUID().toString()
         context.startActivity(Intent().apply {
             component = ComponentName(fixturePackage, AutofillFormFixtureActivity::class.java.name)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            putExtra("scenario", "standard"); putExtra("fixtureInstance", instance)
+            putExtra("scenario", scenario); putExtra("fixtureInstance", instance)
             putExtra("expectedUsername", username(index)); putExtra("expectedPassword", PASSWORDS[index])
         })
         waitNode { it.contentDescription?.toString() == "fixture-instance-$instance" }
@@ -484,7 +545,7 @@ class MdbxFrameworkAutofillInstrumentedTest {
         } while (SystemClock.elapsedRealtime() < deadline)
         // Log structure and synthetic labels only; never app field values from unrelated packages.
         val visible = nodes().filter { it.packageName?.toString() in setOf(context.packageName, fixturePackage) }
-            .filterNot { it.isPassword }.map { "${it.className}|${it.text}|${it.contentDescription}" }
+            .map { "${it.className}|${if (it.isEditable || it.isPassword) "<redacted>" else it.text}|${it.contentDescription}" }
         throw AssertionError("Expected MDBX328 UI not visible: ${visible.joinToString("\n")}")
     }
 

@@ -78,9 +78,19 @@ class SettingsViewModel(
         }
     }
 
+    fun updatePaletteTuning(preset: ColorScheme, tuning: takagi.ru.monica.data.PaletteTuning) {
+        viewModelScope.launch { settingsManager.updatePaletteTuning(preset, tuning) }
+    }
+
     fun updateColorScheme(colorScheme: ColorScheme) {
         viewModelScope.launch {
             settingsManager.updateColorScheme(colorScheme)
+        }
+    }
+
+    fun updateInterfaceScaleDisplayPercent(percent: Int) {
+        viewModelScope.launch {
+            settingsManager.updateInterfaceScaleDisplayPercent(percent)
         }
     }
 
@@ -505,12 +515,6 @@ class SettingsViewModel(
     fun updateAddButtonMenuEnabledActions(actions: List<AddButtonMenuAction>) {
         viewModelScope.launch {
             settingsManager.updateAddButtonMenuEnabledActions(actions)
-        }
-    }
-
-    fun updatePasswordPageAggregateEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.updatePasswordPageAggregateEnabled(enabled)
         }
     }
 

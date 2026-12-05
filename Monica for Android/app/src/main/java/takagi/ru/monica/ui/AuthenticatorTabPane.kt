@@ -196,6 +196,7 @@ internal fun AuthenticatorDetailPaneContent(
             localKeePassViewModel = localKeePassViewModel,
             onSave = { title, notes, totpData, isFavorite, targets, onComplete ->
                 totpViewModel.saveTotpAcrossTargets(
+                    expectedMdbxRef = selectedTotpItem.mdbxNativeRef,
                     id = selectedTotpItem.id,
                     title = title,
                     notes = notes,

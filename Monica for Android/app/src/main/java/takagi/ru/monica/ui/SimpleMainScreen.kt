@@ -86,7 +86,7 @@ import takagi.ru.monica.ui.main.navigation.DockLabel
 import takagi.ru.monica.ui.main.navigation.shortLabelRes
 import takagi.ru.monica.ui.main.navigation.toBottomNavItem
 import takagi.ru.monica.ui.password.StackCardMode
-import takagi.ru.monica.ui.password.resolvePasswordPageVisibleTypes
+import takagi.ru.monica.ui.password.PASSWORD_TAB_CONTENT_TYPES
 import takagi.ru.monica.ui.password.sanitizeSelectedPasswordPageTypes
 import takagi.ru.monica.ui.vaultv2.VaultV2Pane
 import takagi.ru.monica.ui.vaultv2.VaultV2DetailKind
@@ -596,6 +596,7 @@ fun SimpleMainScreen(
     onSecurityAnalysis: () -> Unit = {},
     onNavigateToDeveloperSettings: () -> Unit = {},
     onNavigateToPermissionManagement: () -> Unit = {},
+    onNavigateToOpenSourceLicenses: () -> Unit = {},
     onNavigateToMonicaPlus: () -> Unit = {},
     onNavigateToExtensions: () -> Unit = {},
     onNavigateToCommonAccountTemplates: () -> Unit = {},
@@ -620,15 +621,7 @@ fun SimpleMainScreen(
     val bitwardenRepository = remember { takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context) }
     val appSettings by settingsViewModel.settings.collectAsState()
     val settingsLoaded by settingsViewModel.settingsLoaded.collectAsState()
-    val passwordPageVisibleContentTypes = remember(
-        appSettings.passwordPageAggregateEnabled,
-        appSettings.passwordPageVisibleContentTypes
-    ) {
-        resolvePasswordPageVisibleTypes(
-            aggregateEnabled = appSettings.passwordPageAggregateEnabled,
-            configuredTypes = appSettings.passwordPageVisibleContentTypes
-        )
-    }
+    val passwordPageVisibleContentTypes = PASSWORD_TAB_CONTENT_TYPES
     var passwordPageSelectedContentTypes by rememberSaveable(
         stateSaver = passwordPageContentTypeSetSaver
     ) {
@@ -1344,7 +1337,11 @@ fun SimpleMainScreen(
             recordOverviewOpen { passwordViewModel.allPasswordsForUi.value.firstOrNull { it.id == passwordId }?.vaultOverviewKey() }
             if (appSettings.passwordListQuickAccessEnabled) {
                 scope.launch {
-                    passwordQuickAccessManager.recordOpen(passwordId)
+                    try {
+                        passwordQuickAccessManager.recordOpen(passwordId)
+                    } catch (error: java.io.IOException) {
+                        android.util.Log.w("PasswordQuickAccess", "Unable to save usage", error)
+                    }
                 }
             }
             if (isCompactWidth) {
@@ -2396,6 +2393,7 @@ fun SimpleMainScreen(
                         onSecurityAnalysis = onSecurityAnalysis,
                         onNavigateToDeveloperSettings = onNavigateToDeveloperSettings,
                         onNavigateToPermissionManagement = onNavigateToPermissionManagement,
+                        onNavigateToOpenSourceLicenses = onNavigateToOpenSourceLicenses,
                         onNavigateToMonicaPlus = onNavigateToMonicaPlus,
                         onNavigateToExtensions = onNavigateToExtensions,
                         onNavigateToPageCustomization = onNavigateToPageCustomization,
@@ -2601,8 +2599,6 @@ fun SimpleMainScreen(
         onCreateVaultFolder = vaultV2PaneState::requestCreateFolderDialog,
         allowVaultFolderCreation = currentTab == BottomNavItem.VaultV2 &&
             vaultV2PaneState.storageFilterType != takagi.ru.monica.ui.vaultv2.VAULT_V2_STORAGE_FILTER_ALL,
-        passwordPageAggregateEnabled =
-            if (currentTab == BottomNavItem.VaultV2) true else appSettings.passwordPageAggregateEnabled,
         passwordNewItemDefaults = passwordNewItemDefaults,
         onPreparePasswordAddStorageDefaults = preparePasswordAddStorageDefaults,
         onPrepareTotpAddStorageDefaults = prepareTotpAddStorageDefaults,

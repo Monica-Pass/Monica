@@ -31,15 +31,15 @@ internal object NativeApiTokenExtrasStore {
     }
 
     fun writeCommands(entryId: String, collectionId: String, original: NativeApiTokenExtras?,
-        payload: String, moving: Boolean): List<MdbxWriteCommand> {
+        payload: String, moving: Boolean, identity: (String) -> String = { UUID.randomUUID().toString() }): List<MdbxWriteCommand> {
         if (original == null && payload == ApiTokenMetadata.empty()) return emptyList()
         if (original != null && !moving && payload == original.payload) return emptyList()
         return if (original != null && !moving) listOf(MdbxWriteCommand.UpdateObjectLabel(
             original.labelId, LABEL_NAME, payload, 1u
         )) else {
-            val labelId = UUID.randomUUID().toString()
+            val labelId = identity("fields-label")
             listOf(MdbxWriteCommand.CreateObjectLabel(labelId, collectionId, LABEL_NAME, payload, 1u),
-                MdbxWriteCommand.AssignObjectLabel(UUID.randomUUID().toString(), entryId, labelId))
+                MdbxWriteCommand.AssignObjectLabel(identity("fields-assignment"), entryId, labelId))
         }
     }
 }

@@ -1,0 +1,279 @@
+{
+  "date": "2026-11-28",
+  "version": "1.0.332 unreleased",
+  "device": "MuMu instance0 / Android35 / x86_64 / synthetic isolated users",
+  "editions": {
+    "main": {
+      "jvmPassed": 39,
+      "device": {
+        "framework-final04": {
+          "tests": 4,
+          "runnerSeconds": 10.738,
+          "driverSeconds": 14.004110199981369
+        },
+        "history-final04": {
+          "tests": 6,
+          "runnerSeconds": 9.028,
+          "driverSeconds": 12.058274500013795
+        },
+        "history-font150": {
+          "tests": 1,
+          "runnerSeconds": 1.82,
+          "driverSeconds": 4.63541330001317
+        }
+      },
+      "distinctDeviceMethods": 10,
+      "r8BuildSeconds": 460.17328800004907,
+      "upgradeAndCold": {
+        "afterUpgrade": 2,
+        "beforePid": "57110",
+        "afterPid": "57622",
+        "afterCold": 3,
+        "oldHistoryPreserved": true,
+        "newWithoutCopyPreserved": true,
+        "passed": true
+      },
+      "fullBackupRestored": true,
+      "fontSettings": {
+        "before": "1.0",
+        "tested": "1.5",
+        "restored": "1.0",
+        "note": "font150 instrumentation passed; screenshot pull initially failed due run-as argument order, corrected without rerunning tests."
+      }
+    },
+    "fd": {
+      "jvmPassed": 39,
+      "device": {
+        "framework-final04": {
+          "tests": 4,
+          "runnerSeconds": 10.438,
+          "driverSeconds": 12.921111899951939
+        },
+        "history-final04": {
+          "tests": 6,
+          "runnerSeconds": 8.326,
+          "driverSeconds": 10.720728400046937
+        },
+        "history-font150": {
+          "tests": 1,
+          "runnerSeconds": 1.811,
+          "driverSeconds": 4.3235777000081725
+        }
+      },
+      "distinctDeviceMethods": 10,
+      "r8BuildSeconds": 438.7321705999784,
+      "upgradeAndCold": {
+        "afterUpgrade": 2,
+        "beforePid": "58125",
+        "afterPid": "58559",
+        "afterCold": 3,
+        "oldHistoryPreserved": true,
+        "newWithoutCopyPreserved": true,
+        "passed": true
+      },
+      "fullBackupRestored": true,
+      "fontSettings": {
+        "before": "1.0",
+        "tested": "1.5",
+        "restored": "1.0",
+        "note": "font150 instrumentation passed; initial screenshot pull argument error corrected."
+      }
+    }
+  },
+  "sharedFiles": {
+    "shared": {
+      "app/src/main/java/takagi/ru/monica/ui/screens/GeneratorScreen.kt": {
+        "main": "b951faeaea86c3b9a77de0fbdb085bcc26bf02ddbffb735512c14f76526325bd",
+        "fd": "b951faeaea86c3b9a77de0fbdb085bcc26bf02ddbffb735512c14f76526325bd"
+      },
+      "app/src/main/java/takagi/ru/monica/ui/screens/GeneratorHistorySheet.kt": {
+        "main": "cbbc1ad9a76bd1407d185f9f6eee8625957ca80417b7cffbdd41446d733ce0a2",
+        "fd": "cbbc1ad9a76bd1407d185f9f6eee8625957ca80417b7cffbdd41446d733ce0a2"
+      },
+      "app/src/main/java/takagi/ru/monica/viewmodel/GeneratorViewModel.kt": {
+        "main": "9a9731447597305ad8aca89adc3adb3f786ceaf92e370b6a7d9853affe56be1b",
+        "fd": "9a9731447597305ad8aca89adc3adb3f786ceaf92e370b6a7d9853affe56be1b"
+      },
+      "app/src/main/java/takagi/ru/monica/data/PasswordHistoryManager.kt": {
+        "main": "548090d09f89369960b0ce5f924959a61150f92754a5a5c8bb9dc8827f174807",
+        "fd": "548090d09f89369960b0ce5f924959a61150f92754a5a5c8bb9dc8827f174807"
+      },
+      "app/src/main/java/takagi/ru/monica/autofill_ng/PasswordSuggestionActivity.kt": {
+        "main": "b45239fc4269db63b20b324b1b1822986c82331d9b3847a5c4de782464bb88f5",
+        "fd": "b45239fc4269db63b20b324b1b1822986c82331d9b3847a5c4de782464bb88f5"
+      },
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPickerActivityV2.kt": {
+        "main": "1abca0187f4e19ff04df2ebb6b88c37951fa6c7967ddbe9bd6f94e9d97849447",
+        "fd": "1abca0187f4e19ff04df2ebb6b88c37951fa6c7967ddbe9bd6f94e9d97849447"
+      },
+      "app/src/androidTest/java/takagi/ru/monica/ui/GeneratorHistoryInstrumentedTest.kt": {
+        "main": "b19040aa9b674e870115e3d4f6c979ec40bfde9d7114f959ecd196bd02ae142a",
+        "fd": "b19040aa9b674e870115e3d4f6c979ec40bfde9d7114f959ecd196bd02ae142a"
+      },
+      "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillFlowInstrumentedTest.kt": {
+        "main": "fce8caedd72e0239433ebc4679287047a3dcb77df714858435891d59af7e4514",
+        "fd": "fce8caedd72e0239433ebc4679287047a3dcb77df714858435891d59af7e4514"
+      },
+      "app/src/test/java/takagi/ru/monica/ui/AddPasswordGeneratorPreferencesTest.kt": {
+        "main": "e4381e071191aac6abc6d1317fe63dfc2fbd7d2f6848f8ae5cf9bc94ac164e3a",
+        "fd": "e4381e071191aac6abc6d1317fe63dfc2fbd7d2f6848f8ae5cf9bc94ac164e3a"
+      },
+      "app/src/test/java/takagi/ru/monica/ui/screens/GeneratorHistoryRegressionGuardTest.kt": {
+        "main": "5ced48f71a495f191ff2b3cfe50b67db233d570f8a1bae75b236fb9c57703ed3",
+        "fd": "5ced48f71a495f191ff2b3cfe50b67db233d570f8a1bae75b236fb9c57703ed3"
+      }
+    },
+    "resources": {
+      "main": {
+        "values": "Passwords shown in the generator and autofill are saved here automatically. Up to 50 recent entries are kept.",
+        "values-ar": "تُحفظ هنا تلقائيًا كلمات المرور المعروضة في المولّد والملء التلقائي. يتم الاحتفاظ بآخر 50 إدخالًا كحد أقصى.",
+        "values-b+lzh": "產碼及自動填寫所示之密碼，皆自存於此，留最近五十筆。",
+        "values-b+zh+Hant": "產生器和自動填寫中顯示的密碼會自動儲存在這裡，最多保留最近 50 筆。",
+        "values-b+zh+Hant+TW": "產生器和自動填入中顯示的密碼會自動儲存在這裡，最多保留最近 50 筆。",
+        "values-de": "Im Generator und beim automatischen Ausfüllen angezeigte Passwörter werden hier automatisch gespeichert. Die letzten 50 Einträge bleiben erhalten.",
+        "values-es": "Las contraseñas mostradas en el generador y el autocompletado se guardan aquí automáticamente. Se conservan hasta 50 entradas recientes.",
+        "values-fr": "Les mots de passe affichés dans le générateur et le remplissage automatique sont enregistrés ici automatiquement. Les 50 dernières entrées sont conservées.",
+        "values-in": "Kata sandi yang ditampilkan di pembuat dan isi otomatis disimpan di sini secara otomatis. Maksimal 50 entri terbaru disimpan.",
+        "values-it": "Le password mostrate nel generatore e nella compilazione automatica vengono salvate qui automaticamente. Vengono conservate le ultime 50 voci.",
+        "values-ja": "生成ツールと自動入力で表示されたパスワードは、ここに自動保存されます。最新の50件まで保持されます。",
+        "values-ko": "생성기와 자동 완성에 표시된 비밀번호가 여기에 자동 저장됩니다. 최근 항목을 최대 50개 보관합니다.",
+        "values-pl": "Hasła wyświetlane w generatorze i autouzupełnianiu są tutaj zapisywane automatycznie. Zachowywanych jest do 50 ostatnich wpisów.",
+        "values-pt": "As palavras-passe apresentadas no gerador e no preenchimento automático são guardadas aqui automaticamente. São mantidas até 50 entradas recentes.",
+        "values-pt-rBR": "As senhas exibidas no gerador e no preenchimento automático são salvas aqui automaticamente. Até 50 entradas recentes são mantidas.",
+        "values-ru": "Пароли, показанные в генераторе и при автозаполнении, сохраняются здесь автоматически. Хранятся последние 50 записей.",
+        "values-tr": "Oluşturucuda ve otomatik doldurmada gösterilen parolalar buraya otomatik kaydedilir. En fazla son 50 kayıt saklanır.",
+        "values-vi": "Mật khẩu hiển thị trong trình tạo và tự động điền được tự động lưu tại đây. Giữ lại tối đa 50 mục gần nhất.",
+        "values-zh": "生成器和自动填充中展示的密码会自动保存在这里，最多保留最近 50 条。"
+      },
+      "fd": {
+        "values": "Passwords shown in the generator and autofill are saved here automatically. Up to 50 recent entries are kept.",
+        "values-ar": "تُحفظ هنا تلقائيًا كلمات المرور المعروضة في المولّد والملء التلقائي. يتم الاحتفاظ بآخر 50 إدخالًا كحد أقصى.",
+        "values-b+lzh": "產碼及自動填寫所示之密碼，皆自存於此，留最近五十筆。",
+        "values-b+zh+Hant": "產生器和自動填寫中顯示的密碼會自動儲存在這裡，最多保留最近 50 筆。",
+        "values-b+zh+Hant+TW": "產生器和自動填入中顯示的密碼會自動儲存在這裡，最多保留最近 50 筆。",
+        "values-de": "Im Generator und beim automatischen Ausfüllen angezeigte Passwörter werden hier automatisch gespeichert. Die letzten 50 Einträge bleiben erhalten.",
+        "values-es": "Las contraseñas mostradas en el generador y el autocompletado se guardan aquí automáticamente. Se conservan hasta 50 entradas recientes.",
+        "values-fr": "Les mots de passe affichés dans le générateur et le remplissage automatique sont enregistrés ici automatiquement. Les 50 dernières entrées sont conservées.",
+        "values-in": "Kata sandi yang ditampilkan di pembuat dan isi otomatis disimpan di sini secara otomatis. Maksimal 50 entri terbaru disimpan.",
+        "values-it": "Le password mostrate nel generatore e nella compilazione automatica vengono salvate qui automaticamente. Vengono conservate le ultime 50 voci.",
+        "values-ja": "生成ツールと自動入力で表示されたパスワードは、ここに自動保存されます。最新の50件まで保持されます。",
+        "values-ko": "생성기와 자동 완성에 표시된 비밀번호가 여기에 자동 저장됩니다. 최근 항목을 최대 50개 보관합니다.",
+        "values-pl": "Hasła wyświetlane w generatorze i autouzupełnianiu są tutaj zapisywane automatycznie. Zachowywanych jest do 50 ostatnich wpisów.",
+        "values-pt": "As palavras-passe apresentadas no gerador e no preenchimento automático são guardadas aqui automaticamente. São mantidas até 50 entradas recentes.",
+        "values-pt-rBR": "As senhas exibidas no gerador e no preenchimento automático são salvas aqui automaticamente. Até 50 entradas recentes são mantidas.",
+        "values-ru": "Пароли, показанные в генераторе и при автозаполнении, сохраняются здесь автоматически. Хранятся последние 50 записей.",
+        "values-tr": "Oluşturucuda ve otomatik doldurmada gösterilen parolalar buraya otomatik kaydedilir. En fazla son 50 kayıt saklanır.",
+        "values-vi": "Mật khẩu hiển thị trong trình tạo và tự động điền được tự động lưu tại đây. Giữ lại tối đa 50 mục gần nhất.",
+        "values-zh": "生成器和自动填充中展示的密码会自动保存在这里，最多保留最近 50 条。"
+      }
+    },
+    "r8": {
+      "main": {
+        "sourceUnchanged": true,
+        "apk": "a7bfa6d68bc8873d93677b1b77120c96c1710c748a90f9c92b9b1097a6b586cc",
+        "mapping": "36570f896d6036482b4cd5a6884d70399d1a06f3e8c8418b1df573aa871ed91b",
+        "abi": [
+          "lib/x86_64/libmdbx_ffi.so"
+        ],
+        "markers": [
+          "~~R8{\"backend\":\"dex\",\"compilation-mode\":\"release\",\"has-checksums\":false,\"min-api\":26,\"pg-map-id\":\"3f08f928aee0aab4874fc08209a15a1392fe01e13c50b64d6ea4e67830b99aff\",\"r8-mode\":\"full\",\"version\":\"9.3.16\"}"
+        ]
+      },
+      "fd": {
+        "sourceUnchanged": true,
+        "apk": "5ecfe7961f0504707b44f369b9e5880c6d5525ecbae05c9c7d5f55e0d40bc335",
+        "mapping": "9042d48d09688094079d292925b48622e4f60ee1cf7de64b9af3ba66904dd6bf",
+        "abi": [
+          "lib/x86_64/libmdbx_ffi.so"
+        ],
+        "markers": [
+          "~~R8{\"backend\":\"dex\",\"compilation-mode\":\"release\",\"has-checksums\":false,\"min-api\":26,\"pg-map-id\":\"1d99b7c090c821e09d9f9e9b6e64e590ff63b51169c4cd54523714927842efbd\",\"r8-mode\":\"full\",\"version\":\"9.3.16\"}"
+        ]
+      }
+    }
+  },
+  "cleanup": {
+    "completed": true,
+    "usersRemoved": [
+      "25",
+      "26"
+    ],
+    "remainingUsers": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123"
+    },
+    "currentUser": "0",
+    "mumuRunning": true,
+    "mumuPid": 51792,
+    "reclaimedHostBytes": 0,
+    "artifacts": [
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\recovery\\fd-full-history.enc.zip",
+        "bytes": 1144,
+        "sha256": "41cb8754789128a99d1ab749af184ef939d8cd7b6707a2bf0d43f3a7b5796171"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\recovery\\main-full-history.enc.zip",
+        "bytes": 1020,
+        "sha256": "dc0be3b712fb9734f269d94832b0ec393ea75186ad4ffe218bed7b27daec3367"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\recovery\\recovery331-main-history332.enc.zip",
+        "bytes": 280,
+        "sha256": "77f1d2e0b5e8f9390851a02ea6fee5346102e1a69417add1579bdc44f659a310"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+        "bytes": 103299793,
+        "sha256": "428c9d9788d5ab8c4d660b9dd300cee87da7fd67044b995da7ef9efa443cf8e9"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\main\\release\\mapping.txt",
+        "bytes": 384647505,
+        "sha256": "36570f896d6036482b4cd5a6884d70399d1a06f3e8c8418b1df573aa871ed91b"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\main\\test\\app-debug-androidTest.apk",
+        "bytes": 13732244,
+        "sha256": "aecf5de48592f21a576aa25286373de5ae56df4298e6c81d01e85b3c3be2dc7b"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\main\\release\\apk\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+        "bytes": 41539492,
+        "sha256": "a7bfa6d68bc8873d93677b1b77120c96c1710c748a90f9c92b9b1097a6b586cc"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+        "bytes": 90652131,
+        "sha256": "e254490b2e0c697f2bcf91875f13727bbefaaf1c891905980ff95ff0383ef055"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\fd\\release\\mapping.txt",
+        "bytes": 348337773,
+        "sha256": "9042d48d09688094079d292925b48622e4f60ee1cf7de64b9af3ba66904dd6bf"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\fd\\test\\app-debug-androidTest.apk",
+        "bytes": 13651728,
+        "sha256": "d2020c072868fbe9ab300485e6842f424b4cd472be7e8f5452c4a1e88034f88c"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261128-generator-history-m3e\\fd\\release\\apk\\Monica-Android-x86_64-1.0.332.apk",
+        "bytes": 39064036,
+        "sha256": "5ecfe7961f0504707b44f369b9e5880c6d5525ecbae05c9c7d5f55e0d40bc335"
+      }
+    ],
+    "retention": "One current main/FD Debug/test/Release APK and R8 mapping per edition; unique encrypted recovery archives; recent sources, logs, builds and baseline evidence protected. No duplicate APK/mapping in task artifact folder. Global task budget excess retained pending completed/unused status checks.",
+    "note": "First immediate removal of25 rejected; stopped state verified and retry succeeded. No emulator stop."
+  },
+  "limitations": [
+    "No physical OEM/ARM device, real user vault or real cloud validation.",
+    "Debug system autofill and actual minified Release upgrade/history/full-backup restore tested separately; Release system autofill not rerun in this history task.",
+    "Power-loss and immediate process-kill during a pending history write not tested.",
+    "R8 screenshots blocked by screenshot protection; visual review uses actual Compose captures in Debug, including system font_scale1.5.",
+    "Selected-database export intentionally excludes global generator history; full-folder backup roundtrip includes it."
+  ]
+}

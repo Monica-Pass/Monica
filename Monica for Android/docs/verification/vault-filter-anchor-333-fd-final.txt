@@ -1,0 +1,7 @@
+takagi.ru.monica.ui.vaultv2.VaultOverviewPaneTest:.
+takagi.ru.monica.ui.PasswordFilterPanelTest:..
+takagi.ru.monica.ui.FilterMenuMotionTest:...
+
+Time: 31.738
+
+OK (6 tests)

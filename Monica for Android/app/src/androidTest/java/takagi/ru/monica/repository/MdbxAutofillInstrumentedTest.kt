@@ -26,8 +26,23 @@ class MdbxAutofillInstrumentedTest {
 
     private class Fixture(val room: PasswordDatabase, val repository: Mdbx2Repository, val security: SecurityManager,
         val file: File, val databaseId: Long, val password: String) {
+        // Fixture writes require ordinary foreground authorization. Revoke it before
+        // exercising the request-owned autofill reader; never relax the production gate.
+        suspend fun <T> fixtureAccess(block: suspend () -> T): T {
+            check(security.unlockVaultWithPassword("Batch328-synthetic-master!"))
+            SessionManager.markUnlocked()
+            Mdbx2NativeReadSessions.updateForeground(true)
+            return try { block() } finally {
+                SessionManager.markLocked()
+                Mdbx2NativeReadSessions.updateForeground(false)
+            }
+        }
+        suspend fun saveNativeObject(databaseId: Long, original: MdbxNativeObjectDetail?, title: String,
+            type: String, payload: String, uploads: List<NativeApiTokenUpload> = emptyList()) = fixtureAccess {
+            repository.saveNativeObject(databaseId, original, title, type, payload, uploads)
+        }
         suspend fun login(payload: String, title: String = "Native login") =
-            repository.saveNativeObject(databaseId, null, title, "login", payload)
+            saveNativeObject(databaseId, null, title, "login", payload)
         suspend fun snapshot(check: () -> Unit = {}) = repository.readAutofillSnapshot(databaseId, check)
         suspend fun current(id: String) = repository.nativeObject(databaseId, id)
     }
@@ -36,6 +51,10 @@ class MdbxAutofillInstrumentedTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)
         val security = SecurityManager(context)
+        val user = android.os.Process.myUid() / 100000
+        check(user > 0 && InstrumentationRegistry.getArguments().getString("autofillBatchUser") == user.toString())
+        SessionManager.attachAppContext(context)
+        if (!security.isMasterPasswordSet()) check(security.setMasterPassword("Batch328-synthetic-master!"))
         val repository = Mdbx2Repository(context, room.localMdbxDatabaseDao(), security)
         val password = "synthetic-autofill-${UUID.randomUUID()}"
         val file = repository.createInitializedVaultFile(MdbxTigaMode.SKY, password)
@@ -58,10 +77,10 @@ class MdbxAutofillInstrumentedTest {
     @Test fun realNativeLoginAndWalletReadWithoutRoomMirrorsOrMainUnlock() = runBlocking { fixture {
         SessionManager.markLocked()
         val id = login(loginPayload)
-        val cardId = repository.saveNativeObject(databaseId, null, "Native card", "card", cardPayload)
-        val documentId = repository.saveNativeObject(databaseId, null, "Native passport", "document-ref",
+        val cardId = saveNativeObject(databaseId, null, "Native card", "card", cardPayload)
+        val documentId = saveNativeObject(databaseId, null, "Native passport", "document-ref",
             """{"kind":"document","item_data":"{\"documentType\":\"PASSPORT\",\"documentNumber\":\"SYNTHETIC\",\"fullName\":\"Synthetic Person\"}"}""")
-        val addressId = repository.saveNativeObject(databaseId, null, "Native address", "billing-address",
+        val addressId = saveNativeObject(databaseId, null, "Native address", "billing-address",
             """{"kind":"billing_address","item_data":"{\"streetAddress\":\"Synthetic Street\",\"country\":\"Test\"}"}""")
         val before = current(id)
         assertTrue(room.passwordEntryDao().getAllPasswordEntries().first().none { it.mdbxDatabaseId == databaseId })
@@ -82,8 +101,8 @@ class MdbxAutofillInstrumentedTest {
 
     @Test fun unknownFutureAndConflictingPayloadsAreNeverLoginSuggestions() = runBlocking { fixture {
         val validId = login(loginPayload)
-        repository.saveNativeObject(databaseId, null, "Unknown", "identity", loginPayload)
-        repository.saveNativeObject(databaseId, null, "API token", "api-token", loginPayload)
+        saveNativeObject(databaseId, null, "Unknown", "identity", loginPayload)
+        saveNativeObject(databaseId, null, "API token", "api-token", loginPayload)
         // Distinct conflicting aliases survive native JSON canonicalization and must be rejected.
         login("""{"username":"u","password_plain":"one","passwordPlain":"two"}""", "Conflicting aliases")
         login("""{"username":"u","password_plain":"secret","login_type":"WIFI"}""", "Wi-Fi")
@@ -129,7 +148,7 @@ class MdbxAutofillInstrumentedTest {
         }
         assertRejectedAfter {
             val before = current(id)
-            repository.saveNativeObject(databaseId, before, before.summary.title, "login",
+            saveNativeObject(databaseId, before, before.summary.title, "login",
                 loginPayload.replace("native-secret", "new-secret"))
         }
         assertRejectedAfter {
@@ -153,19 +172,23 @@ class MdbxAutofillInstrumentedTest {
         // Native type IDs are immutable through UpdateEntry. Verify the engine's rejection
         // and preservation before testing a supported mutation of the login payload subtype.
         val typeFailure = runCatching {
-            repository.saveNativeObject(databaseId, typeOriginal, typeOriginal.summary.title, "api-token", typeOriginal.payload)
+            repository.withVaultForSync(databaseId) { _, vault ->
+                vault.executeWriteOperation(UUID.randomUUID().toString(), "synthetic-type-rejection", listOf(
+                    MdbxWriteCommand.UpdateEntry(changedType, typeOriginal.summary.collectionId, "api-token",
+                        typeOriginal.summary.title, typeOriginal.payload)))
+            }
         }.exceptionOrNull()
         assertTrue("The engine must reject native type mutation", typeFailure is uniffi.mdbx_ffi.MdbxFfiException.Storage)
         assertTrue(typeFailure?.message.orEmpty().contains("cannot be updated"))
         assertEquals(typeOriginal, current(changedType))
         assertEquals(beforeType, repository.readAutofillCredential(databaseId, changedType, beforeType.revision) {})
-        repository.saveNativeObject(databaseId, typeOriginal, typeOriginal.summary.title, "login",
+        saveNativeObject(databaseId, typeOriginal, typeOriginal.summary.title, "login",
             org.json.JSONObject(typeOriginal.payload).put("login_type", "WIFI").toString())
         assertNull(repository.readAutofillCredential(databaseId, changedType, beforeType.revision) {})
         assertFalse(snapshot().credentials.any { it.objectId == changedType })
         val other = login(loginPayload, "Deleted")
         val beforeDelete = snapshot().credentials.single { it.objectId == other }
-        repository.deleteNativeObject(databaseId, current(other))
+        fixtureAccess { repository.deleteNativeObject(databaseId, current(other)) }
         assertNull(repository.readAutofillCredential(databaseId, other, beforeDelete.revision) {})
     } }
 
@@ -214,7 +237,7 @@ class MdbxAutofillInstrumentedTest {
 
     @Test fun bindingRefusesMutationAndPreservesUnknownPayloadAndAttachment() = runBlocking { fixture {
         val bytes = "synthetic native attachment".toByteArray()
-        val id = repository.saveNativeObject(databaseId, null, "Native attachment", "login", loginPayload,
+        val id = saveNativeObject(databaseId, null, "Native attachment", "login", loginPayload,
             listOf(NativeApiTokenUpload("synthetic.txt", "text/plain") { bytes.inputStream() }))
         val before = current(id)
         val credential = snapshot().credentials.single()
@@ -224,7 +247,7 @@ class MdbxAutofillInstrumentedTest {
             "https://native.test", null, null) {})
         val after = current(id)
         assertEquals(before, after)
-        assertArrayEquals(bytes, repository.readNativeAttachment(databaseId, after, after.attachmentRecords.single().id))
+        assertArrayEquals(bytes, fixtureAccess { repository.readNativeAttachment(databaseId, after, after.attachmentRecords.single().id) })
     } }
 
     @Test fun pagedSnapshotReadsEveryNativeLoginWithoutMirrorWrites() = runBlocking { fixture {

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">儲存時檢查的資料庫</string>
+    <string name="autofill_save_scope_description">在這些資料庫中尋找現有帳號以供更新，不限制新增項目的儲存位置。</string>
+    <string name="autofill_save_scope_follow">跟隨預設清單範圍</string>
+    <string name="autofill_save_scope_custom">自訂多個資料庫</string>
+    <string name="autofill_save_scope_count">已選取 %1$d 個</string>
+</resources>

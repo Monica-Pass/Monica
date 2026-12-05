@@ -17,6 +17,9 @@ object PasskeyPrivateKeyStore {
     private const val REF_PREFIX = "monica-passkey-key-ref-v1:"
     private const val STORAGE_PREFIX = "passkey_private_key_v1_"
 
+    fun containsBlobs(value: String?): Boolean = PasskeyBlobMaterial.isBundle(value) ||
+        value?.startsWith(REF_PREFIX + STORAGE_PREFIX + "blobs_") == true
+
     fun isProtectedReference(value: String?): Boolean {
         return value?.trim().orEmpty().startsWith(REF_PREFIX)
     }
@@ -31,8 +34,11 @@ object PasskeyPrivateKeyStore {
         val normalized = keyMaterial?.trim().orEmpty()
         if (normalized.isBlank() || isProtectedReference(normalized)) return normalized
 
-        val pkcs8Base64 = PasskeyPrivateKeySupport.exportPkcs8Base64(normalized)
-            ?: return normalized
+        val pkcs8Base64 = if (PasskeyBlobMaterial.isBundle(normalized)) {
+            requireNotNull(PasskeyBlobMaterial.normalizeForBackup(normalized, PasskeyPrivateKeySupport::exportPkcs8Base64)) {
+                "Invalid blob-bearing Passkey"
+            }
+        } else PasskeyPrivateKeySupport.exportPkcs8Base64(normalized) ?: return normalized
         val storageKey = storageKeyFor(credentialId, rpId, userId, pkcs8Base64)
         SecurityManager(context.applicationContext).putProtectedString(storageKey, pkcs8Base64)
         val reference = REF_PREFIX + storageKey
@@ -79,7 +85,7 @@ object PasskeyPrivateKeyStore {
         val resolved = runCatching {
             resolve(SecurityManager(context.applicationContext), keyReferenceOrMaterial)
         }.getOrNull()
-        return PasskeyPrivateKeySupport.hasUsablePrivateKey(resolved)
+        return PasskeyPrivateKeySupport.hasUsablePrivateKey(PasskeyBlobMaterial.signingKey(resolved))
     }
 
     fun hasUsablePrivateKey(
@@ -89,7 +95,7 @@ object PasskeyPrivateKeyStore {
         val resolved = runCatching {
             resolve(securityManager, keyReferenceOrMaterial)
         }.getOrNull()
-        return PasskeyPrivateKeySupport.hasUsablePrivateKey(resolved)
+        return PasskeyPrivateKeySupport.hasUsablePrivateKey(PasskeyBlobMaterial.signingKey(resolved))
     }
 
     fun exportPem(context: Context, keyReferenceOrMaterial: String?): String? {
@@ -110,7 +116,7 @@ object PasskeyPrivateKeyStore {
         pkcs8Base64: String
     ): String {
         val digestSource = listOf(credentialId, rpId, userId, shortSha(pkcs8Base64)).joinToString("|")
-        return STORAGE_PREFIX + shortSha(digestSource, bytes = 16)
+        return STORAGE_PREFIX + (if (PasskeyBlobMaterial.isBundle(pkcs8Base64)) "blobs_" else "") + shortSha(digestSource, bytes = 16)
     }
 
     private fun shortSha(value: String, bytes: Int = 12): String {

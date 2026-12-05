@@ -217,7 +217,7 @@
     <string name="archive_empty_hint">아직 보관된 항목 없음</string>
     <string name="archive_item_subtitle_empty">사용자 이름 또는 웹사이트 없음</string>
     <string name="group_mode_menu_title">스태킹 스타일</string>
-    <string name="group_mode_smart">스마트(메모 &gt; 웹 &gt; 앱 &gt; 제목)</string>
+    <string name="group_mode_smart">스마트</string>
     <string name="smart_deduplication">스마트 중복 제거</string>
     <string name="smart_deduplication_desc">\'All\' 보기</string>
     <string name="separate_username_account_title">별도의 사용자 이름/계정</string>
@@ -767,11 +767,11 @@
     <string name="theme_system">시스템 기본값</string>
     <string name="theme_light">밝게</string>
     <string name="theme_dark">어두움</string>
-    <string name="oled_pure_black">OLED 순수 검정색</string>
-    <string name="oled_pure_black_description">어두운 모드에서 배경과 표면 컨테이너가 절대 검정색을 사용하도록 강제합니다.</string>
+    <string name="oled_pure_black">Amoled 모드</string>
+    <string name="oled_pure_black_description">다크 모드에서 배경은 완전한 검은색으로, 카드는 짙은 회색으로 표시합니다.</string>
     <string name="oled_pure_black_dark_mode_hint">순수 검정색은 앱이 어두운 모드에 있는 동안에만 적용됩니다.</string>
-    <string name="appearance_sheet_description">앱 표시 모드를 선택하고 어두운 표면을 OLED 순수로 전환할지 여부를 결정하세요. 검정색.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED 퓨어 블랙</string>
+    <string name="appearance_sheet_description">앱 테마를 선택하고 Amoled 모드 사용 여부를 설정하세요.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Amoled 모드</string>
 
     <!-- Auto Lock Options -->
     <string name="auto_lock_immediately">즉시</string>
@@ -1677,6 +1677,13 @@
     <string name="webdav_connection_success">연결 성공</string>
     <string name="webdav_connection_failed">연결 실패: %s</string>
     <string name="webdav_fill_all_fields">서버 URL를 입력하세요</string>
+    <string name="webdav_backup_subfolder">하위 폴더에 저장</string>
+    <string name="webdav_backup_subfolder_description">백업은 서버 URL 아래 폴더에 저장됩니다. 끄면 URL에 바로 저장합니다.</string>
+    <string name="webdav_backup_subfolder_name">폴더 이름</string>
+    <string name="webdav_backup_subfolder_name_hint">폴더 이름 하나. / 또는 \\ 없이</string>
+    <string name="webdav_backup_subfolder_name_required">폴더 이름을 입력하거나 하위 폴더를 끄세요</string>
+    <string name="webdav_backup_subfolder_name_invalid">폴더 이름에 / 또는 \\를 포함할 수 없으며 . 또는 ..일 수 없습니다</string>
+    <string name="webdav_backup_address_missing">서버 URL이 없습니다: %1$s. 만들거나 하위 폴더를 켜세요.</string>
     <string name="webdav_backup_list">백업 목록</string>
     <string name="webdav_no_backups">백업을 찾을 수 없음</string>
     <string name="delete_backup">백업 삭제</string>
@@ -2342,7 +2349,7 @@
     <string name="custom_mnemonic_words_optional">맞춤 니모닉 단어(선택 사항)</string>
     <string name="custom_mnemonic_words_placeholder">예: cloud river Maple</string>
     <string name="custom_mnemonic_words_hint">단어를 공백이나 쉼표로 구분하세요. 생성된 구문은 이러한 단어를 혼합합니다.</string>
-    <string name="generator_history_description">자동 완성을 통해 생성되고 사용되는 비밀번호는 여기에 표시됩니다.</string>
+    <string name="generator_history_description">생성한 모든 비밀번호를 보관합니다. ‘생성만’에는 사용하지 않은 최근 50개를, 복사·사용한 항목과 기존 기록은 별도로 50개를 보관합니다. 복사하거나 저장하면 같은 기록이 갱신됩니다.</string>
     <string name="character_types">문자 유형</string>
     <string name="include_uppercase">대문자 포함(A-Z)</string>
     <string name="include_lowercase">소문자 포함(a-z)</string>
@@ -4518,7 +4525,7 @@
     <string name="wallet_stack_selected_count">카드 %1$d개 선택됨</string>
     <string name="wallet_stack_add_to_existing">기존 묶음에 추가</string>
     <string name="wallet_stack_manage">묶음 관리</string>
-    <string name="wallet_stack_manage_hint">묶음 안의 카드 순서를 바꾸거나 카드를 꺼낼 수 있습니다. 꺼낸 카드는 지갑에 개별적으로 표시됩니다.</string>
+    <string name="wallet_stack_manage_hint">길게 누른 채 드래그하여 순서를 바꾸세요. 묶음에서 꺼낸 카드는 지갑에 개별적으로 표시됩니다.</string>
     <string name="wallet_stack_unavailable_card">사용할 수 없는 카드</string>
     <string name="wallet_stack_remove_card">묶음에서 꺼내기</string>
     <string name="wallet_stack_single_hint">카드가 2개 미만인 상태로 저장하면 묶음이 해제됩니다.</string>

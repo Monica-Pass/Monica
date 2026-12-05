@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">Cơ sở dữ liệu cần kiểm tra khi lưu</string>
+    <string name="autofill_save_scope_description">Tìm tài khoản hiện có trong các cơ sở dữ liệu này để đề xuất cập nhật. Không giới hạn nơi tạo mục mới.</string>
+    <string name="autofill_save_scope_follow">Theo phạm vi danh sách mặc định</string>
+    <string name="autofill_save_scope_custom">Chọn nhiều cơ sở dữ liệu</string>
+    <string name="autofill_save_scope_count">Đã chọn %1$d</string>
+</resources>

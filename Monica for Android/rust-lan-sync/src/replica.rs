@@ -24,6 +24,7 @@ struct Record {
     origins: BTreeSet<String>,
     writer: String,
     deleted: bool,
+    #[serde(deserialize_with = "crate::exact_json::deserialize")]
     data: Value,
 }
 
@@ -61,6 +62,7 @@ struct Local {
     scope: String,
     guard: String,
     deleted: bool,
+    #[serde(deserialize_with = "crate::exact_json::deserialize")]
     data: Value,
 }
 
@@ -961,7 +963,7 @@ pub(super) fn request(value: &Value) -> Result<Value> {
         }
         "replica_scan_batch" => {
             let entries: Vec<Local> =
-                serde_json::from_value(value.get("entries").cloned().ok_or("invalid_request")?)
+                serde_json::from_str(&value.get("entries").ok_or("invalid_request")?.to_string())
                     .map_err(|_| "invalid_record")?;
             if entries.len() > MAX_BATCH_RECORDS {
                 return Err("replica_limit");
@@ -1272,6 +1274,24 @@ mod tests {
             root,
             json!({"path":path.to_str().unwrap(),"content_key":content_key}),
         )
+    }
+
+    #[test]
+    fn opaque_numbers_and_marker_objects_survive_replica_export_receive_and_reload() {
+        let exact = crate::exact_json::from_str(r#"{"title":"Synthetic","future":{"big":123456789012345678901234567890,"decimal":1.2345678901234567890123456789,"huge":1e400,"marker":{"$serde_json::private::Number":"123"},"raw":{"$serde_json::private::RawValue":"[false]"}}}"#).unwrap();
+        let mut source = state("source");
+        let row: Local = serde_json::from_str(&format!(r#"{{"local_id":"native-one","global_id":"global-one","scope":"passwords","guard":"one","deleted":false,"data":{exact}}}"#)).unwrap();
+        reconcile(&mut source, row).unwrap();
+        let source: State = serde_json::from_slice(&serde_json::to_vec(&source).unwrap()).unwrap();
+        let (root, request) = receive_file(export_wire(&source, false));
+        let received = incoming_state(&state("receiver"), &request, false).unwrap();
+        let reloaded: State = serde_json::from_slice(&serde_json::to_vec(&received).unwrap()).unwrap();
+        assert_eq!(reloaded.records["global-one"].data, exact);
+        let (second, request) = receive_file(export_wire(&reloaded, false));
+        let roundtrip = incoming_state(&source, &request, false).unwrap();
+        assert_eq!(roundtrip.records["global-one"].data, exact);
+        std::fs::remove_dir_all(root).unwrap();
+        std::fs::remove_dir_all(second).unwrap();
     }
 
     #[test]

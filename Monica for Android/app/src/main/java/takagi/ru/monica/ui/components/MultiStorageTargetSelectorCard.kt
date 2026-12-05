@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.components
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +62,7 @@ fun MultiStorageTargetSelectorCard(
     onRemoveTarget: (StorageTarget) -> Unit,
     compact: Boolean = false
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val primaryTarget = selectedTargets.firstOrNull() ?: StorageTarget.MonicaLocal(null)
     val folderNameFlow = remember(primaryTarget, bitwardenFolderDao, getMdbxFolders) {
         when (primaryTarget) {
@@ -106,8 +109,7 @@ fun MultiStorageTargetSelectorCard(
                     ?: keepassLabel
                 is StorageTarget.Mdbx -> mdbxDatabases.firstOrNull { it.id == target.databaseId }?.name
                     ?: mdbxLabel
-                is StorageTarget.Bitwarden -> bitwardenVaults.firstOrNull { it.id == target.vaultId }?.displayName
-                    ?: bitwardenVaults.firstOrNull { it.id == target.vaultId }?.email
+                is StorageTarget.Bitwarden -> bitwardenVaults.firstOrNull { it.id == target.vaultId }?.displayLabel(vaultRemarks)
                     ?: bitwardenLabel
             }
         }
@@ -119,8 +121,7 @@ fun MultiStorageTargetSelectorCard(
             ?: keepassLabel
         is StorageTarget.Mdbx -> mdbxDatabases.firstOrNull { it.id == primaryTarget.databaseId }?.name
             ?: mdbxLabel
-        is StorageTarget.Bitwarden -> bitwardenVaults.firstOrNull { it.id == primaryTarget.vaultId }?.displayName
-            ?: bitwardenVaults.firstOrNull { it.id == primaryTarget.vaultId }?.email
+        is StorageTarget.Bitwarden -> bitwardenVaults.firstOrNull { it.id == primaryTarget.vaultId }?.displayLabel(vaultRemarks)
             ?: bitwardenLabel
     }
     val previewFolder = when (primaryTarget) {

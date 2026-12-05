@@ -15,22 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.addCallback
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PublicKeyCredential
@@ -113,11 +98,12 @@ class PasskeyAuthActivity : FragmentActivity() {
     
     // Pending from construction: a stop during secure startup must also revoke this request.
     private var lookupPending = true
-    private var lookupRevoked = false
+    @Volatile private var lookupRevoked = false
     private var lookupJob: Job? = null
-    private var resultFinished = false
-    private var signingStarted = false
-    private var biometricInFlight = false
+    @Volatile private var resultFinished = false
+    private var signingStarted by mutableStateOf(false)
+    @Volatile private var nativeSigningStopped = false
+    private var biometricInFlight by mutableStateOf(false)
     private var verificationAttempt = 0
     private var passkey: PasskeyEntry? = null
     private var pendingRequestJson: String = ""
@@ -418,6 +404,7 @@ class PasskeyAuthActivity : FragmentActivity() {
 
             MonicaTheme(
                 darkTheme = darkTheme,
+                oledPureBlackEnabled = settings.oledPureBlackEnabled,
                 colorScheme = settings.colorScheme,
                 customPrimaryColor = settings.customPrimaryColor,
                 customSecondaryColor = settings.customSecondaryColor,
@@ -427,6 +414,12 @@ class PasskeyAuthActivity : FragmentActivity() {
             ) {
                 PasskeyAuthScreen(
                     passkey = currentPasskey,
+                    reduceAnimations = settings.reduceAnimations,
+                    phase = when {
+                        signingStarted -> PasskeyAuthPhase.SigningIn
+                        biometricInFlight || showMasterPasswordDialog.value -> PasskeyAuthPhase.Verifying
+                        else -> PasskeyAuthPhase.Ready
+                    },
                     onConfirm = {
                         requestBiometricAuth(currentPasskey)
                     },
@@ -493,6 +486,7 @@ class PasskeyAuthActivity : FragmentActivity() {
     }
 
     override fun onStop() {
+        if (signingStarted) nativeSigningStopped = true
         if (lookupPending) {
             lookupRevoked = true
             lookupJob?.cancel()
@@ -584,15 +578,27 @@ class PasskeyAuthActivity : FragmentActivity() {
     
     private fun authenticateWithPasskey(
         requestJson: String,
-        passkey: PasskeyEntry
+        selected: PasskeyEntry
     ) {
         if (resultFinished || signingStarted || isFinishing) return
         signingStarted = true
         verificationAttempt++
         biometricHelper.cancelAuthentication()
+        val generation = SecurityManager.dataReadGeneration.value
+        val lock = SessionManager.lockGeneration.value
+        val requestAllowed = { !nativeSigningStopped && !lookupRevoked && !resultFinished && !isFinishing && !isDestroyed &&
+            generation == SecurityManager.dataReadGeneration.value && lock == SessionManager.lockGeneration.value }
+        lifecycleScope.launch {
+        var passkey = selected
         try {
+            passkey = withContext(Dispatchers.IO) { repository.loadCredentialRequest(selected, requestAllowed) }
+            check(requestAllowed())
+            require(passkey.credentialId == selected.credentialId && passkey.rpId == selected.rpId &&
+                passkey.userId == selected.userId && passkey.publicKey == selected.publicKey && passkey.publicKeyAlgorithm == selected.publicKeyAlgorithm &&
+                (selected.mdbxNativeRef == null || takagi.ru.monica.repository.MdbxNativeReference.decode(selected.mdbxNativeRef)!!.sameRevision(
+                    requireNotNull(takagi.ru.monica.repository.MdbxNativeReference.decode(passkey.mdbxNativeRef))))) { "Passkey changed; select it again" }
             require(PasskeyGetRequestPolicy.parse(requestJson).allows(passkey)) { "Credential not allowed" }
-            val current = runBlocking { database.passkeyDao().getPasskeyByRecordId(passkey.id) }
+            val current = withContext(Dispatchers.IO) { database.passkeyDao().getPasskeyByRecordId(passkey.id) }
             require(current == passkey) { "Passkey changed during authentication; select it again" }
             recordPasskeyEvent(
                 stage = "auth_started",
@@ -630,10 +636,39 @@ class PasskeyAuthActivity : FragmentActivity() {
             )
 
             // 创建 authenticator data
-            val authenticatorData = createAuthenticatorData(rpId, newSignCount.toInt(), passkey)
+            val extensions = json.optJSONObject("extensions")
+            val assertion = if (extensions != null && PasskeyPrivateKeyStore.containsBlobs(passkey.privateKeyAlias) &&
+                (PasskeyBlobAssertion.blobsRequested(extensions) || extensions.has("prf"))) withContext(Dispatchers.IO) {
+                val material = PasskeyPrivateKeyStore.resolve(applicationContext, passkey.privateKeyAlias)
+                val parts = requireNotNull(PasskeyBlobMaterial.unpack(material)) { "Stored Passkey extensions unavailable" }
+                val prfMaterial = parts.blobs.fields["hmacCredentials"] as? kotlinx.serialization.json.JsonObject
+                val evaluatePrf = prfMaterial != null && extensions.has("prf")
+                if (!evaluatePrf && !PasskeyBlobAssertion.blobsRequested(extensions)) return@withContext PasskeyBlobAssertion.empty
+                passkey.keepassDatabaseId?.let { id ->
+                    val native = takagi.ru.monica.utils.KeePassKdbxService(applicationContext, database.localKeePassDatabaseDao(),
+                        securityManager).readPasskeyEntries(id).getOrThrow().singleOrNull {
+                        it.credentialId == passkey.credentialId && it.rpId == passkey.rpId && it.userId == passkey.userId
+                    }
+                    require(native != null && PasskeyPrivateKeyStore.resolve(applicationContext, native.privateKeyAlias) == material) {
+                        "KeePass credential changed; select it again"
+                    }
+                }
+                // A compatibility fallback origin is insufficient to disclose an RP's stored data.
+                takagi.ru.monica.passkey.hardware.HardwareRequestOrigin.resolve(this@PasskeyAuthActivity,
+                    requireNotNull(pendingCallingAppInfo), passkey.rpId, pendingClientDataHash, requireLoginDelegation = true)
+                check(requestAllowed())
+                PasskeyBlobAssertion.read(extensions, parts.blobs).also { result ->
+                    if (evaluatePrf) {
+                        val prf = requireNotNull(extensions.optJSONObject("prf")) { "Invalid PRF request" }
+                        PasskeyPrf.evaluateVerified(requireNotNull(prfMaterial), prf, passkey.credentialId,
+                            json.optJSONArray("allowCredentials"))?.let { result.clientResults.put("prf", it) }
+                    }
+                }
+            } else PasskeyBlobAssertion.empty
+            val authenticatorData = createAuthenticatorData(rpId, newSignCount.toInt(), passkey, assertion.signedExtensions)
             
             val origin = PasskeyOriginResolver.resolveOrigin(
-                context = this,
+                context = this@PasskeyAuthActivity,
                 requestJson = requestJson,
                 callingAppInfo = pendingCallingAppInfo,
                 rpIdFallback = rpId
@@ -666,38 +701,26 @@ class PasskeyAuthActivity : FragmentActivity() {
                     "clientDataJsonSize=${clientDataJsonBytes.size}"
             )
             
-            val activePasskey = PasskeyPrivateKeyStore.protectPasskey(applicationContext, passkey)
-            if (activePasskey.privateKeyAlias != passkey.privateKeyAlias) {
-                runBlocking {
-                    activePasskey.id.takeIf { it > 0L }?.let {
-                        database.passkeyDao().update(activePasskey)
-                    } ?: database.passkeyDao().update(activePasskey)
-                }
-                this.passkey = activePasskey
-            }
-
             val signedData = authenticatorData + clientDataHash
-            val signature = signWithPrivateKey(
-                privateKeyData = activePasskey.privateKeyAlias,
-                publicKeyAlgorithm = activePasskey.publicKeyAlgorithm,
-                data = signedData
-            )
-            
-            // 更新数据库
-            runBlocking {
-                activePasskey.id.takeIf { it > 0L }?.let { recordId ->
-                    database.passkeyDao().updateUsageByRecordId(
-                        recordId = recordId,
-                        timestamp = System.currentTimeMillis(),
-                        signCount = newSignCount
-                    )
-                } ?: database.passkeyDao().updateUsage(
-                    credentialId = activePasskey.credentialId,
-                    timestamp = System.currentTimeMillis(),
-                    signCount = newSignCount
+            val signature = withContext(Dispatchers.IO) {
+                check(requestAllowed())
+                val activePasskey = PasskeyPrivateKeyStore.protectPasskey(applicationContext, passkey)
+                if (activePasskey.privateKeyAlias != passkey.privateKeyAlias) {
+                    check(requestAllowed())
+                    database.passkeyDao().update(activePasskey)
+                }
+                check(requestAllowed())
+                val signed = signWithPrivateKey(
+                    privateKeyData = activePasskey.privateKeyAlias,
+                    publicKeyAlgorithm = activePasskey.publicKeyAlgorithm,
+                    data = signedData
                 )
+                check(requestAllowed())
+                repository.saveCredentialUsage(activePasskey, newSignCount, requestAllowed)
+                signed
             }
-            
+            check(requestAllowed())
+
             val clientDataJsonB64 = Base64.encodeToString(
                 clientDataJsonBytes,
                 Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
@@ -723,7 +746,7 @@ class PasskeyAuthActivity : FragmentActivity() {
                     ))
                     put("userHandle", passkey.userId)
                 })
-                put("clientExtensionResults", JSONObject())
+                put("clientExtensionResults", assertion.clientResults)
             }
             
             resultFinished = true
@@ -747,6 +770,8 @@ class PasskeyAuthActivity : FragmentActivity() {
             setResult(Activity.RESULT_OK, resultIntent)
             finish()
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             resultFinished = true
             Log.e(TAG, "Failed to authenticate with passkey", e)
@@ -767,6 +792,7 @@ class PasskeyAuthActivity : FragmentActivity() {
             )
             setResult(Activity.RESULT_OK, resultIntent)
             finish()
+        }
         }
     }
 
@@ -806,11 +832,12 @@ class PasskeyAuthActivity : FragmentActivity() {
         }.getOrNull()
     }
     
-    private fun createAuthenticatorData(rpId: String, signCount: Int, passkey: PasskeyEntry): ByteArray {
+    private fun createAuthenticatorData(rpId: String, signCount: Int, passkey: PasskeyEntry, extensions: ByteArray): ByteArray {
         val rpIdHash = MessageDigest.getInstance("SHA-256").digest(rpId.toByteArray())
         
         // This helper is reached only after user presence and verification.
-        val flags = PasskeyBackupFlags.authenticatorFlags(passkey.backupEligible, passkey.backupState)
+        val flags = PasskeyBackupFlags.authenticatorFlags(passkey.backupEligible, passkey.backupState) or
+            (if (extensions.isEmpty()) 0 else 0x80)
         
         val signCountBytes = ByteArray(4)
         signCountBytes[0] = ((signCount shr 24) and 0xFF).toByte()
@@ -818,7 +845,7 @@ class PasskeyAuthActivity : FragmentActivity() {
         signCountBytes[2] = ((signCount shr 8) and 0xFF).toByte()
         signCountBytes[3] = (signCount and 0xFF).toByte()
         
-        return rpIdHash + byteArrayOf(flags.toByte()) + signCountBytes
+        return rpIdHash + byteArrayOf(flags.toByte()) + signCountBytes + extensions
     }
 
     private fun normalizeCredentialId(credentialId: String): String? {
@@ -834,8 +861,8 @@ class PasskeyAuthActivity : FragmentActivity() {
         publicKeyAlgorithm: Int,
         data: ByteArray
     ): ByteArray {
-        val resolvedPrivateKeyData = PasskeyPrivateKeyStore.resolve(applicationContext, privateKeyData)
-            ?: privateKeyData
+        val resolvedPrivateKeyData = PasskeyBlobMaterial.signingKey(
+            PasskeyPrivateKeyStore.resolve(applicationContext, privateKeyData)) ?: privateKeyData
         val privateKey: java.security.PrivateKey = try {
             PasskeyPrivateKeySupport.decodeFlexiblePrivateKey(resolvedPrivateKeyData)?.privateKey
                 ?: throw IllegalStateException("Private key data is not exportable")
@@ -886,201 +913,4 @@ class PasskeyAuthActivity : FragmentActivity() {
 private suspend fun takagi.ru.monica.data.PasskeyDao.updateSignCount(credentialId: String, signCount: Int) {
     // 这需要在 DAO 中添加对应方法
     // 暂时通过更新整个条目实现
-}
-
-@Composable
-private fun PasskeyAuthScreen(
-    passkey: PasskeyEntry,
-    onConfirm: () -> Unit,
-    onCancel: () -> Unit,
-    onUseMasterPassword: () -> Unit
-) {
-    var isAuthenticating by remember { mutableStateOf(false) }
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            Surface(
-                tonalElevation = 2.dp,
-                shadowElevation = 10.dp,
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            isAuthenticating = true
-                            onConfirm()
-                        },
-                        enabled = !isAuthenticating,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        if (isAuthenticating) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Login,
-                                contentDescription = null
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.passkey_auth_confirm))
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = onCancel,
-                        enabled = !isAuthenticating,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Text(stringResource(R.string.cancel))
-                    }
-
-                    TextButton(
-                        onClick = onUseMasterPassword,
-                        enabled = !isAuthenticating,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.use_master_password))
-                    }
-                }
-            }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 4.dp
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(84.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Fingerprint,
-                            contentDescription = null,
-                            modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-
-                    Text(
-                        text = stringResource(R.string.passkey_auth_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Text(
-                        text = stringResource(R.string.passkey_auth_message, passkey.rpName),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            ElevatedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false),
-                shape = RoundedCornerShape(24.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    PasskeyAuthInfoRow(
-                        icon = Icons.Default.Language,
-                        title = passkey.rpName,
-                        subtitle = passkey.rpId
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    PasskeyAuthInfoRow(
-                        icon = Icons.Default.Person,
-        title = passkey.authenticationTitle(),
-                        subtitle = if (
-                            passkey.userName != passkey.userDisplayName &&
-                            passkey.userDisplayName.isNotBlank()
-                        ) {
-                            passkey.userName
-                        } else {
-                            passkey.userName
-                        }
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    PasskeyAuthInfoRow(
-                        icon = Icons.Default.TouchApp,
-                        title = stringResource(R.string.passkey_use_count),
-                        subtitle = stringResource(R.string.passkey_used_count, passkey.useCount)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PasskeyAuthInfoRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
 }

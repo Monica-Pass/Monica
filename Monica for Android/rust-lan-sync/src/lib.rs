@@ -2,6 +2,7 @@
 //! An invitation is a one-session, 256-bit secret and must never be advertised or logged.
 
 mod assets;
+mod exact_json;
 mod discovery;
 mod network;
 mod peering;
@@ -632,7 +633,7 @@ pub fn request_json(input: &str) -> String {
         if input.len() > MAX_REQUEST_BYTES {
             return Err("request_too_large");
         }
-        request(serde_json::from_str(input).map_err(|_| "invalid_request")?)
+        request(exact_json::from_str(input).map_err(|_| "invalid_request")?)
     })
     .unwrap_or(Err("unavailable"));
     match result {

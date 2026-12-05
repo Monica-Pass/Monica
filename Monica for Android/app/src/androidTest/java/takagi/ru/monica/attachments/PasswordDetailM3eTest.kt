@@ -34,6 +34,11 @@ import takagi.ru.monica.ui.bringAboveFloatingActions
 
 class PasswordDetailM3eTest {
     @get:Rule val compose = createComposeRule()
+    @org.junit.Before fun prepareSecureStore() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        check(takagi.ru.monica.security.SecureStorageStartup.prepareWithRetry(context) is
+            takagi.ru.monica.security.SecureStartupResult.Ready)
+    }
     private fun screenshot(name: String, tag: String = "detail_test") {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File(context.getExternalFilesDir(null), "password-detail-m3e/$name.png")

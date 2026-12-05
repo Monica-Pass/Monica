@@ -2,6 +2,8 @@
 
 审计对象：写出方向（Room `PasswordEntry` 公共模型 → 目标原生库）在跨库复制/移动链路上的字段语义结局。本文是 `docs/plans/2026-11-28-001-refactor-entry-mapping-registry-plan.md` 归位表的"现状"对照基准；行号锚点基于提交 `33a3bda2e5509778df12265f21b66f7354f8fbc3`（审计当日工作树与 HEAD 一致）。
 
+同步上游后的说明：分支随后合入了上游 `e141bbd39`，其中把 MDBX 写入改为原生优先，并把移入、移出 MDBX 改为数据库管理器的校验式可移植传输。本文的行号锚点，以及"移到 MDBX = rebind 同行并镜像""复制到 MDBX 按新条目 id 读 Room 字段行"等描述，只对 `33a3bda2e` 成立。现状差异记在仓库根目录 `docs/residual-review-findings/refactor-entry-mapping-registry.md` 的"同步上游后的变化"一节。
+
 ## 行为
 
 语义 × 目标原生库的结局矩阵。记号：P = 通道保留；D(g) = 降级为其他形态；D(s) = 静默丢弃；D(n) = 丢弃但有提示；— = 无模型。

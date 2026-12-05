@@ -309,18 +309,6 @@ internal suspend fun executeMixedPasswordBatchMove(
         }
     }
 
-    if (
-        effectiveAction == UnifiedMoveAction.COPY &&
-        action == UnifiedMoveAction.COPY &&
-        aggregateSelection.passkeys.isNotEmpty()
-    ) {
-        Toast.makeText(
-            context,
-            context.getString(R.string.passkey_copy_uses_move_hint),
-            Toast.LENGTH_SHORT
-        ).show()
-    }
-
     val targetRouting = resolvePasswordBatchMoveTargetRouting(target)
     val selectedIds = selectedEntries.map(PasswordEntry::id)
     val targetCategoryId = targetRouting.monicaCategoryId
@@ -404,7 +392,11 @@ internal suspend fun executeMixedPasswordBatchMove(
                     )
                 )
             }
-            val createdIds = viewModel.createMdbxPasswordEntriesBatchAlreadyEncrypted(copiedEntries)
+            // 源条目随副本按位传入：MDBX 复制在原生提交时定型载荷，字段只能取自源 id。
+            val createdIds = viewModel.createMdbxPasswordEntriesBatchAlreadyEncrypted(
+                entries = copiedEntries,
+                sourceEntries = selectedEntries
+            )
             val copiedCount = createdIds.count { it > 0 }
             val idPairs = createdIds.mapIndexedNotNull { index, createdId ->
                 if (createdId > 0) {
@@ -674,7 +666,8 @@ internal suspend fun executeMixedPasswordBatchMove(
                     if (mdbxEntries.isNotEmpty()) {
                         viewModel.moveMdbxPasswordsToMonicaCategoryAwait(
                             entries = mdbxEntries,
-                            categoryId = null
+                            categoryId = null,
+                            sourceDeleteGate = sourceDeleteGate
                         )
                         successCount += mdbxEntries.size
                     }
@@ -727,7 +720,8 @@ internal suspend fun executeMixedPasswordBatchMove(
                     if (mdbxEntries.isNotEmpty()) {
                         viewModel.moveMdbxPasswordsToMonicaCategoryAwait(
                             entries = mdbxEntries,
-                            categoryId = target.categoryId
+                            categoryId = target.categoryId,
+                            sourceDeleteGate = sourceDeleteGate
                         )
                         successCount += mdbxEntries.size
                     }
@@ -1111,97 +1105,17 @@ internal suspend fun executeMixedPasswordBatchMove(
         failedCount += blockedPasskeysByType
         reportProgress(blockedPasskeysByType)
     }
-    val mdbxBatchPasskeys = if (targetMdbxDatabaseId != null) {
-        movablePasskeys.filter { it.keepassDatabaseId == null }
-    } else {
-        emptyList()
-    }
-    val individuallyMovedPasskeys = if (targetMdbxDatabaseId != null) {
-        movablePasskeys.filter { it.keepassDatabaseId != null }
-    } else {
-        movablePasskeys
-    }
-    if (mdbxBatchPasskeys.isNotEmpty()) {
-        val preparedPasskeys = mutableListOf<PasskeyEntry>()
-        mdbxBatchPasskeys.forEach { passkey ->
-            val updateResult = applyPasswordPagePasskeyStorageTarget(
-                passkey = passkey,
-                target = target,
-                bitwardenRepository = bitwardenRepository,
-                context = context
-            )
-            when {
-                updateResult.isSuccess && passkey.id > 0L -> {
-                    preparedPasskeys += passkey
-                }
-
-                updateResult.exceptionOrNull() is PasswordPagePasskeyBitwardenMoveBlockedException -> {
-                    blockedPasskeyCount++
-                    failedCount++
-                    reportProgress()
-                }
-
-                else -> {
-                    failedCount++
-                    reportProgress()
-                }
-            }
-        }
-        PasskeyBatchMoveExecutor.execute(
-            entries = preparedPasskeys,
-            persistTarget = { recordIds ->
-                aggregateViewModels.passkeyViewModel?.updateMdbxDatabaseForPasskeys(
-                    recordIds = recordIds,
-                    databaseId = targetMdbxDatabaseId!!,
-                    folderId = targetMdbxFolderId
-                ) ?: Result.failure(IllegalStateException("Passkey store unavailable"))
-            },
-            deleteSource = { passkey ->
-                queuePasswordPagePasskeyBitwardenDeleteAfterMove(passkey, target, bitwardenRepository)
-            },
-            onCompleted = { _, result ->
-                if (result.isSuccess) successCount++ else failedCount++
-                reportProgress()
-            }
+    for (passkey in movablePasskeys) {
+        val mapped = applyPasswordPagePasskeyStorageTarget(passkey, target, bitwardenRepository, context)
+        val result = mapped.fold(
+            onSuccess = { updated -> aggregateViewModels.passkeyViewModel?.transferPasskey(
+                updated, copy = effectiveAction == UnifiedMoveAction.COPY)
+                ?: Result.failure(IllegalStateException("Passkey store unavailable")) },
+            onFailure = { Result.failure(it) }
         )
-    }
-    individuallyMovedPasskeys.forEach { passkey ->
-        val updateResult = applyPasswordPagePasskeyStorageTarget(
-            passkey = passkey,
-            target = target,
-            bitwardenRepository = bitwardenRepository,
-            context = context
-        )
-        when {
-            updateResult.isSuccess -> {
-                val updatedPasskey = updateResult.getOrThrow()
-                val persisted = aggregateViewModels.passkeyViewModel?.updatePasskey(updatedPasskey)
-                if (persisted?.isSuccess == true) {
-                    val queueDelete = queuePasswordPagePasskeyBitwardenDeleteAfterMove(
-                        source = passkey,
-                        target = target,
-                        bitwardenRepository = bitwardenRepository
-                    )
-                    if (queueDelete.isFailure) {
-                        android.util.Log.e(
-                            "PasswordBatchMoveMixed",
-                            "Bitwarden source delete failed after passkey move: ${queueDelete.exceptionOrNull()?.message}"
-                        )
-                        failedCount++
-                    } else {
-                        successCount++
-                    }
-                } else {
-                    failedCount++
-                }
-            }
-
-            updateResult.exceptionOrNull() is PasswordPagePasskeyBitwardenMoveBlockedException -> {
-                blockedPasskeyCount++
-                failedCount++
-            }
-
-            else -> failedCount++
+        if (result.isSuccess) successCount++ else {
+            failedCount++
+            if (result.exceptionOrNull() is PasswordPagePasskeyBitwardenMoveBlockedException) blockedPasskeyCount++
         }
         reportProgress()
     }

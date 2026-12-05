@@ -7,6 +7,9 @@ import uniffi.mdbx_ffi.MdbxVault
 import uniffi.mdbx_ffi.MdbxWriteCommand
 import uniffi.mdbx_ffi.MdbxWriteOperationLimits
 
+/** Only used for locally validated limits or the native atomic sync-limit rejection. */
+internal class MdbxImportRejectedException(cause: Throwable) : IllegalArgumentException(cause.message, cause)
+
 internal data class Mdbx2EntryMutationSnapshot(
     val activeCollectionIds: Set<String>,
     val objectsById: Map<String, MdbxObjectSummary>
@@ -241,6 +244,7 @@ private fun MdbxVault.collectRequestedObjectSummaries(
 
 private fun MdbxWriteCommand.validatePresentationTitle() {
     val value = when (this) {
+        is MdbxWriteCommand.CreateObject -> title
         is MdbxWriteCommand.CreateEntry -> title
         is MdbxWriteCommand.UpdateEntry -> title
         is MdbxWriteCommand.CreateProject -> title
@@ -256,6 +260,7 @@ private fun MdbxWriteCommand.validatePresentationTitle() {
 }
 
 private fun MdbxWriteCommand.payloadBytes(): Long = when (this) {
+    is MdbxWriteCommand.CreateObject -> payloadJson.utf8Size()
     is MdbxWriteCommand.CreateEntry -> payloadJson.utf8Size()
     is MdbxWriteCommand.UpdateEntry -> payloadJson.utf8Size()
     is MdbxWriteCommand.CreateObjectRelation -> payloadJson.utf8Size()
@@ -274,6 +279,7 @@ private fun MdbxWriteCommand.intentBytesUpperBound(): Long {
         is MdbxWriteCommand.MoveProject -> listOfNotNull(projectId, parentProjectId)
         is MdbxWriteCommand.DeleteProject -> listOf(projectId)
         is MdbxWriteCommand.RestoreProject -> listOfNotNull(projectId, parentProjectId)
+        is MdbxWriteCommand.CreateObject -> listOf(objectId, collectionId, objectTypeId, title, payloadJson, payloadSchemaVersion.toString())
         is MdbxWriteCommand.CreateEntry -> listOf(entryId, projectId, entryType, title, payloadJson)
         is MdbxWriteCommand.UpdateEntry -> listOf(entryId, projectId, entryType, title, payloadJson)
         is MdbxWriteCommand.DeleteEntry -> listOf(entryId, projectId)

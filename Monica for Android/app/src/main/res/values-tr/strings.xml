@@ -186,7 +186,7 @@
     <string name="archive_empty_hint">Henüz arşivlenmiş öğe yok</string>
     <string name="archive_item_subtitle_empty">Kullanıcı adı veya web sitesi yok</string>
     <string name="group_mode_menu_title">Yığınlama stili</string>
-    <string name="group_mode_smart">Akıllı (&gt; web &gt; uygulaması &gt; başlığını not eder)</string>
+    <string name="group_mode_smart">Akıllı</string>
     <string name="smart_deduplication">Akıllı Tekilleştirme</string>
     <string name="smart_deduplication_desc">Farklı kaynaklardan gelen yinelenen girişleri \'Tümü\' görünümünde birleştirin</string>
     <string name="separate_username_account_title">Ayrı Kullanıcı Adı/Hesap</string>
@@ -679,11 +679,11 @@
     <string name="theme_system">Sistem Varsayılanı</string>
     <string name="theme_light">Işık</string>
     <string name="theme_dark">Koyu</string>
-    <string name="oled_pure_black">OLED Saf Siyah</string>
-    <string name="oled_pure_black_description">Arka planları ve yüzey kaplarını karanlık modda mutlak siyahı kullanmaya zorlayın.</string>
+    <string name="oled_pure_black">Amoled modu</string>
+    <string name="oled_pure_black_description">Koyu modda arka plan tam siyah kalır, kartlar ise koyu gri görünür.</string>
     <string name="oled_pure_black_dark_mode_hint">Saf siyah yalnızca uygulama karanlık moddayken etkili olur.</string>
-    <string name="appearance_sheet_description">Uygulama görünüm modunu seçin ve koyu yüzeylerin OLED saf siyaha geçip geçmeyeceğine karar verin.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED Saf Siyah</string>
+    <string name="appearance_sheet_description">Uygulamanın görünümünü ve Amoled modunun etkin olup olmayacağını seçin.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Amoled modu</string>
     <string name="auto_lock_immediately">Hemen</string>
     <string name="auto_lock_1_minute">1 dakika</string>
     <string name="auto_lock_5_minutes">5 dakika</string>
@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">Bağlantı başarılı</string>
     <string name="webdav_connection_failed">Bağlantı başarısız oldu: %s</string>
     <string name="webdav_fill_all_fields">Lütfen URL sunucusuna girin</string>
+    <string name="webdav_backup_subfolder">Alt klasöre kaydet</string>
+    <string name="webdav_backup_subfolder_description">Yedekler sunucu URL\'sinin altındaki bir klasöre gider. Doğrudan URL\'ye yazmak için kapatın.</string>
+    <string name="webdav_backup_subfolder_name">Klasör adı</string>
+    <string name="webdav_backup_subfolder_name_hint">Tek bir klasör adı. / veya \\ olmadan</string>
+    <string name="webdav_backup_subfolder_name_required">Bir klasör adı girin veya alt klasörü kapatın</string>
+    <string name="webdav_backup_subfolder_name_invalid">Klasör adı / veya \\ içeremez; . veya .. olamaz</string>
+    <string name="webdav_backup_address_missing">Sunucu URL\'si mevcut değil: %1$s. Oluşturun veya alt klasörü açın.</string>
     <string name="webdav_backup_list">Yedekleme Listesi</string>
     <string name="webdav_no_backups">Yedekleme bulunamadı</string>
     <string name="delete_backup">Yedeklemeyi Sil</string>
@@ -2143,7 +2150,7 @@
     <string name="custom_mnemonic_words_optional">Özel Anımsatıcı Kelimeler (İsteğe Bağlı)</string>
     <string name="custom_mnemonic_words_placeholder">Örnek: bulut nehir akçaağacı</string>
     <string name="custom_mnemonic_words_hint">Kelimeleri boşluk veya virgülle ayırın. Oluşturulan ifade bu kelimeleri karıştıracaktır.</string>
-    <string name="generator_history_description">Otomatik doldurma yoluyla oluşturulan ve kullanılan şifreler burada görünecek</string>
+    <string name="generator_history_description">Üretilen her parola saklanır. “Yalnızca üretilenler” kullanılmamış son 50 sonucu; kopyalanan, kullanılan ve eski geçmiş ise ayrıca 50 kaydı tutar. Kopyalama veya kaydetme aynı kaydı günceller.</string>
     <string name="character_types">Karakter Türleri</string>
     <string name="include_uppercase">Büyük Harf Ekle (A-Z)</string>
     <string name="include_lowercase">Küçük Harf (a-z) Ekle</string>
@@ -4194,7 +4201,7 @@
     <string name="wallet_stack_selected_count">%1$d kartları seçildi</string>
     <string name="wallet_stack_add_to_existing">Mevcut bir yığına ekle</string>
     <string name="wallet_stack_manage">Yığını yönet</string>
-    <string name="wallet_stack_manage_hint">Kartları yeniden sıralayın veya bu yığından çıkarın. Kaldırılan kartlar cüzdanınızda ayrı ayrı görünür.</string>
+    <string name="wallet_stack_manage_hint">Sıralamayı değiştirmek için basılı tutup sürükleyin. Yığından çıkarılan kartlar cüzdanınızda ayrı ayrı görünmeye devam eder.</string>
     <string name="wallet_stack_unavailable_card">Kullanılamayan kart</string>
     <string name="wallet_stack_remove_card">Yığından kaldır</string>
     <string name="wallet_stack_single_hint">İkiden az kartın kaydedilmesi yığının dağılmasına neden olur.</string>

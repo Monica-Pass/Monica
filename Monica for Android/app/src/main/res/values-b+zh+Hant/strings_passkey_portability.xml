@@ -16,4 +16,6 @@
     <string name="passkey_portability_algorithm_hint">目標用戶端須支援相同的金鑰演算法。目前 Bitwarden 轉移僅支援 ES256。</string>
     <string name="passkey_portability_invalid_hint">備份屬性互相衝突，不能藉由修改註冊屬性強行簽章。請保留來源憑證以便復原。</string>
     <string name="passkey_portability_unknown_hint">暫時無法檢查金鑰能力，請解鎖來源資料庫後重試。</string>
+    <string name="passkey_verifying_identity">正在驗證身分…</string>
+    <string name="passkey_signing_in">正在登入…</string>
 </resources>

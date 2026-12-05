@@ -10,6 +10,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Before
+import org.junit.After
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.R
 import takagi.ru.monica.data.model.SshKeyData
 import takagi.ru.monica.ui.screens.ResultCard
@@ -18,6 +21,14 @@ import takagi.ru.monica.ui.screens.SshKeyResult
 class GeneratorResultMenuTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Before fun openSyntheticSession() {
+        check(android.os.Process.myUid() / 100000 > 0)
+        SessionManager.attachAppContext(context)
+        SessionManager.markUnlocked()
+    }
+
+    @After fun closeSyntheticSession() { SessionManager.markLocked() }
 
     @Test fun everyTextResultCopiesWholeValueAndOffersBothDraftFields() {
         val result = androidx.compose.runtime.mutableStateOf("symbols-%42-".repeat(16))
@@ -28,10 +39,11 @@ class GeneratorResultMenuTest {
             ResultCard(result.value, onCopy = { copied = it },
                 onCreateUsername = { username = it }, onCreatePassword = { password = it })
         } }
-        for (value in listOf(result.value, "word-example", "a long phrase with spaces", "004291")) {
+        for (value in listOf(result.value, "word-example", "a long phrase with spaces", "004291", "  合成\nvalue 🔑  ")) {
             compose.runOnIdle { result.value = value }
             compose.onNodeWithTag("generator_result").performClick()
             compose.onNode(isPopup()).assertExists()
+            compose.onAllNodes(hasText(value) and hasAnyAncestor(isPopup())).assertCountEquals(0)
             if (value == "004291") captureMenu("pin-menu.png")
             compose.onAllNodesWithText(context.getString(R.string.copy)).filterToOne(hasAnyAncestor(isPopup())).performClick()
             assertEquals(value, copied)
@@ -42,6 +54,27 @@ class GeneratorResultMenuTest {
             compose.onNodeWithText(context.getString(R.string.generator_create_password)).performClick()
             assertEquals(value, password)
         }
+    }
+
+    @Test fun dismissReplacementAndLockNeverDispatchStaleActions() {
+        val result = androidx.compose.runtime.mutableStateOf("Synthetic-before")
+        var callbacks = 0
+        compose.setContent { MaterialTheme {
+            ResultCard(result.value, onCopy = { callbacks++ },
+                onCreateUsername = { callbacks++ }, onCreatePassword = { callbacks++ })
+        } }
+        compose.onNodeWithTag("generator_result").performClick()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNode(isPopup()).assertDoesNotExist()
+        compose.onNodeWithTag("generator_result").performClick()
+        compose.runOnIdle { result.value = "Synthetic-after" }
+        compose.onNode(isPopup()).assertDoesNotExist()
+        compose.onNodeWithTag("generator_result").performClick()
+        val staleCopy = compose.onNodeWithTag("generator_result_menu_copy")
+            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!
+        compose.runOnIdle { SessionManager.markLocked(); staleCopy() }
+        compose.onNode(isPopup()).assertDoesNotExist()
+        assertEquals(0, callbacks)
     }
 
     @Test fun sshCardAndOverflowCopyDistinctCompleteMaterials() {
@@ -57,6 +90,9 @@ class GeneratorResultMenuTest {
         )) {
             compose.onNodeWithTag("ssh_result").performClick()
             compose.onNodeWithText(key.privateKeyOpenSsh).assertDoesNotExist()
+            for (material in listOf(key.publicKeyOpenSsh, key.fingerprintSha256, key.privateKeyOpenSsh)) {
+                compose.onAllNodes(hasText(material) and hasAnyAncestor(isPopup())).assertCountEquals(0)
+            }
             compose.onNodeWithText(context.getString(label)).performClick()
             assertEquals(value to secret, copied)
         }
@@ -65,8 +101,25 @@ class GeneratorResultMenuTest {
         captureMenu("ssh-menu.png")
     }
 
+    @Test fun sshPublicOnlyAndChangedKeyNeverExposeStalePrivateActions() {
+        val key = androidx.compose.runtime.mutableStateOf(SshKeyData(algorithm = "ED25519",
+            publicKeyOpenSsh = "synthetic-public", privateKeyOpenSsh = "synthetic-private", fingerprintSha256 = "SHA256:one"))
+        var copies = 0
+        compose.setContent { MaterialTheme { SshKeyResult(key.value) { _, _ -> copies++ } } }
+        compose.onNodeWithTag("ssh_result").performClick()
+        compose.runOnIdle { key.value = key.value.copy(privateKeyOpenSsh = "", fingerprintSha256 = "SHA256:two") }
+        compose.onNode(isPopup()).assertDoesNotExist()
+        compose.onNodeWithTag("ssh_result").performClick()
+        compose.onNodeWithText(context.getString(R.string.ssh_key_copy_private)).assertDoesNotExist()
+        val stale = compose.onNodeWithText(context.getString(R.string.ssh_key_copy_public))
+            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!
+        compose.runOnIdle { SessionManager.markLocked(); stale() }
+        compose.onNode(isPopup()).assertDoesNotExist()
+        assertEquals(0, copies)
+    }
+
     private fun captureMenu(name: String) {
-        val output = File(context.getExternalFilesDir(null), "generator-menus/$name")
+        val output = File(context.filesDir, "generator-menus/$name")
         output.parentFile?.mkdirs()
         output.outputStream().use {
             compose.onNode(isPopup()).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)

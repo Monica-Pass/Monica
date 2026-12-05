@@ -8,6 +8,10 @@ import android.os.Process
 import androidx.credentials.provider.CallingAppInfo
 import androidx.credentials.providerevents.transfer.ProviderImportCredentialsRequest
 import java.security.MessageDigest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecureStorageStartup
 
 object TransferCallingAppVerifier {
     /** Compare the SDK assertion to the installed package, including multi-signer packages. */
@@ -27,8 +31,22 @@ object TransferCallingAppVerifier {
         context.packageManager.getApplicationLabel(info).toString()
     }.getOrNull()
 
-    fun verifyExport(context: Context, request: ProviderImportCredentialsRequest): String? = runCatching {
-        if (!CredentialExchangeRegistrar.matchesSecret(context, request.credId)) return null
+    // Reject an invalid recipient or missing write grant before preparing protected storage.
+    // No recovery or export UI is exposed until the registered entry secret also matches.
+    suspend fun verifyExportEntry(context: Context, request: ProviderImportCredentialsRequest): String? =
+        withContext(Dispatchers.IO) {
+            if (verifyRecipient(context, request) == null) return@withContext null
+            if (SecureStorageStartup.prepareForEntry(context) !is SecureStartupResult.Ready) return@withContext null
+            verifyExport(context, request)
+        }
+
+    fun verifyExport(context: Context, request: ProviderImportCredentialsRequest): String? {
+        val label = verifyRecipient(context, request) ?: return null
+        return label.takeIf { runCatching { CredentialExchangeRegistrar.matchesSecret(context, request.credId) }.getOrDefault(false) }
+    }
+
+    private fun verifyRecipient(context: Context, request: ProviderImportCredentialsRequest): String? = runCatching {
+        if (request.credId.length !in 32..128) return null
         if (request.uri.scheme != "content" || request.uri.authority.isNullOrBlank()) return null
         val label = verifiedLabel(context, request.callingAppInfo) ?: return null
         val provider = context.packageManager.resolveContentProvider(requireNotNull(request.uri.authority), 0) ?: return null

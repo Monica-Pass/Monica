@@ -95,6 +95,27 @@ def verify(root: Path) -> None:
         if source_sha256(binding) != provenance.get("binding", {}).get("sha256"):
             raise ValueError("portable Kotlin binding SHA-256 mismatch")
         artifacts = provenance.get("main_native_artifacts", {})
+    elif schema == "monica-mdbx-native-integration-provenance-v3":
+        if provenance.get("status") != "android-gap-validated":
+            raise ValueError("unexpected Android native integration validation status")
+        if provenance.get("historical_validation_applies_to_current_binary") is not False:
+            raise ValueError("historical validation must not be attributed to the current runtime")
+        if provenance.get("source_manifest") != "NATIVE_INTEGRATION_332_SOURCE_MANIFEST.json":
+            raise ValueError("unexpected native integration source manifest")
+        engine_root = provenance_path.parent
+        manifest_path = engine_root / provenance["source_manifest"]
+        if source_sha256(manifest_path) != provenance.get("source_manifest_sha256"):
+            raise ValueError("native integration source manifest SHA-256 mismatch")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("schema") != "monica-mdbx-native-integration-332-source-v2" or manifest.get("hashNormalization") != "LF":
+            raise ValueError("unexpected native integration source hash encoding")
+        patch = (engine_root / manifest["patch"]).resolve()
+        if not patch.is_relative_to(engine_root) or source_sha256(patch) != manifest.get("patchSha256"):
+            raise ValueError("native integration overlay SHA-256 mismatch")
+        binding = engine_root / "src/main/java/uniffi/mdbx_ffi/mdbx_ffi.kt"
+        if source_sha256(binding) != provenance.get("binding", {}).get("sha256") or source_sha256(binding) != manifest.get("bindingSha256"):
+            raise ValueError("native integration Kotlin binding SHA-256 mismatch")
+        artifacts = provenance.get("main_native_artifacts", {})
     else:
         raise ValueError("unexpected provenance schema")
     runtime = provenance.get("runtime", {})

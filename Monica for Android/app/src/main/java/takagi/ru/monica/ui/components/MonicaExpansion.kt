@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import takagi.ru.monica.ui.animation.AnimationUtils
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
+import takagi.ru.monica.ui.scale.LocalInterfaceScaleMoving
 
 /**
  * Local expansion follows the app's reduced-motion preference independently of the shared-element
@@ -43,6 +45,7 @@ fun MonicaExpandableContent(
     // Updating only enter/exit specs would leave AnimatedVisibility's active transition running.
     val visibility = remember(animate) { MutableTransitionState(expanded) }
     visibility.targetState = expanded
+    HighRefreshDuringMotion(animate && !visibility.isIdle)
     AnimatedVisibility(
         visibleState = visibility,
         modifier = modifier,
@@ -61,7 +64,7 @@ fun MonicaExpandableContent(
  * instead when the body is inserted/removed; combining both would animate the same size twice.
  */
 @Composable
-fun Modifier.animateMonicaContentSize(): Modifier = if (LocalExpansionAnimationsEnabled.current) {
+fun Modifier.animateMonicaContentSize(): Modifier = if (LocalExpansionAnimationsEnabled.current && !LocalInterfaceScaleMoving.current) {
     animateContentSize(
         animationSpec = AnimationUtils.expansionSizeSpec,
         alignment = Alignment.TopStart

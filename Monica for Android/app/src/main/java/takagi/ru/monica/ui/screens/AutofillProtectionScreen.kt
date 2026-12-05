@@ -324,8 +324,8 @@ internal fun AutofillProtectionContent(
             ProtectionCard {
                 ProtectionSwitchRow(
                     icon = Icons.Outlined.Notifications,
-                    title = stringResource(R.string.autofill_active_fill_notification_title),
-                    description = stringResource(R.string.autofill_active_fill_notification_desc),
+                    title = stringResource(R.string.live_notification_fill),
+                    description = stringResource(R.string.live_notification_fill_desc),
                     checked = proactiveFill,
                     tag = "proactive-fill-toggle",
                     onCheckedChange = { onEvent(ProtectionEvent.ProactiveFill(it)) },

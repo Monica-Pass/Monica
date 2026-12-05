@@ -2,11 +2,16 @@ package takagi.ru.monica.update
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import androidx.compose.ui.geometry.Size
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import takagi.ru.monica.ui.components.DialogBackdropHost
+import takagi.ru.monica.ui.screens.VersionInfoDialog
 import android.os.Build
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowManager
-import android.view.inspector.WindowInspector
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +35,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -228,64 +232,74 @@ class AppUpdateDialogTest {
         compose.runOnIdle { assertEquals(1, dismissed) }
     }
 
-    @Test fun dialogUsesActualSystemBlurOrItsCurrentSystemFallbackOverSyntheticGrid() {
+    @Test fun activityBackdropSoftensForEachDialogAndClearsAfterTheLastDismissal() {
         assumeTrue(Build.VERSION.SDK_INT >= 31)
+        var version by mutableStateOf(false)
+        var update by mutableStateOf(false)
         show {
-            MaterialTheme {
+            DialogBackdropHost {
                 Canvas(Modifier.fillMaxSize()) {
-                    drawRect(Color(0xFFE7F0FF))
-                    val step = 28f
+                    drawRect(Color.White)
                     var x = 0f
                     while (x < size.width) {
-                        drawLine(Color(0xFF163A65), Offset(x, 0f), Offset(x, size.height), 4f)
-                        x += step
-                    }
-                    var y = 0f
-                    while (y < size.height) {
-                        drawLine(Color(0xFF163A65), Offset(0f, y), Offset(size.width, y), 4f)
-                        y += step
+                        drawRect(Color.Black, Offset(x, 0f), Size(4f, size.height))
+                        x += 8f
                     }
                 }
-                AppUpdateDialog(availableState("## Blur verification\n\nOnly synthetic grid content behind this dialog."),
-                    onDismiss = {}, onUpdate = {}, onSkip = {}, onDetails = {}, onOpenLink = {})
+                if (version) VersionInfoDialog("synthetic", {}, { version = false })
+                if (update) AppUpdateDialog(availableState("Synthetic update"),
+                    onDismiss = { update = false }, onUpdate = {}, onSkip = {}, onDetails = {}, onOpenLink = {})
             }
         }
-        awaitText("Blur verification")
-        val evidence = compose.runOnIdle {
-            // Public Android view/window APIs only; no hidden reflection or global setting edits.
-            val views = ArrayDeque<View>()
-            views.addAll(WindowInspector.getGlobalWindowViews())
-            var provider: DialogWindowProvider? = null
-            while (views.isNotEmpty()) {
-                val view = views.removeFirst()
-                if (view is DialogWindowProvider && view.window.decorView.isShown) provider = view
-                if (view is ViewGroup) repeat(view.childCount) { views.addLast(view.getChildAt(it)) }
+        // PixelCopy reads only the synthetic activity window, before system dimming
+        // or any OEM cross-window effect. A dim-only dialog cannot pass this check.
+        fun awaitGrid(blurred: Boolean) {
+            var range = -1
+            compose.waitUntil(5_000) {
+                range = gridRange()
+                if (blurred) range in 0..25 else range > 180
             }
-            val window = requireNotNull(provider) { "Production Compose dialog window must exist" }.window
-            assertTrue(window !== compose.activity.window)
-            val enabled = context.getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled
-            val attrs = window.attributes
-            if (enabled) {
-                assertTrue(attrs.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0)
-                assertTrue(attrs.blurBehindRadius > 0)
-                assertEquals(0.24f, attrs.dimAmount, 0.001f)
-            } else {
-                assertEquals(0, attrs.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                assertEquals(0, attrs.blurBehindRadius)
-                assertEquals(0.48f, attrs.dimAmount, 0.001f)
-            }
-            "api=${Build.VERSION.SDK_INT}\nsystemBlurEnabled=$enabled\nblurBehindRadius=${attrs.blurBehindRadius}\ndimAmount=${attrs.dimAmount}\nflags=${attrs.flags}\n"
+            android.util.Log.i("DialogBackdropTest", "blurred=$blurred gridRange=$range")
         }
-        val directory = File(context.filesDir, "update-dialog-327")
-        check(directory.isDirectory || directory.mkdirs())
-        File(directory, "actual-window-blur.txt").writeText(evidence)
-        val screen = requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
-        try {
-            File(directory, "actual-window-blur-grid.png").outputStream().use {
-                check(screen.compress(Bitmap.CompressFormat.PNG, 100, it))
-            }
-        } finally { screen.recycle() }
+        awaitGrid(false)
+        compose.runOnIdle { version = true }
+        compose.onNodeWithTag("version-info-dialog").assertIsDisplayed()
+        awaitGrid(true)
+        compose.runOnIdle { update = true }
+        compose.onNodeWithTag("app-update-dialog").assertIsDisplayed()
+        compose.runOnIdle { version = false }
+        awaitGrid(true)
+        compose.onNodeWithTag("app-update-later").let { later ->
+            if (!later.isDisplayed()) later.performScrollTo()
+            later.assertIsDisplayed().performClick()
+        }
+        compose.onNodeWithTag("app-update-dialog").assertDoesNotExist()
+        awaitGrid(false)
+        compose.runOnIdle { update = true }
+        awaitGrid(true)
+        compose.runOnIdle { update = false }
+        awaitGrid(false)
     }
+
+    private fun gridRange(): Int {
+        val window = compose.activity.window
+        val region = compose.runOnIdle {
+            val x = window.decorView.width / 2
+            val y = window.decorView.height / 2
+            Rect(x - 32, y, x + 32, y + 1)
+        }
+        val row = Bitmap.createBitmap(64, 1, Bitmap.Config.ARGB_8888)
+        try {
+            val result = CountDownLatch(1)
+            var status = PixelCopy.ERROR_UNKNOWN
+            PixelCopy.request(window, region, row, { status = it; result.countDown() }, Handler(Looper.getMainLooper()))
+            check(result.await(2, TimeUnit.SECONDS) && status == PixelCopy.SUCCESS)
+            val reds = (0 until row.width).map { android.graphics.Color.red(row.getPixel(it, 0)) }
+            return reds.max() - reds.min()
+        } finally { row.recycle() }
+    }
+
+
 
     @Test fun hostBackgroundCancelsCheckAndRejectsItsLateResponse() {
         val fixture = fixture()

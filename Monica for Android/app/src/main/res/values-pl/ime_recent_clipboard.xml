@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">Ostatnio skopiowane</string>
+    <string name="ime_clipboard_paste">Wklej ostatnio skopiowaną treść</string>
+    <string name="ime_clipboard_dismiss">Ukryj sugestię schowka</string>
+</resources>

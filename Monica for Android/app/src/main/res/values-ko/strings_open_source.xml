@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_source_licenses">"오픈 소스 라이선스"</string>
+    <string name="open_source_licenses_summary">"Monica에서 사용하는 주요 오픈 소스 라이브러리 및 리소스"</string>
+    <string name="licenses_search">"라이브러리, 작성자 또는 라이선스 검색"</string>
+    <string name="licenses_empty">"일치하는 라이브러리가 없습니다"</string>
+    <string name="licenses_project">"프로젝트 웹사이트"</string>
+    <string name="licenses_load_error">"라이선스 정보를 불러오지 못했습니다."</string>
+</resources>

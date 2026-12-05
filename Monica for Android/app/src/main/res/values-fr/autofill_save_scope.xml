@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">Bases à vérifier lors de l’enregistrement</string>
+    <string name="autofill_save_scope_description">Rechercher les comptes existants dans ces bases pour proposer une mise à jour. Le lieu de création des nouvelles entrées reste libre.</string>
+    <string name="autofill_save_scope_follow">Suivre la portée de liste par défaut</string>
+    <string name="autofill_save_scope_custom">Choisir plusieurs bases de données</string>
+    <string name="autofill_save_scope_count">%1$d sélectionnées</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">保存时检查的数据库</string>
+    <string name="autofill_save_scope_description">在这些数据库中查找已有账号以供更新，不限制新建条目的保存位置。</string>
+    <string name="autofill_save_scope_follow">跟随默认列表范围</string>
+    <string name="autofill_save_scope_custom">自定义多个数据库</string>
+    <string name="autofill_save_scope_count">已选择 %1$d 个</string>
+</resources>

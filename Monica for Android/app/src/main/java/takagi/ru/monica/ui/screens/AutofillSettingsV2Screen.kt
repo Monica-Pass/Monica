@@ -5,11 +5,15 @@ import takagi.ru.monica.ui.haptic.switchClick
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ComponentName
+import android.Manifest
+import android.content.pm.PackageManager
 import android.credentials.CredentialManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -131,6 +135,9 @@ fun AutofillSettingsV2Screen(
 
     val autofillEnabled by preferences.isAutofillEnabled.collectAsState(initial = true)
     val activeFillNotificationEnabled by preferences.isActiveFillNotificationEnabled.collectAsState(initial = false)
+    val requestLiveFillPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        scope.launch { preferences.setActiveFillNotificationEnabled(granted) }
+    }
     val imeKeyboardOptions by preferences.imeKeyboardOptions.collectAsState(initial = takagi.ru.monica.ime.ImeKeyboardOptions())
     val appSettings by settingsManager.settingsFlow.collectAsState(initial = AppSettings())
     val autofillAuthRequired = appSettings.autofillAuthRequired
@@ -153,6 +160,7 @@ fun AutofillSettingsV2Screen(
     val blacklistPackages by preferences.blacklistPackages.collectAsState(initial = emptySet())
     val saveBlockedTargetRecords by preferences.saveBlockedTargetRecords.collectAsState(initial = emptyList())
     val blockedFieldSignatureRecords by preferences.blockedFieldSignatureRecords.collectAsState(initial = emptyList())
+    val saveCheckScope by preferences.saveCheckScope.collectAsState(initial = null)
     val defaultScope by preferences.v2DefaultScope.collectAsState(initial = null)
     val defaultSourceFilter = defaultScope?.toDefaultSourceFilter() ?: AutofillPreferences.AutofillDefaultSourceFilter.ALL
     val defaultKeepassDatabaseId = (defaultScope as? AutofillScope.KeePass)?.databaseId
@@ -383,7 +391,13 @@ fun AutofillSettingsV2Screen(
                     setting = Setting.AUTOFILL_ACTIVE_FILL_NOTIFICATION_TITLE,
                     checked = activeFillNotificationEnabled,
                     onCheckedChange = { enabled ->
-                        scope.launch { preferences.setActiveFillNotificationEnabled(enabled) }
+                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            requestLiveFillPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            scope.launch { preferences.setActiveFillNotificationEnabled(enabled) }
+                        }
                     },
                 )
                 SwitchSettingItem(
@@ -473,6 +487,8 @@ fun AutofillSettingsV2Screen(
                         scope.launch { preferences.setRequestSaveDataEnabled(enabled) }
                     },
                 )
+                AutofillSaveScopeSetting(saveCheckScope, keepassDatabases, bitwardenVaults, mdbxDatabases,
+                    onSave = { value -> scope.launch { preferences.setSaveCheckScope(value) } })
                 SwitchSettingItem(
                     icon = Icons.Outlined.Refresh,
                     setting = Setting.AUTOFILL_SAVE_UPDATE_DUPLICATE,

@@ -15,6 +15,10 @@ import takagi.ru.monica.domain.entrymapping.VaultWriteMapping
  * `MdbxRegistryCoverageTest` 钉住。editor 通道（`MdbxPasswordEditorPayload`）本轮不并入，
  * 仅通过拼写守护共享键拼写（重叠键拼写一致，editor 文件行为不动）。
  *
+ * 两条通道在新基线上都是实际写出口：本构建器服务导入批次与数据库管理器的可移植传输
+ * （跨库移入 MDBX），editor 通道服务编辑保存与批量复制（MDBX 写入原生优先）。
+ * 把 editor 通道并入声明是后续事项。
+ *
  * 保护位口径：
  * - `password_plain`/`authenticator_key` 及卡号/CVV 内容键为 ENCRYPTED——调用方把本地密文
  *   解出为可搬运明文后写入引擎整体加密的载荷（传输出口为受保护形态）；

@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">Incomplète ou non vérifiée — sauvegarde non validée</string>
     <string name="folder_backup_permanent">Sauvegarde manuelle · conservation permanente</string>
     <string name="folder_backup_restore">Restaurer une sauvegarde</string>
+    <string name="folder_backup_new_password_hint">Utilisez un mot de passe distinct et conservez-le pour restaurer vos sauvegardes.</string>
+    <string name="folder_backup_rules">Règles de sauvegarde</string>
 </resources>

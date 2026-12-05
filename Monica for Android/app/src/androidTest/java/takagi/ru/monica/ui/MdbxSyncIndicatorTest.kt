@@ -30,6 +30,58 @@ import takagi.ru.monica.data.MdbxSyncStatus
 class MdbxSyncIndicatorTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun breadcrumbSyncButtonStaysAtTrailingEdgeDuringStatusChanges() {
+        val pending = mutableStateOf(0)
+        val status = mutableStateOf(MdbxSyncStatus.IN_SYNC)
+        val direction = mutableStateOf(androidx.compose.ui.unit.LayoutDirection.Ltr)
+        val scale = mutableStateOf(1f)
+        val label = compose.activity.getString(R.string.legacy_ui_sync_mdbx)
+        var clicks = 0
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides direction.value,
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, scale.value)
+            ) {
+                MaterialTheme {
+                    androidx.compose.foundation.layout.Box(Modifier.width(320.dp)) {
+                        PasswordQuickFolderBreadcrumbBanner(
+                            listOf(PasswordQuickFolderBreadcrumb("fixture", "Synthetic MDBX", takagi.ru.monica.viewmodel.CategoryFilter.All, true)),
+                            takagi.ru.monica.viewmodel.CategoryFilter.All, {},
+                            MdbxPathSyncState(-100, pending.value, false, status.value.name) { clicks++ }
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            for (layout in androidx.compose.ui.unit.LayoutDirection.entries) for (fontScale in listOf(1f, 1.5f)) {
+                compose.runOnUiThread { direction.value = layout; scale.value = fontScale }
+                compose.mainClock.advanceTimeBy(400)
+                val original = compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+                val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+                assertTrue("Button belongs on the trailing side", if (layout == androidx.compose.ui.unit.LayoutDirection.Ltr)
+                    original.center.x > root.center.x else original.center.x < root.center.x)
+                for (next in listOf(MdbxSyncStatus.PENDING_UPLOAD, MdbxSyncStatus.FAILED, MdbxSyncStatus.IN_SYNC)) {
+                    compose.runOnUiThread { status.value = next; pending.value = if (next == MdbxSyncStatus.PENDING_UPLOAD) 2 else 0 }
+                    repeat(20) {
+                        compose.mainClock.advanceTimeBy(16)
+                        val current = compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+                        assertEquals("Status animation must not move the action", original.center.x, current.center.x, 1f)
+                    }
+                    if (layout == androidx.compose.ui.unit.LayoutDirection.Ltr && fontScale == 1f) {
+                        File(compose.activity.cacheDir, "mdbx-anchor-${next.name}.png").outputStream().use {
+                            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                    }
+                }
+                compose.onNodeWithContentDescription(label).assertIsDisplayed().performClick()
+            }
+            assertEquals(4, clicks)
+        } finally { compose.mainClock.autoAdvance = true }
+    }
+
     @Test fun silentBackgroundTaskAnimatesOnlyItsVaultAndStopsOnEveryOutcome() {
         val databaseId = -System.nanoTime()
         val selected = mutableStateOf(databaseId)

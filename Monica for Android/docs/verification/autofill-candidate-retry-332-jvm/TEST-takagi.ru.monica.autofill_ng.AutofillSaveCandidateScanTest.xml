@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="takagi.ru.monica.autofill_ng.AutofillSaveCandidateScanTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-11-28T06:54:44.409Z" hostname="JOYIN" time="0.086">
+  <properties/>
+  <testcase name="failedScanCannotMeanNoMatchAndRetryCanRecover" classname="takagi.ru.monica.autofill_ng.AutofillSaveCandidateScanTest" time="0.062"/>
+  <testcase name="revokedDuringReadCannotPublishLateMatches" classname="takagi.ru.monica.autofill_ng.AutofillSaveCandidateScanTest" time="0.01"/>
+  <testcase name="partialFailureKeepsReadableMatchesAndRequiresReview" classname="takagi.ru.monica.autofill_ng.AutofillSaveCandidateScanTest" time="0.002"/>
+  <testcase name="cancellationIsNeverRenderedAsFailedOrEmptyScan" classname="takagi.ru.monica.autofill_ng.AutofillSaveCandidateScanTest" time="0.001"/>
+  <testcase name="cancelledJobCannotPublishAfterNonCancellableReadReturns" classname="takagi.ru.monica.autofill_ng.AutofillSaveCandidateScanTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

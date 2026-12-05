@@ -45,3 +45,23 @@
 - **主题外的既有测试改动**：提交 `6bd14cf23` 让 `DefaultLanguageResourceTest` 跳过 `translatable="false"` 的资源，与 `LocaleResourceCoverageTest` 的排除口径一致。该测试在基线上因版本代号 `version_info_codename` 含 CJK 而失败。请评审时确认这一对齐。
 - **lint 归因**：`main.yml` 的 `:app:lintDebug` 在基线提交与上游 `main` 上即失败（基线提交对应上游 run 45932833409，同为 616 errors）。本分支曾引入 2 个 `LocalContextGetResourceValueCall` error，已在提交 `0a8237b4b` 修复；修复后分支与基线的 lint error 条目完全相同。新增 15 条 `MissingQuantity` warning 未处理，说明见验证记录。
 - **第 3 条的用户可见后果**：排序与分类对每条条目恒出现且在 Bitwarden 目标被声明为提示类结局，因此当前每次移动或复制到 Bitwarden 都会弹出确认或汇总提示。已写入发行说明，裁决前不建议合入。
+
+## 同步上游后的变化（2026-12-06）
+
+分支合入上游 `e141bbd39`（基线由 `33a3bda2e` 前进 113 个提交，期间上游发布了 1.0.332 与 1.0.333）。上游在同一时期把 MDBX 写入改为原生优先，并重写了涉及 MDBX 的移动路径。本节记录合并时为保住本主题保证所做的适配，以及由此新增的裁决项。
+
+### 合并时的适配
+
+- **复制物化挂点的适用范围收窄到 Room 提交相位**。上游的 `insertPasswordEntry`/`insertPasswordEntries` 对 MDBX 行直接走原生保存：新 id 在原生提交之后才产生，载荷在提交时已定型，挂点无从触达。合并后带挂点的原生 MDBX 调用直接失败，而不是被静默跳过（`PasswordRepositoryNativeMdbxRouteTest`）。
+- **MDBX 批量复制改走原生编辑器**。`PasswordRepository.insertNativeMdbxPasswordCopies` 让字段草稿按位取自源条目、随草稿交给原生编辑器提交，Room 投影由原生状态重建；按编辑器的 256 行上限分批。密码历史对 MDBX 仍是提示类结局。
+- **修正本分支交付时的缺陷**。到 `575f22c52` 为止，MDBX 批量复制的默认入口把副本（id 已归零）当作源条目去读自定义字段，而物化函数对 `sourceId <= 0` 直接返回，所以批量复制到 MDBX 实际没有带上自定义字段。当时的发行说明与验证记录在这条路径上表述有误。现已改为显式传入源条目，并由 `PasswordBatchDispatchGuardTest` 钉住。
+- **确认门重新落位**。`movePasswordsToMdbxFoldersAwait` 的跨库部分与 `moveMdbxPasswordsToMonicaCategoryAwait` 在调用上游的可移植传输之前过门；同库改夹不删源，不过门。
+- **删源失败的呈现**。上游的传输在目标写出并读回之后才删源，该段失败原先与“目标写入失败”同为一般异常。现在该段失败带 `PortableTransferSourceRetainedException` 标记，经列表传输映射为本主题的“原条目已保留”提示（`MoveGateRollbackTest`）。
+
+### 新增裁决项（owner: human）
+
+16. **移入/移出 MDBX 不再保留条目标识**（上游设计，目标记录取全新标识）。R13 的“MDBX rebind 保留 Room 行 id”锚点在上游已不成立。直接后果（依据代码阅读，未运行验证）：绑定在密码条目上的独立 TOTP 条目（`boundPasswordId`）在密码移到 MDBX 或从 MDBX 移出之后引用悬空，移动漏斗不为移动重绑这些条目；而 BOUND_RELATIONS 对 MDBX 仍声明为通道、不进确认门——第 4 条的范围因此扩大。需裁决重绑或入门呈现。锚点：`viewmodel/MdbxListTransfer.kt`、`credentialexchange/ImportDestination.kt`（`password(entry)`）。
+17. **MDBX 编辑器通道未并入注册中心**。`MdbxWriteMapping` 只声明载荷构建器通道（服务导入批次与可移植传输）；`MdbxPasswordEditorPayload` 现在是编辑保存与批量复制的实际写出口。两条通道的键集不完全相同：编辑器通道不写 `monica_entry_id`、`room_id`、`category_id`。是否并入需裁决。
+18. **上游传输“拒绝而非降级”与确认门叠加**。上游的可移植传输对带历史、自定义图标、标签等元数据的 KeePass 源条目整条拒绝并保留源；按注册中心声明，这类条目移到 MDBX 仍会先弹确认，确认之后才被拒绝。结果安全，但提示有误导性。是否在这条路径上过滤必然被拒的源，需裁决。
+19. **带绑定笔记的条目复制到 MDBX 会被原生编辑器拒绝**（笔记不在目标库时）。合并前，载荷构建器不校验笔记是否属于目标库，这样的复制会成功并留下悬空的 `bound_note_room_id`；现在整批失败、源保留。属于行为变化，请确认是否符合预期。
+20. **原生编辑器每次提交最多 256 行**。批量复制已按此分批；上游自己的批量路径未分批，超出即整批失败。

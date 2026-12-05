@@ -267,6 +267,10 @@ interface LocalMdbxDatabaseDao {
     @Query("SELECT * FROM local_mdbx_databases WHERE id = :id")
     suspend fun getDatabaseById(id: Long): LocalMdbxDatabase?
 
+    // Used only on the native IO executor immediately around synchronous FFI calls.
+    @Query("SELECT * FROM local_mdbx_databases WHERE id = :id")
+    fun getDatabaseByIdForNativeCheck(id: Long): LocalMdbxDatabase?
+
     @Query("SELECT * FROM local_mdbx_databases WHERE is_default = 1 AND engine_type = 'RUST_MDBX2' COLLATE NOCASE LIMIT 1")
     suspend fun getDefaultDatabase(): LocalMdbxDatabase?
 

@@ -3,8 +3,11 @@ package takagi.ru.monica.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordEntry
@@ -64,26 +69,29 @@ internal data class PasswordListEmptyStateMessage(
 @Composable
 internal fun PasswordListEmptyState(message: PasswordListEmptyStateMessage) {
     Column(
+        modifier = Modifier.padding(32.dp).testTag("password-list-empty-state"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
-            Icons.Default.Lock,
+            if (message.titleRes == R.string.no_results) Icons.Default.Search else Icons.Default.Lock,
             contentDescription = null,
-            modifier = Modifier.height(64.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.primary
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = stringResource(message.titleRes),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
         )
         message.subtitleRes?.let { subtitleRes ->
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = stringResource(subtitleRes),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
         }
     }
@@ -113,7 +121,10 @@ internal fun resolvePasswordListEmptyStateMessage(
             }
         )
     } else {
-        PasswordListEmptyStateMessage(titleRes = R.string.no_passwords_saved)
+        PasswordListEmptyStateMessage(
+            titleRes = R.string.no_passwords_saved,
+            subtitleRes = R.string.no_passwords_description
+        )
     }
 }
 

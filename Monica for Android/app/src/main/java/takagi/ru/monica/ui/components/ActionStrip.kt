@@ -15,7 +15,8 @@ data class ActionStripItem(
     val icon: ImageVector,
     val contentDescription: String,
     val onClick: () -> Unit,
-    val tint: Color? = null
+    val tint: Color? = null,
+    val enabled: Boolean = true
 )
 
 @Composable
@@ -38,7 +39,7 @@ fun ActionStrip(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             actions.forEach { action ->
-                IconButton(onClick = action.onClick) {
+                IconButton(onClick = action.onClick, enabled = action.enabled) {
                     Icon(
                         imageVector = action.icon,
                         contentDescription = action.contentDescription,

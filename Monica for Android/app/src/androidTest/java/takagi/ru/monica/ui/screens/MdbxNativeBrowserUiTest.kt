@@ -133,6 +133,8 @@ class MdbxNativeBrowserUiTest {
             room.localMdbxDatabaseDao(), room.mdbxRemoteSourceDao(), room.passwordEntryDao(), room.secureItemDao(),
             room.passkeyDao(), room.attachmentDao(), room.customFieldDao(), security)
         val wasUnlocked = takagi.ru.monica.security.SessionManager.isUnlocked.value
+        val wasForeground = Mdbx2NativeReadSessions.isForeground
+        Mdbx2NativeReadSessions.updateForeground(true)
         var show by mutableStateOf(true)
         takagi.ru.monica.security.SessionManager.markUnlocked()
         try {
@@ -165,12 +167,43 @@ class MdbxNativeBrowserUiTest {
             compose.onNodeWithTag("mdbx-row-native-${original.id}").performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("mdbx-unknown-detail").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("synthetic original secret").assertDoesNotExist()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(context.getString(R.string.edit)).fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithText(context.getString(R.string.edit)).performClick()
+            compose.onNodeWithTag("native_editor_title").performScrollTo().performTextReplacement("Edited native title")
+            val editStart = android.os.SystemClock.elapsedRealtime()
+            compose.onNodeWithTag("native_editor_save").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Edited native title").fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithTag("native_editor_save").fetchSemanticsNodes().isEmpty() }
+            val editMs = android.os.SystemClock.elapsedRealtime() - editStart
+            compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("mdbx-row-native-${original.id}").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithText("Edited native title").assertIsDisplayed()
+            compose.onNodeWithTag("native_add_login").performClick()
+            compose.onNodeWithTag("native_editor_title").performScrollTo().performTextInput("Created native title")
+            compose.onNodeWithTag("native_editor_username").performScrollTo().performTextInput("synthetic")
+            compose.onNodeWithTag("native_editor_password").performScrollTo().performTextInput("synthetic-created")
+            val createStart = android.os.SystemClock.elapsedRealtime()
+            compose.onNodeWithTag("native_editor_save").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Created native title").fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithTag("native_editor_save").fetchSemanticsNodes().isEmpty() }
+            val createMs = android.os.SystemClock.elapsedRealtime() - createStart
+            compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Created native title").fetchSemanticsNodes().size == 1 }
+            val independent = uniffi.mdbx_ffi.openVault(file.path, password, "native-ui-verifier")
+            try {
+                assertEquals("Edited native title", readMdbxNativeObject(independent, original.id).summary.title)
+                val created = readMdbxNativeBrowser(independent).objects.values.single { it.title == "Created native title" }
+                assertTrue(readMdbxNativeObject(independent, created.id).payload.contains("synthetic-created"))
+            } finally { independent.close() }
+            File(context.filesDir, "mdbx-manager-ui-timings.json").writeText(
+                org.json.JSONObject().put("editMs", editMs).put("createMs", createMs).toString())
         } finally {
             compose.runOnIdle { show = false }
             vm.viewModelScope.cancel()
             room.passwordEntryDao().deleteAllByMdbxDatabaseId(id)
             room.localMdbxDatabaseDao().deleteDatabaseById(id)
             repository.deleteOwnedVaultFile(file)
+            Mdbx2NativeReadSessions.updateForeground(wasForeground)
             if (!wasUnlocked) takagi.ru.monica.security.SessionManager.markLocked()
         }
     }

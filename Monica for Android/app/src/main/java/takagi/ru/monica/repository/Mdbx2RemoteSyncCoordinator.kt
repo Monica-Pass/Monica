@@ -458,7 +458,7 @@ internal class Mdbx2RemoteSyncCoordinator(
         engine: Mdbx2SyncEngine,
         initialState: MdbxSyncStateSnapshot
     ): ReceiveResult {
-        var remaining = listRemoteSegments(remoteVaultPath, transport)
+        var remaining = listRemoteSegments(remoteVaultPath, transport, initialState.remoteStreams.associate { it.streamId to it.nextSequence })
             .groupBy { it.streamKey }.toSortedMap()
             .mapValues { (_, files) -> files.sortedBy(RemoteSegmentDescriptor::sequence) }
         var state = initialState
@@ -729,16 +729,22 @@ internal class Mdbx2RemoteSyncCoordinator(
 
     private suspend fun listRemoteSegments(
         remoteVaultPath: String,
-        transport: MdbxRemoteTransport
+        transport: MdbxRemoteTransport,
+        nextSequence: Map<String, Long>
     ): List<RemoteSegmentDescriptor> {
         val streamsRoot = MdbxRemoteSyncPaths.streamsRoot(remoteVaultPath)
         return buildList {
             transport.list(streamsRoot).filter(MdbxRemoteObject::isDirectory).forEach { device ->
                 transport.list(device.path).filter(MdbxRemoteObject::isDirectory).forEach { generation ->
+                    // Retain the last applied segment to detect a changed digest, plus every unseen segment.
+                    val streamKey = device.path.substringAfterLast('/') + "/" + generation.path.substringAfterLast('/')
+                    val firstRelevant = (nextSequence[streamKey] ?: 0L).coerceAtLeast(1L) - 1
                     // Both transports return an empty list for a missing directory.
                     transport.list("${generation.path}/$SEGMENTS_DIRECTORY")
+                        .asSequence()
                         .filterNot(MdbxRemoteObject::isDirectory)
                         .mapNotNull { remote -> parseSegmentDescriptor(device, generation, remote) }
+                        .filter { it.sequence >= firstRelevant }
                         .forEach(::add)
                 }
             }

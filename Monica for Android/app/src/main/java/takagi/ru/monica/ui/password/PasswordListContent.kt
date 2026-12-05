@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.ui.screens.NativeTokenFilterChip
 import android.app.Activity
 import android.content.ContextWrapper
@@ -293,11 +295,11 @@ private fun QuickStatusKeePassSyncState.dialogSuppressionKey(): String {
     return "$databaseId:$status:$phase:$coordinatorPhase:$coordinatorErrorKind:$coordinatorErrorMessage"
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PasswordListInitialLoadingIndicator() {
-    androidx.compose.material3.LoadingIndicator(
-        modifier = Modifier.size(64.dp),
+    // This short first-load state must not build a polygon morph sequence on Main.
+    androidx.compose.material3.CircularProgressIndicator(
+        modifier = Modifier.size(48.dp),
         color = MaterialTheme.colorScheme.primary
     )
 }
@@ -339,6 +341,7 @@ fun PasswordListContent(
     onOpenStandaloneSettings: () -> Unit = {},
     aggregateConfig: PasswordListAggregateConfig? = null
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val nativeFilter by viewModel.categoryFilter.collectAsState()
     val nativeScope = takagi.ru.monica.keepass.KeePassPasswordNativeScope.from(nativeFilter)
     if (nativeScope != null) {
@@ -573,6 +576,7 @@ fun PasswordListContent(
         bitwardenSyncStatusByVault[vaultId].isUserVisibleSyncInProgress()
     } == true
     val quickStatusBitwardenSyncState = remember(
+        vaultRemarks,
         selectedBitwardenVaultId,
         bitwardenSyncStatusByVault,
         bitwardenVaults
@@ -582,9 +586,7 @@ fun PasswordListContent(
         if (!status.isUserVisibleSyncInProgress()) return@remember null
         val vaultName = bitwardenVaults
             .firstOrNull { it.id == vaultId }
-            ?.displayName
-            ?.takeIf { it.isNotBlank() }
-            ?: bitwardenVaults.firstOrNull { it.id == vaultId }?.email
+            ?.displayLabel(vaultRemarks)
             ?: "Bitwarden"
         QuickStatusBitwardenSyncState(
             vaultName = vaultName,
@@ -938,13 +940,12 @@ fun PasswordListContent(
         if (!hasAnyBarcodeEntry) quickFilterBarcode = false
     }
     val configuredQuickFilterItems = remember(
-        appSettings.passwordPageAggregateEnabled,
         aggregateUiState.visibleContentTypes
     ) {
         appendAggregateContentQuickFilterItems(
             configuredItems = PasswordListQuickFilterItem.DEFAULT_ORDER,
             visibleTypes = aggregateUiState.visibleContentTypes,
-            aggregateEnabled = appSettings.passwordPageAggregateEnabled
+            aggregateEnabled = true
         )
     }
     val quickFolderStyle = appSettings.passwordListQuickFolderStyle
@@ -1621,12 +1622,14 @@ fun PasswordListContent(
             !hasGroupedPasswordsReadyForCurrentInputs || !isPasswordPageListModelReady,
     )
     val keePassFileActions = baseKeePassFileActions?.withListTransition(listTransition, nativeListRead)
+    val databaseLockStatus = takagi.ru.monica.ui.password.rememberDatabaseLockStatus(
+        currentFilter, bitwardenVaults, nativeListRead, securityManager, viewModel)
     val hasQuickStatusProgress =
         quickStatusTransferState != null ||
             quickStatusDeleteState != null ||
             quickStatusBitwardenSyncState != null
     val showPinnedQuickFolderPathBanner =
-        listTransition != null || allVaultLoadingState != null || quickStatusBannerEnabled &&
+        databaseLockStatus != null || listTransition != null || allVaultLoadingState != null || quickStatusBannerEnabled &&
             (effectiveQuickFolderBreadcrumbs.isNotEmpty() || hasQuickStatusProgress || keePassFileActions?.showStatus == true)
     val hasScrollableHeaderContent = remember(
         hasVisibleQuickFilters,
@@ -1657,24 +1660,16 @@ fun PasswordListContent(
             hasVisibleListItems || hasScrollableHeaderContent || searchQuery.isNotEmpty()
         }
     }
-    val shouldShowEmptyState = remember(
-        nativeTokens.loading,
-        isPasswordPageListModelReady,
-        usesLazyColumn,
-        hasVisibleListItems,
-        searchQuery,
-        shouldGateInitialPasswordFirstFrame
-    ) {
-        isPasswordPageListModelReady &&
-            usesLazyColumn &&
-            !hasVisibleListItems &&
-            searchQuery.isEmpty() &&
-            !shouldGateInitialPasswordFirstFrame && !nativeTokens.loading
-    }
-    var showEmptyStateWithHeaders by remember {
+    // Empty content is independent of whether headers require a LazyColumn.
+    // A locked, pending or failed source must not be described as an empty vault.
+    val shouldShowEmptyState = isPasswordPageListModelReady && aggregateUiState.isReady &&
+        !hasVisibleListItems && !shouldGateInitialPasswordFirstFrame &&
+        nativeTokens.entries.isEmpty() && !nativeTokens.loading && !nativeTokens.failed &&
+        databaseLockStatus == null && listTransition == null && allVaultLoadingState == null
+    var showEmptyStateWithHeaders by remember(currentFilter, searchQuery, shouldShowEmptyState) {
         mutableStateOf(false)
     }
-    LaunchedEffect(shouldShowEmptyState) {
+    LaunchedEffect(currentFilter, searchQuery, shouldShowEmptyState) {
         if (!shouldShowEmptyState) {
             showEmptyStateWithHeaders = false
             return@LaunchedEffect
@@ -1949,6 +1944,7 @@ fun PasswordListContent(
             density = density,
             showPinnedQuickFolderPathBanner = showPinnedQuickFolderPathBanner,
             quickFolderBreadcrumbs = effectiveQuickFolderBreadcrumbs,
+            databaseLockStatus = databaseLockStatus,
             mdbxPathSyncState = mdbxPathSyncState,
             quickStatusTransferState = quickStatusTransferState,
             onShowQuickStatusTransferDialog = {
@@ -2230,6 +2226,7 @@ fun PasswordListContent(
 
 @Composable
 private fun PasswordListMainPaneHost(
+    databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus?,
     nativeTokens: NativeTokenListUi? = null,
     canCollapseExpandedGroups: Boolean,
     outsideTapInteractionSource: MutableInteractionSource,
@@ -2336,6 +2333,7 @@ private fun PasswordListMainPaneHost(
         density = density,
         showPinnedQuickFolderPathBanner = showPinnedQuickFolderPathBanner,
         quickFolderBreadcrumbs = quickFolderBreadcrumbs,
+        databaseLockStatus = databaseLockStatus,
         mdbxPathSyncState = mdbxPathSyncState,
         quickStatusTransferState = quickStatusTransferState,
         onQuickStatusTransferClick = {

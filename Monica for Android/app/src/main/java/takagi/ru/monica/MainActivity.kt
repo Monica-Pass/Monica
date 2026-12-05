@@ -37,6 +37,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import takagi.ru.monica.ui.navigation.slideInFromRight
+import takagi.ru.monica.ui.navigation.parallaxExitToLeft
+import takagi.ru.monica.ui.navigation.parallaxEnterFromLeft
+import takagi.ru.monica.ui.navigation.slideOutToRight
 import takagi.ru.monica.ui.navigation.easyNotesScreenEnter
 import takagi.ru.monica.ui.navigation.easyNotesScreenExit
 import androidx.compose.animation.AnimatedContentScope
@@ -168,6 +172,9 @@ import takagi.ru.monica.utils.ScreenshotProtection
 import takagi.ru.monica.ui.base.BaseMonicaActivity
 import takagi.ru.monica.security.SessionManager
 import androidx.compose.runtime.collectAsState
+import takagi.ru.monica.security.lock.DocumentPickerActivity
+import takagi.ru.monica.security.lock.DocumentPickerReturn
+import takagi.ru.monica.security.lock.hasVerifiedPickerReturn
 import takagi.ru.monica.util.FileOperationHelper
 import takagi.ru.monica.util.PhotoPickerHelper
 import takagi.ru.monica.utils.SettingsManager
@@ -374,6 +381,42 @@ private fun AnimatedContentScope.AddEditRouteContent(
 }
 
 class MainActivity : BaseMonicaActivity() {
+    private var pickerReturn: DocumentPickerReturn? = null
+    internal fun hasVerifiedPickerReturn() = pickerReturn?.verified(this) == true
+
+    override fun shouldEnforceSharedSessionLock() = !hasVerifiedPickerReturn()
+
+    @Deprecated("Also intercept legacy import and ActivityResultRegistry document requests")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        if (requestCode < 0 || cachedSettings?.autoLockMinutes != 0 ||
+            cachedSettings?.disablePasswordVerification != false || !SessionManager.isUnlocked.value ||
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !DocumentPickerReturn.isDocumentPicker(intent)) {
+            super.startActivityForResult(intent, requestCode, options)
+            return
+        }
+        val ticket = DocumentPickerReturn.begin(this, requestCode, intent)
+        pickerReturn = ticket
+        val launcher = activityResultRegistry.register(ticket.id, androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
+            if (pickerReturn === ticket && ticket.current(this)) ticket.result = it
+        }
+        ticket.unregister = launcher::unregister
+        try {
+            launcher.launch(Intent(this, DocumentPickerActivity::class.java).putExtra(DocumentPickerReturn.TOKEN, ticket.id))
+        } catch (error: RuntimeException) {
+            ticket.close()
+            throw error
+        }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        val ticket = pickerReturn ?: return
+        val result = ticket.result.takeIf { ticket.verified(this) }
+        pickerReturn = null
+        ticket.close()
+        if (result != null) onActivityResult(ticket.requestCode, result.resultCode, result.data)
+    }
+
     private var secureStartupReady = false
     private var nfcCardEntry: takagi.ru.monica.nfc.card.NfcCardEntryController? = null
     private lateinit var permissionLauncher: ActivityResultLauncher<String>
@@ -397,6 +440,7 @@ class MainActivity : BaseMonicaActivity() {
     }
 
     override fun onDestroy() {
+        pickerReturn?.close()
         takagi.ru.monica.security.MainTaskSessionGuard.onMainTaskDestroyed(this)
         super.onDestroy()
     }
@@ -516,15 +560,17 @@ class MainActivity : BaseMonicaActivity() {
             androidx.compose.runtime.CompositionLocalProvider(
                 takagi.ru.monica.nfc.card.LocalNfcCardEntry provides nfcCardEntry
             ) {
-            MonicaApp(
-                repository = repository,
-                secureItemRepository = secureItemRepository,
-                securityManager = securityManager,
-                settingsManager = settingsManager,
-                database = database,
-                mdbxRepository = mdbxRepository,
-                externalTotpImportController = externalTotpImportController
-            )
+            takagi.ru.monica.ui.components.DialogBackdropHost {
+                MonicaApp(
+                    repository = repository,
+                    secureItemRepository = secureItemRepository,
+                    securityManager = securityManager,
+                    settingsManager = settingsManager,
+                    database = database,
+                    mdbxRepository = mdbxRepository,
+                    externalTotpImportController = externalTotpImportController
+                )
+            }
             }
             }
         }
@@ -536,6 +582,7 @@ class MainActivity : BaseMonicaActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
+        pickerReturn?.close()
         super.onNewIntent(intent)
         nfcCardEntry?.receive(intent)
         handleExternalTotpIntent(intent)
@@ -824,6 +871,7 @@ fun MonicaApp(
     }
 
     val settings by settingsViewModel.settings.collectAsState()
+    val appearanceReady by settingsViewModel.settingsLoaded.collectAsState()
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val powerSaveController = remember(context) { PowerSaveModeController(context) }
     val powerSavePolicy by powerSaveController.policy.collectAsState()
@@ -839,10 +887,12 @@ fun MonicaApp(
 
     ProvideMonicaInterfaceScale(
         scalePercent = settings.interfaceScalePercent,
+        displayPercent = settings.interfaceScaleDisplayPercent,
         animationsEnabled = !settings.reduceAnimations
     ) {
         MonicaTheme(
             darkTheme = darkTheme,
+            animateThemeChanges = appearanceReady && !settings.reduceAnimations,
             oledPureBlackEnabled = settings.oledPureBlackEnabled,
             colorScheme = effectiveColorSchemeForPlusAccess(settings),
             customPrimaryColor = settings.customPrimaryColor,
@@ -1061,10 +1111,18 @@ fun MonicaContent(
     // 使用 rememberUpdatedState 确保生命周期观察者闭包始终访问最新值
     val currentIsAuthenticated by rememberUpdatedState(isAuthenticated)
     val currentSettings by rememberUpdatedState(settings)
+    val appearanceDirection by rememberUpdatedState(
+        if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) -1 else 1
+    )
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> {
+                    // This return has already passed the main password/biometric verifier.
+                    if (currentIsAuthenticated && context.hasVerifiedPickerReturn()) {
+                        viewModel.refreshKeePassFromSourceForCurrentContext()
+                        return@LifecycleEventObserver
+                    }
                     val accessState = MainAppLockPolicy.resolveAccessState(
                         securityManager,
                         context.applicationContext,
@@ -1311,8 +1369,16 @@ fun MonicaContent(
                     defaultValue = 0
                 }
             ),
-            exitTransition = { easyNotesScreenExit() },
-            popEnterTransition = { easyNotesScreenEnter() }
+            exitTransition = { when {
+                    targetState.destination.route != Screen.ColorSchemeSelection.route -> easyNotesScreenExit()
+                    currentSettings.reduceAnimations -> ExitTransition.None
+                    else -> parallaxExitToLeft(appearanceDirection)
+                } },
+            popEnterTransition = { when {
+                    initialState.destination.route != Screen.ColorSchemeSelection.route -> easyNotesScreenEnter()
+                    currentSettings.reduceAnimations -> EnterTransition.None
+                    else -> parallaxEnterFromLeft(appearanceDirection)
+                } }
         ) { backStackEntry ->
             val tab = backStackEntry.arguments?.getInt("tab") ?: 0
             val scope = rememberCoroutineScope()
@@ -1551,6 +1617,7 @@ fun MonicaContent(
                 onNavigateToDeveloperSettings = {
                     navController.navigate(Screen.DeveloperSettings.route)
                 },
+                onNavigateToOpenSourceLicenses = { navController.navigate(Screen.OpenSourceLicenses.route) },
                 onNavigateToPermissionManagement = {
                     navController.navigate(Screen.PermissionManagement.route)
                 },
@@ -1967,6 +2034,7 @@ fun MonicaContent(
             var initialBitwardenVaultId by remember { mutableStateOf<Long?>(null) }
             var initialBitwardenFolderId by remember { mutableStateOf<String?>(null) }
             var initialReplicaGroupId by remember { mutableStateOf<String?>(null) }
+            var initialMdbxRef by remember { mutableStateOf<String?>(null) }
             var initialIsFavorite by remember { mutableStateOf(false) }
             var isLoading by remember { mutableStateOf(true) }
 
@@ -1992,6 +2060,7 @@ fun MonicaContent(
                     initialBitwardenVaultId = item.bitwardenVaultId
                     initialBitwardenFolderId = item.bitwardenFolderId
                     initialReplicaGroupId = item.replicaGroupId
+                    initialMdbxRef = item.mdbxNativeRef
                     initialIsFavorite = item.isFavorite
                     initialData = totpViewModel.parseTotpDataForDisplay(item)
                 }
@@ -2111,6 +2180,7 @@ fun MonicaContent(
                     },
                     onSave = { title, notes, totpData, isFavorite, targets, onComplete ->
                         totpViewModel.saveTotpAcrossTargets(
+                            expectedMdbxRef = initialMdbxRef,
                             id = if (totpId > 0) totpId else null,
                             title = title,
                             notes = notes,
@@ -2520,11 +2590,15 @@ fun MonicaContent(
             val scope = rememberCoroutineScope()
 
             if (passwordId > 0) {
-                // WIFI / SSH_KEY 条目走独立详情页；快速探测 loginType 后重定向，避免打开复杂的密码详情屏。
-                var redirectChecked by androidx.compose.runtime.saveable.rememberSaveable(passwordId) {
+                // Routing and display share one authorized read. Never prepare an editor just to inspect type.
+                // Keep this only in the live composition, never in saved state or a cross-navigation payload cache.
+                var initialDetailSnapshot by remember(passwordId) {
+                    mutableStateOf<takagi.ru.monica.repository.PasswordDetailSnapshot?>(null)
+                }
+                var redirectChecked by remember(passwordId) {
                     androidx.compose.runtime.mutableStateOf(false)
                 }
-                var redirectedToSpecialized by androidx.compose.runtime.saveable.rememberSaveable(passwordId) {
+                var redirectedToSpecialized by remember(passwordId) {
                     androidx.compose.runtime.mutableStateOf(false)
                 }
                 val navigateBackFromPasswordDetail = {
@@ -2537,9 +2611,20 @@ fun MonicaContent(
                     }
                 }
                 androidx.compose.runtime.LaunchedEffect(passwordId) {
-                    val entry = withContext(Dispatchers.IO) {
-                        viewModel.getRawPasswordEntryById(passwordId)
+                    val snapshot = try {
+                        withContext(Dispatchers.IO) {
+                            requireNotNull(viewModel.readPasswordDetail(passwordId)).also { it.requireCurrent() }
+                        }.also { it.requireCurrent() }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        android.util.Log.w("PasswordDetailRoute", "Detail unavailable: ${error::class.simpleName}")
+                        android.widget.Toast.makeText(context, R.string.legacy_ui_view_load_failed, android.widget.Toast.LENGTH_SHORT).show()
+                        navigateBackFromPasswordDetail()
+                        return@LaunchedEffect
                     }
+                    initialDetailSnapshot = snapshot
+                    val entry = snapshot.entry
                     when {
                         entry?.isWifiEntry() == true -> {
                             redirectedToSpecialized = true
@@ -2580,6 +2665,7 @@ fun MonicaContent(
                         passkeyViewModel = passkeyViewModel,
                         noteViewModel = noteViewModel,
                         passwordId = passwordId,
+                        initialSnapshot = initialDetailSnapshot,
                         biometricEnabled = settings.biometricEnabled,
                         iconCardsEnabled = settings.iconCardsEnabled && settings.passwordPageIconEnabled,
                         unmatchedIconHandlingStrategy = settings.unmatchedIconHandlingStrategy,
@@ -2908,12 +2994,7 @@ fun MonicaContent(
             val importDestination = takagi.ru.monica.credentialexchange.ImportDestination.fromKey(importDestinationKey)
             val importSummary by dataExportImportViewModel.lastImportSummary.collectAsState()
             val importProgress by dataExportImportViewModel.importProgress.collectAsState()
-            val folderRestoreUri = remember(backStackEntry) {
-                navController.previousBackStackEntry?.takeIf { it.destination.route == Screen.FolderBackup.route }
-                    ?.savedStateHandle?.remove<String>("folder_backup_restore_uri")?.let(android.net.Uri::parse)
-            }
             takagi.ru.monica.ui.screens.ImportDataScreen(
-                initialBackupUri = folderRestoreUri,
                 initialApplicationSource = backStackEntry.arguments?.getBoolean("fromApps") ?: true,
                 destination = importDestination,
                 onDestinationChange = { importDestinationKey = it.key; dataExportImportViewModel.clearImportSummary() },
@@ -3041,8 +3122,16 @@ fun MonicaContent(
         composable(
             route = Screen.Settings.route,
             enterTransition = { easyNotesScreenEnter() },
-            exitTransition = { easyNotesScreenExit() },
-            popEnterTransition = { easyNotesScreenEnter() },
+            exitTransition = { when {
+                    targetState.destination.route != Screen.ColorSchemeSelection.route -> easyNotesScreenExit()
+                    currentSettings.reduceAnimations -> ExitTransition.None
+                    else -> parallaxExitToLeft(appearanceDirection)
+                } },
+            popEnterTransition = { when {
+                    initialState.destination.route != Screen.ColorSchemeSelection.route -> easyNotesScreenEnter()
+                    currentSettings.reduceAnimations -> EnterTransition.None
+                    else -> parallaxEnterFromLeft(appearanceDirection)
+                } },
             popExitTransition = { easyNotesScreenExit() }
         ) {
             val scope = rememberCoroutineScope()
@@ -3091,6 +3180,7 @@ fun MonicaContent(
                 onNavigateToDeveloperSettings = {
                     navController.navigate(Screen.DeveloperSettings.route)
                 },
+                onNavigateToOpenSourceLicenses = { navController.navigate(Screen.OpenSourceLicenses.route) },
                 onNavigateToPermissionManagement = {
                     navController.navigate(Screen.PermissionManagement.route)
                 },
@@ -3299,10 +3389,8 @@ fun MonicaContent(
         ) {
             takagi.ru.monica.ui.screens.FolderBackupScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onRestore = { uri ->
-                    navController.currentBackStackEntry?.savedStateHandle?.set("folder_backup_restore_uri", uri.toString())
-                    navController.navigate(Screen.ImportData.createRoute(fromApps = false))
-                }
+                passwordRepository = repository,
+                secureItemRepository = secureItemRepository,
             )
         }
 
@@ -3670,7 +3758,8 @@ fun MonicaContent(
                     database.localKeePassDatabaseDao(),
                     database.bitwardenVaultDao(),
                     database.passkeyDao(),
-                    passkeySupportCatalog
+                    passkeySupportCatalog,
+                    labelContext = context.applicationContext
                 )
             }
             val securitySettings by settingsViewModel.settings.collectAsState()
@@ -4134,10 +4223,10 @@ fun MonicaContent(
         
         composable(
             route = Screen.ColorSchemeSelection.route,
-            enterTransition = { easyNotesScreenEnter() },
-            exitTransition = { easyNotesScreenExit() },
-            popEnterTransition = { easyNotesScreenEnter() },
-            popExitTransition = { easyNotesScreenExit() }
+            enterTransition = { if (currentSettings.reduceAnimations) EnterTransition.None else slideInFromRight(appearanceDirection) },
+            exitTransition = { if (currentSettings.reduceAnimations) ExitTransition.None else parallaxExitToLeft(appearanceDirection) },
+            popEnterTransition = { if (currentSettings.reduceAnimations) EnterTransition.None else parallaxEnterFromLeft(appearanceDirection) },
+            popExitTransition = { if (currentSettings.reduceAnimations) ExitTransition.None else slideOutToRight(appearanceDirection) }
         ) {
             androidx.compose.runtime.CompositionLocalProvider(
                 takagi.ru.monica.ui.LocalAnimatedVisibilityScope provides this
@@ -4156,10 +4245,10 @@ fun MonicaContent(
         
         composable(
             route = Screen.CustomColorSettings.route,
-            enterTransition = { easyNotesScreenEnter() },
-            exitTransition = { easyNotesScreenExit() },
-            popEnterTransition = { easyNotesScreenEnter() },
-            popExitTransition = { easyNotesScreenExit() }
+            enterTransition = { if (currentSettings.reduceAnimations) EnterTransition.None else slideInFromRight(appearanceDirection) },
+            exitTransition = { if (currentSettings.reduceAnimations) ExitTransition.None else parallaxExitToLeft(appearanceDirection) },
+            popEnterTransition = { if (currentSettings.reduceAnimations) EnterTransition.None else parallaxEnterFromLeft(appearanceDirection) },
+            popExitTransition = { if (currentSettings.reduceAnimations) ExitTransition.None else slideOutToRight(appearanceDirection) }
         ) {
             takagi.ru.monica.ui.screens.CustomColorSettingsScreen(
                 settingsViewModel = settingsViewModel,
@@ -4179,6 +4268,23 @@ fun MonicaContent(
             )
         }
         
+        composable(
+            route = Screen.OpenSourceLicenses.route,
+            enterTransition = { easyNotesScreenEnter() },
+            exitTransition = { easyNotesScreenExit() },
+            popEnterTransition = { easyNotesScreenEnter() },
+            popExitTransition = { easyNotesScreenExit() }
+        ) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            takagi.ru.monica.ui.screens.OpenSourceLicensesScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenLink = { url ->
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                        .onFailure { android.widget.Toast.makeText(context, R.string.cannot_open_browser, android.widget.Toast.LENGTH_SHORT).show() }
+                },
+            )
+        }
+
         // 权限管理页面
         composable(
             route = Screen.PermissionManagement.route,

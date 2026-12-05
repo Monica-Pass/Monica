@@ -1,0 +1,2103 @@
+{
+  "schema": "monica-mdbx-native-integration-validation-v1",
+  "date": "2026-11-28",
+  "runtimeFormatAndKdfUnchanged": true,
+  "mdbx4Released": false,
+  "host": {
+    "passed": 950,
+    "ignored": 1
+  },
+  "device": {
+    "emulator": "existing MuMu instance 0",
+    "api": 35,
+    "abi": "x86_64",
+    "syntheticOnly": true,
+    "users": [
+      23,
+      24
+    ]
+  },
+  "results": {
+    "main": {
+      "jvm": {
+        "tests": 279,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "debugBuildSeconds": 231.81865879998077,
+      "releaseBuildSeconds": 593.8333607999957,
+      "nativeAndTransferMethods": 109,
+      "systemFrameworkMethods": 5,
+      "importUiMethods": 2,
+      "distinctRegularMethods": 116,
+      "deviceMethods": {
+        "methods": [
+          "takagi.ru.monica.autofill_ng.MdbxAutofillLocalArchiveInstrumentedTest#actualAndroidWriterArchiveSuppressesOnlyPhysicallyProvenLogicalEntry",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillLocalArchiveInstrumentedTest#archivedWalletWithRemovedPayloadIdentityRejectsFreshLoadAndCurrentSelection",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#fillCanReadWhileUnsafeBindingPatchDoesNotWriteAnything",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#localAndBitwardenScopesDoNotOpenUnreadableMdbxVault",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#lockCancellationAndWrongStorageRejectCapabilities",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#nativeWalletResolvesCurrentObjectAndRejectsChanges",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#selectedMdbxDoesNotReadAnotherBrokenMdbxOrReturnItsMirror",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#selectionResolvesExactNativeObjectAndRejectsExternalRevision",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#unsupportedNativeTypesStayUnchangedAndDoNotFill",
+          "takagi.ru.monica.autofill_ng.MdbxFrameworkAutofillInstrumentedTest#cachedFrameworkSuggestionRejectsExternalNativeRevision",
+          "takagi.ru.monica.autofill_ng.MdbxFrameworkAutofillInstrumentedTest#cancellingFrameworkMdbxPickerAuthenticationLeavesFormEmpty",
+          "takagi.ru.monica.autofill_ng.MdbxFrameworkAutofillInstrumentedTest#coldFrameworkPickerRecommendsBoundNativeRecordsAfterAuthentication",
+          "takagi.ru.monica.autofill_ng.MdbxFrameworkAutofillInstrumentedTest#frameworkSuggestionsOpenRealMdbxCallbacksAndFillLiteralValues",
+          "takagi.ru.monica.autofill_ng.MdbxFrameworkAutofillInstrumentedTest#pickerSearchResolvesInstalledAppLabelForPackageOnlyBinding",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#cancellationAfterNativeCommitKeepsAcknowledgedRowsAndRetryDoesNotDuplicate",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#encryptedZipAsksBeforeCopyingAndWrongPasswordWritesNothingForEveryDestination",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#foregroundExportFinishesAfterCallerReturnsAndPreventsDuplicateJobs",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#indivisibleMdbxSyncLimitFailsWithoutCommittingAndNextImportStillWorks",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#kdbxExportScopesEverySourceAndPreservesSigningKeys",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#largeKdbxImportPreservesCustomFieldsAcrossRoomQueryBatches",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#largeMdbxImportCancelsBetweenBatchesAndRetriesWithoutDuplicates",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#malformedOrCancelledArchiveParsingRemovesStagedPlaintext",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#mdbxImportBoundsLargeTitlesAlongsidePayload",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#mdbxImportSplitsLargeUtf8PayloadsAndPreservesEscapedText",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#mdbxImportsUseOneRustBatchInsteadOfPerRowWrites",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#mdbxRejectsTitlesBeyondNativeUtf8LimitWithoutCommitting",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#nativeDatabaseExportDoesNotDependOnRoomProjection",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#nativeTokensRetainMetadataAndFavoritesAndUnsupportedTargetsReportSkipped",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#portableZipPreservesLiteralCipherPrefixesAcrossAllDestinations",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#sameLoginWithDifferentPaymentContentIsNotCollapsedByImportDeduplication",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#selectedTrashStaysDeletedAndRepeatedImportDoesNotMergeItIntoActiveRows",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#zipExportIncludesOnlySelectedDatabaseWithItsKeysFieldsAndAttachments",
+          "takagi.ru.monica.credentialexchange.MdbxImportNativeIntegrationTest#failedBatchRetainsIntentAndRetryUsesOriginalIdentity",
+          "takagi.ru.monica.credentialexchange.MdbxImportNativeIntegrationTest#stagedTypesCommitTogetherAndRepeatedFinishDoesNotOverwritePeer",
+          "takagi.ru.monica.credentialexchange.MdbxImportResumeTest#cancelledPreparedImportResumesWithOriginalIdentity",
+          "takagi.ru.monica.credentialexchange.MdbxImportResumeTest#changedUncommittedRowIsRejectedWithoutOverwritingRecoveryMaterial",
+          "takagi.ru.monica.credentialexchange.MdbxImportResumeTest#committedFirstBatchAndPeerEditSurviveLostAcknowledgement",
+          "takagi.ru.monica.credentialexchange.PortableBackupFormatInstrumentedTest#androidProviderMatchesAllPythonVectorsAndReadsBothFormats",
+          "takagi.ru.monica.credentialexchange.PortableBackupFormatInstrumentedTest#fileApiPreservesDestinationOnWrongPasswordCorruptionAndUnknownVersion",
+          "takagi.ru.monica.credentialexchange.PortableBackupFormatInstrumentedTest#manualZipAndSharedCloudArchiveHonorExplicitFormatAndPersistCloudChoice",
+          "takagi.ru.monica.credentialexchange.PortableBackupFormatInstrumentedTest#unversionedConfigurationStringsRemainCompatibleWith100000Iterations",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#failedValidationRollsBackDdlAndOriginalValues",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#futureSchemaRefusesDestructiveDowngrade",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#missingMigrationKeepsOriginal",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema85PreservesEveryLegacyColumn",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema86PreservesEveryLegacyColumn",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema87PreservesNativeReferences",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassFolderCopyPreservesItsNativeProfile",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassNoteWithUnmappedNativeFieldCannotLoseItInPortableMove",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassSparseAndLegacyDefaultNotesTransferButUnknownEmptyFieldDoesNot",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#keepassNativeEntriesCopyAcrossDatabasesAndMoveIntoOppositeGroup",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#localNoteAttachmentsRoundTripThroughMdbxAndKeePass",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#localPasswordWithAdditionalFieldsCopiesIntoMdbxFolderThenBackToLocal",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativeCopyPreservesFutureSchemaUnknownJsonAndAttachmentBytes",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativeFavoriteAndCreationDateTransferWithoutARoomProjection",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativePasswordCopyGetsIndependentIdentityAndFolderMetadata",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#sourceChangeBetweenBatchItemsInvalidatesThePortableSnapshot",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#staleNativeSourceCannotBeDeletedAfterCopy",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#twoNativeFoldersMoveCompletelyWithoutInvalidatingTheNextSelection",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#unknownFieldInKnownSchemaStillBlocksPortableMove",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#unsupportedPortableSchemaKeepsSourceAndDoesNotCreateDestinationRecords",
+          "takagi.ru.monica.repository.MdbxManagerAtomicCopyTest#futureSchemaCopyIncludesAssetsInOneCommit",
+          "takagi.ru.monica.repository.MdbxManagerAtomicCopyTest#objectLabelsAndAttachmentsCommitOnceAndRetryKeepsPeerChanges",
+          "takagi.ru.monica.repository.MdbxManagerAtomicCopyTest#rejectedCompositeDoesNotLeaveAnObjectOrCommit",
+          "takagi.ru.monica.repository.MdbxManagerSelectionTest#crossVaultMoveCommitsTargetAndSourceOnceAndRetainsIdentities",
+          "takagi.ru.monica.repository.MdbxManagerSelectionTest#equivalentPasskeysInOneSelectionAreRejectedBeforeEitherCommit",
+          "takagi.ru.monica.repository.MdbxManagerSelectionTest#hundredCopiesAndSameVaultMovesEachUseOneCommit",
+          "takagi.ru.monica.repository.MdbxManagerSelectionTest#steamTransferPreservesWrapperLabelsAssetsAndRejectsPortableLoss",
+          "takagi.ru.monica.repository.MdbxNativeAttachmentTest#committedDeletionProjectionFailureDoesNotRestoreNativeOrRepeatCommit",
+          "takagi.ru.monica.repository.MdbxNativeAttachmentTest#committedUploadProjectionFailureRetainsIntentAndRecoversPeerRename",
+          "takagi.ru.monica.repository.MdbxNativeAttachmentTest#staleDeletionAndBackgroundCannotMutateAttachment",
+          "takagi.ru.monica.repository.MdbxNativeAttachmentTest#uploadAndNativeReadbackDeletionKeepUuidAndNoopCommitCount",
+          "takagi.ru.monica.repository.MdbxNativeSteamEditorTest#nativeArrayRelationsPreventCopyBeforeCreatingDestination",
+          "takagi.ru.monica.repository.MdbxNativeSteamEditorTest#realStoreNoopRenameSessionRefreshAndStaleFormPreserveNativeData",
+          "takagi.ru.monica.repository.MdbxNativeSteamEditorTest#wrapperExtensionsSurviveAndCommittedRetryCannotOverwritePeer",
+          "takagi.ru.monica.repository.MdbxNativeTokenJournalTest#deleteRetryAfterPeerRestoreDoesNotDeleteAgain",
+          "takagi.ru.monica.repository.MdbxNativeTokenJournalTest#futureNativeSchemaIsReadableAndCannotBeSavedAsVersionOne",
+          "takagi.ru.monica.repository.MdbxNativeTokenJournalTest#retryAfterPeerEditReturnsCommittedIdentityWithoutAnotherWrite",
+          "takagi.ru.monica.repository.MdbxNativeTokenJournalTest#unchangedSaveDoesNotCommitAndEditingRetainsUnknownFields",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#addressNativeRoundTrip",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cancelledBeforeNativeAndRejectedRevisionDoNotBlockNextOperation",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cardNativeRoundTrip",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#committedCreateWithFailedRoomProjectionRecoversWithoutDuplicateOrOverwrite",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#deleteAndRestoreUseNativeTombstoneWithoutRebuildingPayload",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#documentNativeRoundTrip",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#futureSchemaRejectsTypedEditAndKeepsOriginal",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#independentEditAndBackgroundRejectOldForm",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#nativePasskeyDuplicateIsRejectedEvenWhenRoomHasNoProjection",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#noteRoundTripPreservesExtensionsAndNoopCreatesNoCommit",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#passkeyUsageUsesNativeRequestAuthorityAndPreservesUnknownFields",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#paymentAccountNativeRoundTrip",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#totpNativeRoundTrip",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#typedMoveKeepsAttachmentUuidContentAndSingleCommit",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#committedCreateReadbackFailureRetriesWithoutDuplicateAndFinalizesSyncStatus",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#editRetainsAttachmentsAndSupportsDeltaSyncRevertAndSnapshotRestore",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#externalCommitRejectsStaleFormAndLeavesRoomAndNativeUntouched",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#groupedSaveUsesOneCommitAndNativeTombstoneForRemovedCredential",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#lockBackgroundAndDisposedScreenCannotSaveLateDraft",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#newCredentialRowsAreCreatedTogetherWithoutRoomAssignedNativeIds",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#noOpSaveCreatesNoCommitAndUnknownTypeIsRejected",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#regularEditorReadsOriginalAndSavesOneNativeCommitWithOpaqueFields",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#reopenedEditorRecoversCommittedCreateAndKeepsLaterPeerChange",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#repositoryActionsPreserveExtensionsRejectStaleAndRestoreNativeTombstone",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#revocationDuringCommittedReadbackDoesNotRetainOrPublishLatePayload",
+          "takagi.ru.monica.repository.NativeApiTokenAssetsInstrumentedTest#badOrMissingBytesAndStaleEditorNeverPublishOrRemoveOriginals",
+          "takagi.ru.monica.repository.NativeApiTokenAssetsInstrumentedTest#completeWalletBytesSurviveCopyMoveReopenBackupAndManualSync",
+          "takagi.ru.monica.repository.NativeApiTokenAssetsInstrumentedTest#encryptedZipRestoresNativeFilesAndRejectsOmittedOrDamagedBytes",
+          "takagi.ru.monica.repository.NativeApiTokenInstrumentedTest#cliNativeIdentityCategoryExtensionsAndSnapshotSurviveRoundTrip",
+          "takagi.ru.monica.repository.NativeApiTokenInstrumentedTest#customTokenCopyAndMovePreserveNativeFieldsAndIdentity",
+          "takagi.ru.monica.steam.SteamMdbxFolderTest#realMdbxMoveCopyAndSessionEditKeepFolderAndIndependentRecords",
+          "takagi.ru.monica.ui.screens.MdbxImportResumeUiTest#cancelledRetryRemainsAvailableAndRevokedClickDoesNotEscape",
+          "takagi.ru.monica.ui.screens.MdbxImportResumeUiTest#retryInLargeTextDetailCommitsAndRemovesPendingAction",
+          "takagi.ru.monica.utils.Mdbx2BackupInstrumentedTest#localBackupIncludesMdbx2ContentAsPortableLocalFallback",
+          "takagi.ru.monica.viewmodel.MdbxListTransferTest#failedDestinationNeverQueuesBitwardenSourceDeletion",
+          "takagi.ru.monica.viewmodel.MdbxListTransferTest#passwordListMovesLocalToNativeAndBackThroughVerifiedCopies",
+          "takagi.ru.monica.viewmodel.MdbxListTransferTest#secureNativeCopyPreservesUnknownNestedFieldsAndDoesNotDeleteSource"
+        ],
+        "count": 116,
+        "logs": [
+          "main-final-full02-timeout-test-events.log",
+          "main-framework-final03.log",
+          "main-import-ui03.log"
+        ]
+      },
+      "processRecovery": {
+        "process-final02": {
+          "passed": true,
+          "committedMarker": {
+            "pid": 47829,
+            "databaseId": 1,
+            "folder": "67ead748-5746-4095-ae18-e3f1e27694e2",
+            "objectId": "7f19eb80-ea79-4bf5-b92e-c26aff85b29b",
+            "operationId": "cd7c0b24-4921-4772-ab09-83d0ecd4bf82",
+            "commits": "3"
+          },
+          "interruption": "am force-stop exact owned package",
+          "reopenLog": "main-process-final02-reopen.log"
+        },
+        "import-process-final02": {
+          "passed": true,
+          "committedMarker": {
+            "pid": 48222,
+            "databaseId": 8964064287537316468,
+            "path": "/data/user/23/takagi.ru.monica.folderbackupmain33220261126.localedebug/files/mdbx2/80ffcaab-effa-4ed1-a837-76ac4a9b5e4a.mdbx",
+            "root": "/data/user/23/takagi.ru.monica.folderbackupmain33220261126.localedebug/files/credential-transfer-8237bca1-d16f-4325-bbc3-be6419274174"
+          },
+          "interruption": "am force-stop exact owned package",
+          "reopenLog": "main-import-process-final02-reopen.log"
+        }
+      },
+      "framework": {
+        "passed": true,
+        "seconds": 19.088644000003114,
+        "user": "24",
+        "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+        "outputs": [
+          {
+            "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+            "sha256": "f529f5df62024b00baf02752e8d7736225e031ac5563783477655adfbf814458"
+          },
+          {
+            "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\main\\test\\app-debug-androidTest.apk",
+            "sha256": "f56a3261fb6804da7ba5d9db9e83f64b165ca5f9a9528819f2b22e80d68f6efe"
+          }
+        ],
+        "settingsBefore": {
+          "autofill_service": "",
+          "default_input_method": "com.sohu.inputmethod.sogou.chuizi/com.sohu.inputmethod.sogou.SogouIME"
+        },
+        "settingsAfter": {
+          "autofill_service": "",
+          "default_input_method": "com.sohu.inputmethod.sogou.chuizi/com.sohu.inputmethod.sogou.SogouIME"
+        }
+      },
+      "releaseInstall": {
+        "package": "takagi.ru.monica.folderbackupreleasemain20261126",
+        "user": 23,
+        "original331Sha256": "5b68a6fdb92f42541cc1b916e71368eaa6fe36c40f47d0d4d7c7702a9735b546",
+        "previousSha256": "8f699d7dd8628b84239bded550e89d4c63c8706fa13ec59dbef2826b43534612",
+        "newSha256": "9d49a182fe84cc5ae6e7737def5fc16cd57df5f8851ed667235c002d2058008b",
+        "signature": "Signer #1 certificate DN: C=US, O=Android, CN=Android Debug\nSigner #1 certificate SHA-256 digest: 6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0\nSigner #1 certificate SHA-1 digest: 6db4c41982d788cc6b71b6730fcbd7d44377d401\nSigner #1 certificate MD5 digest: 8f0ea32085c3a5873dca15bcf33f771b\n",
+        "nativeSha256": "867a6749f94287e77f6ae8344cec9f00eab08f8b79e65ac7f14d11a85baa73ba",
+        "abi": "x86_64",
+        "install": "adb install --user 23 -r; no uninstall or clear",
+        "build": "main-release03"
+      },
+      "releaseProof": {
+        "apkSha256": "9d49a182fe84cc5ae6e7737def5fc16cd57df5f8851ed667235c002d2058008b",
+        "mappingSha256": "48e7b9b6c5f4f0939e9e0169e944fdffe3d7da2960fa7f05868bed7fd35b9d4b",
+        "mappingHeader": [
+          "# compiler: R8",
+          "# compiler_version: 9.3.16",
+          "# min_api: 26",
+          "# common_typos_disable",
+          "# {\"id\":\"com.android.tools.r8.mapping\",\"version\":\"2.2\"}",
+          "# pg_map_id: fb74bab0783c803f24f9eebcdd36491b01bd30f832d770a36332b9229ce16d3c",
+          "# pg_map_hash: SHA-256 fb74bab0783c803f24f9eebcdd36491b01bd30f832d770a36332b9229ce16d3c",
+          "_COROUTINE.ArtificialStackFrames -> R8$$REMOVED$$CLASS$$0:",
+          "# {\"id\":\"sourceFile\",\"fileName\":\"CoroutineDebugging.kt\"}",
+          "_COROUTINE.ArtificialStackFramesUnsafe -> k11:"
+        ],
+        "r8Markers": [
+          "~~R8{\"backend\":\"dex\",\"compilation-mode\":\"release\",\"has-checksums\":false,\"min-api\":26,\"pg-map-id\":\"fb74bab0783c803f24f9eebcdd36491b01bd30f832d770a36332b9229ce16d3c\",\"r8-mode\":\"full\",\"version\":\"9.3.16\"}",
+          "~~R8{\"backend\":\"dex\",\"compilation-mode\":\"release\",\"has-checksums\":false,\"min-api\":26,\"pg-map-id\":\"fb74bab0783c803f24f9eebcdd36491b01bd30f832d770a36332b9229ce16d3c\",\"r8-mode\":\"full\",\"version\":\"9.3.16\"}",
+          "~~R8{\"backend\":\"dex\",\"compilation-mode\":\"release\",\"has-checksums\":false,\"min-api\":26,\"pg-map-id\":\"fb74bab0783c803f24f9eebcdd36491b01bd30f832d770a36332b9229ce16d3c\",\"r8-mode\":\"full\",\"version\":\"9.3.16\"}"
+        ],
+        "nativeSha256": "867a6749f94287e77f6ae8344cec9f00eab08f8b79e65ac7f14d11a85baa73ba"
+      },
+      "releaseProductionInputsUnchanged": true,
+      "deviceBatch": {
+        "passed": false,
+        "timeoutSeconds": 600,
+        "partialInstrumentationStdoutUnavailable": true,
+        "pid": 37862,
+        "events": "main-final-full02-timeout-test-events.log",
+        "deviceSummary": "109 tests, 0 failed, 0 ignored",
+        "deviceCompletedAfterDriverTimeout": true
+      }
+    },
+    "fd": {
+      "jvm": {
+        "tests": 279,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "debugBuildSeconds": 197.81094009999651,
+      "releaseBuildSeconds": 542.3303557000472,
+      "nativeAndTransferMethods": 109,
+      "systemFrameworkMethods": 5,
+      "importUiMethods": 2,
+      "distinctRegularMethods": 116,
+      "deviceMethods": {
+        "methods": [
+          "takagi.ru.monica.autofill_ng.MdbxAutofillLocalArchiveInstrumentedTest#actualAndroidWriterArchiveSuppressesOnlyPhysicallyProvenLogicalEntry",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillLocalArchiveInstrumentedTest#archivedWalletWithRemovedPayloadIdentityRejectsFreshLoadAndCurrentSelection",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#fillCanReadWhileUnsafeBindingPatchDoesNotWriteAnything",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#localAndBitwardenScopesDoNotOpenUnreadableMdbxVault",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#lockCancellationAndWrongStorageRejectCapabilities",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#nativeWalletResolvesCurrentObjectAndRejectsChanges",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#selectedMdbxDoesNotReadAnotherBrokenMdbxOrReturnItsMirror",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#selectionResolvesExactNativeObjectAndRejectsExternalRevision",
+          "takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest#unsupportedNativeTypesStayUnchangedAndDoNotFill",
+          "takagi.ru.monica.autofill_ng.MdbxFrameworkAutofillInstrumentedTest#cachedFrameworkSuggestionRejectsExternalNativeRevision",
+          "takagi.ru.monica.autofill_ng.MdbxFrameworkAutofillInstrumentedTest#cancellingFrameworkMdbxPickerAuthenticationLeavesFormEmpty",
+          "takagi.ru.monica.autofill_ng.MdbxFrameworkAutofillInstrumentedTest#coldFrameworkPickerRecommendsBoundNativeRecordsAfterAuthentication",
+          "takagi.ru.monica.autofill_ng.MdbxFrameworkAutofillInstrumentedTest#frameworkSuggestionsOpenRealMdbxCallbacksAndFillLiteralValues",
+          "takagi.ru.monica.autofill_ng.MdbxFrameworkAutofillInstrumentedTest#pickerSearchResolvesInstalledAppLabelForPackageOnlyBinding",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#cancellationAfterNativeCommitKeepsAcknowledgedRowsAndRetryDoesNotDuplicate",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#encryptedZipAsksBeforeCopyingAndWrongPasswordWritesNothingForEveryDestination",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#foregroundExportFinishesAfterCallerReturnsAndPreventsDuplicateJobs",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#indivisibleMdbxSyncLimitFailsWithoutCommittingAndNextImportStillWorks",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#kdbxExportScopesEverySourceAndPreservesSigningKeys",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#largeKdbxImportPreservesCustomFieldsAcrossRoomQueryBatches",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#largeMdbxImportCancelsBetweenBatchesAndRetriesWithoutDuplicates",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#malformedOrCancelledArchiveParsingRemovesStagedPlaintext",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#mdbxImportBoundsLargeTitlesAlongsidePayload",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#mdbxImportSplitsLargeUtf8PayloadsAndPreservesEscapedText",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#mdbxImportsUseOneRustBatchInsteadOfPerRowWrites",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#mdbxRejectsTitlesBeyondNativeUtf8LimitWithoutCommitting",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#nativeDatabaseExportDoesNotDependOnRoomProjection",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#nativeTokensRetainMetadataAndFavoritesAndUnsupportedTargetsReportSkipped",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#portableZipPreservesLiteralCipherPrefixesAcrossAllDestinations",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#sameLoginWithDifferentPaymentContentIsNotCollapsedByImportDeduplication",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#selectedTrashStaysDeletedAndRepeatedImportDoesNotMergeItIntoActiveRows",
+          "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#zipExportIncludesOnlySelectedDatabaseWithItsKeysFieldsAndAttachments",
+          "takagi.ru.monica.credentialexchange.MdbxImportNativeIntegrationTest#failedBatchRetainsIntentAndRetryUsesOriginalIdentity",
+          "takagi.ru.monica.credentialexchange.MdbxImportNativeIntegrationTest#stagedTypesCommitTogetherAndRepeatedFinishDoesNotOverwritePeer",
+          "takagi.ru.monica.credentialexchange.MdbxImportResumeTest#cancelledPreparedImportResumesWithOriginalIdentity",
+          "takagi.ru.monica.credentialexchange.MdbxImportResumeTest#changedUncommittedRowIsRejectedWithoutOverwritingRecoveryMaterial",
+          "takagi.ru.monica.credentialexchange.MdbxImportResumeTest#committedFirstBatchAndPeerEditSurviveLostAcknowledgement",
+          "takagi.ru.monica.credentialexchange.PortableBackupFormatInstrumentedTest#androidProviderMatchesAllPythonVectorsAndReadsBothFormats",
+          "takagi.ru.monica.credentialexchange.PortableBackupFormatInstrumentedTest#fileApiPreservesDestinationOnWrongPasswordCorruptionAndUnknownVersion",
+          "takagi.ru.monica.credentialexchange.PortableBackupFormatInstrumentedTest#manualZipAndSharedCloudArchiveHonorExplicitFormatAndPersistCloudChoice",
+          "takagi.ru.monica.credentialexchange.PortableBackupFormatInstrumentedTest#unversionedConfigurationStringsRemainCompatibleWith100000Iterations",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#failedValidationRollsBackDdlAndOriginalValues",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#futureSchemaRefusesDestructiveDowngrade",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#missingMigrationKeepsOriginal",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema85PreservesEveryLegacyColumn",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema86PreservesEveryLegacyColumn",
+          "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema87PreservesNativeReferences",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassFolderCopyPreservesItsNativeProfile",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassNoteWithUnmappedNativeFieldCannotLoseItInPortableMove",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassSparseAndLegacyDefaultNotesTransferButUnknownEmptyFieldDoesNot",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#keepassNativeEntriesCopyAcrossDatabasesAndMoveIntoOppositeGroup",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#localNoteAttachmentsRoundTripThroughMdbxAndKeePass",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#localPasswordWithAdditionalFieldsCopiesIntoMdbxFolderThenBackToLocal",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativeCopyPreservesFutureSchemaUnknownJsonAndAttachmentBytes",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativeFavoriteAndCreationDateTransferWithoutARoomProjection",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativePasswordCopyGetsIndependentIdentityAndFolderMetadata",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#sourceChangeBetweenBatchItemsInvalidatesThePortableSnapshot",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#staleNativeSourceCannotBeDeletedAfterCopy",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#twoNativeFoldersMoveCompletelyWithoutInvalidatingTheNextSelection",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#unknownFieldInKnownSchemaStillBlocksPortableMove",
+          "takagi.ru.monica.repository.DatabaseManagerTransferTest#unsupportedPortableSchemaKeepsSourceAndDoesNotCreateDestinationRecords",
+          "takagi.ru.monica.repository.MdbxManagerAtomicCopyTest#futureSchemaCopyIncludesAssetsInOneCommit",
+          "takagi.ru.monica.repository.MdbxManagerAtomicCopyTest#objectLabelsAndAttachmentsCommitOnceAndRetryKeepsPeerChanges",
+          "takagi.ru.monica.repository.MdbxManagerAtomicCopyTest#rejectedCompositeDoesNotLeaveAnObjectOrCommit",
+          "takagi.ru.monica.repository.MdbxManagerSelectionTest#crossVaultMoveCommitsTargetAndSourceOnceAndRetainsIdentities",
+          "takagi.ru.monica.repository.MdbxManagerSelectionTest#equivalentPasskeysInOneSelectionAreRejectedBeforeEitherCommit",
+          "takagi.ru.monica.repository.MdbxManagerSelectionTest#hundredCopiesAndSameVaultMovesEachUseOneCommit",
+          "takagi.ru.monica.repository.MdbxManagerSelectionTest#steamTransferPreservesWrapperLabelsAssetsAndRejectsPortableLoss",
+          "takagi.ru.monica.repository.MdbxNativeAttachmentTest#committedDeletionProjectionFailureDoesNotRestoreNativeOrRepeatCommit",
+          "takagi.ru.monica.repository.MdbxNativeAttachmentTest#committedUploadProjectionFailureRetainsIntentAndRecoversPeerRename",
+          "takagi.ru.monica.repository.MdbxNativeAttachmentTest#staleDeletionAndBackgroundCannotMutateAttachment",
+          "takagi.ru.monica.repository.MdbxNativeAttachmentTest#uploadAndNativeReadbackDeletionKeepUuidAndNoopCommitCount",
+          "takagi.ru.monica.repository.MdbxNativeSteamEditorTest#nativeArrayRelationsPreventCopyBeforeCreatingDestination",
+          "takagi.ru.monica.repository.MdbxNativeSteamEditorTest#realStoreNoopRenameSessionRefreshAndStaleFormPreserveNativeData",
+          "takagi.ru.monica.repository.MdbxNativeSteamEditorTest#wrapperExtensionsSurviveAndCommittedRetryCannotOverwritePeer",
+          "takagi.ru.monica.repository.MdbxNativeTokenJournalTest#deleteRetryAfterPeerRestoreDoesNotDeleteAgain",
+          "takagi.ru.monica.repository.MdbxNativeTokenJournalTest#futureNativeSchemaIsReadableAndCannotBeSavedAsVersionOne",
+          "takagi.ru.monica.repository.MdbxNativeTokenJournalTest#retryAfterPeerEditReturnsCommittedIdentityWithoutAnotherWrite",
+          "takagi.ru.monica.repository.MdbxNativeTokenJournalTest#unchangedSaveDoesNotCommitAndEditingRetainsUnknownFields",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#addressNativeRoundTrip",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cancelledBeforeNativeAndRejectedRevisionDoNotBlockNextOperation",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cardNativeRoundTrip",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#committedCreateWithFailedRoomProjectionRecoversWithoutDuplicateOrOverwrite",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#deleteAndRestoreUseNativeTombstoneWithoutRebuildingPayload",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#documentNativeRoundTrip",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#futureSchemaRejectsTypedEditAndKeepsOriginal",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#independentEditAndBackgroundRejectOldForm",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#nativePasskeyDuplicateIsRejectedEvenWhenRoomHasNoProjection",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#noteRoundTripPreservesExtensionsAndNoopCreatesNoCommit",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#passkeyUsageUsesNativeRequestAuthorityAndPreservesUnknownFields",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#paymentAccountNativeRoundTrip",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#totpNativeRoundTrip",
+          "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#typedMoveKeepsAttachmentUuidContentAndSingleCommit",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#committedCreateReadbackFailureRetriesWithoutDuplicateAndFinalizesSyncStatus",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#editRetainsAttachmentsAndSupportsDeltaSyncRevertAndSnapshotRestore",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#externalCommitRejectsStaleFormAndLeavesRoomAndNativeUntouched",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#groupedSaveUsesOneCommitAndNativeTombstoneForRemovedCredential",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#lockBackgroundAndDisposedScreenCannotSaveLateDraft",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#newCredentialRowsAreCreatedTogetherWithoutRoomAssignedNativeIds",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#noOpSaveCreatesNoCommitAndUnknownTypeIsRejected",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#regularEditorReadsOriginalAndSavesOneNativeCommitWithOpaqueFields",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#reopenedEditorRecoversCommittedCreateAndKeepsLaterPeerChange",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#repositoryActionsPreserveExtensionsRejectStaleAndRestoreNativeTombstone",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#revocationDuringCommittedReadbackDoesNotRetainOrPublishLatePayload",
+          "takagi.ru.monica.repository.NativeApiTokenAssetsInstrumentedTest#badOrMissingBytesAndStaleEditorNeverPublishOrRemoveOriginals",
+          "takagi.ru.monica.repository.NativeApiTokenAssetsInstrumentedTest#completeWalletBytesSurviveCopyMoveReopenBackupAndManualSync",
+          "takagi.ru.monica.repository.NativeApiTokenAssetsInstrumentedTest#encryptedZipRestoresNativeFilesAndRejectsOmittedOrDamagedBytes",
+          "takagi.ru.monica.repository.NativeApiTokenInstrumentedTest#cliNativeIdentityCategoryExtensionsAndSnapshotSurviveRoundTrip",
+          "takagi.ru.monica.repository.NativeApiTokenInstrumentedTest#customTokenCopyAndMovePreserveNativeFieldsAndIdentity",
+          "takagi.ru.monica.steam.SteamMdbxFolderTest#realMdbxMoveCopyAndSessionEditKeepFolderAndIndependentRecords",
+          "takagi.ru.monica.ui.screens.MdbxImportResumeUiTest#cancelledRetryRemainsAvailableAndRevokedClickDoesNotEscape",
+          "takagi.ru.monica.ui.screens.MdbxImportResumeUiTest#retryInLargeTextDetailCommitsAndRemovesPendingAction",
+          "takagi.ru.monica.utils.Mdbx2BackupInstrumentedTest#localBackupIncludesMdbx2ContentAsPortableLocalFallback",
+          "takagi.ru.monica.viewmodel.MdbxListTransferTest#failedDestinationNeverQueuesBitwardenSourceDeletion",
+          "takagi.ru.monica.viewmodel.MdbxListTransferTest#passwordListMovesLocalToNativeAndBackThroughVerifiedCopies",
+          "takagi.ru.monica.viewmodel.MdbxListTransferTest#secureNativeCopyPreservesUnknownNestedFieldsAndDoesNotDeleteSource"
+        ],
+        "count": 116,
+        "logs": [
+          "fd-final-full02.log",
+          "fd-framework-final02.log",
+          "fd-import-ui01.log"
+        ]
+      },
+      "processRecovery": {
+        "process-final02": {
+          "passed": true,
+          "committedMarker": {
+            "pid": 48364,
+            "databaseId": 1,
+            "folder": "4234aad3-9dc2-4c4b-830c-da9fb1e9f17c",
+            "objectId": "560a2887-6871-4a99-ba0d-2d3a223d6816",
+            "operationId": "0d295075-f095-47ec-a8d8-2bff7ebdafe5",
+            "commits": "3"
+          },
+          "interruption": "am force-stop exact owned package",
+          "reopenLog": "fd-process-final02-reopen.log"
+        },
+        "import-process-final02": {
+          "passed": true,
+          "committedMarker": {
+            "pid": 48492,
+            "databaseId": 3378861738091824070,
+            "path": "/data/user/23/takagi.ru.monica.folderbackupfd33220261126.localedebug/files/mdbx2/3e8c9fee-78f0-4c44-b0cc-7bc9c5e0f85d.mdbx",
+            "root": "/data/user/23/takagi.ru.monica.folderbackupfd33220261126.localedebug/files/credential-transfer-10ac9d34-5a3b-46c2-8823-1a9c031afa0e"
+          },
+          "interruption": "am force-stop exact owned package",
+          "reopenLog": "fd-import-process-final02-reopen.log"
+        }
+      },
+      "framework": {
+        "passed": true,
+        "seconds": 19.045562500017695,
+        "user": "24",
+        "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+        "outputs": [
+          {
+            "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+            "sha256": "68b588c7790565af2ce284e7bfae914ddefdaaabd95fe86cef666c6ed7e49b82"
+          },
+          {
+            "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\fd\\test\\app-debug-androidTest.apk",
+            "sha256": "19f16f4aaac260007a0bfce5bfd86c3c9e1173239d2d2d4512680d90c19f3cdc"
+          }
+        ],
+        "settingsBefore": {
+          "autofill_service": "",
+          "default_input_method": "com.sohu.inputmethod.sogou.chuizi/com.sohu.inputmethod.sogou.SogouIME"
+        },
+        "settingsAfter": {
+          "autofill_service": "",
+          "default_input_method": "com.sohu.inputmethod.sogou.chuizi/com.sohu.inputmethod.sogou.SogouIME"
+        }
+      },
+      "releaseInstall": {
+        "package": "takagi.ru.monica.folderbackupreleasefd20261126",
+        "user": 23,
+        "original331Sha256": "77f28c1a6f2bc735a1dc5cd8fd3daffbc51e27e8c7656956537c3204bcf7f09c",
+        "previousSha256": "9e2a8735e11126e30917b8a064a68d22b36c16a29fd100fdfe0ed5bf94f75b37",
+        "newSha256": "4121cf38bb82dba8b3bd47441dc74fe114819f6c891954a97737a5701e197355",
+        "signature": "Signer #1 certificate DN: C=US, O=Android, CN=Android Debug\nSigner #1 certificate SHA-256 digest: 6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0\nSigner #1 certificate SHA-1 digest: 6db4c41982d788cc6b71b6730fcbd7d44377d401\nSigner #1 certificate MD5 digest: 8f0ea32085c3a5873dca15bcf33f771b\n",
+        "nativeSha256": "867a6749f94287e77f6ae8344cec9f00eab08f8b79e65ac7f14d11a85baa73ba",
+        "abi": "x86_64",
+        "install": "adb install --user 23 -r; no uninstall or clear",
+        "build": "fd-release04"
+      },
+      "releaseProof": {
+        "apkSha256": "4121cf38bb82dba8b3bd47441dc74fe114819f6c891954a97737a5701e197355",
+        "mappingSha256": "2dd145778ebe18f44b0878766ffcfa985831695412859298dd1841ff725b232e",
+        "mappingHeader": [
+          "# compiler: R8",
+          "# compiler_version: 9.3.16",
+          "# min_api: 26",
+          "# common_typos_disable",
+          "# {\"id\":\"com.android.tools.r8.mapping\",\"version\":\"2.2\"}",
+          "# pg_map_id: 939d9f4bfaef6398d0e0da0844670be16ae6bbb38e76549ac476a495ab127105",
+          "# pg_map_hash: SHA-256 939d9f4bfaef6398d0e0da0844670be16ae6bbb38e76549ac476a495ab127105",
+          "_COROUTINE.ArtificialStackFrames -> R8$$REMOVED$$CLASS$$0:",
+          "# {\"id\":\"sourceFile\",\"fileName\":\"CoroutineDebugging.kt\"}",
+          "_COROUTINE.ArtificialStackFramesUnsafe -> pb0:"
+        ],
+        "r8Markers": [
+          "~~R8{\"backend\":\"dex\",\"compilation-mode\":\"release\",\"has-checksums\":false,\"min-api\":26,\"pg-map-id\":\"939d9f4bfaef6398d0e0da0844670be16ae6bbb38e76549ac476a495ab127105\",\"r8-mode\":\"full\",\"version\":\"9.3.16\"}",
+          "~~R8{\"backend\":\"dex\",\"compilation-mode\":\"release\",\"has-checksums\":false,\"min-api\":26,\"pg-map-id\":\"939d9f4bfaef6398d0e0da0844670be16ae6bbb38e76549ac476a495ab127105\",\"r8-mode\":\"full\",\"version\":\"9.3.16\"}"
+        ],
+        "nativeSha256": "867a6749f94287e77f6ae8344cec9f00eab08f8b79e65ac7f14d11a85baa73ba"
+      },
+      "releaseProductionInputsUnchanged": true,
+      "deviceBatch": {
+        "passed": true,
+        "seconds": 461.903540600033,
+        "selected": "takagi.ru.monica.repository.MdbxNativeTypedEditorTest,takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest,takagi.ru.monica.repository.MdbxNativeAttachmentTest,takagi.ru.monica.data.MdbxSchema88MigrationTest,takagi.ru.monica.repository.DatabaseManagerTransferTest,takagi.ru.monica.credentialexchange.MdbxImportNativeIntegrationTest,takagi.ru.monica.repository.MdbxManagerAtomicCopyTest,takagi.ru.monica.viewmodel.MdbxListTransferTest,takagi.ru.monica.repository.MdbxNativeSteamEditorTest,takagi.ru.monica.repository.MdbxNativeTokenJournalTest,takagi.ru.monica.repository.NativeApiTokenAssetsInstrumentedTest,takagi.ru.monica.repository.NativeApiTokenInstrumentedTest,takagi.ru.monica.steam.SteamMdbxFolderTest,takagi.ru.monica.credentialexchange.MdbxImportResumeTest,takagi.ru.monica.repository.MdbxManagerSelectionTest,takagi.ru.monica.autofill_ng.MdbxAutofillSourceInstrumentedTest,takagi.ru.monica.autofill_ng.MdbxAutofillLocalArchiveInstrumentedTest,takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest,takagi.ru.monica.credentialexchange.PortableBackupFormatInstrumentedTest,takagi.ru.monica.utils.Mdbx2BackupInstrumentedTest",
+        "installed": {
+          "user": "23",
+          "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+          "outputs": [
+            {
+              "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+              "sha256": "68b588c7790565af2ce284e7bfae914ddefdaaabd95fe86cef666c6ed7e49b82"
+            },
+            {
+              "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\fd\\test\\app-debug-androidTest.apk",
+              "sha256": "8c2128effaf5ca289b8a4742dc65c1931dbd54db101a3f3ddefd6309d920c546"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "backups": [
+    {
+      "edition": "main",
+      "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\recovery\\recovery331-main-native332-finalthree.enc.zip",
+      "bytes": 1342,
+      "sha256": "c480391041a7781cee318319bfce7743d6b3b635a75f385de720698a231aa217"
+    },
+    {
+      "edition": "fd",
+      "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\recovery\\recovery331-fd-native332-finalfour.enc.zip",
+      "bytes": 1342,
+      "sha256": "e543af94023d5ced3f58b459acc81d888ff712ff2262130b91098467e1586ae0"
+    }
+  ],
+  "sourceComparison": [
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/MdbxAutofillLocalArchiveInstrumentedTest.kt",
+      "mainSha256": "7b8b0a684eeed0c570467408a27b0670ca8e83b8ffe15670043abf8c624610fa",
+      "fdSha256": "7b8b0a684eeed0c570467408a27b0670ca8e83b8ffe15670043abf8c624610fa",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/MdbxAutofillSourceInstrumentedTest.kt",
+      "mainSha256": "0c5eac27e8a0b9ea247dc44e8980f7a6fa4d510ee4c811705aa8a58f75729230",
+      "fdSha256": "0c5eac27e8a0b9ea247dc44e8980f7a6fa4d510ee4c811705aa8a58f75729230",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/backup/FolderBackupInstrumentedTest.kt",
+      "mainSha256": "035a946df728b1e4dfa38e1c88e88c2082eadec55e4c7712f40ac58042c85650",
+      "fdSha256": "035a946df728b1e4dfa38e1c88e88c2082eadec55e4c7712f40ac58042c85650",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/credentialexchange/DatabaseTransferInstrumentedTest.kt",
+      "mainSha256": "65dbb0916e3da9d116c874ac417acaecd13fc7aad9b638c55935bc942cd57a93",
+      "fdSha256": "65dbb0916e3da9d116c874ac417acaecd13fc7aad9b638c55935bc942cd57a93",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/credentialexchange/MdbxImportNativeIntegrationTest.kt",
+      "mainSha256": "9801d9f8ab8ba356cf4e323f359fd6a3aa4b2cdc9a0fb5ab889ade4f7327c6f0",
+      "fdSha256": "9801d9f8ab8ba356cf4e323f359fd6a3aa4b2cdc9a0fb5ab889ade4f7327c6f0",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/credentialexchange/MdbxImportProcessRecoveryTest.kt",
+      "mainSha256": "1dc12dd2e04a7f79e880e228f887bad12eed5bcd180ac680a8fd75f546de67f7",
+      "fdSha256": "1dc12dd2e04a7f79e880e228f887bad12eed5bcd180ac680a8fd75f546de67f7",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/credentialexchange/MdbxImportResumeTest.kt",
+      "mainSha256": "f5dd0a7f252a8e3ea3cc99f591aa0190fc138ac23086ae196ba93d0bf882da4f",
+      "fdSha256": "f5dd0a7f252a8e3ea3cc99f591aa0190fc138ac23086ae196ba93d0bf882da4f",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/credentialexchange/TransferFixture.kt",
+      "mainSha256": "23b84c8fe6bfa7e170f52940f791c9a498727ebf78bcaeb1a168463f913c8483",
+      "fdSha256": "23b84c8fe6bfa7e170f52940f791c9a498727ebf78bcaeb1a168463f913c8483",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/data/MdbxSchema88MigrationTest.kt",
+      "mainSha256": "e90138cea316bf8c81d05c5c4ce2ad6ff24c36e54372a325da32ef722789c2d6",
+      "fdSha256": "e90138cea316bf8c81d05c5c4ce2ad6ff24c36e54372a325da32ef722789c2d6",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/DatabaseManagerTransferTest.kt",
+      "mainSha256": "e95a74d3199f5653487fcb44b0ec9d02a563dc7bb7e82c542d6936d8b31ea9de",
+      "fdSha256": "e95a74d3199f5653487fcb44b0ec9d02a563dc7bb7e82c542d6936d8b31ea9de",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/Mdbx2RealWebDavInstrumentedTest.kt",
+      "mainSha256": "e0e0aeb3eda9fca3fc50390db141630560f8f03f09b822d2ad1b4b6d85913d21",
+      "fdSha256": "e0e0aeb3eda9fca3fc50390db141630560f8f03f09b822d2ad1b4b6d85913d21",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxManagerAtomicCopyTest.kt",
+      "mainSha256": "52ab5a03803386d2f627a09fbc1b162185c4b530415e7d6a9bd295b4e4592e24",
+      "fdSha256": "52ab5a03803386d2f627a09fbc1b162185c4b530415e7d6a9bd295b4e4592e24",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxManagerSelectionTest.kt",
+      "mainSha256": "cb8ed3edee0b764117ca233c09f7d1f1e1a343ae59542139f0c502ca7b27b117",
+      "fdSha256": "cb8ed3edee0b764117ca233c09f7d1f1e1a343ae59542139f0c502ca7b27b117",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxNativeAttachmentTest.kt",
+      "mainSha256": "46b6e7a5a6fc048ebd5f8330d0e64c073324b229f1b808352ac14f69e1baf180",
+      "fdSha256": "46b6e7a5a6fc048ebd5f8330d0e64c073324b229f1b808352ac14f69e1baf180",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxNativeProcessRecoveryTest.kt",
+      "mainSha256": "1adad15ebf9181755f8a96ab39d1969d5dc26a1b1f25ee6bf1ddfd3d0abcee50",
+      "fdSha256": "1adad15ebf9181755f8a96ab39d1969d5dc26a1b1f25ee6bf1ddfd3d0abcee50",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxNativeSteamEditorTest.kt",
+      "mainSha256": "c5a0ee7550a7fbec38035336203ed4be364cd72017ce45eb338c40160fef091e",
+      "fdSha256": "c5a0ee7550a7fbec38035336203ed4be364cd72017ce45eb338c40160fef091e",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxNativeTokenJournalTest.kt",
+      "mainSha256": "e6de810dd165307e03edfd3ea2ca5954af68b7fa7d3467fd7ee3a64984de99f8",
+      "fdSha256": "e6de810dd165307e03edfd3ea2ca5954af68b7fa7d3467fd7ee3a64984de99f8",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxNativeTypedEditorTest.kt",
+      "mainSha256": "b67116c4e1fafaab45597a7f0348ba16b89cc7e4d29e6f936689e7fbe34cb95c",
+      "fdSha256": "b67116c4e1fafaab45597a7f0348ba16b89cc7e4d29e6f936689e7fbe34cb95c",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxPasswordEditorInstrumentedTest.kt",
+      "mainSha256": "63442db9feaad567716560fda091b156cd4e6ccad0cb19698948303b83f29ef6",
+      "fdSha256": "63442db9feaad567716560fda091b156cd4e6ccad0cb19698948303b83f29ef6",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxWebDavFormTest.kt",
+      "mainSha256": "af7b905dbbd343c73974bf22d03e7f27a007fabad15a53abfd7438a8fb7646a6",
+      "fdSha256": "af7b905dbbd343c73974bf22d03e7f27a007fabad15a53abfd7438a8fb7646a6",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/NativeApiTokenAssetsInstrumentedTest.kt",
+      "mainSha256": "aba0da1bec06b8438c9322772159dc6ad7a5d387901052ea60f90910835675f4",
+      "fdSha256": "aba0da1bec06b8438c9322772159dc6ad7a5d387901052ea60f90910835675f4",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/NativeApiTokenInstrumentedTest.kt",
+      "mainSha256": "158729681904de0b62f5b4f36ec41e3a72a4f51cf427c018752a1fed4525f111",
+      "fdSha256": "158729681904de0b62f5b4f36ec41e3a72a4f51cf427c018752a1fed4525f111",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/security/ImmediateLockLoginInstrumentedTest.kt",
+      "mainSha256": "60b1d13c4b70958392d7fbed836be401ccc0b2e637090e7ae8e6dad19aeaa9c1",
+      "fdSha256": "60b1d13c4b70958392d7fbed836be401ccc0b2e637090e7ae8e6dad19aeaa9c1",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/security/RecoveryBackupGrantActivity.java",
+      "mainSha256": "f2a516887b0a57dbee918214efab97aa75a2abe68d57cc8c3bf24e253a04c40c",
+      "fdSha256": "f2a516887b0a57dbee918214efab97aa75a2abe68d57cc8c3bf24e253a04c40c",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/steam/SteamMdbxFolderTest.kt",
+      "mainSha256": "84f368632da55318a064aca9d1ec75adb7cbd5cc60a377d58705cd79203d44d9",
+      "fdSha256": "84f368632da55318a064aca9d1ec75adb7cbd5cc60a377d58705cd79203d44d9",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/BackupRestoreFlowTest.kt",
+      "mainSha256": "f96c2f56872a2a389e825e3aae9327c5c8237304f6a5b018b03f8f7832f87842",
+      "fdSha256": "f96c2f56872a2a389e825e3aae9327c5c8237304f6a5b018b03f8f7832f87842",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/CloudBackupUiTest.kt",
+      "mainSha256": "1d2de800cdd6a522106f2b117f646a9d0c2b3b5238df1e8802fd9a74d239bd95",
+      "fdSha256": "1d2de800cdd6a522106f2b117f646a9d0c2b3b5238df1e8802fd9a74d239bd95",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/FolderBackupUiTest.kt",
+      "mainSha256": "bd32ac5b31bfdbb0a36cb16c48bda09eaa1a1e6cfb41c4a2fa2a60cd656aeb55",
+      "fdSha256": "bd32ac5b31bfdbb0a36cb16c48bda09eaa1a1e6cfb41c4a2fa2a60cd656aeb55",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/MdbxImportResumeUiTest.kt",
+      "mainSha256": "c5bf3d98b87779c07c3c916b8ef81b40674d02bb1b69bdc4175197cd55b4cd51",
+      "fdSha256": "c5bf3d98b87779c07c3c916b8ef81b40674d02bb1b69bdc4175197cd55b4cd51",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt",
+      "mainSha256": "fb76d271cae299326b00185c8eb86c9c631f078d6b1762b614cec52125c4cf72",
+      "fdSha256": "fb76d271cae299326b00185c8eb86c9c631f078d6b1762b614cec52125c4cf72",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/UnifiedSettingsInstrumentedTest.kt",
+      "mainSha256": "021a8c45516378a7bca8a0bfde1d906218483abede900a9d5fdcfe8c0186f743",
+      "fdSha256": "6b482f21c575b79fc28774a1e238a35c8c598fa4c683a54736cd53300c3c7f23",
+      "identical": false,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/viewmodel/MdbxListTransferTest.kt",
+      "mainSha256": "5bbfc60a50bdf4046bedddfe81fb0a52191e209a032c9d7f946274a7c9e5a719",
+      "fdSha256": "5bbfc60a50bdf4046bedddfe81fb0a52191e209a032c9d7f946274a7c9e5a719",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "mainSha256": "b01498c734fb7317d52970490953b504a67ea9d8a6062199d8eea51c05522f5a",
+      "fdSha256": "d5ab35051c8f38f0d1fbce7a9a707ee0f9d2fe41da91294a8627819cb2c8590b",
+      "identical": false,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/MainActivity.kt",
+      "mainSha256": "f98080bd9510a3c62ef9bc6c35064a043432f41bae6a0610797f26d5e4ad59d3",
+      "fdSha256": "374b46c3447bd56e813eec2ffcfa134d8f26191b96136ea59b406c483293b952",
+      "identical": false,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/attachments/facade/AttachmentFacade.kt",
+      "mainSha256": "e143b85df471719508b98cafe9556dc85aeddea04da74ebca5caf8ca8e9c0b28",
+      "fdSha256": "e143b85df471719508b98cafe9556dc85aeddea04da74ebca5caf8ca8e9c0b28",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/attachments/model/Attachment.kt",
+      "mainSha256": "9bb835dea2a6d0f15377fd215f3a8770baca4bf4b4829fc55fad4fa732a6df41",
+      "fdSha256": "9bb835dea2a6d0f15377fd215f3a8770baca4bf4b4829fc55fad4fa732a6df41",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/backup/FolderBackupRestore.kt",
+      "mainSha256": "1ead4acf722df755a0a688da5c05c5854b98ccaadee0b92dda417f22de282a34",
+      "fdSha256": "1ead4acf722df755a0a688da5c05c5854b98ccaadee0b92dda417f22de282a34",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/backup/FolderBackupViewModel.kt",
+      "mainSha256": "84206f98026d0d515fd4d4ab85656abe6ea3ab38d9f80015f02569c85818839d",
+      "fdSha256": "84206f98026d0d515fd4d4ab85656abe6ea3ab38d9f80015f02569c85818839d",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/credentialexchange/ImportDestination.kt",
+      "mainSha256": "5fd405f93d87762844936da25cc00eb7221b2be1d9604fa897511b359d4a08b7",
+      "fdSha256": "5fd405f93d87762844936da25cc00eb7221b2be1d9604fa897511b359d4a08b7",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/credentialexchange/ImportDestinationWriter.kt",
+      "mainSha256": "246c0e6a4b80c11f62b636caee2f8b3d3b925bc5dc3afe4f3a9a6c64a30c79b9",
+      "fdSha256": "246c0e6a4b80c11f62b636caee2f8b3d3b925bc5dc3afe4f3a9a6c64a30c79b9",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/credentialexchange/MdbxImportResumeStore.kt",
+      "mainSha256": "edcfad66a38398b7ca32fa7547a02fa0c90aa70c1ebb790450889a53e2943c6c",
+      "fdSha256": "edcfad66a38398b7ca32fa7547a02fa0c90aa70c1ebb790450889a53e2943c6c",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/data/ApiTokenPayload.kt",
+      "mainSha256": "3ed988a9e7152b236b9573e25cc9e7f10e89c5168cf27e9019a5eb6712d2d99c",
+      "fdSha256": "3ed988a9e7152b236b9573e25cc9e7f10e89c5168cf27e9019a5eb6712d2d99c",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/data/PasskeyEntry.kt",
+      "mainSha256": "aedb7a6b6393039c57e7a5c4f549d1c0cf381f71b0083be20ee57f59971ee4f8",
+      "fdSha256": "276f69b1881e326cc312fdb0d413157d3349b90a0bd2a4241b32497319b4dfb2",
+      "identical": false,
+      "newlineOnly": true
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/data/PasswordDatabase.kt",
+      "mainSha256": "39f4e010a43e72aafbf589e2c0de385923dd79e9ee7344e3a19016116bcaf893",
+      "fdSha256": "39f4e010a43e72aafbf589e2c0de385923dd79e9ee7344e3a19016116bcaf893",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/data/PasswordEntry.kt",
+      "mainSha256": "966e7422adbad4c57b897cbc422fad0dcf34f09f4c584d6d1bd9d29b0ca09008",
+      "fdSha256": "026bb454bf9132c89be5fae8907929e3059b936d3536af611506172547728acb",
+      "identical": false,
+      "newlineOnly": true
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/data/PasswordEntryDao.kt",
+      "mainSha256": "ce69e62839f5417bdbeced35f300dfa62c7301282bc69439ba0fb5453f64d3ac",
+      "fdSha256": "ce69e62839f5417bdbeced35f300dfa62c7301282bc69439ba0fb5453f64d3ac",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/data/SecureItem.kt",
+      "mainSha256": "a1d7f6871c7ebb1476a4bc020c1f3e64f846d00623cfe27f77726e2efbbae2ac",
+      "fdSha256": "06872e8ecf9ec31a9954f6df793b887fdce80c3ffa694fa0390b54f46ae91592",
+      "identical": false,
+      "newlineOnly": true
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/data/SecureItemDao.kt",
+      "mainSha256": "db6350c3c32d481c84240db412b60cf84e89982e2fc7bac24ed7ce3b4efe6b86",
+      "fdSha256": "db6350c3c32d481c84240db412b60cf84e89982e2fc7bac24ed7ce3b4efe6b86",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/passkey/PasskeyAuthActivity.kt",
+      "mainSha256": "356f68094b307716716980479fbc8aa8f37fb8912409900abd8cbdac62fae58a",
+      "fdSha256": "356f68094b307716716980479fbc8aa8f37fb8912409900abd8cbdac62fae58a",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/passkey/PasskeyCreateActivity.kt",
+      "mainSha256": "f5cf0f47eb8d1a66776742ffa665195b2de362aadba602f81294e0ed20b227a0",
+      "fdSha256": "f5cf0f47eb8d1a66776742ffa665195b2de362aadba602f81294e0ed20b227a0",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerPortable.kt",
+      "mainSha256": "7835614ef82e8106b9342eaea4a6793ae6c93bdfea5201f0d0abb6287b42ecf7",
+      "fdSha256": "7835614ef82e8106b9342eaea4a6793ae6c93bdfea5201f0d0abb6287b42ecf7",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerRepository.kt",
+      "mainSha256": "f31b2e9638545ecee2a8d30ba0d3767a35d474467c6f75888671af22d3df7f93",
+      "fdSha256": "f31b2e9638545ecee2a8d30ba0d3767a35d474467c6f75888671af22d3df7f93",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/Mdbx2BatchSupport.kt",
+      "mainSha256": "e627a16d2a4f8ef7438c534756cadd9de2b3222ecdcb5c7481338bd5b4a30233",
+      "fdSha256": "e627a16d2a4f8ef7438c534756cadd9de2b3222ecdcb5c7481338bd5b4a30233",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/Mdbx2RemoteSyncCoordinator.kt",
+      "mainSha256": "adeb047aba97892f837b5051a1bf07ba8a94ec4e0ef49f52517568deb58386c8",
+      "fdSha256": "adeb047aba97892f837b5051a1bf07ba8a94ec4e0ef49f52517568deb58386c8",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/Mdbx2Repository.kt",
+      "mainSha256": "74048746e8111ebb14c7026494309064bcb456f2c215a16727330136ef0bc831",
+      "fdSha256": "74048746e8111ebb14c7026494309064bcb456f2c215a16727330136ef0bc831",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/Mdbx2VaultSessionExecutor.kt",
+      "mainSha256": "3f427e6ecefc14b737c4cac42a1f3dac9afc36c40083f1c4febbbd9132810fa4",
+      "fdSha256": "3f427e6ecefc14b737c4cac42a1f3dac9afc36c40083f1c4febbbd9132810fa4",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxJournaledNativeWrite.kt",
+      "mainSha256": "e82d0fdd713006df8b63b4d3328eef734765e20ceeab93edc4dc3f7fa8735d9e",
+      "fdSha256": "e82d0fdd713006df8b63b4d3328eef734765e20ceeab93edc4dc3f7fa8735d9e",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxLosslessPatch.kt",
+      "mainSha256": "e5212743f06d04c704657d581a05ed6830244e831f607b95c4948c7b7ba8dc17",
+      "fdSha256": "6f12ec86e047eb1be02763454244c4fd76a91e2ec6cc63c2b360dd48e2ad2878",
+      "identical": false,
+      "newlineOnly": true
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxManagerSelection.kt",
+      "mainSha256": "6e89d33f3fa13e4ed6321462f4b649082908d1ca6ad154377977c4796ab41180",
+      "fdSha256": "6e89d33f3fa13e4ed6321462f4b649082908d1ca6ad154377977c4796ab41180",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeAttachmentEditor.kt",
+      "mainSha256": "23f486877fe5b72da753570b06a10491f2c2b80223f06b3ffdf7913fa2f6a4a7",
+      "fdSha256": "23f486877fe5b72da753570b06a10491f2c2b80223f06b3ffdf7913fa2f6a4a7",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeBrowser.kt",
+      "mainSha256": "33223dc4fa6c5a252a010b860a5d64bb15217777cd0b4c1a48fce72cf1d22944",
+      "fdSha256": "33223dc4fa6c5a252a010b860a5d64bb15217777cd0b4c1a48fce72cf1d22944",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeManagerBatch.kt",
+      "mainSha256": "bb4d44573fce996fa346d88f59843b64a75d3cc839aac6af1ab2363420b281b1",
+      "fdSha256": "bb4d44573fce996fa346d88f59843b64a75d3cc839aac6af1ab2363420b281b1",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeOperation.kt",
+      "mainSha256": "d2b8df34f9c5bd46a35031005fbc42c46304e5e3a9a3118abd0ae71bb1d17b71",
+      "fdSha256": "93e8d736d335ed410a6f3cd918473d7e1064ca83c694de5fe7d4f944b3998b97",
+      "identical": false,
+      "newlineOnly": true
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativePasskeyEditor.kt",
+      "mainSha256": "5360ed1c2f8b1ca991124d2aee379546ef8b0b2fa6f353b3d0f38a6e64eec9e8",
+      "fdSha256": "5360ed1c2f8b1ca991124d2aee379546ef8b0b2fa6f353b3d0f38a6e64eec9e8",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeReference.kt",
+      "mainSha256": "6ea4c450e13f9ea26e6cc923e86882a0ffb1cc62dc5892ea9650584cd4b91b39",
+      "fdSha256": "5c6c687a519343e65da906bac40873dc1a200b6fbf5053bfd9514bbe222d4dd9",
+      "identical": false,
+      "newlineOnly": true
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeSecureEditor.kt",
+      "mainSha256": "da361a3875ee3c50052efe2cd8c6bb73304d4e9c73ddb3a4e0289938c94f1818",
+      "fdSha256": "da361a3875ee3c50052efe2cd8c6bb73304d4e9c73ddb3a4e0289938c94f1818",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeSteamEditor.kt",
+      "mainSha256": "84a0a7d66493bec9c34a7fd63023e24017d746332576b9ff375e1f375f66c10d",
+      "fdSha256": "84a0a7d66493bec9c34a7fd63023e24017d746332576b9ff375e1f375f66c10d",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeTransfer.kt",
+      "mainSha256": "ac22affa6f7643a82553141865ab10a5222e44c438b0864286ba7d89bce038a8",
+      "fdSha256": "ac22affa6f7643a82553141865ab10a5222e44c438b0864286ba7d89bce038a8",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxOperationJournal.kt",
+      "mainSha256": "e530c08e34e8fab81f2ac3d6fa4e6c7182178f6a1526723a26d41b796f604ea4",
+      "fdSha256": "e530c08e34e8fab81f2ac3d6fa4e6c7182178f6a1526723a26d41b796f604ea4",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxPasskeyPayload.kt",
+      "mainSha256": "1c9c409bcdd7ec9404ef483dc359af767e8e341746766fb55dc88e9d536bb2c3",
+      "fdSha256": "abbde98b4d18ba3ca019ac6d5bb094da263a6d5e032c728a896f44d67d29df96",
+      "identical": false,
+      "newlineOnly": true
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordActions.kt",
+      "mainSha256": "d4cc21455a20f1227c5098a19e2e953e57d51537c55a1326c8174d4528e45a53",
+      "fdSha256": "ba253ba148c762895fe6a5ace00ae382d933d039606778cf8b5af580554d3df0",
+      "identical": false,
+      "newlineOnly": true
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditor.kt",
+      "mainSha256": "d4c7fdceb2c9edb2454c4618ec89fe75e64b5a058ed086da9ab476178ac0e2f0",
+      "fdSha256": "d4c7fdceb2c9edb2454c4618ec89fe75e64b5a058ed086da9ab476178ac0e2f0",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditorPayload.kt",
+      "mainSha256": "e8bbc70fd590fc140286f659c3b0131ca223edf871414f82538c0f34cd3cd0c0",
+      "fdSha256": "e8bbc70fd590fc140286f659c3b0131ca223edf871414f82538c0f34cd3cd0c0",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxRepository.kt",
+      "mainSha256": "dff5e75b45738bec4e82bfb0584ef16a555d4af9e1de2b7393635681fad639ae",
+      "fdSha256": "dff5e75b45738bec4e82bfb0584ef16a555d4af9e1de2b7393635681fad639ae",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxRepositoryFactory.kt",
+      "mainSha256": "eff9cbc3409c1edd2450e1e458f3081c9b8c18b919a166196fc0e31866c13a4b",
+      "fdSha256": "eff9cbc3409c1edd2450e1e458f3081c9b8c18b919a166196fc0e31866c13a4b",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxRepositoryRouter.kt",
+      "mainSha256": "205cb9ae4dcbef0af26b436b9b85325742e773cf63ba19ac518701f701e7b358",
+      "fdSha256": "205cb9ae4dcbef0af26b436b9b85325742e773cf63ba19ac518701f701e7b358",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxSecureItemBatchSupport.kt",
+      "mainSha256": "886212628a82505d7ff4a96df793a316c28d539085f3ce5c057bb5c55883f06f",
+      "fdSha256": "886212628a82505d7ff4a96df793a316c28d539085f3ce5c057bb5c55883f06f",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxSecurePayload.kt",
+      "mainSha256": "ada485cd4794826cf4ad0a1ee6f635d25dea40cb798381a48ac95d6a349495df",
+      "fdSha256": "ada485cd4794826cf4ad0a1ee6f635d25dea40cb798381a48ac95d6a349495df",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxUnknownEntry.kt",
+      "mainSha256": "f3430e2989f988da0622a8388d403780d28c2e261da43f15a5fda8db45ce0921",
+      "fdSha256": "a9fdf296c5eff6bf4124e0ebc5d247a4a70c402aa5ab955f92ceb4e62b9baeb6",
+      "identical": false,
+      "newlineOnly": true
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxVaultStore.kt",
+      "mainSha256": "c3172b4d04abdeff61d98a0e1fc34087beb9e51ed5ced1cdbbcffbe57b861435",
+      "fdSha256": "d752643e2957791104e38b3772fc5222ddd701767611fa1a5d5d88d02aca2fa4",
+      "identical": false,
+      "newlineOnly": true
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/NativeApiTokenExtrasStore.kt",
+      "mainSha256": "6de6abeadb5cdcb4443fab65f5393972d30eb363aab943458f51849eec62c841",
+      "fdSha256": "6de6abeadb5cdcb4443fab65f5393972d30eb363aab943458f51849eec62c841",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/NativeApiTokenFavorites.kt",
+      "mainSha256": "fd2f46a3cc0ff83804e2ed01f0eb619bd774609ec93890fc0b88b76a6a444789",
+      "fdSha256": "fd2f46a3cc0ff83804e2ed01f0eb619bd774609ec93890fc0b88b76a6a444789",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/PasskeyRepository.kt",
+      "mainSha256": "f5f9e6802ee785adcd042d214ee7490e144634c44af30beb92028f2dc1e8b04e",
+      "fdSha256": "f5f9e6802ee785adcd042d214ee7490e144634c44af30beb92028f2dc1e8b04e",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/PasswordRepository.kt",
+      "mainSha256": "63e3bff22d131bd6885b651b37f1ad33b8e0cab3c4647d8725f9b00720498194",
+      "fdSha256": "63e3bff22d131bd6885b651b37f1ad33b8e0cab3c4647d8725f9b00720498194",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/SecureItemRepository.kt",
+      "mainSha256": "88437c1cf223587db4e2acb9802b0d2407b042508b4e8d8eccf419e7f0c028fe",
+      "fdSha256": "88437c1cf223587db4e2acb9802b0d2407b042508b4e8d8eccf419e7f0c028fe",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/security/lock/DocumentPickerActivity.kt",
+      "mainSha256": "208fbfcd2b35cd170f656bb3c81bd7b888f20b9fd993d7490e4f79f392ce79b3",
+      "fdSha256": "208fbfcd2b35cd170f656bb3c81bd7b888f20b9fd993d7490e4f79f392ce79b3",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/security/lock/DocumentPickerReturn.kt",
+      "mainSha256": "39300fd234e306a0cdf1d1e5d8c6c4fed1e86348b2d1d8fc02663bed9d0b477f",
+      "fdSha256": "39300fd234e306a0cdf1d1e5d8c6c4fed1e86348b2d1d8fc02663bed9d0b477f",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/steam/data/SteamAccountEntity.kt",
+      "mainSha256": "83599a49be1ed99a2cf1baa4dd7f9361cf568ef1af67211a3ebc3f79e0438845",
+      "fdSha256": "83599a49be1ed99a2cf1baa4dd7f9361cf568ef1af67211a3ebc3f79e0438845",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/steam/data/SteamMdbxAccountStore.kt",
+      "mainSha256": "698f998cca5cc46e8184c90fa4bc734fb59279f5bc4991ae4230eb773ff0bd68",
+      "fdSha256": "698f998cca5cc46e8184c90fa4bc734fb59279f5bc4991ae4230eb773ff0bd68",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/steam/data/SteamMdbxTransfer.kt",
+      "mainSha256": "b1d29d94f50b0bdd9af875c314e2600f790a2fbf93513fe145f589f100b832ef",
+      "fdSha256": "b1d29d94f50b0bdd9af875c314e2600f790a2fbf93513fe145f589f100b832ef",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/steam/ui/SteamViewModel.kt",
+      "mainSha256": "2e79d8ffc0fb5412c6ff402edb92e251cdaef847059dc6ee5cf416c31eeb7cac",
+      "fdSha256": "2e79d8ffc0fb5412c6ff402edb92e251cdaef847059dc6ee5cf416c31eeb7cac",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/transfer/DatabaseExportSnapshot.kt",
+      "mainSha256": "d53e3a1bce0ca9386c5f681367fa1e140581d604dba5e33a1df86bbe19442d53",
+      "fdSha256": "d53e3a1bce0ca9386c5f681367fa1e140581d604dba5e33a1df86bbe19442d53",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/AuthenticatorTabPane.kt",
+      "mainSha256": "1bac2d6713c170d259e4d2549ecb0a2d0bbe62326ee7c1f7013580dab25f30ae",
+      "fdSha256": "1bac2d6713c170d259e4d2549ecb0a2d0bbe62326ee7c1f7013580dab25f30ae",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/PasswordListContentSupport.kt",
+      "mainSha256": "91bf87b1097e949984f594b74285257416c0bc26ea426624d273d0519f2a492c",
+      "fdSha256": "91bf87b1097e949984f594b74285257416c0bc26ea426624d273d0519f2a492c",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/PasswordListRows.kt",
+      "mainSha256": "d7799a6569cf4c19f7465f4c03036b196282ac228667c215646d42992ab7b944",
+      "fdSha256": "d7799a6569cf4c19f7465f4c03036b196282ac228667c215646d42992ab7b944",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AddEditBankCardScreen.kt",
+      "mainSha256": "6498bd40bd8ecd8503b85d615261f074c454f705169871057ba131e82a2c54ba",
+      "fdSha256": "6498bd40bd8ecd8503b85d615261f074c454f705169871057ba131e82a2c54ba",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AddEditBillingAddressScreen.kt",
+      "mainSha256": "f7fe5b59074104110c7bf09cdb7eaea773cc299569ba6ea023ad41e80709ce72",
+      "fdSha256": "f7fe5b59074104110c7bf09cdb7eaea773cc299569ba6ea023ad41e80709ce72",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AddEditDocumentScreen.kt",
+      "mainSha256": "e81c4af2f9255180b62716d61606d90f9638a84b2ce9160f63d5c257c847eb9f",
+      "fdSha256": "e81c4af2f9255180b62716d61606d90f9638a84b2ce9160f63d5c257c847eb9f",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AddEditNoteScreen.kt",
+      "mainSha256": "3cfeea2b8b8a1c911beedad029b7b097a18b01b2e3ef8acf9a39899ac3e768e8",
+      "fdSha256": "3cfeea2b8b8a1c911beedad029b7b097a18b01b2e3ef8acf9a39899ac3e768e8",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/BackupRestoreDialogs.kt",
+      "mainSha256": "7943e3236c527dcce47b7078ef80eaa46015491ad35393c17e1fb0f87fe5a839",
+      "fdSha256": "7943e3236c527dcce47b7078ef80eaa46015491ad35393c17e1fb0f87fe5a839",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/BankCardDetailScreen.kt",
+      "mainSha256": "d5d978d39e6d3a9926f82b72f2e175dac8620e7d2f653215bbc0a0372bebad48",
+      "fdSha256": "d5d978d39e6d3a9926f82b72f2e175dac8620e7d2f653215bbc0a0372bebad48",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/BillingAddressDetailScreen.kt",
+      "mainSha256": "a65d51c43978f1d0428ab8cd89a84090b6b7b8197b35114ecfa5e7eda26eba00",
+      "fdSha256": "a65d51c43978f1d0428ab8cd89a84090b6b7b8197b35114ecfa5e7eda26eba00",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/CloudBackupComponents.kt",
+      "mainSha256": "551517bd6c131e92111da570a0e972c96ec8b3aa06121ceb87c76c9e8da39ba1",
+      "fdSha256": "551517bd6c131e92111da570a0e972c96ec8b3aa06121ceb87c76c9e8da39ba1",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/DocumentDetailScreen.kt",
+      "mainSha256": "6e734571ca4315aa225eb4f97e3e41bfdd63762f3bdb85501e1b9707f4f3bd65",
+      "fdSha256": "6e734571ca4315aa225eb4f97e3e41bfdd63762f3bdb85501e1b9707f4f3bd65",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/FolderBackupPresentation.kt",
+      "mainSha256": "00ea3af6402eec828443d1c2472c15b145a32186e2afef252f096d7173a102e5",
+      "fdSha256": "00ea3af6402eec828443d1c2472c15b145a32186e2afef252f096d7173a102e5",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/FolderBackupScreen.kt",
+      "mainSha256": "19eef542fef7eb16bc3877460d6fe0329f68df419062aa38f67a739815c3be28",
+      "fdSha256": "19eef542fef7eb16bc3877460d6fe0329f68df419062aa38f67a739815c3be28",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/MdbxManagerScreen.kt",
+      "mainSha256": "7f5598038bee7309b5c227fba63e03e0ecd2f9e4628ac89dc65e25ce20fa0c50",
+      "fdSha256": "f22cb955c516bd6f22eb13e20b89c0948cf34f54ea2a9bda56534430b99cbbc0",
+      "identical": false,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/MdbxVaultComponents.kt",
+      "mainSha256": "dbf70332717fda1daa8e47f33f1fa99c32bd203bb99d130a2fea17efaebe2bc1",
+      "fdSha256": "dbf70332717fda1daa8e47f33f1fa99c32bd203bb99d130a2fea17efaebe2bc1",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/MdbxWebDavCreateScreen.kt",
+      "mainSha256": "8e763b563ef596cb335830d41e4d42a800a483521a4e7c44ab43e74d6075f1ae",
+      "fdSha256": "8e763b563ef596cb335830d41e4d42a800a483521a4e7c44ab43e74d6075f1ae",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/MdbxWebDavOpenScreen.kt",
+      "mainSha256": "1da908c306b073fdc0893d643e0eaa90a65a90a6f51e8627e6e6c753743c711a",
+      "fdSha256": "1da908c306b073fdc0893d643e0eaa90a65a90a6f51e8627e6e6c753743c711a",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/NoteDetailScreen.kt",
+      "mainSha256": "4900b9338ece7493278450316bcfa94554d57aa46ef40f20b770b2bd01c69db1",
+      "fdSha256": "4900b9338ece7493278450316bcfa94554d57aa46ef40f20b770b2bd01c69db1",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/OneDriveBackupScreen.kt",
+      "mainSha256": "1044fa753940d87eb07f7dc42c843543c9569496d9abe4c42e60e09f4d2bedd6",
+      "fdSha256": "cec6fe03b38e51da7a37310d88c0ba3c872aa527d894299c55a103dd9adddd35",
+      "identical": false,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/Setting.kt",
+      "mainSha256": "247cda38ec09ac65db70d6ea468a0908b449975a2176927d77ed06aabafe7be6",
+      "fdSha256": "caba0ad55294f40a729efcd17fcaedece7398ca5ed92e7e3c27d29d61da15dfd",
+      "identical": false,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/SyncBackupScreen.kt",
+      "mainSha256": "8ca245058553aac69525191fbdd6b9e5292ccf6f540397bb4cbe7e1828b324c7",
+      "fdSha256": "d34ab66b7d6aeaf4e9fed3a785c5580278fe724f533194c9191514292790c061",
+      "identical": false,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt",
+      "mainSha256": "3dd7a1e0600c72d4b36a6c0c37cb9d92c995c8b87b07e2d28deee5094451276f",
+      "fdSha256": "82559c45241fbcaff9933df19220b4457fb9d17f0e6c845edff32d30d4a13202",
+      "identical": false,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt",
+      "mainSha256": "f06705a1ee86d712b984df9ac05de2876b74d9f468358fa3bf192950472156d3",
+      "fdSha256": "f06705a1ee86d712b984df9ac05de2876b74d9f468358fa3bf192950472156d3",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/utils/BackupRestoreApplier.kt",
+      "mainSha256": "0cf03cff57bd3f8ad84e8241d287d6dbddec34f41a674dcf99cb816467e88e72",
+      "fdSha256": "0cf03cff57bd3f8ad84e8241d287d6dbddec34f41a674dcf99cb816467e88e72",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/utils/WebDavKeePassFileSource.kt",
+      "mainSha256": "074a6f15d84e01ff9c2503f74eb6cba74c28d87ff9a2b430427440b5d32ebcae",
+      "fdSha256": "074a6f15d84e01ff9c2503f74eb6cba74c28d87ff9a2b430427440b5d32ebcae",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/utils/WebDavMdbxFileSource.kt",
+      "mainSha256": "3116f98ffeab0aeb1558fa3934e6a1667c943853754f4e8cc38e2cd83470d708",
+      "fdSha256": "3116f98ffeab0aeb1558fa3934e6a1667c943853754f4e8cc38e2cd83470d708",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/BankCardViewModel.kt",
+      "mainSha256": "e8fbc29ad9a3a6b5127e7021c1ec331dc4f6093a227b02ea4c7e2977f609e8e8",
+      "fdSha256": "e8fbc29ad9a3a6b5127e7021c1ec331dc4f6093a227b02ea4c7e2977f609e8e8",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/BillingAddressViewModel.kt",
+      "mainSha256": "8962df351716a4913e805a25fc015fa3db6f86a1a33eef7da87833091d48c280",
+      "fdSha256": "8962df351716a4913e805a25fc015fa3db6f86a1a33eef7da87833091d48c280",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/DocumentViewModel.kt",
+      "mainSha256": "f2d589d55c2871e26f74f6af1c3c1659edb35b25d6bfcb07eec21f19fc3c8da4",
+      "fdSha256": "f2d589d55c2871e26f74f6af1c3c1659edb35b25d6bfcb07eec21f19fc3c8da4",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/MdbxListTransfer.kt",
+      "mainSha256": "b86d3e1c1a8285adcdc77bcc5fd2cc412c36501b8f77909f4e45729442a7477c",
+      "fdSha256": "b86d3e1c1a8285adcdc77bcc5fd2cc412c36501b8f77909f4e45729442a7477c",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/MdbxViewModel.kt",
+      "mainSha256": "388d8d4583313f875c93e871576ed951042ccb411538790d1dfb4cde52035e8c",
+      "fdSha256": "388d8d4583313f875c93e871576ed951042ccb411538790d1dfb4cde52035e8c",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/NativeApiTokenEditorViewModel.kt",
+      "mainSha256": "1b91fc10cb792b38cf1e6d7b53e7f0eaa176b3cb38a850ccc329fd27894f13ab",
+      "fdSha256": "1b91fc10cb792b38cf1e6d7b53e7f0eaa176b3cb38a850ccc329fd27894f13ab",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/NoteViewModel.kt",
+      "mainSha256": "d5a2918b2d88d96bf2995c645ec7dd9ccb3bf559cc009246bad23b0b7873c26a",
+      "fdSha256": "d5a2918b2d88d96bf2995c645ec7dd9ccb3bf559cc009246bad23b0b7873c26a",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt",
+      "mainSha256": "82a2810706e5a5c6038f88a9ab1fa8669daeea589d6c47d7931b8fc0147f5162",
+      "fdSha256": "82a2810706e5a5c6038f88a9ab1fa8669daeea589d6c47d7931b8fc0147f5162",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/TotpViewModel.kt",
+      "mainSha256": "3075bd32934246cfab795335dfafcbf8a92a1513637c870a76d1d55d299bf706",
+      "fdSha256": "3075bd32934246cfab795335dfafcbf8a92a1513637c870a76d1d55d299bf706",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/webdav/WebDavUrlBuilder.kt",
+      "mainSha256": "e8d7b3ccd8d5a19e9424b4ab74f5fe7135e563fe8c140f65c61abd216c60973f",
+      "fdSha256": "e8d7b3ccd8d5a19e9424b4ab74f5fe7135e563fe8c140f65c61abd216c60973f",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-ar/mdbx_auto_sync.xml",
+      "mainSha256": "981edd27447289205f40c49d471a6137f99862edafd26c60448f393dafeb5f23",
+      "fdSha256": "981edd27447289205f40c49d471a6137f99862edafd26c60448f393dafeb5f23",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-ar/strings_folder_backup.xml",
+      "mainSha256": "1533faa2855cb78f5e0cb59776c181fe2c1f6fe6dbad10363982815db8580536",
+      "fdSha256": "1533faa2855cb78f5e0cb59776c181fe2c1f6fe6dbad10363982815db8580536",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-b+lzh/mdbx_auto_sync.xml",
+      "mainSha256": "b021609ee535be1fe11336865b00dc945b3c47d3b2bb002cb20633f625c357aa",
+      "fdSha256": "b021609ee535be1fe11336865b00dc945b3c47d3b2bb002cb20633f625c357aa",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-b+lzh/strings_folder_backup.xml",
+      "mainSha256": "31660fe11bafe1f3942b13fbba016d55fe99bfa1ad40139fd6aea3e69e14b9b5",
+      "fdSha256": "31660fe11bafe1f3942b13fbba016d55fe99bfa1ad40139fd6aea3e69e14b9b5",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant+TW/mdbx_auto_sync.xml",
+      "mainSha256": "3fd1123b4717f91badddc8ce2f166ce2bf17434edc77aada4c42aea021e3ac0d",
+      "fdSha256": "3fd1123b4717f91badddc8ce2f166ce2bf17434edc77aada4c42aea021e3ac0d",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant+TW/strings_folder_backup.xml",
+      "mainSha256": "57e5e36fd7583fafe1ae974a4795e3c0bc7b8b2f7926324514a9b36b29880cad",
+      "fdSha256": "57e5e36fd7583fafe1ae974a4795e3c0bc7b8b2f7926324514a9b36b29880cad",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant/mdbx_auto_sync.xml",
+      "mainSha256": "e122a31f92e1ce11371f45dc8a99f330fbb63128fe4cd6307b112dd9fd401c1b",
+      "fdSha256": "e122a31f92e1ce11371f45dc8a99f330fbb63128fe4cd6307b112dd9fd401c1b",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant/strings_folder_backup.xml",
+      "mainSha256": "57e5e36fd7583fafe1ae974a4795e3c0bc7b8b2f7926324514a9b36b29880cad",
+      "fdSha256": "57e5e36fd7583fafe1ae974a4795e3c0bc7b8b2f7926324514a9b36b29880cad",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-de/mdbx_auto_sync.xml",
+      "mainSha256": "8148deb66d452d056709f9137b7a91cdbed3ace788485a3045532f579b90f63d",
+      "fdSha256": "8148deb66d452d056709f9137b7a91cdbed3ace788485a3045532f579b90f63d",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-de/strings_folder_backup.xml",
+      "mainSha256": "db503b88def71a7d7f8c30b48c2b73b0e8798935c1d0583ec1e2a5619805cd7c",
+      "fdSha256": "db503b88def71a7d7f8c30b48c2b73b0e8798935c1d0583ec1e2a5619805cd7c",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-es/mdbx_auto_sync.xml",
+      "mainSha256": "2ec207d1b7bdebd20519dd95104c82a604330fe9bfb27ff0cb7bd4c5952871cd",
+      "fdSha256": "2ec207d1b7bdebd20519dd95104c82a604330fe9bfb27ff0cb7bd4c5952871cd",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-es/strings_folder_backup.xml",
+      "mainSha256": "11832f3c2cb9257a3745fbc5788f300ae66e0f264d27beb1356c5279055dba3e",
+      "fdSha256": "11832f3c2cb9257a3745fbc5788f300ae66e0f264d27beb1356c5279055dba3e",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-fr/mdbx_auto_sync.xml",
+      "mainSha256": "920152e72be1014d5856935f39ab89946fcefdab8d502bb443d17d67b1ce01a0",
+      "fdSha256": "920152e72be1014d5856935f39ab89946fcefdab8d502bb443d17d67b1ce01a0",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-fr/strings_folder_backup.xml",
+      "mainSha256": "71397f3d8947238d1f0bb3654c705821df82275abc60001489b604198a42687a",
+      "fdSha256": "71397f3d8947238d1f0bb3654c705821df82275abc60001489b604198a42687a",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-in/mdbx_auto_sync.xml",
+      "mainSha256": "db4368d7f3a4eceed67e7f3f7fb03b9e80065aab612d52114935992e68ef45a5",
+      "fdSha256": "db4368d7f3a4eceed67e7f3f7fb03b9e80065aab612d52114935992e68ef45a5",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-in/strings_folder_backup.xml",
+      "mainSha256": "07106e5828eb17e17bf1c23947fbbaa54ed5470b9411b3246390202c6f7306db",
+      "fdSha256": "07106e5828eb17e17bf1c23947fbbaa54ed5470b9411b3246390202c6f7306db",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-it/mdbx_auto_sync.xml",
+      "mainSha256": "b8ec0ad30b8dc99fb098da51efe12cf6bf8dd7735e6f06ba1b8fabdda963bf76",
+      "fdSha256": "b8ec0ad30b8dc99fb098da51efe12cf6bf8dd7735e6f06ba1b8fabdda963bf76",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-it/strings_folder_backup.xml",
+      "mainSha256": "704b2d4b1962f442418945074a9f99ac60912921e3a8af820a25f69c96c14ede",
+      "fdSha256": "704b2d4b1962f442418945074a9f99ac60912921e3a8af820a25f69c96c14ede",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-ja/mdbx_auto_sync.xml",
+      "mainSha256": "af6ad3fb69fbeccadb1ce7793d7e5728b8c8bd72e759d74843e6491a7ebd01b9",
+      "fdSha256": "af6ad3fb69fbeccadb1ce7793d7e5728b8c8bd72e759d74843e6491a7ebd01b9",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-ja/strings_folder_backup.xml",
+      "mainSha256": "98bf3d09c4c11c53bae5ef45a90af9a42d3792cd6c82e93d810a09a1bc76890f",
+      "fdSha256": "98bf3d09c4c11c53bae5ef45a90af9a42d3792cd6c82e93d810a09a1bc76890f",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-ko/mdbx_auto_sync.xml",
+      "mainSha256": "5e4f90507939682d6933cc20231029da1e398fc995fd313779211fff485bf3e1",
+      "fdSha256": "5e4f90507939682d6933cc20231029da1e398fc995fd313779211fff485bf3e1",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-ko/strings_folder_backup.xml",
+      "mainSha256": "483a3e5e1ba0d482c5b148ded787ca8d9e60f3bed996d8ecb46eec8ccf48d4d1",
+      "fdSha256": "483a3e5e1ba0d482c5b148ded787ca8d9e60f3bed996d8ecb46eec8ccf48d4d1",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-pl/mdbx_auto_sync.xml",
+      "mainSha256": "16a9e47978f50306b6549b4d25cb761ea377dc120f513b397c08db5e2b997c16",
+      "fdSha256": "16a9e47978f50306b6549b4d25cb761ea377dc120f513b397c08db5e2b997c16",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-pl/strings_folder_backup.xml",
+      "mainSha256": "296c1fb1c7cc73e97b5806a0d0b4250a2ebb244f3f04b70e3aef7efc0772d7f9",
+      "fdSha256": "296c1fb1c7cc73e97b5806a0d0b4250a2ebb244f3f04b70e3aef7efc0772d7f9",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-pt-rBR/mdbx_auto_sync.xml",
+      "mainSha256": "c233e37dd2433b9e504d00efef6de661bbec328980f6bc21ea596eb5689ed9c5",
+      "fdSha256": "c233e37dd2433b9e504d00efef6de661bbec328980f6bc21ea596eb5689ed9c5",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-pt-rBR/strings_folder_backup.xml",
+      "mainSha256": "e4dbeff4210aa3583417cc321068983961cdc852135b5084a73aa35d532ceadd",
+      "fdSha256": "e4dbeff4210aa3583417cc321068983961cdc852135b5084a73aa35d532ceadd",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-pt/mdbx_auto_sync.xml",
+      "mainSha256": "8b48d80ad9c1b06f53d4d773b7ff386c720df08db1938d0a21446fae8a2dface",
+      "fdSha256": "8b48d80ad9c1b06f53d4d773b7ff386c720df08db1938d0a21446fae8a2dface",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-pt/strings_folder_backup.xml",
+      "mainSha256": "89df0af4fb53931e794520e7b3ce963ec1416f89a04faa251d9162e3ed1c44fd",
+      "fdSha256": "89df0af4fb53931e794520e7b3ce963ec1416f89a04faa251d9162e3ed1c44fd",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-ru/mdbx_auto_sync.xml",
+      "mainSha256": "7d282e8e32be834a63dab360ad472fccb385d732efb695c4681d52de28f9324b",
+      "fdSha256": "7d282e8e32be834a63dab360ad472fccb385d732efb695c4681d52de28f9324b",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-ru/strings_folder_backup.xml",
+      "mainSha256": "1f5c23aa4b980eccc07b5f037a7677de7d0b71c0cfe0122f666ec4f2db9239db",
+      "fdSha256": "1f5c23aa4b980eccc07b5f037a7677de7d0b71c0cfe0122f666ec4f2db9239db",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-tr/mdbx_auto_sync.xml",
+      "mainSha256": "116f4453697cfa8594f9c2f9bfc5a73c943abcfe26186e633b5f5d4929031ea0",
+      "fdSha256": "116f4453697cfa8594f9c2f9bfc5a73c943abcfe26186e633b5f5d4929031ea0",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-tr/strings_folder_backup.xml",
+      "mainSha256": "610df05fe86d5e0e48606a7391194f0d47ec567fa71f5f3b371e57aeebd82564",
+      "fdSha256": "610df05fe86d5e0e48606a7391194f0d47ec567fa71f5f3b371e57aeebd82564",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-vi/mdbx_auto_sync.xml",
+      "mainSha256": "ad439939850edf992e5a9bbf3531c17b7bdf263c1ba619fe40de403b19e9c52f",
+      "fdSha256": "ad439939850edf992e5a9bbf3531c17b7bdf263c1ba619fe40de403b19e9c52f",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-vi/strings_folder_backup.xml",
+      "mainSha256": "97b66f64de7829d6d67351031624f5f3cd9f2f773f1493309c8da7dc8d557601",
+      "fdSha256": "97b66f64de7829d6d67351031624f5f3cd9f2f773f1493309c8da7dc8d557601",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-zh-rCN/mdbx_remote_move.xml",
+      "mainSha256": "ab7be37a16fc342fec7bcf5ea0b302b5e22418ddca15f6b31d59fa579a4368a8",
+      "fdSha256": "ab7be37a16fc342fec7bcf5ea0b302b5e22418ddca15f6b31d59fa579a4368a8",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-zh-rCN/strings_folder_backup.xml",
+      "mainSha256": "31660fe11bafe1f3942b13fbba016d55fe99bfa1ad40139fd6aea3e69e14b9b5",
+      "fdSha256": "31660fe11bafe1f3942b13fbba016d55fe99bfa1ad40139fd6aea3e69e14b9b5",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-zh-rNY/mdbx_remote_move.xml",
+      "mainSha256": "ab7be37a16fc342fec7bcf5ea0b302b5e22418ddca15f6b31d59fa579a4368a8",
+      "fdSha256": "ab7be37a16fc342fec7bcf5ea0b302b5e22418ddca15f6b31d59fa579a4368a8",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-zh-rNY/strings_folder_backup.xml",
+      "mainSha256": "31660fe11bafe1f3942b13fbba016d55fe99bfa1ad40139fd6aea3e69e14b9b5",
+      "fdSha256": "31660fe11bafe1f3942b13fbba016d55fe99bfa1ad40139fd6aea3e69e14b9b5",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-zh-rXB/mdbx_remote_move.xml",
+      "mainSha256": "ab7be37a16fc342fec7bcf5ea0b302b5e22418ddca15f6b31d59fa579a4368a8",
+      "fdSha256": "ab7be37a16fc342fec7bcf5ea0b302b5e22418ddca15f6b31d59fa579a4368a8",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-zh-rXB/strings_folder_backup.xml",
+      "mainSha256": "31660fe11bafe1f3942b13fbba016d55fe99bfa1ad40139fd6aea3e69e14b9b5",
+      "fdSha256": "31660fe11bafe1f3942b13fbba016d55fe99bfa1ad40139fd6aea3e69e14b9b5",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-zh/mdbx_auto_sync.xml",
+      "mainSha256": "012d33c2bd354cc32a59f15653fe7005ad10bc35efbac5d952601e6197fbfbae",
+      "fdSha256": "012d33c2bd354cc32a59f15653fe7005ad10bc35efbac5d952601e6197fbfbae",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values-zh/strings_folder_backup.xml",
+      "mainSha256": "31660fe11bafe1f3942b13fbba016d55fe99bfa1ad40139fd6aea3e69e14b9b5",
+      "fdSha256": "31660fe11bafe1f3942b13fbba016d55fe99bfa1ad40139fd6aea3e69e14b9b5",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values/mdbx_auto_sync.xml",
+      "mainSha256": "8882f4e4bc8f24ab2e55fa9e39c6d20b4f4c2c5cd4b14b6ac229af605d608e91",
+      "fdSha256": "8882f4e4bc8f24ab2e55fa9e39c6d20b4f4c2c5cd4b14b6ac229af605d608e91",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/main/res/values/strings_folder_backup.xml",
+      "mainSha256": "c7f1c97a55797fe80a64ba2b30ad7c2c6806635957296bfbdd21308441ab1771",
+      "fdSha256": "c7f1c97a55797fe80a64ba2b30ad7c2c6806635957296bfbdd21308441ab1771",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/test/java/takagi/ru/monica/repository/MdbxAndroidIntegrationGuardTest.kt",
+      "mainSha256": "5e0fff7d50a3c8ca296d0d1e8b95a6988d0570ce18f18d27509bddef11a38854",
+      "fdSha256": "5e0fff7d50a3c8ca296d0d1e8b95a6988d0570ce18f18d27509bddef11a38854",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/test/java/takagi/ru/monica/repository/MdbxBatchOperationRegressionGuardTest.kt",
+      "mainSha256": "61fb8a1878a60bf0306d6ce881625461546d66650980b4eefd6292dcde20f2c0",
+      "fdSha256": "61fb8a1878a60bf0306d6ce881625461546d66650980b4eefd6292dcde20f2c0",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/test/java/takagi/ru/monica/repository/MdbxLosslessPatchTest.kt",
+      "mainSha256": "5003b651444187c2a5bc545e9899f9d2a04b7af497ed6664b4b0654be610376c",
+      "fdSha256": "8334ccfee5422f01575edf4317a2fb91d4d769234f760bfd19707f0de2216213",
+      "identical": false,
+      "newlineOnly": true
+    },
+    {
+      "path": "app/src/test/java/takagi/ru/monica/repository/MdbxSecurePayloadTest.kt",
+      "mainSha256": "ecedb6d452c382e9ab09a97671cee2311f23b07e2e1778276ac9803d4d6ad8c4",
+      "fdSha256": "ecedb6d452c382e9ab09a97671cee2311f23b07e2e1778276ac9803d4d6ad8c4",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/test/java/takagi/ru/monica/steam/SteamBoundaryGuardTest.kt",
+      "mainSha256": "c3e44f2d318491ca77f81475ad5768b7563c62a21967e30c93f02e4c3f6f17e0",
+      "fdSha256": "c3e44f2d318491ca77f81475ad5768b7563c62a21967e30c93f02e4c3f6f17e0",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/test/java/takagi/ru/monica/viewmodel/MdbxPasswordObjectIdRegressionGuardTest.kt",
+      "mainSha256": "33ee75cd26c46400c2aae3a6f0ae0f6f21862ef08c2ad73aacacc18b59ed6d99",
+      "fdSha256": "33ee75cd26c46400c2aae3a6f0ae0f6f21862ef08c2ad73aacacc18b59ed6d99",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "app/src/test/java/takagi/ru/monica/webdav/WebDavUrlBuilderTest.kt",
+      "mainSha256": "ffcfaaa218179a64ca0f568240e8302d4f35c479ef0eff5b13b16e3f6cb83ae3",
+      "fdSha256": "ffcfaaa218179a64ca0f568240e8302d4f35c479ef0eff5b13b16e3f6cb83ae3",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "mdbx-engine/MDBX3_RUNTIME_PROVENANCE.json",
+      "mainSha256": "ace1109b1b86ee440699f10c32b511fcc258b86e4777cf65c5a9f41b91822f56",
+      "fdSha256": "ace1109b1b86ee440699f10c32b511fcc258b86e4777cf65c5a9f41b91822f56",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "mdbx-engine/MDBX3_RUNTIME_PROVENANCE.pre-native-integration-332.json",
+      "mainSha256": "eda8748aa7a06a3971d39e3b19b59e8429196f15774570634c0b096435b86f97",
+      "fdSha256": "eda8748aa7a06a3971d39e3b19b59e8429196f15774570634c0b096435b86f97",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "mdbx-engine/NATIVE_INTEGRATION_332_SOURCE_MANIFEST.json",
+      "mainSha256": "8b431814b129919158a5092528150b3a2ce711bf54e570d58a352bc37ea6ccbc",
+      "fdSha256": "8b431814b129919158a5092528150b3a2ce711bf54e570d58a352bc37ea6ccbc",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "mdbx-engine/patches/native-integration-332.patch",
+      "mainSha256": "64437f7aa1b820cfb4409a93b887e7e38aa6cf5f9665f389b8f0104492c7c899",
+      "fdSha256": "64437f7aa1b820cfb4409a93b887e7e38aa6cf5f9665f389b8f0104492c7c899",
+      "identical": true,
+      "newlineOnly": false
+    },
+    {
+      "path": "mdbx-engine/src/main/java/uniffi/mdbx_ffi/mdbx_ffi.kt",
+      "mainSha256": "c370b12f15c2ebac9f7d3ce281fbc2b6bf186030eea32f320a6b1d4a5b07c0ea",
+      "fdSha256": "c370b12f15c2ebac9f7d3ce281fbc2b6bf186030eea32f320a6b1d4a5b07c0ea",
+      "identical": true,
+      "newlineOnly": false
+    }
+  ],
+  "nativeSource": {
+    "inputs": 180,
+    "binding": "c370b12f15c2ebac9f7d3ce281fbc2b6bf186030eea32f320a6b1d4a5b07c0ea",
+    "native": {
+      "main": {
+        "arm64-v8a": {
+          "bytes": 7695808,
+          "sha256": "86904b3391f438b885c2142a66a5729bd0fb8f740f7dce0c8ffb6eab7b2e2478"
+        },
+        "armeabi-v7a": {
+          "bytes": 5917208,
+          "sha256": "95fe924f424ceeddc718262eaa7ac319ea8be4c49278abce4a9c14105981eede"
+        },
+        "x86_64": {
+          "bytes": 9181424,
+          "sha256": "867a6749f94287e77f6ae8344cec9f00eab08f8b79e65ac7f14d11a85baa73ba"
+        }
+      },
+      "fd": {
+        "arm64-v8a": {
+          "bytes": 7695816,
+          "sha256": "39c3765bd96523e5486a8c2718c37082d233c30e06142105f282c8b0aa4d2f91"
+        },
+        "armeabi-v7a": {
+          "bytes": 5917212,
+          "sha256": "6fb8fa61371b3225b99c4253a53db267c770eef80c18d1f84a9268a783b76d93"
+        },
+        "x86_64": {
+          "bytes": 9181432,
+          "sha256": "dc260ef6a12a6d1a550afb2d17c611c6f76de7fab3720798f3378da853a79982"
+        }
+      }
+    },
+    "patchSha256": "64437f7aa1b820cfb4409a93b887e7e38aa6cf5f9665f389b8f0104492c7c899"
+  },
+  "releaseUiEvidence": {
+    "main": [
+      {
+        "file": "raw\\release-ui\\main-1795793022268644800\\nodes.json",
+        "sha256": "77acf7d8b5ef644bee590bbdc5334c12f1b72deceb11e02f485c45e6de63dc63",
+        "observed": [
+          "Synthetic332-updated"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\main-1795797174011977700\\nodes.json",
+        "sha256": "f935d20634663c92cf1c9f0d94d24c23729e766ec4d5af4e12c31597d75e70c7",
+        "observed": [
+          "Exported 2 items."
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\main-1795797188636794600\\nodes.json",
+        "sha256": "f935d20634663c92cf1c9f0d94d24c23729e766ec4d5af4e12c31597d75e70c7",
+        "observed": [
+          "Exported 2 items."
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\main-1795797214293889400\\nodes.json",
+        "sha256": "f935d20634663c92cf1c9f0d94d24c23729e766ec4d5af4e12c31597d75e70c7",
+        "observed": [
+          "Exported 2 items."
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\main-1795797393736328500\\nodes.json",
+        "sha256": "c9113ebc9be355e7bd0cb1bc386324b623851755c62f4e7bcc64d8f35ce92bc6",
+        "observed": [
+          "Backup restored successfully with 2 items"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\main-1795797506599770400\\nodes.json",
+        "sha256": "9790301d28344f0a551cf7205ecd3fab5428cecca2d2b59c6bf839e0f33752e6",
+        "observed": [
+          "Synthetic332-updated"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\main-1795797508835201700\\nodes.json",
+        "sha256": "9790301d28344f0a551cf7205ecd3fab5428cecca2d2b59c6bf839e0f33752e6",
+        "observed": [
+          "Synthetic332-updated"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\main-1795797515728111900\\nodes.json",
+        "sha256": "66ae434854b3890a34f8079af02b24dd1e755b0884ba39eae81e540a40fb3cc0",
+        "observed": [
+          "Synthetic332-new"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\main-1795797528855794300\\nodes.json",
+        "sha256": "66ae434854b3890a34f8079af02b24dd1e755b0884ba39eae81e540a40fb3cc0",
+        "observed": [
+          "Synthetic332-new"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\main-1795798038057823900\\nodes.json",
+        "sha256": "480af1a974ef1468ea692a80fc2716bcb2e42d4561d3b000a746e2ec0881e661",
+        "observed": [
+          "user=OK password=OK otp=ABSENT other=ABSENT",
+          "Synthetic332-updated"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\main-1795798200187237800\\nodes.json",
+        "sha256": "f8ee7d38de0387cbfab6feb4b735cc56fbf2728b8d58ebb29b9c76e6c8470af2",
+        "observed": [
+          "Synthetic332-new"
+        ]
+      }
+    ],
+    "fd": [
+      {
+        "file": "raw\\release-ui\\fd-1795791351205888000\\nodes.json",
+        "sha256": "dff8d11aab5df9c3c1b2b09fae30bfb9af7e4f36890618a1558b842b8ee13c51",
+        "observed": [
+          "Synthetic332-updated"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\fd-1795797713076851400\\nodes.json",
+        "sha256": "bef05ca0becde9e908292b3af8ea3f2b8489dc5584c054c155d2208fa04a4a01",
+        "observed": [
+          "Exported 2 items."
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\fd-1795797726809255500\\nodes.json",
+        "sha256": "bef05ca0becde9e908292b3af8ea3f2b8489dc5584c054c155d2208fa04a4a01",
+        "observed": [
+          "Exported 2 items."
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\fd-1795797782069168200\\nodes.json",
+        "sha256": "f6522b0f4e44e6548a18ee279b155ae93c97b99deae671841b116e7decd69a87",
+        "observed": [
+          "Backup restored successfully with 2 items"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\fd-1795797980733118800\\nodes.json",
+        "sha256": "f29672c1d41ed87dfcb35b6ba7a0e8f82191f70306f157ace7597a7f12fa2fe0",
+        "observed": [
+          "user=OK password=OK otp=ABSENT other=ABSENT",
+          "Synthetic332-updated"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\fd-1795798105910976000\\nodes.json",
+        "sha256": "4bc1b8738ba0df293257370d78e570d38c0eb3b89ec9e44d5057de3b74da4e90",
+        "observed": [
+          "Synthetic332-new"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\fd-1795798114584219800\\nodes.json",
+        "sha256": "4bc1b8738ba0df293257370d78e570d38c0eb3b89ec9e44d5057de3b74da4e90",
+        "observed": [
+          "Synthetic332-new"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\fd-1795798147204071200\\nodes.json",
+        "sha256": "295182d9b14a1875c5553823c01d36ae20db9ff108eb88828138aa78ee556f92",
+        "observed": [
+          "final-r8-native-write"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\fd-1795798159502000800\\nodes.json",
+        "sha256": "371a1b62069a2dfc8ff0075e60ab56f1d393ee8c1d233bc6eda49b9247879c0e",
+        "observed": [
+          "final-r8-native-write"
+        ]
+      },
+      {
+        "file": "raw\\release-ui\\fd-1795798167384573100\\nodes.json",
+        "sha256": "371a1b62069a2dfc8ff0075e60ab56f1d393ee8c1d233bc6eda49b9247879c0e",
+        "observed": [
+          "final-r8-native-write"
+        ]
+      }
+    ]
+  },
+  "cleanup": {
+    "status": "complete",
+    "hostDeletedFiles": [],
+    "hostReclaimedBytes": 0,
+    "beforeUsers": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123",
+      "23": "Monica_MdbxNative_20261127",
+      "24": "Monica_MdbxFramework_20261127"
+    },
+    "preservedUsers": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123"
+    },
+    "systemSettingsRestoredBeforeCleanup": {
+      "autofill_service": "",
+      "default_input_method": "com.sohu.inputmethod.sogou.chuizi/com.sohu.inputmethod.sogou.SogouIME",
+      "enabled_input_methods": "com.sohu.inputmethod.sogou.chuizi/com.sohu.inputmethod.sogou.SogouIME"
+    },
+    "encryptedRecoveryCopiesVerified": true,
+    "removedUsers": [
+      23,
+      24
+    ],
+    "remainingUsers": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123"
+    },
+    "activeUser": 0,
+    "emulatorLeftRunning": true,
+    "originalConfigurationAndDataDisksPreserved": true,
+    "checkedAt": "2026-11-28T01:00:13.457546",
+    "retainedArtifacts": [
+      {
+        "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+        "bytes": 92438943,
+        "sha256": "f529f5df62024b00baf02752e8d7736225e031ac5563783477655adfbf814458",
+        "retention": "Current verified Debug/Test/Release or sole corresponding R8 mapping"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\main\\release\\mapping.txt",
+        "bytes": 384149355,
+        "sha256": "48e7b9b6c5f4f0939e9e0169e944fdffe3d7da2960fa7f05868bed7fd35b9d4b",
+        "retention": "Current verified Debug/Test/Release or sole corresponding R8 mapping"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\main\\test\\app-debug-androidTest.apk",
+        "bytes": 16018316,
+        "sha256": "f56a3261fb6804da7ba5d9db9e83f64b165ca5f9a9528819f2b22e80d68f6efe",
+        "retention": "Current verified Debug/Test/Release or sole corresponding R8 mapping"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\main\\release\\apk\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+        "bytes": 41539260,
+        "sha256": "9d49a182fe84cc5ae6e7737def5fc16cd57df5f8851ed667235c002d2058008b",
+        "retention": "Current verified Debug/Test/Release or sole corresponding R8 mapping"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+        "bytes": 107013476,
+        "sha256": "68b588c7790565af2ce284e7bfae914ddefdaaabd95fe86cef666c6ed7e49b82",
+        "retention": "Current verified Debug/Test/Release or sole corresponding R8 mapping"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\fd\\release\\mapping.txt",
+        "bytes": 348453339,
+        "sha256": "2dd145778ebe18f44b0878766ffcfa985831695412859298dd1841ff725b232e",
+        "retention": "Current verified Debug/Test/Release or sole corresponding R8 mapping"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\fd\\test\\app-debug-androidTest.apk",
+        "bytes": 14629410,
+        "sha256": "19f16f4aaac260007a0bfce5bfd86c3c9e1173239d2d2d4512680d90c19f3cdc",
+        "retention": "Current verified Debug/Test/Release or sole corresponding R8 mapping"
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261127-mdbx-native-integration\\fd\\release\\apk\\Monica-Android-x86_64-1.0.332.apk",
+        "bytes": 39063800,
+        "sha256": "4121cf38bb82dba8b3bd47441dc74fe114819f6c891954a97737a5701e197355",
+        "retention": "Current verified Debug/Test/Release or sole corresponding R8 mapping"
+      }
+    ],
+    "retainedOtherOutputs": "Older C drive app/build/outputs APKs and mappings have distinct sizes and unverified ownership; retained. Recent source/build/log/recovery files protected.",
+    "hostReclamationDecision": "No verified redundant APK or duplicate mapping in this task; no host file deletion"
+  },
+  "limits": [
+    "MuMu API35 x86_64 only; no physical device/OEM/ARM runtime or real cloud account acceptance",
+    "Release SAF tests require an exact test-provider URI grant because MuMu DocumentsUI runs as system UID and cannot grant it",
+    "Main combined runner exceeded the host 600-second timeout; retained device TestRunner log reports 109 tests, 0 failed, 0 ignored",
+    "4097-row import correctness verified; broad performance and write-amplification benchmarks not performed",
+    "Cross-vault writes are not atomic; unsafe portable conversion is rejected; source history is not transplanted",
+    "Incomplete imports before ready manifest are retained but are not automatically resumed",
+    "Passkey protected references may be shared and are retained when an uncommitted import draft is removed"
+  ]
+}

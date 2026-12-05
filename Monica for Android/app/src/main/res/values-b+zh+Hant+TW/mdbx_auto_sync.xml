@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_title">自動同步</string>
     <string name="mdbx_auto_sync_manual_hint">已關閉 · 依需求手動同步</string>
     <string name="mdbx_auto_sync_enabled_hint">儲存後上傳，前臺解鎖時檢查更新</string>
+    <string name="mdbx_remote_move_hint">移轉增量同步資料庫時，請一併複製 .mdbx 檔案與對應的 .mdbx.sync 資料夾。後續變更與附件都儲存在該資料夾中。</string>
 </resources>

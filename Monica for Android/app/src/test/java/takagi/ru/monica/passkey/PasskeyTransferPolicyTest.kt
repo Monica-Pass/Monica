@@ -12,6 +12,15 @@ class PasskeyTransferPolicyTest {
         rpName = "Example", userId = "user", userName = "Account $id", userDisplayName = "Account",
         publicKey = "", privateKeyAlias = "fixture")
 
+    @Test fun extensionCredentialsRequireAnExtensionAwareTarget() = runBlocking {
+        for ((target, supported) in listOf(UnifiedMoveCategoryTarget.MdbxFolderTarget(4, "folder") to true,
+            UnifiedMoveCategoryTarget.KeePassDatabaseTarget(2) to true, UnifiedMoveCategoryTarget.BitwardenVaultTarget(1) to false)) {
+            val plan = PasskeyTransferPolicy.plan(listOf(row(1)), target, UnifiedMoveAction.COPY) { PasskeyPortability.REQUIRES_EXTENSIONS }
+            assertEquals(supported, plan.eligible.isNotEmpty())
+            assertEquals(!supported, plan.issues.isNotEmpty())
+        }
+    }
+
     @Test fun mixedBatchIsPlannedWithoutExecutingAnyWrites() = runBlocking {
         val plan = PasskeyTransferPolicy.plan(listOf(row(1), row(2), row(3).copy(boundPasswordId = 9)),
             UnifiedMoveCategoryTarget.MdbxFolderTarget(4, "games"), UnifiedMoveAction.COPY) {
@@ -40,5 +49,11 @@ class PasskeyTransferPolicyTest {
             assertTrue(plan.eligible.isEmpty())
             assertEquals(PasskeyMoveIssueReason.SAME_DATABASE_COPY, plan.issues.single().reason)
         }
+    }
+    @Test fun nativeFolderMoveDoesNotExportRestrictedKeys() = runBlocking {
+        val entry = row(1).copy(mdbxDatabaseId = 5, signCount = 7, backupEligible = false)
+        val plan = PasskeyTransferPolicy.plan(listOf(entry), UnifiedMoveCategoryTarget.MdbxFolderTarget(5, "other"),
+            UnifiedMoveAction.MOVE) { fail("Same-vault organization must not export a key"); PasskeyPortability.UNKNOWN }
+        assertEquals(listOf(entry), plan.eligible)
     }
 }

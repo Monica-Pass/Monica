@@ -155,9 +155,16 @@ internal fun PasswordQuickFolderBreadcrumbBanner(
     bitwardenSyncState: QuickStatusBitwardenSyncState? = null,
     keePassSyncState: QuickStatusKeePassSyncState? = null,
     keePassFileActions: KeePassFileActions? = null,
+    databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus? = null,
     allVaultLoadingState: AllVaultLoadingState? = null,
     animateHeight: Boolean = true
 ) {
+    // Replace the whole outgoing status immediately; animations must not retain a locked path.
+    if (databaseLockStatus != null) {
+        takagi.ru.monica.ui.password.DatabaseLockedStatusBar(databaseLockStatus,
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        return
+    }
     // Do not keep an outgoing path or status composed after this vault is locked.
     if (keePassFileActions != null && !keePassFileActions.available && keePassFileActions.listTransition == null) return
     val sourceLabel = buildQuickStatusSourceLabel(breadcrumbs = breadcrumbs)
@@ -234,16 +241,15 @@ internal fun PasswordQuickFolderBreadcrumbBanner(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (mdbxSyncState != null) {
-                    MdbxPathSyncActions(state = mdbxSyncState)
-                }
-
                 PasswordQuickFolderBreadcrumbPath(
                     breadcrumbs = breadcrumbs,
                     currentFilter = currentFilter,
                     onNavigate = onNavigate,
                     modifier = Modifier.weight(1f)
                 )
+                if (mdbxSyncState != null) {
+                    MdbxPathSyncActions(state = mdbxSyncState)
+                }
             }
         }
     }
@@ -578,8 +584,7 @@ internal fun MdbxPathSyncActions(state: MdbxPathSyncState) {
     }
     Row(
         modifier = Modifier
-            .height(36.dp)
-            .animateContentSize(animationSpec = tween(durationMillis = 220)),
+            .height(36.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

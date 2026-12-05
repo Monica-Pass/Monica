@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
 
@@ -200,6 +202,7 @@ fun SendScreen(
     bitwardenViewModel: BitwardenViewModel = viewModel(),
     onBitwardenEvent: ((BitwardenViewModel.BitwardenEvent) -> Boolean)? = null
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val sends by bitwardenViewModel.sendsAcrossVaults.collectAsState()
     val activeVault by bitwardenViewModel.activeVault.collectAsState()
     val unlockState by bitwardenViewModel.unlockState.collectAsState()
@@ -265,14 +268,14 @@ fun SendScreen(
     )
     val currentOffset = pullSearch.currentOffset
 
-    val filteredSends = remember(sends, searchQuery, vaultLookup) {
+    val filteredSends = remember(sends, searchQuery, vaultLookup, vaultRemarks) {
         val query = searchQuery.trim()
         if (query.isBlank()) {
             sends
         } else {
             sends.filter { send ->
                 val vaultLabel = vaultLookup[send.vaultId]?.let { v ->
-                    v.displayName?.takeIf { it.isNotBlank() } ?: v.email
+                    v.displayLabel(vaultRemarks)
                 }.orEmpty()
                 send.name.contains(query, ignoreCase = true) ||
                     send.shareUrl.contains(query, ignoreCase = true) ||
@@ -488,7 +491,7 @@ fun SendScreen(
                                 ) { send ->
                                     val vault = vaultLookup[send.vaultId]
                                     val vaultLabel = vault?.let {
-                                        it.displayName?.takeIf { name -> name.isNotBlank() } ?: it.email
+                                        it.displayLabel(vaultRemarks)
                                     }.orEmpty()
                                     val vaultServer = vault?.serverUrl.orEmpty()
                                     SendItemCard(
@@ -1531,6 +1534,7 @@ private fun SendDateTimeField(label: String, millis: Long, enabled: Boolean, onC
 
 @Composable
 private fun SendAccountSelectorCard(vault: BitwardenVault?, enabled: Boolean, onClick: () -> Unit) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     Surface(onClick = onClick, enabled = enabled,
         modifier = Modifier.fillMaxWidth().testTag("send_account_picker"),
         shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.secondaryContainer,
@@ -1544,7 +1548,7 @@ private fun SendAccountSelectorCard(vault: BitwardenVault?, enabled: Boolean, on
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.send_account_section_title), style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold)
-                Text(vault?.let { it.displayName?.takeIf(String::isNotBlank) ?: it.email }
+                Text(vault?.let { it.displayLabel(vaultRemarks) }
                     ?: stringResource(R.string.send_account_choose), style = MaterialTheme.typography.bodyMedium,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (vault != null) Text(vault.serverUrl, style = MaterialTheme.typography.bodySmall,
@@ -1562,7 +1566,8 @@ private fun SendVaultChoiceRow(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val displayName = vault.displayName?.takeIf { it.isNotBlank() && it != vault.email }
+    val vaultRemarks = rememberBitwardenVaultRemarks()
+    val displayName = vault.displayLabel(vaultRemarks)
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -1583,12 +1588,12 @@ private fun SendVaultChoiceRow(
             Icon(Icons.Default.Key, contentDescription = null)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = displayName ?: vault.email,
+                    text = displayName,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
-                if (displayName != null) Text(
+                if (displayName != vault.email) Text(
                     text = vault.email,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -755,6 +755,13 @@
     <string name="webdav_connection_success">Kết nối thành công</string>
     <string name="webdav_connection_failed">Kết nối thất bại: %s</string>
     <string name="webdav_fill_all_fields">Vui lòng nhập URL máy chủ</string>
+    <string name="webdav_backup_subfolder">Lưu trong thư mục con</string>
+    <string name="webdav_backup_subfolder_description">Bản sao lưu được lưu trong một thư mục dưới URL máy chủ. Tắt để ghi trực tiếp vào URL.</string>
+    <string name="webdav_backup_subfolder_name">Tên thư mục</string>
+    <string name="webdav_backup_subfolder_name_hint">Một tên thư mục. Không có / hoặc \\</string>
+    <string name="webdav_backup_subfolder_name_required">Nhập tên thư mục hoặc tắt thư mục con</string>
+    <string name="webdav_backup_subfolder_name_invalid">Tên thư mục không được chứa / hoặc \\, hoặc là . hay ..</string>
+    <string name="webdav_backup_address_missing">URL máy chủ không tồn tại: %1$s. Hãy tạo nó hoặc bật thư mục con.</string>
     <string name="webdav_backup_list">Danh sách sao lưu</string>
     <string name="webdav_no_backups">Không tìm thấy bản sao lưu</string>
     <string name="delete_backup">Xóa bản sao lưu</string>
@@ -1214,7 +1221,7 @@
     <string name="add_number_at_end">Thêm số ở cuối</string>
     <string name="custom_word_optional">Từ tùy chỉnh (Tùy chọn)</string>
     <string name="custom_word_placeholder">Từ tùy chỉnh để bao gồm trong cụm từ</string>
-    <string name="generator_history_description">Mật khẩu được tạo và sử dụng qua tự động điền sẽ xuất hiện ở đây</string>
+    <string name="generator_history_description">Mọi mật khẩu đã tạo đều được lưu. “Chỉ tạo” giữ 50 kết quả chưa dùng gần nhất; các mục đã sao chép, đã dùng và lịch sử cũ giữ thêm 50 mục. Sao chép hoặc lưu sẽ cập nhật cùng một bản ghi.</string>
     <string name="character_types">Loại ký tự</string>
     <string name="include_uppercase">Bao gồm chữ hoa (A-Z)</string>
     <string name="include_lowercase">Bao gồm chữ thường (a-z)</string>
@@ -2116,7 +2123,7 @@
     <string name="archive_empty_hint">Chưa có mục được lưu trữ</string>
     <string name="archive_item_subtitle_empty">Không có tên người dùng hoặc trang web</string>
     <string name="group_mode_menu_title">Kiểu xếp chồng</string>
-    <string name="group_mode_smart">Thông minh (ghi chú &gt; web &gt; ứng dụng &gt; tiêu đề)</string>
+    <string name="group_mode_smart">Thông minh</string>
     <string name="filter_title">Lọc</string>
     <string name="filter_monica">Monica</string>
     <string name="filter_bitwarden">Bitwarden</string>
@@ -2186,11 +2193,11 @@
     <string name="label_username">Tên người dùng</string>
     <string name="label_notes">Ghi chú</string>
     <string name="copied_text">%s đã sao chép</string>
-    <string name="oled_pure_black">OLED đen tuyền</string>
-    <string name="oled_pure_black_description">Buộc nền và vùng chứa bề mặt sử dụng màu đen tuyệt đối ở chế độ tối.</string>
+    <string name="oled_pure_black">Chế độ Amoled</string>
+    <string name="oled_pure_black_description">Trong chế độ tối, nền có màu đen tuyền và các thẻ có màu xám đậm.</string>
     <string name="oled_pure_black_dark_mode_hint">Màu đen thuần túy chỉ có hiệu lực khi ứng dụng ở chế độ tối.</string>
-    <string name="appearance_sheet_description">Chọn chế độ giao diện của ứng dụng và quyết định xem các bề mặt tối có nên chuyển sang màu đen thuần OLED hay không.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED đen thuần khiết</string>
+    <string name="appearance_sheet_description">Chọn giao diện ứng dụng và có bật chế độ Amoled hay không.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Chế độ Amoled</string>
     <string name="verify_to_delete">Xác minh để xóa</string>
     <string name="verify_identity_to_delete">Xác minh danh tính để xóa</string>
     <string name="nav_timeline">Dòng thời gian</string>
@@ -3464,7 +3471,7 @@
     <string name="wallet_stack_selected_count">Đã chọn %1$d thẻ</string>
     <string name="wallet_stack_add_to_existing">Thêm vào nhóm hiện có</string>
     <string name="wallet_stack_manage">Quản lý nhóm</string>
-    <string name="wallet_stack_manage_hint">Sắp xếp lại hoặc bỏ thẻ khỏi nhóm này. Thẻ bị bỏ sẽ hiển thị riêng trong ví.</string>
+    <string name="wallet_stack_manage_hint">Nhấn giữ rồi kéo để đổi thứ tự. Các thẻ được lấy ra khỏi nhóm vẫn hiển thị riêng trong ví.</string>
     <string name="wallet_stack_unavailable_card">Thẻ không khả dụng</string>
     <string name="wallet_stack_remove_card">Bỏ khỏi nhóm</string>
     <string name="wallet_stack_single_hint">Lưu ít hơn hai thẻ sẽ giải tán nhóm.</string>

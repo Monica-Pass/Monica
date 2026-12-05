@@ -24,6 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.*
@@ -52,6 +57,7 @@ import takagi.ru.monica.ui.components.MonicaExpandableContent
 import takagi.ru.monica.ui.components.BottomNavConfigRow
 import takagi.ru.monica.ui.components.MonicaExpansionChevron
 import takagi.ru.monica.data.BottomNavContentTab
+import kotlin.math.roundToInt
 import takagi.ru.monica.data.InterfaceScale
 import takagi.ru.monica.data.Language
 import takagi.ru.monica.ui.components.TrashSettingsSheet
@@ -124,6 +130,7 @@ fun SettingsScreen(
     onSecurityAnalysis: () -> Unit = {},
     onNavigateToDeveloperSettings: () -> Unit = {},
     onNavigateToPermissionManagement: () -> Unit = {},
+    onNavigateToOpenSourceLicenses: () -> Unit = {},
     onNavigateToMonicaPlus: () -> Unit = {},
     onNavigateToExtensions: () -> Unit = {},
     onNavigateToPageCustomization: () -> Unit = {},
@@ -277,11 +284,6 @@ fun SettingsScreen(
             if (version.startsWith("v", ignoreCase = true)) version else "V$version"
         }
 
-    val screenshotProtectionSubtitle = if (settings.screenshotProtectionEnabled) {
-        context.getString(R.string.screenshot_protection_enabled)
-    } else {
-        context.getString(R.string.screenshot_protection_disabled)
-    }
     val autoLockSubtitle = getAutoLockDisplayName(settings.autoLockMinutes, context)
     val trashSubtitle = if (settings.trashEnabled) {
         if (settings.trashAutoDeleteDays > 0) {
@@ -297,11 +299,11 @@ fun SettingsScreen(
         oledPureBlackEnabled = settings.oledPureBlackEnabled,
         context = context
     )
-    val colorSchemeSubtitle = getColorSchemeDisplayName(settings.colorScheme, context)
-    val normalizedInterfaceScalePercent = InterfaceScale.normalizePercent(settings.interfaceScalePercent)
+    val colorSchemeSubtitle = context.getString(settings.colorScheme.titleResource)
+    val normalizedInterfaceScalePercent = InterfaceScale.resolveSystemPercent(settings.interfaceScalePercent, settings.interfaceScaleDisplayPercent)
     val interfaceScaleSubtitle = context.getString(
         R.string.interface_scale_current,
-        normalizedInterfaceScalePercent,
+        InterfaceScale.displayPercent(normalizedInterfaceScalePercent).roundToInt(),
         InterfaceScale.calculateEffectiveDpi(
             baseDensityDpi = LocalConfiguration.current.densityDpi,
             percent = normalizedInterfaceScalePercent
@@ -490,14 +492,10 @@ fun SettingsScreen(
                     }
 
                     if (showScreenshotProtectionItem) {
-                        SettingsItem(
-                            icon = Icons.Default.Security,
-                            setting = Setting.SCREENSHOT_PROTECTION,
-                            subtitle = screenshotProtectionSubtitle,
-                            onClick = switchClick(
-                                checked = settings.screenshotProtectionEnabled,
-                                onCheckedChange = viewModel::updateScreenshotProtectionEnabled
-                            ),
+                        ScreenshotProtectionSettingsItem(
+                            checked = settings.screenshotProtectionEnabled,
+                            reduceAnimations = settings.reduceAnimations,
+                            onCheckedChange = viewModel::updateScreenshotProtectionEnabled,
                             sectionShape = settingsSectionItemShape(
                                 visibleSettingsIndex(showMasterPasswordLockingItem),
                                 securityItemCount
@@ -613,6 +611,7 @@ fun SettingsScreen(
                     if (showInterfaceScaleItem) {
                         InterfaceScaleSettingsItem(
                             scalePercent = settings.interfaceScalePercent,
+                            displayPercent = settings.interfaceScaleDisplayPercent,
                             onClick = { showInterfaceScaleSheet = true },
                             sectionShape = settingsSectionItemShape(
                                 visibleSettingsIndex(showThemeItem, showColorSchemeItem),
@@ -851,8 +850,9 @@ fun SettingsScreen(
     if (showInterfaceScaleSheet) {
         InterfaceScaleSelectionSheet(
             currentPercent = settings.interfaceScalePercent,
-            onPercentChanged = { percent ->
-                viewModel.updateInterfaceScalePercent(percent)
+            currentDisplayPercent = settings.interfaceScaleDisplayPercent,
+            onDisplayPercentChanged = { percent ->
+                viewModel.updateInterfaceScaleDisplayPercent(percent)
             },
             onDismiss = { showInterfaceScaleSheet = false }
         )
@@ -895,6 +895,7 @@ fun SettingsScreen(
             fullVersion = BuildConfig.FULL_VERSION_NAME.ifBlank { BuildConfig.VERSION_NAME },
             onOpenLink = openExternalLink,
             onDismiss = { showVersionInfoDialog = false },
+            onOpenLicenses = { showVersionInfoDialog = false; onNavigateToOpenSourceLicenses() },
         )
     }
 
@@ -1090,6 +1091,29 @@ fun SettingsSection(
     }
 }
 
+@Composable
+internal fun ScreenshotProtectionSettingsItem(
+    checked: Boolean,
+    reduceAnimations: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    sectionShape: androidx.compose.ui.graphics.Shape,
+) {
+    val colors = MaterialTheme.colorScheme
+    val warning = lerp(colors.onSurfaceVariant, colors.error, 0.8f)
+    val motion = if (reduceAnimations) snap<Color>() else tween<Color>(durationMillis = 320)
+    val shieldColor by animateColorAsState(if (checked) colors.primary else warning, motion, label = "screenshotShield")
+    val statusColor by animateColorAsState(if (checked) colors.onSurfaceVariant else warning, motion, label = "screenshotStatus")
+    SettingsItem(
+        icon = Icons.Default.Security,
+        setting = Setting.SCREENSHOT_PROTECTION,
+        subtitle = stringResource(if (checked) R.string.screenshot_protection_enabled else R.string.screenshot_protection_disabled),
+        onClick = switchClick(checked = checked, onCheckedChange = onCheckedChange),
+        iconTint = shieldColor,
+        subtitleColor = statusColor,
+        sectionShape = sectionShape,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsItem(
@@ -1100,7 +1124,8 @@ fun SettingsItem(
     iconTint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
     trailingContent: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
-    sectionShape: androidx.compose.ui.graphics.Shape? = null
+    sectionShape: androidx.compose.ui.graphics.Shape? = null,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     val title = setting.title()
     val isInSection = LocalSettingsSectionContent.current
@@ -1141,7 +1166,7 @@ fun SettingsItem(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = subtitleColor
                 )
             }
             
@@ -1527,29 +1552,6 @@ internal fun getAutoLockDisplayName(minutes: Int, context: android.content.Conte
         1440 -> context.getString(R.string.auto_lock_1_day)
         -1 -> context.getString(R.string.auto_lock_never)
         else -> "$minutes ${context.getString(R.string.auto_lock_5_minutes).substringAfter("5")}"
-    }
-}
-
-private fun getColorSchemeDisplayName(colorScheme: takagi.ru.monica.data.ColorScheme, context: android.content.Context): String {
-    return when (colorScheme) {
-        takagi.ru.monica.data.ColorScheme.DEFAULT -> context.getString(R.string.default_color_scheme)
-        takagi.ru.monica.data.ColorScheme.OCEAN_BLUE -> context.getString(R.string.ocean_blue_scheme)
-        takagi.ru.monica.data.ColorScheme.SUNSET_ORANGE -> context.getString(R.string.sunset_orange_scheme)
-        takagi.ru.monica.data.ColorScheme.FOREST_GREEN -> context.getString(R.string.forest_green_scheme)
-        takagi.ru.monica.data.ColorScheme.TECH_PURPLE -> context.getString(R.string.tech_purple_scheme)
-        takagi.ru.monica.data.ColorScheme.BLACK_MAMBA -> context.getString(R.string.black_mamba_scheme)
-        takagi.ru.monica.data.ColorScheme.GREY_STYLE -> context.getString(R.string.grey_style_scheme)
-        takagi.ru.monica.data.ColorScheme.WATER_LILIES -> context.getString(R.string.water_lilies_scheme)
-        takagi.ru.monica.data.ColorScheme.IMPRESSION_SUNRISE -> context.getString(R.string.impression_sunrise_scheme)
-        takagi.ru.monica.data.ColorScheme.JAPANESE_BRIDGE -> context.getString(R.string.japanese_bridge_scheme)
-        takagi.ru.monica.data.ColorScheme.HAYSTACKS -> context.getString(R.string.haystacks_scheme)
-        takagi.ru.monica.data.ColorScheme.ROUEN_CATHEDRAL -> context.getString(R.string.rouen_cathedral_scheme)
-        takagi.ru.monica.data.ColorScheme.PARLIAMENT_FOG -> context.getString(R.string.parliament_fog_scheme)
-        takagi.ru.monica.data.ColorScheme.CATPPUCCIN_LATTE -> context.getString(R.string.catppuccin_latte_scheme)
-        takagi.ru.monica.data.ColorScheme.CATPPUCCIN_FRAPPE -> context.getString(R.string.catppuccin_frappe_scheme)
-        takagi.ru.monica.data.ColorScheme.CATPPUCCIN_MACCHIATO -> context.getString(R.string.catppuccin_macchiato_scheme)
-        takagi.ru.monica.data.ColorScheme.CATPPUCCIN_MOCHA -> context.getString(R.string.catppuccin_mocha_scheme)
-        takagi.ru.monica.data.ColorScheme.CUSTOM -> context.getString(R.string.custom_color_scheme)
     }
 }
 

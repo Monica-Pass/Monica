@@ -24,7 +24,7 @@ class PasskeyCipherUpdateInstrumentedTest {
             val material = Base64.getEncoder().encodeToString(f.pair.private.encoded)
             val one = PasskeyEntry(credentialId = f.credentialId, rpId = f.rpId, rpName = f.prefix,
                 userId = f.userHandle, userName = "Alice edited", userDisplayName = "Alice", publicKey = "public",
-                privateKeyAlias = material, notes = "original notes", bitwardenVaultId = vault.id,
+                privateKeyAlias = material, notes = if (mode == "clear-notes") "" else "original notes", bitwardenVaultId = vault.id,
                 bitwardenCipherId = cipherId, syncStatus = "PENDING", passkeyMode = PasskeyEntry.MODE_BW_COMPAT)
             val two = one.copy(credentialId = "c2libGluZw", userName = "Bob edited", userDisplayName = "Bob")
             f.db.passkeyDao().insert(one); f.db.passkeyDao().insert(two)
@@ -134,6 +134,11 @@ class PasskeyCipherUpdateInstrumentedTest {
                     else -> assertEquals(original["folderId"], remote["folderId"])
                 }
             }
+            if (mode == "clear-notes") {
+                assertEquals("", BitwardenCrypto.decryptToString(remote["notes"]!!.jsonPrimitive.content, f.vaultKey))
+                assertEquals(original["login"]!!.jsonObject["fido2Credentials"]!!.jsonArray[1],
+                    remote["login"]!!.jsonObject["fido2Credentials"]!!.jsonArray[1])
+            }
             if (mode == "two-keys") {
                 val keys = remote["login"]!!.jsonObject["fido2Credentials"]!!.jsonArray
                 assertEquals(listOf("Alice edited", "Bob edited"), keys.map { BitwardenCrypto.decryptToString(it.jsonObject["userName"]!!.jsonPrimitive.content, f.vaultKey) })
@@ -142,6 +147,7 @@ class PasskeyCipherUpdateInstrumentedTest {
     }
     @Test fun updatesTeamPasskeyWithOrganizationKey(): Unit = runBlocking { scenario("team") }
     @Test fun updatesTeamPasskeyWithIndependentItemKey(): Unit = runBlocking { scenario("team-item-key") }
+    @Test fun clearingNotesPreservesLoginAndSiblingKey(): Unit = runBlocking { scenario("clear-notes") }
     @Test fun editsOneKeyPreservingSharedLogin(): Unit = runBlocking { scenario("normal") }
     @Test fun explicitFolderMovePreservesSiblingCredentials(): Unit = runBlocking { scenario("move-folder") }
     @Test fun explicitMoveBackToRootIsNotIgnored(): Unit = runBlocking { scenario("move-root") }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">Databases to check when saving</string>
+    <string name="autofill_save_scope_description">Find existing accounts in these databases to offer updates. This does not limit where you can create a new entry.</string>
+    <string name="autofill_save_scope_follow">Follow default list scope</string>
+    <string name="autofill_save_scope_custom">Choose multiple databases</string>
+    <string name="autofill_save_scope_count">%1$d selected</string>
+</resources>

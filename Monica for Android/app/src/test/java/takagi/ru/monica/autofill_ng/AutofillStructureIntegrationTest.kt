@@ -70,6 +70,30 @@ class AutofillStructureIntegrationTest {
 
     private fun parse(vararg roots: AssistStructure.ViewNode) = parser.parse(structure(*roots))
 
+    @Test fun incompleteProviderAttributesPreserveLoginHintsAndFormBoundaries() {
+        fun field(vararg attributes: Pair<String?, String?>, focused: Boolean = false): AssistStructure.ViewNode {
+            val field = node(focused = focused)
+            ReflectionHelpers.setField(field, "mHtmlInfo", object : ViewStructure.HtmlInfo() {
+                override fun getTag() = "input"
+                @Suppress("UNCHECKED_CAST") // Model the actual nullable entries of the Java API.
+                override fun getAttributes() = (mutableListOf<Pair<String?, String?>?>(
+                    null, Pair(null, "ignored"), Pair("autocomplete", null), *attributes,
+                ) as MutableList<Pair<String, String>>)
+            })
+            return field
+        }
+        val account = field(Pair("AUTOCOMPLETE", "username"), focused = true)
+        val password = field()
+        ReflectionHelpers.setField(password, "mAutofillHints", arrayOf(null, " ", "current-password"))
+        val search = field(Pair("type", "search"), Pair("autocomplete", "username"))
+        val detached = field(Pair("form", ""), Pair("autocomplete", "username"))
+        val form = node(html = mapOf("id" to "login"), htmlTag = "form",
+            children = arrayOf(search, account, password, detached))
+        val parsed = parse(node(domain = "account.example.test", children = arrayOf(form)))
+        assertEquals(mapOf(account.autofillId to FieldHint.USERNAME, password.autofillId to FieldHint.PASSWORD),
+            parsed.items.associate { it.id to it.hint })
+    }
+
     @Test fun mixedLoginIdentifierAndPasswordRemainAPairFromEitherFocus() {
         for (focusPassword in listOf(false, true)) {
             val account = node(html=mapOf("id" to "loginInput", "type" to "text",

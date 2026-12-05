@@ -12,7 +12,9 @@ internal object PasskeyBackupPortabilityPolicy {
     private const val SYNC_STATUS_REFERENCE = "REFERENCE"
 
     sealed interface ExportDecision {
-        data class Ready(val privateKeyMaterial: String) : ExportDecision
+        data class Ready(val privateKeyMaterial: String) : ExportDecision {
+            override fun toString() = "Ready(<redacted>)"
+        }
         data object EncryptionRequired : ExportDecision
         data object PrivateKeyMissing : ExportDecision
     }
@@ -21,7 +23,9 @@ internal object PasskeyBackupPortabilityPolicy {
         val privateKeyMaterial: String,
         val syncStatus: String,
         val privateKeyMissing: Boolean,
-    )
+    ) {
+        override fun toString() = "RestoreDecision(privateKeyMissing=$privateKeyMissing)"
+    }
 
     fun prepareExport(
         encryptedBackup: Boolean,
@@ -33,8 +37,8 @@ internal object PasskeyBackupPortabilityPolicy {
         if (!encryptedBackup) return ExportDecision.EncryptionRequired
 
         val resolved = resolvePrivateKey(storedPrivateKey)
-        val normalized = (normalizePrivateKey(resolved)
-            ?: normalizePrivateKey(exportLegacyAlias(resolved)))
+        val normalized = (PasskeyBlobMaterial.normalizeForBackup(resolved, normalizePrivateKey)
+            ?: if (PasskeyBlobMaterial.isBundle(resolved)) null else normalizePrivateKey(exportLegacyAlias(resolved)))
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
             ?: return ExportDecision.PrivateKeyMissing
@@ -47,7 +51,7 @@ internal object PasskeyBackupPortabilityPolicy {
         resolvePrivateKey: (String?) -> String?,
         normalizePrivateKey: (String?) -> String?,
     ): RestoreDecision {
-        val normalized = normalizePrivateKey(resolvePrivateKey(storedPrivateKey))
+        val normalized = PasskeyBlobMaterial.normalizeForBackup(resolvePrivateKey(storedPrivateKey), normalizePrivateKey)
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 

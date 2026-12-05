@@ -4,8 +4,13 @@ import takagi.ru.monica.ui.haptic.switchClick
 
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -541,6 +547,74 @@ fun AddCustomFieldButton(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ExpressiveTonalAddCustomFieldButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val animate = !takagi.ru.monica.ui.LocalReduceAnimations.current && LocalExpansionAnimationsEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 14.dp else 22.dp,
+        animationSpec = if (animate) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+        label = "tonalCustomFieldAddCorner"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = if (animate) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+        label = "tonalCustomFieldAddScale"
+    )
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        shape = RoundedCornerShape(corner),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        interactionSource = interactionSource
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(32.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.custom_field_add),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 // =====================================================
 // 详情页面组件 (Detail Screen Components)
 // =====================================================
@@ -624,13 +698,14 @@ fun CustomFieldEditorSection(
     saveTextState: Boolean = true,
     contentStyle: Boolean = rememberEntryContentStyle(),
     showAddButton: Boolean = true,
+    tonalExpressiveStyle: Boolean = false,
 ) {
     Column(modifier = modifier) {
         fields.forEachIndexed { index, field ->
             androidx.compose.runtime.key(field.id) {
             CustomFieldEditCard(
                 saveTextState = saveTextState,
-                groupShape = if (contentStyle) entryGroupShape(index, fields.size) else null,
+                groupShape = if (contentStyle || tonalExpressiveStyle) entryGroupShape(index, fields.size) else null,
                 index = index,
                 field = field,
                 onFieldChange = { updated ->
@@ -646,9 +721,23 @@ fun CustomFieldEditorSection(
             )
             }
         }
-        
+
         if (showAddButton && contentStyle) {
             EntryContentFieldButton(fields, onFieldsChange)
+        } else if (showAddButton && tonalExpressiveStyle) {
+            ExpressiveTonalAddCustomFieldButton(
+                onClick = {
+                    val newList = fields.toMutableList()
+                    newList.add(CustomFieldDraft(
+                        id = CustomFieldDraft.nextTempId(fields.map { it.id }),
+                        title = "",
+                        value = "",
+                        isProtected = false
+                    ))
+                    onFieldsChange(newList)
+                },
+                modifier = Modifier.padding(top = if (fields.isEmpty()) 0.dp else 8.dp)
+            )
         } else if (showAddButton) {
         AddCustomFieldButton(
             onClick = {

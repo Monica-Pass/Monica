@@ -25,8 +25,8 @@ import takagi.ru.monica.ui.screens.ScannerFrame
 @RunWith(AndroidJUnit4::class)
 class ScannerFrameUiTest {
     @get:Rule val compose = createComposeRule()
-    @Test fun transparentFrameHasOnlyFourGreenCornersInLightTheme() = verify(false)
-    @Test fun transparentFrameHasOnlyFourGreenCornersInDarkTheme() = verify(true)
+    @Test fun frameKeepsCameraPixelsVisibleInLightTheme() = verify(false)
+    @Test fun frameKeepsCameraPixelsVisibleInDarkTheme() = verify(true)
 
     private fun verify(dark: Boolean) {
         val backdrop = Color(0xFF713B59)
@@ -36,14 +36,15 @@ class ScannerFrameUiTest {
             }
         }
         val bitmap = compose.onNodeWithTag("scanner_frame").captureToImage().asAndroidBitmap()
-        fun at(x: Int, y: Int) = bitmap.getPixel(x * bitmap.width / 268, y * bitmap.height / 268)
         val background = android.graphics.Color.rgb(113, 59, 89)
-        // All edge midpoints and the centre must reveal the exact backing pixels.
-        listOf(134 to 134, 134 to 1, 1 to 134, 266 to 134, 134 to 266, 134 to 15).forEach { (x, y) ->
-            assertEquals("Unexpected frame border/fill at $x,$y", background, at(x, y))
+        // The guide may change shape, but must not hide the camera pixels it asks users to scan.
+        for (x in 30..70 step 10) for (y in 30..70 step 10) {
+            assertEquals("Viewfinder must remain transparent in its scanning area", background,
+                bitmap.getPixel(x * bitmap.width / 100, y * bitmap.height / 100))
         }
-        val green = android.graphics.Color.rgb(128, 203, 196)
-        listOf(25 to 16, 243 to 16, 25 to 251, 243 to 251).forEach { (x, y) -> assertEquals(green, at(x, y)) }
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
+        assertTrue("Guide must be visible against a camera background", pixels.count { it != background } > pixels.size / 100)
         File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "scanner-frame-${if (dark) "dark" else "light"}.png")
             .outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()

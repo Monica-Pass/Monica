@@ -370,6 +370,9 @@ private data class WebDavConnectionBackupEntry(
     val encryptedEncryptionPassword: String = "",
     val autoBackupEnabled: Boolean = false,
     val backupRetentionConfig: BackupRetentionConfig? = null,
+    // 旧备份没有这两项：null 表示维持升级前的行为，即使用 Monica_Backups 子目录。
+    val backupSubfolder: Boolean? = null,
+    val backupSubfolderName: String? = null,
 )
 
 @Serializable
@@ -433,6 +436,7 @@ private data class PageAdjustmentSettingsBackupEntry(
     val passwordPageVisibleContentTypes: List<String> = emptyList(),
     val categorySelectionUiMode: String = "DEFAULT",
     val colorSettingsVersion: Int = 0,
+    val paletteAdjustments: Map<String, String>? = null,
     val oledPureBlackEnabled: Boolean = false,
     val colorScheme: String = "DEFAULT",
     val customPrimaryColor: Long = 0xFF6650A4L,
@@ -716,7 +720,8 @@ class WebDavHelper(
         private const val KEY_BACKUP_INCLUDE_WEBDAV_CONFIG = "backup_include_webdav_config"
         private const val KEY_BACKUP_INCLUDE_LOCAL_KEEPASS = "backup_include_local_keepass"
         private const val KEY_BACKUP_ENCRYPTION_FORMAT = "backup_encryption_format"
-        private const val BACKUP_FOLDER_NAME = "Monica_Backups"
+        private const val KEY_BACKUP_SUBFOLDER_ENABLED = "backup_subfolder_enabled"
+        private const val KEY_BACKUP_SUBFOLDER_NAME = "backup_subfolder_name"
         private const val STEAM_MAFILE_BACKUP_DIR = "steam/mafiles"
         private const val STEAM_MAFILE_BACKUP_TYPE = "Steam maFile"
     }
@@ -724,6 +729,8 @@ class WebDavHelper(
     // 
     private var enableEncryption: Boolean = false
     private var encryptionPassword: String = ""
+    private var backupSubfolderEnabled: Boolean = true
+    private var backupSubfolderName: String = takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER
     
     init {
         // 
@@ -771,6 +778,7 @@ class WebDavHelper(
             customTertiaryColor = customTertiaryColor,
             customNeutralColor = customNeutralColor,
             customNeutralVariantColor = customNeutralVariantColor,
+            paletteAdjustments = paletteAdjustments,
             bottomNavSettingsVersion = bottomNavSettingsVersion,
             bottomNavOrder = bottomNavOrder,
             bottomNavVisibilityVaultV2 = bottomNavVisibilityVaultV2,
@@ -1067,6 +1075,8 @@ class WebDavHelper(
                         encryptedEncryptionPassword = encryptedEncPassword,
                         autoBackupEnabled = isAutoBackupEnabled(),
                         backupRetentionConfig = getBackupRetentionConfig(),
+                        backupSubfolder = backupSubfolderEnabled,
+                        backupSubfolderName = backupSubfolderName,
                     ),
                 ),
                 Charsets.UTF_8,
@@ -1243,10 +1253,25 @@ class WebDavHelper(
     /**
      * 
      */
-    fun configure(url: String, user: String, pass: String) {
+    fun configure(
+        url: String,
+        user: String,
+        pass: String,
+        useSubfolder: Boolean = true,
+        folderName: String = takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER,
+    ) {
         serverUrl = normalizeServerUrl(url)
         username = user.trim()
         password = pass
+        backupSubfolderEnabled = useSubfolder
+        val requestedFolder = folderName.trim()
+        backupSubfolderName = requestedFolder
+            .takeIf(takagi.ru.monica.webdav.WebDavUrlBuilder::isValidBackupFolderName)
+            ?: takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER.also {
+                if (requestedFolder.isNotEmpty()) {
+                    android.util.Log.w("WebDavHelper", "Invalid backup folder name; using the default")
+                }
+            }
         sardine = createSardineClient()
         android.util.Log.d("WebDavHelper", "Configured WebDAV credentials")
         // 
@@ -1272,6 +1297,8 @@ class WebDavHelper(
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().apply {
             putBoolean(KEY_ENABLE_ENCRYPTION, enableEncryption)
+            putBoolean(KEY_BACKUP_SUBFOLDER_ENABLED, backupSubfolderEnabled)
+            putString(KEY_BACKUP_SUBFOLDER_NAME, backupSubfolderName)
             remove(KEY_SERVER_URL)
             remove(KEY_USERNAME)
             remove(KEY_PASSWORD)
@@ -1292,7 +1319,13 @@ class WebDavHelper(
         val pass = securityManager.getProtectedString(SECURE_KEY_PASSWORD).orEmpty()
         enableEncryption = prefs.getBoolean(KEY_ENABLE_ENCRYPTION, false)
         encryptionPassword = securityManager.getProtectedString(SECURE_KEY_ENCRYPTION_PASSWORD).orEmpty()
-        
+        backupSubfolderEnabled = prefs.getBoolean(KEY_BACKUP_SUBFOLDER_ENABLED, true)
+        backupSubfolderName = prefs.getString(KEY_BACKUP_SUBFOLDER_NAME, null)
+            .orEmpty()
+            .trim()
+            .takeIf(takagi.ru.monica.webdav.WebDavUrlBuilder::isValidBackupFolderName)
+            ?: takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER
+
         if (url.isNotEmpty()) {
             serverUrl = url
             username = user.trim()
@@ -1317,7 +1350,9 @@ class WebDavHelper(
      */
     data class WebDavConfig(
         val serverUrl: String,
-        val username: String
+        val username: String,
+        val useSubfolder: Boolean = true,
+        val subfolderName: String = takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER,
     )
 
     /**
@@ -1334,7 +1369,7 @@ class WebDavHelper(
     
     fun getCurrentConfig(): WebDavConfig? {
         return if (isConfigured()) {
-            WebDavConfig(serverUrl, username)
+            WebDavConfig(serverUrl, username, backupSubfolderEnabled, backupSubfolderName)
         } else {
             null
         }
@@ -1373,6 +1408,8 @@ class WebDavHelper(
             .remove(KEY_BACKUP_INCLUDE_WEBDAV_CONFIG)
             .remove(KEY_BACKUP_INCLUDE_LOCAL_KEEPASS)
             .remove(KEY_BACKUP_ENCRYPTION_FORMAT)
+            .remove(KEY_BACKUP_SUBFOLDER_ENABLED)
+            .remove(KEY_BACKUP_SUBFOLDER_NAME)
             .remove(KEY_SERVER_URL)
             .remove(KEY_USERNAME)
             .remove(KEY_PASSWORD)
@@ -1387,6 +1424,8 @@ class WebDavHelper(
         password = ""
         enableEncryption = false
         encryptionPassword = ""
+        backupSubfolderEnabled = true
+        backupSubfolderName = takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER
         sardine = null
         if (previousAuthority.isNotBlank()) {
             takagi.ru.monica.webdav.WebDavCertificateTrustStore.remove(previousAuthority)
@@ -4646,6 +4685,7 @@ class WebDavHelper(
                         pageAdjustmentBackup.customNeutralColor,
                     customNeutralVariantColor =
                         pageAdjustmentBackup.customNeutralVariantColor,
+                    paletteAdjustments = pageAdjustmentBackup.paletteAdjustments,
                     bottomNavSettingsVersion =
                         pageAdjustmentBackup.bottomNavSettingsVersion,
                     bottomNavOrder =
@@ -4935,8 +4975,15 @@ class WebDavHelper(
                             webDavConfigBackup.username.isNotEmpty() &&
                             decryptedWebDavPassword.isNotEmpty()) {
 
-                            // 配置 WebDAV 连接
-                            configure(webDavConfigBackup.serverUrl, webDavConfigBackup.username, decryptedWebDavPassword)
+                            // 配置 WebDAV 连接；旧备份没有目录字段时维持原行为。
+                            configure(
+                                webDavConfigBackup.serverUrl,
+                                webDavConfigBackup.username,
+                                decryptedWebDavPassword,
+                                useSubfolder = webDavConfigBackup.backupSubfolder ?: true,
+                                folderName = webDavConfigBackup.backupSubfolderName
+                                    ?: takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER,
+                            )
 
                             // 配置加密设置
                             if (webDavConfigBackup.enableEncryption && decryptedEncPassword.isNotEmpty()) {
@@ -5819,12 +5866,11 @@ class WebDavHelper(
     }
 
     private fun getBackupDirectoryPath(): String {
-        val normalizedBase = normalizeServerUrl(serverUrl)
-        return if (normalizedBase.endsWith("/$BACKUP_FOLDER_NAME", ignoreCase = true)) {
-            normalizedBase
-        } else {
-            "$normalizedBase/$BACKUP_FOLDER_NAME"
-        }
+        return takagi.ru.monica.webdav.WebDavUrlBuilder.backupDirectory(
+            serverUrl,
+            backupSubfolderEnabled,
+            backupSubfolderName,
+        )
     }
 
     private fun getBackupFilePath(fileName: String): String {
@@ -5889,9 +5935,14 @@ class WebDavHelper(
                 android.util.Log.w("WebDavHelper", "Large backup file detected: ${fileSizeMB}MB. Consider compressing images first.")
             }
             
-            // 创建 Monica 备份目录
+            // 子目录开启时按需创建；关闭时地址必须已经存在，不在用户地址上新建目录。
             val backupDir = getBackupDirectoryPath()
             if (!webDavPathExists(backupDir)) {
+                if (!backupSubfolderEnabled) {
+                    return@withContext Result.failure(
+                        Exception(strings.get(R.string.webdav_backup_address_missing, backupDir))
+                    )
+                }
                 sardine!!.createDirectory(backupDir)
             }
             

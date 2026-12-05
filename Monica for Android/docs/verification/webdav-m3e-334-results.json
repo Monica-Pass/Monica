@@ -1,0 +1,238 @@
+{
+  "date": "2026-12-05",
+  "version": "1.0.334",
+  "status": "unreleased",
+  "authorship": {
+    "visualDesignAndImplementation": "Claude Code configured default; completed direct Kotlin implementation after reading Image Toolbox source",
+    "receipt": "claude-receipt-single-menu-20261205-141838.json",
+    "codexReviewFixes": [
+      "Bind custom motion to actual LocalExpansionAnimationsEnabled preference; legacy LocalReduceAnimations is always true at host."
+    ],
+    "stateClassUnchanged": true,
+    "fdDifference": "Original 17-line HTTP consent UI retained byte-for-byte after LF normalization."
+  },
+  "claudeCode": {
+    "exit": 0,
+    "seconds": 1685.49,
+    "modelArgument": "default",
+    "receiptSha256": "a9b31c698f6be7a905439da92e548938f209048e0ed4bdc494298cd3a4f4d28a"
+  },
+  "references": [
+    "https://github.com/T8RIN/ImageToolbox/tree/ab763ce76effd13ae3b8c7cfea37835eb9e0f8b9",
+    "https://github.com/T8RIN/ImageToolbox/tree/915ed856631967c4eca4a56d3a271ddaa982c054"
+  ],
+  "uiStateClassUnchanged": true,
+  "originalPlatformDifferencePreserved": true,
+  "environment": "MuMu Android 35, x86_64, isolated application IDs, synthetic data",
+  "editions": {
+    "main": {
+      "edition": "main",
+      "buildExit": 0,
+      "buildSeconds": 323.694,
+      "sourceUnchangedSinceBuild": true,
+      "sourceSha256": {
+        "app/src/main/java/takagi/ru/monica/ui/screens/CloudBackupComponents.kt": "4d94af5a52dcf2ece401f827fd83e8aa92870583e93aee950e19224fe3effee7",
+        "app/src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt": "65e7f0bc4ee5bdc95ab4062a1c7af37b2afea5f912a839a870ec93e131e1854a",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/CloudBackupUiTest.kt": "254ae58e36364334ea26ece271b7e08af4922de06937639a11c0a17c27a9a755",
+        "app/src/main/java/takagi/ru/monica/ui/screens/CloudBackupExpressive.kt": "f3128a92ffe935f957a505d8b7601593b9705ed75332bca814e953e5fabe62d6"
+      },
+      "apks": [
+        {
+          "name": "app/Monica-Android-x86_64-1.0.334-26120512-99.APK",
+          "sha256": "e5978e84003dcbfa8a944707942fe2e17ed032eaaf6d3d58750a0e48b15f0b49"
+        },
+        {
+          "name": "test/app-debug-androidTest.apk",
+          "sha256": "94a51ec1f963cb8730368e482a687a931fc4dda033fd3ecd1fd892f0cebff63b"
+        }
+      ],
+      "jvm": [
+        {
+          "class": "takagi.ru.monica.utils.BackupRetentionPolicyTest",
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 0.073
+        },
+        {
+          "class": "takagi.ru.monica.utils.WebDavBackupDirectoryFailureTest",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 5.924
+        },
+        {
+          "class": "takagi.ru.monica.utils.WebDavSecurityStorageGuardTest",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 0.038
+        },
+        {
+          "class": "takagi.ru.monica.utils.WebDavSettingsBackupRegressionGuardTest",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 0.053
+        },
+        {
+          "class": "takagi.ru.monica.webdav.WebDavBackupTransportTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 17.692
+        },
+        {
+          "class": "takagi.ru.monica.webdav.WebDavUrlBuilderTest",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 0.03
+        }
+      ],
+      "device": {
+        "classes": {
+          "CloudBackupUiTest": 22,
+          "FolderBackupUiTest": 4,
+          "WebDavSyncSettingsDialogTest": 5
+        },
+        "passed": 31,
+        "runnerSeconds": 58.063,
+        "logSha256": "412624a29566b7727f1f05f001001236968e51d31c25c535cc48c1405e980116"
+      }
+    },
+    "fd": {
+      "edition": "fd",
+      "buildExit": 0,
+      "buildSeconds": 435.505,
+      "sourceUnchangedSinceBuild": true,
+      "sourceSha256": {
+        "app/src/main/java/takagi/ru/monica/ui/screens/CloudBackupComponents.kt": "4d94af5a52dcf2ece401f827fd83e8aa92870583e93aee950e19224fe3effee7",
+        "app/src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt": "b52e8e59c8db40926aa397a18bbac4393cfc588a1894d0bbd9b2aec5f849cbb4",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/CloudBackupUiTest.kt": "254ae58e36364334ea26ece271b7e08af4922de06937639a11c0a17c27a9a755",
+        "app/src/main/java/takagi/ru/monica/ui/screens/CloudBackupExpressive.kt": "f3128a92ffe935f957a505d8b7601593b9705ed75332bca814e953e5fabe62d6"
+      },
+      "apks": [
+        {
+          "name": "app/Monica-Android-x86_64-1.0.334.apk",
+          "sha256": "17209589762e82f52a5db0e81a9ac346beeb1fe205202c4e9c8ca8646b32dff7"
+        },
+        {
+          "name": "test/app-debug-androidTest.apk",
+          "sha256": "d44fa9a3c99ce4c87e90b0f96f8dbaca9db408820cc71969177681a6734c5eed"
+        }
+      ],
+      "jvm": [
+        {
+          "class": "takagi.ru.monica.utils.BackupRetentionPolicyTest",
+          "tests": 14,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 0.097
+        },
+        {
+          "class": "takagi.ru.monica.utils.WebDavBackupDirectoryFailureTest",
+          "tests": 13,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 7.656
+        },
+        {
+          "class": "takagi.ru.monica.utils.WebDavSecurityStorageGuardTest",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 0.042
+        },
+        {
+          "class": "takagi.ru.monica.utils.WebDavSettingsBackupRegressionGuardTest",
+          "tests": 5,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 0.045
+        },
+        {
+          "class": "takagi.ru.monica.webdav.WebDavBackupTransportTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 18.465
+        },
+        {
+          "class": "takagi.ru.monica.webdav.WebDavUrlBuilderTest",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "seconds": 0.039
+        }
+      ],
+      "device": {
+        "classes": {
+          "CloudBackupUiTest": 22,
+          "FolderBackupUiTest": 4,
+          "WebDavSyncSettingsDialogTest": 5
+        },
+        "passed": 31,
+        "runnerSeconds": 51.705,
+        "logSha256": "eb81b6eb96ee704d7c29d96b90100883dac758fc94aa5576cf00a4dc44bd726b"
+      }
+    }
+  },
+  "initialFailure": {
+    "edition": "main",
+    "firstBatch": {
+      "passed": 30,
+      "failed": 1
+    },
+    "method": "FolderBackupUiTest.selectedDirectorySaveHistoryAndCancelledEditUseOneDestination",
+    "error": "IllegalStateException: Cannot read CompositionLocal because the Modifier node is not currently attached.",
+    "stack": "androidx.compose.material3.IndicatorLineNode.invalidateIndicator (TextField.kt:781/795)",
+    "sameApkSingleMethodRetry": {
+      "passed": 1,
+      "seconds": 9.078
+    },
+    "sameApkFullRetry": {
+      "passed": 31,
+      "seconds": 58.063
+    },
+    "sourceOrAssertionsChangedBetweenRetries": false,
+    "underlyingComposeRaceFixed": false,
+    "firstFailureLogSha256": "66a85161ac04e161ffa374c9303bb076a3d2e2ff49a0b58c91cb62be18d7d714",
+    "singleRetryLogSha256": "46034743d88ff24c8ce178670003def55bef5777c9c1283f54623ecd706132fb"
+  },
+  "metadata": {
+    "fdroidVersionCode": 42,
+    "validatorPassed": true,
+    "validatorTestsPassed": 6
+  },
+  "deviceCleanup": {
+    "completed": true,
+    "removedPackages": [
+      "takagi.ru.monica.webdavm3efolderbackupmain334.ccfreeui",
+      "takagi.ru.monica.webdavm3efolderbackupmain334.ccfreeui.test",
+      "takagi.ru.monica.webdavm3efolderbackupfd334.ccfreeui",
+      "takagi.ru.monica.webdavm3efolderbackupfd334.ccfreeui.test"
+    ],
+    "originalUsersPreserved": true,
+    "emulatorStillRunning": true
+  },
+  "limits": [
+    "Debug only; no R8 or physical-device/OEM acceptance",
+    "Width changes exercised in the Compose container, not Activity recreation",
+    "No real cloud service or user database used",
+    "Motion intermediate frame verified; no FPS benchmark or smoothness guarantee",
+    "Screenshot named connect-keyboard is a Compose root capture; IME visibility and bounds checked separately"
+  ]
+}

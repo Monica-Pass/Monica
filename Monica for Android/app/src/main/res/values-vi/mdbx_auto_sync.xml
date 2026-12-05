@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_enabled_hint">Tải lên khi lưu; kiểm tra cập nhật trong khi được mở khóa ở nền trước</string>
     <string name="mdbx_auto_sync_manual_hint">Tắt · Đồng bộ hóa thủ công khi cần</string>
     <string name="mdbx_auto_sync_title">Đồng bộ tự động</string>
+    <string name="mdbx_remote_move_hint">Khi di chuyển kho dùng đồng bộ gia tăng, hãy sao chép cả tệp .mdbx và thư mục .mdbx.sync tương ứng. Thư mục này chứa các thay đổi về sau và tệp đính kèm.</string>
 </resources>

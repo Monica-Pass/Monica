@@ -1,0 +1,156 @@
+{
+  "version": "1.0.332 (unreleased)",
+  "environment": "MuMu API 35 x86_64, Debug; Jianguoyun HTTPS; synthetic data",
+  "editions": {
+    "main": {
+      "apkSha256": {
+        "app": "3ff0226181a81f4fe7850478c8a07a338bc446b99546a1f7c53135e7b8616477",
+        "androidTest": "65f27d99532ba0e10b485f9dba58a83d6cacebb10b1356c62a28d7a84e6c17e5"
+      },
+      "jvm": {
+        "tests": 271,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "jvmSuites": 61,
+      "jvmInitial": {
+        "tests": 271,
+        "failures": 2,
+        "errors": 0,
+        "skipped": 0
+      },
+      "deviceDistinctPassing": 42,
+      "deviceFirstFailedLaterPassed": [],
+      "attempts": {
+        "main-form": {
+          "passed": 2,
+          "skipped": 0,
+          "seconds": 11.32,
+          "ok": true
+        },
+        "main-cloud": {
+          "passed": 5,
+          "skipped": 0,
+          "seconds": 52.0,
+          "ok": true
+        },
+        "main-save": {
+          "passed": 1,
+          "skipped": 0,
+          "seconds": 13.89,
+          "ok": true
+        },
+        "main-local": {
+          "passed": 34,
+          "skipped": 0,
+          "seconds": 100.32,
+          "ok": true
+        }
+      },
+      "reopen": {
+        "cumulative_lists": 9,
+        "gets": 0,
+        "puts": 0,
+        "connects": 1,
+        "elapsedMs": 717
+      }
+    },
+    "fd": {
+      "apkSha256": {
+        "app": "ed804df6982e8f38209d9eca4c7c9090bd57f522e839a9d05081873b22c1637e",
+        "androidTest": "a7563fc93647d9d6a877e80e26d982025ec61387c8c19e4c16566fe107323f14"
+      },
+      "jvm": {
+        "tests": 271,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "jvmSuites": 61,
+      "jvmInitial": {
+        "tests": 271,
+        "failures": 2,
+        "errors": 0,
+        "skipped": 0
+      },
+      "deviceDistinctPassing": 42,
+      "deviceFirstFailedLaterPassed": [
+        "takagi.ru.monica.autofill_ng.MdbxWebDavSaveUiTest#transparentSaveAuthenticatesIndependentlyAndLeavesWebDavEditPending",
+        "takagi.ru.monica.repository.ProviderAudit332#listKnownEmptyDirectory",
+        "takagi.ru.monica.repository.ProviderAudit332#mdbxTwoCopiesAndWorker"
+      ],
+      "attempts": {
+        "fd-form": {
+          "passed": 2,
+          "skipped": 0,
+          "seconds": 9.44,
+          "ok": true
+        },
+        "fd-cloud": {
+          "passed": 3,
+          "skipped": 0,
+          "seconds": 164.95,
+          "ok": false
+        },
+        "fd-save": {
+          "passed": 0,
+          "skipped": 0,
+          "seconds": 4.38,
+          "ok": false
+        },
+        "fd-local": {
+          "passed": 34,
+          "skipped": 0,
+          "seconds": 122.01,
+          "ok": true
+        },
+        "fd-retry-empty-1795760321": {
+          "passed": 1,
+          "skipped": 0,
+          "seconds": 3.99,
+          "ok": true
+        },
+        "fd-retry-rich-1795760339": {
+          "passed": 1,
+          "skipped": 0,
+          "seconds": 32.55,
+          "ok": true
+        },
+        "fd-retry-save-1795760325": {
+          "passed": 1,
+          "skipped": 0,
+          "seconds": 13.87,
+          "ok": true
+        }
+      },
+      "reopen": {
+        "cumulative_lists": 9,
+        "gets": 0,
+        "puts": 0,
+        "connects": 1,
+        "elapsedMs": 712
+      }
+    }
+  },
+  "priorReopen": {
+    "cumulative_lists": 12,
+    "gets": 0,
+    "puts": 0,
+    "connects": 1,
+    "elapsedMs": 1169
+  },
+  "cloudCleanup": {
+    "testCollectionDelete": 204,
+    "afterDepth0": 404,
+    "originalParentDepth0": 207
+  },
+  "deviceCleanup": {
+    "originalUsersPreserved": true,
+    "restoredOriginalUser": true,
+    "MuMuKeptRunning": true
+  },
+  "fixtureSha256": "842e2989019cd32fb536e1d9302d1fef18f5210e58cd6d980f5036ce6b547dca",
+  "matchingKotlinFiles": 12,
+  "matchingHintLocales": 22
+}

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">동기화하지 못한 항목</string>
+    <string name="bitwarden_sync_issues_title">동기화 문제가 있는 항목</string>
     <string name="bitwarden_sync_issues_button">동기화 문제 보기 (%1$d)</string>
     <string name="bitwarden_sync_issues_help">이 계정의 최근 동기화 결과입니다. 읽을 수 있는 제목은 표시됩니다. 제목을 읽을 수 없으면 항목 ID로 찾을 수 있습니다. 계정을 잠그면 이 상세 정보가 지워집니다.</string>
     <string name="bitwarden_sync_issues_empty">이번 동기화에서 실패한 항목이 없습니다.</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">작업을 완료하지 못했습니다. 로컬 변경 사항은 유지됩니다.</string>
     <string name="bitwarden_sync_issue_reason_attachment">첨부 파일을 전송하거나 검증하지 못했습니다.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">첨부 파일이 속한 항목을 업로드하고 첨부 파일을 사용할 수 있는지 확인한 후 다시 시도하세요.</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">읽을 수 있는 내용은 동기화되었습니다. 일부 사용자 지정 필드를 복호화할 수 없습니다. 원본 암호문은 보존되며 이 항목의 편집 내용은 업로드되지 않습니다.</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">사용자 지정 필드를 복호화할 수 없어 업로드를 보류했습니다. 서버 원본과 로컬 변경 사항은 보존됩니다.</string>
 </resources>

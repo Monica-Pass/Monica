@@ -16,4 +16,6 @@
     <string name="passkey_portability_algorithm_hint">The destination must support the same key algorithm. Current Bitwarden transfer supports ES256 only.</string>
     <string name="passkey_portability_invalid_hint">The backup properties conflict. Signing must not silently change registered properties; keep the source credential for recovery.</string>
     <string name="passkey_portability_unknown_hint">Key capability could not be checked. Unlock the source database and try again.</string>
+    <string name="passkey_verifying_identity">Verifying identity…</string>
+    <string name="passkey_signing_in">Signing in…</string>
 </resources>

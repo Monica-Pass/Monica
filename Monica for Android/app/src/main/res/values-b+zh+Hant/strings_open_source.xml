@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_source_licenses">"開源授權條款"</string>
+    <string name="open_source_licenses_summary">"Monica 使用的主要開源程式庫與資源"</string>
+    <string name="licenses_search">"搜尋程式庫、作者或授權條款"</string>
+    <string name="licenses_empty">"找不到符合的開源程式庫"</string>
+    <string name="licenses_project">"專案首頁"</string>
+    <string name="licenses_load_error">"無法載入授權資訊。"</string>
+</resources>

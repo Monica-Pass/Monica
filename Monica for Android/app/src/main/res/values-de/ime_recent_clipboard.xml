@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">Kürzlich kopiert</string>
+    <string name="ime_clipboard_paste">Zuletzt kopierten Inhalt einfügen</string>
+    <string name="ime_clipboard_dismiss">Zwischenablagevorschlag schließen</string>
+</resources>

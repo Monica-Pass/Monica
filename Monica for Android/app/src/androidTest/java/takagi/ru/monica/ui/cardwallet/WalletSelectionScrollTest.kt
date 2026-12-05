@@ -66,9 +66,11 @@ class WalletSelectionScrollTest {
                     val projection = rememberWalletStackEntries(
                         visibleCards, stacks, showIndividualCards = search, selectionMode = selecting
                     ).value
-                    val entries = projection.entries
+                    val entries = if (projection.selectionMode) {
+                        prepareWalletSelectionEntries(projection.entries, visibleCards, emptySet())
+                    } else projection.entries
                     val captureSelectionScrollAnchor = rememberWalletSelectionScrollAnchor(
-                        listState, projection, selecting
+                        listState, entries, selecting, projection.selectionMode
                     )
                     SideEffect { rendered.set(entries) }
                     LazyColumn(
@@ -145,7 +147,10 @@ class WalletSelectionScrollTest {
                 rendered.get().none { it is WalletStackListEntry.Stack }
         }
         compose.waitForIdle()
-        val selectedCard = compose.onNodeWithTag("wallet_card_$cardId").assertIsDisplayed()
+        val group = rendered.get().filterIsInstance<WalletStackListEntry.SelectionHeader>()
+            .firstOrNull { header -> header.cards.any { it.id == cardId } }
+        val selectedTag = group?.stack?.let { "wallet_selection_header_${it.id}" } ?: "wallet_card_$cardId"
+        val selectedCard = compose.onNodeWithTag(selectedTag).assertIsDisplayed()
         val selectedTop = selectedCard.fetchSemanticsNode().boundsInRoot.top
         assertTrue("Selected card moved from $originalTop to $selectedTop", abs(originalTop - selectedTop) <= 2f)
         compose.runOnIdle { assertTrue(cardId in selectedIds) }
@@ -156,7 +161,7 @@ class WalletSelectionScrollTest {
         longPressAndCheckPosition("stack:group-4", "wallet_stack_group-4", 300L)
     }
 
-    @Test fun longPressingAnIndependentCardKeepsItsPositionAfterEarlierStacksExpand() {
+    @Test fun longPressingAnIndependentCardKeepsItsPositionWithEarlierStacksCollapsed() {
         showWallet()
         longPressAndCheckPosition("card:1005", "wallet_card_1005", 1005L)
     }

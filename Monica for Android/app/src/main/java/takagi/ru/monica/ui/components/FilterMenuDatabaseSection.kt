@@ -31,8 +31,10 @@ internal fun FilterMenuSectionHeader(
     expanded: Boolean,
     onToggle: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    animate: Boolean = LocalExpansionAnimationsEnabled.current,
 ) {
-    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "filter_section_arrow")
+    val rotation by if (animate) animateFloatAsState(if (expanded) 180f else 0f, label = "filter_section_arrow")
+        else rememberUpdatedState(if (expanded) 180f else 0f)
     Row(modifier.fillMaxWidth().heightIn(min = 36.dp).clip(RoundedCornerShape(12.dp))
         .then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier)
         .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -55,6 +57,7 @@ internal fun <T> FilterMenuDatabaseSection(
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val showExpanded = !collapsible || expanded
+    val animate = LocalExpansionAnimationsEnabled.current
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     var width by remember { mutableStateOf(0) }
@@ -76,7 +79,7 @@ internal fun <T> FilterMenuDatabaseSection(
             // Keep one animated viewport when replacing the single row with
             // wrapped rows. The large-list path already owns its size animation.
             Box(Modifier.fillMaxWidth().testTag("database_chip_viewport")
-                .animateContentSize(tween(220, easing = FastOutSlowInEasing))) {
+                .then(if (animate) Modifier.animateContentSize(tween(220, easing = FastOutSlowInEasing)) else Modifier)) {
                 if (showExpanded) FlowRow(Modifier.fillMaxWidth().testTag("database_expanded"),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start)) {
                     items.forEach { key(it.key) { chip(it) } }

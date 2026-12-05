@@ -50,7 +50,7 @@ class CxfImportUiTest {
 
     @Test fun receiveReasonsRemainReadableOnSmallScreenWithLargeText() {
         val reasons = linkedMapOf(CxfCredentialCodec.SkipReason.UNSUPPORTED_TOTP to 2,
-            CxfCredentialCodec.SkipReason.PASSKEY_PRF to 1, CxfCredentialCodec.SkipReason.PASSKEY_BLOB to 1)
+            CxfCredentialCodec.SkipReason.PRF_NO_UV_MISSING to 1, CxfCredentialCodec.SkipReason.LARGE_TRUNCATED to 1)
         show {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 1.7f)) {
@@ -61,9 +61,10 @@ class CxfImportUiTest {
                 }
             }
         }
-        for ((resource, count) in listOf(R.string.exchange_skip_totp to 2, R.string.exchange_skip_prf to 1,
-            R.string.exchange_skip_blob to 1)) {
-            compose.onNodeWithText(context.getString(resource, count)).performScrollTo().assertIsDisplayed()
+        for (label in listOf(context.getString(R.string.exchange_skip_totp, 2),
+            context.getString(R.string.exchange_field_missing, 1, "credWithoutUV"),
+            context.getString(R.string.exchange_field_truncated, 1, "largeBlob.data"))) {
+            compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         }
         compose.onNodeWithText(context.getString(R.string.exchange_skip_private_key, 1)).assertDoesNotExist()
         capture("receive-large-text")
@@ -73,12 +74,12 @@ class CxfImportUiTest {
         show { MaterialTheme {
             Column(Modifier.width(340.dp).height(560.dp).verticalScroll(rememberScrollState()).padding(12.dp)) {
                 TransferSummary(ImportResultSummary(6, 5, 1, false,
-                    mapOf(CxfCredentialCodec.SkipReason.PASSKEY_BLOB to 4)))
+                    mapOf(CxfCredentialCodec.SkipReason.LARGE_TRUNCATED to 4)))
             }
         } }
         compose.onNodeWithText(context.getString(R.string.exchange_result, 6, 5, 1)).assertExists()
         compose.onNodeWithText(context.getString(R.string.exchange_skip_reasons)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.exchange_skip_blob, 4)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.exchange_field_truncated, 4, "largeBlob.data")).performScrollTo().assertIsDisplayed()
         capture("summary")
     }
 

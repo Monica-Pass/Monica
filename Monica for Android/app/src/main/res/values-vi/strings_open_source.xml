@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_source_licenses">"Giấy phép mã nguồn mở"</string>
+    <string name="open_source_licenses_summary">"Các thư viện và tài nguyên mã nguồn mở chính mà Monica sử dụng"</string>
+    <string name="licenses_search">"Tìm thư viện, tác giả hoặc giấy phép"</string>
+    <string name="licenses_empty">"Không tìm thấy thư viện phù hợp"</string>
+    <string name="licenses_project">"Trang web dự án"</string>
+    <string name="licenses_load_error">"Không thể tải thông tin giấy phép."</string>
+</resources>

@@ -320,7 +320,8 @@ class MoveGateRollbackTest {
             "移动流必须接 PasswordMoveSourceDeleteGate 确认点",
             viewModel.contains("sourceDeleteGate: PasswordMoveSourceDeleteGate?"),
         )
-        // 四个删源点标签齐备（逐调用点按实际 receiver 形态钉住）。
+        // rebind 型移动流的三个删源点标签齐备（逐调用点按实际 receiver 形态钉住）。
+        // 移到 MDBX 不再是 rebind 流：删源内嵌于上游的校验式可移植传输，见下一个用例。
         assertTrue(
             "deleteMovedKeePassPasswordSources 调用点缺失: category",
             viewModel.contains("deleteMovedKeePassPasswordSources(entries, \"category\")"),
@@ -330,12 +331,62 @@ class MoveGateRollbackTest {
             viewModel.contains("deleteMovedKeePassPasswordSources(keepassEntries, \"monica_local\")"),
         )
         assertTrue(
-            "deleteMovedKeePassPasswordSources 调用点缺失: mdbx",
-            viewModel.contains("deleteMovedKeePassPasswordSources(entries, \"mdbx\")"),
-        )
-        assertTrue(
             "deleteMovedKeePassPasswordSources 调用点缺失: bitwarden",
             viewModel.contains("deleteMovedKeePassPasswordSources(entries, \"bitwarden\")"),
+        )
+    }
+
+    @Test
+    fun `transfer based mdbx moves confirm before the portable transfer and surface a retained source`() {
+        val viewModel = projectFile(
+            "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt"
+        ).readText().replace("\r\n", "\n")
+        val listTransfer = projectFile(
+            "app/src/main/java/takagi/ru/monica/viewmodel/MdbxListTransfer.kt"
+        ).readText().replace("\r\n", "\n")
+        val portable = projectFile(
+            "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerPortable.kt"
+        ).readText().replace("\r\n", "\n")
+        val manager = projectFile(
+            "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerRepository.kt"
+        ).readText().replace("\r\n", "\n")
+
+        // 移到 MDBX：跨库部分的删源内嵌于传输，确认必须先于任何传输调用；同库改夹不入门。
+        val toMdbx = viewModel.substringAfter("suspend fun movePasswordsToMdbxFoldersAwait(")
+            .substringBefore("suspend fun moveMdbxPasswordsToMonicaCategoryAwait(")
+        val toMdbxGate = toMdbx.indexOf(
+            "confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, crossStore, MdbxTarget, \"MDBX move\")"
+        )
+        val toMdbxTransfer = toMdbx.indexOf("transfer.password(")
+        assertTrue("移到 MDBX 必须接确认门", toMdbxGate >= 0)
+        assertTrue("确认门必须先于可移植传输", toMdbxTransfer > toMdbxGate)
+
+        // MDBX 移出到 Monica 本地：同一传输，同样先确认。
+        val toLocal = viewModel.substringAfter("suspend fun moveMdbxPasswordsToMonicaCategoryAwait(")
+            .substringBefore("private suspend fun movePasswordsToKeePassInternal(")
+        val toLocalGate = toLocal.indexOf("confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, entries, MonicaLocalTarget,")
+        assertTrue("MDBX 移出到本地必须接确认门", toLocalGate >= 0)
+        assertTrue("确认门必须先于可移植传输", toLocal.indexOf("transfer.password(") > toLocalGate)
+
+        // R-C 在传输路径上的形态：目标已写出并读回、仅删源失败 → 双保留，必须以类型化异常浮现。
+        assertTrue(
+            "可移植传输必须把删源段失败标记为“源已保留”",
+            portable.contains("catch (failure: Exception) { throw PortableTransferSourceRetainedException(failure) }"),
+        )
+        val sourceDelete = portable.indexOf("if (!copy) try { when (source.database.kind) {")
+        val destinationVerified = portable.indexOf("\"Attachment content differs. The source was retained.\"")
+        assertTrue(
+            "“源已保留”标记只允许出现在目标写入与读回校验之后",
+            sourceDelete > destinationVerified && destinationVerified >= 0,
+        )
+        assertTrue(
+            "数据库管理器必须把该标记带进失败报告",
+            manager.contains("sourceRetainedAfterCopy = error is PortableTransferSourceRetainedException"),
+        )
+        assertTrue(
+            "列表传输必须把该标记映射为 PasswordMoveSourceDeleteFailedException",
+            listTransfer.contains("takeIf { it.sourceRetainedAfterCopy }") &&
+                listTransfer.contains("throw takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException(it.reason)"),
         )
     }
 

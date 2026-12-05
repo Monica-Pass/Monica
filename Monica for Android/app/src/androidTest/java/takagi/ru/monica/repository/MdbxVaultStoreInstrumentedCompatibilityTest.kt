@@ -517,6 +517,7 @@ class MdbxVaultStoreInstrumentedCompatibilityTest {
         override suspend fun getAvailableDatabasesSnapshot(): List<LocalMdbxDatabase> =
             databases.values.filter { it.isUsable }
         override suspend fun getDatabaseById(id: Long): LocalMdbxDatabase? = databases[id]
+        override fun getDatabaseByIdForNativeCheck(id: Long): LocalMdbxDatabase? = databases[id]
         override suspend fun getDefaultDatabase(): LocalMdbxDatabase? = databases.values.firstOrNull { it.isDefault }
         override fun getDatabasesByLocation(location: String): Flow<List<LocalMdbxDatabase>> =
             MutableStateFlow(databases.values.filter { it.storageLocation == location })

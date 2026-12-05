@@ -79,6 +79,7 @@ class PasskeyBackupPortabilityPolicyTest {
             normalizePrivateKey = { value -> "pkcs8:$value" },
         )
 
+        assertFalse(decision.toString().contains("raw-private-key"))
         assertFalse(decision.privateKeyMissing)
         assertEquals("pkcs8:raw-private-key", decision.privateKeyMaterial)
         assertEquals("NONE", decision.syncStatus)
@@ -98,6 +99,7 @@ class PasskeyBackupPortabilityPolicyTest {
             normalizePrivateKey = PasskeyPrivateKeySupport::exportPkcs8Base64,
         ) as PasskeyBackupPortabilityPolicy.ExportDecision.Ready
 
+        assertFalse(decision.toString().contains(source))
         assertArrayEquals(
             keyPair.private.encoded,
             java.util.Base64.getDecoder().decode(decision.privateKeyMaterial),

@@ -1,0 +1,497 @@
+{
+  "date": "2026-12-06",
+  "edition": "main",
+  "version": "1.0.334 (unreleased)",
+  "device": "Existing MuMu, Android API 35, x86_64; isolated task packages; synthetic data",
+  "build": {
+    "sourceHashes": {
+      "app/src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSettingsComponents.kt": "c8f85016a2e46daf48b502b4fc07281c47f6fc48c908ddcaa122bc46a6b91965",
+      "app/src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSettingsScreen.kt": "ecdf0a611c52c8db5f8ac1f08b9020fb207759b1701169a92e8a616a9ec67701",
+      "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenSettingsExpressiveTest.kt": "c90ef309f94b2db5539a12400580057a155147cbbdb7524b782716ed6df57b32",
+      "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenSettingsDesignTest.kt": "5ac17047441b34309bc3386dcdda68d8a59ef557190a8edcbe37b668370c12b1",
+      "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenNeverLockSettingsInstrumentedTest.kt": "0c0a05fac608d8f50a9aca66c115394ff61af691a159fa1ab5f538d55fdd27c4",
+      "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenSyncQueueInstrumentedTest.kt": "b32b6cef8a924d06e85cc949883082f3905dcdc340c4545cd4a0daf98070bc1e"
+    },
+    "sourceUnchanged": true,
+    "exit": 0,
+    "seconds": 244.800776100019,
+    "log": "C:\\Users\\joyins\\Desktop\\Monica-all\\.codex-tasks\\20261205-bitwarden-settings-m3e\\main-build-1796489898282475200.log",
+    "apks": {
+      "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "ac385e2de1cdbc1869dc4311767a26432cac3d7651f41a6a19b8cf36c6d5832d",
+      "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\test\\app-debug-androidTest.apk": "7daac73b8c67a7ada98e50928fdd2ae05e533f911a034a4852f9dcb488de2997"
+    }
+  },
+  "jvm": [
+    {
+      "name": "takagi.ru.monica.bitwarden.BitwardenVaultLabelsTest",
+      "tests": "5",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T17:02:21.789Z",
+      "hostname": "JOYIN",
+      "time": "0.138"
+    },
+    {
+      "name": "takagi.ru.monica.data.model.StorageTargetOwnershipTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T17:02:21.932Z",
+      "hostname": "JOYIN",
+      "time": "0.009"
+    },
+    {
+      "name": "takagi.ru.monica.ui.screens.SettingsSearchIndexTest",
+      "tests": "5",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T17:02:21.948Z",
+      "hostname": "JOYIN",
+      "time": "0.014"
+    },
+    {
+      "name": "takagi.ru.monica.ui.vaultv2.VaultV2FolderLayoutTest",
+      "tests": "5",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T17:02:21.967Z",
+      "hostname": "JOYIN",
+      "time": "0.045"
+    }
+  ],
+  "deviceRuns": [
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 9.882750799995847,
+      "runner": [
+        "OK (5 tests)"
+      ],
+      "log": "main-device-BitwardenSettingsDesignTest-1796491807952713700.txt",
+      "runnerSeconds": 5.61,
+      "tests": 5,
+      "logSha256": "d78711244f44e842069627922c733d201bedbcf59860326e83ac998eefe7b1b2"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenServerConfigurationUiInstrumentedTest#largeTextKeepsRealDialogControlsReadableInEnglishChinesePortugueseAndRtl",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 16.46626000001561,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-BitwardenServerConfigurationUiInstrumentedTest-largeTextKeepsRealDialogControlsReadableInEnglishChinesePortugueseAndRtl-1796491825187001700.txt",
+      "runnerSeconds": 12.913,
+      "tests": 1,
+      "logSha256": "d19a82aca225dedf322f18556331dad4a185b467e74d98475c2ee3777e349205"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenServerLoginUiInstrumentedTest#emailEditAndBackgroundClearPasswordButKeepCapturedConnectionUntilGlobalLock",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 7.531985600013286,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-BitwardenServerLoginUiInstrumentedTest-emailEditAndBackgroundClearPasswordButKeepCapturedConnectionUntilGlobalLock-1796491833391202300.txt",
+      "runnerSeconds": 4.423,
+      "tests": 1,
+      "logSha256": "862432d9a5cdd43395d3603af87d126f3e874848596f987ab9cc66534e1fc2e2"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 8.400081300002057,
+      "runner": [
+        "OK (4 tests)"
+      ],
+      "log": "main-device-BitwardenVaultRemarkTest-1796491842446146400.txt",
+      "runnerSeconds": 5.49,
+      "tests": 4,
+      "logSha256": "bbce08abf1cdcd5482b5592df1b269788dcf8bdc12455780f9c95a400efdd8bf"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 22.291741999972146,
+      "runner": [
+        "OK (5 tests)"
+      ],
+      "log": "main-device-BitwardenNeverLockSettingsInstrumentedTest-1796491865380717000.txt",
+      "runnerSeconds": 19.273,
+      "tests": 5,
+      "logSha256": "a6b62a6beaea429fb586dc0b0a571548688346589b6b799712db4a4348576ad3"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSyncIssuesUiInstrumentedTest",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 5.77779390005162,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-BitwardenSyncIssuesUiInstrumentedTest-1796491871749064200.txt",
+      "runnerSeconds": 2.891,
+      "tests": 1,
+      "logSha256": "ed3d0f7d7024207ceebdf92ead0165952796ea9f7e6e21d9a8ddaf8c7381a899"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#actualSettingsOpensLiveQueueCountsChangeAndRetryTargetsOnlyItsAccount",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 6.02453479997348,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-BitwardenSyncQueueInstrumentedTest-actualSettingsOpensLiveQueueCountsChangeAndRetryTargetsOnlyItsAccount-1796491878443559600.txt",
+      "runnerSeconds": 3.125,
+      "tests": 1,
+      "logSha256": "d0b460feeca41e751ef71a80f56a11f2b713020fc1d44bc86cf78bedc9ec2c63"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#collapsedHeaderShowsDuplicateIdentityOnlyOnce",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 3.5363886000122875,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-BitwardenSettingsExpressiveTest-collapsedHeaderShowsDuplicateIdentityOnlyOnce-1796491882554249800.txt",
+      "runnerSeconds": 0.629,
+      "tests": 1,
+      "logSha256": "b63ba33c3849ed8a7a140387a7e01960824dabf36e000e7848536ac8e0879ec1"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#expansionHasIntermediateFramesAndCanReverse",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 4.22116770001594,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-BitwardenSettingsExpressiveTest-expansionHasIntermediateFramesAndCanReverse-1796491887365670700.txt",
+      "runnerSeconds": 1.262,
+      "tests": 1,
+      "logSha256": "8dc7e4f008d5e3df37fd8d78b72cb5c2f6029b861b82225f3c698c7768f91483"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#reducedMotionOpensImmediatelyAndUnlockingPreventsAnotherRequest",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 3.707685700035654,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-BitwardenSettingsExpressiveTest-reducedMotionOpensImmediatelyAndUnlockingPreventsAnotherRequest-1796491891622319200.txt",
+      "runnerSeconds": 0.822,
+      "tests": 1,
+      "logSha256": "6c1a6315ac52042e2a1e90e07ac15d2c2ebdb784b86706ec62c70de01dec1726"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#familiarActionsAreHorizontalIconsWithAccessibleNames",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 4.1380838000332005,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-BitwardenSettingsExpressiveTest-familiarActionsAreHorizontalIconsWithAccessibleNames-1796491896300652100.txt",
+      "runnerSeconds": 1.324,
+      "tests": 1,
+      "logSha256": "1177fb347ad1e40d6bc1388b19e4a6ba8dd0a98a4244263c46115d1416942fa6"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#fullPageNormalLight",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 8.191802099987399,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-BitwardenSettingsExpressiveTest-fullPageNormalLight-1796491905090594400.txt",
+      "runnerSeconds": 5.291,
+      "tests": 1,
+      "logSha256": "e66fe09a5f1f3b119557a2183872fe30673fe9814cd48a2e0c694e2ebb7593e3"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#fullPageLargeDark",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 8.116758499993011,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-BitwardenSettingsExpressiveTest-fullPageLargeDark-1796491913854539500.txt",
+      "runnerSeconds": 5.051,
+      "tests": 1,
+      "logSha256": "c24a35112103a762cff72d231ce22f32f6ff358d0c41c264ee22376941940bf3"
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#fullPageWideRtl",
+      "wide": true,
+      "verifiedDisplay": "1920 x 1080",
+      "rotation": 0,
+      "passed": true,
+      "seconds": 7.92256560001988,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-BitwardenSettingsExpressiveTest-fullPageWideRtl-1796491922386719500.txt",
+      "runnerSeconds": 4.0,
+      "tests": 1,
+      "logSha256": "0bad8eac6549ca7124d6e99a97c08f179ce2251b3366dce747c8da467dda7550"
+    }
+  ],
+  "deviceReceipt": "main-device-1796491922697314200.json",
+  "uniqueDeviceTests": 25,
+  "runnerSeconds": 72.104,
+  "driverSeconds": 116.20960040012142,
+  "priorDeviceBatches": [
+    {
+      "receipt": "main-device-1796488290939997100.json",
+      "passedGroups": 8,
+      "totalGroups": 13
+    },
+    {
+      "receipt": "main-device-1796488792824856600.json",
+      "passedGroups": 10,
+      "totalGroups": 13
+    },
+    {
+      "receipt": "main-device-1796488991622807700.json",
+      "passedGroups": 0,
+      "totalGroups": 1
+    },
+    {
+      "receipt": "main-device-1796489215898964400.json",
+      "passedGroups": 13,
+      "totalGroups": 13
+    }
+  ],
+  "design": {
+    "designer": "Claude Code --model default",
+    "session": "0b942ab5-5321-466a-aaf7-c53391395781",
+    "exit": 0,
+    "receipt": "claude-receipt-20261206-000406.json",
+    "designedFiles": {
+      "app/src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSettingsComponents.kt": "c8f85016a2e46daf48b502b4fc07281c47f6fc48c908ddcaa122bc46a6b91965",
+      "app/src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSettingsScreen.kt": "ecdf0a611c52c8db5f8ac1f08b9020fb207759b1701169a92e8a616a9ec67701"
+    },
+    "codex": "Functional review, F-Droid synchronization, tests and delivery",
+    "firstDesignRejected": true,
+    "redesignReceipts": [
+      "claude-receipt-icon-actions-20261206-005218.json",
+      "claude-receipt-redesign-20261206-004624.json"
+    ]
+  },
+  "screenshots": [
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-m3e\\large-dark-collapsed.png",
+      "sha256": "67df2dff464f9a205fc8c65f3b3c4e8f6fd7e042e48695aba7de56421e82f321",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-m3e\\large-dark-expanded.png",
+      "sha256": "6715f60604cdf35167d5864a172f55d0105ee8940f545359e506401037efa17e",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-m3e\\large-dark-settings.png",
+      "sha256": "5b4ce4d917a825564bb5d80978eab83987f583267ae4069ab95aa746f6c8e3a7",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-m3e\\normal-chinese-actions.png",
+      "sha256": "3a7ab88fb0aeadb451e6250dece4785888eb1b10ddd82dbb87a36c70c1d25f0d",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-m3e\\normal-light-collapsed.png",
+      "sha256": "a67204394cffad9fc74eed0c3536666a910e86dc3cb7b23ab5ba7c2790104df5",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-m3e\\normal-light-expanded.png",
+      "sha256": "4b1bdbb27d0051096ac4c8ab42e08c700f85f9ce45acb89f788d45c5fccaf0b4",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-m3e\\normal-light-settings.png",
+      "sha256": "eec0ca7176aef2addd9533fabb4da1e5cc430844b1d9b6f83d9851502f7df89e",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-m3e\\wide-rtl-collapsed.png",
+      "sha256": "05572579f85667e35bf4a750a3f8423eeacf305a22e7aad8a6c3c69787a17ab3",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-m3e\\wide-rtl-expanded.png",
+      "sha256": "4100a2c7ed2e339439d318fef6fb8f0cb4acd57d3d8a92020c5f0f3346df4fdf",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-m3e\\wide-rtl-settings.png",
+      "sha256": "8c9ce24b5f5bde2472af04beb2374aa9c0ed5774776965eba1ccee2b3f5dd694",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-325\\account-details-dark-large.png",
+      "sha256": "aa5590835196c40a1f9d33b2422f929ed2be36150aaa44bb7256e433d1b7714a",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-325\\account-expanded-large.png",
+      "sha256": "440f0e648f5ebd80dd140cc83ba54b52e9c9102da0eab29c8481999271bf5d54",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-325\\account-locked-large.png",
+      "sha256": "99aca4d71287d668b65cc5e683227cdcffc29a121cbadc4bf4b8e37d17aa873e",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-325\\full-settings-accounts-dark-large.png",
+      "sha256": "9b9ececc3340901bacaad0683b7bd5f70e8be23faec87afde0445aed05323249",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-325\\full-settings-accounts-light-normal.png",
+      "sha256": "40abe91f74cab2f57a87e03901875b8ca577af6e320fc8626284a9876a94edf0",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-325\\full-settings-security-dark-large.png",
+      "sha256": "6e5a6a2978df69a73f4acf3b9017d1dd0b9d33be59077f1f4b431450ca132745",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-325\\full-settings-security-light-normal.png",
+      "sha256": "a050db5bb44c072e3f75a4086fbcad92008706d9ef3fd9eb6b81190558fa6407",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-325\\full-settings-sync-dark-large.png",
+      "sha256": "6e5a6a2978df69a73f4acf3b9017d1dd0b9d33be59077f1f4b431450ca132745",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-325\\full-settings-sync-light-normal.png",
+      "sha256": "a050db5bb44c072e3f75a4086fbcad92008706d9ef3fd9eb6b81190558fa6407",
+      "currentRedesignEvidence": true
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-325\\overflow-Sync.png",
+      "sha256": "b9f2c266c22e69c9576cdbe697a6bc848f3a6d91ae6642381e214b7f51e45ebd",
+      "currentRedesignEvidence": false
+    },
+    {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-settings-m3e\\main\\screenshots-redesign\\bitwarden-settings-325\\sync-security-large.png",
+      "sha256": "587c6df3f9c51c76c216fc3647102fff3eec4d4ea6a5ef52dee8a8922b8027fd",
+      "currentRedesignEvidence": true
+    }
+  ],
+  "visualInspection": {
+    "currentNativeScreenshots": 20,
+    "viewed": [
+      "normal-light-collapsed",
+      "normal-light-expanded",
+      "normal-chinese-actions",
+      "large-dark-expanded",
+      "wide-rtl-expanded",
+      "normal-light-settings"
+    ],
+    "result": "Representative actual Compose screenshots have readable labels, horizontal icon actions and no observed control overlap. This is Codex inspection, not user visual approval.",
+    "excluded": "Ordinary overflow-Sync.png is a retained first-design diagnostic; not current-redesign evidence. Some pressed controls show their transient Material ripple."
+  },
+  "deviceCleanup": {
+    "users": "Users:\n\tUserInfo{0:Owner:4c13} running\n\tUserInfo{10:Monica_KMP_Migration_20261108:1030}\n\tUserInfo{11:Monica_Harmony_Bridge_20261111:1030}\n\tUserInfo{12:Monica_Harmony_Return_20261112:1030}\n\tUserInfo{15:Monica_AmoledLabel333:1030}\n\tUserInfo{16:Monica_Unified_Forms_20261123:1030}\n\tUserInfo{19:Monica_KMP_MDBX_20261129:1030}",
+    "display": {
+      "size": "Physical size: 1080x1920",
+      "density": "Physical density: 280",
+      "user-rotation": "free",
+      "fixed-to-user-rotation": "default"
+    },
+    "font": "1.0",
+    "animator": "0.5",
+    "removedPackages": {
+      "takagi.ru.monica.bwsettingsmain334.m3e.test": "Success",
+      "takagi.ru.monica.bwsettingsmain334.m3e": "Success",
+      "takagi.ru.monica.bwsettingsfd334.m3e.test": "Success",
+      "takagi.ru.monica.bwsettingsfd334.m3e": "Success"
+    },
+    "emulatorStillRunning": true,
+    "originalUsersAndSettingsPreserved": true
+  },
+  "storageCleanup": {
+    "retained": "All recent source, failed diagnostics, test evidence, screenshots, current APKs and shared build caches",
+    "completedAt": "2026-12-06T01:36:14.5358323+08:00",
+    "allowedRoot": "D:\\MonicaEvidence\\20261205-bitwarden-vault-labels",
+    "freedBytes": 229372448,
+    "files": [
+      {
+        "path": "D:\\MonicaEvidence\\20261205-bitwarden-vault-labels\\main\\app\\Monica-Android-x86_64-1.0.334-26120512-99.APK",
+        "sha256": "ede400404a021fa27efbf6d176bd15848b3885982324a3c3ad4acd068cc8d919",
+        "bytes": 101971127,
+        "reason": "Completed predecessor; superseded by verified new builds retaining same remark regression coverage; no negative-control or delivery use."
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261205-bitwarden-vault-labels\\main\\test\\app-debug-androidTest.apk",
+        "sha256": "b3d329fe20f0278465dffdbd13f32eeab0eb11bed131f366a942e1939fe9be8f",
+        "bytes": 15015855,
+        "reason": "Completed predecessor; superseded by verified new builds retaining same remark regression coverage; no negative-control or delivery use."
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261205-bitwarden-vault-labels\\fd\\app\\Monica-Android-x86_64-1.0.334.apk",
+        "sha256": "9293f6f7bb15fd7a525704c9d137fba269c824e7495839bd3c0e646ff2c3f8ea",
+        "bytes": 97463027,
+        "reason": "Completed predecessor; superseded by verified new builds retaining same remark regression coverage; no negative-control or delivery use."
+      },
+      {
+        "path": "D:\\MonicaEvidence\\20261205-bitwarden-vault-labels\\fd\\test\\app-debug-androidTest.apk",
+        "sha256": "1811889c127bf9c7cdba34281b5d39f2ded44e9ad9c0bdc5ee68f224db4d9394",
+        "bytes": 14922439,
+        "reason": "Completed predecessor; superseded by verified new builds retaining same remark regression coverage; no negative-control or delivery use."
+      }
+    ]
+  },
+  "limitations": [
+    "Synthetic Debug API35/x86_64 tests only; no physical device/OEM/R8 or real remote account test.",
+    "Page callbacks and real repository fixtures tested; not full Activity navigation for every route.",
+    "Earlier failed fixtures, ADB interruption, rotation mismatch and rejected design retained; not counted as final passes.",
+    "First-design APKs were superseded in their existing output paths; receipts and source recovery snapshots are retained."
+  ]
+}

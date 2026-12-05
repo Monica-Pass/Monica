@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.components
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -100,6 +102,7 @@ internal fun CreateCategoryDialog(
     initialMdbxParentFolderId: String? = null,
     initialBitwardenVaultId: Long? = null
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     if (!visible) return
 
     val canCreateLocal = onCreateCategoryWithName != null || onCreateCategory != null
@@ -453,7 +456,7 @@ internal fun CreateCategoryDialog(
                                     colors = createChipColors,
                                     label = {
                                         Text(
-                                            text = vault.email,
+                                            text = vault.displayLabel(vaultRemarks),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.widthIn(max = 200.dp)

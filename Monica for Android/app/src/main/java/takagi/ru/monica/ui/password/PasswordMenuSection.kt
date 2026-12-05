@@ -1,5 +1,9 @@
 package takagi.ru.monica.ui
 
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -39,9 +43,10 @@ internal fun PasswordMenuSection(
     animate: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val runMotion = animate && LocalExpansionAnimationsEnabled.current
     val arrowRotation by animateFloatAsState(
         targetValue = if (expanded) 0f else -90f,
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = tween(durationMillis = if (runMotion) 160 else 0),
         label = "password_menu_section_arrow"
     )
     Column(
@@ -77,21 +82,15 @@ internal fun PasswordMenuSection(
                 modifier = Modifier.graphicsLayer { rotationZ = arrowRotation }
             )
         }
-        if (animate) {
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically(animationSpec = tween(160)) + fadeIn(animationSpec = tween(100)),
-                exit = shrinkVertically(animationSpec = tween(120)) + fadeOut(animationSpec = tween(80))
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                    content = content
-                )
-            }
-        } else if (expanded) {
-            // 持久化状态加载完成前用纯 if/else 显示，
-            // 避免 visible 从 true 突变到 false 触发 AnimatedVisibility 的退出动画。
+        // Keep the content mounted when persisted expansion settings finish loading.
+        // Switching between a plain Column and AnimatedVisibility recreated every chip.
+        val visibility = remember { MutableTransitionState(expanded) }
+        visibility.targetState = expanded
+        AnimatedVisibility(
+            visibleState = visibility,
+            enter = if (runMotion) expandVertically(animationSpec = tween(160)) + fadeIn(animationSpec = tween(100)) else EnterTransition.None,
+            exit = if (runMotion) shrinkVertically(animationSpec = tween(120)) + fadeOut(animationSpec = tween(80)) else ExitTransition.None
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(0.dp),

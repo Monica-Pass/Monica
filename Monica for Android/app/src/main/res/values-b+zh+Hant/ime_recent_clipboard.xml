@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">最近複製的內容</string>
+    <string name="ime_clipboard_paste">貼上最近複製的內容</string>
+    <string name="ime_clipboard_dismiss">關閉剪貼簿提示</string>
+</resources>

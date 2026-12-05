@@ -198,3 +198,6 @@ Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/export/*
 !Monica for Android/app/src/androidTest/java/takagi/ru/monica/bitwarden/export/
 Monica for Android/app/src/androidTest/java/takagi/ru/monica/bitwarden/export/*
 !Monica for Android/app/src/androidTest/java/takagi/ru/monica/bitwarden/export/BitwardenJsonTransferInstrumentedTest.kt
+!Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenCustomFieldRecoveryTest.kt
+!Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/BitwardenCipherAuthenticationTest.kt
+!Monica for Android/app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenUpgradeBackupTest.kt

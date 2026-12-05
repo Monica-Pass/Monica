@@ -183,11 +183,11 @@ class MdbxPasswordEditorInstrumentedTest : MdbxAutofillFixture() {
         assertFalse(editor.isOpen)
         assertTrue(editor.entries().isEmpty())
         assertTrue(database.passwordEntryDao().getByMdbxDatabaseIdSync(f.databaseId).isEmpty())
-        // The commit is durable, but revocation must also release the private readback cache.
-        for (name in listOf("pending", "committed")) {
-            val field = MdbxPasswordEditor::class.java.getDeclaredField(name).apply { isAccessible = true }
-            assertNull("Late payload retained in $name", field.get(editor))
-        }
+        // Revoked callers cannot access committed plaintext; recovery keeps only encrypted IDs/hashes.
+        assertTrue(runCatching { editor.save(f.databaseId, listOf(draft to emptyList())) }.isFailure)
+        val pending = requireNotNull(MdbxOperationJournal(context, security, "password").read(f.databaseId))
+        assertEquals(1, pending.targets.size)
+        assertFalse(pending.toString().contains("late-secret"))
         native(f) { v ->
             assertEquals(before + 1, v.listCommitHistory(100u, null).items.size)
             assertEquals(2, readMdbxNativeBrowser(v).objects.size)
@@ -215,4 +215,48 @@ class MdbxPasswordEditorInstrumentedTest : MdbxAutofillFixture() {
         assertTrue(database.passwordEntryDao().getPasswordEntryById(sibling.id)!!.isDeleted)
         assertEquals(first.replicaGroupId, database.passwordEntryDao().getPasswordEntryById(first.id)!!.replicaGroupId)
     }
+    @Test fun reopenedEditorRecoversCommittedCreateAndKeepsLaterPeerChange() = runBlocking {
+        val f = fixture()
+        val draft = PasswordEntry(title = "New original", username = "user", password = "synthetic",
+            website = "", mdbxDatabaseId = f.databaseId, mdbxFolderId = f.folderId)
+        SessionManager.markUnlocked(); Mdbx2NativeReadSessions.updateForeground(true)
+        val first = MdbxPasswordEditor(context, database, security) { _, _ -> throw java.io.IOException("synthetic readback failure") }
+        first.begin().use { assertTrue(runCatching { first.save(f.databaseId, listOf(draft to emptyList())) }.isFailure) }
+        val journal = MdbxOperationJournal(context, security, "password")
+        val id = requireNotNull(journal.read(f.databaseId)).targets.single().objectId
+        native(f) { v -> v.executeWriteOperation(UUID.randomUUID().toString(), "independent-peer", listOf(
+            MdbxWriteCommand.UpdateEntry(id, f.folderId, "login", "Later peer", """{"password_plain":"peer","future":900719925474099312345}"""))) }
+        val commits = native(f) { it.diagnosticsSummary().commitCount }
+        val second = MdbxPasswordEditor(context, database, security)
+        val saved = second.begin().use { second.save(f.databaseId, listOf(draft to emptyList())).single() }
+        assertEquals("Later peer", saved.title)
+        assertEquals("peer", security.decryptData(saved.password))
+        assertEquals(commits, native(f) { it.diagnosticsSummary().commitCount })
+        assertNull(journal.read(f.databaseId))
+        assertEquals(1, database.passwordEntryDao().getByMdbxDatabaseIdSync(f.databaseId).size)
+    }
+
+    @Test fun repositoryActionsPreserveExtensionsRejectStaleAndRestoreNativeTombstone() = runBlocking {
+        val f = fixture(payload = """{"password_plain":"original","future":{"big":900719925474099312345},"custom_fields":[{"title":"vendor","value":"kept","uuid":"stable"}]}""")
+        val row = mirror(f)
+        SessionManager.markUnlocked(); Mdbx2NativeReadSessions.updateForeground(true)
+        val actions = MdbxPasswordActions(context, database, security)
+        val loaded = actions.load(row)
+        val before = native(f) { it.diagnosticsSummary().commitCount }
+        val saved = actions.save(listOf(loaded.copy(isFavorite = true))).single()
+        assertEquals(before + 1uL, native(f) { it.diagnosticsSummary().commitCount })
+        assertTrue(runCatching { actions.save(listOf(loaded.copy(title = "stale"))) }.isFailure)
+        val original = native(f) { readMdbxNativeObject(it, f.objectId).payload }
+        actions.delete(listOf(saved))
+        val deleted = actions.load(saved)
+        assertTrue(deleted.isDeleted)
+        val restored = actions.save(listOf(deleted.copy(isDeleted = false))).single()
+        assertEquals(saved.id, restored.id)
+        assertFalse(restored.isDeleted)
+        assertEquals(listOf(saved.id), database.passwordEntryDao().getAllByMdbxDatabaseIdSync(f.databaseId).map { it.id })
+        assertEquals(original, native(f) { readMdbxNativeObject(it, f.objectId).payload })
+        assertTrue(original.contains("900719925474099312345"))
+        assertTrue(original.contains("stable"))
+    }
+
 }

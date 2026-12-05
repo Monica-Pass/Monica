@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">Copié récemment</string>
+    <string name="ime_clipboard_paste">Coller le contenu récemment copié</string>
+    <string name="ime_clipboard_dismiss">Masquer la suggestion du presse-papiers</string>
+</resources>

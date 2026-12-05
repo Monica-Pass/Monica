@@ -25,7 +25,7 @@ class QuickSetupPresetTest {
 
     @Test fun switchingPresetsDoesNotLeakPreviousTabsOrAggregateMode() {
         for (first in QuickSetupPreset.entries) for (second in QuickSetupPreset.entries) {
-            val initial = AppSettings(passwordPageAggregateEnabled = true, autoHideBottomNavWhenSingleTab = true,
+            val initial = AppSettings(autoHideBottomNavWhenSingleTab = true,
                 vaultV2LayoutMode = VaultV2LayoutMode.HIERARCHICAL)
             val selected = second.applyTo(first.applyTo(initial))
             assertEquals(second.tabs, selected.quickSetupVisibleTabs())

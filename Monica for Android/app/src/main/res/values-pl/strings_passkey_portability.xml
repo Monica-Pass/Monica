@@ -16,4 +16,6 @@
     <string name="passkey_portability_restricted">Transfer ograniczony</string>
     <string name="passkey_portability_unknown">Nie zweryfikowano</string>
     <string name="passkey_portability_unknown_hint">Nie można było sprawdzić możliwości klucza. Odblokuj źródłową bazę danych i spróbuj ponownie.</string>
+    <string name="passkey_verifying_identity">Weryfikowanie tożsamości…</string>
+    <string name="passkey_signing_in">Logowanie…</string>
 </resources>

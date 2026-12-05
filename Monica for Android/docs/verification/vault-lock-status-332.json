@@ -1,0 +1,177 @@
+{
+  "status": "complete",
+  "date": "2026-11-28",
+  "version": "1.0.332 unreleased",
+  "scope": "Monica Android and canonical F-Droid; client UI and existing authorization calls only",
+  "sharedFiles": [
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/PasswordQuickFolderSections.kt",
+      "sha256": "61c8f37a40d4366b9923a958a665255c0a792f27fe6fdd395f739bddee4fc10e"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/PasswordListMainPane.kt",
+      "sha256": "b54328e80a2cb06389460e83f46a0dec5b2a85519491e431c7d60aec792d6a7d"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/PasswordListContent.kt",
+      "sha256": "f4bcf1eae04b7cef267ae45420c6151355d0b5d93ef5d5a43f7c87d8f448cb36"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt",
+      "sha256": "45af9ec54f4950ae0e6988c50d009d5546793696518ddfa0c184a0804dc65d33"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/DatabaseLockStatus.kt",
+      "sha256": "a5e39f0acfbf1b890f1bffc7184e5f8234382d267e41d6ef21130327feed02f1"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/credentialexchange/DatabaseLockStatusUiTest.kt",
+      "sha256": "bfed2a26d80dd3da7824bd07fb20ae3e809444d01d9b2cedb635097af754e8f3"
+    }
+  ],
+  "editions": {
+    "main": {
+      "jvmTests": 26,
+      "jvmSuites": [
+        {
+          "name": "takagi.ru.monica.bitwarden.service.BitwardenAccountSessionGuardTest",
+          "tests": "16",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.keepass.KeePassRecordCountCacheTest",
+          "tests": "6",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.ui.password.KeePassListRetentionTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        }
+      ],
+      "deviceRuns": [
+        {
+          "label": "main-lock-final02",
+          "tests": 10,
+          "runnerSeconds": 17.738,
+          "elapsedSeconds": 20.47464490000857
+        },
+        {
+          "label": "main-status-regression01",
+          "tests": 7,
+          "runnerSeconds": 10.986,
+          "elapsedSeconds": 13.75046760000987
+        }
+      ],
+      "distinctDeviceTests": 17,
+      "apks": [
+        {
+          "file": "Monica-Android-x86_64-1.0.332-26112812-99.APK",
+          "sha256": "b85eef972c31e9557f1f64c875aaf02b49f7e5e555f1b5bd547ff4db41f679d1",
+          "bytes": 92961735
+        },
+        {
+          "file": "app-debug-androidTest.apk",
+          "sha256": "ed7444083f030883aac3a2f801a8b00cc6283530a6cc306857272cbcab363fd4",
+          "bytes": 13909046
+        }
+      ]
+    },
+    "fd": {
+      "jvmTests": 26,
+      "jvmSuites": [
+        {
+          "name": "takagi.ru.monica.bitwarden.service.BitwardenAccountSessionGuardTest",
+          "tests": "16",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.keepass.KeePassRecordCountCacheTest",
+          "tests": "6",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.ui.password.KeePassListRetentionTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        }
+      ],
+      "deviceRuns": [
+        {
+          "label": "fd-lock01",
+          "tests": 10,
+          "runnerSeconds": 19.026,
+          "elapsedSeconds": 21.65203160000965
+        },
+        {
+          "label": "fd-status-regression01",
+          "tests": 7,
+          "runnerSeconds": 10.122,
+          "elapsedSeconds": 12.536270699987654
+        }
+      ],
+      "distinctDeviceTests": 17,
+      "apks": [
+        {
+          "file": "Monica-Android-x86_64-1.0.332.apk",
+          "sha256": "522f3af09c139573e6ea8b6d513cc4aaaad24c5f3ea8c2f5b650fe3194d5242a",
+          "bytes": 88463952
+        },
+        {
+          "file": "app-debug-androidTest.apk",
+          "sha256": "fbd53e7b5b9c30a8415bb8860e38ab5f0e95c2413550336075b7e3e7642bab61",
+          "bytes": 12579963
+        }
+      ]
+    }
+  },
+  "device": {
+    "type": "existing MuMu instance 0",
+    "api": 35,
+    "abi": "x86_64",
+    "syntheticOnly": true,
+    "removedOwnedUser": 18,
+    "originalUsersPreserved": [
+      0,
+      10,
+      11,
+      12,
+      16
+    ],
+    "emulatorLeftRunning": true
+  },
+  "limitations": [
+    "Debug only; no new R8 release upgrade verification, physical/OEM device or real remote account tests",
+    "Full-page integration exercised Bitwarden in both password list and VaultV2; KeePass and app-lock paths exercised shared production state and components",
+    "KeePass fixture is an empty synthetic original file; MDBX lock test compares registration metadata, not a new engine write test",
+    "Global git diff --check still reports pre-existing generated MDBX UniFFI whitespace; task files pass scoped checks"
+  ],
+  "deviations": [
+    "Initial JVM wildcard named a nonexistent BitwardenAuthSessionGateTest; corrected to real BitwardenAccountSessionGuardTest, both editions passed all 26 selected methods",
+    "Initial Compose dialog capture selected the underlying window; changed to UiAutomation screenshots and visually checked actual dialogs",
+    "First device user deletion returned nonzero after stop; rechecked and retried successfully; original stdout was not retained",
+    "First static-check helper used Windows default encoding and failed; reran explicit UTF-8 successfully"
+  ],
+  "notPerformed": [
+    "subagents",
+    "KMP changes",
+    "database format/schema changes",
+    "MDBX thread message",
+    "commit",
+    "push",
+    "release",
+    "APK delivery"
+  ]
+}

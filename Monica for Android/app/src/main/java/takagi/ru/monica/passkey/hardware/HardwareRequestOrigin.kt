@@ -57,7 +57,8 @@ object HardwareRequestOrigin {
     }
 
     @RequiresApi(34)
-    fun resolve(context: Context, caller: CallingAppInfo, rpId: String, suppliedHash: ByteArray?): String {
+    fun resolve(context: Context, caller: CallingAppInfo, rpId: String, suppliedHash: ByteArray?,
+        requireLoginDelegation: Boolean = false): String {
         val rules = suffixes ?: synchronized(this) {
             suffixes ?: context.assets.open("hardware_passkey_public_suffix_list.dat").bufferedReader().useLines { lines ->
                 lines.map(String::trim).filter { it.isNotEmpty() && !it.startsWith("//") }.mapNotNull { rule ->
@@ -93,19 +94,20 @@ object HardwareRequestOrigin {
             }
             val bytes = output.toByteArray()
             require(bytes.size <= 262144)
-            require(associated(JSONArray(String(bytes, Charsets.UTF_8)), caller.packageName, fingerprint)) { "App not associated with RP" }
+            require(associated(JSONArray(String(bytes, Charsets.UTF_8)), caller.packageName, fingerprint, requireLoginDelegation)) { "App not associated with RP" }
         }
         return "android:apk-key-hash:" + Base64.encodeToString(hash, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
     }
 
-    internal fun associated(statements: JSONArray, packageName: String, fingerprint: String): Boolean =
+    internal fun associated(statements: JSONArray, packageName: String, fingerprint: String, requireLoginDelegation: Boolean = false): Boolean =
         (0 until statements.length()).any { index ->
             val statement = statements.optJSONObject(index) ?: return@any false
             val target = statement.optJSONObject("target") ?: return@any false
             val relation = statement.optJSONArray("relation") ?: return@any false
             val hashes = target.optJSONArray("sha256_cert_fingerprints") ?: return@any false
             target.optString("namespace") == "android_app" && target.optString("package_name") == packageName &&
-                (0 until relation.length()).any { relation.optString(it) in listOf("delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds") } &&
+                (0 until relation.length()).any { relation.optString(it) == "delegate_permission/common.get_login_creds" ||
+                    (!requireLoginDelegation && relation.optString(it) == "delegate_permission/common.handle_all_urls") } &&
                 (0 until hashes.length()).any { hashes.optString(it).equals(fingerprint, ignoreCase = true) }
         }
 }

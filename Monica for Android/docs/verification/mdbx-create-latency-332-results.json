@@ -1,0 +1,1976 @@
+{
+  "status": "complete",
+  "scope": "Android + canonical FD; diagnostic tests only; no production changes, KMP or subagents",
+  "sourceSha256": "c03ab36261a64528b401a3dac12dc00669642ab84394248efacab40f8977afeb",
+  "device": {
+    "before": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123"
+    },
+    "initial": "0",
+    "testUser": "14",
+    "pid": 51792,
+    "api": "35",
+    "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+    "status": "complete",
+    "currentUser": "0",
+    "finalUsers": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123"
+    },
+    "removedOwnedUser": "14",
+    "mumuStillRunning": true
+  },
+  "editions": {
+    "main": {
+      "installed": {
+        "user": "14",
+        "package": "takagi.ru.monica.folderbackupmain33220261126.localedebug",
+        "outputs": [
+          {
+            "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\main\\app\\Monica-Android-x86_64-1.0.332-26112812-99.APK",
+            "sha256": "854d72ac92558aafe647aaf3bdb23f26c203390b696bb8f223bfe9da23773b52"
+          },
+          {
+            "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\main\\test\\app-debug-androidTest.apk",
+            "sha256": "541c0975e65b7cec13d85d18a4002af52fdddd63c3f502c5617d818bd95374fb"
+          }
+        ]
+      },
+      "runs": [
+        {
+          "label": "main-current-latency01",
+          "tests": 6,
+          "runnerSeconds": 8.902,
+          "sha256": "612d4aeb289e646baf681d0b76de5f90a93c752cfe31f2b1e79472942bc89084"
+        },
+        {
+          "label": "main-path-timing02",
+          "tests": 2,
+          "runnerSeconds": 12.221,
+          "sha256": "06ca1d7db82cdb9a4d04e1e3f571d40fc814f90f0970bf010e41ea1adbb5b15c"
+        }
+      ],
+      "smallBaseline": [
+        {
+          "api": 35,
+          "mode": "SKY",
+          "samples": [
+            {
+              "phase": "session",
+              "index": 0,
+              "beforeBodyMs": 14.552043,
+              "nativeMs": 6.164313,
+              "finalizeMs": 4.126474,
+              "totalMs": 24.844857
+            },
+            {
+              "phase": "create",
+              "index": 0,
+              "totalMs": 54.002762
+            },
+            {
+              "phase": "edit",
+              "index": 0,
+              "totalMs": 70.573675
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 0,
+              "totalMs": 40.756247
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 0,
+              "totalMs": 9.757642
+            },
+            {
+              "phase": "session",
+              "index": 1,
+              "beforeBodyMs": 5.690991,
+              "nativeMs": 4.967289,
+              "finalizeMs": 3.664755,
+              "totalMs": 14.324952
+            },
+            {
+              "phase": "create",
+              "index": 1,
+              "totalMs": 55.003619
+            },
+            {
+              "phase": "edit",
+              "index": 1,
+              "totalMs": 61.244201
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 1,
+              "totalMs": 38.663813
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 1,
+              "totalMs": 9.977518
+            },
+            {
+              "phase": "session",
+              "index": 2,
+              "beforeBodyMs": 4.789308,
+              "nativeMs": 7.751506,
+              "finalizeMs": 3.797742,
+              "totalMs": 16.344865
+            },
+            {
+              "phase": "create",
+              "index": 2,
+              "totalMs": 58.030392
+            },
+            {
+              "phase": "edit",
+              "index": 2,
+              "totalMs": 71.602406
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 2,
+              "totalMs": 51.072336
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 2,
+              "totalMs": 14.434037
+            }
+          ]
+        },
+        {
+          "api": 35,
+          "mode": "MULTI",
+          "samples": [
+            {
+              "phase": "session",
+              "index": 0,
+              "beforeBodyMs": 113.170156,
+              "nativeMs": 10.861549,
+              "finalizeMs": 7.28296,
+              "totalMs": 131.317231
+            },
+            {
+              "phase": "create",
+              "index": 0,
+              "totalMs": 91.225012
+            },
+            {
+              "phase": "edit",
+              "index": 0,
+              "totalMs": 87.792177
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 0,
+              "totalMs": 63.74111
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 0,
+              "totalMs": 20.653561
+            },
+            {
+              "phase": "session",
+              "index": 1,
+              "beforeBodyMs": 4.18004,
+              "nativeMs": 7.893883,
+              "finalizeMs": 5.684267,
+              "totalMs": 17.760444
+            },
+            {
+              "phase": "create",
+              "index": 1,
+              "totalMs": 65.403164
+            },
+            {
+              "phase": "edit",
+              "index": 1,
+              "totalMs": 91.018282
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 1,
+              "totalMs": 44.400977
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 1,
+              "totalMs": 14.44548
+            },
+            {
+              "phase": "session",
+              "index": 2,
+              "beforeBodyMs": 3.870701,
+              "nativeMs": 7.394751,
+              "finalizeMs": 4.281819,
+              "totalMs": 15.549606
+            },
+            {
+              "phase": "create",
+              "index": 2,
+              "totalMs": 58.370827
+            },
+            {
+              "phase": "edit",
+              "index": 2,
+              "totalMs": 79.769535
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 2,
+              "totalMs": 43.675401
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 2,
+              "totalMs": 12.546872
+            }
+          ]
+        }
+      ],
+      "finalPathTimings": [
+        {
+          "seedObjects": 1,
+          "seedIndividualCommits": 0,
+          "mode": "MULTI",
+          "api": 35,
+          "samples": [
+            {
+              "external": false,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 115.875175,
+              "nativeMs": 12.327578,
+              "finalizeMs": 8.006764,
+              "totalMs": 136.268929
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 184.82217
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 11.4417
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 9.654529
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 5.775867,
+              "nativeMs": 7.642266,
+              "finalizeMs": 7.72715,
+              "totalMs": 21.182417
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 60.2058
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 11.104709
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 8.038723
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 4.871584,
+              "nativeMs": 6.684101,
+              "finalizeMs": 5.259266,
+              "totalMs": 16.845797
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 69.880165
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 13.316303
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 8.337622
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 50.95945
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 49.847931
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 46.639491
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 107.851278,
+              "nativeMs": 7.8236,
+              "finalizeMs": 167.08085,
+              "totalMs": 282.783494
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 328.538051
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 7.098743
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 6.480516
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 5.092176,
+              "nativeMs": 5.093058,
+              "finalizeMs": 163.074312,
+              "totalMs": 173.285321
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 224.764582
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.723287
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 6.393071
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 5.907559,
+              "nativeMs": 6.569363,
+              "finalizeMs": 183.620892,
+              "totalMs": 196.125635
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 231.934267
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.003657
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 7.14534
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 86.109659
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 80.362722
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 78.480084
+            }
+          ]
+        },
+        {
+          "seedObjects": 501,
+          "seedIndividualCommits": 500,
+          "mode": "MULTI",
+          "api": 35,
+          "samples": [
+            {
+              "external": false,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 113.607328,
+              "nativeMs": 7.594891,
+              "finalizeMs": 3.90361,
+              "totalMs": 125.136244
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 149.402266
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 7.014715
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 14.332686
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 3.315507,
+              "nativeMs": 6.488811,
+              "finalizeMs": 3.603133,
+              "totalMs": 13.434022
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 48.932604
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 7.31273
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 13.395205
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 3.662815,
+              "nativeMs": 6.678737,
+              "finalizeMs": 4.027091,
+              "totalMs": 14.398869
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 43.194461
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 6.084522
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 13.024071
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 43.209842
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 42.607979
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 39.616736
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 108.970638,
+              "nativeMs": 7.246063,
+              "finalizeMs": 833.806745,
+              "totalMs": 950.05266
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 996.812868
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 6.303444
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 13.243324
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 5.146635,
+              "nativeMs": 6.939974,
+              "finalizeMs": 821.640866,
+              "totalMs": 833.759486
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 876.67996
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 7.379538
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 12.58557
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 4.701846,
+              "nativeMs": 5.895938,
+              "finalizeMs": 837.512739,
+              "totalMs": 848.135174
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 889.020248
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 7.955318
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 13.076296
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 123.127788
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 115.111273
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 118.622124
+            }
+          ]
+        }
+      ],
+      "initialInterleavedTimings": [
+        {
+          "seedObjects": 1,
+          "seedIndividualCommits": 0,
+          "mode": "MULTI",
+          "api": 35,
+          "samples": [
+            {
+              "external": false,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 147.611826,
+              "nativeMs": 13.528398,
+              "finalizeMs": 9.601386,
+              "totalMs": 170.82315
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 209.04225
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 14.059757
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 9.550844
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 6.091783,
+              "nativeMs": 7.483651,
+              "finalizeMs": 6.521625,
+              "totalMs": 20.148907
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 61.806327
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 10.344674
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 8.547136
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 4.964026,
+              "nativeMs": 7.392919,
+              "finalizeMs": 5.428349,
+              "totalMs": 17.814819
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 54.389097
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.259541
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 6.80384
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 123.984095,
+              "nativeMs": 7.742277,
+              "finalizeMs": 159.404917,
+              "totalMs": 291.210823
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 339.494634
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 9.261089
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 6.905496
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 6.516424,
+              "nativeMs": 6.394382,
+              "finalizeMs": 164.916539,
+              "totalMs": 177.858132
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 229.418209
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.93081
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 6.628321
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 6.289608,
+              "nativeMs": 6.141022,
+              "finalizeMs": 185.315561,
+              "totalMs": 197.777196
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 246.249587
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.432232
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 7.36569
+            }
+          ]
+        },
+        {
+          "seedObjects": 501,
+          "seedIndividualCommits": 500,
+          "mode": "MULTI",
+          "api": 35,
+          "samples": [
+            {
+              "external": false,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 116.372931,
+              "nativeMs": 9.552131,
+              "finalizeMs": 4.943137,
+              "totalMs": 130.892844
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 173.495892
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 8.554737
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 14.695123
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 3.71756,
+              "nativeMs": 7.744152,
+              "finalizeMs": 4.561965,
+              "totalMs": 16.055729
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 52.939185
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.382892
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 14.886339
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 3.572981,
+              "nativeMs": 6.970294,
+              "finalizeMs": 3.948104,
+              "totalMs": 14.515583
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 57.566378
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 8.593061
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 16.199511
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 122.551782,
+              "nativeMs": 8.899008,
+              "finalizeMs": 1008.475497,
+              "totalMs": 1139.961261
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 1309.491208
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 10.655161
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 18.584363
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 8.77788,
+              "nativeMs": 11.719382,
+              "finalizeMs": 1003.844637,
+              "totalMs": 1024.397696
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 1109.963044
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.554176
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 17.959084
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 7.02409,
+              "nativeMs": 8.658688,
+              "finalizeMs": 1029.790387,
+              "totalMs": 1045.506934
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 1237.324555
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 11.322919
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 18.138648
+            }
+          ]
+        }
+      ]
+    },
+    "fd": {
+      "installed": {
+        "user": "14",
+        "package": "takagi.ru.monica.folderbackupfd33220261126.localedebug",
+        "outputs": [
+          {
+            "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+            "sha256": "53832511cf4909c707dfc16c8f0a603b00bf1af59515078511b526b377bb3612"
+          },
+          {
+            "path": "D:\\MonicaEvidence\\20261128-autofill-candidate-retry\\fd\\test\\app-debug-androidTest.apk",
+            "sha256": "663edce795c0b7c1db0a356e7f3f31044fa60aaa137e01f923670ab0d2d8caea"
+          }
+        ]
+      },
+      "runs": [
+        {
+          "label": "fd-current-latency01",
+          "tests": 6,
+          "runnerSeconds": 8.628,
+          "sha256": "c437a9783cdbc40a533e7366feb96b336f94f8f7507fbd1704a5c3f6dbdbbc88"
+        },
+        {
+          "label": "fd-path-timing02",
+          "tests": 2,
+          "runnerSeconds": 12.482,
+          "sha256": "20bc002f017d5d627881115a36159d2e18dd9deeb79095f1b4dd254d468beacd"
+        }
+      ],
+      "smallBaseline": [
+        {
+          "api": 35,
+          "mode": "SKY",
+          "samples": [
+            {
+              "phase": "session",
+              "index": 0,
+              "beforeBodyMs": 14.742865,
+              "nativeMs": 7.130962,
+              "finalizeMs": 4.975928,
+              "totalMs": 26.853251
+            },
+            {
+              "phase": "create",
+              "index": 0,
+              "totalMs": 55.932146
+            },
+            {
+              "phase": "edit",
+              "index": 0,
+              "totalMs": 70.664897
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 0,
+              "totalMs": 44.406683
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 0,
+              "totalMs": 12.048651
+            },
+            {
+              "phase": "session",
+              "index": 1,
+              "beforeBodyMs": 3.532969,
+              "nativeMs": 5.213814,
+              "finalizeMs": 3.841716,
+              "totalMs": 12.590741
+            },
+            {
+              "phase": "create",
+              "index": 1,
+              "totalMs": 64.855451
+            },
+            {
+              "phase": "edit",
+              "index": 1,
+              "totalMs": 67.494348
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 1,
+              "totalMs": 48.324385
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 1,
+              "totalMs": 11.569836
+            },
+            {
+              "phase": "session",
+              "index": 2,
+              "beforeBodyMs": 3.203935,
+              "nativeMs": 5.260302,
+              "finalizeMs": 3.674067,
+              "totalMs": 12.140341
+            },
+            {
+              "phase": "create",
+              "index": 2,
+              "totalMs": 52.260347
+            },
+            {
+              "phase": "edit",
+              "index": 2,
+              "totalMs": 68.377084
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 2,
+              "totalMs": 38.893406
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 2,
+              "totalMs": 9.803439
+            }
+          ]
+        },
+        {
+          "api": 35,
+          "mode": "MULTI",
+          "samples": [
+            {
+              "phase": "session",
+              "index": 0,
+              "beforeBodyMs": 114.700929,
+              "nativeMs": 11.982942,
+              "finalizeMs": 6.512406,
+              "totalMs": 133.198615
+            },
+            {
+              "phase": "create",
+              "index": 0,
+              "totalMs": 92.784886
+            },
+            {
+              "phase": "edit",
+              "index": 0,
+              "totalMs": 89.28228
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 0,
+              "totalMs": 62.25116
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 0,
+              "totalMs": 24.923795
+            },
+            {
+              "phase": "session",
+              "index": 1,
+              "beforeBodyMs": 6.562813,
+              "nativeMs": 8.619502,
+              "finalizeMs": 7.872753,
+              "totalMs": 23.05699
+            },
+            {
+              "phase": "create",
+              "index": 1,
+              "totalMs": 73.638963
+            },
+            {
+              "phase": "edit",
+              "index": 1,
+              "totalMs": 98.359994
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 1,
+              "totalMs": 51.13696
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 1,
+              "totalMs": 14.3226
+            },
+            {
+              "phase": "session",
+              "index": 2,
+              "beforeBodyMs": 3.619299,
+              "nativeMs": 5.415568,
+              "finalizeMs": 4.35676,
+              "totalMs": 13.393753
+            },
+            {
+              "phase": "create",
+              "index": 2,
+              "totalMs": 62.674433
+            },
+            {
+              "phase": "edit",
+              "index": 2,
+              "totalMs": 83.8978
+            },
+            {
+              "phase": "nativeEditorCreate",
+              "index": 2,
+              "totalMs": 47.115898
+            },
+            {
+              "phase": "nativeEditorRefresh",
+              "index": 2,
+              "totalMs": 15.222606
+            }
+          ]
+        }
+      ],
+      "finalPathTimings": [
+        {
+          "seedObjects": 1,
+          "seedIndividualCommits": 0,
+          "mode": "MULTI",
+          "api": 35,
+          "samples": [
+            {
+              "external": false,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 117.752967,
+              "nativeMs": 11.319357,
+              "finalizeMs": 7.115375,
+              "totalMs": 136.244733
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 181.821437
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 10.696944
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 9.159243
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 5.535888,
+              "nativeMs": 7.181172,
+              "finalizeMs": 6.936115,
+              "totalMs": 19.704601
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 58.191026
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 10.317297
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 7.42032
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 5.511622,
+              "nativeMs": 7.144688,
+              "finalizeMs": 5.81559,
+              "totalMs": 18.524517
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 62.263414
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.768077
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 10.645262
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 57.295787
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 50.362716
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 52.000017
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 120.452022,
+              "nativeMs": 7.038451,
+              "finalizeMs": 162.93608,
+              "totalMs": 290.46396
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 335.186203
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 10.462202
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 7.149696
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 6.01152,
+              "nativeMs": 5.675619,
+              "finalizeMs": 179.684135,
+              "totalMs": 191.398077
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 238.241231
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 8.713897
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 5.790932
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 5.253169,
+              "nativeMs": 5.863712,
+              "finalizeMs": 176.906467,
+              "totalMs": 188.047824
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 228.593389
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 7.729232
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 6.036738
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 76.454728
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 74.823003
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 76.049269
+            }
+          ]
+        },
+        {
+          "seedObjects": 501,
+          "seedIndividualCommits": 500,
+          "mode": "MULTI",
+          "api": 35,
+          "samples": [
+            {
+              "external": false,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 124.400574,
+              "nativeMs": 8.638478,
+              "finalizeMs": 4.970178,
+              "totalMs": 138.034194
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 153.969217
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 6.269207
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 13.313685
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 7.779969,
+              "nativeMs": 6.97967,
+              "finalizeMs": 3.905833,
+              "totalMs": 18.701762
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 41.533375
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 6.855966
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 12.333832
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 3.412977,
+              "nativeMs": 5.8398,
+              "finalizeMs": 3.538163,
+              "totalMs": 12.819287
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 40.301217
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 6.082221
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 12.41459
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 44.995083
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 42.723059
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 40.170444
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 127.553218,
+              "nativeMs": 8.119492,
+              "finalizeMs": 920.628024,
+              "totalMs": 1056.364643
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 1010.183318
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 5.548167
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 11.67149
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 4.093731,
+              "nativeMs": 5.978686,
+              "finalizeMs": 836.039688,
+              "totalMs": 846.137828
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 896.388001
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 6.082412
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 12.034447
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 3.817182,
+              "nativeMs": 5.659277,
+              "finalizeMs": 857.5135,
+              "totalMs": 867.015995
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 897.953616
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 7.23804
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 12.694721
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 114.993104
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 110.060495
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerConsecutiveSave",
+              "totalMs": 114.31123
+            }
+          ]
+        }
+      ],
+      "initialInterleavedTimings": [
+        {
+          "seedObjects": 1,
+          "seedIndividualCommits": 0,
+          "mode": "MULTI",
+          "api": 35,
+          "samples": [
+            {
+              "external": false,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 124.663221,
+              "nativeMs": 11.330797,
+              "finalizeMs": 7.781117,
+              "totalMs": 143.831743
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 194.131553
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 12.378829
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 10.757399
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 6.186253,
+              "nativeMs": 7.347435,
+              "finalizeMs": 9.11057,
+              "totalMs": 22.698282
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 77.471936
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.977086
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 8.194072
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 4.712117,
+              "nativeMs": 6.970249,
+              "finalizeMs": 6.29384,
+              "totalMs": 18.005194
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 62.530167
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.74965
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 7.766398
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 127.794228,
+              "nativeMs": 7.760118,
+              "finalizeMs": 174.679372,
+              "totalMs": 310.274031
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 367.148921
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 11.46614
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 8.043729
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 7.968669,
+              "nativeMs": 7.561402,
+              "finalizeMs": 172.333643,
+              "totalMs": 187.903518
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 251.561643
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.952108
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 7.639861
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 7.296401,
+              "nativeMs": 7.153873,
+              "finalizeMs": 215.769217,
+              "totalMs": 230.25751
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 233.769568
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.128465
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 6.626948
+            }
+          ]
+        },
+        {
+          "seedObjects": 501,
+          "seedIndividualCommits": 500,
+          "mode": "MULTI",
+          "api": 35,
+          "samples": [
+            {
+              "external": false,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 129.379531,
+              "nativeMs": 8.874218,
+              "finalizeMs": 5.810153,
+              "totalMs": 144.100418
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 184.026484
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 8.280282
+            },
+            {
+              "external": false,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 15.94059
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 4.396653,
+              "nativeMs": 7.053081,
+              "finalizeMs": 5.326116,
+              "totalMs": 16.807045
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 53.233792
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.144797
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 16.053779
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 4.021497,
+              "nativeMs": 8.803457,
+              "finalizeMs": 10.441819,
+              "totalMs": 23.29854
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 53.624824
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 8.835156
+            },
+            {
+              "external": false,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 16.100437
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "session",
+              "beforeBodyMs": 231.178289,
+              "nativeMs": 10.542205,
+              "finalizeMs": 1128.994959,
+              "totalMs": 1370.749305
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "managerSave",
+              "totalMs": 1147.668487
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "detail",
+              "totalMs": 8.721377
+            },
+            {
+              "external": true,
+              "cold": true,
+              "phase": "browser",
+              "totalMs": 15.620154
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 6.560674,
+              "nativeMs": 8.640008,
+              "finalizeMs": 966.077393,
+              "totalMs": 981.36247
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 1266.047823
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 9.082411
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 15.344265
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "session",
+              "beforeBodyMs": 6.530898,
+              "nativeMs": 8.21582,
+              "finalizeMs": 1012.884813,
+              "totalMs": 1027.673055
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "managerSave",
+              "totalMs": 1008.147437
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "detail",
+              "totalMs": 8.605794
+            },
+            {
+              "external": true,
+              "cold": false,
+              "phase": "browser",
+              "totalMs": 16.025591
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "Synthetic MuMu API35/x86_64 Debug, repo methods not full click-to-frame latency; no user vault or user installed version confirmation",
+    "Cold means retained handle invalidated, not process cold start or real timeout",
+    "Interleaved executor publications deliberately require remote merge; same-writer consecutive path measured separately",
+    "No native/format/KDF/authentication/recovery changes; no performance fix claimed",
+    "Initial test compile enum ambiguity corrected; original failed build retained",
+    "First user14 removal failed; confirmed stopped/current0 then retry succeeded; original MuMu kept running"
+  ]
+}

@@ -16,4 +16,6 @@
     <string name="passkey_portability_algorithm_hint">يجب أن تدعم الوجهة نفس خوارزمية المفتاح. يدعم النقل الحالي Bitwarden ES256 فقط.</string>
     <string name="passkey_portability_invalid_hint">تعارض خصائص النسخ الاحتياطي. يجب ألا يؤدي التوقيع إلى تغيير الخصائص المسجلة بصمت؛ احتفظ ببيانات اعتماد المصدر للاسترداد.</string>
     <string name="passkey_portability_unknown_hint">لا يمكن التحقق من القدرة الأساسية. افتح قاعدة البيانات المصدر وحاول مرة أخرى.</string>
+    <string name="passkey_verifying_identity">جارٍ التحقق من الهوية…</string>
+    <string name="passkey_signing_in">جارٍ تسجيل الدخول…</string>
 </resources>

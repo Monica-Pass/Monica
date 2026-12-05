@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">미완료 또는 미검증 — 성공한 백업이 아닙니다</string>
     <string name="folder_backup_permanent">수동 백업 · 영구 보관</string>
     <string name="folder_backup_restore">백업 복원</string>
+    <string name="folder_backup_new_password_hint">백업 전용 비밀번호를 사용하세요. 복원할 때 필요하니 안전하게 보관하세요.</string>
+    <string name="folder_backup_rules">백업 규칙</string>
 </resources>

@@ -1,0 +1,162 @@
+{
+  "task": "note-editor-m3e-333",
+  "date": "2026-12-04",
+  "editions": {
+    "main": {
+      "buildSeconds": 49.91452350001782,
+      "jvmTests": 20,
+      "jvmSuites": [
+        {
+          "name": "takagi.ru.monica.notes.domain.NoteCustomFieldsCodecTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.099"
+        },
+        {
+          "name": "takagi.ru.monica.ui.NoteBitwardenAutoSyncGuardTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.06"
+        },
+        {
+          "name": "takagi.ru.monica.ui.screens.SecureItemAttachmentUiGuardTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.016"
+        },
+        {
+          "name": "takagi.ru.monica.viewmodel.NoteEditorViewModelTest",
+          "tests": "10",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.14"
+        }
+      ],
+      "deviceTests": 9,
+      "deviceSeconds": 19.778,
+      "deviceReceipt": "main-device-1796374951319425200.txt",
+      "apks": {
+        "app/Monica-Android-x86_64-1.0.333-26120412-99.APK": "616c8a1d5fd063247e0288672a9ea4bccb12e3faeb436ea227759596b53337a4",
+        "test/app-debug-androidTest.apk": "b6427ebea39b32327659156a1df553ad48319cea935be820bf9ecb1616c9eb6a"
+      }
+    },
+    "fd": {
+      "buildSeconds": 56.2912314000132,
+      "jvmTests": 20,
+      "jvmSuites": [
+        {
+          "name": "takagi.ru.monica.notes.domain.NoteCustomFieldsCodecTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.132"
+        },
+        {
+          "name": "takagi.ru.monica.ui.NoteBitwardenAutoSyncGuardTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.071"
+        },
+        {
+          "name": "takagi.ru.monica.ui.screens.SecureItemAttachmentUiGuardTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.023"
+        },
+        {
+          "name": "takagi.ru.monica.viewmodel.NoteEditorViewModelTest",
+          "tests": "10",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.176"
+        }
+      ],
+      "deviceTests": 9,
+      "deviceSeconds": 20.174,
+      "deviceReceipt": "fd-device-1796375013091355900.txt",
+      "apks": {
+        "app/Monica-Android-x86_64-1.0.333.apk": "85007f887f6a951d20532e0dbb2e9c597f43762cc2d734c21f256346e93ff722",
+        "test/app-debug-androidTest.apk": "802e063c19acb28a71b711c0cc06089877ba83e31280e5f63c5b619e1671df82"
+      }
+    }
+  },
+  "authorship": "Claude Code default designed and implemented four UI files without a mockup. Codex reviewed, synchronized, tested, corrected 48dp tab targets and Markdown bullet-checkbox display parsing.",
+  "scope": "UI only; no schema, encryption, authentication, ViewModel, codec or draft-store changes.",
+  "limits": "MuMu Android 35 x86_64 Debug; synthetic data only. No physical device, OEM, R8, real cloud, camera/photo import or attachment upload validation.",
+  "sharedSha256": {
+    "app/src/main/java/takagi/ru/monica/ui/screens/AddEditNoteScreen.kt": "97c7bb05aebb218b53843d042192f58dad5c301a0b20ca8deda778e332236921",
+    "app/src/main/java/takagi/ru/monica/ui/screens/AddEditNoteSections.kt": "c88d18f44a5cd441e0f6d8dae8f13a1de2da586673c46d3e3de68a3699dbfbe2",
+    "app/src/main/java/takagi/ru/monica/ui/screens/AddEditNoteExpressiveComponents.kt": "6f4015e33277168c46ee17051f86a35f64090b403be59bd1c92adcfc98a172cd",
+    "app/src/main/java/takagi/ru/monica/ui/components/CustomFieldComponents.kt": "1e94cb5aad25fb3c1743c94970e53c2114a850350f50378ca23ea888af53cbfd",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/NoteEditorExpressiveTest.kt": "01e8e16d457be2b8c207a1a49d86ee6abc954ade4deeeeb1a3c5a55950eb0622",
+    "app/src/test/java/takagi/ru/monica/ui/NoteBitwardenAutoSyncGuardTest.kt": "672a1ac3c13932cc224e27f5d78772d01ef660d5018e598a34eaada353489ee0",
+    "app/src/main/java/takagi/ru/monica/ui/components/MarkdownPreviewText.kt": "e2acd3ef1b2d2a207f9dba562cbe6e1671f4c66c61f09aa4d2933f971912d9b2"
+  },
+  "cleanup": {
+    "completed": true,
+    "removedOwnedUser": "22",
+    "preservedUsers": [
+      "0",
+      "10",
+      "11",
+      "12",
+      "15",
+      "16",
+      "19"
+    ],
+    "displayRestored": {
+      "size": "Physical size: 1080x1920",
+      "density": "Physical density: 280",
+      "rotation": "lock 0",
+      "fixed": "default"
+    },
+    "fontRestored": "1.0",
+    "emulator": "left running",
+    "otherInstances": "untouched"
+  },
+  "failuresRetained": [
+    {
+      "receipt": "main-device-1796373764134185400.txt",
+      "failures": [
+        "keyboardKeepsTheBodyAndFormattingToolbarUsable(takagi.ru.monica.ui.screens.NoteEditorExpressiveTest):",
+        "largeTextLightEditorKeepsPreviewAndSaveReachable(takagi.ru.monica.ui.screens.NoteEditorExpressiveTest):",
+        "customFieldEntryKeepsValuesAndDeleteConfirmation(takagi.ru.monica.ui.screens.NoteEditorExpressiveTest):",
+        "imagePickerCancelAndBackDoNotCreateANote(takagi.ru.monica.ui.screens.NoteEditorExpressiveTest):",
+        "chineseDarkEmptyEditorRetainsAccessibleActions(takagi.ru.monica.ui.screens.NoteEditorExpressiveTest):",
+        "previewTaskAndFullscreenKeepTextSelectionAndEmbeddedMetadata(takagi.ru.monica.ui.screens.NoteEditorExpressiveTest):",
+        "newNoteSavesTitleBodyTagsAndFavoriteAndReopens(takagi.ru.monica.ui.screens.NoteEditorExpressiveTest):"
+      ]
+    },
+    {
+      "receipt": "main-device-1796373917136388400.txt",
+      "failures": [
+        "newNoteSavesTitleBodyTagsAndFavoriteAndReopens(takagi.ru.monica.ui.screens.NoteEditorExpressiveTest):"
+      ]
+    },
+    {
+      "receipt": "main-device-1796374267152543500.txt",
+      "failures": [
+        "previewTaskAndFullscreenKeepTextSelectionAndEmbeddedMetadata(takagi.ru.monica.ui.screens.NoteEditorExpressiveTest):"
+      ]
+    },
+    {
+      "receipt": "main-device-1796374731620913300.txt",
+      "failures": [
+        "previewTaskAndFullscreenKeepTextSelectionAndEmbeddedMetadata(takagi.ru.monica.ui.screens.NoteEditorExpressiveTest):"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,355 @@
+{
+  "scope": "Slow save and proven-not-applied native operation recovery; remaining independent review findings are open",
+  "environment": "MuMu existing instance 0, API35/x86_64, isolated synthetic user29",
+  "editions": {
+    "main": {
+      "jvm": {
+        "tests": 279,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "deviceMethods": [
+        "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#indivisibleMdbxSyncLimitFailsWithoutCommittingAndNextImportStillWorks",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#concurrentExternalCopiesPreserveIndependentEntries",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#divergentExternalCopiesPreserveIndependentEntries",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#divergentExternalCopiesSurfaceSameEntryConflict",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#externalBlobSidecarMergeKeepsUnionAndRejectsDifferentBytes",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#externalChangeDuringMergeAbortsWithoutStaleOverwrite",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#externalPublicationLeaseSerializesConcurrentWriters",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#failedPublicationRefreshPreservesCommittedLocalEdits",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#publicationStillRejectsBytesThatDifferFromPortableBackup",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#publicationUsesActualTargetBytesWhenProviderReportsStaleSize",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#addressNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cancelledBeforeNativeAndRejectedRevisionDoNotBlockNextOperation",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cardNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#committedCreateWithFailedRoomProjectionRecoversWithoutDuplicateOrOverwrite",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#deleteAndRestoreUseNativeTombstoneWithoutRebuildingPayload",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#documentNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#futureSchemaRejectsTypedEditAndKeepsOriginal",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#independentEditAndBackgroundRejectOldForm",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#nativePasskeyDuplicateIsRejectedEvenWhenRoomHasNoProjection",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#noteRoundTripPreservesExtensionsAndNoopCreatesNoCommit",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#passkeyUsageUsesNativeRequestAuthorityAndPreservesUnknownFields",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#paymentAccountNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#totpNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#typedMoveKeepsAttachmentUuidContentAndSingleCommit",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#committedCreateReadbackFailureRetriesWithoutDuplicateAndFinalizesSyncStatus",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#editRetainsAttachmentsAndSupportsDeltaSyncRevertAndSnapshotRestore",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#externalCommitRejectsStaleFormAndLeavesRoomAndNativeUntouched",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#groupedSaveUsesOneCommitAndNativeTombstoneForRemovedCredential",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#lockBackgroundAndDisposedScreenCannotSaveLateDraft",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#newCredentialRowsAreCreatedTogetherWithoutRoomAssignedNativeIds",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#noOpSaveCreatesNoCommitAndUnknownTypeIsRejected",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#regularEditorReadsOriginalAndSavesOneNativeCommitWithOpaqueFields",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#reopenedEditorRecoversCommittedCreateAndKeepsLaterPeerChange",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#repositoryActionsPreserveExtensionsRejectStaleAndRestoreNativeTombstone",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#revocationDuringCommittedReadbackDoesNotRetainOrPublishLatePayload",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#authorizedEditReusesNativeSessionAndLockDiscardsIt",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#measureMultiSave",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#measureNativeCommitSessionAndEditorSave",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#powerDisclosurePolicyIsNotRelaxedByReuse",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#replacementAndChangedCredentialsCannotReuseOldHandle",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#retainedWriterStillRejectsIndependentRevisionAndDiscardsFailedSession",
+        "takagi.ru.monica.repository.MdbxWriteOutcomeJournalTest#committedResponseLostRetainsJournalAndReadbackFindsOriginalReceipt",
+        "takagi.ru.monica.repository.MdbxWriteOutcomeJournalTest#nativePreflightRejectionClearsOnlyItsJournalAndNextRequestSucceeds",
+        "takagi.ru.monica.ui.MdbxOrdinaryEditorUiTest#ordinaryFormReadsNativeAndSavesWithoutChangingObjectId",
+        "takagi.ru.monica.ui.MdbxOrdinaryEditorUiTest#ordinaryNewFormCreatesNativeObjectBeforeProjectingRoom",
+        "takagi.ru.monica.ui.screens.MdbxNativeBrowserUiTest#actualManagerCreatesFolderRenamesEntryAndRefreshesRoomProjection"
+      ],
+      "deviceRuns": [
+        {
+          "label": "main-final-regression04",
+          "passed": 46,
+          "driverSeconds": 36.97530180000467
+        }
+      ],
+      "release": {
+        "seconds": 401.1116782000172,
+        "inputCount": 5366,
+        "unchangedInputs": true,
+        "apkSha256": "a56475188da8b59cb943d669e881275fe685e8d6f888e63c8cb2ad808c318fbe",
+        "oldApkSha256": "9d49a182fe84cc5ae6e7737def5fc16cd57df5f8851ed667235c002d2058008b",
+        "mappingSha256": "07d2fec7efc31dd447c5655be59f17a0f16632a98b2c8364928075a9fd2d5329",
+        "nativeSha256": "281af623b766eb9b6fc12fcde83196de4d181a66bcb0b6bf5caacc83cf34ac41",
+        "signature": [
+          "Signer #1 certificate SHA-256 digest: 6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0"
+        ],
+        "abi": "x86_64",
+        "samePackageReplaceWithoutDataClear": true
+      }
+    },
+    "fd": {
+      "jvm": {
+        "tests": 279,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "deviceMethods": [
+        "takagi.ru.monica.credentialexchange.DatabaseTransferInstrumentedTest#indivisibleMdbxSyncLimitFailsWithoutCommittingAndNextImportStillWorks",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#concurrentExternalCopiesPreserveIndependentEntries",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#divergentExternalCopiesPreserveIndependentEntries",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#divergentExternalCopiesSurfaceSameEntryConflict",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#externalBlobSidecarMergeKeepsUnionAndRejectsDifferentBytes",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#externalChangeDuringMergeAbortsWithoutStaleOverwrite",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#externalPublicationLeaseSerializesConcurrentWriters",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#failedPublicationRefreshPreservesCommittedLocalEdits",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#publicationStillRejectsBytesThatDifferFromPortableBackup",
+        "takagi.ru.monica.repository.Mdbx2ExternalPublicationInstrumentedTest#publicationUsesActualTargetBytesWhenProviderReportsStaleSize",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#addressNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cancelledBeforeNativeAndRejectedRevisionDoNotBlockNextOperation",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cardNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#committedCreateWithFailedRoomProjectionRecoversWithoutDuplicateOrOverwrite",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#deleteAndRestoreUseNativeTombstoneWithoutRebuildingPayload",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#documentNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#futureSchemaRejectsTypedEditAndKeepsOriginal",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#independentEditAndBackgroundRejectOldForm",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#nativePasskeyDuplicateIsRejectedEvenWhenRoomHasNoProjection",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#noteRoundTripPreservesExtensionsAndNoopCreatesNoCommit",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#passkeyUsageUsesNativeRequestAuthorityAndPreservesUnknownFields",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#paymentAccountNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#totpNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#typedMoveKeepsAttachmentUuidContentAndSingleCommit",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#committedCreateReadbackFailureRetriesWithoutDuplicateAndFinalizesSyncStatus",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#editRetainsAttachmentsAndSupportsDeltaSyncRevertAndSnapshotRestore",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#externalCommitRejectsStaleFormAndLeavesRoomAndNativeUntouched",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#groupedSaveUsesOneCommitAndNativeTombstoneForRemovedCredential",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#lockBackgroundAndDisposedScreenCannotSaveLateDraft",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#newCredentialRowsAreCreatedTogetherWithoutRoomAssignedNativeIds",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#noOpSaveCreatesNoCommitAndUnknownTypeIsRejected",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#regularEditorReadsOriginalAndSavesOneNativeCommitWithOpaqueFields",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#reopenedEditorRecoversCommittedCreateAndKeepsLaterPeerChange",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#repositoryActionsPreserveExtensionsRejectStaleAndRestoreNativeTombstone",
+        "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#revocationDuringCommittedReadbackDoesNotRetainOrPublishLatePayload",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#authorizedEditReusesNativeSessionAndLockDiscardsIt",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#measureMultiSave",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#measureNativeCommitSessionAndEditorSave",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#powerDisclosurePolicyIsNotRelaxedByReuse",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#replacementAndChangedCredentialsCannotReuseOldHandle",
+        "takagi.ru.monica.repository.MdbxSaveLatencyTest#retainedWriterStillRejectsIndependentRevisionAndDiscardsFailedSession",
+        "takagi.ru.monica.repository.MdbxWriteOutcomeJournalTest#committedResponseLostRetainsJournalAndReadbackFindsOriginalReceipt",
+        "takagi.ru.monica.repository.MdbxWriteOutcomeJournalTest#nativePreflightRejectionClearsOnlyItsJournalAndNextRequestSucceeds",
+        "takagi.ru.monica.ui.MdbxOrdinaryEditorUiTest#ordinaryFormReadsNativeAndSavesWithoutChangingObjectId",
+        "takagi.ru.monica.ui.MdbxOrdinaryEditorUiTest#ordinaryNewFormCreatesNativeObjectBeforeProjectingRoom",
+        "takagi.ru.monica.ui.screens.MdbxNativeBrowserUiTest#actualManagerCreatesFolderRenamesEntryAndRefreshesRoomProjection"
+      ],
+      "deviceRuns": [
+        {
+          "label": "fd-save-regression01",
+          "passed": 46,
+          "driverSeconds": 40.18585080001503
+        }
+      ],
+      "release": {
+        "seconds": 422.05549769999925,
+        "inputCount": 5372,
+        "unchangedInputs": true,
+        "apkSha256": "25c86875c3273fe7399a49f46d9279d7d52f165b4428398dd579a103fa864436",
+        "oldApkSha256": "4121cf38bb82dba8b3bd47441dc74fe114819f6c891954a97737a5701e197355",
+        "mappingSha256": "8ab6edf41deace80a8643aea4052259c5be8515fe62a959df1fc0348ab022572",
+        "nativeSha256": "9a34c8843f2ce382b82dcf93859accff7089bb9869c50db0d0de3cfe62e19a51",
+        "signature": [
+          "Signer #1 certificate SHA-256 digest: 6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0"
+        ],
+        "abi": "x86_64",
+        "samePackageReplaceWithoutDataClear": true
+      }
+    }
+  },
+  "medianMilliseconds": {
+    "timings-baseline": {
+      "initial": {
+        "session": 27.265711,
+        "create": 76.432888,
+        "edit": 82.873836,
+        "nativeEditorCreate": 23.715074,
+        "nativeEditorRefresh": 20.568495
+      },
+      "MULTI": {
+        "session": 119.856653,
+        "create": 230.548903,
+        "edit": 240.592535,
+        "nativeEditorCreate": 109.943575,
+        "nativeEditorRefresh": 113.371875
+      }
+    },
+    "timings-reuse01": {
+      "SKY": {
+        "session": 7.503129,
+        "create": 28.129067,
+        "edit": 40.618296,
+        "nativeEditorCreate": 8.425051,
+        "nativeEditorRefresh": 7.363246
+      },
+      "MULTI": {
+        "session": 8.950027,
+        "create": 32.842319,
+        "edit": 48.619744,
+        "nativeEditorCreate": 9.847408,
+        "nativeEditorRefresh": 10.036282
+      }
+    },
+    "timings-fd01": {
+      "SKY": {
+        "session": 8.747616,
+        "create": 30.52046,
+        "edit": 45.530378,
+        "nativeEditorCreate": 9.286479,
+        "nativeEditorRefresh": 7.22905
+      },
+      "MULTI": {
+        "session": 10.647399,
+        "create": 45.800935,
+        "edit": 50.007419,
+        "nativeEditorCreate": 11.299681,
+        "nativeEditorRefresh": 12.184574
+      }
+    }
+  },
+  "samplesPerMode": 3,
+  "native": {
+    "ffiTestsPassed": 113,
+    "ffiTestsIgnored": 1,
+    "commitContextTestsPassed": 25,
+    "sourceInputCount": 182,
+    "bindingSha256": "e0033ee3add662535a009732ac99d8543ae5fd75a25c6daa3967ead2ee58124c",
+    "artifacts": {
+      "main": {
+        "arm64-v8a": {
+          "bytes": 7702688,
+          "sha256": "70f0c7b469531572ab29379f9bc6244678d765eac68a1bccf0f6b6826733298a"
+        },
+        "armeabi-v7a": {
+          "bytes": 5921976,
+          "sha256": "70ec0ad5fa53dc78bd053ea27abed8723e43bfb3ed037f5caf82182f9a18ab8c"
+        },
+        "x86_64": {
+          "bytes": 9191280,
+          "sha256": "281af623b766eb9b6fc12fcde83196de4d181a66bcb0b6bf5caacc83cf34ac41"
+        }
+      },
+      "fd": {
+        "arm64-v8a": {
+          "bytes": 7705304,
+          "sha256": "0a3442e4b26ea6153381feb750977d63fe285c03bab06d6ada3c00d775873546"
+        },
+        "armeabi-v7a": {
+          "bytes": 5924732,
+          "sha256": "5518e2226698198ecf71ea66d2cc53118e20f3eff6d1aee485adb409cf42c1b5"
+        },
+        "x86_64": {
+          "bytes": 9193816,
+          "sha256": "fb0b1e52df6859ef2ed54dee34c06e8256abec244f7ad6a45c450f1414ea25b2"
+        }
+      }
+    }
+  },
+  "sharedAndroidFiles": [
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeOperation.kt",
+      "sha256": "39250611f6eb8fdaedc158d6e0bd31de92bd9df94b39d4776aa8658d6b86424c"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxOperationJournal.kt",
+      "sha256": "b4b8fcbcf66d24b25d2a5c58beed2f5835b4c78129409639514c5b212094739f"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/Mdbx2VaultSessionExecutor.kt",
+      "sha256": "8df249683cc4cd464fe54b6996c94f9d6ea651e5c7cff178c319f2dc4bc5f8ba"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditor.kt",
+      "sha256": "8bbb02e7d9fa9a10cc32ec02e0a8e2e9ffcf7a9d601fe039b540dd9bdfc4d23c"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeSecureEditor.kt",
+      "sha256": "f856e87669eaf09ffda03c68be1c892669c9746719e96829587fe5f810f478ef"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/Mdbx2Repository.kt",
+      "sha256": "a1ee2a4a9d5249ccabde1e416bd74e7eed54b5bbbe2eb85161c84ed4e1960c7d"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxSaveLatencyTest.kt",
+      "sha256": "f4a005a2a4577989c14c2c77dfed3227025e4ab97af530b14af7e174c6a985d4"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxWriteOutcomeJournalTest.kt",
+      "sha256": "70acf16b08733d6ab61dfcf2e80086034cdd2f1d8c96b25bdd47ae33a180ef82"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/MdbxNativeTypedEditorTest.kt",
+      "sha256": "faf6a3e00fe6f28776b9b58c752b5dd0f5816881dd83ad132c81e89313dec5be"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/MdbxAutofillSourceInstrumentedTest.kt",
+      "sha256": "4eab34d485a3eff9fecaa21c6a1ab4d0b61ea7b000a53f83a3a9fc9d824628e0"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/MdbxNativeBrowserUiTest.kt",
+      "sha256": "17f46c8c3c03c745a6892b8c99c6cb7d743d7eefb713a292575d9d4860fdf12b"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/MdbxOrdinaryEditorUiTest.kt",
+      "sha256": "bbfd24a4a3c2a45aea309fcd0f60d0620e42eafe5b1f0cf1437b036cbb7170a4"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/Mdbx2ExternalPublicationInstrumentedTest.kt",
+      "sha256": "34ea6e3c744c96387927912532919b6a8dfb8a80b852b1253fbc6206962c8711"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/MdbxNativeManagerScreen.kt",
+      "sha256": "1e5106409fbf96f04a9724ca36661b718a503bdb05ec489f47397c34a94e4473"
+    }
+  ],
+  "releaseUi": {
+    "main": [
+      24975,
+      26202
+    ],
+    "fd": [
+      27807,
+      28690,
+      29319
+    ],
+    "checks": [
+      "Original master password and native record readable",
+      "Edit existing native record; detail/list updates",
+      "Create record in selected MDBX; cold process reads new password",
+      "Restore old-release native snapshot; cold process reads original password"
+    ]
+  },
+  "limitations": [
+    "Synthetic small internal vault only; not OEM/device end-to-end click latency or large-vault/remote/SAF benchmark",
+    "POWER password-only fixture checks disclosure rejection; no POWER timing claim",
+    "Snapshot recovery is not a full portable external-blob backup acceptance",
+    "Original broader independent review remains open; see report"
+  ],
+  "cleanup": {
+    "remainingUsers": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123"
+    },
+    "currentUser": "0",
+    "removedOwnedUser": "29",
+    "emulatorStillRunning": true,
+    "hostReclaimedBytes": 0,
+    "freeBytes": {
+      "C": 55406321664,
+      "D": 129837121536
+    },
+    "taskBytes": 17557610,
+    "artifactBytes": 1057842802
+  },
+  "finalChecks": {
+    "mainDiffWhitespace": true,
+    "fdDiffWhitespace": true,
+    "publicSdkDiffWhitespace": true,
+    "fdMetadataVersion": "1.0.332/code39",
+    "fdMetadataScriptTests": 6
+  }
+}

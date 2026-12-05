@@ -1,0 +1,209 @@
+{
+  "version": "1.0.334",
+  "unreleased": true,
+  "device": "Existing MuMu, Android 35, x86_64; disposable application IDs and synthetic data",
+  "databaseProductionChanges": false,
+  "buildOutput": "All generated build/module/cache/temp files physically on D; original build paths are verified junctions",
+  "sharedSourceHashes": {
+    "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPickerActivityV2.kt": "7492c6c023522c805efcbf3cf37e2592c812dd852de58790834c8caf4b56e223",
+    "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillPickerLandscapeScrollTest.kt": "686b9b50f72f20172bb9f02ff7bab1411870b3a18a01aa1620b47b0840928769",
+    "app/src/main/java/takagi/ru/monica/autofill_ng/ui/PasswordListItem.kt": "fd2d6a27f0b46f7d7145a90b327b2d6373af800cd73fda9fea7adf084ffbc2b0",
+    "app/src/main/java/takagi/ru/monica/autofill_ng/ui/AutofillScaffold.kt": "692171a9b38ce7ef33b11b19f94fec8b43a3e244949bdcfa4a6bdbd8016e8571",
+    "app/src/main/java/takagi/ru/monica/autofill_ng/ui/AutofillExpressiveMotion.kt": "d30f6dfb1cd480fec5eaa9dd1073ccb780ff688fa947e83d96ac3e2063dd2e78",
+    "app/src/androidTest/java/takagi/ru/monica/autofill_ng/MdbxAutofillSourceInstrumentedTest.kt": "0a22345de27bfe70bb9cbac9497478bacb75553732a8ebfb144eb507d859164c",
+    "app/src/androidTest/java/takagi/ru/monica/autofill_ng/NativeMultivaultPickerUiTest.kt": "850b3415e34c760e63c9654da6984cbdf8e23ca2e81d54757e32ff616457a330",
+    "app/src/androidTest/java/takagi/ru/monica/autofill_ng/ui/AutofillExpressiveUiTest.kt": "d0fa0b8cc1f1599d02b59a1dcf57120f10aa8e270ecdb2de0d8bda88eece5e0d"
+  },
+  "editions": {
+    "main": {
+      "buildSeconds": 106.68100719997892,
+      "buildLogHash": "52af53a19974d04b0f497781e77134de0e6694faa534047beadd26e3299d03fc",
+      "apks": {
+        "Monica-Android-x86_64-1.0.334-26120512-99.APK": "6bb3d363161773a157d73c84d5297ff4bada9421902f335726391f85a022135c",
+        "app-debug-androidTest.apk": "d87f70526ce788524066726d7b1f32753a042d02c188a1b1023ec13477bbaa8b"
+      },
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillPickerRefreshContractTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "4.672"
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillPickerRequestProfileTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.031"
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillPickerSearchTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.095"
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillPickerSuggestionsTest",
+          "tests": "13",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.972"
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillScopeMatchingTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.005"
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillScopePreferencesTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.31"
+        }
+      ],
+      "device": {
+        "final-1.0": {
+          "seconds": 31.17388720001327,
+          "log": "main-final-1.0-1796464430986676900.txt",
+          "sha256": "4b8053afb9c0357c7cb1ed4cca5bad319fdad2bf92975a8dd2415c6a5f4f4ce2",
+          "runnerResult": [
+            "OK (3 tests)"
+          ]
+        },
+        "final-1.5": {
+          "seconds": 22.936728100001346,
+          "log": "main-final-1.5-1796464541304966600.txt",
+          "sha256": "34ef235c20e8f31ae758c7cdfa8c948f9c6f0a87614915a455dafc5e705cc1c8",
+          "runnerResult": [
+            "OK (3 tests)"
+          ]
+        },
+        "components-1.0": {
+          "seconds": 11.02386940002907,
+          "log": "main-components-1.0-1796464642008111400.txt",
+          "sha256": "c74c20c9ff6a6d3741497af8d7e602c823d8bf786a42026865a26004443a5b0c",
+          "runnerResult": [
+            "OK (10 tests)"
+          ]
+        },
+        "native-filters": {
+          "seconds": 19.986276099982206,
+          "log": "main-native-filters-1796464707474362800.txt",
+          "sha256": "192e766428a06c9c0436b98a43855149db4f484fb63692d3dba97298d01bd9c9",
+          "runnerResult": [
+            "OK (3 tests)"
+          ]
+        }
+      }
+    },
+    "fd": {
+      "buildSeconds": 118.03343449998647,
+      "buildLogHash": "790d8ed7c46fcdda9f81b91ffcc3b75b08a811add18b582b2c6dcc6bd9e8a6e5",
+      "apks": {
+        "Monica-Android-x86_64-1.0.334.apk": "46981121985a6ea9b09b827c5c3933885717f01186129369e8b9dcf1cd55b342",
+        "app-debug-androidTest.apk": "6882091fe08f5ea302ebbecd3c169f474bf14fec22e7e59088c67f36ec0b98a7"
+      },
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillPickerRefreshContractTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "3.822"
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillPickerRequestProfileTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.05"
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillPickerSearchTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.076"
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillPickerSuggestionsTest",
+          "tests": "13",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.863"
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillScopeMatchingTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.007"
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillScopePreferencesTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.244"
+        }
+      ],
+      "device": {
+        "final-1.0": {
+          "seconds": 24.488552899973,
+          "log": "fd-final-1.0-1796464805488040800.txt",
+          "sha256": "c6ee21f24cd049199c8a6bd2e5c90e7f05e2448701a1499683d6b89fd31601c3",
+          "runnerResult": [
+            "OK (3 tests)"
+          ]
+        },
+        "final-1.5": {
+          "seconds": 21.552767499990296,
+          "log": "fd-final-1.5-1796464857785314000.txt",
+          "sha256": "27030903f3aaaa74b53e0a65379ed801f219c5a245e040f2bd31f12b27056532",
+          "runnerResult": [
+            "OK (3 tests)"
+          ]
+        },
+        "components-1.0": {
+          "seconds": 11.459824899968226,
+          "log": "fd-components-1.0-1796464889701993300.txt",
+          "sha256": "267e5294b82d52cc6bce0e2cee3cdc08fee2c024484d1508617c31c71a2dc4ae",
+          "runnerResult": [
+            "OK (10 tests)"
+          ]
+        },
+        "native-filters": {
+          "seconds": 25.4399384999997,
+          "log": "fd-native-filters-1796464968918457300.txt",
+          "sha256": "deaedc5c36a9871d1bacfc5d15834d3339b2d0584cbdfb4ee6a4395d5a40115e",
+          "runnerResult": [
+            "OK (3 tests)"
+          ]
+        }
+      }
+    }
+  },
+  "negativeControl": {
+    "productionRevision": "8ba72a0c3a3935517e5397046313317725005fcb",
+    "apkSha256": "42ad09edb68d1260d056976cb0ddb637621047a16f64ec233a05b192ead24f88",
+    "outcome": "Expected touch-scroll assertion failure in the pre-fix picker",
+    "logSha256": "597f5761a62fe235d37b726e3b4c3b039ee13e1c2229821e7abc6725bc332a4b"
+  }
+}

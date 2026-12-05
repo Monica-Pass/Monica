@@ -1,0 +1,458 @@
+{
+  "version": "1.0.332 (unreleased)",
+  "scope": "Monica Android and canonical F-Droid; no KMP or MDBX engine/schema changes",
+  "sharedPaths": [
+    {
+      "path": "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPasswordSource.kt",
+      "sha256": "58a96d7abf3a0b9ffb12d6a8f928b2758fa315599fb44e8b4f53f5512524bd15"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSaveCandidateLoader.kt",
+      "sha256": "dc08a87db616be6395b4904a579f15b543862fe9be1ecebc5c0508edd88c5efb"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSaveCandidateScan.kt",
+      "sha256": "cd7d29263f3089d4fa34f30f0e27181ca4b011193c12507c0bf83edf41b3f227"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSaveMatchPolicy.kt",
+      "sha256": "2bc898405346707c800e3777644ff74adf21f6dfe489d526f725540b246c0360"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSaveReview.kt",
+      "sha256": "4b21597959b0e4b3392f255f47566743dc4324f0590cbd8ffdab494771c93637"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSaveTransparentActivity.kt",
+      "sha256": "e7fabab141d96a1a152fc658fa13298e75097b1fc15d694a65d153b18735932f"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillSaveLoadPerformanceTest.kt",
+      "sha256": "977df227b23aa80c6516330ba6cd82e5cb052eac5ee629fec6439ab07f17e698"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillSaveReviewLayoutTest.kt",
+      "sha256": "3040b28622243c5c169a5f24ae9ea536525ddba75c52ab99338c3d7df4632cbe"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillSaveMixedVaultStartupTest.kt",
+      "sha256": "261e97b70a9b06f79168bb7cf28c21a10a510a1e9fc45e1327526faa3c13ef3b"
+    },
+    {
+      "path": "app/src/test/java/takagi/ru/monica/autofill_ng/AutofillSaveCandidateScanTest.kt",
+      "sha256": "902b36450f778d8e7dcd9b9224ab52445b2695021c216dd324d79412cd4065ad"
+    },
+    {
+      "path": "app/src/main/res/values/autofill_save_scan.xml",
+      "sha256": "26f1d0820eed76f66b451c84bd49e1441a6c464440c4fa45e7f9b5cae985528c"
+    },
+    {
+      "path": "app/src/main/res/values-ar/autofill_save_scan.xml",
+      "sha256": "238fd11f99b67cc0b169faea91c08e3209b5e8dc47e36487576b5f6c1a75f210"
+    },
+    {
+      "path": "app/src/main/res/values-b+lzh/autofill_save_scan.xml",
+      "sha256": "d2b948f0aa57d9b1463cdf23135c59ebdf1f7606ca8a7c55efbce95b78e0077c"
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant/autofill_save_scan.xml",
+      "sha256": "370c9e0fb88c1368e0e71127a3540d1790a38d32cf3b4eab24bfcd9bfc9b3d8c"
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant+TW/autofill_save_scan.xml",
+      "sha256": "370c9e0fb88c1368e0e71127a3540d1790a38d32cf3b4eab24bfcd9bfc9b3d8c"
+    },
+    {
+      "path": "app/src/main/res/values-de/autofill_save_scan.xml",
+      "sha256": "beeea02d6ff85f5e9bc58a143ac400eff65a8f348ed3ccdb174c1013120ffeaa"
+    },
+    {
+      "path": "app/src/main/res/values-es/autofill_save_scan.xml",
+      "sha256": "4333b3c2e57aa97587fed7e50f31b19a17c73804450cf9ba2ee14fe33a6a0d08"
+    },
+    {
+      "path": "app/src/main/res/values-fr/autofill_save_scan.xml",
+      "sha256": "51007c6e52cca853139819c8554149b12e81e2ec88df8e90f281b014297be1f0"
+    },
+    {
+      "path": "app/src/main/res/values-in/autofill_save_scan.xml",
+      "sha256": "d368e211b7082d9093f300b5570cf7e979cd6095a04fd2a83f8c3adaf058fabc"
+    },
+    {
+      "path": "app/src/main/res/values-it/autofill_save_scan.xml",
+      "sha256": "e1bb6def142d0b842e5a37c69799d62def8f21d7590c32a560bfc363c89dcf4c"
+    },
+    {
+      "path": "app/src/main/res/values-ja/autofill_save_scan.xml",
+      "sha256": "bdfd643e79e68843bb75a0b8020de229f998ff2d40d9eebdf58b64667c39f64f"
+    },
+    {
+      "path": "app/src/main/res/values-ko/autofill_save_scan.xml",
+      "sha256": "bf5cc3d031fe7ccb1bd78413ba166641fe51b4bed07cf6cb9f059d8bb2e2f6c4"
+    },
+    {
+      "path": "app/src/main/res/values-pl/autofill_save_scan.xml",
+      "sha256": "39410fe5b4cd76ef9a4e8e8c9fec844863be979a783c7123010c0032b08b4ec5"
+    },
+    {
+      "path": "app/src/main/res/values-pt/autofill_save_scan.xml",
+      "sha256": "5d151c4753ad3c18fbc0243a541892c62be3efb2c651e74ccc11299f058e3e9a"
+    },
+    {
+      "path": "app/src/main/res/values-pt-rBR/autofill_save_scan.xml",
+      "sha256": "3cbfad90b1c4b78a24ff77fce4f653da8a06e6d89837329221b9c2d9eb986305"
+    },
+    {
+      "path": "app/src/main/res/values-ru/autofill_save_scan.xml",
+      "sha256": "bfaaa0f3a77e48d9a9269dfbb208969cdb76820e63c1181bb4fb0d812ee6bed5"
+    },
+    {
+      "path": "app/src/main/res/values-tr/autofill_save_scan.xml",
+      "sha256": "c8da5a52584886bbbcb2b0a26b33e02d25c19d9986deda8c9f0f0c485c7bdc94"
+    },
+    {
+      "path": "app/src/main/res/values-vi/autofill_save_scan.xml",
+      "sha256": "ddfebc9b161aa07d315ac1238cee46037c9bd3e774e3314b812529dec0ac882f"
+    },
+    {
+      "path": "app/src/main/res/values-zh/autofill_save_scan.xml",
+      "sha256": "4f4522da45a569b0864b506bf4e81592549a41ff82cbfd376d3b7b834351f906"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rCN/autofill_save_scan.xml",
+      "sha256": "4f4522da45a569b0864b506bf4e81592549a41ff82cbfd376d3b7b834351f906"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rNY/autofill_save_scan.xml",
+      "sha256": "4f4522da45a569b0864b506bf4e81592549a41ff82cbfd376d3b7b834351f906"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rXB/autofill_save_scan.xml",
+      "sha256": "4f4522da45a569b0864b506bf4e81592549a41ff82cbfd376d3b7b834351f906"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/MdbxSaveCandidateRetryUiTest.kt",
+      "sha256": "79e0071053972880101b0778cf643ae79742564db86f4ab0647ad94e28991b7e"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillSaveScope.kt",
+      "sha256": "77e325049a7d6782d74827e6cffc3b975e6bcc30f243d0ce59538a0b25662a27"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPreferences.kt",
+      "sha256": "4805de138524e43300553a1e9eaae402795f3a74fd803f0497beaa741025c838"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/PasswordRepository.kt",
+      "sha256": "269abd33fe4901097a122384235d16cf7ccc1bbe3789ece502aca3ea02a7401d"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/data/PasswordEntryDao.kt",
+      "sha256": "ee0c07aeb2926964770ca2f6fac8049ff0f052ff1dfb908f2e7ab4fc4b8bf141"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSaveScopeSetting.kt",
+      "sha256": "cfd848fbc9e5bb3fbe0cd307d9f9bb5f1a7f402e5269cf1ae3604d063c3bd547"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsV2Screen.kt",
+      "sha256": "1036342ae25f254d2004c9fe49921ceb7986d6d5c72b29f3058a22f7aefd75ee"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxAutofillReader.kt",
+      "sha256": "0e010ae7e4cf3561ba93bc116f2b9df772509d72dfb2398fa3957f5814359fdc"
+    },
+    {
+      "path": "app/src/test/java/takagi/ru/monica/autofill_ng/AutofillSaveScopeTest.kt",
+      "sha256": "7ace182900cefb66fc295cf7d64e2eaaa0dce8c66d8943d6e1d6ead7a5b26c35"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillSaveScopeInstrumentedTest.kt",
+      "sha256": "b68cfa33b8d30701ac7a694ed8641b42095a91fe9956f35b48afa52dfce6baf2"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillSaveScopeUiTest.kt",
+      "sha256": "a038c9cae223dcbed28cfafb2127d882eb18cd9cef522918206f3add8c447793"
+    },
+    {
+      "path": "app/src/main/res/values/autofill_save_scope.xml",
+      "sha256": "13c20d2f5cabb88c2eaa222fcc4ff11503e7797f53aa6b5cd364a249819eb537"
+    },
+    {
+      "path": "app/src/main/res/values-ar/autofill_save_scope.xml",
+      "sha256": "f77ac088beedcaf310d0c34bb35aea50abb006857d96b75e3fd2b4c56a53ed0c"
+    },
+    {
+      "path": "app/src/main/res/values-b+lzh/autofill_save_scope.xml",
+      "sha256": "38ec0ca72889f7628723ecbcc56f5f836d76d80f2f2e017161f830dd84c0fddf"
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant/autofill_save_scope.xml",
+      "sha256": "663e5e7c5d7b2ca14c2e08896cbab57093ace5c6ca6434112158da1d7a67fe5e"
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant+TW/autofill_save_scope.xml",
+      "sha256": "663e5e7c5d7b2ca14c2e08896cbab57093ace5c6ca6434112158da1d7a67fe5e"
+    },
+    {
+      "path": "app/src/main/res/values-de/autofill_save_scope.xml",
+      "sha256": "aad73474e3bdac0eb913b61551a650559afb8ea7b9c9249ac41157e32aa6df10"
+    },
+    {
+      "path": "app/src/main/res/values-es/autofill_save_scope.xml",
+      "sha256": "6811ebe927ff04d64673778c02cd1a4421df1a0578440b80b32fba20d9c07e2c"
+    },
+    {
+      "path": "app/src/main/res/values-fr/autofill_save_scope.xml",
+      "sha256": "e5325566a6d5be4fa9254a2cdfbcf2376eccc58b4b98c9deca90128a9e9d09d2"
+    },
+    {
+      "path": "app/src/main/res/values-in/autofill_save_scope.xml",
+      "sha256": "1bef16cedc4035169b3d394a2110acde0c920b6cd126fd1a1804a1b59435950c"
+    },
+    {
+      "path": "app/src/main/res/values-it/autofill_save_scope.xml",
+      "sha256": "40ef255db9a286f30e2b0fab3f792fc96596f8c716adc3245ae9d2b8de47d97e"
+    },
+    {
+      "path": "app/src/main/res/values-ja/autofill_save_scope.xml",
+      "sha256": "6b0d1bd063a63c4504a7beb41aeba66834b586d2593b5132219d8ed024c10d7e"
+    },
+    {
+      "path": "app/src/main/res/values-ko/autofill_save_scope.xml",
+      "sha256": "539ff3ea1692ba735ed44feddbccc5275d706e4f9d3869f12a5f3d236a373e84"
+    },
+    {
+      "path": "app/src/main/res/values-pl/autofill_save_scope.xml",
+      "sha256": "ace7bff4d834fe22e842f33d34815ccd288d684d1584fb65bbbefa621ab1f2b7"
+    },
+    {
+      "path": "app/src/main/res/values-pt/autofill_save_scope.xml",
+      "sha256": "83f462de6e56f4cdb1729a63edcc1eb1965bd88f658dfb3652ea11a610d0bc1d"
+    },
+    {
+      "path": "app/src/main/res/values-pt-rBR/autofill_save_scope.xml",
+      "sha256": "0e989b66bfd4e937f4995d87785de4552539cdb49af8f7917592381e09e4a574"
+    },
+    {
+      "path": "app/src/main/res/values-ru/autofill_save_scope.xml",
+      "sha256": "b1bee9077e8a780be68d980e27b28a3bf608e0a6f9f39fce2ea0804987c8cd63"
+    },
+    {
+      "path": "app/src/main/res/values-tr/autofill_save_scope.xml",
+      "sha256": "96a8eb1d0292eed84be6e37a42b43b10fbddab8ab91118a739dd00282afc4376"
+    },
+    {
+      "path": "app/src/main/res/values-vi/autofill_save_scope.xml",
+      "sha256": "d46f3dcce75f7bff8e22966c0b6fbe68249eb6855b56fe63ba62db7b8ba9fa0c"
+    },
+    {
+      "path": "app/src/main/res/values-zh/autofill_save_scope.xml",
+      "sha256": "ec73ba7b7c91c1a17047bb00aa4fca62bf248ca855a7efd972d450255c5d2c8a"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rCN/autofill_save_scope.xml",
+      "sha256": "ec73ba7b7c91c1a17047bb00aa4fca62bf248ca855a7efd972d450255c5d2c8a"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rNY/autofill_save_scope.xml",
+      "sha256": "ec73ba7b7c91c1a17047bb00aa4fca62bf248ca855a7efd972d450255c5d2c8a"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rXB/autofill_save_scope.xml",
+      "sha256": "ec73ba7b7c91c1a17047bb00aa4fca62bf248ca855a7efd972d450255c5d2c8a"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/MdbxWebDavSaveUiTest.kt",
+      "sha256": "c21257e3001f59e4cf6ec09ad02de634ba9d85a48151a22fa006bda322d6e293"
+    }
+  ],
+  "existingPlatformDifference": "Setting.kt preserves regular-only OneDrive definition",
+  "previousPasskeyRecoveryPathsUnchanged": 47,
+  "editions": {
+    "main": {
+      "debugBuildSeconds": 621.7765669000219,
+      "jvm": {
+        "tests": 61,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "releaseBuildSeconds": 534.898603699985,
+      "releaseFiles": {
+        "Monica-Android-x86_64-1.0.332-26112912-99.APK": "a327a7c4a20ad640c015a3978f08bff7ab8c6534425aaba4daac8c6ce2a23785",
+        "mapping.txt": "1eeb077b63e944af11c4f801504e62e9e5b5cf42333dbe2470017cd135c2d1f1"
+      },
+      "releaseValidation": {
+        "abis": [
+          "x86_64"
+        ],
+        "clearOrUninstall": false,
+        "oldMasterPassword": true,
+        "oldSecretRead": true,
+        "newWrite": true,
+        "encryptedBackupRestoreOne": true,
+        "coldStart": true
+      },
+      "deviceMethodsPassed": 39,
+      "finalBatch": "39/39",
+      "failuresRetained": true
+    },
+    "fd": {
+      "debugBuildSeconds": 597.0103705999791,
+      "jvm": {
+        "tests": 61,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "releaseBuildSeconds": 384.09290899999905,
+      "releaseFiles": {
+        "Monica-Android-x86_64-1.0.332.apk": "769b6c6afcb1b2500cd0293b89a536948d185af4f9b8a061fd871c652a93a679",
+        "mapping.txt": "4c0e277c71f2d0ffec84404b63454f736b9d7175efa2c9281fab73c4a48aa717"
+      },
+      "releaseValidation": {
+        "abis": [
+          "x86_64"
+        ],
+        "clearOrUninstall": false,
+        "oldMasterPassword": true,
+        "oldSecretRead": true,
+        "newWrite": true,
+        "encryptedBackupRestoreOne": true,
+        "coldStart": true
+      },
+      "deviceMethodsPassed": 39,
+      "finalBatch": "38/39 then corrected retry group 6/6",
+      "failuresRetained": true
+    }
+  },
+  "performance": {
+    "baseline": {
+      "room3000_ms": {
+        "samples": [
+          188.026817,
+          131.597877,
+          96.85184
+        ],
+        "median": 131.597877
+      },
+      "mdbx4x100_ms": {
+        "samples": [
+          845.981207,
+          820.852786,
+          882.552267
+        ],
+        "median": 845.981207
+      },
+      "mdbx1x100_ms": {
+        "samples": [
+          430.673979,
+          303.593718,
+          246.265435
+        ],
+        "median": 303.593718
+      },
+      "activity_ms": {
+        "samples": [
+          2950.0,
+          1766.0,
+          2185.0
+        ],
+        "median": 2185.0
+      }
+    },
+    "final": {
+      "room3000_ms": {
+        "samples": [
+          95.280177,
+          39.015002,
+          35.443809
+        ],
+        "median": 39.015002
+      },
+      "mdbx4x100_ms": {
+        "samples": [
+          919.500807,
+          753.531249,
+          854.936627
+        ],
+        "median": 854.936627
+      },
+      "mdbx1x100_ms": {
+        "samples": [
+          393.824752,
+          269.555886,
+          247.572243
+        ],
+        "median": 269.555886
+      },
+      "activity_ms": {
+        "samples": [
+          1918.0,
+          1755.0,
+          1490.0
+        ],
+        "median": 1755.0
+      }
+    },
+    "median_change_percent": {
+      "room3000_ms": 70.4,
+      "mdbx4x100_ms": -1.1,
+      "mdbx1x100_ms": 11.2,
+      "activity_ms": 19.7
+    },
+    "conditions": "Sequential baseline then final on same MuMu API35/x86_64 owned user; all this task builds completed. Three synthetic samples; neither controlled OEM benchmark nor user-vault measurements. Final mixed Activity additionally runs worker-blocked and scoped tests before three measurements.",
+    "nativeConclusion": "No stable improvement in complete 4-vault MDBX scan; do not claim native read speedup."
+  },
+  "resources": {
+    "configurations": [
+      "values",
+      "values-ar",
+      "values-b+lzh",
+      "values-b+zh+Hant",
+      "values-b+zh+Hant+TW",
+      "values-de",
+      "values-es",
+      "values-fr",
+      "values-in",
+      "values-it",
+      "values-ja",
+      "values-ko",
+      "values-pl",
+      "values-pt",
+      "values-pt-rBR",
+      "values-ru",
+      "values-tr",
+      "values-vi",
+      "values-zh",
+      "values-zh-rCN",
+      "values-zh-rNY",
+      "values-zh-rXB"
+    ],
+    "keys": [
+      "autofill_save_scope_title",
+      "autofill_save_scope_description",
+      "autofill_save_scope_follow",
+      "autofill_save_scope_custom",
+      "autofill_save_scope_count"
+    ],
+    "values": 110,
+    "parity": true
+  },
+  "cleanup": {
+    "reclaimedBytes": 81364894,
+    "ownedUserRemoved": 18,
+    "restoredUser": 0,
+    "mumuRunning": true,
+    "otherUsersPreserved": true
+  },
+  "limitations": [
+    "MuMu API35/x86_64 synthetic fixtures only; no real cloud/OEM/user vault validation.",
+    "Independent cold save Activity instrumented entry, not end-to-end AutofillService dispatch.",
+    "KDBX mixed fixtures are empty real files plus Room mirrors; not full native KDBX candidate validation.",
+    "Three sequential performance samples; shared host load and warm-up conditions are not fully controlled.",
+    "Full SettingsSearch target sweep reports five folder-backup visibility failures not independently diagnosed this round; new save setting target did not fail."
+  ],
+  "noCommitPushReleaseOrApkDelivery": true
+}

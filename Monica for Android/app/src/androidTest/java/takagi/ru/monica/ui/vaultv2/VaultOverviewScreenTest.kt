@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.vaultv2
 
+import androidx.compose.ui.semantics.getOrNull
+
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
@@ -66,7 +68,7 @@ class VaultOverviewScreenTest {
     private val keepassDatabases = listOf(LocalKeePassDatabase(id = 3L, name = "Locked", filePath = "locked.kdbx"))
     private val mdbxDatabases = listOf(LocalMdbxDatabase(id = 4L, name = "Project MDBX", filePath = "project.mdbx"))
     private val bitwardenVaults = listOf(BitwardenVault(id = 2L, email = "work@example.test", displayName = "Work", isLocked = false))
-    private val sources = listOf(VaultOverviewSource("local", "Local", "Monica"),
+    private var sources = listOf(VaultOverviewSource("local", "Local", "Monica"),
         VaultOverviewSource("bitwarden:2", "Work", "Bitwarden"), VaultOverviewSource("keepass:3", "Locked", "KeePass", locked = true),
         VaultOverviewSource("mdbx:4", "Project MDBX", "MDBX"))
     private var config by mutableStateOf(VaultOverviewConfig(pinnedCards = cards.map { it.overviewIdentity() },
@@ -113,6 +115,27 @@ class VaultOverviewScreenTest {
             }
         }
         compose.onNodeWithTag("vault_overview_screen").assertIsDisplayed()
+    }
+
+    @org.junit.Before fun prepareSecureStorage() = kotlinx.coroutines.runBlocking {
+        check(takagi.ru.monica.security.SecureStorageStartup.prepareWithRetry(context) is
+            takagi.ru.monica.security.SecureStartupResult.Ready)
+    }
+
+    @Test fun longDatabaseModuleOnlyComposesVisibleRowsAndStillReachesTheLastSource() {
+        sources = (1..200).map { VaultOverviewSource("keepass:$it", "Synthetic source $it", "KeePass") }
+        config = config.copy(hidden = VaultOverviewModule.entries.filter { it != VaultOverviewModule.DATABASES }
+            .map { it.name }.toSet(), collapsed = emptySet())
+        showOverview()
+        val sourceRows = androidx.compose.ui.test.SemanticsMatcher("source row") { node ->
+            node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)
+                ?.startsWith("overview_source_") == true
+        }
+        assertTrue("Offscreen sources must not all be composed",
+            compose.onAllNodes(sourceRows).fetchSemanticsNodes().size in 1..20)
+        compose.onNodeWithTag("overview_modules").performScrollToNode(hasTestTag("overview_source_keepass:200"))
+        compose.onNodeWithTag("overview_source_keepass:200").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals("source:keepass:200", route) }
     }
 
     @Test fun passkeyScanMenuOpensExistingRouteAndKeepsCustomization() {
@@ -354,7 +377,7 @@ class VaultOverviewScreenTest {
         config = config.copy(hidden = setOf(VaultOverviewModule.CARDS.name))
         showOverview()
         fun inItems(tag: String) = compose.onNode(
-            hasTestTag(tag) and hasAnyAncestor(hasTestTag("overview_items")), useUnmergedTree = true,
+            hasTestTag(tag) and hasAnyAncestor(hasTestTag("overview_items_rows")), useUnmergedTree = true,
         )
         val automaticIcon = inItems("overview_icon_password:10")
         val customIcon = inItems("overview_icon_password:11")

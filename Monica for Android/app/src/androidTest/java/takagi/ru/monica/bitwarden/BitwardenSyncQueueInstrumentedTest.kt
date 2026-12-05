@@ -70,7 +70,11 @@ class BitwardenSyncQueueInstrumentedTest {
         compose.waitUntil(10000) { f.model.syncQueueSummary.value.pending == 2 }
         compose.onNodeWithTag("bitwarden_sync_queue_entry").performScrollTo().performClick()
         compose.onNodeWithTag("bitwarden_real_sync_queue").assertIsDisplayed()
-        compose.onNodeWithText(f.pending.title).performScrollTo().assertIsDisplayed()
+        compose.waitUntil(10000) { f.model.syncQueueByVault.value[f.first]?.let {
+            f.model.isSyncQueueCurrent(it) && it.items.any { row -> row.title == f.pending.title }
+        } == true }
+        compose.onNodeWithTag("bitwarden_real_sync_queue").performScrollToNode(hasText(f.pending.title))
+        compose.onNodeWithText(f.pending.title).assertIsDisplayed()
         runBlocking { f.database.passwordEntryDao().update(f.pending.copy(bitwardenCipherId = "accepted", bitwardenLocalModified = false)) }
         compose.waitUntil(10000) { compose.onAllNodesWithText(f.pending.title).fetchSemanticsNodes().isEmpty() }
         compose.runOnIdle { showQueue = false }

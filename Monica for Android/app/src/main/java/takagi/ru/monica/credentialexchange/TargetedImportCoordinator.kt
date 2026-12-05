@@ -1,5 +1,7 @@
 package takagi.ru.monica.credentialexchange
 
+import takagi.ru.monica.passkey.PasskeyBlobMaterial
+
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -66,12 +68,13 @@ class TargetedImportCoordinator(
     suspend fun importExchange(decoded: CxfCredentialCodec.Decoded, destination: ImportDestination,
         progress: TransferProgressReporter = defaultProgress): ImportResultSummary {
         val security = takagi.ru.monica.security.SecurityManager(context)
-        val content = exchangeContent(decoded, context)
+        val eligible = destination.eligibleExchange(decoded)
+        val content = exchangeContent(eligible, context)
         // CXF passwords are plaintext, even when they happen to start with a Monica cipher prefix.
         // Wrap them before entering the legacy backup reader, which also accepts encrypted values.
         return apply(content.copy(passwords = content.passwords.map {
             it.copy(password = security.encryptData(it.password))
-        }), destination, decoded.skippedCount, progress = progress).copy(skippedDuringDecode = decoded.skipped)
+        }), destination, eligible.skippedCount, progress = progress).copy(skippedDuringDecode = eligible.skipped)
     }
 
     companion object {
@@ -105,7 +108,7 @@ class TargetedImportCoordinator(
                         rpName = item.title.ifBlank { key.rpId },
                         userId = key.userHandle, userName = key.username, userDisplayName = key.userDisplayName,
                         publicKeyAlgorithm = key.algorithm, publicKey = key.publicKey,
-                        privateKeyAlias = key.key, createdAt = item.createdAt, lastUsedAt = 0,
+                        privateKeyAlias = key.blobs?.let { PasskeyBlobMaterial.pack(key.key, it) } ?: key.key, createdAt = item.createdAt, lastUsedAt = 0,
                         // CXF explicitly specifies zero counters; existing credentials are never rewritten.
                         signCount = 0, isBackedUp = true, notes = item.notes,
                         boundPasswordId = boundPasswordId, passkeyMode = PasskeyEntry.MODE_BW_COMPAT,

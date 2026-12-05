@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.*
 import takagi.ru.monica.bitwarden.BitwardenVaultIdentity
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.bitwarden.service.BitwardenSyncIssueReport
+import takagi.ru.monica.bitwarden.service.SyncIssuePhase
+import takagi.ru.monica.bitwarden.service.SyncIssueReason
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.bitwarden.BitwardenSyncQueueRecord
 import takagi.ru.monica.data.bitwarden.BitwardenVault
@@ -42,7 +44,13 @@ internal fun summarizeBitwardenQueue(
         pending += snapshot.items.count { it.status != "FAILED" }
         val failures = snapshot.items.filter { it.status == "FAILED" }
             .mapTo(mutableSetOf()) { it.kind to it.itemId }
-        reports[snapshot.vaultId]?.items?.forEach { failures += it.kind.name to it.itemId }
+        reports[snapshot.vaultId]?.items?.forEach { issue ->
+            // A readable download with opaque optional fields is a warning, not failed work.
+            // Keep the report visible; a failed local upload of the same item still counts.
+            if (issue.phase != SyncIssuePhase.DOWNLOAD || issue.reason != SyncIssueReason.PARTIAL_CUSTOM_FIELDS) {
+                failures += issue.kind.name to issue.itemId
+            }
+        }
         failed += failures.size
     }
     return BitwardenSyncQueueSummary(pending, failed)

@@ -35,8 +35,9 @@ import takagi.ru.monica.data.MdbxEngineType
 import takagi.ru.monica.data.MdbxUnlockMethod
 import takagi.ru.monica.data.MdbxTigaMode
 import takagi.ru.monica.utils.FileSourceEntry
-import takagi.ru.monica.utils.WebDavHelper
 import takagi.ru.monica.utils.WebDavKeePassFileSource
+import takagi.ru.monica.webdav.WebDavErrorClassifier
+import takagi.ru.monica.webdav.WebDavErrorKind
 import takagi.ru.monica.webdav.WebDavUntrustedCertificateException
 import takagi.ru.monica.viewmodel.MdbxKeyFileSelection
 import takagi.ru.monica.viewmodel.MdbxViewModel
@@ -53,23 +54,20 @@ fun MdbxWebDavOpenScreen(
     val context = LocalContext.current
     val operationState by viewModel.operationState.collectAsState()
 
-    val webDavHelper = remember { WebDavHelper(context) }
-    val savedConfig = remember { webDavHelper.getCurrentConfig() }
-
-    var serverUrl by remember { mutableStateOf(savedConfig?.serverUrl ?: "") }
-    var username by remember { mutableStateOf(savedConfig?.username ?: "") }
-    var webDavPassword by remember { mutableStateOf(webDavHelper.getCurrentPasswordForEdit()) }
+    var serverUrl by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var webDavPassword by remember { mutableStateOf("") }
+    var connectionAttempt by remember { mutableIntStateOf(0) }
     var showWebDavPassword by remember { mutableStateOf(false) }
     var connectionState by remember { mutableStateOf<ConnectionState>(ConnectionState.NotTested) }
     var pendingCertificate by remember { mutableStateOf<WebDavUntrustedCertificateException?>(null) }
 
-    var webDavCurrentPath by remember { mutableStateOf("") }
+    var webDavCurrentPath by remember(serverUrl, username, webDavPassword) { mutableStateOf("") }
     var webDavEntries by remember { mutableStateOf<List<FileSourceEntry>>(emptyList()) }
     var webDavIsLoadingEntries by remember { mutableStateOf(false) }
     var selectedWebDavFile by remember { mutableStateOf<FileSourceEntry?>(null) }
 
     var masterPassword by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
     var unlockMethod by remember { mutableStateOf(MdbxUnlockMethod.MASTER_PASSWORD) }
     var keyFile by remember { mutableStateOf<MdbxKeyFileSelection?>(null) }
     var keyFileError by remember { mutableStateOf<String?>(null) }
@@ -84,9 +82,6 @@ fun MdbxWebDavOpenScreen(
 
     val normalizedMasterPassword = remember(masterPassword) {
         Normalizer.normalize(masterPassword, Normalizer.Form.NFC)
-    }
-    val normalizedConfirmPassword = remember(confirmPassword) {
-        Normalizer.normalize(confirmPassword, Normalizer.Form.NFC)
     }
 
     val keyFilePickerLauncher = rememberLauncherForActivityResult(
@@ -115,33 +110,35 @@ fun MdbxWebDavOpenScreen(
         }
     }
 
-    val loadWebDavDirectory: (String?) -> Unit = { path ->
-        scope.launch {
-            webDavIsLoadingEntries = true
-            val result = viewModel.listWebDavDirectory(
-                serverUrl = serverUrl,
-                username = username,
-                password = webDavPassword,
-                path = path
-            )
-            result.onSuccess { entries ->
-                webDavEntries = entries
-                webDavCurrentPath = path ?: ""
-            }.onFailure {
+    var listingError by remember { mutableStateOf<Int?>(null) }
+    var listingRevision by remember { mutableIntStateOf(0) }
+    fun loadWebDavDirectory(path: String?) {
+        webDavCurrentPath = path.orEmpty()
+        selectedWebDavFile = null
+        webDavEntries = emptyList()
+        listingError = null
+        webDavIsLoadingEntries = true
+        listingRevision++
+    }
+    LaunchedEffect(connectionState, serverUrl, username, webDavPassword, webDavCurrentPath, listingRevision) {
+        if (connectionState !is ConnectionState.Connected) return@LaunchedEffect
+        listingError = null
+        webDavIsLoadingEntries = true
+        viewModel.listWebDavDirectory(serverUrl, username, webDavPassword, webDavCurrentPath)
+            .onSuccess { webDavEntries = it }
+            .onFailure { error ->
                 webDavEntries = emptyList()
+                selectedWebDavFile = null
+                listingError = when (WebDavErrorClassifier.classify(error).kind) {
+                    WebDavErrorKind.AuthFailed -> R.string.webdav_error_auth_failed
+                    else -> R.string.keepass_webdav_load_files_failed
+                }
             }
-            webDavIsLoadingEntries = false
-        }
+        webDavIsLoadingEntries = false
     }
 
     LaunchedEffect(Unit) {
         viewModel.clearOperationState()
-    }
-    LaunchedEffect(selectedEngine) {
-        if (selectedEngine == MdbxEngineType.RUST_MDBX2) {
-            unlockMethod = MdbxUnlockMethod.MASTER_PASSWORD
-            keyFile = null
-        }
     }
     LaunchedEffect(operationState, submitted) {
         if (submitted && operationState is MdbxViewModel.OperationState.Success) {
@@ -152,9 +149,11 @@ fun MdbxWebDavOpenScreen(
     }
 
     fun testConnection() {
+        val attempt = ++connectionAttempt
         connectionState = ConnectionState.Testing
         scope.launch {
             val result = viewModel.testWebDavConnection(serverUrl, username, webDavPassword)
+            if (connectionAttempt != attempt) return@launch
             val error = result.exceptionOrNull()
             val certificateError = error?.findWebDavCertificateError()
             if (certificateError != null) {
@@ -164,7 +163,6 @@ fun MdbxWebDavOpenScreen(
             }
             connectionState = if (result.isSuccess) ConnectionState.Connected
             else ConnectionState.Failed(error?.message ?: "Unknown error")
-            if (result.isSuccess) webDavHelper.configure(serverUrl, username, webDavPassword)
         }
     }
 
@@ -187,10 +185,7 @@ fun MdbxWebDavOpenScreen(
                     serverUrl.isNotBlank() &&
                     username.isNotBlank() &&
                     webDavPassword.isNotBlank() &&
-                    (!passwordRequired || (
-                        normalizedMasterPassword.isNotBlank() &&
-                            normalizedMasterPassword == normalizedConfirmPassword
-                        )) &&
+                    (!passwordRequired || normalizedMasterPassword.isNotBlank()) &&
                     (!keyFileRequired || keyFile != null) &&
                     operationState !is MdbxViewModel.OperationState.Loading
 
@@ -260,6 +255,8 @@ fun MdbxWebDavOpenScreen(
                         serverUrl = serverUrl,
                         onServerUrlChange = {
                             serverUrl = it
+                            connectionAttempt++
+                            pendingCertificate = null
                             connectionState = ConnectionState.NotTested
                             selectedWebDavFile = null
                             webDavEntries = emptyList()
@@ -267,6 +264,8 @@ fun MdbxWebDavOpenScreen(
                         username = username,
                         onUsernameChange = {
                             username = it
+                            connectionAttempt++
+                            pendingCertificate = null
                             connectionState = ConnectionState.NotTested
                             selectedWebDavFile = null
                             webDavEntries = emptyList()
@@ -274,6 +273,8 @@ fun MdbxWebDavOpenScreen(
                         password = webDavPassword,
                         onPasswordChange = {
                             webDavPassword = it
+                            connectionAttempt++
+                            pendingCertificate = null
                             connectionState = ConnectionState.NotTested
                             selectedWebDavFile = null
                             webDavEntries = emptyList()
@@ -291,12 +292,6 @@ fun MdbxWebDavOpenScreen(
                 visible = connectionState is ConnectionState.Connected,
                 enter = expandVertically() + fadeIn()
             ) {
-                LaunchedEffect(connectionState) {
-                    if (webDavEntries.isEmpty()) {
-                        loadWebDavDirectory("")
-                    }
-                }
-
                 MdbxCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
@@ -354,6 +349,9 @@ fun MdbxWebDavOpenScreen(
                                 ) {
                                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                                 }
+                            } else if (listingError != null) {
+                                Text(stringResource(requireNotNull(listingError)), modifier = Modifier.padding(16.dp),
+                                    color = MaterialTheme.colorScheme.error)
                             } else if (webDavEntries.isEmpty()) {
                                 Box(
                                     modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -493,13 +491,9 @@ fun MdbxWebDavOpenScreen(
                                 stringResource(R.string.mdbx_unlock_existing_vault),
                                 style = MaterialTheme.typography.titleMedium
                             )
-                            MdbxPasswordFieldSection(
-                                masterPassword = masterPassword,
-                                onMasterPasswordChange = { masterPassword = it },
-                                confirmPassword = confirmPassword,
-                                onConfirmPasswordChange = { confirmPassword = it },
-                                passwordRequired = passwordRequired
-                            )
+                            if (passwordRequired) {
+                                MdbxMasterPasswordField(masterPassword, { masterPassword = it })
+                            }
                             MdbxUnlockMethodSection(
                                 unlockMethod = unlockMethod,
                                 onUnlockMethodChange = { unlockMethod = it },

@@ -92,7 +92,7 @@ internal class DeviceSyncPreferenceStore(context: Context, securityProvider: () 
     fun load(): DeviceSyncPreferences {
         val encrypted = preferences.getString("protected", null)
             ?: return DeviceSyncPreferences(enabled = automaticSyncEnabled(true))
-        val json = JSONObject(security.decryptData(encrypted))
+        val json = ExactJson.objectValue(security.decryptData(encrypted))
         require(json.getInt("version") == 1)
         val result = DeviceSyncPreferences(json.getString("device_id"), json.getString("replica_key"),
             automaticSyncEnabled(json.optBoolean("enabled", true)), json.optInt("interval"), json.optLong("settings_version"), json.optString("settings_writer"))
@@ -115,11 +115,11 @@ internal class DeviceSyncPreferenceStore(context: Context, securityProvider: () 
         return result
     }
     fun save(settings: DeviceSyncPreferences) {
-        val peers = JSONArray()
-        settings.peers.forEach { peer -> peers.put(JSONObject().put("device_id", peer.deviceId).put("name", peer.name)
+        val peers = ExactJson.arrayValue()
+        settings.peers.forEach { peer -> peers.put(ExactJson.objectValue().put("device_id", peer.deviceId).put("name", peer.name)
             .put("pair_id", peer.pairId).put("key", peer.trustedKey).put("last_sync", peer.lastSyncedAt)
             .put("sent_revision", peer.lastSentRevision).put("received_revision", peer.lastReceivedRevision).put("received_request", peer.lastReceivedRequest).put("address", peer.address)) }
-        val json = JSONObject().put("version", 1).put("device_id", settings.deviceId).put("replica_key", settings.replicaKey)
+        val json = ExactJson.objectValue().put("version", 1).put("device_id", settings.deviceId).put("replica_key", settings.replicaKey)
             .put("enabled", settings.enabled).put("interval", settings.intervalSeconds).put("settings_version", settings.settingsVersion)
             .put("settings_writer", settings.settingsWriter).put("sync_request", settings.syncRequest).put("peers", peers)
             .put("sync_mode", settings.mode.wireName)

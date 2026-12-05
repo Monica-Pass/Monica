@@ -134,6 +134,8 @@ class MonicaApplication : Application() {
                         withContext(Dispatchers.IO) {
                             runCatching {
                                 val dao = takagi.ru.monica.data.PasswordDatabase.getDatabase(this@MonicaApplication).localMdbxDatabaseDao()
+                                dao.getAvailableDatabasesSnapshot().filter(takagi.ru.monica.workers.MdbxExternalPublishWorker::eligible)
+                                    .forEach { row -> takagi.ru.monica.workers.MdbxExternalPublishWorker.enqueue(this@MonicaApplication, row.id) }
                                 dao.getAvailableDatabasesSnapshot().filter(takagi.ru.monica.workers.MdbxAutoSyncWorker::eligible)
                                     .forEach { row -> takagi.ru.monica.workers.MdbxAutoSyncWorker.enqueue(this@MonicaApplication, row.id, pull = true) }
                             }

@@ -38,8 +38,8 @@ internal class LanSyncSession(context: Context, private val vaults: MdbxViewMode
         scope.launch {
             mutableState.value = mutableState.value.copy(discovering = true, error = null)
             try {
-                val result = withContext(Dispatchers.IO) { RustLanSync.request(DeviceSyncLocalNetwork.withNetworks(application, JSONObject().put("operation", "discover")
-                    .put("targets", org.json.JSONArray(DeviceSyncLocalNetwork.targets(application))))) }
+                val result = withContext(Dispatchers.IO) { RustLanSync.request(DeviceSyncLocalNetwork.withNetworks(application, ExactJson.objectValue().put("operation", "discover")
+                    .put("targets", ExactJson.arrayValue(DeviceSyncLocalNetwork.targets(application))))) }
                 val devices = result.getJSONArray("devices")
                 mutableState.value = mutableState.value.copy(devices = (0 until devices.length()).map { index ->
                     val device = devices.getJSONObject(index)
@@ -70,7 +70,7 @@ internal class LanSyncSession(context: Context, private val vaults: MdbxViewMode
                 val vaultId = if (databaseId != null) withContext(Dispatchers.IO) {
                     vaults.prepareLanSyncArtifacts(databaseId, outgoing, invitation == null)
                 } else ""
-                val request = JSONObject().put("operation", if (invitation == null) "start" else "connect")
+                val request = ExactJson.objectValue().put("operation", if (invitation == null) "start" else "connect")
                     .put("vault_id", vaultId).put("incoming_directory", incoming.absolutePath)
                     .put("name", Build.MODEL)
                 if (databaseId != null) request.put("outgoing_directory", outgoing.absolutePath)
@@ -86,7 +86,7 @@ internal class LanSyncSession(context: Context, private val vaults: MdbxViewMode
                 while (true) {
                     ensureActive()
                     val progress = withContext(Dispatchers.IO) {
-                        RustLanSync.request(JSONObject().put("operation", "progress").put("handle", handle))
+                        RustLanSync.request(ExactJson.objectValue().put("operation", "progress").put("handle", handle))
                     }
                     val phase = progress.getString("phase")
                     mutableState.value = mutableState.value.copy(phase = phase,
@@ -103,10 +103,10 @@ internal class LanSyncSession(context: Context, private val vaults: MdbxViewMode
                                 }
                                 mutableState.value = mutableState.value.copy(conflicts = merged.second,
                                     importedDatabaseId = merged.first.takeIf { databaseId == null })
-                                withContext(Dispatchers.IO) { RustLanSync.request(JSONObject().put("operation", "acknowledge").put("handle", handle).put("success", true)) }
+                                withContext(Dispatchers.IO) { RustLanSync.request(ExactJson.objectValue().put("operation", "acknowledge").put("handle", handle).put("success", true)) }
                             } catch (error: Exception) {
                                 withContext(NonCancellable + Dispatchers.IO) { runCatching {
-                                    RustLanSync.request(JSONObject().put("operation", "acknowledge").put("handle", handle).put("success", false))
+                                    RustLanSync.request(ExactJson.objectValue().put("operation", "acknowledge").put("handle", handle).put("success", false))
                                 } }
                                 throw error
                             }
@@ -125,13 +125,13 @@ internal class LanSyncSession(context: Context, private val vaults: MdbxViewMode
                 withContext(NonCancellable + Dispatchers.IO) {
                     var nativeStopped = handle == null
                     handle?.let { id ->
-                        runCatching { RustLanSync.request(JSONObject().put("operation", "cancel").put("handle", id)) }
+                        runCatching { RustLanSync.request(ExactJson.objectValue().put("operation", "cancel").put("handle", id)) }
                         for (attempt in 0 until 60) {
-                            val phase = runCatching { RustLanSync.request(JSONObject().put("operation", "progress").put("handle", id)).optString("phase") }.getOrNull()
+                            val phase = runCatching { RustLanSync.request(ExactJson.objectValue().put("operation", "progress").put("handle", id)).optString("phase") }.getOrNull()
                             if (phase in listOf(null, "cancelled", "completed", "failed")) break
                             delay(100)
                         }
-                        nativeStopped = runCatching { RustLanSync.request(JSONObject().put("operation", "release").put("handle", id)) }.isSuccess
+                        nativeStopped = runCatching { RustLanSync.request(ExactJson.objectValue().put("operation", "release").put("handle", id)) }.isSuccess
                     }
                     // root is a freshly generated child of this app's private cache directory.
                     if (nativeStopped && root.canonicalPath.startsWith(File(application.cacheDir, "lan-sync").canonicalPath + File.separator)) root.deleteRecursively()

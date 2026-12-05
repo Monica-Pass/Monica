@@ -63,6 +63,9 @@ data class SecureItem(
     val mdbxDatabaseId: Long? = null,
     @ColumnInfo(name = "mdbx_folder_id", defaultValue = "NULL")
     val mdbxFolderId: String? = null,
+    // Native identity/revision carried by the loaded editor; never refreshed at save time.
+    @ColumnInfo(name = "mdbx_native_ref", defaultValue = "NULL")
+    val mdbxNativeRef: String? = null,
 
     // 回收站功能 - 软删除字段
     @ColumnInfo(defaultValue = "0")

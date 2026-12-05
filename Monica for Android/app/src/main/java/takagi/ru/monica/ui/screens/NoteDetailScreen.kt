@@ -309,6 +309,9 @@ fun NoteDetailScreen(
                             )
                             if (updatedContent != null && updatedContent != decodedNote.content) {
                                 viewModel.updateNote(
+                                    expectedMdbxRef = currentNote.mdbxNativeRef,
+                                    mdbxDatabaseId = currentNote.mdbxDatabaseId,
+                                    mdbxFolderId = currentNote.mdbxFolderId,
                                     id = currentNote.id,
                                     content = updatedContent,
                                     title = currentNote.title,

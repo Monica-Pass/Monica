@@ -1,0 +1,900 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-29",
+  "status": "implemented-and-verified-with-stated-limits",
+  "scope": [
+    "main",
+    "fd"
+  ],
+  "roomSchema": {
+    "from": 88,
+    "to": 89
+  },
+  "mdbxFileFormatChanged": false,
+  "rustEngineChanged": false,
+  "baselineRegressions": {
+    "failedAsExpected": 2,
+    "logSha256": "d75b089f69db90e1176ea106a880e387bb9b9ef09516b3b43f651aada8cf20dd"
+  },
+  "sharedFiles": [
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/data/MdbxSchema88MigrationTest.kt",
+      "sha256": "47cc2f7ae3c58f7e16fb613a0054a38fc8eca0c26112b22cdd8488a50919a50b"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/PasskeyMdbxTransferTest.kt",
+      "sha256": "172e86bb2ba7a870f5654c2678019a67191a38c68a5150c010960800fb70f47c"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/PasskeyTransferAfterDeleteProcessTest.kt",
+      "sha256": "2b55dd109556ab92c7a996453e54b92c4d52beac645c9709946ea7c06f389e8d"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/PasskeyTransferCompletionRecoveryTest.kt",
+      "sha256": "541bbc2dc6386b3220c5a283203c719a13e37f3897d78f921c3bb886ba370b44"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/PasskeyTransferRecoveryGuardsTest.kt",
+      "sha256": "f6d9d7292f7021a0ef0b5697e55b29526f10c8e4a5fd3451777acdf9bc798939"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/repository/PasskeyTransferRecoveryTest.kt",
+      "sha256": "80cb53d1d508c49d634450676763dec5ab64cc292911a2e78d2f65278c20b56a"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/data/PasskeyTransferState.kt",
+      "sha256": "aacb2b7efa772daeb1c064bf3e2a8ec8a85c6fae2a6950e5f8dc69049ad601cb"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/data/PasswordDatabase.kt",
+      "sha256": "18a063bf045967d9e5d1aeef092d44341bfa5cf5d81280b08bacd74dd99e6893"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/passkey/PasskeyTransferMaterial.kt",
+      "sha256": "cae76e1088b8ffc92f60b6c4efe4d8b47043cf8beb33fa6479ca4fad4231010d"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/passkey/PasskeyTransferPolicy.kt",
+      "sha256": "0acd53cff8f08ed047c138418180c3a0d8e5a3277393ef83632cf866569f9dd1"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerPortable.kt",
+      "sha256": "f11691aa02aa3791bd7e5e2d17e5cca287401121866e9a2d05014506cef3a249"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerRepository.kt",
+      "sha256": "afe828194711b416781586049408897200f2fc08a068df0a1adc6a01f944f08e"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/Mdbx2Repository.kt",
+      "sha256": "1a3ddba8a33bfe1512869f2197b3709fa0598af712cfeb9b61baec714aeee586"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxManagerSelection.kt",
+      "sha256": "544231ec30da0b294d606be1ff90e3e4e34d4490d2da41e496e44eb3ed3a8032"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeManagerBatch.kt",
+      "sha256": "10794ef424df53ba041f04dfe181cb9ed9f2af5e62060eae65063c13b533017d"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativePasskeyEditor.kt",
+      "sha256": "9e4bbffa1e3fe7c82f45bfa7aee97726f004183e2b9fdfc39e528af6b5767cc1"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeTransfer.kt",
+      "sha256": "9911f1f7fc21f75a7b730ffd1f0bf4a39fb42bd3d6805baef68d1ccb1f867baf"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxOperationJournal.kt",
+      "sha256": "e80d7ae666bfb75b20cdcd879ca7cc03ba4b1d645fbe169f04ba8412d9924de2"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/MdbxTransferVaults.kt",
+      "sha256": "fd0ca0e341fd18b7c8e022cae94011ea5de6f55f7964138f6acc091bc7c1a15b"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/PasskeyMdbxTransfer.kt",
+      "sha256": "616e60ac3201d713ca58687f86e0afe7cd7e1a3e30c5c2b4e2c4186aea4ad5d8"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/PasskeyRepository.kt",
+      "sha256": "e22c61989055ab5f0454f5716936efa11f2533e614e582019e485d9ecce1adc8"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/PasskeyTransferIntent.kt",
+      "sha256": "bc3fdcb7b9fa15f061f34d28ba0546e78890015b6a56397b36d16537474e6450"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/repository/PasskeyTransferNativeRecovery.kt",
+      "sha256": "bd1c7f81882c929b8a1c18cbf727deea48378463b566fc92d0469e6e866ec374"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveMixedSupport.kt",
+      "sha256": "495fab45e9cc0a2562d8f081b835ab97f2379a718bcb9a3e570d2d3ee9722728"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/PasskeyListScreen.kt",
+      "sha256": "1cb1f307584da23edd0f13da183084928f916538096576da6241f21012245b7d"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/PasskeyViewModel.kt",
+      "sha256": "471159001a3028f21dd5a51327e3dd90fdfa835bf35ca4f43364be9ab61785f2"
+    },
+    {
+      "path": "app/src/main/res/values-ar/database_manager.xml",
+      "sha256": "0c08f620c5000fa8ab4e8bc681c251d7f8c662eb6b45e26a3c27fa0c8ce63b54"
+    },
+    {
+      "path": "app/src/main/res/values-b+lzh/database_manager.xml",
+      "sha256": "1a66fa66d1916dfec2e031465e90dbde98e075b880cb64d46a1cf53ee66b29b2"
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant+TW/database_manager.xml",
+      "sha256": "7c5f19ee2acb0d8de88ef8d60acf8c074af1fcbec55d58db7ffcb6ef5963f7bb"
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant/database_manager.xml",
+      "sha256": "08888bc7548477d184df7d4f32408a188b3cd6af97b7ea24955ff8d62f2b9fff"
+    },
+    {
+      "path": "app/src/main/res/values-de/database_manager.xml",
+      "sha256": "48bbf87b9cc6aac0cbb986ac72d4b72cc3ed60328f347a2c32cc08a5ebd3dd02"
+    },
+    {
+      "path": "app/src/main/res/values-es/database_manager.xml",
+      "sha256": "f61e87654a93aa71d2a45bd8b0ed56e6445fff2871094a8871df7d00bcd95cb7"
+    },
+    {
+      "path": "app/src/main/res/values-fr/database_manager.xml",
+      "sha256": "56784e3e382d0358b82ebc26af01e36b378b000c03a871d4d811d950f70f365d"
+    },
+    {
+      "path": "app/src/main/res/values-in/database_manager.xml",
+      "sha256": "f823053a359cec246f8247c5582428dfbcafd872872a62b97caab70907c1d58d"
+    },
+    {
+      "path": "app/src/main/res/values-it/database_manager.xml",
+      "sha256": "7faee8ab230d5547328632e147eb94f93d3e37638a215c2dd79203546a25e510"
+    },
+    {
+      "path": "app/src/main/res/values-ja/database_manager.xml",
+      "sha256": "6fc8f27b472834399c096db94f125eab418c6ac693545a6c5fcae5bfa9292bcc"
+    },
+    {
+      "path": "app/src/main/res/values-ko/database_manager.xml",
+      "sha256": "df0c90c29afc9775d3236fe2a08ca26f101f443dfad0cacabb364848e21256db"
+    },
+    {
+      "path": "app/src/main/res/values-pl/database_manager.xml",
+      "sha256": "483391c80cbb729c45dabfc7f596e5800c39f8e56e1b7745d7b6ca08a89ae1a8"
+    },
+    {
+      "path": "app/src/main/res/values-pt-rBR/database_manager.xml",
+      "sha256": "18694b25148254cb7d74bf230435a38d1a15fcc5a56fe25b208179df3e035b3a"
+    },
+    {
+      "path": "app/src/main/res/values-pt/database_manager.xml",
+      "sha256": "9d8f5a00724517457bf87201a8b6a496b0492d9cd90842c65564a1ef0c868386"
+    },
+    {
+      "path": "app/src/main/res/values-ru/database_manager.xml",
+      "sha256": "12768a35583469baee8c79bdd3d8705cf8c17c48d2dd3f9ec1ab289cc412bff4"
+    },
+    {
+      "path": "app/src/main/res/values-tr/database_manager.xml",
+      "sha256": "2e88c10eb1f1f90226dda05ba5c6da874bcac696568c569dbce5db24b68976bf"
+    },
+    {
+      "path": "app/src/main/res/values-vi/database_manager.xml",
+      "sha256": "1e00db02f71bb17c5b571dd141edf6809b3bb449075017a5cad98fe62fcf0bf4"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rCN/database_manager.xml",
+      "sha256": "41526a041c67cfabf12da2a26bb301c43f83d7fb13e97818d6cedf4749439706"
+    },
+    {
+      "path": "app/src/main/res/values-zh/database_manager.xml",
+      "sha256": "41526a041c67cfabf12da2a26bb301c43f83d7fb13e97818d6cedf4749439706"
+    },
+    {
+      "path": "app/src/main/res/values/database_manager.xml",
+      "sha256": "e6247c1537b012cd5c050574e9aec4883e325530382ecd4be39ca764677df861"
+    },
+    {
+      "path": "app/src/test/java/takagi/ru/monica/passkey/PasskeyTransferPolicyTest.kt",
+      "sha256": "050f82aff6e7be35013777a4b4111dd38d8ad900034548f53ef47f58eb7246f0"
+    }
+  ],
+  "editions": {
+    "main": {
+      "baseCommit": "72b64290607337fb510fcf62fedc92f041c80723",
+      "versionName": "1.0.332",
+      "versionCode": 12,
+      "debugBuildSeconds": 257.959,
+      "jvmPassed": 15,
+      "jvmSuites": [
+        {
+          "name": "takagi.ru.monica.passkey.PasskeyPortabilityTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.passkey.PasskeyTransferPolicyTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.repository.MdbxLosslessPatchTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.repository.MdbxSecurePayloadTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        }
+      ],
+      "devicePassedDistinctMethods": 78,
+      "deviceBatches": [
+        {
+          "name": "ar1-main-final-suite",
+          "passed": 70,
+          "runnerSeconds": 88.463,
+          "logSha256": "bd769f1f201a5b987ad7bcaba99b86b7d661c58599e915a821679bd295b92e75"
+        },
+        {
+          "name": "ar1-main-old-prepare",
+          "passed": 1,
+          "runnerSeconds": 2.129,
+          "logSha256": "a840b6bac58b3bfe5896f32984c5fa8f2ac6e8c15de83d5f344b84d44454e635"
+        },
+        {
+          "name": "ar1-main-old-resume",
+          "passed": 1,
+          "runnerSeconds": 2.126,
+          "logSha256": "0d36c17c17829ac245e8f14d66fa980b2249ec60b7016f16573f14b7d2266981"
+        },
+        {
+          "name": "ar1-main-local-prepare",
+          "passed": 1,
+          "runnerSeconds": 2.284,
+          "logSha256": "bd266fdaf6b98c26c4fc47df5ad91f5ad8949cfc402764d316282f07cf61c5cf"
+        },
+        {
+          "name": "ar1-main-local-resume",
+          "passed": 1,
+          "runnerSeconds": 1.737,
+          "logSha256": "054f0af0f1ad66c9b9240c3d723dee5aa6813dcc3acd93363a7532b9ac423a25"
+        },
+        {
+          "name": "ar1-main-native-prepare",
+          "passed": 1,
+          "runnerSeconds": 3.129,
+          "logSha256": "d3106e3f1735378aea2f8b5472e0416db0a1fb3276bdaf4ddbdb66b1add69e37"
+        },
+        {
+          "name": "ar1-main-native-resume",
+          "passed": 1,
+          "runnerSeconds": 2.401,
+          "logSha256": "869835463f1e387d09307521285a0a99d0449170f2c4ca6bbdeff4688f3a0dd0"
+        },
+        {
+          "name": "ar1-main-external-prepare",
+          "passed": 1,
+          "runnerSeconds": 33.484,
+          "logSha256": "793e764b3b31aa53c42eb59a834ba72a2f63984e5bcb6f0890c8f9eb395990bf"
+        },
+        {
+          "name": "ar1-main-external-resume",
+          "passed": 1,
+          "runnerSeconds": 2.79,
+          "logSha256": "6165f3f3632d235de0243df857f8a1c7ab1639f175857713026ecdbaf7f41e46"
+        }
+      ],
+      "deviceMethods": [
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#failedValidationRollsBackDdlAndOriginalValues",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#futureSchemaRefusesDestructiveDowngrade",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#missingMigrationKeepsOriginal",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema85PreservesEveryLegacyColumn",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema86PreservesEveryLegacyColumn",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema87PreservesNativeReferences",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema88PreservesEveryLegacyColumn",
+        "takagi.ru.monica.passkey.PasskeyCopyStorageTest#copiedKeyRemainsUsableWhenEitherRecordIsRemoved",
+        "takagi.ru.monica.passkey.PasskeyPortabilityInstrumentedTest#actualAsyncInspectionShowsMissingKeyInsteadOfClaimingLocalOnly",
+        "takagi.ru.monica.passkey.PasskeyPortabilityInstrumentedTest#localOnlyBadgeAndReasonFitNarrowLargeFontInBothThemes",
+        "takagi.ru.monica.passkey.PasskeyPortabilityInstrumentedTest#realDeviceBoundKeyIsLocalOnlyButRawKeyAndMissingAliasAreDifferent",
+        "takagi.ru.monica.passkey.PasskeyTransferPreflightTest#allBlockedDisablesSkip",
+        "takagi.ru.monica.passkey.PasskeyTransferPreflightTest#cancelDoesNotExecuteAndSkipOnlyProcessesEligibleRecords",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassFolderCopyPreservesItsNativeProfile",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassNoteWithUnmappedNativeFieldCannotLoseItInPortableMove",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassSparseAndLegacyDefaultNotesTransferButUnknownEmptyFieldDoesNot",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#keepassNativeEntriesCopyAcrossDatabasesAndMoveIntoOppositeGroup",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#localNoteAttachmentsRoundTripThroughMdbxAndKeePass",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#localPasswordWithAdditionalFieldsCopiesIntoMdbxFolderThenBackToLocal",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativeCopyPreservesFutureSchemaUnknownJsonAndAttachmentBytes",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativeFavoriteAndCreationDateTransferWithoutARoomProjection",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativePasswordCopyGetsIndependentIdentityAndFolderMetadata",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#sourceChangeBetweenBatchItemsInvalidatesThePortableSnapshot",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#staleNativeSourceCannotBeDeletedAfterCopy",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#twoNativeFoldersMoveCompletelyWithoutInvalidatingTheNextSelection",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#unknownFieldInKnownSchemaStillBlocksPortableMove",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#unsupportedPortableSchemaKeepsSourceAndDoesNotCreateDestinationRecords",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#changedEarlierTargetPreventsWholeSourceDeletion",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#deletedSourceIsRecoverableFromDestinationWithoutSelectingHiddenSource",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#finalTargetLeaseIsHeldUntilSourceDeletionCommits",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#interruptedTreeResumesWithSameIdsAndNoDuplicateChildren",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#missingCopiedChildPreventsWholeSourceDeletion",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#nestedMoveVerifiesAllChildrenBeforeDeletingSource",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#addressNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cancelledBeforeNativeAndRejectedRevisionDoNotBlockNextOperation",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cardNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#committedCreateWithFailedRoomProjectionRecoversWithoutDuplicateOrOverwrite",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#deleteAndRestoreUseNativeTombstoneWithoutRebuildingPayload",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#documentNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#futureSchemaRejectsTypedEditAndKeepsOriginal",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#independentEditAndBackgroundRejectOldForm",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#nativePasskeyDuplicateIsRejectedEvenWhenRoomHasNoProjection",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#noteRoundTripPreservesExtensionsAndNoopCreatesNoCommit",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#passkeyUsageUsesNativeRequestAuthorityAndPreservesUnknownFields",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#paymentAccountNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#totpNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#typedMoveKeepsAttachmentUuidContentAndSingleCommit",
+        "takagi.ru.monica.repository.MdbxWriteOutcomeJournalTest#committedResponseLostRetainsJournalAndReadbackFindsOriginalReceipt",
+        "takagi.ru.monica.repository.MdbxWriteOutcomeJournalTest#nativePreflightRejectionClearsOnlyItsJournalAndNextRequestSucceeds",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#aggregateMovePreservesEveryMetadataField",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#bitwardenCopyRetainsSharedCipherAndUnsupportedMoveHasNoSideEffects",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#changedSourceOrTargetAfterCommitRetainsSource",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#copyKeepsSourceAndConflictNeverDeletesExistingDestination",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#interruptionAndRoomFailureRetrySameNativeObject",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#managerCopiesAndMovesLocalPasskeyWithoutLosingMetadata",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#nativeRandomIdentityUnknownExtensionsAndColdReadSurviveMove",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#sameVaultFolderMoveDoesNotTombstoneOriginal",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#sharedListViewModelHonorsCopyAndMove",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#targetWriterWaitsForConditionalSourceDeleteAndDeletionReceiptRetries",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#unavailableMismatchedBoundAndRestrictedKeysLeaveBothStoresUntouched",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#prepareExternalSource",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#prepareLocal",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#prepareNative",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#resumeExternalSource",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#resumeLocal",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#resumeNative",
+        "takagi.ru.monica.repository.PasskeyTransferCompletionRecoveryTest#localMoveRetriesAfterRoomSourceDeletion",
+        "takagi.ru.monica.repository.PasskeyTransferCompletionRecoveryTest#nativeMoveRetriesAfterSourceTombstone",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#acknowledgedCopyAllowsNewIntentAfterTargetDeletedAndOldTokenNeverClaimsIt",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#changedTargetAfterSourceRemovalRejectsWithoutOverwriting",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#independentlyEditedNativeSourceRefreshesProjectionBeforeIntent",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#restoredLocalSourceRejectsOldDeletionReceipt",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#restoredNativeSourceRejectsOldDeletionReceipt",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#retainedCompletionRequiresOriginalTokenAndRejectsDifferentRequest",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#retiredInnerJournalStillRecoversOuterOperation",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryTest#externalPublicationFailureRetainsSourceAndRetryPublishesOneCredential",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryTest#prepareBeforeProcessDeath",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryTest#resumeAfterProcessDeathAndOpenIndependentBackup"
+      ],
+      "debugArtifacts": [
+        {
+          "path": "main/app/Monica-Android-x86_64-1.0.332-26112912-99.APK",
+          "bytes": 103885437,
+          "sha256": "f642c0da707d77e7792d809a5bdf64b02adc0201596cd3b0c4d729627a6462c0"
+        },
+        {
+          "path": "main/test/app-debug-androidTest.apk",
+          "bytes": 14381020,
+          "sha256": "2cc4c9c97055fab0879e771a79032cde54c88f5b580af1ff7d3c2eca17a90986"
+        }
+      ],
+      "processRecovery": [
+        {
+          "mode": "old",
+          "data": {
+            "recordId": 174,
+            "target": 146,
+            "objectId": "6d186e0a-b3fb-3c67-b0bb-e2a68209fa44",
+            "pid": 15001,
+            "publicKey": "pQECAyYgASFYIHyQC7G5XSlf/R7JY2ZoTAxEl7fyiRlvUyfEXG/4NhizIlggsiOtb1NV27X9Y4OYvAT71FS1YAhkeQV2JbX6fMJrFhc=",
+            "resumedPid": 15077
+          },
+          "sha256": "05730aa7c5bd2ce5ea4c0c5f2dec25db8264581845f8bfe512334d9db94aa845"
+        },
+        {
+          "mode": "local",
+          "data": {
+            "recordId": 176,
+            "targetId": 147,
+            "operationId": "944fd33b-65e6-4413-b664-de6ec39ae830",
+            "objectId": "87cba6e8-22f4-366f-ba97-c790ad38fd3f",
+            "targetHead": "02c72b973377e8193c81ada80f677a196fa5cc5e2b425c5fbe4aef6eadc3513a",
+            "pid": 15152,
+            "credential": "NzQ5NzAwODctNmU4Ni00ODEwLWI5MGItNWFiZjY2NDVjODBl",
+            "resumedPid": 15229,
+            "verified": true
+          },
+          "sha256": "e305969fcb531931afb0faa9925dead61d6996b38185b199ef035d2fcb0567b0"
+        },
+        {
+          "mode": "native",
+          "data": {
+            "recordId": 179,
+            "targetId": 149,
+            "operationId": "bddb75e1-cdfb-4687-939c-4beb021e7e81",
+            "objectId": "1c71e2a2-a2a9-399b-aee3-55c86d4537b8",
+            "sourceId": 148,
+            "sourceObjectId": "1c71e2a2-a2a9-399b-aee3-55c86d4537b8",
+            "targetHead": "ee9bdc1ece0c9bd822fc5a93d5a1e7a723ca7bc47f5d67d894eb8d2b921a0e94",
+            "pid": 15302,
+            "credential": "ZTI1MTlhZWEtMTU4ZC00Nzc2LWJlYmQtOTljYmY4MGViYjc3",
+            "sourceHead": "99795066152890f1df8d2cd5d9092cd36504d40c3c75af0d5834c1bcdca2ce25",
+            "resumedPid": 15378,
+            "verified": true
+          },
+          "sha256": "66dd0bcdfe5c928ede2b54f8a5ed4c550c57821f73cce35e707c24fca62b543e"
+        },
+        {
+          "mode": "external",
+          "data": {
+            "recordId": 182,
+            "targetId": 151,
+            "operationId": "ab86c08e-fb9c-4bf2-bec7-ababcdc8fac6",
+            "objectId": "24716577-caab-3e0a-b88c-0cf0019a6df9",
+            "sourceId": 150,
+            "sourceObjectId": "24716577-caab-3e0a-b88c-0cf0019a6df9",
+            "targetHead": "636aad6ade31dcb9099f21d36fccd4bd3a9124521c940ebe1eebf051a104974e",
+            "pid": 15450,
+            "credential": "ZjhkZjc0ODgtMDRjNy00NDAwLWI0MWMtZmI4NWE5YWYzODU2",
+            "sourceHead": "84a7f345ddb1d4e2693a4b71e67a6404b1fc672a69a2578885365545a3802719",
+            "resumedPid": 15537,
+            "verified": true
+          },
+          "sha256": "280d9e6d152249c87e98f77c92492798313bb50d28cd6365e8c69926102be75e"
+        }
+      ],
+      "release": {
+        "buildSeconds": 694.594,
+        "minifyEnabled": true,
+        "shrinkResources": true,
+        "abis": [
+          "x86_64"
+        ],
+        "isolatedApplicationId": "takagi.ru.monica.folderbackupreleasemain20261126",
+        "signerSha256": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+        "signing": "Same debug test signer before/after upgrade; not distribution signing",
+        "files": [
+          {
+            "path": "main/release/apk/Monica-Android-x86_64-1.0.332-26112912-99.APK",
+            "bytes": 41925764,
+            "sha256": "37cd9d7c31cd24c488d3df847854c23ec5ffe71902304cb8e3261620a1ca6ade"
+          },
+          {
+            "path": "main/release/mapping.txt",
+            "bytes": 386184268,
+            "sha256": "31bca21377bf693be362d944fa01e86beb7811b780c1af4bd8767f66b2f22e44"
+          }
+        ],
+        "frozenInputsSha256": "2f1be4681823ae9c5b21b7e2d16a4d87e17bc2d34bc67911ef48dec025828920",
+        "productionMatchesBuild": true,
+        "upgradeBaseline": "Previous synthetic 1.0.332 R8 Release, not public 331",
+        "oldMasterPasswordUnlock": true,
+        "oldSecretRead": true,
+        "newRecordSaved": true,
+        "encryptedBackupImported": 1,
+        "coldStart": true,
+        "uiEvidence": [
+          {
+            "file": "raw/release-ui/main-1795913301570134600/nodes.json",
+            "sha256": "3fced50f2921ab6e391bf1a7c21a8deab55b476bdac33e8dd2f64dd60eebc2e1",
+            "expected": [
+              "Before-AR1",
+              "AR1-Old-Secret!"
+            ],
+            "pid": "16825"
+          },
+          {
+            "file": "raw/release-ui/main-1795913336043092700/nodes.json",
+            "sha256": "2073662aa241883d279adb0e8f65079a5f51674a612a7ca9ef336731471b1598",
+            "expected": [
+              "After-AR1"
+            ],
+            "pid": "16825"
+          },
+          {
+            "file": "raw/release-ui/main-1795913492428355600/nodes.json",
+            "sha256": "17854b983f9df31c3d1da025f177cce05f088e46afd7bc2576a6f46495ed35f7",
+            "expected": [
+              "1 imported · 0 skipped · 0 failed"
+            ],
+            "pid": "16825"
+          },
+          {
+            "file": "raw/release-ui/main-1795913519641683000/nodes.json",
+            "sha256": "2073662aa241883d279adb0e8f65079a5f51674a612a7ca9ef336731471b1598",
+            "expected": [
+              "Before-AR1",
+              "After-AR1"
+            ],
+            "pid": "18360"
+          },
+          {
+            "file": "raw/release-ui/main-1795913538052513200/nodes.json",
+            "sha256": "3fced50f2921ab6e391bf1a7c21a8deab55b476bdac33e8dd2f64dd60eebc2e1",
+            "expected": [
+              "Before-AR1",
+              "AR1-Old-Secret!"
+            ],
+            "pid": "18360"
+          }
+        ],
+        "backupSha256": "8789ffb7925953313d281c601715e1a6a599c9be0663050cbecef882eeb31026"
+      }
+    },
+    "fd": {
+      "baseCommit": "f4097bd3e78e291edf4c104fcc14e3c476d326dc",
+      "versionName": "1.0.332",
+      "versionCode": 39,
+      "debugBuildSeconds": 263.418,
+      "jvmPassed": 15,
+      "jvmSuites": [
+        {
+          "name": "takagi.ru.monica.passkey.PasskeyPortabilityTest",
+          "tests": "2",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.passkey.PasskeyTransferPolicyTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.repository.MdbxLosslessPatchTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "takagi.ru.monica.repository.MdbxSecurePayloadTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        }
+      ],
+      "devicePassedDistinctMethods": 78,
+      "deviceBatches": [
+        {
+          "name": "ar1-fd-final-suite",
+          "passed": 70,
+          "runnerSeconds": 86.791,
+          "logSha256": "ea7ed3b50e3cf7cd8171f85cac2869ac6c3bd6d96b1ebf7ea3b07edc1154a017"
+        },
+        {
+          "name": "ar1-fd-old-prepare",
+          "passed": 1,
+          "runnerSeconds": 1.687,
+          "logSha256": "c3af0f5d8b6efb6211cbc48d787e921d3c585beb1ae6b6e301fe057e0bb5af31"
+        },
+        {
+          "name": "ar1-fd-old-resume",
+          "passed": 1,
+          "runnerSeconds": 1.204,
+          "logSha256": "247eaa6863a3a2bef8d82a6e8aa6b82b21d8cae436d5fd54d50a290996753b1f"
+        },
+        {
+          "name": "ar1-fd-local-prepare",
+          "passed": 1,
+          "runnerSeconds": 1.995,
+          "logSha256": "2b3f2f47793d748e99761eb7d1437ce322e9d18f68bc02cb25da3729ec14591c"
+        },
+        {
+          "name": "ar1-fd-local-resume",
+          "passed": 1,
+          "runnerSeconds": 1.506,
+          "logSha256": "ea154c701b0b87724067885687e82604baaab88d1d882c4f11198708999e07e0"
+        },
+        {
+          "name": "ar1-fd-native-prepare",
+          "passed": 1,
+          "runnerSeconds": 2.74,
+          "logSha256": "e87b600318682ead4107290f70320f0caebef413925ed0f5162545baed3c3eca"
+        },
+        {
+          "name": "ar1-fd-native-resume",
+          "passed": 1,
+          "runnerSeconds": 1.607,
+          "logSha256": "1db82507b4b2f1de82f176a8d439a1ca85acae512d9dd3c46d649d792d2122b2"
+        },
+        {
+          "name": "ar1-fd-external-prepare",
+          "passed": 1,
+          "runnerSeconds": 32.952,
+          "logSha256": "ec4e93615e74e3aa9f77ea403f14863d126d614cb611d900fa7ad9823d7f853b"
+        },
+        {
+          "name": "ar1-fd-external-resume",
+          "passed": 1,
+          "runnerSeconds": 1.93,
+          "logSha256": "3e68f66f6922743c679b67ed403d4ded142cdb9e32b4345927539a4b42486d6a"
+        }
+      ],
+      "deviceMethods": [
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#failedValidationRollsBackDdlAndOriginalValues",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#futureSchemaRefusesDestructiveDowngrade",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#missingMigrationKeepsOriginal",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema85PreservesEveryLegacyColumn",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema86PreservesEveryLegacyColumn",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema87PreservesNativeReferences",
+        "takagi.ru.monica.data.MdbxSchema88MigrationTest#schema88PreservesEveryLegacyColumn",
+        "takagi.ru.monica.passkey.PasskeyCopyStorageTest#copiedKeyRemainsUsableWhenEitherRecordIsRemoved",
+        "takagi.ru.monica.passkey.PasskeyPortabilityInstrumentedTest#actualAsyncInspectionShowsMissingKeyInsteadOfClaimingLocalOnly",
+        "takagi.ru.monica.passkey.PasskeyPortabilityInstrumentedTest#localOnlyBadgeAndReasonFitNarrowLargeFontInBothThemes",
+        "takagi.ru.monica.passkey.PasskeyPortabilityInstrumentedTest#realDeviceBoundKeyIsLocalOnlyButRawKeyAndMissingAliasAreDifferent",
+        "takagi.ru.monica.passkey.PasskeyTransferPreflightTest#allBlockedDisablesSkip",
+        "takagi.ru.monica.passkey.PasskeyTransferPreflightTest#cancelDoesNotExecuteAndSkipOnlyProcessesEligibleRecords",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassFolderCopyPreservesItsNativeProfile",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassNoteWithUnmappedNativeFieldCannotLoseItInPortableMove",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#keePassSparseAndLegacyDefaultNotesTransferButUnknownEmptyFieldDoesNot",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#keepassNativeEntriesCopyAcrossDatabasesAndMoveIntoOppositeGroup",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#localNoteAttachmentsRoundTripThroughMdbxAndKeePass",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#localPasswordWithAdditionalFieldsCopiesIntoMdbxFolderThenBackToLocal",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativeCopyPreservesFutureSchemaUnknownJsonAndAttachmentBytes",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativeFavoriteAndCreationDateTransferWithoutARoomProjection",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#nativePasswordCopyGetsIndependentIdentityAndFolderMetadata",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#sourceChangeBetweenBatchItemsInvalidatesThePortableSnapshot",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#staleNativeSourceCannotBeDeletedAfterCopy",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#twoNativeFoldersMoveCompletelyWithoutInvalidatingTheNextSelection",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#unknownFieldInKnownSchemaStillBlocksPortableMove",
+        "takagi.ru.monica.repository.DatabaseManagerTransferTest#unsupportedPortableSchemaKeepsSourceAndDoesNotCreateDestinationRecords",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#changedEarlierTargetPreventsWholeSourceDeletion",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#deletedSourceIsRecoverableFromDestinationWithoutSelectingHiddenSource",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#finalTargetLeaseIsHeldUntilSourceDeletionCommits",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#interruptedTreeResumesWithSameIdsAndNoDuplicateChildren",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#missingCopiedChildPreventsWholeSourceDeletion",
+        "takagi.ru.monica.repository.MdbxNativeTreeTransferTest#nestedMoveVerifiesAllChildrenBeforeDeletingSource",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#addressNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cancelledBeforeNativeAndRejectedRevisionDoNotBlockNextOperation",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#cardNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#committedCreateWithFailedRoomProjectionRecoversWithoutDuplicateOrOverwrite",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#deleteAndRestoreUseNativeTombstoneWithoutRebuildingPayload",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#documentNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#futureSchemaRejectsTypedEditAndKeepsOriginal",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#independentEditAndBackgroundRejectOldForm",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#nativePasskeyDuplicateIsRejectedEvenWhenRoomHasNoProjection",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#noteRoundTripPreservesExtensionsAndNoopCreatesNoCommit",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#passkeyUsageUsesNativeRequestAuthorityAndPreservesUnknownFields",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#paymentAccountNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#totpNativeRoundTrip",
+        "takagi.ru.monica.repository.MdbxNativeTypedEditorTest#typedMoveKeepsAttachmentUuidContentAndSingleCommit",
+        "takagi.ru.monica.repository.MdbxWriteOutcomeJournalTest#committedResponseLostRetainsJournalAndReadbackFindsOriginalReceipt",
+        "takagi.ru.monica.repository.MdbxWriteOutcomeJournalTest#nativePreflightRejectionClearsOnlyItsJournalAndNextRequestSucceeds",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#aggregateMovePreservesEveryMetadataField",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#bitwardenCopyRetainsSharedCipherAndUnsupportedMoveHasNoSideEffects",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#changedSourceOrTargetAfterCommitRetainsSource",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#copyKeepsSourceAndConflictNeverDeletesExistingDestination",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#interruptionAndRoomFailureRetrySameNativeObject",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#managerCopiesAndMovesLocalPasskeyWithoutLosingMetadata",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#nativeRandomIdentityUnknownExtensionsAndColdReadSurviveMove",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#sameVaultFolderMoveDoesNotTombstoneOriginal",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#sharedListViewModelHonorsCopyAndMove",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#targetWriterWaitsForConditionalSourceDeleteAndDeletionReceiptRetries",
+        "takagi.ru.monica.repository.PasskeyMdbxTransferTest#unavailableMismatchedBoundAndRestrictedKeysLeaveBothStoresUntouched",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#prepareExternalSource",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#prepareLocal",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#prepareNative",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#resumeExternalSource",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#resumeLocal",
+        "takagi.ru.monica.repository.PasskeyTransferAfterDeleteProcessTest#resumeNative",
+        "takagi.ru.monica.repository.PasskeyTransferCompletionRecoveryTest#localMoveRetriesAfterRoomSourceDeletion",
+        "takagi.ru.monica.repository.PasskeyTransferCompletionRecoveryTest#nativeMoveRetriesAfterSourceTombstone",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#acknowledgedCopyAllowsNewIntentAfterTargetDeletedAndOldTokenNeverClaimsIt",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#changedTargetAfterSourceRemovalRejectsWithoutOverwriting",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#independentlyEditedNativeSourceRefreshesProjectionBeforeIntent",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#restoredLocalSourceRejectsOldDeletionReceipt",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#restoredNativeSourceRejectsOldDeletionReceipt",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#retainedCompletionRequiresOriginalTokenAndRejectsDifferentRequest",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryGuardsTest#retiredInnerJournalStillRecoversOuterOperation",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryTest#externalPublicationFailureRetainsSourceAndRetryPublishesOneCredential",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryTest#prepareBeforeProcessDeath",
+        "takagi.ru.monica.repository.PasskeyTransferRecoveryTest#resumeAfterProcessDeathAndOpenIndependentBackup"
+      ],
+      "debugArtifacts": [
+        {
+          "path": "fd/app/Monica-Android-x86_64-1.0.332.apk",
+          "bytes": 90679492,
+          "sha256": "23e6088e006d7da850db6740bc89d23f80d34e10f6acda23de1a058169b7b8d3"
+        },
+        {
+          "path": "fd/test/app-debug-androidTest.apk",
+          "bytes": 14295692,
+          "sha256": "6dca5ed44bd9ca914b8f9a44584b439af447f340fa24e12108b4930bdfde5410"
+        }
+      ],
+      "processRecovery": [
+        {
+          "mode": "old",
+          "data": {
+            "recordId": 48,
+            "target": 49,
+            "objectId": "cc9ce85d-e885-3c2e-97ea-dae365cde851",
+            "pid": 16010,
+            "publicKey": "pQECAyYgASFYIMqUkN8UQ6cLwckr15EUIl7K5IkSKY6Pkgmp1GowMfP3IlggU1nha+wQ7g14YmkdvWX1meCySGwb8mV1uErLyH80/6k=",
+            "resumedPid": 16085
+          },
+          "sha256": "44565471714cb80517bc0906660c9e2045160b195232740fbae292881db41723"
+        },
+        {
+          "mode": "local",
+          "data": {
+            "recordId": 50,
+            "targetId": 50,
+            "operationId": "cc5e9664-48cb-4b5b-ad40-8e765f9d8d0a",
+            "objectId": "00be49ac-6e35-3554-bb85-e8c38863febf",
+            "targetHead": "fbe3b1b6b0f91231bf2ab06bcb14f67190409992c921695b2b22f914f3aa8441",
+            "pid": 16159,
+            "credential": "YzVhY2Y0ZWQtODUxNC00N2Y0LTk2YmQtNjc2YTMyODk4YzU3",
+            "resumedPid": 16233,
+            "verified": true
+          },
+          "sha256": "f4ff9483d9408f2320fa0049658bc8bcfabb1e1ab53b5b4e58d30dbc1be2d760"
+        },
+        {
+          "mode": "native",
+          "data": {
+            "recordId": 53,
+            "targetId": 52,
+            "operationId": "2e2651d2-ae0d-4235-a8af-9ed07cdd339d",
+            "objectId": "dd112192-b121-301a-9b0a-603b061612d2",
+            "sourceId": 51,
+            "sourceObjectId": "dd112192-b121-301a-9b0a-603b061612d2",
+            "targetHead": "b19573566bc3ff822266bf582b6f24e4a094e69850ac2bb45194fd882d84e2a0",
+            "pid": 16308,
+            "credential": "Njg2NmRkMzUtODM2ZC00ODIzLTg1MTUtODQyYjQ4MzJjMWU3",
+            "sourceHead": "9ea717eefce278a836c5e73d339cf764e8eb38d2c8012b0185d25567214c9f65",
+            "resumedPid": 16385,
+            "verified": true
+          },
+          "sha256": "3bd654c7c1c9c3ed5cf60b6a744b529c0b3c88d8dbd3d327a7579e94c012a011"
+        },
+        {
+          "mode": "external",
+          "data": {
+            "recordId": 56,
+            "targetId": 54,
+            "operationId": "e5628558-d5b1-4e96-bb85-0c93a845cf71",
+            "objectId": "eaa67391-1efb-30d1-92fa-15d0cd31effd",
+            "sourceId": 53,
+            "sourceObjectId": "eaa67391-1efb-30d1-92fa-15d0cd31effd",
+            "targetHead": "c74df777e1eacaae8e4fa63a6ef154cfea86582e7830f10b130dab5fda2ee072",
+            "pid": 16455,
+            "credential": "MTNlOWY1NDMtOWE5OS00OWY5LWJmYjMtOWJhZTA2ZTdjZDhi",
+            "sourceHead": "c8cbf82849ead6a067917b57adccda2519edd986da42a3b4757c47bfff24f486",
+            "resumedPid": 16542,
+            "verified": true
+          },
+          "sha256": "768c3ea96230b72a5db30eb417d601e72fb7daf10aa2a41cd7a46bd15057766b"
+        }
+      ],
+      "release": {
+        "buildSeconds": 624.498,
+        "minifyEnabled": true,
+        "shrinkResources": true,
+        "abis": [
+          "x86_64"
+        ],
+        "isolatedApplicationId": "takagi.ru.monica.folderbackupreleasefd20261126",
+        "signerSha256": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+        "signing": "Same debug test signer before/after upgrade; not distribution signing",
+        "files": [
+          {
+            "path": "fd/release/apk/Monica-Android-x86_64-1.0.332.apk",
+            "bytes": 39417536,
+            "sha256": "3c1b922b92cb5114c0b6710b7f1b1525f8b76c55cb9d7900fab464ad067132dc"
+          },
+          {
+            "path": "fd/release/mapping.txt",
+            "bytes": 350473664,
+            "sha256": "c3f1f98e5234347eb309f0e6489d8fc9d08c3d888a42b068a655d2cb144250d5"
+          }
+        ],
+        "frozenInputsSha256": "0369799090f06c6d86d4dcd3db4df8fc9bf9b4218ca72f30858b084ac9029ab2",
+        "productionMatchesBuild": true,
+        "upgradeBaseline": "Previous synthetic 1.0.332 R8 Release, not public 331",
+        "oldMasterPasswordUnlock": true,
+        "oldSecretRead": true,
+        "newRecordSaved": true,
+        "encryptedBackupImported": 1,
+        "coldStart": true,
+        "uiEvidence": [
+          {
+            "file": "raw/release-ui/fd-1795913579374334900/nodes.json",
+            "sha256": "74677af27e324eec84cd48199d6ae1bca15a3df0dd4468639bc0364483c82fc5",
+            "expected": [
+              "Before-AR1",
+              "AR1-Old-Secret!"
+            ],
+            "pid": "18838"
+          },
+          {
+            "file": "raw/release-ui/fd-1795913608650476600/nodes.json",
+            "sha256": "135feec982191e421351cbdcb326f0dc3edb190754e6c06d981db2f26e4c64b0",
+            "expected": [
+              "After-AR1"
+            ],
+            "pid": "18838"
+          },
+          {
+            "file": "raw/release-ui/fd-1795913698350853200/nodes.json",
+            "sha256": "6a38deb862096ea35779abee04859d9bb9febe6ea774a18b1afea5a77a89026e",
+            "expected": [
+              "1 imported · 0 skipped · 0 failed"
+            ],
+            "pid": "18838"
+          },
+          {
+            "file": "raw/release-ui/fd-1795913722485183000/nodes.json",
+            "sha256": "135feec982191e421351cbdcb326f0dc3edb190754e6c06d981db2f26e4c64b0",
+            "expected": [
+              "Before-AR1",
+              "After-AR1"
+            ],
+            "pid": "20143"
+          },
+          {
+            "file": "raw/release-ui/fd-1795913733022977700/nodes.json",
+            "sha256": "74677af27e324eec84cd48199d6ae1bca15a3df0dd4468639bc0364483c82fc5",
+            "expected": [
+              "Before-AR1",
+              "AR1-Old-Secret!"
+            ],
+            "pid": "20143"
+          }
+        ],
+        "backupSha256": "e6c7170f8d0c677ccedb06b13ccc20ef8ca6bce5a24ba274918ae25d9bcc715d"
+      }
+    }
+  },
+  "fdroidMetadata": {
+    "checkerPassed": true,
+    "scriptTestsPassed": 6
+  },
+  "committed": false,
+  "pushed": false,
+  "published": false,
+  "apkDelivered": false,
+  "limits": [
+    "Synthetic MuMu instance0/API35/x86_64 only; no real RP, ARM64, OEM, physical key or cloud.",
+    "Repository/shared ViewModel tests do not prove all six full-page COPY/MOVE click flows.",
+    "No distributed cross-vault rollback or serialization of writers bypassing application leases.",
+    "Four explicit injected failure boundaries followed by real force-stop; not arbitrary power-loss coverage.",
+    "Prior partial operations without durable outer intent cannot be inferred from a missing source.",
+    "Release upgrade uses isolated application IDs and test signing, both builds version 1.0.332.",
+    "Encrypted backup UI uses task-owned SAF fixture; original failed filename/auto-lock attempts retained."
+  ],
+  "cleanup": {
+    "status": "complete",
+    "removedOwnedUser": 17,
+    "currentUser": 0,
+    "originalUsersRetained": {
+      "0": "Owner",
+      "10": "Monica_KMP_Migration_20261108",
+      "11": "Monica_Harmony_Bridge_20261111",
+      "12": "Monica_Harmony_Return_20261112",
+      "16": "Monica_Unified_Forms_20261123"
+    },
+    "documentsUiRestored": true,
+    "emulatorLeftRunning": true,
+    "emulatorPid": 51792,
+    "eventsFile": "cleanup-device-events.json"
+  }
+}

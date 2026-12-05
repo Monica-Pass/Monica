@@ -63,6 +63,9 @@ object ProjectCredentialGroup {
         // including unknown properties; never pick a winner from conflicting copies.
         return first.takeIf { copies.drop(1).all { parse(it.value)?.raw == first.raw } }
     }
+    fun searchRemark(fields: List<takagi.ru.monica.data.CustomField>): String? =
+        read(fields.filter { it.title == FIELD }.map(CustomFieldDraft::fromCustomField))?.note?.takeIf(String::isNotBlank)
+
     fun parse(value: String): Metadata? = runCatching {
         val raw = Json.parseToJsonElement(value).jsonObject
         require(raw["version"]?.jsonPrimitive?.int == 1)

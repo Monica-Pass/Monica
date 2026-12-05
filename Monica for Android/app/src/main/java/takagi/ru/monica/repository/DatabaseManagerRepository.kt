@@ -1,5 +1,6 @@
 package takagi.ru.monica.repository
 
+import takagi.ru.monica.bitwarden.BitwardenVaultLabels
 import android.content.Context
 import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
@@ -43,10 +44,13 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
         check(SessionManager.isUnlocked.value)
         val source = location.database
         if (source.kind == ImportDestinationKind.MDBX) mdbx.requireRoomMirrorAllowed(source.databaseId)
-        val title = stores().firstOrNull { it.key == source }?.title ?: error("Database unavailable")
+        val title = stores().firstOrNull { it.key == source }?.title
+            ?: source.bitwardenId?.let { db.bitwardenVaultDao().getVaultById(it)?.let { vault -> BitwardenVaultLabels.label(context, vault) } ?: "Bitwarden" }
+            ?: error("Database unavailable")
         when (source.kind) {
             ImportDestinationKind.MDBX -> mdbx.nativeBrowser(source.databaseId).let {
-                DatabaseManagerSnapshot(location, title, it.nodes, mdbx.getCurrentHeadCommitId(source.databaseId).orEmpty())
+                DatabaseManagerSnapshot(location, title, it.nodes, mdbx.getCurrentHeadCommitId(source.databaseId).orEmpty(),
+                    mdbx.managerTree.hasPending(source.databaseId) || PasskeyMdbxTransfer(context).hasPending(source.databaseId))
             }
             ImportDestinationKind.KEEPASS -> {
                 val native = keepass.openNativeBrowser(source.databaseId).getOrThrow()
@@ -73,8 +77,25 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
                     }
                 DatabaseManagerSnapshot(location, title, nodes, managerLocalRevision(this@DatabaseManagerRepository))
             }
-            else -> error("Unsupported database")
+            ImportDestinationKind.BITWARDEN -> {
+                // Used by the existing list transfer action. The manager does not expose
+                // Bitwarden as an editable filesystem or invent native folder semantics.
+                val data = takagi.ru.monica.transfer.DatabaseExportSnapshotLoader(context).load(source, BackupPreferences(includeImages = false))
+                val nodes = data.passwords.filterNot { it.isDeleted }.map {
+                    node("password:${it.id}", null, it.title, false, it.loginType.lowercase())
+                } + data.secureItems.filterNot { it.isDeleted }.map {
+                    node("item:${it.id}", null, it.title, false, it.itemType.name.lowercase())
+                }
+                DatabaseManagerSnapshot(location, title, nodes, MdbxOperationJournal.digest(listOf(data.passwords, data.secureItems, data.fields).toString()))
+            }
         }
+    }
+
+    suspend fun resumeFolderTransfer(location: DatabaseManagerLocation) = transferMutex.withLock {
+        require(location.database.kind == ImportDestinationKind.MDBX)
+        val targetId = location.database.databaseId
+        if (mdbx.managerTree.hasPending(targetId)) mdbx.managerTree.resume(targetId)
+        PasskeyMdbxTransfer(context).resumePending(targetId)
     }
 
     suspend fun createFolder(location: DatabaseManagerLocation, name: String): String = withContext(Dispatchers.IO) {
@@ -145,6 +166,10 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
             val resolvedTarget = target.copy(folderId = destination.resolveLocalFolderId(target.folderId))
             check(resolvedTarget.folderId == null || resolvedTarget.folderId in destination.index.folders) { "Destination folder missing" }
             val roots = databaseManagerSelectionRoots(snapshot.nodes, selected)
+            if (roots.isNotEmpty() && roots.all { it.type == MdbxStructureNodeType.ENTRY } &&
+                source.database.kind == ImportDestinationKind.MDBX && target.database.kind == ImportDestinationKind.MDBX) {
+                return@withContext transferMdbxSelection(this@DatabaseManagerRepository, source, resolvedTarget, snapshot, roots, copy, onProgress)
+            }
             val failures = mutableListOf<DatabaseManagerFailure>()
             val batch = DatabaseManagerTransferContext()
             var completed = 0
@@ -166,7 +191,8 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
                     completed++
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (error: Exception) { failures += DatabaseManagerFailure(row.name,
-                    generateSequence<Throwable>(error) { it.cause }.take(5).mapNotNull { it.message }.distinct().joinToString("\n")) }
+                    generateSequence<Throwable>(error) { it.cause }.take(5).mapNotNull { it.message }.distinct().joinToString("\n"),
+                    sourceRetainedAfterCopy = error is PortableTransferSourceRetainedException) }
                 onProgress(index + 1, roots.size)
             }
             DatabaseManagerReport(completed, failures)
@@ -190,6 +216,11 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
                 ImportDestinationKind.LOCAL -> rebaseLocalFolder(row, target.folderId, row.name)
                 else -> error("Unsupported database")
             }
+            return
+        }
+        if (folder && from.kind == ImportDestinationKind.MDBX && to.kind == ImportDestinationKind.MDBX) {
+            mdbx.managerTree.transfer(from.databaseId, row.id, snapshot.revision,
+                to.databaseId, target.folderId, copy)
             return
         }
         if (folder) {
@@ -231,11 +262,12 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
             from.kind == ImportDestinationKind.MDBX && to.kind == ImportDestinationKind.MDBX -> {
                 if (!copy && from == to) mdbx.managerMove(from.databaseId, mdbx.nativeBrowser(from.databaseId).objects.getValue(row.id), target.folderId)
                 else {
-                    val capture = mdbx.managerCapture(from.databaseId, row.id)
+                    val capture = mdbx.managerCapture(from.databaseId, row.id).copy(retainIdentity = !copy)
                     try {
-                        mdbx.managerCopy(to.databaseId, capture, target.folderId, batch.passwordGroups)
-                        mdbx.flushPendingWorkingCopy(to.databaseId)
-                        if (!copy) mdbx.managerDeleteVerifiedSource(from.databaseId, capture)
+                        val ids = mdbx.managerBatch.copy(to.databaseId, listOf(capture), target.folderId, batch.passwordGroups)
+                        if (!copy) mdbx.managerBatch.deleteAfterCopy(from.databaseId, to.databaseId,
+                            ids, listOf(capture), target.folderId, batch.passwordGroups)
+                        mdbx.managerBatch.complete(to.databaseId, ids)
                     } finally { capture.clear() }
                 }
             }

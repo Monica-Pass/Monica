@@ -298,6 +298,7 @@ class CipherUploadProcessor(
         symmetricKey: SymmetricCryptoKey, userKey: SymmetricCryptoKey, baselineCipher: CipherApiResponse
     ): UploadItemResult {
         return try {
+            BitwardenCipherFieldValidator.validate(baselineCipher, symmetricKey)
             val unpreparedRequest = when (item.itemType) {
                 ItemType.TOTP -> createTotpCipherRequest(item, symmetricKey)
                 ItemType.BANK_CARD -> createCardCipherRequest(item, symmetricKey)
@@ -1525,7 +1526,9 @@ class CipherUploadProcessor(
         }
 
         fun encryptIfNeeded(value: String?): String? {
-            if (value.isNullOrBlank()) return value
+            // Optional encrypted fields must be absent or a cipher string, never raw empty text.
+            // Whitespace is still user content and must be encrypted without trimming it.
+            if (value.isNullOrEmpty()) return null
             return if (isEncrypted(value)) value else crypto.encryptString(value, symmetricKey)
         }
         

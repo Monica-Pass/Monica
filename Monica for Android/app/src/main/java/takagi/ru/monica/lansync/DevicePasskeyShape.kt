@@ -16,7 +16,7 @@ internal object DevicePasskeyShape {
         return "${hex.take(8)}-${hex.substring(8,12)}-${hex.substring(12,16)}-${hex.substring(16,20)}-${hex.substring(20,32)}"
     }
     fun export(context: Context, entry: PasskeyEntry): JSONObject {
-        val p = JSONObject().put("kind", "passkey").put("credential_id", entry.credentialId).put("rp_id", entry.rpId).put("rp_name", entry.rpName)
+        val p = ExactJson.objectValue().put("kind", "passkey").put("credential_id", entry.credentialId).put("rp_id", entry.rpId).put("rp_name", entry.rpName)
             .put("user_id", entry.userId).put("user_name", entry.userName).put("user_display_name", entry.userDisplayName)
             .put("public_key_algorithm", entry.publicKeyAlgorithm).put("public_key", entry.publicKey).put("private_key_alias", entry.privateKeyAlias)
             .put("created_at", entry.createdAt).put("last_used_at", entry.lastUsedAt)
@@ -26,11 +26,13 @@ internal object DevicePasskeyShape {
             .put("backup_eligible", entry.backupEligible ?: JSONObject.NULL).put("backup_state", entry.backupState ?: JSONObject.NULL)
         preparePayload(context, p)
         return DeviceVaultShape.normalize(p, entry.rpName, "", "passkey")
-            .put("folder_path",org.json.JSONArray()).put("labels",org.json.JSONArray()).put("relations",org.json.JSONArray()).put("assets",org.json.JSONArray()).put("trashed",false).also(::verify)
+            .put("folder_path",ExactJson.arrayValue()).put("labels",ExactJson.arrayValue()).put("relations",ExactJson.arrayValue()).put("assets",ExactJson.arrayValue()).put("trashed",false).also(::verify)
     }
 
     /** Derive a missing cache from the original key, without editing the stored credential. */
     fun preparePayload(context: Context, payload: JSONObject) {
+        if (payload.has("fido2_extensions") || PasskeyPrivateKeyStore.containsBlobs(payload.optString("private_key_alias")))
+            invalid("blob_extensions_unsupported")
         val stored = payload.optString("private_key_alias")
         val resolved = try { PasskeyPrivateKeyStore.resolve(context, stored) }
         catch (_: Exception) { throw LanSyncException("passkey_key_unavailable", "passkey_protected_key_read_failed") }
@@ -63,6 +65,7 @@ internal object DevicePasskeyShape {
         }
 
     fun validateMetadata(payload: JSONObject) {
+        if (payload.has("fido2_extensions")) invalid("blob_extensions_unsupported")
         for (field in listOf("credential_id", "rp_id", "user_id", "public_key", "private_key_alias", "key_status"))
             if (payload.opt(field) !is String) invalid("${field}_missing")
         for (field in listOf("credential_id", "rp_id", "public_key"))
@@ -74,7 +77,13 @@ internal object DevicePasskeyShape {
         val eligibility = backupFlag(payload, "backup_eligible")
         val state = backupFlag(payload, "backup_state")
         if (eligibility == false && state == true) invalid("backup_flags_invalid")
-        if (payload.has("sign_count") && (payload.opt("sign_count") !is Long && payload.opt("sign_count") !is Int || payload.optLong("sign_count") < 0)) invalid("sign_count_invalid")
+        if (payload.has("sign_count")) {
+            // ExactJson retains integer tokens in its own Number implementation.
+            // Parse the original token exactly; floats, strings and overflow remain invalid.
+            val number = payload.opt("sign_count") as? Number ?: invalid("sign_count_invalid")
+            val count = number.toString().toLongOrNull() ?: invalid("sign_count_invalid")
+            if (count < 0) invalid("sign_count_invalid")
+        }
     }
 
     private fun invalid(reason: String): Nothing = throw LanSyncException("invalid_passkey_material", "passkey_$reason")
@@ -98,14 +107,14 @@ internal object DevicePasskeyShape {
         try { Base64.getDecoder().decode(value) } catch (_: IllegalArgumentException) { invalid(reason) }
 
     fun matchesStoredPublicKey(context: Context, stored: PasskeyEntry, payload: JSONObject): Boolean {
-        val candidate = JSONObject(payload.toString())
+        val candidate = ExactJson.objectValue(payload.toString())
         if (!candidate.has("public_key_algorithm")) candidate.put("public_key_algorithm", stored.publicKeyAlgorithm)
         if (candidate.optString("public_key").isBlank() && candidate.optString("private_key_alias").isNotBlank())
             preparePayload(context, candidate)
         val algorithm = candidate.optInt("public_key_algorithm")
         if (stored.publicKeyAlgorithm != algorithm) return false
         val publicKey = if (stored.publicKey.isNotBlank()) stored.publicKey else {
-            val cache = JSONObject().put("public_key", "").put("public_key_algorithm", stored.publicKeyAlgorithm)
+            val cache = ExactJson.objectValue().put("public_key", "").put("public_key_algorithm", stored.publicKeyAlgorithm)
                 .put("private_key_alias", stored.privateKeyAlias)
             preparePayload(context, cache)
             cache.optString("public_key")
@@ -114,8 +123,9 @@ internal object DevicePasskeyShape {
     }
 
     fun retainNativeKey(context: Context, incoming: JSONObject, previous: JSONObject) {
+        if (previous.has("fido2_extensions") || incoming.has("fido2_extensions")) invalid("blob_extensions_unsupported")
         val algorithm = incoming.getInt("public_key_algorithm")
-        val old = JSONObject(previous.toString())
+        val old = ExactJson.objectValue(previous.toString())
         if (!old.has("public_key_algorithm")) old.put("public_key_algorithm", algorithm)
         val oldCredential = old.optString("credential_id")
         val oldRp = old.optString("rp_id")
@@ -136,7 +146,7 @@ internal object DevicePasskeyShape {
         preparePayload(context, old)
         val normalized = old.optString("private_key_alias")
         if (normalized.isNotEmpty()) {
-            val check = JSONObject(incoming.toString()).put("private_key_alias", normalized).put("key_status", "portable")
+            val check = ExactJson.objectValue(incoming.toString()).put("private_key_alias", normalized).put("key_status", "portable")
             verify(DeviceVaultShape.normalize(check, "Passkey", "", "passkey"))
         } else if (old.optString("public_key").isBlank())
             throw LanSyncException("passkey_conflict", "passkey_public_key_unverifiable")

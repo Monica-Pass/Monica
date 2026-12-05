@@ -20,7 +20,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -31,6 +33,9 @@ import androidx.room.Room
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -74,9 +79,13 @@ class VaultOverviewPaneTest {
     private lateinit var testPasswordModel: PasswordViewModel
     private lateinit var testKeepassModel: LocalKeePassViewModel
     private var fixtureFontScale by mutableFloatStateOf(1f)
+    private var fixtureInterfaceScale by mutableFloatStateOf(1f)
     private var testBitwardenVaults by mutableStateOf<List<BitwardenVault>>(emptyList())
 
     @Before fun prepareVault(): Unit = runBlocking {
+        // The host Activity normally accepts this result before composing any vault page.
+        check(takagi.ru.monica.security.SecureStorageStartup.prepareWithRetry(context) is
+            takagi.ru.monica.security.SecureStartupResult.Ready)
         originalSettings = settings.exportPageAdjustmentSettings()
         originalFilter = settings.categoryFilterStateFlow("vault_v2").first()
         settings.updateCategoryFilterState("vault_v2", SavedCategoryFilterState(type = "all"))
@@ -131,7 +140,7 @@ class VaultOverviewPaneTest {
                 }
             }
             CompositionLocalProvider(
-                LocalDensity provides androidx.compose.ui.unit.Density(LocalDensity.current.density, fixtureFontScale),
+                LocalDensity provides androidx.compose.ui.unit.Density(LocalDensity.current.density * fixtureInterfaceScale, fixtureFontScale),
                 takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled provides !reduceFolderMotion,
             ) {
             MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
@@ -152,7 +161,7 @@ class VaultOverviewPaneTest {
                     onOpenBillingAddress = {}, onOpenNote = {}, onOpenPasskey = {}, onOpenMdbxCommitHistory = {},
                     onOpenTrashPage = {}, onOpenArchivePage = {}, onOpenCommonAccountTemplates = {},
                     appSettings = appSettings, securityManager = security, biometricEnabled = false,
-                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("vault_pane_fixture"))
             }
             }
         }
@@ -162,6 +171,68 @@ class VaultOverviewPaneTest {
         }
         compose.waitUntil(15_000) { state.overviewSnapshot?.let { expectedOverviewCount == null || it.items.size == expectedOverviewCount } == true }
         compose.onNodeWithTag("vault_overview_screen").assertIsDisplayed()
+    }
+
+    @Test fun concurrentNonAsciiBatchesKeepTheSameSortKeys() = runBlocking {
+        val entries = List(60) { index ->
+            PasswordEntry(id = index + 1L, title = listOf("中文", "日本語", "École", "Ελλάδα", "العربية")[index % 5] + index,
+                username = "", website = "", password = "")
+        }
+        val start = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val batches = List(8) {
+            async(Dispatchers.Default) {
+                start.await()
+                buildVaultV2PasswordItems(entries).map { it.sortKey }
+            }
+        }
+        start.complete(Unit)
+        val results = batches.awaitAll()
+        val sequential = buildVaultV2PasswordItems(entries).map { it.sortKey }
+        results.forEach { assertEquals(sequential, it) }
+        assertTrue(sequential.first().startsWith("zhong wen"))
+    }
+
+    @Test fun recordsColdOverviewAndListDispatchDelays() {
+        val args = InstrumentationRegistry.getArguments()
+        val count = (args.getString("vaultPerfCount")?.toIntOrNull() ?: 3000).coerceIn(100, 10000)
+        val phase = args.getString("vaultPerfPhase") ?: "baseline"
+        runBlocking {
+            database.passwordEntryDao().deleteAllPasswordEntries()
+            database.passwordEntryDao().insertPasswordEntries(List(count) { index ->
+                PasswordEntry(id = index + 1L, title = "测试账户 ${index.toString().padStart(5, '0')}",
+                    username = "synthetic-$index", website = "", password = "", isFavorite = index < 3)
+            })
+        }
+        val result = org.json.JSONObject().put("phase", phase).put("entries", count)
+        fun record(name: String, action: () -> Unit) {
+            val probe = VaultMainThreadProbe()
+            try { action() } finally {
+                probe.close()
+                result.put(name, probe.result())
+                File(context.cacheDir, "startup-$phase.json")
+                    .writeText(result.toString(2))
+            }
+        }
+        record("coldOverview") { showPane(expectedOverviewCount = count) }
+        record("openList") {
+            openOverviewNode("overview_type_PASSWORD")
+            compose.waitUntil(15_000) {
+                compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("password row") { node ->
+                    node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)
+                        ?.startsWith("vault_item_password:") == true
+                }).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        record("returnOverview") {
+            Espresso.pressBack()
+            compose.onNodeWithTag("vault_overview_screen").assertIsDisplayed()
+        }
+        val coldSamples = result.getJSONObject("coldOverview").getJSONArray("samples")
+        for (index in 0 until coldSamples.length()) {
+            val methods = coldSamples.getJSONObject(index).getString("methods")
+            assertFalse("Cold overview must not transliterate titles on Main: $methods",
+                methods.contains("android.icu.text.") && methods.contains("Transliterat"))
+        }
     }
 
     @Test fun editedLocalEntryRefreshesRecentInOpenAndReturnedOverview() {
@@ -193,10 +264,32 @@ class VaultOverviewPaneTest {
     }
 
     @Test fun typeNavigationUsesTheRealListAndBackRestoresTheOverview() {
+        appSettings = appSettings.copy(categorySelectionUiMode = CategorySelectionUiMode.CHIP_MENU)
         showPane()
         compose.onNodeWithTag("overview_modules").performScrollToNode(hasTestTag("overview_type_PASSWORD"))
         compose.onNodeWithTag("overview_type_PASSWORD").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Overview password 1").fetchSemanticsNodes().isNotEmpty() }
+        for (scale in listOf(1f, 0.9f, 1.3f)) {
+            compose.runOnIdle {
+                fixtureInterfaceScale = scale
+                fixtureFontScale = if (scale == 1.3f) 1.5f else 1f
+            }
+            compose.onNodeWithContentDescription(context.getString(R.string.category)).performClick()
+            val frame = compose.onNodeWithTag("password_filter_menu_frame").fetchSemanticsNode()
+            val pane = compose.onNodeWithTag("vault_pane_fixture").fetchSemanticsNode()
+            val more = compose.onNodeWithContentDescription(context.getString(R.string.more_options)).fetchSemanticsNode()
+            // Popup and activity have separate roots; compare their actual screen coordinates.
+            assertEquals("Filter must reach the trailing edge at scale $scale",
+                pane.positionOnScreen.x + pane.size.width,
+                frame.positionOnScreen.x + frame.size.width, 2f)
+            assertTrue("Filter must open below the top bar",
+                frame.positionOnScreen.y >= more.positionOnScreen.y + more.size.height)
+            sortScreenshot("vault-filter-anchor-$scale.png")
+            Espresso.pressBack()
+            compose.onNodeWithTag("password_filter_menu_frame").assertDoesNotExist()
+            compose.runOnIdle { assertTrue(state.overviewListOpen) }
+        }
+        compose.runOnIdle { fixtureInterfaceScale = 1f; fixtureFontScale = 1f }
         compose.onNodeWithText("Overview password 1").performClick()
         compose.runOnIdle { assertEquals(1L, openedPassword); assertEquals("PASSWORD", state.overviewItemType) }
         Espresso.pressBack()
@@ -461,7 +554,7 @@ class VaultOverviewPaneTest {
     }
 
     private fun overviewRow(module: String, id: Int) = compose.onNode(
-        hasTestTag("overview_item_password:$id") and hasAnyAncestor(hasTestTag("overview_$module")),
+        hasTestTag("overview_item_password:$id") and hasAnyAncestor(hasTestTag("overview_${module}_rows")),
     )
 
     @Test fun overviewLongPressScopesTheSharedActionBarAndBackExitsSelection() {
@@ -753,7 +846,6 @@ class VaultOverviewPaneTest {
 
 
     @Test fun legacySwitchWaitsForPasswordsAndSupplementaryNotesTogether() = runBlocking {
-        settings.updatePasswordPageAggregateEnabled(true)
         fun seed(file: app.keemobile.kotpass.database.KeePassDatabase, label: String) = file.modifyParentGroup {
             copy(entries = listOf(
                 entries[0].copy(fields = entries[0].fields + ("Title" to app.keemobile.kotpass.models.EntryValue.Plain("Legacy $label"))),
@@ -841,7 +933,7 @@ class VaultOverviewPaneTest {
                 capture("keepass-switch-ready.png")
                 compose.runOnIdle { testKeepassModel.lockKeePassDatabase(b) }
                 compose.onAllNodes(actionableB).assertCountEquals(0)
-                compose.onNodeWithTag("keepass-list-unlock").assertExists()
+                compose.onNodeWithTag("database-locked-status").assertExists()
                 capture("keepass-switch-locked.png")
                 listOf(aUri, bUri).forEachIndexed { i, uri ->
                     assertArrayEquals(before[i], context.contentResolver.openInputStream(uri)!!.use { it.readBytes() })

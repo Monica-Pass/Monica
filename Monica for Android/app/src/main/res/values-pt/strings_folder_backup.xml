@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">Incompleta ou não verificada — não é uma cópia bem-sucedida</string>
     <string name="folder_backup_permanent">Cópia manual · guardada permanentemente</string>
     <string name="folder_backup_restore">Restaurar cópia</string>
+    <string name="folder_backup_new_password_hint">Use uma palavra-passe separada e guarde-a para restaurar as cópias.</string>
+    <string name="folder_backup_rules">Regras de cópia</string>
 </resources>

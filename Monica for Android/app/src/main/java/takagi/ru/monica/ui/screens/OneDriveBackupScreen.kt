@@ -16,6 +16,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,10 +68,7 @@ private enum class OneDriveBackupConnectionState {
     Failed,
 }
 
-private enum class OneDriveRestoreMode {
-    MergeLocal,
-    ReplaceLocal,
-}
+
 
 private const val ONEDRIVE_BACKUP_LOG_TAG = "OneDriveBackupScreen"
 
@@ -103,10 +101,6 @@ private class OneDriveBackupScreenState(
     var showCreateFolderDialog by mutableStateOf(false)
     var showDeleteDialogFor by mutableStateOf<BackupFile?>(null)
     var showRestoreDialogFor by mutableStateOf<BackupFile?>(null)
-    var restoreMode by mutableStateOf(OneDriveRestoreMode.MergeLocal)
-    var restoreGlobalDedup by mutableStateOf(false)
-    var showDecryptPasswordDialogFor by mutableStateOf<BackupFile?>(null)
-    var decryptPassword by mutableStateOf("")
     var encryptionEnabled by mutableStateOf(false)
     var encryptionPassword by mutableStateOf("")
     var encryptionPasswordVisible by mutableStateOf(false)
@@ -274,67 +268,21 @@ private class OneDriveBackupScreenState(
         }
     }
 
-    suspend fun performRestore(backup: BackupFile, decryptPasswordValue: String?) {
-        restoringBackupPath = backup.path
-        var temporary: takagi.ru.monica.utils.BackupTemporaryFiles.Workspace? = null
-        var parsed: RestoreResult? = null
-        try {
-            val workspace = withContext(Dispatchers.IO) {
-                takagi.ru.monica.utils.BackupTemporaryFiles.create(context.cacheDir).also { temporary = it }
+    suspend fun readBackup(backup: BackupFile, password: String?, overwrite: Boolean,
+        restoreConfig: Boolean?): Result<RestoreResult> {
+        if (backup.isEncrypted() && password.isNullOrEmpty()) {
+            return Result.failure(WebDavHelper.PasswordRequiredException(context.getString(R.string.backup_password_required)))
+        }
+        return takagi.ru.monica.utils.BackupTemporaryFiles.deliverOnIo(
+            discard = { it.getOrNull()?.content?.portableAttachments?.close() },
+        ) {
+            takagi.ru.monica.utils.BackupTemporaryFiles.create(context.cacheDir).use { workspace ->
+                backupHelper.downloadBackup(backup, workspace.file("download.zip")).fold(
+                    onSuccess = { webDavHelper.restoreFromBackupFile(it, password, overwrite, restoreConfig) },
+                    onFailure = { error -> Result.failure(Exception(error.toOneDriveUserMessage(
+                        AppLocaleStringResolver(context), context.getString(R.string.import_data_unknown_error)), error)) },
+                )
             }
-            val downloadedFile = workspace.file("download.zip")
-            val result = backupHelper.downloadBackup(backup, downloadedFile)
-                .mapCatching {
-                    webDavHelper.restoreFromBackupFile(
-                        backupFile = it,
-                        decryptPassword = decryptPasswordValue,
-                        overwrite = restoreMode == OneDriveRestoreMode.ReplaceLocal,
-                        restoreMonicaConfig = true
-                    ).getOrThrow().also { restored -> parsed = restored }
-                }
-
-            result.fold(
-                onSuccess = { restoreResult ->
-                    val stats = BackupRestoreApplier.applyRestoreResult(
-                        context = context,
-                        restoreResult = restoreResult,
-                        passwordRepository = passwordRepository,
-                        secureItemRepository = secureItemRepository,
-                        localOnlyDedup = when (restoreMode) {
-                            OneDriveRestoreMode.MergeLocal -> !restoreGlobalDedup
-                            OneDriveRestoreMode.ReplaceLocal -> true
-                        },
-                        logTag = "OneDriveBackup"
-                    )
-                    Toast.makeText(
-                        context,
-                        buildRestoreSummary(context, restoreResult, stats),
-                        Toast.LENGTH_LONG
-                    ).show()
-                    refreshBackups()
-                },
-                onFailure = { error ->
-                    when (error) {
-                        is WebDavHelper.PasswordRequiredException -> {
-                            decryptPassword = decryptPasswordValue.orEmpty()
-                            showDecryptPasswordDialogFor = backup
-                        }
-                        else -> {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.webdav_restore_failed, error.toOneDriveUserMessage(AppLocaleStringResolver(context), context.getString(R.string.import_data_unknown_error))),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                }
-            )
-        } finally {
-            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
-                try { parsed?.content?.portableAttachments?.close() }
-                finally { temporary?.close() }
-            }
-            restoringBackupPath = null
         }
     }
 
@@ -711,8 +659,6 @@ fun OneDriveBackupScreen(
                     backup = backup, sizeLabel = backupHelper.formatFileSize(backup.size), index = index, count = backupList.size,
                     busy = restoringBackupPath == backup.path, enabled = !loadingBackups && !creatingBackup && restoringBackupPath == null,
                     onRestore = {
-                        restoreMode = OneDriveRestoreMode.MergeLocal
-                        restoreGlobalDedup = false
                         showRestoreDialogFor = backup
                     },
                     onDelete = { showDeleteDialogFor = backup },
@@ -833,78 +779,18 @@ fun OneDriveBackupScreen(
         }
 
         showRestoreDialogFor?.let { backup ->
-            CloudBackupRestoreSheet(
-                backup = backup, sizeLabel = backupHelper.formatFileSize(backup.size),
-                merge = restoreMode == OneDriveRestoreMode.MergeLocal, globalDedup = restoreGlobalDedup,
-                onMergeChange = { restoreMode = if (it) OneDriveRestoreMode.MergeLocal else OneDriveRestoreMode.ReplaceLocal },
-                onGlobalDedupChange = { restoreGlobalDedup = it },
-                onDismiss = { showRestoreDialogFor = null },
-                onRestore = {
-                    showRestoreDialogFor = null
-                    if (backup.isEncrypted()) {
-                        decryptPassword = ""
-                        showDecryptPasswordDialogFor = backup
-                    } else {
-                        coroutineScope.launch { performRestore(backup, null) }
-                    }
-                },
-            )
-        }
-
-        showDecryptPasswordDialogFor?.let { backup ->
-            AlertDialog(
-                onDismissRequest = { showDecryptPasswordDialogFor = null },
-                title = { Text(stringResource(R.string.webdav_enter_decrypt_password)) },
-                text = {
-                    OutlinedTextField(
-                        shape = DatabaseManagementFieldShape,
-                        value = decryptPassword,
-                        onValueChange = { decryptPassword = it },
-                        label = { Text(stringResource(R.string.password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation()
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showDecryptPasswordDialogFor = null
-                            coroutineScope.launch { performRestore(backup, decryptPassword) }
-                        },
-                        enabled = decryptPassword.isNotBlank()
-                    ) {
-                        Text(stringResource(R.string.confirm))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDecryptPasswordDialogFor = null }) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                }
-            )
+            key(backup.path) {
+                BackupRestoreDialogs(
+                    backup = backup,
+                    readBackup = { password, overwrite, config -> readBackup(backup, password, overwrite, config) },
+                    passwordRepository = passwordRepository, secureItemRepository = secureItemRepository,
+                    onRestoreSuccess = { coroutineScope.launch { refreshBackups() } },
+                    onDismiss = { showRestoreDialogFor = null },
+                    onBusyChanged = { restoringBackupPath = if (it) backup.path else null },
+                )
+            }
         }
     }
-}
-
-private fun buildRestoreSummary(
-    context: Context,
-    restoreResult: RestoreResult,
-    stats: takagi.ru.monica.utils.RestoreApplyStats
-): String {
-    val report = restoreResult.report
-    if (report.hasIssues()) {
-        return report.getSummary(context)
-    }
-    val summaryParts = mutableListOf<String>()
-    summaryParts += context.getString(R.string.webdav_restore_summary_part_passwords, stats.passwordImported)
-    summaryParts += context.getString(R.string.webdav_restore_summary_part_other_data, stats.secureItemImported)
-    if (stats.passkeyImported > 0) {
-        summaryParts += context.getString(R.string.legacy_ui_restore_passkey_count, stats.passkeyImported)
-    }
-    return context.getString(
-        R.string.webdav_restore_summary_success,
-        summaryParts.joinToString(", ")
-    )
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

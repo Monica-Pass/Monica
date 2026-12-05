@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_clipboard_recent">최근 복사한 내용</string>
+    <string name="ime_clipboard_paste">최근 복사한 내용 붙여넣기</string>
+    <string name="ime_clipboard_dismiss">클립보드 제안 닫기</string>
+</resources>

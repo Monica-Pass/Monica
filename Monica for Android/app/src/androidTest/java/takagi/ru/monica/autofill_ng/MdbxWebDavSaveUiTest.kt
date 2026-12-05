@@ -53,6 +53,7 @@ class MdbxWebDavSaveUiTest : MdbxAutofillFixture() {
     private val vaultName = "SaveTarget-$suffix"
     private var oldSettings: AppSettings? = null
     private var oldScope: AutofillScope? = null
+    private var oldSaveScope: AutofillSaveScope? = null
     private var baselineRows: List<PasswordEntry>? = null
     private var cloud: MdbxWebDavCloudFixture? = null
     private lateinit var native: Fixture
@@ -66,6 +67,8 @@ class MdbxWebDavSaveUiTest : MdbxAutofillFixture() {
         baselineRows = appDb.passwordEntryDao().getAllPasswordEntriesSync()
         oldSettings = settings.settingsFlow.first()
         oldScope = preferences.v2DefaultScope.first()
+        oldSaveScope = preferences.saveCheckScope.first()
+        preferences.setSaveCheckScope(AutofillSaveScope())
         settings.updateBiometricEnabled(false)
         settings.updateAutofillAuthRequired(true)
         settings.updateAutofillKeepUnlocked(false)
@@ -106,6 +109,7 @@ class MdbxWebDavSaveUiTest : MdbxAutofillFixture() {
             appDb.localMdbxDatabaseDao().deleteDatabaseById(native.databaseId)
         }
         oldScope?.let { preferences.setV2DefaultScope(it) }
+        oldSaveScope?.let { preferences.setSaveCheckScope(it) }
         oldSettings?.let {
             settings.updateBiometricEnabled(it.biometricEnabled)
             settings.updateAutofillAuthRequired(it.autofillAuthRequired)
@@ -227,6 +231,8 @@ class MdbxWebDavSaveUiTest : MdbxAutofillFixture() {
     }
 
     @Test fun transparentUpdatePreservesNativeIdAndFutureFields() = runBlocking {
+        // Keep the fill list local; the save check explicitly selects its separate native source.
+        preferences.setSaveCheckScope(AutofillSaveScope(false, setOf("mdbx:${native.databaseId}")))
         val vault = openVault(native.file.path, vaultPassword, "synthetic-update-setup")
         try {
             val payload = JSONObject(decoyBefore.second).put("app_package_name", "org.example.mdbxsave331")

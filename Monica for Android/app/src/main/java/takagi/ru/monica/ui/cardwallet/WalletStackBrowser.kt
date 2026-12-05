@@ -58,6 +58,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -236,6 +237,7 @@ internal fun WalletStackBrowser(
     WalletStackOverlay {
         // Keep early return/back presses inside the stack until its page is interactive.
         BackHandler(enabled = handlesBack, onBack = requestCollapse)
+        HighRefreshDuringMotion(!reduceAnimations && (expansion.isRunning || scroll.isScrollInProgress))
         val background = MaterialTheme.colorScheme.surface
         val density = LocalDensity.current
         val safeInsets = WindowInsets.safeDrawing.asPaddingValues()

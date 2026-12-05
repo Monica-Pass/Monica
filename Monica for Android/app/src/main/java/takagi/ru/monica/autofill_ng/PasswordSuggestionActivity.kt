@@ -103,6 +103,9 @@ class PasswordSuggestionActivity : ComponentActivity() {
                     generatedPassword = generatedPassword,
                     packageName = packageName,
                     webDomain = webDomain,
+                    onCopied = { password ->
+                        lifecycleScope.launch { saveUsedPassword(password) }
+                    },
                     onAccept = { password ->
                         acceptSuggestion(password)
                     },
@@ -114,6 +117,16 @@ class PasswordSuggestionActivity : ComponentActivity() {
         }
     }
     
+    private suspend fun saveUsedPassword(password: String): Boolean = try {
+        PasswordHistoryManager(applicationContext).addHistory(password, packageName, webDomain.orEmpty(), username)
+        true
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        android.widget.Toast.makeText(this, R.string.save_failed, android.widget.Toast.LENGTH_SHORT).show()
+        false
+    }
+
     /**
      * 用户接受密码建议
      */
@@ -124,16 +137,8 @@ class PasswordSuggestionActivity : ComponentActivity() {
         
         lifecycleScope.launch {
             try {
-                // 保存到历史记录
-                val historyManager = PasswordHistoryManager(applicationContext)
-                historyManager.addHistory(
-                    password = password,
-                    packageName = packageName,
-                    domain = webDomain ?: "",
-                    username = username
-                )
-                AutofillLogger.i("SUGGESTION", "✅ Password saved to history")
-                
+                if (!saveUsedPassword(password)) return@launch
+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && passwordFieldIds != null && passwordFieldIds!!.isNotEmpty()) {
                     // 🔐 构建包含建议密码的 Dataset
                     val datasetBuilder = android.service.autofill.Dataset.Builder()
@@ -203,7 +208,8 @@ fun PasswordSuggestionDialog(
     packageName: String,
     webDomain: String?,
     onAccept: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onCopied: (String) -> Unit = {}
 ) {
     var currentPassword by remember { mutableStateOf(generatedPassword) }
     var showPassword by remember { mutableStateOf(false) }
@@ -374,6 +380,7 @@ fun PasswordSuggestionDialog(
                                                 label = context.getString(R.string.password),
                                                 sensitive = true
                                             )
+                                            onCopied(currentPassword)
                                             showCopiedSnackbar = true
                                         },
                                         modifier = Modifier.size(32.dp)

@@ -23,12 +23,12 @@ class PasswordActionDialogTest {
         title = "Example account", username = "demo@example.test", password = "never-visible-secret", website = "")
     private val actions = mutableListOf<PasswordItemAction>()
 
-    private fun show(suggested: Boolean = false, smart: Boolean = true, fontScale: Float = 1f) {
+    private fun show(suggested: Boolean = false, smart: Boolean = true, fontScale: Float = 1f, framework: Boolean = true) {
         compose.setContent { MaterialTheme {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                if (suggested) SuggestedPasswordListItem(password, showSmartCopyOptions = smart,
+                if (suggested) SuggestedPasswordListItem(password, showSmartCopyOptions = smart, showFrameworkFillActions = framework,
                     onAction = { actions += it }, modifier = Modifier.testTag("entry"))
-                else PasswordListItem(password, showDropdownMenu = true, showSmartCopyOptions = smart,
+                else PasswordListItem(password, showDropdownMenu = true, showSmartCopyOptions = smart, showFrameworkFillActions = framework,
                     onAction = { actions += it }, modifier = Modifier.testTag("entry"))
             }
         } }
@@ -53,6 +53,16 @@ class PasswordActionDialogTest {
             compose.onNodeWithTag("autofill_password_actions").assertDoesNotExist()
             compose.runOnIdle { assertEquals(index + 1, actions.size); assertEquals(pair.second, actions.last()) }
         }
+    }
+
+    @Test fun notificationEntryOffersCopyAndExplicitAccessibilityWithoutFrameworkActions() {
+        show(suggested = true, framework = false, fontScale = 1.7f)
+        compose.onNodeWithTag("entry").performClick()
+        compose.onNodeWithTag("autofill_action_default").assertDoesNotExist()
+        compose.onNodeWithTag("autofill_action_bind").assertDoesNotExist()
+        compose.onNodeWithTag("autofill_action_accessibility").assertIsDisplayed()
+        compose.onNodeWithTag("autofill_action_copy_username").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf(PasswordItemAction.CopyUsername(password)), actions) }
     }
 
     @Test fun suggestedEntryAlsoOffersIndependentAccessibilityAction() {

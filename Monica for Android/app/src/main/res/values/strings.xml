@@ -217,7 +217,7 @@
     <string name="archive_empty_hint">No archived items yet</string>
     <string name="archive_item_subtitle_empty">No username or website</string>
     <string name="group_mode_menu_title">Stacking style</string>
-    <string name="group_mode_smart">Smart (notes > web > app > title)</string>
+    <string name="group_mode_smart">Smart</string>
     <string name="smart_deduplication">Smart Deduplication</string>
     <string name="smart_deduplication_desc">Merge duplicate entries from different sources in \'All\' view</string>
     <string name="separate_username_account_title">Separate Username/Account</string>
@@ -769,11 +769,11 @@
     <string name="theme_system">System Default</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="oled_pure_black">OLED Pure Black</string>
-    <string name="oled_pure_black_description">Force backgrounds and surface containers to use absolute black in dark mode.</string>
+    <string name="oled_pure_black">Amoled mode</string>
+    <string name="oled_pure_black_description">Keep the background pure black in dark mode, with dark gray cards.</string>
     <string name="oled_pure_black_dark_mode_hint">Pure black only takes effect while the app is in dark mode.</string>
-    <string name="appearance_sheet_description">Choose the app appearance mode and decide whether dark surfaces should switch to OLED pure black.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED Pure Black</string>
+    <string name="appearance_sheet_description">Choose the app appearance and whether to enable Amoled mode.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Amoled mode</string>
 
     <!-- Auto Lock Options -->
     <string name="auto_lock_immediately">Immediately</string>
@@ -1688,6 +1688,13 @@
     <string name="webdav_connection_success">Connection successful</string>
     <string name="webdav_connection_failed">Connection failed: %s</string>
     <string name="webdav_fill_all_fields">Please enter the server URL</string>
+    <string name="webdav_backup_subfolder">Save in a subfolder</string>
+    <string name="webdav_backup_subfolder_description">Backups go in a folder under the server URL. Turn off to write directly in the URL.</string>
+    <string name="webdav_backup_subfolder_name">Folder name</string>
+    <string name="webdav_backup_subfolder_name_hint">One folder name. No / or \\</string>
+    <string name="webdav_backup_subfolder_name_required">Enter a folder name, or turn off the subfolder</string>
+    <string name="webdav_backup_subfolder_name_invalid">The folder name cannot contain / or \\, or be . or ..</string>
+    <string name="webdav_backup_address_missing">The server URL does not exist: %1$s. Create it or turn on the subfolder.</string>
     <string name="webdav_backup_list">Backup List</string>
     <string name="webdav_no_backups">No backups found</string>
     <string name="delete_backup">Delete Backup</string>
@@ -2378,7 +2385,7 @@
     <string name="custom_mnemonic_words_optional">Custom Mnemonic Words (Optional)</string>
     <string name="custom_mnemonic_words_placeholder">Example: cloud river maple</string>
     <string name="custom_mnemonic_words_hint">Separate words with spaces or commas. Generated phrase will mix these words in.</string>
-    <string name="generator_history_description">Passwords generated and used through autofill will appear here</string>
+    <string name="generator_history_description">Every generated password is kept here. Only generated keeps the latest 50 unused results; copied, used and earlier history keep another 50. Copying or saving updates the same record.</string>
     <string name="character_types">Character Types</string>
     <string name="include_uppercase">Include Uppercase (A-Z)</string>
     <string name="include_lowercase">Include Lowercase (a-z)</string>
@@ -4526,7 +4533,7 @@
     <string name="wallet_stack_selected_count">%1$d cards selected</string>
     <string name="wallet_stack_add_to_existing">Add to an existing stack</string>
     <string name="wallet_stack_manage">Manage stack</string>
-    <string name="wallet_stack_manage_hint">Reorder cards or remove them from this stack. Removed cards appear individually in your wallet.</string>
+    <string name="wallet_stack_manage_hint">Long press and drag to reorder. Removed cards still appear individually in your wallet.</string>
     <string name="wallet_stack_unavailable_card">Unavailable card</string>
     <string name="wallet_stack_remove_card">Remove from stack</string>
     <string name="wallet_stack_single_hint">Saving fewer than two cards dissolves the stack.</string>

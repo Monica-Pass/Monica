@@ -23,4 +23,6 @@
     <string name="folder_backup_unverified">نسخة غير مكتملة أو غير متحقّق منها — لا تُعد ناجحة</string>
     <string name="folder_backup_permanent">نسخة يدوية · محفوظة دائمًا</string>
     <string name="folder_backup_restore">استعادة نسخة احتياطية</string>
+    <string name="folder_backup_new_password_hint">استخدم كلمة مرور مستقلة لتشفير النسخ واحتفظ بها لاستعادتها.</string>
+    <string name="folder_backup_rules">سياسة النسخ الاحتياطي</string>
 </resources>

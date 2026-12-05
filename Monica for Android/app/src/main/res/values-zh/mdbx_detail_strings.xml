@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mdbx_detail_group_loading">正在读取关联凭据…</string>
+    <string name="mdbx_detail_group_incomplete">部分关联凭据尚未载入，点击进入编辑查看完整项目。</string>
+</resources>

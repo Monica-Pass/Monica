@@ -1,38 +1,50 @@
 package takagi.ru.monica.ui
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.DashboardCustomize
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Title
-import androidx.compose.material.icons.filled.UnfoldMore
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordCardDisplayMode
-import takagi.ru.monica.ui.components.SettingsOptionItem
+import takagi.ru.monica.ui.components.GroupedItemDefaults
+import takagi.ru.monica.ui.components.MonicaExpandableContent
+import takagi.ru.monica.ui.components.MonicaExpansionChevron
 import takagi.ru.monica.ui.password.StackCardMode
+
+private data class Choice<T>(val value: T, @StringRes val title: Int, @StringRes val description: Int, val icon: ImageVector)
+private val displayChoices = listOf(
+    Choice(StackCardMode.AUTO, R.string.stack_mode_auto, R.string.stack_mode_auto_desc, Icons.Default.AutoAwesome),
+    Choice(StackCardMode.ALWAYS_EXPANDED, R.string.stack_mode_expand, R.string.stack_mode_expand_desc, Icons.Default.UnfoldMore),
+)
+private val groupingChoices = listOf(
+    Choice("smart", R.string.group_mode_smart, R.string.group_mode_smart_desc, Icons.Default.DashboardCustomize),
+    Choice("note", R.string.group_mode_note, R.string.group_mode_note_desc, Icons.Default.Description),
+    Choice("website", R.string.group_mode_website, R.string.group_mode_website_desc, Icons.Default.Language),
+    Choice("app", R.string.group_mode_app, R.string.group_mode_app_desc, Icons.Default.Apps),
+    Choice("title", R.string.group_mode_title, R.string.group_mode_title_desc, Icons.Default.Title),
+    Choice("folder", R.string.group_mode_folder, R.string.group_mode_folder_desc, Icons.Default.Folder),
+)
+private val contentChoices = listOf(
+    Choice(PasswordCardDisplayMode.SHOW_ALL, R.string.display_mode_all, R.string.display_mode_all_desc, Icons.Default.Visibility),
+    Choice(PasswordCardDisplayMode.TITLE_USERNAME, R.string.display_mode_title_username, R.string.display_mode_title_username_desc, Icons.Default.Person),
+    Choice(PasswordCardDisplayMode.TITLE_ONLY, R.string.display_mode_title_only, R.string.display_mode_title_only_desc, Icons.Default.Title),
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,180 +57,69 @@ internal fun PasswordDisplayOptionsSheet(
     onGroupModeSelected: (String) -> Unit,
     onPasswordCardDisplayModeSelected: (PasswordCardDisplayMode) -> Unit
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    fun dismissDisplayOptionsSheet(afterDismiss: (() -> Unit)? = null) {
-        coroutineScope.launch {
-            if (sheetState.isVisible) {
-                sheetState.hide()
-            }
+    val scope = rememberCoroutineScope()
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var expanded by rememberSaveable { mutableStateOf<Int?>(null) }
+    var closing by remember { mutableStateOf(false) }
+    fun finish(action: () -> Unit = {}) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            if (sheet.isVisible) sheet.hide()
             onDismiss()
-            afterDismiss?.invoke()
+            action()
         }
     }
+    fun toggle(id: Int) { expanded = if (expanded == id) null else id }
 
-    ModalBottomSheet(
-        onDismissRequest = { dismissDisplayOptionsSheet() },
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        sheetState = sheetState
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp)
-                .navigationBarsPadding()
-        ) {
-            Text(
-                text = stringResource(R.string.display_options_menu_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
-            )
+    ModalBottomSheet(onDismissRequest = { finish() }, sheetState = sheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.display_options_menu_title), Modifier.padding(start = 4.dp, bottom = 8.dp)
+                .semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+            ChoiceSection(R.string.stack_mode_menu_title, Icons.Default.Layers, displayChoices, stackCardMode,
+                expanded == 0, { toggle(0) }) { finish { onStackCardModeSelected(it) } }
+            ChoiceSection(R.string.group_mode_menu_title, Icons.Default.DashboardCustomize, groupingChoices, groupMode,
+                expanded == 1, { toggle(1) }) { finish { onGroupModeSelected(it) } }
+            ChoiceSection(R.string.password_card_display_mode_title, Icons.Default.Visibility, contentChoices, passwordCardDisplayMode,
+                expanded == 2, { toggle(2) }) { finish { onPasswordCardDisplayModeSelected(it) } }
+        }
+    }
+}
 
-            Text(
-                text = stringResource(R.string.stack_mode_menu_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-            )
-
-            listOf(StackCardMode.AUTO, StackCardMode.ALWAYS_EXPANDED).forEach { mode ->
-                val selected = mode == stackCardMode
-                val (modeTitle, desc, icon) = when (mode) {
-                    StackCardMode.AUTO -> Triple(
-                        stringResource(R.string.stack_mode_auto),
-                        stringResource(R.string.stack_mode_auto_desc),
-                        Icons.Default.AutoAwesome,
-                    )
-
-                    StackCardMode.ALWAYS_EXPANDED -> Triple(
-                        stringResource(R.string.stack_mode_expand),
-                        stringResource(R.string.stack_mode_expand_desc),
-                        Icons.Default.UnfoldMore,
-                    )
+@Composable
+private fun <T> ChoiceSection(
+    @StringRes title: Int, icon: ImageVector, choices: List<Choice<T>>, selected: T,
+    expanded: Boolean, onToggle: () -> Unit, onSelect: (T) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column {
+        Surface(onClick = onToggle,
+            modifier = Modifier.semantics {
+                if (expanded) collapse { onToggle(); true } else expand { onToggle(); true }
+            },
+            shape = GroupedItemDefaults.shape(0, if (expanded) choices.size + 1 else 1),
+            color = colors.surfaceContainerHigh) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(icon, null, tint = colors.primary)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+                    choices.firstOrNull { it.value == selected }?.let {
+                        Text(stringResource(it.title), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
                 }
-                SettingsOptionItem(
-                    title = modeTitle,
-                    description = desc,
-                    icon = icon,
-                    selected = selected,
-                    onClick = {
-                        dismissDisplayOptionsSheet {
-                            onStackCardModeSelected(mode)
-                        }
-                    }
-                )
+                MonicaExpansionChevron(expanded, contentDescription = null)
             }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 12.dp, horizontal = 24.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            )
-
-            Text(
-                text = stringResource(R.string.group_mode_menu_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-            )
-
-            val groupModes = listOf(
-                "smart" to Triple(
-                    stringResource(R.string.group_mode_smart),
-                    stringResource(R.string.group_mode_smart_desc),
-                    Icons.Default.DashboardCustomize,
-                ),
-                "note" to Triple(
-                    stringResource(R.string.group_mode_note),
-                    stringResource(R.string.group_mode_note_desc),
-                    Icons.Default.Description,
-                ),
-                "website" to Triple(
-                    stringResource(R.string.group_mode_website),
-                    stringResource(R.string.group_mode_website_desc),
-                    Icons.Default.Language,
-                ),
-                "app" to Triple(
-                    stringResource(R.string.group_mode_app),
-                    stringResource(R.string.group_mode_app_desc),
-                    Icons.Default.Apps,
-                ),
-                "title" to Triple(
-                    stringResource(R.string.group_mode_title),
-                    stringResource(R.string.group_mode_title_desc),
-                    Icons.Default.Title,
-                ),
-                "folder" to Triple(
-                    stringResource(R.string.group_mode_folder),
-                    stringResource(R.string.group_mode_folder_desc),
-                    Icons.Default.Folder,
-                )
-            )
-            groupModes.forEach { (modeKey, meta) ->
-                val selected = groupMode == modeKey
-                val (modeTitle, desc, icon) = meta
-                SettingsOptionItem(
-                    title = modeTitle,
-                    description = desc,
-                    icon = icon,
-                    selected = selected,
-                    onClick = {
-                        dismissDisplayOptionsSheet {
-                            onGroupModeSelected(modeKey)
-                        }
-                    }
-                )
-            }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 12.dp, horizontal = 24.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            )
-
-            Text(
-                text = stringResource(R.string.password_card_display_mode_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-            )
-            listOf(
-                PasswordCardDisplayMode.SHOW_ALL,
-                PasswordCardDisplayMode.TITLE_USERNAME,
-                PasswordCardDisplayMode.TITLE_ONLY
-            ).forEach { mode ->
-                val selected = mode == passwordCardDisplayMode
-                val (modeTitle, desc, icon) = when (mode) {
-                    PasswordCardDisplayMode.SHOW_ALL -> Triple(
-                        stringResource(R.string.display_mode_all),
-                        stringResource(R.string.display_mode_all_desc),
-                        Icons.Default.Visibility,
-                    )
-
-                    PasswordCardDisplayMode.TITLE_USERNAME -> Triple(
-                        stringResource(R.string.display_mode_title_username),
-                        stringResource(R.string.display_mode_title_username_desc),
-                        Icons.Default.Person,
-                    )
-
-                    PasswordCardDisplayMode.TITLE_ONLY -> Triple(
-                        stringResource(R.string.display_mode_title_only),
-                        stringResource(R.string.display_mode_title_only_desc),
-                        Icons.Default.Title,
-                    )
+        }
+        MonicaExpandableContent(expanded) {
+            Column(Modifier.selectableGroup().padding(top = GroupedItemDefaults.Spacing),
+                verticalArrangement = Arrangement.spacedBy(GroupedItemDefaults.Spacing)) {
+                choices.forEachIndexed { index, choice ->
+                    StackChoiceRow(stringResource(choice.title), stringResource(choice.description),
+                        selected == choice.value, index + 1, choices.size + 1, { onSelect(choice.value) }, choice.icon)
                 }
-                SettingsOptionItem(
-                    title = modeTitle,
-                    description = desc,
-                    icon = icon,
-                    selected = selected,
-                    onClick = {
-                        dismissDisplayOptionsSheet {
-                            onPasswordCardDisplayModeSelected(mode)
-                        }
-                    }
-                )
             }
         }
     }

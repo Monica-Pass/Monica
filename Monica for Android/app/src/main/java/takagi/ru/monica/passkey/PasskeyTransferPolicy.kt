@@ -21,6 +21,11 @@ internal object PasskeyTransferPolicy {
             val localMove = action == UnifiedMoveAction.MOVE &&
                 (target is UnifiedMoveCategoryTarget.MonicaCategory || target == UnifiedMoveCategoryTarget.Uncategorized) &&
                 entry.keepassDatabaseId == null && entry.mdbxDatabaseId == null && entry.bitwardenVaultId == null
+            val sameMdbxMove = action == UnifiedMoveAction.MOVE && when (target) {
+                is UnifiedMoveCategoryTarget.MdbxDatabaseTarget -> entry.mdbxDatabaseId == target.databaseId
+                is UnifiedMoveCategoryTarget.MdbxFolderTarget -> entry.mdbxDatabaseId == target.databaseId
+                else -> false
+            }
             val uniqueStoreCopy = action == UnifiedMoveAction.COPY && when (target) {
                 is UnifiedMoveCategoryTarget.KeePassDatabaseTarget -> entry.keepassDatabaseId == target.databaseId
                 is UnifiedMoveCategoryTarget.KeePassGroupTarget -> entry.keepassDatabaseId == target.databaseId
@@ -32,9 +37,19 @@ internal object PasskeyTransferPolicy {
                 entry.syncStatus == "REFERENCE" -> PasskeyMoveIssueReason.REFERENCE_ONLY
                 entry.boundPasswordId != null -> PasskeyMoveIssueReason.BOUND_PASSWORD
                 uniqueStoreCopy -> PasskeyMoveIssueReason.SAME_DATABASE_COPY
-                localMove -> null
+                localMove || sameMdbxMove -> null
                 else -> when (inspect(entry)) {
                     PasskeyPortability.PORTABLE -> null
+                    PasskeyPortability.REQUIRES_EXTENSIONS -> {
+                        // Only open source/target pairs whose writer preserves the whole credential.
+                        val nativeTarget = target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget ||
+                            target is UnifiedMoveCategoryTarget.MdbxFolderTarget
+                        val localSource = entry.keepassDatabaseId == null && entry.mdbxDatabaseId == null && entry.bitwardenVaultId == null
+                        val compatible = (nativeTarget && (localSource || entry.mdbxDatabaseId != null)) ||
+                            (localSource && (target is UnifiedMoveCategoryTarget.KeePassDatabaseTarget ||
+                                target is UnifiedMoveCategoryTarget.KeePassGroupTarget))
+                        if (compatible) null else PasskeyMoveIssueReason.TRANSFER_RESTRICTED
+                    }
                     PasskeyPortability.KEY_UNAVAILABLE -> PasskeyMoveIssueReason.KEY_UNAVAILABLE
                     else -> PasskeyMoveIssueReason.TRANSFER_RESTRICTED
                 }

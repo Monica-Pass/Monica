@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_source_licenses">"Açık kaynak lisansları"</string>
+    <string name="open_source_licenses_summary">"Monica tarafından kullanılan başlıca açık kaynak kitaplıkları ve kaynaklar"</string>
+    <string name="licenses_search">"Kitaplık, yazar veya lisans ara"</string>
+    <string name="licenses_empty">"Eşleşen kitaplık bulunamadı"</string>
+    <string name="licenses_project">"Proje web sitesi"</string>
+    <string name="licenses_load_error">"Lisans bilgileri yüklenemedi."</string>
+</resources>

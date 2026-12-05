@@ -1,0 +1,1709 @@
+{
+  "date": "2026-11-29",
+  "scope": "diagnosis and design; production code unchanged",
+  "device": {
+    "emulator": "MuMu",
+    "api": 35,
+    "abi": "x86_64",
+    "build": "Debug",
+    "mode": "MULTI"
+  },
+  "limitations": [
+    "synthetic internal vaults only",
+    "three samples per path condition, one per UI condition; not p95",
+    "UI uses actual detail composable and repository, not full MainActivity navigation",
+    "Room has only selected stale row; native file has all objects",
+    "UI semantics observation includes polling and idle overhead",
+    "no production fix or Release upgrade test"
+  ],
+  "editions": {
+    "main": {
+      "samples": [
+        {
+          "grouped": false,
+          "sample": 0,
+          "unrelated": 100,
+          "directTotalMs": 15.91984,
+          "directObjectMs": 5.680518,
+          "oneCheckpointMs": 0.408708,
+          "editorTotalMs": 26.850621,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 4.389916,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 248.147951,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 4.741223
+        },
+        {
+          "grouped": false,
+          "sample": 1,
+          "unrelated": 100,
+          "directTotalMs": 12.882303,
+          "directObjectMs": 3.751981,
+          "oneCheckpointMs": 0.300153,
+          "editorTotalMs": 18.934222,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 3.754455,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 238.018223,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 4.972172
+        },
+        {
+          "grouped": false,
+          "sample": 2,
+          "unrelated": 100,
+          "directTotalMs": 11.357389,
+          "directObjectMs": 3.636939,
+          "oneCheckpointMs": 0.335288,
+          "editorTotalMs": 19.292935,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 3.585824,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 266.064968,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 6.591898
+        },
+        {
+          "grouped": true,
+          "sample": 0,
+          "unrelated": 100,
+          "directTotalMs": 10.191597,
+          "directObjectMs": 3.267539,
+          "oneCheckpointMs": 0.347425,
+          "editorTotalMs": 368.416594,
+          "disclosedObjects": 101,
+          "allObjectReadMs": 341.489252,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 596.63796,
+          "actionDisclosedObjects": 101,
+          "actionObjectReadMs": 315.8494050000001
+        },
+        {
+          "grouped": true,
+          "sample": 1,
+          "unrelated": 100,
+          "directTotalMs": 25.123927,
+          "directObjectMs": 18.467518,
+          "oneCheckpointMs": 0.254486,
+          "editorTotalMs": 330.500217,
+          "disclosedObjects": 101,
+          "allObjectReadMs": 307.23507400000017,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 598.896859,
+          "actionDisclosedObjects": 101,
+          "actionObjectReadMs": 311.87955400000004
+        },
+        {
+          "grouped": true,
+          "sample": 2,
+          "unrelated": 100,
+          "directTotalMs": 8.443607,
+          "directObjectMs": 3.406023,
+          "oneCheckpointMs": 0.110394,
+          "editorTotalMs": 322.96097,
+          "disclosedObjects": 101,
+          "allObjectReadMs": 303.40167600000007,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 598.924432,
+          "actionDisclosedObjects": 101,
+          "actionObjectReadMs": 357.08389199999993
+        },
+        {
+          "grouped": false,
+          "sample": 0,
+          "unrelated": 500,
+          "directTotalMs": 7.989965,
+          "directObjectMs": 2.457864,
+          "oneCheckpointMs": 0.111864,
+          "editorTotalMs": 15.09554,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 2.544532,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 240.287613,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 3.856538
+        },
+        {
+          "grouped": false,
+          "sample": 1,
+          "unrelated": 500,
+          "directTotalMs": 7.271601,
+          "directObjectMs": 2.227981,
+          "oneCheckpointMs": 0.098442,
+          "editorTotalMs": 13.112571,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 2.346837,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 233.001803,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 4.280222
+        },
+        {
+          "grouped": false,
+          "sample": 2,
+          "unrelated": 500,
+          "directTotalMs": 6.945504,
+          "directObjectMs": 2.303508,
+          "oneCheckpointMs": 0.154594,
+          "editorTotalMs": 15.485733,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 2.78619,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 234.467825,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 3.317379
+        },
+        {
+          "grouped": true,
+          "sample": 0,
+          "unrelated": 500,
+          "directTotalMs": 7.380944,
+          "directObjectMs": 2.729254,
+          "oneCheckpointMs": 0.095612,
+          "editorTotalMs": 1353.786681,
+          "disclosedObjects": 501,
+          "allObjectReadMs": 1311.672351000002,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 2212.520947,
+          "actionDisclosedObjects": 501,
+          "actionObjectReadMs": 1952.6222409999996
+        },
+        {
+          "grouped": true,
+          "sample": 1,
+          "unrelated": 500,
+          "directTotalMs": 11.240128,
+          "directObjectMs": 5.035533,
+          "oneCheckpointMs": 0.130544,
+          "editorTotalMs": 2574.957847,
+          "disclosedObjects": 501,
+          "allObjectReadMs": 2526.1431759999996,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 3334.953918,
+          "actionDisclosedObjects": 501,
+          "actionObjectReadMs": 3070.1530119999998
+        },
+        {
+          "grouped": true,
+          "sample": 2,
+          "unrelated": 500,
+          "directTotalMs": 12.305294,
+          "directObjectMs": 6.664681,
+          "oneCheckpointMs": 0.155633,
+          "editorTotalMs": 3614.834618,
+          "disclosedObjects": 501,
+          "allObjectReadMs": 3574.8340120000003,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 4307.674531,
+          "actionDisclosedObjects": 501,
+          "actionObjectReadMs": 4037.840846999999
+        },
+        {
+          "grouped": false,
+          "sample": 0,
+          "unrelated": 0,
+          "directTotalMs": 7.373175,
+          "directObjectMs": 2.78544,
+          "oneCheckpointMs": 0.133354,
+          "editorTotalMs": 14.064518,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 2.354812,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 228.421726,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 3.846754
+        },
+        {
+          "grouped": false,
+          "sample": 1,
+          "unrelated": 0,
+          "directTotalMs": 6.839887,
+          "directObjectMs": 2.355405,
+          "oneCheckpointMs": 0.086489,
+          "editorTotalMs": 12.141614,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 2.144276,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 231.219156,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 5.569977
+        },
+        {
+          "grouped": false,
+          "sample": 2,
+          "unrelated": 0,
+          "directTotalMs": 7.480341,
+          "directObjectMs": 2.726598,
+          "oneCheckpointMs": 0.086341,
+          "editorTotalMs": 11.860981,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 2.40701,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 233.71907,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 4.477186
+        },
+        {
+          "grouped": true,
+          "sample": 0,
+          "unrelated": 0,
+          "directTotalMs": 7.307044,
+          "directObjectMs": 2.596446,
+          "oneCheckpointMs": 0.113566,
+          "editorTotalMs": 14.259627,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 2.59356,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 234.131692,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 4.101428
+        },
+        {
+          "grouped": true,
+          "sample": 1,
+          "unrelated": 0,
+          "directTotalMs": 7.34738,
+          "directObjectMs": 2.683961,
+          "oneCheckpointMs": 0.102811,
+          "editorTotalMs": 14.740938,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 2.621814,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 233.835161,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 4.5535
+        },
+        {
+          "grouped": true,
+          "sample": 2,
+          "unrelated": 0,
+          "directTotalMs": 7.624562,
+          "directObjectMs": 2.822059,
+          "oneCheckpointMs": 0.092868,
+          "editorTotalMs": 12.682755,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 2.386902,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 228.800407,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 5.153767
+        }
+      ],
+      "summaries": [
+        {
+          "unrelated": 0,
+          "grouped": false,
+          "metrics": {
+            "directTotalMs": {
+              "median": 7.373175,
+              "min": 6.839887,
+              "max": 7.480341
+            },
+            "directObjectMs": {
+              "median": 2.726598,
+              "min": 2.355405,
+              "max": 2.78544
+            },
+            "oneCheckpointMs": {
+              "median": 0.086489,
+              "min": 0.086341,
+              "max": 0.133354
+            },
+            "editorTotalMs": {
+              "median": 12.141614,
+              "min": 11.860981,
+              "max": 14.064518
+            },
+            "disclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "allObjectReadMs": {
+              "median": 2.354812,
+              "min": 2.144276,
+              "max": 2.40701
+            },
+            "actionTotalMs": {
+              "median": 231.219156,
+              "min": 228.421726,
+              "max": 233.71907
+            },
+            "actionDisclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "actionObjectReadMs": {
+              "median": 4.477186,
+              "min": 3.846754,
+              "max": 5.569977
+            }
+          }
+        },
+        {
+          "unrelated": 0,
+          "grouped": true,
+          "metrics": {
+            "directTotalMs": {
+              "median": 7.34738,
+              "min": 7.307044,
+              "max": 7.624562
+            },
+            "directObjectMs": {
+              "median": 2.683961,
+              "min": 2.596446,
+              "max": 2.822059
+            },
+            "oneCheckpointMs": {
+              "median": 0.102811,
+              "min": 0.092868,
+              "max": 0.113566
+            },
+            "editorTotalMs": {
+              "median": 14.259627,
+              "min": 12.682755,
+              "max": 14.740938
+            },
+            "disclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "allObjectReadMs": {
+              "median": 2.59356,
+              "min": 2.386902,
+              "max": 2.621814
+            },
+            "actionTotalMs": {
+              "median": 233.835161,
+              "min": 228.800407,
+              "max": 234.131692
+            },
+            "actionDisclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "actionObjectReadMs": {
+              "median": 4.5535,
+              "min": 4.101428,
+              "max": 5.153767
+            }
+          }
+        },
+        {
+          "unrelated": 100,
+          "grouped": false,
+          "metrics": {
+            "directTotalMs": {
+              "median": 12.882303,
+              "min": 11.357389,
+              "max": 15.91984
+            },
+            "directObjectMs": {
+              "median": 3.751981,
+              "min": 3.636939,
+              "max": 5.680518
+            },
+            "oneCheckpointMs": {
+              "median": 0.335288,
+              "min": 0.300153,
+              "max": 0.408708
+            },
+            "editorTotalMs": {
+              "median": 19.292935,
+              "min": 18.934222,
+              "max": 26.850621
+            },
+            "disclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "allObjectReadMs": {
+              "median": 3.754455,
+              "min": 3.585824,
+              "max": 4.389916
+            },
+            "actionTotalMs": {
+              "median": 248.147951,
+              "min": 238.018223,
+              "max": 266.064968
+            },
+            "actionDisclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "actionObjectReadMs": {
+              "median": 4.972172,
+              "min": 4.741223,
+              "max": 6.591898
+            }
+          }
+        },
+        {
+          "unrelated": 100,
+          "grouped": true,
+          "metrics": {
+            "directTotalMs": {
+              "median": 10.191597,
+              "min": 8.443607,
+              "max": 25.123927
+            },
+            "directObjectMs": {
+              "median": 3.406023,
+              "min": 3.267539,
+              "max": 18.467518
+            },
+            "oneCheckpointMs": {
+              "median": 0.254486,
+              "min": 0.110394,
+              "max": 0.347425
+            },
+            "editorTotalMs": {
+              "median": 330.500217,
+              "min": 322.96097,
+              "max": 368.416594
+            },
+            "disclosedObjects": {
+              "median": 101,
+              "min": 101,
+              "max": 101
+            },
+            "allObjectReadMs": {
+              "median": 307.23507400000017,
+              "min": 303.40167600000007,
+              "max": 341.489252
+            },
+            "actionTotalMs": {
+              "median": 598.896859,
+              "min": 596.63796,
+              "max": 598.924432
+            },
+            "actionDisclosedObjects": {
+              "median": 101,
+              "min": 101,
+              "max": 101
+            },
+            "actionObjectReadMs": {
+              "median": 315.8494050000001,
+              "min": 311.87955400000004,
+              "max": 357.08389199999993
+            }
+          }
+        },
+        {
+          "unrelated": 500,
+          "grouped": false,
+          "metrics": {
+            "directTotalMs": {
+              "median": 7.271601,
+              "min": 6.945504,
+              "max": 7.989965
+            },
+            "directObjectMs": {
+              "median": 2.303508,
+              "min": 2.227981,
+              "max": 2.457864
+            },
+            "oneCheckpointMs": {
+              "median": 0.111864,
+              "min": 0.098442,
+              "max": 0.154594
+            },
+            "editorTotalMs": {
+              "median": 15.09554,
+              "min": 13.112571,
+              "max": 15.485733
+            },
+            "disclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "allObjectReadMs": {
+              "median": 2.544532,
+              "min": 2.346837,
+              "max": 2.78619
+            },
+            "actionTotalMs": {
+              "median": 234.467825,
+              "min": 233.001803,
+              "max": 240.287613
+            },
+            "actionDisclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "actionObjectReadMs": {
+              "median": 3.856538,
+              "min": 3.317379,
+              "max": 4.280222
+            }
+          }
+        },
+        {
+          "unrelated": 500,
+          "grouped": true,
+          "metrics": {
+            "directTotalMs": {
+              "median": 11.240128,
+              "min": 7.380944,
+              "max": 12.305294
+            },
+            "directObjectMs": {
+              "median": 5.035533,
+              "min": 2.729254,
+              "max": 6.664681
+            },
+            "oneCheckpointMs": {
+              "median": 0.130544,
+              "min": 0.095612,
+              "max": 0.155633
+            },
+            "editorTotalMs": {
+              "median": 2574.957847,
+              "min": 1353.786681,
+              "max": 3614.834618
+            },
+            "disclosedObjects": {
+              "median": 501,
+              "min": 501,
+              "max": 501
+            },
+            "allObjectReadMs": {
+              "median": 2526.1431759999996,
+              "min": 1311.672351000002,
+              "max": 3574.8340120000003
+            },
+            "actionTotalMs": {
+              "median": 3334.953918,
+              "min": 2212.520947,
+              "max": 4307.674531
+            },
+            "actionDisclosedObjects": {
+              "median": 501,
+              "min": 501,
+              "max": 501
+            },
+            "actionObjectReadMs": {
+              "median": 3070.1530119999998,
+              "min": 1952.6222409999996,
+              "max": 4037.840846999999
+            }
+          }
+        }
+      ],
+      "ui": [
+        {
+          "grouped": false,
+          "unrelated": 500,
+          "firstContentObservedMs": 996.92849,
+          "passwordReadyObservedMs": 1513.618249,
+          "completedNativeLoadsAtReady": 3,
+          "nativeLoads": [
+            {
+              "durationMs": 461.916871
+            },
+            {
+              "durationMs": 484.890772
+            },
+            {
+              "durationMs": 639.027571
+            }
+          ]
+        },
+        {
+          "grouped": true,
+          "unrelated": 500,
+          "firstContentObservedMs": 5044.360997,
+          "passwordReadyObservedMs": 8742.191094,
+          "completedNativeLoadsAtReady": 3,
+          "nativeLoads": [
+            {
+              "durationMs": 2401.262314
+            },
+            {
+              "durationMs": 4803.203684
+            },
+            {
+              "durationMs": 3707.234548
+            }
+          ]
+        }
+      ],
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 30.34759199997643,
+          "selected": "takagi.ru.monica.repository.MdbxDetailPathTimingTest",
+          "label": "main-detail-path-final",
+          "apkHashes": {
+            "Monica-Android-x86_64-1.0.332-26112912-99.APK": "1755978bb805b16765c815d92cb8784ee93b53155069873bab3954b3f5e653d8",
+            "app-debug-androidTest.apk": "bf26db77d7dfba4fd49569ad4652bef676068bd56a4040db77a470a2cc86ef90"
+          },
+          "runnerSeconds": 27.2
+        },
+        {
+          "passed": true,
+          "seconds": 17.97609489999013,
+          "selected": "takagi.ru.monica.ui.MdbxPasswordDetailPathTimingTest",
+          "label": "main-detail-ui-verified",
+          "apkHashes": {
+            "Monica-Android-x86_64-1.0.332-26112912-99.APK": "1755978bb805b16765c815d92cb8784ee93b53155069873bab3954b3f5e653d8",
+            "app-debug-androidTest.apk": "34b569368ee1338c4659185f124cec660229b5f4a5aa7aa9d29e47f30f41101c"
+          },
+          "runnerSeconds": 14.789
+        }
+      ],
+      "nativeInActualApk": [
+        {
+          "path": "lib/x86_64/libmdbx_ffi.so",
+          "bytes": 9340880,
+          "sha256": "07a4e7d31a524ea574e36190d837a17275b44a231fc0dca0582b855f70ca67b4",
+          "matchesRecordedProvenance": true,
+          "recordedProvenanceSha256": "07a4e7d31a524ea574e36190d837a17275b44a231fc0dca0582b855f70ca67b4"
+        }
+      ],
+      "provenanceSha256": "9988fd0857b6929f002af953e61ef0318cb42f158d6c1513644648098bfdcc67"
+    },
+    "fd": {
+      "samples": [
+        {
+          "grouped": false,
+          "sample": 0,
+          "unrelated": 100,
+          "directTotalMs": 23.326982,
+          "directObjectMs": 13.551621,
+          "oneCheckpointMs": 0.348622,
+          "editorTotalMs": 41.440684,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 19.792479,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 255.024623,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 15.912085
+        },
+        {
+          "grouped": false,
+          "sample": 1,
+          "unrelated": 100,
+          "directTotalMs": 12.621287,
+          "directObjectMs": 3.831215,
+          "oneCheckpointMs": 0.279011,
+          "editorTotalMs": 27.268353,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 10.73923,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 239.909601,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 5.897975
+        },
+        {
+          "grouped": false,
+          "sample": 2,
+          "unrelated": 100,
+          "directTotalMs": 11.45837,
+          "directObjectMs": 3.840108,
+          "oneCheckpointMs": 0.328244,
+          "editorTotalMs": 20.179304,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 3.596839,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 240.837459,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 6.311047
+        },
+        {
+          "grouped": true,
+          "sample": 0,
+          "unrelated": 100,
+          "directTotalMs": 10.136665,
+          "directObjectMs": 3.248926,
+          "oneCheckpointMs": 0.326538,
+          "editorTotalMs": 407.921316,
+          "disclosedObjects": 101,
+          "allObjectReadMs": 382.45114700000016,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 635.826651,
+          "actionDisclosedObjects": 101,
+          "actionObjectReadMs": 386.21718599999997
+        },
+        {
+          "grouped": true,
+          "sample": 1,
+          "unrelated": 100,
+          "directTotalMs": 24.002265,
+          "directObjectMs": 16.97782,
+          "oneCheckpointMs": 0.165335,
+          "editorTotalMs": 348.705977,
+          "disclosedObjects": 101,
+          "allObjectReadMs": 323.99566499999986,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 598.945137,
+          "actionDisclosedObjects": 101,
+          "actionObjectReadMs": 357.74905199999984
+        },
+        {
+          "grouped": true,
+          "sample": 2,
+          "unrelated": 100,
+          "directTotalMs": 10.855838,
+          "directObjectMs": 3.619569,
+          "oneCheckpointMs": 0.115294,
+          "editorTotalMs": 319.44553,
+          "disclosedObjects": 101,
+          "allObjectReadMs": 293.0111790000001,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 618.347523,
+          "actionDisclosedObjects": 101,
+          "actionObjectReadMs": 385.712059
+        },
+        {
+          "grouped": false,
+          "sample": 0,
+          "unrelated": 500,
+          "directTotalMs": 6.44676,
+          "directObjectMs": 1.626755,
+          "oneCheckpointMs": 0.269065,
+          "editorTotalMs": 13.98656,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 1.727902,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 224.49555,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 5.24761
+        },
+        {
+          "grouped": false,
+          "sample": 1,
+          "unrelated": 500,
+          "directTotalMs": 6.65193,
+          "directObjectMs": 1.874914,
+          "oneCheckpointMs": 0.104024,
+          "editorTotalMs": 16.777489,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 6.342237,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 227.403153,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 9.235667
+        },
+        {
+          "grouped": false,
+          "sample": 2,
+          "unrelated": 500,
+          "directTotalMs": 11.273644,
+          "directObjectMs": 3.856002,
+          "oneCheckpointMs": 0.103051,
+          "editorTotalMs": 19.582565,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 7.353722,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 233.736031,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 7.712348
+        },
+        {
+          "grouped": true,
+          "sample": 0,
+          "unrelated": 500,
+          "directTotalMs": 6.692599,
+          "directObjectMs": 2.002934,
+          "oneCheckpointMs": 0.109481,
+          "editorTotalMs": 1426.389548,
+          "disclosedObjects": 501,
+          "allObjectReadMs": 1385.3845319999991,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 2202.518849,
+          "actionDisclosedObjects": 501,
+          "actionObjectReadMs": 1930.3208789999992
+        },
+        {
+          "grouped": true,
+          "sample": 1,
+          "unrelated": 500,
+          "directTotalMs": 8.245011,
+          "directObjectMs": 3.849284,
+          "oneCheckpointMs": 0.091737,
+          "editorTotalMs": 2461.807264,
+          "disclosedObjects": 501,
+          "allObjectReadMs": 2424.1863339999995,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 3189.229626,
+          "actionDisclosedObjects": 501,
+          "actionObjectReadMs": 2933.8099780000007
+        },
+        {
+          "grouped": true,
+          "sample": 2,
+          "unrelated": 500,
+          "directTotalMs": 9.91688,
+          "directObjectMs": 5.531236,
+          "oneCheckpointMs": 0.121088,
+          "editorTotalMs": 3238.855837,
+          "disclosedObjects": 501,
+          "allObjectReadMs": 3199.932083,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 4080.254481,
+          "actionDisclosedObjects": 501,
+          "actionObjectReadMs": 3833.1182329999997
+        },
+        {
+          "grouped": false,
+          "sample": 0,
+          "unrelated": 0,
+          "directTotalMs": 6.695977,
+          "directObjectMs": 2.064794,
+          "oneCheckpointMs": 0.085943,
+          "editorTotalMs": 12.861153,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 2.260928,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 216.158372,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 2.929516
+        },
+        {
+          "grouped": false,
+          "sample": 1,
+          "unrelated": 0,
+          "directTotalMs": 6.063112,
+          "directObjectMs": 1.879965,
+          "oneCheckpointMs": 0.092637,
+          "editorTotalMs": 11.129948,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 1.788669,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 228.427525,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 3.126989
+        },
+        {
+          "grouped": false,
+          "sample": 2,
+          "unrelated": 0,
+          "directTotalMs": 11.680571,
+          "directObjectMs": 2.709662,
+          "oneCheckpointMs": 0.166938,
+          "editorTotalMs": 16.194889,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 3.635412,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 258.306393,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 3.673084
+        },
+        {
+          "grouped": true,
+          "sample": 0,
+          "unrelated": 0,
+          "directTotalMs": 5.949346,
+          "directObjectMs": 2.027133,
+          "oneCheckpointMs": 0.12575,
+          "editorTotalMs": 11.848211,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 1.872367,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 218.683261,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 2.613987
+        },
+        {
+          "grouped": true,
+          "sample": 1,
+          "unrelated": 0,
+          "directTotalMs": 10.062887,
+          "directObjectMs": 2.173805,
+          "oneCheckpointMs": 0.097315,
+          "editorTotalMs": 13.174405,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 2.158222,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 225.769155,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 3.915204
+        },
+        {
+          "grouped": true,
+          "sample": 2,
+          "unrelated": 0,
+          "directTotalMs": 7.052602,
+          "directObjectMs": 2.245391,
+          "oneCheckpointMs": 0.123348,
+          "editorTotalMs": 11.467066,
+          "disclosedObjects": 1,
+          "allObjectReadMs": 1.770766,
+          "retainedGroupMembers": 1,
+          "actionTotalMs": 229.559915,
+          "actionDisclosedObjects": 1,
+          "actionObjectReadMs": 3.033613
+        }
+      ],
+      "summaries": [
+        {
+          "unrelated": 0,
+          "grouped": false,
+          "metrics": {
+            "directTotalMs": {
+              "median": 6.695977,
+              "min": 6.063112,
+              "max": 11.680571
+            },
+            "directObjectMs": {
+              "median": 2.064794,
+              "min": 1.879965,
+              "max": 2.709662
+            },
+            "oneCheckpointMs": {
+              "median": 0.092637,
+              "min": 0.085943,
+              "max": 0.166938
+            },
+            "editorTotalMs": {
+              "median": 12.861153,
+              "min": 11.129948,
+              "max": 16.194889
+            },
+            "disclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "allObjectReadMs": {
+              "median": 2.260928,
+              "min": 1.788669,
+              "max": 3.635412
+            },
+            "actionTotalMs": {
+              "median": 228.427525,
+              "min": 216.158372,
+              "max": 258.306393
+            },
+            "actionDisclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "actionObjectReadMs": {
+              "median": 3.126989,
+              "min": 2.929516,
+              "max": 3.673084
+            }
+          }
+        },
+        {
+          "unrelated": 0,
+          "grouped": true,
+          "metrics": {
+            "directTotalMs": {
+              "median": 7.052602,
+              "min": 5.949346,
+              "max": 10.062887
+            },
+            "directObjectMs": {
+              "median": 2.173805,
+              "min": 2.027133,
+              "max": 2.245391
+            },
+            "oneCheckpointMs": {
+              "median": 0.123348,
+              "min": 0.097315,
+              "max": 0.12575
+            },
+            "editorTotalMs": {
+              "median": 11.848211,
+              "min": 11.467066,
+              "max": 13.174405
+            },
+            "disclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "allObjectReadMs": {
+              "median": 1.872367,
+              "min": 1.770766,
+              "max": 2.158222
+            },
+            "actionTotalMs": {
+              "median": 225.769155,
+              "min": 218.683261,
+              "max": 229.559915
+            },
+            "actionDisclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "actionObjectReadMs": {
+              "median": 3.033613,
+              "min": 2.613987,
+              "max": 3.915204
+            }
+          }
+        },
+        {
+          "unrelated": 100,
+          "grouped": false,
+          "metrics": {
+            "directTotalMs": {
+              "median": 12.621287,
+              "min": 11.45837,
+              "max": 23.326982
+            },
+            "directObjectMs": {
+              "median": 3.840108,
+              "min": 3.831215,
+              "max": 13.551621
+            },
+            "oneCheckpointMs": {
+              "median": 0.328244,
+              "min": 0.279011,
+              "max": 0.348622
+            },
+            "editorTotalMs": {
+              "median": 27.268353,
+              "min": 20.179304,
+              "max": 41.440684
+            },
+            "disclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "allObjectReadMs": {
+              "median": 10.73923,
+              "min": 3.596839,
+              "max": 19.792479
+            },
+            "actionTotalMs": {
+              "median": 240.837459,
+              "min": 239.909601,
+              "max": 255.024623
+            },
+            "actionDisclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "actionObjectReadMs": {
+              "median": 6.311047,
+              "min": 5.897975,
+              "max": 15.912085
+            }
+          }
+        },
+        {
+          "unrelated": 100,
+          "grouped": true,
+          "metrics": {
+            "directTotalMs": {
+              "median": 10.855838,
+              "min": 10.136665,
+              "max": 24.002265
+            },
+            "directObjectMs": {
+              "median": 3.619569,
+              "min": 3.248926,
+              "max": 16.97782
+            },
+            "oneCheckpointMs": {
+              "median": 0.165335,
+              "min": 0.115294,
+              "max": 0.326538
+            },
+            "editorTotalMs": {
+              "median": 348.705977,
+              "min": 319.44553,
+              "max": 407.921316
+            },
+            "disclosedObjects": {
+              "median": 101,
+              "min": 101,
+              "max": 101
+            },
+            "allObjectReadMs": {
+              "median": 323.99566499999986,
+              "min": 293.0111790000001,
+              "max": 382.45114700000016
+            },
+            "actionTotalMs": {
+              "median": 618.347523,
+              "min": 598.945137,
+              "max": 635.826651
+            },
+            "actionDisclosedObjects": {
+              "median": 101,
+              "min": 101,
+              "max": 101
+            },
+            "actionObjectReadMs": {
+              "median": 385.712059,
+              "min": 357.74905199999984,
+              "max": 386.21718599999997
+            }
+          }
+        },
+        {
+          "unrelated": 500,
+          "grouped": false,
+          "metrics": {
+            "directTotalMs": {
+              "median": 6.65193,
+              "min": 6.44676,
+              "max": 11.273644
+            },
+            "directObjectMs": {
+              "median": 1.874914,
+              "min": 1.626755,
+              "max": 3.856002
+            },
+            "oneCheckpointMs": {
+              "median": 0.104024,
+              "min": 0.103051,
+              "max": 0.269065
+            },
+            "editorTotalMs": {
+              "median": 16.777489,
+              "min": 13.98656,
+              "max": 19.582565
+            },
+            "disclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "allObjectReadMs": {
+              "median": 6.342237,
+              "min": 1.727902,
+              "max": 7.353722
+            },
+            "actionTotalMs": {
+              "median": 227.403153,
+              "min": 224.49555,
+              "max": 233.736031
+            },
+            "actionDisclosedObjects": {
+              "median": 1,
+              "min": 1,
+              "max": 1
+            },
+            "actionObjectReadMs": {
+              "median": 7.712348,
+              "min": 5.24761,
+              "max": 9.235667
+            }
+          }
+        },
+        {
+          "unrelated": 500,
+          "grouped": true,
+          "metrics": {
+            "directTotalMs": {
+              "median": 8.245011,
+              "min": 6.692599,
+              "max": 9.91688
+            },
+            "directObjectMs": {
+              "median": 3.849284,
+              "min": 2.002934,
+              "max": 5.531236
+            },
+            "oneCheckpointMs": {
+              "median": 0.109481,
+              "min": 0.091737,
+              "max": 0.121088
+            },
+            "editorTotalMs": {
+              "median": 2461.807264,
+              "min": 1426.389548,
+              "max": 3238.855837
+            },
+            "disclosedObjects": {
+              "median": 501,
+              "min": 501,
+              "max": 501
+            },
+            "allObjectReadMs": {
+              "median": 2424.1863339999995,
+              "min": 1385.3845319999991,
+              "max": 3199.932083
+            },
+            "actionTotalMs": {
+              "median": 3189.229626,
+              "min": 2202.518849,
+              "max": 4080.254481
+            },
+            "actionDisclosedObjects": {
+              "median": 501,
+              "min": 501,
+              "max": 501
+            },
+            "actionObjectReadMs": {
+              "median": 2933.8099780000007,
+              "min": 1930.3208789999992,
+              "max": 3833.1182329999997
+            }
+          }
+        }
+      ],
+      "ui": [
+        {
+          "grouped": false,
+          "unrelated": 500,
+          "firstContentObservedMs": 884.268581,
+          "passwordReadyObservedMs": 1092.867681,
+          "completedNativeLoadsAtReady": 2,
+          "nativeLoads": [
+            {
+              "durationMs": 416.583881
+            },
+            {
+              "durationMs": 384.073883
+            }
+          ]
+        },
+        {
+          "grouped": true,
+          "unrelated": 500,
+          "firstContentObservedMs": 2278.424148,
+          "passwordReadyObservedMs": 4778.835278,
+          "completedNativeLoadsAtReady": 2,
+          "nativeLoads": [
+            {
+              "durationMs": 2033.867506
+            },
+            {
+              "durationMs": 2524.624067
+            }
+          ]
+        }
+      ],
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 29.006415600015316,
+          "selected": "takagi.ru.monica.repository.MdbxDetailPathTimingTest",
+          "label": "fd-detail-path-final",
+          "apkHashes": {
+            "Monica-Android-x86_64-1.0.332.apk": "72f21de54b5001fa901c59d7d1ef2b564cfd52b430136fc0de45ec3f17c464a0",
+            "app-debug-androidTest.apk": "0198b36a3ec3e7fafbbbbf26c1ee7c2de26ba1923729172d57514193ee519f3d"
+          },
+          "runnerSeconds": 26.421
+        },
+        {
+          "passed": true,
+          "seconds": 13.022778500046115,
+          "selected": "takagi.ru.monica.ui.MdbxPasswordDetailPathTimingTest",
+          "label": "fd-detail-ui-verified",
+          "apkHashes": {
+            "Monica-Android-x86_64-1.0.332.apk": "72f21de54b5001fa901c59d7d1ef2b564cfd52b430136fc0de45ec3f17c464a0",
+            "app-debug-androidTest.apk": "e816c234a21e29cb2058662711a2a11c9f648d6b62fc8e86a74ad686f7cb914a"
+          },
+          "runnerSeconds": 10.3
+        }
+      ],
+      "nativeInActualApk": [
+        {
+          "path": "lib/x86_64/libmdbx_ffi.so",
+          "bytes": 9343408,
+          "sha256": "c5acfb6dd244939edd208ff994087e7d43953777a2c6bcb1222be309e701265b",
+          "matchesRecordedProvenance": false,
+          "recordedProvenanceSha256": "65a533f00d764e5e355a3c7f4810174a0f4590ef74b460e6ce5666b9d263910d",
+          "matchesPreviousAutoSyncTaskApk": true
+        }
+      ],
+      "provenanceSha256": "9988fd0857b6929f002af953e61ef0318cb42f158d6c1513644648098bfdcc67"
+    }
+  },
+  "earlierRuns": {
+    "main-detail-baseline01": {
+      "passed": true,
+      "seconds": 16.36105809995206,
+      "selected": "takagi.ru.monica.repository.MdbxDetailPathTimingTest",
+      "uiSamples": [],
+      "pathSamples": [
+        [
+          {
+            "grouped": false,
+            "sample": 0,
+            "unrelated": 100,
+            "directTotalMs": 13.650466,
+            "directObjectMs": 4.681114,
+            "oneCheckpointMs": 0.38145,
+            "editorTotalMs": 26.904639,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 4.357508,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": false,
+            "sample": 1,
+            "unrelated": 100,
+            "directTotalMs": 12.892108,
+            "directObjectMs": 4.096203,
+            "oneCheckpointMs": 0.412346,
+            "editorTotalMs": 25.439587,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 5.055226,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": false,
+            "sample": 2,
+            "unrelated": 100,
+            "directTotalMs": 15.065138,
+            "directObjectMs": 4.500086,
+            "oneCheckpointMs": 0.284495,
+            "editorTotalMs": 20.581608,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 3.785928,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": true,
+            "sample": 0,
+            "unrelated": 100,
+            "directTotalMs": 11.157539,
+            "directObjectMs": 3.501004,
+            "oneCheckpointMs": 0.310142,
+            "editorTotalMs": 360.586039,
+            "disclosedObjects": 101,
+            "allObjectReadMs": 333.842208,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": true,
+            "sample": 1,
+            "unrelated": 100,
+            "directTotalMs": 9.905971,
+            "directObjectMs": 3.090147,
+            "oneCheckpointMs": 0.161699,
+            "editorTotalMs": 331.702953,
+            "disclosedObjects": 101,
+            "allObjectReadMs": 306.9018629999999,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": true,
+            "sample": 2,
+            "unrelated": 100,
+            "directTotalMs": 10.402825,
+            "directObjectMs": 3.114828,
+            "oneCheckpointMs": 0.135935,
+            "editorTotalMs": 315.223319,
+            "disclosedObjects": 101,
+            "allObjectReadMs": 291.480185,
+            "retainedGroupMembers": 1
+          }
+        ],
+        [
+          {
+            "grouped": false,
+            "sample": 0,
+            "unrelated": 500,
+            "directTotalMs": 9.496688,
+            "directObjectMs": 2.522859,
+            "oneCheckpointMs": 0.155152,
+            "editorTotalMs": 15.431515,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 2.128651,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": false,
+            "sample": 1,
+            "unrelated": 500,
+            "directTotalMs": 6.723552,
+            "directObjectMs": 1.86952,
+            "oneCheckpointMs": 0.109516,
+            "editorTotalMs": 13.658593,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 2.196238,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": false,
+            "sample": 2,
+            "unrelated": 500,
+            "directTotalMs": 8.608477,
+            "directObjectMs": 2.642962,
+            "oneCheckpointMs": 0.124465,
+            "editorTotalMs": 15.469578,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 2.603958,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": true,
+            "sample": 0,
+            "unrelated": 500,
+            "directTotalMs": 8.460613,
+            "directObjectMs": 3.074658,
+            "oneCheckpointMs": 0.108185,
+            "editorTotalMs": 1290.997746,
+            "disclosedObjects": 501,
+            "allObjectReadMs": 1244.5573469999983,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": true,
+            "sample": 1,
+            "unrelated": 500,
+            "directTotalMs": 8.685193,
+            "directObjectMs": 3.474474,
+            "oneCheckpointMs": 0.093704,
+            "editorTotalMs": 1785.174151,
+            "disclosedObjects": 501,
+            "allObjectReadMs": 1745.394778999999,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": true,
+            "sample": 2,
+            "unrelated": 500,
+            "directTotalMs": 9.857744,
+            "directObjectMs": 4.536998,
+            "oneCheckpointMs": 0.107229,
+            "editorTotalMs": 2410.953943,
+            "disclosedObjects": 501,
+            "allObjectReadMs": 2363.5808900000025,
+            "retainedGroupMembers": 1
+          }
+        ],
+        [
+          {
+            "grouped": false,
+            "sample": 0,
+            "unrelated": 0,
+            "directTotalMs": 11.949741,
+            "directObjectMs": 2.830973,
+            "oneCheckpointMs": 0.123846,
+            "editorTotalMs": 14.608823,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 2.535611,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": false,
+            "sample": 1,
+            "unrelated": 0,
+            "directTotalMs": 7.681938,
+            "directObjectMs": 2.561293,
+            "oneCheckpointMs": 0.092729,
+            "editorTotalMs": 16.999088,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 2.755881,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": false,
+            "sample": 2,
+            "unrelated": 0,
+            "directTotalMs": 8.208012,
+            "directObjectMs": 3.018705,
+            "oneCheckpointMs": 0.167325,
+            "editorTotalMs": 13.421305,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 2.184425,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": true,
+            "sample": 0,
+            "unrelated": 0,
+            "directTotalMs": 6.786578,
+            "directObjectMs": 2.176431,
+            "oneCheckpointMs": 0.102418,
+            "editorTotalMs": 13.157467,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 2.16766,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": true,
+            "sample": 1,
+            "unrelated": 0,
+            "directTotalMs": 6.617068,
+            "directObjectMs": 2.035729,
+            "oneCheckpointMs": 0.093154,
+            "editorTotalMs": 13.392275,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 2.441244,
+            "retainedGroupMembers": 1
+          },
+          {
+            "grouped": true,
+            "sample": 2,
+            "unrelated": 0,
+            "directTotalMs": 6.444302,
+            "directObjectMs": 2.083918,
+            "oneCheckpointMs": 0.089919,
+            "editorTotalMs": 13.173375,
+            "disclosedObjects": 1,
+            "allObjectReadMs": 2.180183,
+            "retainedGroupMembers": 1
+          }
+        ]
+      ]
+    },
+    "main-detail-ui-final": {
+      "passed": false,
+      "seconds": 12.330977000005078,
+      "selected": "takagi.ru.monica.ui.MdbxPasswordDetailPathTimingTest",
+      "uiSamples": [
+        {
+          "grouped": false,
+          "unrelated": 500,
+          "firstContentObservedMs": 870.025247,
+          "passwordReadyObservedMs": 1236.09623,
+          "completedNativeLoadsAtReady": 3,
+          "nativeLoads": [
+            {
+              "durationMs": 438.682458
+            },
+            {
+              "durationMs": 462.89738
+            },
+            {
+              "durationMs": 487.741239
+            }
+          ]
+        },
+        {
+          "grouped": true,
+          "unrelated": 500,
+          "firstContentObservedMs": 2295.532489,
+          "passwordReadyObservedMs": 4728.03288,
+          "completedNativeLoadsAtReady": 2,
+          "nativeLoads": [
+            {
+              "durationMs": 2029.8486
+            },
+            {
+              "durationMs": 2531.584329
+            }
+          ]
+        }
+      ],
+      "pathSamples": [],
+      "failureExplanation": "Both UI observations completed; one test failed because fixture teardown deleted its synthetic file before an in-flight native read exited. Added cancellation/join and active-call drain before teardown; no production or timing behavior changed."
+    },
+    "main-detail-ui-confirmed": {
+      "passed": true,
+      "seconds": 15.516146299953107,
+      "selected": "takagi.ru.monica.ui.MdbxPasswordDetailPathTimingTest",
+      "uiSamples": [
+        {
+          "grouped": false,
+          "unrelated": 500,
+          "firstContentObservedMs": 884.274419,
+          "passwordReadyObservedMs": 1367.262304,
+          "completedNativeLoadsAtReady": 3,
+          "nativeLoads": [
+            {
+              "durationMs": 474.081903
+            },
+            {
+              "durationMs": 503.806282
+            },
+            {
+              "durationMs": 558.510842
+            }
+          ]
+        },
+        {
+          "grouped": true,
+          "unrelated": 500,
+          "firstContentObservedMs": 4241.250913,
+          "passwordReadyObservedMs": 7410.561899,
+          "completedNativeLoadsAtReady": 3,
+          "nativeLoads": [
+            {
+              "durationMs": 1997.093901
+            },
+            {
+              "durationMs": 4046.208868
+            },
+            {
+              "durationMs": 3174.259106
+            }
+          ]
+        }
+      ],
+      "pathSamples": []
+    },
+    "fd-detail-ui-final": {
+      "passed": false,
+      "seconds": 10.660560899996199,
+      "selected": "takagi.ru.monica.ui.MdbxPasswordDetailPathTimingTest",
+      "uiSamples": [
+        {
+          "grouped": true,
+          "unrelated": 500,
+          "firstContentObservedMs": 2437.353252,
+          "passwordReadyObservedMs": 4920.457738,
+          "completedNativeLoadsAtReady": 2,
+          "nativeLoads": [
+            {
+              "durationMs": 1974.740083
+            },
+            {
+              "durationMs": 2653.542915
+            }
+          ]
+        }
+      ],
+      "pathSamples": [],
+      "failureExplanation": "One UI test failed before the click because the isolated harness did not run MainActivity secure startup preparation before constructing PasswordViewModel on Main. Added explicit real SecureStorageStartup.prepareWithRetry prerequisite; no production changes. The other grouped case completed and its slow timing is retained."
+    }
+  },
+  "builds": {
+    "main-baseline01": {
+      "exit": 0,
+      "seconds": 90.78444099996705
+    },
+    "main-detail-ui02": {
+      "exit": 0,
+      "seconds": 70.40213209996
+    },
+    "main-detail-ui03": {
+      "exit": 0,
+      "seconds": 39.13164139998844
+    },
+    "main-detail-ui04": {
+      "exit": 0,
+      "seconds": 64.34576900000684
+    },
+    "main-detail-ui05": {
+      "exit": 0,
+      "seconds": 100.62065410002833
+    },
+    "fd-detail-baseline01": {
+      "exit": 0,
+      "seconds": 105.13958969997475
+    },
+    "fd-detail-ui02": {
+      "exit": 0,
+      "seconds": 50.30470460001379
+    }
+  },
+  "productionUnchanged": {
+    "repository/MdbxPasswordEditor.kt": "55d13df12e907a3834f157e405282f6708ea7b8f5c5dee954490740d0f23df61",
+    "repository/Mdbx2VaultSessionExecutor.kt": "3966b6680dd4dde0ccb15d7338a10348127bfd9425006d64c194285b53d07a14",
+    "repository/MdbxNativeBrowser.kt": "b5cc06fdfd8ea203612fe492da90a8ad5fb077cdce11658f750da8872204b545",
+    "repository/Mdbx2NativeReadSessions.kt": "2a5c1a9202fc2f6df7885108ee1183e40d245daebb090199040a0d8877ecd1d7",
+    "repository/MdbxWorkingCopyWriter.kt": "f144c7fee006186c92a12e2f94176d9ee5b6df3a04149674c53476cf9dce6f1a",
+    "viewmodel/PasswordViewModel.kt": "a2b039929ef4eb2a63be4fb7e6b3d474bfc1b5d40fa2b909c79cbf3c8f58438f",
+    "ui/screens/PasswordDetailScreen.kt": "7cb03c7a8cd24ee41814d8ba4075ad12caf1b4ac72d1747411361d89d8536e1a"
+  },
+  "testSources": {
+    "repository/MdbxDetailPathTimingTest.kt": "33f44c3b61b7f62488a19a42164df8adfc7aad01a15c2d4761fd68440f3ab0fe",
+    "ui/MdbxPasswordDetailPathTimingTest.kt": "4520cf73d309d07112d1144e38890811b26909c9bff294c604a0e54f1641bc5e"
+  }
+}

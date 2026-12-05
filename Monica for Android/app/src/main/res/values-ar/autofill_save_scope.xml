@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_save_scope_title">قواعد البيانات المفحوصة عند الحفظ</string>
+    <string name="autofill_save_scope_description">البحث عن الحسابات الموجودة في هذه القواعد لاقتراح تحديثها. لا يقيّد مكان إنشاء إدخال جديد.</string>
+    <string name="autofill_save_scope_follow">اتباع نطاق القائمة الافتراضي</string>
+    <string name="autofill_save_scope_custom">اختيار قواعد بيانات متعددة</string>
+    <string name="autofill_save_scope_count">تم اختيار %1$d</string>
+</resources>

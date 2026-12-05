@@ -41,9 +41,8 @@ class FilledDataBuilderNg(
             SessionManager.updateAutoLockTimeout(autoLockMinutes)
             autoLockMinutes
         }.onFailure { error ->
-            android.util.Log.w(
-                "FilledDataBuilderNg",
-                "Failed to sync auto-lock timeout for autofill: ${error.message}"
+            takagi.ru.monica.autofill_ng.core.AutofillLogger.e(
+                "FilledDataBuilderNg", "Failed to sync auto-lock timeout for autofill", error
             )
         }.getOrDefault(5)
     }

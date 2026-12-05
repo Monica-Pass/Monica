@@ -1001,6 +1001,8 @@ class EnhancedAutofillStructureParserV2(
         val out = mutableListOf<RawParsedItem>()
         webView = node.className == "android.webkit.WebView"
         val html = node.htmlInfo
+        val attributes = html.validAttributes()
+        val hints = node.validAutofillHints()
         // Some providers reuse the WebView class name for virtual HTML controls.
         // Those controls belong to their ancestor's scope; they are not new documents.
         val isHtmlControl = html?.tag?.lowercase(Locale.ROOT) in setOf("input", "select", "textarea")
@@ -1031,22 +1033,21 @@ class EnhancedAutofillStructureParserV2(
         if (htmlFormScopesEnabled && webViewNodeId != null && html?.tag.equals("form", ignoreCase = true)) {
             htmlFormId = context.totalNodesVisited
             context.htmlForms.registerForm(webViewNodeId, htmlFormId,
-                html?.attributes?.firstOrNull { it.first.equals("id", ignoreCase = true) }?.second)
+                attributes.firstOrNull { it.first.equals("id", ignoreCase = true) }?.second)
         }
         val nodeIds = mutableSetOf<AutofillId>()
         node.autofillId?.let {
             nodeIds += it
             context.nodeScopes[it] = webViewNodeId
             if (htmlFormScopesEnabled && webViewNodeId != null) {
-                val explicitForm = html?.takeIf { it.tag.equals("input", ignoreCase = true) ||
-                    it.tag.equals("select", ignoreCase = true) || it.tag.equals("textarea", ignoreCase = true) }
-                    ?.attributes?.firstOrNull { it.first.equals("form", ignoreCase = true) }?.second
+                val explicitForm = if (isHtmlControl) {
+                    attributes.firstOrNull { it.first.equals("form", ignoreCase = true) }?.second
+                } else null
                 context.htmlForms.registerField(it, webViewNodeId, htmlFormId, explicitForm, context.totalNodesVisited)
             }
         }
 
         if (formPurposeEnabled) {
-            val attributes = html?.attributes.orEmpty()
             fun cue(value: String?) {
                 if (!value.isNullOrBlank() && context.formCues.size < 64) {
                     context.formCues += FormCue(webViewNodeId, htmlFormId, value.take(256))
@@ -1054,7 +1055,7 @@ class EnhancedAutofillStructureParserV2(
             }
             if (html?.tag.equals("form", ignoreCase = true)) {
                 attributes.filter { it.first.lowercase(Locale.ROOT) in setOf("id", "name", "action") }
-                    .forEach { cue(it.second?.substringBefore('?')) }
+                    .forEach { cue(it.second.substringBefore('?')) }
             }
             val isButton = node.className?.toString()?.endsWith("Button") == true ||
                 html?.tag.equals("button", ignoreCase = true) || attributes.any {
@@ -1067,11 +1068,11 @@ class EnhancedAutofillStructureParserV2(
                     .forEach { cue(it.second) }
             }
             val labels = listOfNotNull(node.hint, node.contentDescription).map { it.toString() } +
-                attributes.filter { it.first.lowercase(Locale.ROOT) in setOf("label", "placeholder", "aria-label") }.map { it.second.orEmpty() }
-            val hints = node.autofillHints.orEmpty().toList() + attributes.filter {
+                attributes.filter { it.first.lowercase(Locale.ROOT) in setOf("label", "placeholder", "aria-label") }.map { it.second }
+            val purposeHints = hints + attributes.filter {
                 it.first.lowercase(Locale.ROOT) in setOf("autocomplete", "ua-autofill-hints", "computed-autofill-hints")
-            }.map { it.second.orEmpty() }
-            if (labels.any(AutofillFormPurposePolicy::isCurrentPasswordLabel) || hints.any {
+            }.map { it.second }
+            if (labels.any(AutofillFormPurposePolicy::isCurrentPasswordLabel) || purposeHints.any {
                     it.take(1024).lowercase(Locale.ROOT).split(Regex("\\s+")).contains("current-password")
                 }) node.autofillId?.let(context.explicitCurrentIds::add)
         }
@@ -1086,24 +1087,22 @@ class EnhancedAutofillStructureParserV2(
 
         if (node.autofillId != null) {
             val outBuilders = mutableListOf<ParsedItemBuilder>()
-            val hints = node.autofillHints
-            if (!hints.isNullOrEmpty()) {
-                outBuilders += parseNodeByAutofillHint(node, browserHintTokensEnabled &&
+            if (hints.isNotEmpty()) {
+                outBuilders += parseNodeByAutofillHint(hints, browserHintTokensEnabled &&
                     (webViewNodeId != null || html?.tag.equals("input", ignoreCase = true)))
             }
 
-            outBuilders += parseNodeByHtmlAttributes(node)
+            outBuilders += parseNodeByHtmlAttributes(node, attributes)
             val inputOut = parseNodeByAndroidInput(node)
             val labelOut = parseNodeByLabel(node)
             outBuilders += inputOut + labelOut
             if (browserHintTokensEnabled && webViewNodeId != null) {
-                val attributes = node.htmlInfo?.attributes.orEmpty()
                 // Chromium serializes HTML autocomplete as separate tokens in autofillHints.
                 // Reassemble the grammar before treating native hints as independent aliases.
                 val values = attributes.filter { it.first.equals("autocomplete", true) }.map { it.second } +
-                    listOf(node.autofillHints.orEmpty().joinToString(" ")) +
+                    listOf(hints.joinToString(" ")) +
                     attributes.filter { it.first.lowercase(Locale.ROOT) in setOf("ua-autofill-hints", "computed-autofill-hints") }.map { it.second } +
-                    node.autofillHints.orEmpty()
+                    hints
                 values.firstNotNullOfOrNull { AutofillHtmlHintTokens.detail(it) }?.let { detail ->
                     context.htmlTokens[node.autofillId!!] = detail
                     val coarse = AutofillHtmlHintTokens.coarseHint(detail.field)!!
@@ -1132,16 +1131,14 @@ class EnhancedAutofillStructureParserV2(
             // 搜索框识别与排除：搜索框不应作为登录凭据字段。否则在「页面存在密码框即整页按登录
             // 上下文处理」的策略下，聚焦搜索框也会弹出密码条目（Edge 访问 GitHub 时顶部搜索框误弹）。
             // 命中则清空凭据候选，使该节点不进入 ParsedStructure.items，从而不触发填充建议。
-            if (outBuilders.isNotEmpty() && isSearchField(node)) {
+            if (outBuilders.isNotEmpty() && isSearchField(node, attributes)) {
                 AutofillLogger.d(
                     "PARSING",
                     "Search field excluded from credential fill",
                     metadata = mapOf(
                         "htmlTag" to (node.htmlInfo?.tag ?: "none"),
-                        "ariaLabel" to (node.htmlInfo?.attributes
-                            ?.firstOrNull { it.first.equals("aria-label", ignoreCase = true) }?.second ?: "none"),
-                        "placeholder" to (node.htmlInfo?.attributes
-                            ?.firstOrNull { it.first.equals("placeholder", ignoreCase = true) }?.second ?: "none"),
+                        "ariaLabel" to (attributes.firstOrNull { it.first.equals("aria-label", ignoreCase = true) }?.second ?: "none"),
+                        "placeholder" to (attributes.firstOrNull { it.first.equals("placeholder", ignoreCase = true) }?.second ?: "none"),
                         "isFocused" to node.isFocused,
                     )
                 )
@@ -1149,8 +1146,8 @@ class EnhancedAutofillStructureParserV2(
             }
 
             if (node.visibility == View.VISIBLE || shouldIncludeHiddenCredentialNode(outBuilders)) {
-                val nodeHasPasswordTerm = nodeHasPasswordTermMatch(node)
-                val nodeHasLoginTerm = nodeHasLoginTermMatch(node)
+                val nodeHasPasswordTerm = nodeHasPasswordTermMatch(node, hints, attributes)
+                val nodeHasLoginTerm = nodeHasLoginTermMatch(node, hints, attributes)
                 // 诊断：当节点被识别为 LOWEST 精度的 USERNAME（纯 text fallback 路径）时，
                 // 记录其原始信号，用于排查电影猎手等 App 的账号框为何被弱推断、
                 // 以及 bitwarden 等为何能识别（对比 autofillHints/idEntry/hint/inputType）。
@@ -1162,16 +1159,13 @@ class EnhancedAutofillStructureParserV2(
                         metadata = mapOf(
                             "className" to (node.className ?: "none"),
                             "inputType" to node.inputType.toString(),
-                            "autofillHints" to (node.autofillHints?.joinToString(",") ?: "none"),
+                            "autofillHints" to (hints.joinToString(",").ifEmpty { "none" }),
                             "idEntry" to (node.idEntry ?: "none"),
                             "hintLabel" to (node.hint?.toString() ?: "none"),
                             "hasPasswordTerm" to nodeHasPasswordTerm,
                             "hasLoginTerm" to nodeHasLoginTerm,
                             "htmlTag" to (node.htmlInfo?.tag ?: "none"),
-                            "htmlAttrNames" to (node.htmlInfo?.attributes
-                                ?.map { it.first }
-                                ?.distinct()
-                                ?.joinToString(",") ?: "none"),
+                            "htmlAttrNames" to (attributes.map { it.first }.distinct().joinToString(",").ifEmpty { "none" }),
                             "isVisible" to (node.visibility == View.VISIBLE),
                             "isFocused" to node.isFocused,
                         ),
@@ -1233,11 +1227,11 @@ class EnhancedAutofillStructureParserV2(
     }
 
     private fun parseNodeByAutofillHint(
-        node: AssistStructure.ViewNode,
+        hints: List<String>,
         useHtmlTokens: Boolean = false,
     ): List<ParsedItemBuilder> = kotlin.run {
         val out = mutableListOf<ParsedItemBuilder>()
-        node.autofillHints?.forEach { value ->
+        hints.forEach { value ->
             // Chromium also exposes the autocomplete token list through native autofillHints.
             // Section names must not reintroduce a role that HTML token parsing excluded.
             val matchers = if (useHtmlTokens) matchHtmlHint(value)
@@ -1260,15 +1254,14 @@ class EnhancedAutofillStructureParserV2(
 
     private fun parseNodeByHtmlAttributes(
         node: AssistStructure.ViewNode,
+        publicAttributes: List<Pair<String, String>>,
     ): List<ParsedItemBuilder> = kotlin.run {
         val out = mutableListOf<ParsedItemBuilder>()
         val nodeHtml = node.htmlInfo
         when (nodeHtml?.tag?.lowercase(Locale.ENGLISH)) {
             "input" -> {
                 val attributes = kotlin.run {
-                    nodeHtml.attributes
-                        ?.map { it.first to it.second }
-                        ?.takeUnless { it.isEmpty() } ?: kotlin.runCatching {
+                    publicAttributes.takeUnless { it.isEmpty() } ?: kotlin.runCatching {
                         val values = nodeHtml.javaClass.getDeclaredField("mValues")
                             .apply { isAccessible = true }
                             .get(nodeHtml)
@@ -1277,15 +1270,15 @@ class EnhancedAutofillStructureParserV2(
                             .get(nodeHtml)
                         if (values is Array<*> && names is Array<*>) {
                             val count = minOf(values.size, names.size)
-                            (0 until count).map { i ->
-                                names[i]?.toString().orEmpty() to values[i]?.toString().orEmpty()
+                            (0 until count).mapNotNull { i ->
+                                validHtmlAttribute(names[i] as? String, values[i] as? String)
                             }
                         } else if (values is Collection<*> && names is Collection<*>) {
                             val valuesList = values.toList()
                             val namesList = names.toList()
                             val count = minOf(valuesList.size, namesList.size)
-                            (0 until count).map { i ->
-                                namesList[i]?.toString().orEmpty() to valuesList[i]?.toString().orEmpty()
+                            (0 until count).mapNotNull { i ->
+                                validHtmlAttribute(namesList[i] as? String, valuesList[i] as? String)
                             }
                         } else {
                             null
@@ -1300,7 +1293,7 @@ class EnhancedAutofillStructureParserV2(
                         "ua-autofill-hints",
                         "computed-autofill-hints",
                         -> {
-                            val value = attribute.second?.lowercase(Locale.ENGLISH).orEmpty()
+                            val value = attribute.second.lowercase(Locale.ENGLISH)
                             val matchers = if (browserHintTokensEnabled) matchHtmlHint(value)
                             else if (key != "computed-autofill-hints") {
                                 autofillHintMatchers.filter { it.matches(value) }
@@ -1315,7 +1308,7 @@ class EnhancedAutofillStructureParserV2(
                         }
 
                         "type" -> {
-                            val type = attribute.second.orEmpty()
+                            val type = attribute.second
                             extractOfType(type).let(out::addAll)
                         }
 
@@ -1330,24 +1323,24 @@ class EnhancedAutofillStructureParserV2(
                         }
 
                         "name" -> {
-                            val type = attribute.second.orEmpty()
+                            val type = attribute.second
                             extractOfId(type).let(out::addAll)
                         }
 
                         "id" -> {
-                            val type = attribute.second.orEmpty()
+                            val type = attribute.second
                             extractOfId(type).let(out::addAll)
                         }
 
                         "label" -> {
-                            val label = attribute.second.orEmpty()
+                            val label = attribute.second
                             extractOfLabel(label).let(out::addAll)
                         }
 
                         "placeholder",
                         "aria-label",
                         -> {
-                            val label = attribute.second.orEmpty()
+                            val label = attribute.second
                             extractOfLabel(label).let(out::addAll)
                         }
                     }
@@ -1917,18 +1910,20 @@ class EnhancedAutofillStructureParserV2(
      * 是否含 password 术语。用于弱目标模式下把非标准 inputType 的密码框从 USERNAME:LOWEST
      * 提升为 PASSWORD（借鉴 bitwarden 的 updateForMissingPasswordFields）。
      */
-    private fun nodeHasPasswordTermMatch(node: AssistStructure.ViewNode): Boolean {
+    private fun nodeHasPasswordTermMatch(
+        node: AssistStructure.ViewNode, hints: List<String>, attributes: List<Pair<String, String>>,
+    ): Boolean {
         val candidates = buildList {
             node.idEntry?.let { add(it) }
             node.hint?.toString()?.let { add(it) }
-            node.autofillHints?.forEach { add(it) }
-            node.htmlInfo?.attributes?.forEach { attr ->
+            addAll(hints)
+            attributes.forEach { attr ->
                 val k = attr.first
                 if (k.equals("placeholder", ignoreCase = true) ||
                     k.equals("name", ignoreCase = true) ||
                     k.equals("id", ignoreCase = true)
                 ) {
-                    attr.second?.let { add(it) }
+                    add(attr.second)
                 }
             }
             node.className?.let { add(it) }
@@ -1944,18 +1939,20 @@ class EnhancedAutofillStructureParserV2(
      * 放行低精度账号字段（对齐 bitwarden「有 Login 字段就 Fillable」门槛）；
      * 纯搜索/备注场景无 login 术语，不放行，缓解误弹。
      */
-    private fun nodeHasLoginTermMatch(node: AssistStructure.ViewNode): Boolean {
+    private fun nodeHasLoginTermMatch(
+        node: AssistStructure.ViewNode, hints: List<String>, attributes: List<Pair<String, String>>,
+    ): Boolean {
         val candidates = buildList {
             node.idEntry?.let { add(it) }
             node.hint?.toString()?.let { add(it) }
-            node.autofillHints?.forEach { add(it) }
-            node.htmlInfo?.attributes?.forEach { attr ->
+            addAll(hints)
+            attributes.forEach { attr ->
                 val k = attr.first
                 if (k.equals("placeholder", ignoreCase = true) ||
                     k.equals("name", ignoreCase = true) ||
                     k.equals("id", ignoreCase = true)
                 ) {
-                    attr.second?.let { add(it) }
+                    add(attr.second)
                 }
             }
         }
@@ -1978,7 +1975,10 @@ class EnhancedAutofillStructureParserV2(
      * - aria-label / placeholder / title / name / id / 节点 hint(label) 含搜索相关词
      *   （search / 搜索 / 查询 / 查找 / recherche / buscar / suche 等）
      */
-    internal fun isSearchField(node: AssistStructure.ViewNode): Boolean {
+    internal fun isSearchField(
+        node: AssistStructure.ViewNode,
+        attributes: List<Pair<String, String>> = node.htmlInfo.validAttributes(),
+    ): Boolean {
         if (AutofillDetectionPolicy.matchesSearchField(node.hint.orEmpty()) ||
             AutofillDetectionPolicy.matchesSearchField(node.idEntry.orEmpty())
         ) return true
@@ -1986,10 +1986,7 @@ class EnhancedAutofillStructureParserV2(
         val tag = html.tag?.lowercase(Locale.ENGLISH).orEmpty()
         if (tag != "input" && tag != "search" && tag != "textarea") return false
 
-        val attrs = html.attributes
-            ?.map { it.first.lowercase(Locale.ENGLISH) to (it.second ?: "") }
-            ?.toMap()
-            .orEmpty()
+        val attrs = attributes.associate { it.first.lowercase(Locale.ENGLISH) to it.second }
 
         val type = attrs["type"].orEmpty().lowercase(Locale.ENGLISH)
         val autocomplete = attrs["autocomplete"].orEmpty().lowercase(Locale.ENGLISH)
@@ -2065,8 +2062,7 @@ class EnhancedAutofillStructureParserV2(
         val htmlTag = node.htmlInfo?.tag?.lowercase(Locale.ENGLISH).orEmpty()
         if (htmlTag == "input" || htmlTag == "textarea") return true
 
-        val htmlType = node.htmlInfo?.attributes
-            ?.firstOrNull { it.first.equals("type", ignoreCase = true) }
+        val htmlType = node.htmlInfo.validAttributes().firstOrNull { it.first.equals("type", ignoreCase = true) }
             ?.second
             ?.lowercase(Locale.ENGLISH)
             .orEmpty()

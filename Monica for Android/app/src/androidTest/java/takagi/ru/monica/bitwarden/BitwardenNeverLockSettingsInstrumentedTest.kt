@@ -24,6 +24,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import takagi.ru.monica.R
+import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.bitwarden.ui.BitwardenSettingsScreen
@@ -128,8 +130,18 @@ class BitwardenNeverLockSettingsInstrumentedTest {
         val previousNever = repository.isNeverLockEnabled
         val previousAuto = repository.isAutoSyncEnabled
         val store = ViewModelStore()
+        val wasAppUnlocked = SessionManager.isUnlocked.value
+        val security = SecurityManager(context)
+        val appPassword = InstrumentationRegistry.getArguments().getString("testMasterPassword")
+            ?: "Synthetic Bitwarden settings fixture 325!"
         val owned = mutableListOf<BitwardenVault>()
         try {
+            // The real settings route is entered after the app has authenticated.
+            if (!security.isMasterPasswordSet()) check(security.setMasterPassword(appPassword))
+            check(security.unlockVaultWithPassword(appPassword)) {
+                "Existing synthetic app password differs; refusing to reset it"
+            }
+            SessionManager.markUnlocked()
             repository.isNeverLockEnabled = false
             repository.isAutoSyncEnabled = false
             runBlocking {
@@ -175,6 +187,7 @@ class BitwardenNeverLockSettingsInstrumentedTest {
             }
             repository.isNeverLockEnabled = previousNever
             repository.isAutoSyncEnabled = previousAuto
+            if (wasAppUnlocked) SessionManager.markUnlocked() else SessionManager.markLocked()
         }
     }
 }

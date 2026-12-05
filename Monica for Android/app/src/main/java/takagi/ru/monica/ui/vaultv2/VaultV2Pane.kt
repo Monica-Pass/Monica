@@ -1,5 +1,11 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
+import androidx.compose.material.icons.filled.QrCodeScanner
+import takagi.ru.monica.ui.password.TopActionsMenuDivider
+import takagi.ru.monica.ui.password.TopMenuQuickAction
+import takagi.ru.monica.ui.password.TopActionsMenuItem
 import takagi.ru.monica.ui.screens.NativeTokenFilterChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -222,6 +228,7 @@ import takagi.ru.monica.ui.password.KeepassNativeManagerTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxCommitHistoryTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxCreateSnapshotTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxSyncTopActionsMenuItem
+import takagi.ru.monica.ui.password.showsNearbySyncMenu
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
 import takagi.ru.monica.ui.password.StackCardMode
 import takagi.ru.monica.ui.password.PasswordBatchTransferProgressTracker
@@ -443,6 +450,7 @@ private data class VaultV2SecondaryLists(
 )
 
 internal data class VaultV2VisibleListConfig(
+	val accountRemarks: Map<Long, String> = emptyMap(),
 	val storageSelection: UnifiedCategoryFilterSelection,
 	val localCategoryIdsInScope: Set<Long> = emptySet(),
 	val displayedContentTypes: Set<PasswordPageContentType>,
@@ -474,7 +482,7 @@ private const val VAULT_V2_EMPTY_STATE_DEBOUNCE_MS = 220L
 private const val VAULT_V2_CATEGORY_FILTER_SCOPE = "vault_v2"
 private const val MONICA_MANUAL_STACK_GROUP_FIELD_TITLE = "__monica_manual_stack_group"
 private const val MONICA_NO_STACK_FIELD_TITLE = "__monica_no_stack"
-private val vaultV2Transliterator: Transliterator by lazy(LazyThreadSafetyMode.NONE) {
+private val vaultV2Transliterator: Transliterator by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
 	Transliterator.getInstance("Any-Latin; Latin-ASCII")
 }
 
@@ -1033,6 +1041,7 @@ private fun rememberVaultV2StorageFilterLabel(
 	bitwardenFolders: List<BitwardenFolder>,
 	mdbxFolders: List<MdbxStoredFolderEntry>,
 ): String {
+	val vaultRemarks = rememberBitwardenVaultRemarks()
 	val monica = stringResource(R.string.filter_monica)
 	val context = LocalContext.current
 	val bitwarden = stringResource(R.string.filter_bitwarden)
@@ -1068,18 +1077,18 @@ private fun rememberVaultV2StorageFilterLabel(
 			"${keepassDatabases.find { it.id == selected.databaseId }?.name ?: keepass} · $uncategorized"
 		}
 		is UnifiedCategoryFilterSelection.BitwardenVaultFilter -> {
-			bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel() ?: bitwarden
+			bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel(vaultRemarks) ?: bitwarden
 		}
 		is UnifiedCategoryFilterSelection.BitwardenFolderFilter -> {
-			val vaultLabel = bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel() ?: bitwarden
+			val vaultLabel = bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel(vaultRemarks) ?: bitwarden
 			val folderLabel = bitwardenFolders.find { it.bitwardenFolderId == selected.folderId }?.name
 			if (folderLabel.isNullOrBlank()) vaultLabel else "$vaultLabel · $folderLabel"
 		}
 		is UnifiedCategoryFilterSelection.BitwardenVaultStarredFilter -> {
-			"${bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel() ?: bitwarden} · $starred"
+			"${bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel(vaultRemarks) ?: bitwarden} · $starred"
 		}
 		is UnifiedCategoryFilterSelection.BitwardenVaultUncategorizedFilter -> {
-			"${bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel() ?: bitwarden} · $uncategorized"
+			"${bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel(vaultRemarks) ?: bitwarden} · $uncategorized"
 		}
 		is UnifiedCategoryFilterSelection.MdbxDatabaseFilter -> {
 			mdbxDatabases.find { it.id == selected.databaseId }?.name ?: "MDBX"
@@ -1090,10 +1099,6 @@ private fun rememberVaultV2StorageFilterLabel(
 			if (folderLabel.isNullOrBlank()) databaseLabel else "$databaseLabel · $folderLabel"
 		}
 	}
-}
-
-private fun BitwardenVault.displayLabel(): String {
-	return displayName?.takeIf { it.isNotBlank() } ?: email
 }
 
 internal fun VaultV2Item.matchesStorageFilter(
@@ -1451,7 +1456,7 @@ internal fun buildVaultV2VisibleListState(
 
 		config.normalizedQuery.isBlank() || item.searchableValues.any { value ->
 			value.contains(config.normalizedQuery, ignoreCase = true)
-		}
+        } || item.passwordEntry?.id?.let { config.accountRemarks[it]?.contains(config.normalizedQuery, ignoreCase = true) } == true
 	}.toList()
 	val sortedItems = collapseVaultV2PasswordProjects(sortVaultV2Items(filteredItems, config.sort))
 	val sectionedItems = buildVaultV2SortedSections(sortedItems, config.sort)
@@ -1505,42 +1510,14 @@ private fun buildVaultV2DisplayListStateFromItems(
 	)
 }
 
-internal fun buildVaultV2InitialDisplayListState(
-	currentPasswordEntries: List<PasswordEntry>,
-	config: VaultV2VisibleListConfig,
+// Composition may reuse a prepared snapshot, but must never build a cold list.
+internal fun seedVaultV2DisplayListState(
 	retainedComputedItems: List<VaultV2Item>?,
 	retainedVisibleListState: VaultV2VisibleListState?,
-): VaultV2DisplayListState {
-	if (retainedComputedItems != null && retainedVisibleListState != null) {
-		return VaultV2DisplayListState(
-			allItemsRaw = retainedComputedItems,
-			visibleListState = retainedVisibleListState,
-		)
-	}
-	return buildVaultV2DisplayListState(
-		computedItems = retainedVisibleListState?.filteredItems.orEmpty(),
-		currentPasswordEntries = currentPasswordEntries,
-		config = config,
-	)
-}
-
-private fun buildVaultV2InitialDisplayListStateFromItems(
-	currentPasswordItems: Lazy<List<VaultV2Item>>,
-	config: VaultV2VisibleListConfig,
-	retainedComputedItems: List<VaultV2Item>?,
-	retainedVisibleListState: VaultV2VisibleListState?,
-): VaultV2DisplayListState {
-	if (retainedComputedItems != null && retainedVisibleListState != null) {
-		return VaultV2DisplayListState(
-			allItemsRaw = retainedComputedItems,
-			visibleListState = retainedVisibleListState,
-		)
-	}
-	return buildVaultV2DisplayListStateFromItems(
-		computedItems = retainedVisibleListState?.filteredItems.orEmpty(),
-		currentPasswordItems = currentPasswordItems.value,
-		config = config,
-	)
+): VaultV2DisplayListState = if (retainedComputedItems != null && retainedVisibleListState != null) {
+	VaultV2DisplayListState(retainedComputedItems, retainedVisibleListState)
+} else {
+	VaultV2DisplayListState(emptyList(), VaultV2VisibleListState())
 }
 
 @OptIn(
@@ -1587,6 +1564,7 @@ fun VaultV2Pane(
 	biometricEnabled: Boolean,
 	modifier: Modifier = Modifier,
 ) {
+	val vaultRemarks = rememberBitwardenVaultRemarks()
 	// 内嵌历史/回收站页面状态（不切换底部 tab）
 	// 0 = closed, 2 = recycle bin (retain saved-state value).
 	val showOverview = appSettings.vaultOverviewEnabled && !state.overviewListOpen && !state.isArchiveView
@@ -2168,6 +2146,7 @@ fun VaultV2Pane(
 		}
 	}
 	val pathBreadcrumbs = rememberVaultV2AsyncComputed(
+		vaultRemarks,
 		breadcrumbCategoryFilter,
 		quickFolderCurrentPath,
 		quickFolderNodeByPath,
@@ -2180,6 +2159,7 @@ fun VaultV2Pane(
 	) {
 		val currentFilter = breadcrumbCategoryFilter ?: return@rememberVaultV2AsyncComputed emptyList()
 		buildQuickFolderBreadcrumbs(
+			vaultRemarks = vaultRemarks,
 			context = context,
 			quickFolderPathBannerEnabledForCurrentFilter = true,
 			currentFilter = currentFilter,
@@ -2239,6 +2219,8 @@ fun VaultV2Pane(
 	val categoryMenuFilter = remember(storageSelection) {
 		storageSelection.toCategoryFilterOrNull() ?: CategoryFilter.All
 	}
+    val databaseLockStatus = takagi.ru.monica.ui.password.rememberDatabaseLockStatus(
+        categoryMenuFilter, bitwardenVaults, nativeListRead, securityManager, passwordViewModel)
 	val navigateCategoryFilter: (CategoryFilter) -> Unit = remember(state) {
 		{ filter ->
 			filter.toUnifiedCategoryFilterSelectionOrNull()?.let { selection ->
@@ -2417,6 +2399,7 @@ fun VaultV2Pane(
 		if (!categoryMenuFilter.supportsQuickFolders()) emptyMap() else baseQuickFolderPasswordCountByCategoryId
 	}
 	val categoryMenuQuickFolderShortcuts = rememberVaultV2AsyncComputed(
+		vaultRemarks,
 		categoryMenuFilter,
 		quickFolderCurrentPath,
 		quickFolderNodes,
@@ -2433,6 +2416,7 @@ fun VaultV2Pane(
 		initialValue = emptyList()
 	) {
 		buildCategoryMenuFolderShortcuts(
+			vaultRemarks = vaultRemarks,
 			context = context,
 			currentFilter = categoryMenuFilter,
 			quickFolderCurrentPath = quickFolderCurrentPath,
@@ -2711,7 +2695,7 @@ fun VaultV2Pane(
 						key = "billing_address:${item.id}", type = VaultV2ItemType.BILLING_ADDRESS,
 						title = item.title, subtitle = data?.fullName.orEmpty(),
 						isFavorite = item.isFavorite, sortKey = normalizedVaultV2SortKey(item.title),
-						searchableValues = listOf(item.title, data?.fullName.orEmpty(), data?.city.orEmpty()),
+						searchableValues = listOf(item.title, data?.fullName.orEmpty(), data?.city.orEmpty(), item.notes),
 						secureItem = item,
 					)
 				},
@@ -2915,7 +2899,21 @@ fun VaultV2Pane(
 			)
 		}
 	}
+    val accountRemarks = if (!showOverview && normalizedQuery.isNotEmpty()) {
+        val sources = rememberVaultSearchSources(keepassDatabases, mdbxDatabases, bitwardenVaults, localKeePassViewModel)
+        val result = remember(currentPasswordItems, sources, storageSelection, localCategoryIdsInScope, passwordViewModel) {
+            mutableStateOf(emptyMap<Long, String>())
+        }
+        LaunchedEffect(result) {
+            result.value = withContext(Dispatchers.IO) {
+                val scoped = currentPasswordItems.value.filter { it.matchesStorageFilter(storageSelection, localCategoryIdsInScope) }
+                passwordViewModel.vaultAccountRemarks(searchableAccountIds(scoped, sources))
+            }
+        }
+        result.value
+    } else emptyMap()
 	val visibleListConfig = remember(
+		accountRemarks,
 		appSettings.vaultListSort,
 		overviewItemType,
 		nativeTokens.onlyTokens,
@@ -2942,6 +2940,7 @@ fun VaultV2Pane(
 		state.isArchiveView,
 	) {
 		VaultV2VisibleListConfig(
+			accountRemarks = accountRemarks,
 			sort = appSettings.vaultListSort,
 			overviewItemType = overviewItemType,
 			nativeOnly = nativeTokens.onlyTokens,
@@ -2980,9 +2979,7 @@ fun VaultV2Pane(
 		if (showOverview) VaultV2DisplayListState(
 			allItemsRaw = computedSnapshotSeed.value.allItemsRaw,
 			visibleListState = VaultV2VisibleListState(),
-		) else buildVaultV2InitialDisplayListStateFromItems(
-			currentPasswordItems = currentPasswordItems,
-			config = visibleListConfig,
+		) else seedVaultV2DisplayListState(
 			retainedComputedItems = computedSnapshotSeed.value.allItemsRaw
 				.takeIf { computedSnapshotSeed.hasSnapshot },
 			retainedVisibleListState = visibleSnapshotSeed.value
@@ -3026,14 +3023,9 @@ fun VaultV2Pane(
 			}
 		}
 	}
-	// The overview can publish a fast first snapshot from password rows while secondary
-	// item payloads are still being decoded. The full computed snapshot replaces it later.
-	val overviewItems = if (computedListStateAsync.hasComputed) {
-		computedListState.allItemsRaw
-	} else {
-		currentPasswordItems.value
-	}
-	val allItems = if (showOverview) overviewItems else displayedListState.allItemsRaw
+	// Reading the lazy password batch here can either perform ICU work on Main or
+	// block Main behind the worker. Only consume the asynchronous stage's result.
+	val allItems = if (showOverview) computedListState.allItemsRaw else displayedListState.allItemsRaw
 	val visibleListState = displayedListState.visibleListState
 	LaunchedEffect(
 		visibleSnapshotKey,
@@ -3058,6 +3050,7 @@ fun VaultV2Pane(
 	val baseSectionedItems = visibleListState.sectionedItems
 	val hierarchyLocalSourceTitle = stringResource(R.string.vault_v2_hierarchy_local_source)
 	val hierarchicalContent = remember(
+		vaultRemarks,
 		useHierarchicalLayout,
 		storageSelection,
 		allItems,
@@ -3074,6 +3067,7 @@ fun VaultV2Pane(
 	) {
 		if (useHierarchicalLayout) {
 			buildVaultV2HierarchicalContent(
+				vaultRemarks = vaultRemarks,
 				storageSelection = storageSelection,
 				allItems = allItems,
 				filteredItems = baseFilteredItems,
@@ -3379,7 +3373,7 @@ fun VaultV2Pane(
 	) {
 		if (showOverview) {
 			VaultOverviewContent(
-				itemsReady = selectedPasswordEntriesReady,
+				itemsReady = selectedPasswordEntriesReady && computedListStateAsync.hasComputed,
 				allItems = allItems, archivedPasswords = archivedPasswordEntries, archivedSecureItems = archivedSecureItems, categories = categories,
 				keepassDatabases = keepassDatabases, mdbxDatabases = mdbxDatabases, bitwardenVaults = bitwardenVaults,
 				passwordViewModel = passwordViewModel, localKeePassViewModel = localKeePassViewModel,
@@ -3463,14 +3457,35 @@ fun VaultV2Pane(
 						}
 					}
 					if (!state.isArchiveView) {
-						Box {
 						IconButton(onClick = { isStorageFilterSheetVisible = true }) {
 							Icon(
 								imageVector = Icons.Default.Folder,
 								contentDescription = stringResource(R.string.category),
 							)
 						}
-						if (appSettings.categorySelectionUiMode == CategorySelectionUiMode.CHIP_MENU) {
+					}
+					IconButton(onClick = { isSearchExpanded = true }) {
+						Icon(
+							imageVector = Icons.Default.Search,
+							contentDescription = stringResource(R.string.search),
+						)
+					}
+					Box {
+						IconButton(
+							onClick = {
+								if (isAuthenticated) {
+									isTopActionsMenuExpanded = true
+								}
+							},
+							enabled = isAuthenticated
+						) {
+							Icon(
+								imageVector = Icons.Default.MoreVert,
+								contentDescription = stringResource(R.string.more_options),
+							)
+						}
+						// Match PasswordListTopSection: anchor the filter at the trailing action.
+						if (!state.isArchiveView && appSettings.categorySelectionUiMode == CategorySelectionUiMode.CHIP_MENU) {
 						takagi.ru.monica.ui.PasswordFilterPanel(
 							expanded = isStorageFilterSheetVisible,
 							onDismissRequest = { isStorageFilterSheetVisible = false },
@@ -3619,32 +3634,15 @@ fun VaultV2Pane(
 								)
 							}
 						}
-						}
-					}
-					IconButton(onClick = { isSearchExpanded = true }) {
-						Icon(
-							imageVector = Icons.Default.Search,
-							contentDescription = stringResource(R.string.search),
-						)
-					}
-					Box {
-						IconButton(
-							onClick = {
-								if (isAuthenticated) {
-									isTopActionsMenuExpanded = true
-								}
-							},
-							enabled = isAuthenticated
-						) {
-							Icon(
-								imageVector = Icons.Default.MoreVert,
-								contentDescription = stringResource(R.string.more_options),
-							)
-						}
 					PasswordTopActionsDropdownMenu(
 						expanded = isAuthenticated && isTopActionsMenuExpanded,
-                        showNearbySync = selectedKeePassDatabaseId == null,
-						onDismissRequest = { isTopActionsMenuExpanded = false }
+                        showNearbySync = storageSelection.showsNearbySyncMenu(),
+						quickActions = takagi.ru.monica.ui.password.passwordTopQuickActions(
+                            onScan = onScanFidoQr,
+                            onArchive = handleOpenArchivePage.takeUnless { state.isArchiveView },
+                            onTrash = handleOpenTrashPage,
+                        ),
+                        onDismissRequest = { isTopActionsMenuExpanded = false }
 						) {
                             takagi.ru.monica.ui.screens.DatabaseManagerMenuItem(selectedMdbxDatabaseId?.let {
                                 takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, it)
@@ -3773,7 +3771,26 @@ fun VaultV2Pane(
 										}
 									}
 								)
-								BitwardenClearCacheTopActionsMenuItem(
+
+							}
+							TopActionsMenuDivider()
+                            CommonPasswordTopActionsMenuItems(
+								onDismissMenu = { isTopActionsMenuExpanded = false },
+								onShowDisplayOptions = {},
+								onOpenCommonAccountTemplates = onOpenCommonAccountTemplates,
+								onScanFidoQr = null,
+								onOpenTrash = handleOpenTrashPage,
+								onOpenArchive = handleOpenArchivePage,
+								showDisplayOptionsEntry = false,
+								showArchiveEntry = false,
+                                showTrashEntry = false,
+								showSettingsEntry = showStandaloneSettingsEntry,
+								onOpenSettings = onOpenStandaloneSettings,
+							)
+
+                            selectedBitwardenVaultId?.let { selectedVaultId ->
+                                TopActionsMenuDivider()
+                                BitwardenClearCacheTopActionsMenuItem(
 									enabled = !isBitwardenMaintenanceActionRunning,
 									onClick = {
 										isTopActionsMenuExpanded = false
@@ -3796,26 +3813,15 @@ fun VaultV2Pane(
 										}
 									}
 								)
-							}
-							CommonPasswordTopActionsMenuItems(
-								onDismissMenu = { isTopActionsMenuExpanded = false },
-								onShowDisplayOptions = {},
-								onOpenCommonAccountTemplates = onOpenCommonAccountTemplates,
-								onScanFidoQr = onScanFidoQr,
-								onOpenTrash = handleOpenTrashPage,
-								onOpenArchive = handleOpenArchivePage,
-								showDisplayOptionsEntry = false,
-								showArchiveEntry = !state.isArchiveView,
-								showSettingsEntry = showStandaloneSettingsEntry,
-								onOpenSettings = onOpenStandaloneSettings,
-							)
-						}
+                            }
+                        }
 					}
 				}
 			)
 
-			if (!state.isArchiveView) {
+			if (!state.isArchiveView || databaseLockStatus != null) {
 				VaultV2QuickStatusBar(
+					databaseLockStatus = databaseLockStatus,
 					pathLabel = storageFilterLabel,
 					currentSectionLabel = currentSectionIndicatorLabel,
 					dateSort = !appSettings.vaultListSort.isAlphabetical,
@@ -4353,6 +4359,9 @@ fun VaultV2Pane(
 									item.secureItem?.let { note ->
 										val decoded = NoteContentCodec.decodeFromItem(note)
 										noteViewModel.updateNote(
+                            expectedMdbxRef = note.mdbxNativeRef,
+                            mdbxDatabaseId = note.mdbxDatabaseId,
+                            mdbxFolderId = note.mdbxFolderId,
 											id = note.id,
 											content = decoded.content,
 											title = note.title,
@@ -4972,7 +4981,13 @@ internal fun VaultV2QuickStatusBar(
 	onNavigateFilter: (CategoryFilter) -> Unit,
 	keePassFileActions: takagi.ru.monica.ui.password.KeePassFileActions?,
 	allVaultLoadingState: takagi.ru.monica.ui.password.AllVaultLoadingState? = null,
+	databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus? = null,
 ) {
+	if (databaseLockStatus != null) {
+		takagi.ru.monica.ui.password.DatabaseLockedStatusBar(databaseLockStatus,
+			Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+		return
+	}
 	if (keePassFileActions != null && !keePassFileActions.available && keePassFileActions.listTransition == null) return
 	Box(Modifier.fillMaxWidth().animateContentSize(
 		animationSpec = tween(260, easing = FastOutSlowInEasing),
@@ -5650,7 +5665,9 @@ internal fun normalizeAsciiVaultV2SortKey(raw: String): String? {
 private fun normalizedVaultV2SortKey(raw: String): String {
 	normalizeAsciiVaultV2SortKey(raw)?.let { return it }
 	val trimmed = raw.trim()
-	val latin = vaultV2Transliterator.transliterate(trimmed)
+	// Password and secondary batches may reach ICU together on different workers.
+	val transliterator = vaultV2Transliterator
+	val latin = synchronized(transliterator) { transliterator.transliterate(trimmed) }
 	val normalized = buildString(latin.length) {
 		latin.forEach { char ->
 			when {

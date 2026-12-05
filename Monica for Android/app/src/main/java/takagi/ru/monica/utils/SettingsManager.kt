@@ -24,6 +24,7 @@ import takagi.ru.monica.data.BottomNavContentTab
 import takagi.ru.monica.data.BottomNavVisibility
 import takagi.ru.monica.data.CategorySelectionUiMode
 import takagi.ru.monica.data.ColorScheme
+import takagi.ru.monica.data.PaletteTuning
 import takagi.ru.monica.data.InterfaceScale
 import takagi.ru.monica.data.Language
 import takagi.ru.monica.data.PasswordPageContentType
@@ -87,10 +88,12 @@ data class PageAdjustmentSettingsSnapshot(
     val addButtonBehaviorMode: String = takagi.ru.monica.data.AddButtonBehaviorMode.DIRECT_PASSWORD.name,
     val addButtonMenuOrder: List<String> = emptyList(),
     val addButtonMenuEnabledActions: List<String> = emptyList(),
+    // Kept for reading older page-adjustment backups. No longer applied or exported as enabled.
     val passwordPageAggregateEnabled: Boolean = false,
     val passwordPageVisibleContentTypes: List<String> = emptyList(),
     val categorySelectionUiMode: String = takagi.ru.monica.data.CategorySelectionUiMode.DEFAULT.name,
     val colorSettingsVersion: Int = 0,
+    val paletteAdjustments: Map<String, String>? = null,
     val oledPureBlackEnabled: Boolean = false,
     val colorScheme: String = takagi.ru.monica.data.ColorScheme.DEFAULT.name,
     val customPrimaryColor: Long = 0xFF6650A4L,
@@ -171,6 +174,7 @@ class SettingsManager(private val context: Context) {
     companion object {
         private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         private val OLED_PURE_BLACK_ENABLED_KEY = booleanPreferencesKey("oled_pure_black_enabled")
+        private val adjustmentKeys = ColorScheme.entries.associateWith { stringPreferencesKey("palette_tuning_${it.name}") }
         private val COLOR_SCHEME_KEY = stringPreferencesKey("color_scheme")
         private val CUSTOM_PRIMARY_COLOR_KEY = longPreferencesKey("custom_primary_color")
         private val CUSTOM_SECONDARY_COLOR_KEY = longPreferencesKey("custom_secondary_color")
@@ -178,6 +182,7 @@ class SettingsManager(private val context: Context) {
         private val CUSTOM_NEUTRAL_COLOR_KEY = longPreferencesKey("custom_neutral_color")
         private val CUSTOM_NEUTRAL_VARIANT_COLOR_KEY = longPreferencesKey("custom_neutral_variant_color")
         private val INTERFACE_SCALE_PERCENT_KEY = intPreferencesKey("interface_scale_percent")
+        private val INTERFACE_SCALE_DISPLAY_PERCENT_KEY = intPreferencesKey("interface_scale_display_percent")
         private val LANGUAGE_KEY = stringPreferencesKey("language")
         private val BIOMETRIC_ENABLED_KEY = booleanPreferencesKey("biometric_enabled")
         private val QUICK_SETUP_COMPLETED_KEY = booleanPreferencesKey("quick_setup_completed")
@@ -255,8 +260,6 @@ class SettingsManager(private val context: Context) {
         private val ADD_BUTTON_BEHAVIOR_MODE_KEY = stringPreferencesKey("add_button_behavior_mode") // 添加按钮行为
         private val ADD_BUTTON_MENU_ORDER_KEY = stringPreferencesKey("add_button_menu_order") // 添加按钮菜单顺序
         private val ADD_BUTTON_MENU_ENABLED_ACTIONS_KEY = stringPreferencesKey("add_button_menu_enabled_actions") // 添加按钮菜单启用项
-        private val PASSWORD_PAGE_AGGREGATE_ENABLED_KEY =
-            booleanPreferencesKey("password_page_aggregate_enabled")
         private val PASSWORD_PAGE_VISIBLE_CONTENT_TYPES_KEY =
             stringPreferencesKey("password_page_visible_content_types")
         private val CATEGORY_SELECTION_UI_MODE_KEY = stringPreferencesKey("category_selection_ui_mode") // 分类选择 UI 形式
@@ -531,6 +534,9 @@ class SettingsManager(private val context: Context) {
                 preferences[THEME_MODE_KEY] ?: ThemeMode.SYSTEM.name
             ),
             oledPureBlackEnabled = preferences[OLED_PURE_BLACK_ENABLED_KEY] ?: false,
+            paletteAdjustments = adjustmentKeys.mapNotNull { (preset, key) ->
+                preferences[key]?.let { PaletteTuning.decode(it) }?.takeUnless { it == PaletteTuning.Default }?.let { preset to it }
+            }.toMap(),
             colorScheme = runCatching {
                 ColorScheme.valueOf(
                     preferences[COLOR_SCHEME_KEY] ?: ColorScheme.DEFAULT.name
@@ -543,6 +549,7 @@ class SettingsManager(private val context: Context) {
                 ?: (preferences[CUSTOM_PRIMARY_COLOR_KEY] ?: 0xFF605D66),
             customNeutralVariantColor = preferences[CUSTOM_NEUTRAL_VARIANT_COLOR_KEY]
                 ?: (preferences[CUSTOM_SECONDARY_COLOR_KEY] ?: 0xFF625B71),
+            interfaceScaleDisplayPercent = preferences[INTERFACE_SCALE_DISPLAY_PERCENT_KEY]?.let(InterfaceScale::normalizeDisplayPercent),
             interfaceScalePercent = InterfaceScale.normalizePercent(
                 preferences[INTERFACE_SCALE_PERCENT_KEY]
             ),
@@ -693,8 +700,6 @@ class SettingsManager(private val context: Context) {
             }.getOrDefault(AddButtonBehaviorMode.DIRECT_PASSWORD),
             addButtonMenuOrder = parsedAddButtonMenuOrder,
             addButtonMenuEnabledActions = parsedAddButtonMenuEnabledActions,
-            passwordPageAggregateEnabled =
-                preferences[PASSWORD_PAGE_AGGREGATE_ENABLED_KEY] ?: false,
             passwordPageVisibleContentTypes = parsedPasswordPageVisibleContentTypes,
             categorySelectionUiMode = normalizeCategorySelectionUiMode(
                 preferences[CATEGORY_SELECTION_UI_MODE_KEY]
@@ -762,15 +767,29 @@ class SettingsManager(private val context: Context) {
         }
     }
 
+    suspend fun updatePaletteTuning(preset: ColorScheme, tuning: PaletteTuning) {
+        dataStore.edit { prefs ->
+            val key = adjustmentKeys.getValue(preset)
+            if (tuning == PaletteTuning.Default) prefs.remove(key) else prefs[key] = tuning.encode()
+        }
+    }
+
     suspend fun updateColorScheme(colorScheme: ColorScheme) {
         dataStore.edit { preferences ->
             preferences[COLOR_SCHEME_KEY] = colorScheme.name
         }
     }
 
+    suspend fun updateInterfaceScaleDisplayPercent(percent: Int) {
+        dataStore.edit { preferences ->
+            preferences[INTERFACE_SCALE_DISPLAY_PERCENT_KEY] = InterfaceScale.normalizeDisplayPercent(percent)
+        }
+    }
+
     suspend fun updateInterfaceScalePercent(percent: Int) {
         dataStore.edit { preferences ->
             preferences[INTERFACE_SCALE_PERCENT_KEY] = InterfaceScale.normalizePercent(percent)
+            preferences.remove(INTERFACE_SCALE_DISPLAY_PERCENT_KEY)
         }
     }
     
@@ -868,9 +887,6 @@ class SettingsManager(private val context: Context) {
             preset.vaultOverviewEnabled?.let { enabled ->
                 preferences[VAULT_OVERVIEW_ENABLED_KEY] = enabled
                 preferences[VAULT_V2_LAYOUT_MODE_KEY] = VaultV2LayoutMode.CLASSIC.name
-            }
-            if (BottomNavContentTab.PASSWORDS in preset.tabs) {
-                preferences[PASSWORD_PAGE_AGGREGATE_ENABLED_KEY] = false
             }
         }
     }
@@ -1279,12 +1295,6 @@ class SettingsManager(private val context: Context) {
         }
     }
 
-    suspend fun updatePasswordPageAggregateEnabled(enabled: Boolean) {
-        dataStore.edit { preferences ->
-            preferences[PASSWORD_PAGE_AGGREGATE_ENABLED_KEY] = enabled
-        }
-    }
-
     suspend fun updatePasswordPageVisibleContentTypes(types: List<PasswordPageContentType>) {
         dataStore.edit { preferences ->
             val normalizedTypes = PasswordPageContentType.normalizeEnabledTypes(types)
@@ -1378,12 +1388,12 @@ class SettingsManager(private val context: Context) {
             addButtonBehaviorMode = settings.addButtonBehaviorMode.name,
             addButtonMenuOrder = settings.addButtonMenuOrder.map { it.name },
             addButtonMenuEnabledActions = settings.addButtonMenuEnabledActions.map { it.name },
-            passwordPageAggregateEnabled = settings.passwordPageAggregateEnabled,
             passwordPageVisibleContentTypes = settings.passwordPageVisibleContentTypes.map { it.name },
             categorySelectionUiMode = settings.categorySelectionUiMode.name,
             colorSettingsVersion = 1,
             oledPureBlackEnabled = settings.oledPureBlackEnabled,
             colorScheme = settings.colorScheme.name,
+            paletteAdjustments = settings.paletteAdjustments.entries.associate { it.key.name to it.value.encode() },
             customPrimaryColor = settings.customPrimaryColor,
             customSecondaryColor = settings.customSecondaryColor,
             customTertiaryColor = settings.customTertiaryColor,
@@ -1556,12 +1566,17 @@ class SettingsManager(private val context: Context) {
                 normalizedAddButtonOrder.joinToString(",") { it.name }
             preferences[ADD_BUTTON_MENU_ENABLED_ACTIONS_KEY] =
                 normalizedAddButtonEnabledActions.joinToString(",") { it.name }
-            preferences[PASSWORD_PAGE_AGGREGATE_ENABLED_KEY] = snapshot.passwordPageAggregateEnabled
             preferences[PASSWORD_PAGE_VISIBLE_CONTENT_TYPES_KEY] =
                 normalizedPasswordPageVisibleContentTypes.joinToString(",") { it.name }
             preferences[CATEGORY_SELECTION_UI_MODE_KEY] = parsedCategorySelectionUiMode.name
             if (shouldRestoreColorSettings) {
                 preferences[OLED_PURE_BLACK_ENABLED_KEY] = snapshot.oledPureBlackEnabled
+                snapshot.paletteAdjustments?.let { adjustments ->
+                    adjustmentKeys.forEach { (preset, key) ->
+                        val tuning = PaletteTuning.decode(adjustments[preset.name])
+                        if (tuning == PaletteTuning.Default) preferences.remove(key) else preferences[key] = tuning.encode()
+                    }
+                }
                 preferences[COLOR_SCHEME_KEY] = parsedColorScheme.name
                 preferences[CUSTOM_PRIMARY_COLOR_KEY] = snapshot.customPrimaryColor
                 preferences[CUSTOM_SECONDARY_COLOR_KEY] = snapshot.customSecondaryColor

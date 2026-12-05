@@ -204,7 +204,7 @@
     <string name="archive_empty_hint">В архиве пока пусто</string>
     <string name="archive_item_subtitle_empty">Нет логина или сайта</string>
     <string name="group_mode_menu_title">Стиль группировки</string>
-    <string name="group_mode_smart">Умный (заметки &gt; сайт &gt; приложение &gt; название)</string>
+    <string name="group_mode_smart">Умный</string>
     <string name="smart_deduplication">Умное удаление дубликатов</string>
     <string name="smart_deduplication_desc">Объединять дубликаты из разных источников во вкладке «Все»</string>
     <string name="separate_username_account_title">Отдельный логин/аккаунт</string>
@@ -602,11 +602,11 @@
     <string name="theme_system">Системная</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
-    <string name="oled_pure_black">Чистый чёрный OLED</string>
-    <string name="oled_pure_black_description">Принудительно использовать абсолютный чёрный для фона в тёмном режиме.</string>
+    <string name="oled_pure_black">Режим Amoled</string>
+    <string name="oled_pure_black_description">В тёмном режиме фон остаётся абсолютно чёрным, а карточки — тёмно-серыми.</string>
     <string name="oled_pure_black_dark_mode_hint">Чистый чёрный работает только в тёмном режиме.</string>
-    <string name="appearance_sheet_description">Выберите режим оформления и решите, нужен ли чистый чёрный для OLED.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · Чистый чёрный OLED</string>
+    <string name="appearance_sheet_description">Выберите оформление приложения и укажите, нужно ли включить режим Amoled.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Режим Amoled</string>
 
     <!-- Auto Lock Options -->
     <string name="auto_lock_immediately">Сразу</string>
@@ -1191,6 +1191,13 @@
     <string name="webdav_connection_success">Соединение установлено</string>
     <string name="webdav_connection_failed">Ошибка соединения: %s</string>
     <string name="webdav_fill_all_fields">Введите URL сервера</string>
+    <string name="webdav_backup_subfolder">Сохранять в подпапке</string>
+    <string name="webdav_backup_subfolder_description">Резервные копии сохраняются в папке по адресу сервера. Отключите, чтобы писать прямо в адрес.</string>
+    <string name="webdav_backup_subfolder_name">Имя папки</string>
+    <string name="webdav_backup_subfolder_name_hint">Одно имя папки. Без / и \\</string>
+    <string name="webdav_backup_subfolder_name_required">Введите имя папки или отключите подпапку</string>
+    <string name="webdav_backup_subfolder_name_invalid">Имя папки не может содержать / или \\, а также быть . или ..</string>
+    <string name="webdav_backup_address_missing">Адрес сервера не существует: %1$s. Создайте его или включите подпапку.</string>
     <string name="webdav_backup_list">Список копий</string>
     <string name="webdav_no_backups">Копий не найдено</string>
     <string name="delete_backup">Удалить копию</string>
@@ -1830,7 +1837,7 @@
     <string name="custom_mnemonic_words_optional">Свои мнемонические слова (необязательно)</string>
     <string name="custom_mnemonic_words_placeholder">Например: облако река клён</string>
     <string name="custom_mnemonic_words_hint">Разделяйте слова пробелами или запятыми. Сгенерированная фраза будет их использовать.</string>
-    <string name="generator_history_description">Пароли, сгенерированные и использованные через автозаполнение, появятся здесь</string>
+    <string name="generator_history_description">Каждый созданный пароль сохраняется. «Только созданные» хранит последние 50 неиспользованных результатов; для скопированных, использованных и старых записей доступны ещё 50 мест. Копирование или сохранение обновляет ту же запись.</string>
     <string name="character_types">Типы символов</string>
     <string name="include_uppercase">Заглавные (A-Z)</string>
     <string name="include_lowercase">Строчные (a-z)</string>
@@ -4505,7 +4512,7 @@
     <string name="wallet_stack_selected_count">Выбрано карт: %1$d</string>
     <string name="wallet_stack_add_to_existing">Добавить в существующую стопку</string>
     <string name="wallet_stack_manage">Управление стопкой</string>
-    <string name="wallet_stack_manage_hint">Меняйте порядок карт или убирайте их из стопки. Убранные карты будут показаны в кошельке отдельно.</string>
+    <string name="wallet_stack_manage_hint">Нажмите и удерживайте карту, затем перетащите её. Убранные из стопки карты остаются видны в кошельке по отдельности.</string>
     <string name="wallet_stack_unavailable_card">Карта недоступна</string>
     <string name="wallet_stack_remove_card">Убрать из стопки</string>
     <string name="wallet_stack_single_hint">Если сохранить меньше двух карт, стопка будет расформирована.</string>

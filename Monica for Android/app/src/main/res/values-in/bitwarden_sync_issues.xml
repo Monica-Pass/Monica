@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">Item yang tidak dapat disinkronkan</string>
+    <string name="bitwarden_sync_issues_title">Item dengan masalah sinkronisasi</string>
     <string name="bitwarden_sync_issues_button">Lihat masalah sinkronisasi (%1$d)</string>
     <string name="bitwarden_sync_issues_help">Upaya terbaru untuk akun ini. Judul ditampilkan bila tersedia; gunakan ID item untuk mencari item yang judulnya tidak dapat dibaca. Detail akan dihapus saat akun ini dikunci.</string>
     <string name="bitwarden_sync_issues_empty">Tidak ada item yang gagal dalam upaya ini.</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">Operasi tidak dapat diselesaikan. Perubahan lokal dipertahankan.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Lampiran tidak dapat ditransfer atau diverifikasi.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Unggah item induk dan periksa ketersediaan lampiran sebelum mencoba lagi.</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">Konten yang dapat dibaca telah disinkronkan. Beberapa kolom khusus tidak dapat didekripsi. Teks terenkripsi asli dipertahankan; perubahan item ini tidak diunggah.</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">Unggahan ditunda karena kolom khusus tidak dapat didekripsi. Data asli server dan perubahan lokal dipertahankan.</string>
 </resources>

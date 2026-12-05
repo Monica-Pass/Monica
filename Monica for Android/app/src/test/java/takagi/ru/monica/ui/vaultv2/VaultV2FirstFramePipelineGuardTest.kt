@@ -21,7 +21,8 @@ class VaultV2FirstFramePipelineGuardTest {
             .substringBefore("val displayedListState")
 
         assertTrue(displayBlock.contains("buildVaultV2DisplayListStateFromItems("))
-        assertTrue(pane.contains("buildVaultV2InitialDisplayListStateFromItems("))
+        assertTrue(pane.contains("seedVaultV2DisplayListState("))
+        assertFalse(pane.contains("buildVaultV2InitialDisplayListStateFromItems("))
         assertTrue(pane.contains("lazy(LazyThreadSafetyMode.SYNCHRONIZED)"))
         assertTrue(pane.contains("currentPasswordItems = currentPasswordItems.value"))
         assertFalse(pane.contains("val visibleListState = remember("))

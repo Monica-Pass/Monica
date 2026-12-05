@@ -18,6 +18,7 @@ interface SecureItemDao {
     /** Only local visibility metadata, never a source of native wallet values. */
     @Query("""
         SELECT CASE
+            WHEN mdbx_native_ref IS NOT NULL AND replica_group_id IS NOT NULL THEN replica_group_id
             WHEN itemType = 'BANK_CARD' THEN CASE WHEN replica_group_id GLOB 'card:*' AND LENGTH(replica_group_id) > 5 THEN replica_group_id ELSE 'card:' || id END
             WHEN itemType = 'DOCUMENT' THEN CASE WHEN replica_group_id GLOB 'document-ref:*' AND LENGTH(replica_group_id) > 13 THEN replica_group_id ELSE 'document-ref:' || id END
             WHEN itemType = 'BILLING_ADDRESS' THEN CASE WHEN replica_group_id GLOB 'billing-address:*' AND LENGTH(replica_group_id) > 16 THEN replica_group_id ELSE 'billing-address:' || id END

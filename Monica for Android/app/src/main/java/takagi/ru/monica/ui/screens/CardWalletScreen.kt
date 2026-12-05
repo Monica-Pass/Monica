@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -64,8 +65,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
+import takagi.ru.monica.ui.cardwallet.rememberWalletReveals
+import takagi.ru.monica.ui.cardwallet.walletDragLift
+import takagi.ru.monica.ui.cardwallet.walletMemberReveal
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -160,6 +166,7 @@ import takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget
 import takagi.ru.monica.ui.components.UnifiedMoveToCategoryBottomSheet
 import takagi.ru.monica.ui.components.toUnifiedMoveInitialSource
 import takagi.ru.monica.ui.gestures.SwipeActions
+import takagi.ru.monica.ui.password.showsNearbySyncMenu
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
 import takagi.ru.monica.sync.SyncDiagnostics
 import takagi.ru.monica.sync.SyncItemKind
@@ -327,9 +334,9 @@ fun CardWalletScreen(
     var hasRestoredCategoryFilter by rememberSaveable { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<Long>()) }
     var isSelectionMode by remember { mutableStateOf(false) }
-    var collapsedSelectionStackIds by remember { mutableStateOf(emptySet<String>()) }
+    var expandedSelectionStackIds by remember { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(isSelectionMode) {
-        if (!isSelectionMode) collapsedSelectionStackIds = emptySet()
+        if (!isSelectionMode) expandedSelectionStackIds = emptySet()
     }
     val walletStackRepository = remember { WalletStackRepository.get(context) }
     val walletStacks by produceState<List<WalletStack>?>(null) {
@@ -972,12 +979,13 @@ fun CardWalletScreen(
                     }
                     PasswordTopActionsDropdownMenu(
                         expanded = showTopActionsMenu,
+                        showNearbySync = selectedCategoryFilter.showsNearbySyncMenu(),
                         onDismissRequest = { showTopActionsMenu = false }
                     ) {
                         DatabaseManagerMenuItem(selectedCategoryFilter.managerDatabase()) { showTopActionsMenu = false }
 
                             if (showStandaloneSettingsEntry) {
-                                DropdownMenuItem(
+                                TopActionsMenuItem(
                                     text = { Text(stringResource(R.string.nav_settings)) },
                                     leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
                                     onClick = {
@@ -988,7 +996,7 @@ fun CardWalletScreen(
                             }
                             // CHIP_MENU 模式下类型筛选已并入快捷筛选，避免重复入口
                             if (appSettings.categorySelectionUiMode != takagi.ru.monica.data.CategorySelectionUiMode.CHIP_MENU) {
-                            DropdownMenuItem(
+                            TopActionsMenuItem(
                                 text = { Text(stringResource(R.string.filter_all)) },
                                 leadingIcon = { Icon(Icons.Default.FilterList, contentDescription = null) },
                                 trailingIcon = {
@@ -1001,7 +1009,7 @@ fun CardWalletScreen(
                                     onTabSelected(CardWalletTab.ALL)
                                 }
                             )
-                            DropdownMenuItem(
+                            TopActionsMenuItem(
                                 text = { Text(stringResource(R.string.nav_bank_cards_short)) },
                                 leadingIcon = { Icon(Icons.Default.CreditCard, contentDescription = null) },
                                 trailingIcon = {
@@ -1014,7 +1022,7 @@ fun CardWalletScreen(
                                     onTabSelected(CardWalletTab.BANK_CARDS)
                                 }
                             )
-                            DropdownMenuItem(
+                            TopActionsMenuItem(
                                 text = { Text(stringResource(R.string.nav_documents_short)) },
                                 leadingIcon = { Icon(Icons.Default.Description, contentDescription = null) },
                                 trailingIcon = {
@@ -1027,7 +1035,7 @@ fun CardWalletScreen(
                                     onTabSelected(CardWalletTab.DOCUMENTS)
                                 }
                             )
-                            DropdownMenuItem(
+                            TopActionsMenuItem(
                                 text = { Text(stringResource(R.string.billing_address)) },
                                 leadingIcon = { Icon(Icons.Default.Home, contentDescription = null) },
                                 trailingIcon = {
@@ -1043,13 +1051,13 @@ fun CardWalletScreen(
                             listOf(CardWalletTab.MEMBERSHIP_CARDS to R.string.wallet_membership_card,
                                 CardWalletTab.REWARDS_CARDS to R.string.wallet_rewards_card,
                                 CardWalletTab.TRAVEL_PASSES to R.string.wallet_travel_pass).forEach { (tab, label) ->
-                                DropdownMenuItem(text = { Text(stringResource(label)) },
+                                TopActionsMenuItem(text = { Text(stringResource(label)) },
                                     trailingIcon = { if (currentTab == tab) Icon(Icons.Default.Check, null) },
                                     onClick = { showTopActionsMenu = false; onTabSelected(tab) })
                             }
                             }
                             if (selectedBitwardenVaultId != null) {
-                                DropdownMenuItem(
+                                TopActionsMenuItem(
                                     text = {
                                         Text(
                                             if (isTopBarSyncing) {
@@ -1071,14 +1079,14 @@ fun CardWalletScreen(
                                     },
                                     enabled = !isTopBarSyncing,
                                     onClick = {
-                                        if (isTopBarSyncing) return@DropdownMenuItem
-                                        val vaultId = selectedBitwardenVaultId ?: return@DropdownMenuItem
+                                        if (isTopBarSyncing) return@TopActionsMenuItem
+                                        val vaultId = selectedBitwardenVaultId ?: return@TopActionsMenuItem
                                         showTopActionsMenu = false
                                         bitwardenViewModel?.requestManualSync(vaultId)
                                     }
                                 )
                             }
-                            DropdownMenuItem(
+                            TopActionsMenuItem(
                                 text = { Text(stringResource(R.string.timeline_trash_title)) },
                                 leadingIcon = { Icon(Icons.Default.History, contentDescription = null) },
                                 onClick = {
@@ -1174,6 +1182,7 @@ fun CardWalletScreen(
                             mutableStateOf<CardWalletListFilterKey?>(null)
                         }
                         var walletIsDragging by remember { mutableStateOf(false) }
+                        var pendingDragViewport by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                         var walletDragBaseOrderIds by remember { mutableStateOf<List<Long>?>(null) }
                         var pendingWalletOrderIds by remember { mutableStateOf<List<Long>?>(null) }
                         val stackProjection by rememberWalletStackEntries(
@@ -1182,13 +1191,26 @@ fun CardWalletScreen(
                             selectionMode = isSelectionMode
                         )
                         // Membership is prepared off-thread, but drag order must update in this frame.
-                        val displayItems = remember(stackProjection.entries, localFilteredItems, collapsedSelectionStackIds) {
+                        val reduceMotion = !takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled.current
+                        val reveals = rememberWalletReveals(expandedSelectionStackIds, isSelectionMode && !reduceMotion)
+                        val transitioning = reveals.keys.toSet()
+                        val transitionRowLimit = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / 48 + 2
+                        val displayItems = remember(stackProjection.entries, localFilteredItems, expandedSelectionStackIds, transitioning, transitionRowLimit) {
                             if (stackProjection.selectionMode) {
-                                prepareWalletSelectionEntries(stackProjection.entries, localFilteredItems, collapsedSelectionStackIds)
+                                prepareWalletSelectionEntries(stackProjection.entries, localFilteredItems, expandedSelectionStackIds,
+                                    transitioning, transitionRowLimit)
                             } else orderWalletIndependentEntries(stackProjection.entries, localFilteredItems)
                         }
+                        SideEffect {
+                            pendingDragViewport?.let { (index, offset) ->
+                                // Apply with the reordered rows. A request before composition can
+                                // be consumed by the old projection and follow the old first key.
+                                listState.requestScrollToItem(index, offset)
+                                pendingDragViewport = null
+                            }
+                        }
                         val captureSelectionScrollAnchor = rememberWalletSelectionScrollAnchor(
-                            listState, stackProjection, isSelectionMode
+                            listState, displayItems, isSelectionMode, stackProjection.selectionMode
                         )
                         // Lists are immutable snapshots. Use identity tokens as effect keys so
                         // scrolling does not repeatedly compare every wallet item by value.
@@ -1202,11 +1224,19 @@ fun CardWalletScreen(
                             listState, scroller = rememberDirectReorderScroller(listState)
                         ) { from, to ->
                             if (isSelectionMode) {
-                                localFilteredItems = reorderWalletSelectionCards(
+                                val reordered = reorderWalletSelectionCards(
                                     localFilteredItems,
                                     displayItems.firstOrNull { it.key == from.key },
-                                    displayItems.firstOrNull { it.key == to.key }
+                                    displayItems.firstOrNull { it.key == to.key }?.let { target ->
+                                        if (target is WalletStackListEntry.Single && target.selectionStackId != null) {
+                                            displayItems.firstOrNull { it.key == "stack:${target.selectionStackId}" }
+                                        } else target
+                                    }
                                 )
+                                if (reordered !== localFilteredItems) {
+                                    pendingDragViewport = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+                                    localFilteredItems = reordered
+                                }
                             }
                         }
 
@@ -1226,13 +1256,9 @@ fun CardWalletScreen(
                             }
                             if (walletIsDragging) return@LaunchedEffect
 
-                            val preferredOrderIds = pendingWalletOrderIds
-                                ?: localFilteredItems.map(WalletListItem::id)
-                            val reconciledItems = orderItemsByIds(
-                                items = filteredItems,
-                                orderedIds = preferredOrderIds,
-                                idOf = WalletListItem::id
-                            )
+                            val reconciledItems = pendingWalletOrderIds?.let { preferredOrder ->
+                                orderItemsByIds(filteredItems, preferredOrder, WalletListItem::id)
+                            } ?: filteredItems
                             if (reconciledItems != localFilteredItems) {
                                 localFilteredItems = reconciledItems
                             }
@@ -1278,7 +1304,13 @@ fun CardWalletScreen(
                                         // 三种类型共用 SecureItemRepository；一次写入可避免
                                         // 多次 Flow 失效把刚完成的本地拖动顺序拉回旧状态。
                                         pendingWalletOrderIds = mergedIds
-                                        bankCardViewModel.updateSortOrders(newOrders)
+                                        val save = bankCardViewModel.updateSortOrders(newOrders)
+                                        scope.launch {
+                                            if (!save.await()) {
+                                                if (pendingWalletOrderIds === mergedIds) pendingWalletOrderIds = null
+                                                android.widget.Toast.makeText(context, R.string.save_failed, android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
                                     }
                                 }
                                 walletDragBaseOrderIds = null
@@ -1286,6 +1318,7 @@ fun CardWalletScreen(
                             }
                         }
 
+                        HighRefreshDuringMotion(reorderableLazyListState.isAnyItemDragging && !reduceMotion)
                         LazyColumn(
                             state = listState,
                             modifier = Modifier
@@ -1316,11 +1349,9 @@ fun CardWalletScreen(
                                     ReorderableItem(
                                         reorderableLazyListState,
                                         key = header.key,
-                                        enabled = stack != null && header.collapsed
+                                        enabled = stack != null,
+                                        animateItemModifier = if (reduceMotion) Modifier else Modifier.animateItem()
                                     ) { isDragging ->
-                                        val elevation by animateDpAsState(
-                                            if (isDragging) 8.dp else 0.dp, label = "wallet_stack_drag_elevation"
-                                        )
                                         WalletSelectionSectionHeader(
                                             entry = header,
                                             selectedIds = selectedIds,
@@ -1331,17 +1362,18 @@ fun CardWalletScreen(
                                             onManageStack = { managedStackId = stack?.id },
                                             onToggleExpanded = if (stack == null) null else {
                                                 {
-                                                    val row = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == header.key }
-                                                    if (row != null) listState.requestScrollToItem(row.index, -row.offset)
-                                                    collapsedSelectionStackIds = if (header.collapsed) {
-                                                        collapsedSelectionStackIds - stack.id
-                                                    } else collapsedSelectionStackIds + stack.id
+                                                    if (!reduceMotion) reveals.getOrPut(stack.id) {
+                                                        Animatable(if (header.collapsed) 0f else 1f)
+                                                    }
+                                                    expandedSelectionStackIds = if (header.collapsed) {
+                                                        expandedSelectionStackIds + stack.id
+                                                    } else expandedSelectionStackIds - stack.id
                                                 }
                                             },
                                             modifier = Modifier
                                                 .padding(bottom = if (header.collapsed) 12.dp else 0.dp)
-                                                .graphicsLayer { shadowElevation = elevation.toPx(); shape = RoundedCornerShape(24.dp) }
-                                                .then(if (stack != null && header.collapsed) Modifier.longPressDraggableHandle() else Modifier)
+                                                .walletDragLift(isDragging, stack != null && !reduceMotion, RoundedCornerShape(24.dp))
+                                                .then(if (stack != null) Modifier.longPressDraggableHandle() else Modifier)
                                         )
                                     }
                                     return@items
@@ -1393,9 +1425,15 @@ fun CardWalletScreen(
                                 ReorderableItem(
                                     reorderableLazyListState,
                                     key = displayItem.key,
-                                    enabled = canDrag
+                                    enabled = canDrag,
+                                    animateItemModifier = if (reduceMotion) Modifier else Modifier.animateItem()
                                 ) { isDragging ->
-                                    WalletSelectionCardFrame(entry = displayItem, modifier = Modifier.testTag("wallet_card_${walletItem.id}")) {
+                                    val shape = if (walletItem.type == WalletListItemType.BANK_CARD)
+                                        takagi.ru.monica.ui.components.BankCardShape else MonicaItemCardShape
+                                    WalletSelectionCardFrame(entry = displayItem, modifier = Modifier
+                                        .walletDragLift(isDragging, canDrag && !reduceMotion, shape)
+                                        .testTag("wallet_card_${walletItem.id}")
+                                        .walletMemberReveal(displayItem.selectionStackId?.let { reveals[it] })) {
                                         val isSelected = selectedIds.contains(walletItem.id)
                                         val toggleSelection = {
                                             if (!isSelectionMode) {
@@ -1409,20 +1447,11 @@ fun CardWalletScreen(
                                             selectedIds = nextSelectedIds
                                             isSelectionMode = true
                                         }
-                                        val elevation by animateDpAsState(
-                                            if (isDragging) 8.dp else 0.dp,
-                                            label = "wallet_drag_elevation"
-                                        )
-                                        val dragModifier = if (canDrag) {
+                                        val cardModifier = if (canDrag) {
                                             Modifier.longPressDraggableHandle()
                                         } else {
                                             Modifier
                                         }
-                                        val cardModifier = Modifier
-                                            .graphicsLayer {
-                                                shadowElevation = elevation.toPx()
-                                            }
-                                            .then(dragModifier)
 
                                         // Keep row spacing outside the swipe surface so its background
                                         // cannot show below the card face as an extra stacked layer.
@@ -1433,7 +1462,7 @@ fun CardWalletScreen(
                                             enabled = !isDragging,
                                             allowSwipeLeft = !isSelectionMode,
                                             allowSwipeRight = true,
-                                            cardShape = if (walletItem.type == WalletListItemType.BANK_CARD) takagi.ru.monica.ui.components.BankCardShape else MonicaItemCardShape,
+                                            cardShape = shape,
                                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                         ) {
                                             when (walletItem.type) {

@@ -119,7 +119,7 @@ class MonicaSliderInstrumentedTest {
         var commits = 0
         var dismissed = false
         show(recordHaptics = false) {
-            InterfaceScaleSelectionSheet(persisted, { persisted = it; commits++ }, { dismissed = true })
+            InterfaceScaleSelectionSheet(90, { persisted = it; commits++ }, { dismissed = true }, currentDisplayPercent = persisted)
         }
         val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
         slider.performTouchInput { down(center); moveTo(Offset(width * .8f, centerY), 160) }
@@ -141,7 +141,7 @@ class MonicaSliderInstrumentedTest {
         var persisted by mutableIntStateOf(100)
         var commits = 0
         show(recordHaptics = false) {
-            InterfaceScaleSelectionSheet(persisted, { persisted = it; commits++ }, {})
+            InterfaceScaleSelectionSheet(90, { persisted = it; commits++ }, {}, currentDisplayPercent = persisted)
         }
         val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
         slider.performTouchInput { down(center); moveTo(Offset(width * .55f, centerY), 96) }
@@ -188,7 +188,7 @@ class MonicaSliderInstrumentedTest {
         motion = animate
         var persisted by mutableIntStateOf(100)
         show(recordHaptics = false) {
-            InterfaceScaleSelectionSheet(persisted, { persisted = it }, {})
+            InterfaceScaleSelectionSheet(90, { persisted = it }, {}, currentDisplayPercent = persisted)
         }
         val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
         compose.waitForIdle()
@@ -197,7 +197,8 @@ class MonicaSliderInstrumentedTest {
         try {
             // Actual DPI sheet, one detent at a time. Accessibility input creates no press ripple,
             // so changes inside the slider after its value settles must be wheel frames.
-            for (target in listOf(101f, 100f)) {
+            for (stored in listOf(101, 100)) {
+                val target = stored.toFloat()
                 slider.performSemanticsAction(SemanticsActions.SetProgress) { it(target) }
                 val hashes = mutableListOf<Int>()
                 repeat(10) { frame ->
@@ -214,7 +215,7 @@ class MonicaSliderInstrumentedTest {
                 }
                 samples.appendLine("$animate,$target: $hashes")
                 File(context.filesDir, "scale-wheel-$animate.txt").writeText(samples.toString())
-                assertEquals(target.toInt(), persisted)
+                assertEquals(stored, persisted)
                 if (animate) assertTrue("DPI wheel must roll through intermediate frames: $hashes", hashes.distinct().size >= 3)
                 else assertEquals("Reduced motion must remain static", 1, hashes.distinct().size)
                 compose.mainClock.advanceTimeBy(1_000)

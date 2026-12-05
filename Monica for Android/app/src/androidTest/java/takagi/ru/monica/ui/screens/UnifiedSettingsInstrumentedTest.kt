@@ -60,21 +60,50 @@ class UnifiedSettingsInstrumentedTest {
     @Test fun databaseRoutesRemainDistinct() {
         val events = mutableListOf<String>()
         show {
-            SyncBackupScreen({}, { events += "export" }, { events += "import" },
-                { events += "webdav" }, { events += "onedrive" },
-                { events += "keepass" }, { events += "mdbx" }, { events += "bitwarden" },
-                onNavigateToLanSync = { events += "nearby" }, isPlusActivated = true)
+            SyncBackupScreen(
+                onNavigateBack = {},
+                onNavigateToMdbx = { events += "mdbx" },
+                onNavigateToLocalKeePass = { events += "keepass" },
+                onNavigateToLanSync = { events += "nearby" },
+                onNavigateToBitwarden = { events += "bitwarden" },
+                onNavigateToFolderBackup = { events += "folder" },
+                onNavigateToWebDav = { events += "webdav" },
+                onNavigateToOneDrive = { events += "onedrive" },
+                onNavigateToExportData = { events += "export" },
+                onNavigateToImportData = { events += "import" },
+                isPlusActivated = true,
+            )
         }
         compose.onNodeWithText("去重引擎").assertDoesNotExist()
+        val sync = compose.onNodeWithText(label(R.string.nav_v2_sync))
+        val backup = compose.onNodeWithText(label(R.string.quick_action_backup))
+        sync.performScrollTo().assertIsDisplayed()
+        val syncTop = sync.fetchSemanticsNode().positionInRoot.y
+        val backupTop = backup.fetchSemanticsNode().positionInRoot.y
+        val transferTop = compose.onNodeWithText(label(R.string.sync_backup_import_export_low_freq)).fetchSemanticsNode().positionInRoot.y
+        fun rowTop(id: Int) = compose.onNodeWithText(label(id)).fetchSemanticsNode().positionInRoot.y
+        for (id in listOf(R.string.lan_title, R.string.sync_backup_bitwarden_sync_title)) {
+            assertTrue(rowTop(id) > syncTop && rowTop(id) < backupTop)
+        }
+        for (id in listOf(R.string.folder_backup_title, R.string.webdav_backup, R.string.onedrive_backup_title)) {
+            assertTrue(rowTop(id) > backupTop && rowTop(id) < transferTop)
+        }
         capture("database-dark")
-        listOf(R.string.mdbx_ui_manager_entry_title to "mdbx", R.string.local_keepass_database to "keepass",
+        listOf(
+            R.string.mdbx_ui_manager_entry_title to "mdbx",
+            R.string.local_keepass_database to "keepass",
+            R.string.lan_title to "nearby",
+            R.string.sync_backup_bitwarden_sync_title to "bitwarden",
+            R.string.folder_backup_title to "folder",
             R.string.webdav_backup to "webdav",
-            R.string.onedrive_backup_title to "onedrive", R.string.sync_backup_bitwarden_sync_title to "bitwarden",
-            R.string.lan_title to "nearby", R.string.export_data to "export", R.string.import_data to "import").forEach { (id, expected) ->
+            R.string.onedrive_backup_title to "onedrive",
+            R.string.export_data to "export",
+            R.string.import_data to "import",
+        ).forEach { (id, expected) ->
             compose.onNodeWithText(label(id)).performScrollTo().performClick()
             assertEquals(expected, events.last())
         }
-        assertEquals(8, events.size)
+        assertEquals(9, events.size)
         capture("database-bottom")
     }
     @Test fun unavailablePlusRouteStaysDisabledAtLargeText() {

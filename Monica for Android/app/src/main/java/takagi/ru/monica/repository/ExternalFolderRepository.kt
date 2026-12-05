@@ -1,5 +1,6 @@
 package takagi.ru.monica.repository
 
+import takagi.ru.monica.bitwarden.BitwardenVaultLabels
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,7 +34,7 @@ internal class ExternalFolderRepository(context: Context, databaseOverride: Pass
     suspend fun transferStores(source: ExternalFolderTarget): List<DatabaseManagerStore> =
         if (source is ExternalFolderTarget.Bitwarden) listOf(DatabaseManagerStore(
             ImportDestination(ImportDestinationKind.BITWARDEN, source.databaseId),
-            database.bitwardenVaultDao().getVaultById(source.databaseId)?.displayName ?: "Bitwarden"))
+            database.bitwardenVaultDao().getVaultById(source.databaseId)?.let { vault -> BitwardenVaultLabels.label(app, vault) } ?: "Bitwarden"))
         else manager.stores().filter { it.available }
 
     suspend fun transferFolders(source: ExternalFolderTarget, store: DatabaseManagerStore): List<Pair<DatabaseManagerLocation, String>> =

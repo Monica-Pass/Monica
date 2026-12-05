@@ -16,4 +16,6 @@
     <string name="passkey_portability_restricted">Transfert limité</string>
     <string name="passkey_portability_unknown">Non vérifié</string>
     <string name="passkey_portability_unknown_hint">La fonctionnalité clé n\'a pas pu être vérifiée. Déverrouillez la base de données source et réessayez.</string>
+    <string name="passkey_verifying_identity">Vérification de l’identité…</string>
+    <string name="passkey_signing_in">Connexion en cours…</string>
 </resources>

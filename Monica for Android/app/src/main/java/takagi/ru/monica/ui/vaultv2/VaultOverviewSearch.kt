@@ -44,6 +44,7 @@ internal fun VaultOverviewSearchResults(
     sources: List<VaultOverviewSource>,
     currentScope: String,
     query: String,
+    loadAccountRemarks: suspend (List<Long>) -> Map<Long, String>,
     securityManager: SecurityManager,
     onOpenItem: (VaultV2Item) -> Unit,
     selection: VaultOverviewSelectionState,
@@ -61,7 +62,7 @@ internal fun VaultOverviewSearchResults(
         }
     }
     val prepared = rememberOverviewPicker(items, sources, cards = null,
-        priorityIdentities = emptyList(), securityManager = securityManager)
+        priorityIdentities = emptyList(), securityManager = securityManager, includeRemarks = true, loadAccountRemarks = loadAccountRemarks)
     // Changing a database or its lock state immediately drops the old results.
     // Typing can keep the last results visible until the latest query completes.
     val resultState = remember(prepared, currentScope) {

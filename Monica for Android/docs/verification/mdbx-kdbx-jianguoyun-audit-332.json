@@ -1,0 +1,136 @@
+{
+  "version": "1.0.332",
+  "device": "MuMu / API 35 / x86_64 / Debug",
+  "provider": "Jianguoyun HTTPS",
+  "productionApkSHA256": {
+    "main": "0b2d6139a772c4efd0716531daacc9974334295917edce6d91ac2c4fdb6f9c59",
+    "fd": "2f50982d451df3b98a42211baef9306b0ae8fa5959f041e4127a9bd0c7ae8e7b"
+  },
+  "testOnlyProbeSHA256": [
+    "0b410c845f0c78a4dde227d730704507e9524bd742ed2567c2b793cad734bf49",
+    "ba2d1583d29b2eed0f43e89dba0337ad78e903acc3bcf2d460f109e397c96177",
+    "edca957f007d6ac0e013fa6e67a873a4c16b00f87f27b0b31f5ad5395025dd4e"
+  ],
+  "suite": {
+    "main-direct": {
+      "passed": 1,
+      "skipped": 0,
+      "seconds": 17.31,
+      "ok": true,
+      "selector": "takagi.ru.monica.autofill_ng.MdbxWebDavSaveUiTest#transparentSaveAuthenticatesIndependentlyAndLeavesWebDavEditPending"
+    },
+    "fd-direct": {
+      "passed": 1,
+      "skipped": 0,
+      "seconds": 17.57,
+      "ok": true,
+      "selector": "takagi.ru.monica.autofill_ng.MdbxWebDavSaveUiTest#transparentSaveAuthenticatesIndependentlyAndLeavesWebDavEditPending"
+    },
+    "main-local": {
+      "passed": 18,
+      "skipped": 0,
+      "seconds": 27.85,
+      "ok": true,
+      "selector": "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest,takagi.ru.monica.ui.MdbxOrdinaryEditorUiTest,takagi.ru.monica.keepass.KeePassCurrentFileMergeTest,takagi.ru.monica.keepass.KeePassMonicaEditorUiTest"
+    },
+    "fd-local": {
+      "passed": 18,
+      "skipped": 0,
+      "seconds": 31.04,
+      "ok": true,
+      "selector": "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest,takagi.ru.monica.ui.MdbxOrdinaryEditorUiTest,takagi.ru.monica.keepass.KeePassCurrentFileMergeTest,takagi.ru.monica.keepass.KeePassMonicaEditorUiTest"
+    },
+    "kdbx-live": {
+      "passed": 1,
+      "skipped": 0,
+      "seconds": 10.98,
+      "ok": true,
+      "selector": "takagi.ru.monica.repository.ProviderAudit332#kdbxTwoCopies"
+    },
+    "mdbx-live": {
+      "passed": 1,
+      "skipped": 0,
+      "seconds": 38.78,
+      "ok": true,
+      "selector": "takagi.ru.monica.repository.ProviderAudit332#mdbxTwoCopiesAndWorker"
+    },
+    "fd-management": {
+      "passed": 16,
+      "skipped": 0,
+      "seconds": 90.43,
+      "ok": false,
+      "selector": "takagi.ru.monica.repository.Mdbx2ConflictResolutionInstrumentedTest,takagi.ru.monica.repository.Mdbx2IdleSyncStatusInstrumentedTest,takagi.ru.monica.ui.screens.MdbxManagementDetailsUiTest,takagi.ru.monica.ui.screens.MdbxNativeBrowserUiTest"
+    },
+    "fd-management-manager": {
+      "passed": 1,
+      "skipped": 0,
+      "seconds": 5.65,
+      "ok": true,
+      "selector": "takagi.ru.monica.ui.screens.MdbxNativeBrowserUiTest#actualManagerCreatesFolderRenamesEntryAndRefreshesRoomProjection"
+    },
+    "empty-list": {
+      "passed": 1,
+      "skipped": 0,
+      "seconds": 3.84,
+      "ok": true,
+      "selector": "takagi.ru.monica.repository.ProviderAudit332#listKnownEmptyDirectory"
+    },
+    "config-back": {
+      "passed": 1,
+      "skipped": 0,
+      "seconds": 5.69,
+      "ok": false,
+      "selector": "takagi.ru.monica.repository.BackupConfigAudit332"
+    },
+    "config-final": {
+      "passed": 4,
+      "skipped": 0,
+      "seconds": 9.33,
+      "ok": true,
+      "selector": "takagi.ru.monica.repository.BackupConfigAudit332"
+    }
+  },
+  "readout": {
+    "kdbx-live": [
+      "kdbx_create ms=1052 bytes=1341",
+      "kdbx_update ms=597 bytes=1341",
+      "kdbx_fetch ms=486 bytes=1341"
+    ],
+    "mdbx-live": [
+      "attachment_upload ms=3062 cumulative_lists=5 stats=2 gets=1 puts=3 up=578148 down=528384 connects=4",
+      "interrupted_attachment_receive ms=1022 cumulative_lists=10 stats=3 gets=2 puts=3 up=578148 down=577963 connects=5",
+      "attachment_recovery_and_local_edit ms=2761 cumulative_lists=18 stats=5 gets=4 puts=4 up=595728 down=627727 connects=6",
+      "native_token_upload ms=2030 cumulative_lists=27 stats=6 gets=5 puts=5 up=614476 down=645307 connects=7",
+      "native_token_receive ms=1312 cumulative_lists=36 stats=6 gets=6 puts=5 up=614476 down=664055 connects=8",
+      "native_token_move_upload ms=1949 cumulative_lists=46 stats=7 gets=6 puts=6 up=643348 down=664055 connects=9",
+      "native_token_move_receive ms=1510 cumulative_lists=56 stats=7 gets=7 puts=6 up=643348 down=692927 connects=10",
+      "folder_conflict_upload ms=2447 cumulative_lists=67 stats=8 gets=7 puts=7 up=651603 down=692927 connects=11",
+      "folder_conflict_receive ms=2494 cumulative_lists=79 stats=9 gets=8 puts=8 up=659899 down=701182 connects=12",
+      "reopen_retry ms=1169 cumulative_lists=91 stats=9 gets=8 puts=8 up=659899 down=701182 connects=13",
+      "receive_automatic_worker_edits ms=1520 cumulative_lists=104 stats=9 gets=9 puts=8 up=659899 down=734793 connects=14"
+    ],
+    "empty-list": [
+      "known_empty_dir mdbx_rows=1 kdbx_rows=1 self_child_exists=false"
+    ],
+    "config-final": [
+      "keyFileOnlyRejectedBeforeNetwork=true",
+      "newBackupConfigAfterBack=true registeredVaultsUnchanged=true propfind=1 writes=0",
+      "newBackupConfigAfterBack=true registeredVaultsUnchanged=true propfind=2 writes=0",
+      "listing403ShownAsNoFiles=true",
+      "newBackupConfigAfterBack=true registeredVaultsUnchanged=true propfind=2 writes=0"
+    ]
+  },
+  "countScope": "MDBX phase counters are cumulative calls at the shared transport facade, not HTTP totals. WorkManager uses a separate transport. Result seconds are host invocation durations.",
+  "deviceRestored": true,
+  "originalMuMuProcessRunning": true,
+  "ownedCloudCollectionCleanup": {
+    "rawEmptyDepthOne": 207,
+    "rawResourceCount": 1,
+    "rawOnlySelf": true,
+    "pathOnlyHref": true,
+    "removedStatus": 204,
+    "afterDepthZero": 404,
+    "unchangedParentStillExists": 207
+  },
+  "localTestApkRemovedBytes": 13447790
+}

@@ -102,6 +102,7 @@ internal class NoteListProjector {
                 val row = rows[index]
                 val matchesSearch = !hasSearch || row.item.title.contains(query.search, ignoreCase = true) ||
                     row.content.content.contains(query.search, ignoreCase = true) ||
+                    (row.item.notes != row.content.content && row.item.notes.contains(query.search, ignoreCase = true)) ||
                     row.content.tags.any { it.contains(query.search, ignoreCase = true) }
                 val matchesTag = !hasTag || row.content.tags.any { it.equals(query.tag, ignoreCase = true) }
                 if (matchesSearch && matchesTag) {

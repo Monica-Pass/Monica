@@ -1,0 +1,164 @@
+{
+  "date": "2026-11-30",
+  "environment": "MuMu API 35 / x86_64, isolated secondary user",
+  "editions": {
+    "main": {
+      "jvm": {
+        "CxfCredentialCodecTest": 19,
+        "PasskeyBackupPortabilityPolicyTest": 6,
+        "PasskeyTransferPolicyTest": 4
+      },
+      "instrumentation": {
+        "prep": {
+          "methods": 1,
+          "seconds": 4.58,
+          "app": "ebcf0b5522df8d35ec5552c944ed00b2f4308de519f9c0be5f2036d3da59b548",
+          "test": "9b0121095ed9d1e5a701f478dc94a8a4fbe64e1dc96f746a51ab19e21be090b4"
+        },
+        "cold": {
+          "methods": 1,
+          "seconds": 189.79,
+          "app": "ebcf0b5522df8d35ec5552c944ed00b2f4308de519f9c0be5f2036d3da59b548",
+          "test": "9b0121095ed9d1e5a701f478dc94a8a4fbe64e1dc96f746a51ab19e21be090b4"
+        },
+        "native": {
+          "methods": 1,
+          "seconds": 97.52,
+          "app": "ebcf0b5522df8d35ec5552c944ed00b2f4308de519f9c0be5f2036d3da59b548",
+          "test": "9b0121095ed9d1e5a701f478dc94a8a4fbe64e1dc96f746a51ab19e21be090b4"
+        },
+        "regress": {
+          "methods": 18,
+          "seconds": 299.26,
+          "app": "ebcf0b5522df8d35ec5552c944ed00b2f4308de519f9c0be5f2036d3da59b548",
+          "test": "9b0121095ed9d1e5a701f478dc94a8a4fbe64e1dc96f746a51ab19e21be090b4"
+        },
+        "finalKeyGuardsCold": {
+          "methods": 1,
+          "seconds": 195.15,
+          "app": "59643e098115b5aa26b62edc47d716f68ac45f16d88f542d1e0ce849ae5679e3",
+          "test": "9b0121095ed9d1e5a701f478dc94a8a4fbe64e1dc96f746a51ab19e21be090b4"
+        },
+        "finalKeyGuardsFourVaults": {
+          "methods": 3,
+          "seconds": 7.31,
+          "app": "59643e098115b5aa26b62edc47d716f68ac45f16d88f542d1e0ce849ae5679e3",
+          "test": "9b0121095ed9d1e5a701f478dc94a8a4fbe64e1dc96f746a51ab19e21be090b4"
+        }
+      },
+      "release": {
+        "version": "1.0.333",
+        "r8": true,
+        "abi": "x86_64",
+        "oldApkSha256": "bd3334a6ccb8ddc7a0f1a16370618052d4dee80c3edd3f94ac172b6cdc55b1a8",
+        "newApkSha256": "3f5da69b878fa6110203312a2dbf0d4986bd899d7c93fb626f717c87a8d026af",
+        "mappingSha256": "538ce269b9694fd287dc16a2294bbca3a36a27af911653a9c376da4355573841",
+        "unchangedBuildInputs": true,
+        "elapsedSeconds": 478.38,
+        "upgradedWithData": true,
+        "legacyFieldsVerified": 8,
+        "legacyPkcs8Sha256Before": "1578267fe441dc793bdc5fe84a679a4ea33022b708d1035c8d9052eaacec847f",
+        "legacyPkcs8Sha256After": "1578267fe441dc793bdc5fe84a679a4ea33022b708d1035c8d9052eaacec847f",
+        "verifiedUiSteps": [
+          "seed",
+          "backup",
+          "seed-legacy",
+          "before",
+          "after",
+          "post",
+          "restore"
+        ]
+      }
+    },
+    "fd": {
+      "jvm": {
+        "CxfCredentialCodecTest": 19,
+        "PasskeyBackupPortabilityPolicyTest": 6,
+        "PasskeyTransferPolicyTest": 4
+      },
+      "instrumentation": {
+        "prep": {
+          "methods": 1,
+          "seconds": 5.19,
+          "app": "7278dda5ff601def0d1cf7f6e0166a53bacd20bc8666b66197b531dddb3e57a3",
+          "test": "cf80e27e9c1ebf86699e17308b80063cc7f979fea1a6f31d7b9a9ec5c551ee49"
+        },
+        "cold": {
+          "methods": 1,
+          "seconds": 191.42,
+          "app": "7278dda5ff601def0d1cf7f6e0166a53bacd20bc8666b66197b531dddb3e57a3",
+          "test": "cf80e27e9c1ebf86699e17308b80063cc7f979fea1a6f31d7b9a9ec5c551ee49"
+        },
+        "native": {
+          "methods": 1,
+          "seconds": 99.19,
+          "app": "7278dda5ff601def0d1cf7f6e0166a53bacd20bc8666b66197b531dddb3e57a3",
+          "test": "cf80e27e9c1ebf86699e17308b80063cc7f979fea1a6f31d7b9a9ec5c551ee49"
+        },
+        "regress": {
+          "methods": 18,
+          "passed": 17,
+          "failed": 1,
+          "seconds": 346.15,
+          "app": "7278dda5ff601def0d1cf7f6e0166a53bacd20bc8666b66197b531dddb3e57a3",
+          "test": "cf80e27e9c1ebf86699e17308b80063cc7f979fea1a6f31d7b9a9ec5c551ee49"
+        },
+        "stopCallbackRetest": {
+          "methods": 1,
+          "seconds": 3.69,
+          "app": "7278dda5ff601def0d1cf7f6e0166a53bacd20bc8666b66197b531dddb3e57a3",
+          "test": "cf80e27e9c1ebf86699e17308b80063cc7f979fea1a6f31d7b9a9ec5c551ee49"
+        }
+      },
+      "release": {
+        "version": "1.0.333",
+        "r8": true,
+        "abi": "x86_64",
+        "oldApkSha256": "6e6fcc5b0554f0f6a2271e28524ebf577fd961315847b8c4ea6f6d1dbee8307f",
+        "newApkSha256": "0118a4f4f9624dfae02f20caac1542a7ee9e15407d517ec8bcdf2c7b5fc378f3",
+        "mappingSha256": "8de0f1e48f291c013fd776261a110064e3b03cabaaeab002aed5a589f50e00af",
+        "unchangedBuildInputs": true,
+        "elapsedSeconds": 526.13,
+        "upgradedWithData": true,
+        "legacyFieldsVerified": 8,
+        "legacyPkcs8Sha256Before": "91fc9abb03f1c8dc98ea899b6c47563f6a605054a960281c5b251e66c5b393df",
+        "legacyPkcs8Sha256After": "91fc9abb03f1c8dc98ea899b6c47563f6a605054a960281c5b251e66c5b393df",
+        "verifiedUiSteps": [
+          "seed",
+          "backup",
+          "seed-legacy",
+          "before",
+          "after",
+          "post",
+          "restore"
+        ]
+      }
+    }
+  },
+  "scope": [
+    "Synthetic records and native RP on MuMu Android 15 / API 35, x86_64.",
+    "No actual Google account, Chrome forwarding, physical device, OEM or user-reported 22 credentials tested.",
+    "Debug provider assertions and isolated R8 upgrade/backup UI exercises are different checks. Release fixtures use a test application ID and matching test signer; binary hashes are not store releases.",
+    "No largeBlob writes, PRF/hmac-secret evaluation or enabled payment credentials."
+  ],
+  "priorRuns": [
+    "An early F-Droid Debug compile overlapped the new target-specific enum edit and failed on BITWARDEN_BLOB. The frozen Debug and R8 builds succeeded.",
+    "An early standard device batch passed 6 of 18; 12 lifecycle tests failed their isolated package-name precondition. The test APK was rebuilt with the required perf328 package marker, without weakening the tests. The standard edition passed all 18 in a single run.",
+    "The F-Droid device batch passed 17/18. The background-stop test observed the request finishing with no selected row but timed out waiting for the result caller after Home. That same method passed separately on the identical APKs. The initial timeout was not independently diagnosed.",
+    "The test document picker rejected an early backup filename. After applying its accepted prefix, both 332 backups exported. The Windows adb transport for a synthetic encrypted legacy fixture was retried using ASCII transport and verified byte for byte."
+  ],
+  "compiledSkipReasonLocales": {
+    "main": 19,
+    "fd": 19
+  },
+  "sharedSourceAudit": {
+    "sameBytes": 45,
+    "sharedPaths": 45,
+    "different": [],
+    "standardOnly": [
+      "app/src/main/java/takagi/ru/monica/ui/screens/ImportDataScreen.kt"
+    ],
+    "fdOnly": [],
+    "translationsPerEdition": 19
+  }
+}

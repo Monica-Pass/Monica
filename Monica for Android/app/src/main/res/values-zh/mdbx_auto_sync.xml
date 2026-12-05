@@ -2,4 +2,5 @@
     <string name="mdbx_auto_sync_title">自动同步</string>
     <string name="mdbx_auto_sync_manual_hint">已关闭 · 按需手动同步</string>
     <string name="mdbx_auto_sync_enabled_hint">保存后上传，前台解锁时检查更新</string>
+    <string name="mdbx_remote_move_hint">迁移增量同步库时，请一起复制 .mdbx 文件和对应的 .mdbx.sync 文件夹。后续修改和附件保存在该文件夹中。</string>
 </resources>

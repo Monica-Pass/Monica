@@ -16,4 +16,6 @@
     <string name="passkey_portability_algorithm_hint">"O destino deve oferecer suporte ao mesmo algoritmo de chave. A transferência Bitwarden atual oferece suporte apenas a ES256."</string>
     <string name="passkey_portability_invalid_hint">"As propriedades de backup entram em conflito. A assinatura não deve alterar silenciosamente as propriedades cadastradas; mantenha a credencial de origem para recuperação."</string>
     <string name="passkey_portability_unknown_hint">"Não foi possível verificar as capacidades da chave. Desbloqueie o banco de dados de origem e tente novamente."</string>
+    <string name="passkey_verifying_identity">Verificando a identidade…</string>
+    <string name="passkey_signing_in">Entrando…</string>
 </resources>

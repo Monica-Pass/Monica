@@ -24,5 +24,34 @@ data class PasswordGenerationHistory(
     val packageName: String = "",
     val domain: String = "",
     val username: String = "",  // 用户名/邮箱
-    val type: String = "AUTOFILL"  // 密码类型，默认为自动填充
+    val type: String = "AUTOFILL",  // 密码类型，默认为自动填充
+    // Optional JSON fields keep older encrypted DataStore histories and backups readable.
+    val id: String = "",
+    val usage: String = "LEGACY"
 )
+
+internal object GeneratorHistoryRecords {
+    const val LIMIT_PER_GROUP = 50
+
+    fun retain(records: List<PasswordGenerationHistory>): List<PasswordGenerationHistory> {
+        var generated = 0
+        var retained = 0
+        return records.filter {
+            if (it.usage == "GENERATED") ++generated <= LIMIT_PER_GROUP
+            else ++retained <= LIMIT_PER_GROUP
+        }
+    }
+
+    fun promotedUsage(current: String, next: String): String {
+        require(next in setOf("GENERATED", "COPIED", "USED"))
+        return when {
+            current == "USED" || next == "USED" -> "USED"
+            current == "COPIED" || next == "COPIED" -> "COPIED"
+            else -> next
+        }
+    }
+
+    fun sameRecord(left: PasswordGenerationHistory, right: PasswordGenerationHistory): Boolean =
+        if (left.id.isNotEmpty() && right.id.isNotEmpty()) left.id == right.id
+        else left.copy(usage = "LEGACY") == right.copy(usage = "LEGACY")
+}

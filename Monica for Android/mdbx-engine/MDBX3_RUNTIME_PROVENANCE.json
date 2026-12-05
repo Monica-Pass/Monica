@@ -1,10 +1,10 @@
 {
-  "schema": "monica-mdbx-glitter-portable-provenance-v2",
-  "status": "portable-implemented-validation-in-progress",
-  "source_manifest": "GLITTER_SOURCE_MANIFEST.json",
-  "source_manifest_sha256": "c0c30b8ac9b4cb531f0ab30d2d345de4bd0b1797866fac8d9a15a13efd5b6a59",
-  "historical_provenance": "MDBX3_RUNTIME_PROVENANCE.pre-glitter.json",
+  "schema": "monica-mdbx-native-integration-provenance-v3",
+  "status": "android-gap-validated",
+  "historical_provenance": "MDBX3_RUNTIME_PROVENANCE.pre-native-integration-332.json",
   "historical_validation_applies_to_current_binary": false,
+  "source_manifest": "NATIVE_INTEGRATION_332_SOURCE_MANIFEST.json",
+  "source_manifest_sha256": "26186c1f49a80abf7824cd8433c5ee871503aadada9569ab476fe4f47f6d1c49",
   "runtime": {
     "glitter_critical_extension": "tiga-glitter-v1",
     "glitter_policy_version": 3,
@@ -14,64 +14,51 @@
     "other_profiles_policy_version": 2
   },
   "build": {
-    "profile": "mdbx3-release",
-    "cargo_ndk": "4.1.2",
     "rust": "1.86.0",
+    "profile": "mdbx3-release",
+    "api": 26,
     "ndk": "28.2.13676358",
-    "rustflags": "-C link-arg=-Wl,--build-id=sha1",
-    "target": "android-api-26",
-    "strip": "llvm-strip --strip-all --keep-section=.note.gnu.build-id"
+    "sourceUsed": "canonical F-Droid Mdbx-ffi",
+    "mainBuild": "cargo ndk, llvm-strip; native-android01",
+    "fdBuild": "Gradle buildMdbxFfiFromSource; fd-lan02"
   },
   "binding": {
-    "sha256": "e27bb26dc7da9e8e8c4461c2d12665e2d432f30b67c79b60f5d8358c8205600e",
-    "uniffi_contract_version": 30,
-    "symbols": 545,
-    "checksums": 242
+    "sha256": "96c493cad2a725d55a9ffaf35c5cf737125a92d1524673d3318297c65eac83f2",
+    "uniffi_contract_version": 30
   },
   "main_native_artifacts": {
     "arm64-v8a": {
-      "sha256": "448eb753441444701ab4aebd04348450ad93caf796ee58b4538bff5016d20e65",
-      "bytes": 7665160,
-      "build_id": "65b80352c6beeda3aa9b7b86a0241eeb2baec060"
+      "bytes": 7825464,
+      "sha256": "eafe5175a319db5cfc81d4f8686afba98f8ccf4cc82e03826a0878394265b9a1",
+      "build_id": "eb53bb6a19c02668e6ea20dbfb1a3b725725e88b"
     },
     "armeabi-v7a": {
-      "sha256": "3165fb0b032b5aabb12d58c263081bb13df6ad136f2348e8e708f7749d4cdc94",
-      "bytes": 5893316,
-      "build_id": "bead8254adc2c6657759341c24806c9f370ab5d1"
+      "bytes": 6009952,
+      "sha256": "eecc7e95f21baa02bf3a04c9b9ce52f3a212907067fe47878ad4a7eb1952430f",
+      "build_id": "33dc0d7f3ff6606b7cd9fb8e0abc562b5636d171"
     },
     "x86_64": {
-      "sha256": "9a7e274f50ed558d03a001c5118915455453fd77510f56af19699efa92dd5e58",
-      "bytes": 9142616,
-      "build_id": "7fabcee50351e91dfd0a6d9e53ca09e6a1101502"
+      "bytes": 9340880,
+      "sha256": "07a4e7d31a524ea574e36190d837a17275b44a231fc0dca0582b855f70ca67b4",
+      "build_id": "e7bce5b7f247e9c18dcbf709a33a613cef088ae7"
     }
-  },
-  "fdroid_build": "Vendored source; Gradle cargo-ndk build required. No prebuilt libraries added to F-Droid source.",
-  "validation": {
-    "authentication": "Standard context; no hardware attestation required",
-    "physical_device": "not-run",
-    "report": "Portable Glitter verification pending"
   },
   "fdroid_native_artifacts": {
     "arm64-v8a": {
-      "sha256": "30ce48b257e08ba64a9268a12fdae367cf357b65b4cf227da0562e34e52b3b71",
-      "bytes": 7665224,
-      "build_id": "f08c9651d946d943c0f696ca2ad9b4afa9cad5ad"
+      "bytes": 7828096,
+      "sha256": "504fb0af7f938f542819e0b387336286f3817f5a03b2c9cc3bc81a28b435a266"
     },
     "armeabi-v7a": {
-      "sha256": "8af26d872503c6aafefb457bffd0446cc9c2bad7824fabf2a0dd497347b8d829",
-      "bytes": 5893316,
-      "build_id": "60fb8707bf3bb377b8c425c66c0f20a772bd20a9"
+      "bytes": 6012724,
+      "sha256": "62c69053baa7359934cee4fcc30cff592008a13c2fa2de2865566367c1b6f2b7"
     },
     "x86_64": {
-      "sha256": "50d8bf3a231afa55c8283811a78db0ebceacc7b495a739484913c5d564c56f68",
-      "bytes": 9142680,
-      "build_id": "e1a02abd52da4afb69e480738a686ad0e8ceb634"
+      "bytes": 9343416,
+      "sha256": "65a533f00d764e5e355a3c7f4810174a0f4590ef74b460e6ce5666b9d263910d"
     }
   },
-  "native_editor_328": {
-    "patch": "patches/native-editor-328.patch",
-    "format_change": false,
-    "report": "../docs/verification/mdbx-native-editor-328.md",
-    "scope": "Guarded ordinary login editor writes; original source manifest and Glitter validation caveats retained."
-  }
+  "validation": {
+    "android": "See mdbx-gap-closure-332: per edition 288 JVM and 103 distinct device methods; actual R8 same-signature upgrade, native backup independent restore and cold restart. FD focus-obstructed runs and targeted recovery are documented. Synthetic MuMu API35 x86_64 only; ARM artifacts compiled, not executed."
+  },
+  "source_hash_normalization": "LF; source contents and runtime binary hashes unchanged"
 }

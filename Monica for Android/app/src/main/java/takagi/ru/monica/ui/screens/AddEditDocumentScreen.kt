@@ -655,6 +655,7 @@ fun AddEditDocumentScreen(
 
         val shouldFlushAttachmentDrafts = pendingAttachmentDrafts.isNotEmpty()
         viewModel.saveDocumentAcrossTargets(
+            expectedMdbxRef = existingDocumentItem?.mdbxNativeRef,
             id = workingDocumentId,
             title = title.ifBlank {
                 passTemplate?.let { context.getString(it.labelRes()) } ?: when (documentType) {

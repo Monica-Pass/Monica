@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_enabled_hint">保存時にアップロードします。フォアグラウンドでロックが解除されているときに更新を確認する</string>
     <string name="mdbx_auto_sync_manual_hint">オフ · 必要に応じて手動で同期します</string>
     <string name="mdbx_auto_sync_title">自動同期</string>
+    <string name="mdbx_remote_move_hint">差分同期の保管庫を移動するときは、.mdbx ファイルと対応する .mdbx.sync フォルダを一緒にコピーしてください。以降の変更と添付ファイルはこのフォルダに保存されます。</string>
 </resources>

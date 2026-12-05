@@ -1,0 +1,72 @@
+{
+  "version": "1.0.334 unreleased",
+  "rootCause": "Offset-dependent top insets change a near-full-height scroll viewport between constrained and wrapped size, resetting the expanded drag anchor.",
+  "fix": "Consume the status-bar inset outside the generator sheet draggable layout with statusBarsPadding.",
+  "negative": {
+    "screen": "864x2090, density 400, zh-CN, MuMu API35 x86_64",
+    "backwardJumpPixels": 40,
+    "apkSha256": {
+      "Monica-Android-x86_64-1.0.334-26120512-99.APK": "e01541b1523fc0f18c45f575f22e31771cfe3c3abe673b299a3a64b79049e8c5",
+      "app-debug-androidTest.apk": "1cea83818a0547163793f4929a2605088d89588f5351f9717dc970db35b35968"
+    }
+  },
+  "verification": {
+    "main": {
+      "buildSeconds": 49.32181140000466,
+      "sourceHashes": {
+        "app/src/main/java/takagi/ru/monica/ui/components/CredentialGeneratorSheet.kt": "3a221a39476159e47ecfe1efeb6b7a6a0be43353c0bc28ee3c387a4f17b22478",
+        "app/src/androidTest/java/takagi/ru/monica/ui/CredentialGeneratorSheetTest.kt": "fdfa1c262cc3f92de424004a365b03bc653da37704dd80a0ad1e3b4159ec56df"
+      },
+      "apkSha256": {
+        "Monica-Android-x86_64-1.0.334-26120512-99.APK": "92d709181aad34be5ae5238e189d1e3dcbb3b6ccef553a8d3260277f26465af5",
+        "app-debug-androidTest.apk": "71aaf12a9099ab1193bfd623d372ad14144be745a6a5c5b9c113bc3543c6956b"
+      },
+      "runs": [
+        {
+          "tests": 1,
+          "size": "2090x864",
+          "seconds": 9.446360200003255,
+          "runnerSeconds": 6.491
+        },
+        {
+          "tests": 17,
+          "size": "864x2090",
+          "seconds": 29.570623599982355,
+          "runnerSeconds": 26.704
+        }
+      ]
+    },
+    "fd": {
+      "buildSeconds": 40.87694190000184,
+      "sourceHashes": {
+        "app/src/main/java/takagi/ru/monica/ui/components/CredentialGeneratorSheet.kt": "3a221a39476159e47ecfe1efeb6b7a6a0be43353c0bc28ee3c387a4f17b22478",
+        "app/src/androidTest/java/takagi/ru/monica/ui/CredentialGeneratorSheetTest.kt": "fdfa1c262cc3f92de424004a365b03bc653da37704dd80a0ad1e3b4159ec56df"
+      },
+      "apkSha256": {
+        "Monica-Android-x86_64-1.0.334.apk": "5b709803493309f8f7dae49abd180c4eacd777c9635477d627dd897020583c56",
+        "app-debug-androidTest.apk": "fb0d2e974f10407914cb6b12b3b9651efb7baeabc127de6fb46ed697cff98119"
+      },
+      "runs": [
+        {
+          "tests": 17,
+          "size": "864x2090",
+          "seconds": 31.49165450001601,
+          "runnerSeconds": 28.632
+        },
+        {
+          "tests": 1,
+          "size": "2090x864",
+          "seconds": 10.92779490002431,
+          "runnerSeconds": 7.168
+        }
+      ]
+    }
+  },
+  "limits": [
+    "Synthetic generator input only; no user vault touched",
+    "No Release/R8 or physical OEM device validation; position regression is not a frame-rate benchmark",
+    "Exploratory tests initially sampled stationary inner content and missed the surface reset; final regression samples the actual sheet surface",
+    "One exploratory locale/layout run lost its Compose hierarchy; original log retained, not counted as passing"
+  ],
+  "databaseChanged": false
+}

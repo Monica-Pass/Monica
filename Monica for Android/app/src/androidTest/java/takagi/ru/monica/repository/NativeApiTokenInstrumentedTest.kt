@@ -13,6 +13,18 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class NativeApiTokenInstrumentedTest {
+    private var previousUnlocked = false
+    private var previousForeground = false
+    @org.junit.Before fun authorizeFixture() {
+        previousUnlocked = takagi.ru.monica.security.SessionManager.isUnlocked.value
+        previousForeground = Mdbx2NativeReadSessions.isForeground
+        Mdbx2NativeReadSessions.updateForeground(true)
+        takagi.ru.monica.security.SessionManager.markUnlocked()
+    }
+    @org.junit.After fun restoreAuthorization() {
+        Mdbx2NativeReadSessions.updateForeground(previousForeground)
+        if (!previousUnlocked) takagi.ru.monica.security.SessionManager.markLocked()
+    }
     @Test fun cliNativeIdentityCategoryExtensionsAndSnapshotSurviveRoundTrip() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)

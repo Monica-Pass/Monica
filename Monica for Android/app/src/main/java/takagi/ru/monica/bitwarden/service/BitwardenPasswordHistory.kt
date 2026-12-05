@@ -34,14 +34,14 @@ internal object BitwardenPasswordHistory {
         if (raw == null || raw is JsonNull) return emptyList()
         val items = raw as? JsonArray ?: error("Bitwarden password history is not an array")
         require(items.size <= MAX_WIRE_ENTRIES) { "Bitwarden password history is too large" }
-        return items.map { wire ->
+        return items.mapIndexed { index, wire ->
             val obj = wire as? JsonObject
             if (obj == null) Record(wire, null, null) else {
-                val password = uniqueString(obj, "password")
-                val date = uniqueString(obj, "lastUsedDate")
+                val password = BitwardenCipherFieldValidator.at("passwordHistory[$index].password") { uniqueString(obj, "password") }
+                val date = BitwardenCipherFieldValidator.at("passwordHistory[$index].lastUsedDate") { uniqueString(obj, "lastUsedDate") }
                 // Authenticate every recognized secret even if its display date is absent.
-                val plain = password?.let { BitwardenCrypto.decryptToString(it, key) }
-                if (date != null) Instant.parse(date)
+                val plain = password?.let { BitwardenCipherFieldValidator.at("passwordHistory[$index].password") { BitwardenCrypto.decryptToString(it, key) } }
+                if (date != null) BitwardenCipherFieldValidator.at("passwordHistory[$index].lastUsedDate") { Instant.parse(date) }
                 Record(wire, plain.takeIf { date != null }, date)
             }
         }

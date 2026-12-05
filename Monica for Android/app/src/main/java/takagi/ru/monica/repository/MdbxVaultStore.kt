@@ -309,7 +309,8 @@ data class MdbxStoredVaultEntry(
     val title: String,
     val payloadJson: String,
     val deleted: Boolean,
-    val collectionId: String? = null
+    val collectionId: String? = null,
+    val nativeRef: String? = null
 )
 
 private data class MdbxEntryMutation(
@@ -2149,7 +2150,7 @@ class MdbxVaultStore(
             .put("user_display_name", passkey.userDisplayName)
             .put("public_key_algorithm", passkey.publicKeyAlgorithm)
             .put("public_key", passkey.publicKey)
-            .put("private_key_alias", portablePasskeyPrivateKeyForMdbx(passkey))
+            .also { MdbxPasskeyPayload.putMaterial(it, portablePasskeyPrivateKeyForMdbx(passkey)) }
             .put("transports", passkey.transports)
             .put("aaguid", passkey.aaguid)
             .put("sign_count", passkey.signCount)

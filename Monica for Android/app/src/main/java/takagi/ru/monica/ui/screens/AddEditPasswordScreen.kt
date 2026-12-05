@@ -1,6 +1,8 @@
 package takagi.ru.monica.ui.screens
 
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.data.model.CredentialExchangeMetadata
 
 import takagi.ru.monica.data.passwordProjectKey
@@ -419,6 +421,7 @@ fun AddEditPasswordScreen(
         onSwitchToSshKey = onSwitchToSshKey,
         onNavigateBack = onNavigateBack,
         creationTargets = creationTargets,
+        deferReferenceLoading = nativeEditorAuthorization != null,
         onSwitchToGpg = { selectedTemplate = "GPG_KEY" },
         onSwitchToApiKey = { selectedTemplate = "API_KEY" }
     )
@@ -456,6 +459,7 @@ private fun PasswordEntryEditor(
     onSwitchToWifi: ((Long?) -> Unit)? = null,
     onSwitchToSshKey: ((Long?) -> Unit)? = null,
     creationTargets: List<StorageTarget>,
+    deferReferenceLoading: Boolean = false,
     onSwitchToGpg: () -> Unit,
     onSwitchToApiKey: (StorageTarget) -> Unit,
     onNavigateBack: () -> Unit
@@ -764,7 +768,13 @@ private fun PasswordEntryEditor(
     }
     
     // 获取所有密码条目用于SSO关联选择；只需要元数据，避免打开编辑页时解密全量密码。
-    val allPasswordsForRef by viewModel.allPasswordsForUi.collectAsState(initial = emptyList())
+    // A standalone autofill save already owns its candidate scan. Only subscribe to
+    // optional cross-entry suggestions when their control is actually in use.
+    val needsReferenceEntries = !deferReferenceLoading || loginType.equals("SSO", ignoreCase = true) ||
+        isUsernameFieldFocused || isSeparatedUsernameFieldFocused || focusedCredentialUsernameIndex != null ||
+        showPasswordGenerator || showCommonAccountSelector
+    val allPasswordsForRef by (if (needsReferenceEntries) viewModel.allPasswordsForUi
+        else remember { flowOf(emptyList<PasswordEntry>()) }).collectAsState(initial = emptyList())
     val allNotes by (noteViewModel?.allNotes ?: flowOf(emptyList())).collectAsState(initial = emptyList())
     val selectableNotes = remember(allNotes) { allNotes.filter { !it.isDeleted } }
     val selectedBoundNote = remember(credentialScopedBoundNoteId, selectableNotes) {
@@ -2546,6 +2556,15 @@ private fun PasswordEntryEditor(
                         if (existingDrafts.any { it.title == PasswordUrlRules.FIELD }) {
                             val rules = PasswordUrlRules.read(existingDrafts)
                             urlRulesLoadFailed = rules == null
+                            if (rules == null) {
+                                val copies = existingDrafts.filter { it.title == PasswordUrlRules.FIELD }
+                                val stage = if (copies.size > 1 && copies.all { PasswordUrlRules.decode(it.value) != null }) {
+                                    takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.URL_RULES_CONFLICT
+                                } else {
+                                    takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.URL_RULES_FORMAT
+                                }
+                                takagi.ru.monica.security.RuntimeDiagnostics.credentialLoadFailure(stage)
+                            }
                             if (rules != null) {
                                 websiteUrls.clear(); websiteUrls.addAll(rules.map { it.url })
                                 websiteMatchModes.clear(); websiteMatchModes.addAll(rules.map { it.mode.name })
@@ -2860,8 +2879,12 @@ private fun PasswordEntryEditor(
                     isSaving = true
                     coroutineScope.launch {
                         try {
+                            var awaitingBitwardenUnlock = false
                             for (targetId in savedPasswordIds.ifEmpty { listOf(primaryPasswordId) }) {
-                                val target = requireNotNull(viewModel.getPasswordEntryById(targetId))
+                                val target = requireNotNull(viewModel.getRawPasswordEntryById(targetId)).copy(password = "")
+                                if (!isEditing && target.bitwardenVaultId != null && target.bitwardenCipherId.isNullOrEmpty() &&
+                                    !takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context)
+                                        .isVaultUnlocked(target.bitwardenVaultId)) awaitingBitwardenUnlock = true
                                 val commit = deferredEmbeddedSave.commit(targetId)
                                 val snapshots = commit?.fields.orEmpty().mapNotNull { field ->
                                     if (!EmbeddedWalletContent.isMetadata(field.title)) null else
@@ -2898,10 +2921,20 @@ private fun PasswordEntryEditor(
                             check(pendingAttachmentOwners.all { it.second.isEmpty() })
                             hasSavedSuccessfully = true
                             retryWalletSave = null
-                            onSaveCompleted?.invoke(primaryPasswordId)
-                            onNavigateBack()
+                            if (awaitingBitwardenUnlock) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                                runCatching { Toast.makeText(context,
+                                    context.getString(R.string.mdbx_saved_pending_sync), Toast.LENGTH_LONG).show() }
+                            }
+                            // Navigation and its saved-state callbacks must run on the Android UI thread.
+                            withContext(Dispatchers.Main.immediate) {
+                                onSaveCompleted?.invoke(primaryPasswordId)
+                                onNavigateBack()
+                            }
                         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
-                        } catch (_: Exception) {
+                        } catch (error: Exception) {
+                            // Report only a fixed category and code location, never values/messages.
+                            val site = error.stackTrace.firstOrNull { it.className.startsWith("takagi.ru.monica.") }
+                            android.util.Log.w("AddEditPassword", "Post-save content failed: ${error.javaClass.simpleName} at ${site?.fileName}:${site?.lineNumber}")
                             walletCopyError = currentTitle
                         } finally { isSaving = false }
                     }
@@ -3273,6 +3306,11 @@ private fun PasswordEntryEditor(
         }
     }
 
+    val requestSave = takagi.ru.monica.ui.password.withBitwardenSaveUnlock(
+        passwordId, originalAttachmentVaultId, bitwardenRepository, bitwardenVaults,
+        targets = ::buildStorageTargetsForSave, onSave = handleSave,
+    )
+
     blockedKeePassOperation?.let { blocked ->
         val reason = keepassBlockReasonLabel(blocked.reason)
         AlertDialog(
@@ -3561,7 +3599,7 @@ private fun PasswordEntryEditor(
                     isSaving = isSaving,
                     onOpenPicker = { showCredentialPicker = true },
                     onAdd = ::addAndSelectCredential,
-                    onSave = handleSave,
+                    onSave = requestSave,
                 )
             } else {
                 Row(
@@ -3583,7 +3621,7 @@ private fun PasswordEntryEditor(
                     }
 
                     ExtendedFloatingActionButton(
-                        onClick = { if (canSave) handleSave() },
+                        onClick = { if (canSave) requestSave() },
                         modifier = Modifier.testTag("password_editor_save").semantics { if (!canSave) disabled() },
                         text = { Text(stringResource(R.string.save)) },
                         icon = {
@@ -5256,6 +5294,7 @@ private fun PasswordTotpBindingPickerBottomSheet(
     onSelect: (PasswordTotpBindingCandidate) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     if (!visible) return
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -5292,9 +5331,9 @@ private fun PasswordTotpBindingPickerBottomSheet(
     val mdbxNameById = remember(mdbxDatabases) {
         mdbxDatabases.associate { it.id to it.name }
     }
-    val vaultLabelById = remember(bitwardenVaults) {
+    val vaultLabelById = remember(vaultRemarks, bitwardenVaults) {
         bitwardenVaults.associate { vault ->
-            val label = vault.displayName?.takeIf { it.isNotBlank() } ?: vault.email
+            val label = vault.displayLabel(vaultRemarks)
             vault.id to label
         }
     }

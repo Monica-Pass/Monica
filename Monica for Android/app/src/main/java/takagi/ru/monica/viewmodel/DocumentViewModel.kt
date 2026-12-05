@@ -460,9 +460,12 @@ class DocumentViewModel internal constructor(
         bitwardenVaultId: Long? = null,
         bitwardenFolderId: String? = null,
         replicaGroupId: String? = null,
+        expectedMdbxRef: String? = null,
         onUpdated: suspend (Long) -> Unit = {}
     ): Deferred<Long> = viewModelScope.async {
-        repository.getItemById(id)?.let { existingItem ->
+        repository.getItemById(id)?.let { latest ->
+            require(latest.mdbxDatabaseId == null || expectedMdbxRef != null) { "Reload the MDBX editor before saving" }
+            val existingItem = if (latest.mdbxDatabaseId != null) latest.copy(mdbxNativeRef = expectedMdbxRef) else latest
             val keepassIdentity = resolveKeePassMutationIdentity(
                 existingItem = existingItem,
                 targetDatabaseId = keepassDatabaseId,
@@ -525,7 +528,7 @@ class DocumentViewModel internal constructor(
                         onUpdated(id)
                         pendingSourceDelete?.invoke()?.getOrThrow()
                     } catch (error: Exception) {
-                        repository.updateItem(existingItem)
+                        if (existingItem.mdbxDatabaseId == null) repository.updateItem(existingItem)
                         throw error
                     }
                 }
@@ -675,6 +678,7 @@ class DocumentViewModel internal constructor(
         isFavorite: Boolean = false,
         imagePaths: String = "",
         targets: List<StorageTarget>,
+        expectedMdbxRef: String? = null,
         cardFaceImageBytes: ByteArray? = null,
         onPrimaryCreated: suspend (Long) -> Unit = {},
         onPrimarySaved: suspend (Long) -> Unit = {},
@@ -761,7 +765,7 @@ class DocumentViewModel internal constructor(
                             mdbxFolderId = (target as? StorageTarget.Mdbx)?.folderId,
                             bitwardenVaultId = (target as? StorageTarget.Bitwarden)?.vaultId,
                             bitwardenFolderId = (target as? StorageTarget.Bitwarden)?.folderId,
-                            replicaGroupId = replicaGroupId, onUpdated = afterSave
+                            replicaGroupId = replicaGroupId, expectedMdbxRef = if (previous.id == id) expectedMdbxRef else previous.mdbxNativeRef, onUpdated = afterSave
                         ).await()
                     }
                     if (index == 0) primaryId = savedId

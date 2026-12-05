@@ -31,6 +31,12 @@ import takagi.ru.monica.util.FileOperationHelper
 class ImportScreenInstrumentedTest {
     @get:Rule val compose = createComposeRule()
 
+    @org.junit.Before fun prepareApplicationStorage() = runBlocking {
+        // MainActivity prepares the store before mounting this screen; the standalone test must too.
+        assertTrue(takagi.ru.monica.security.SecureStorageStartup.prepareWithRetry(
+            InstrumentationRegistry.getInstrumentation().targetContext) is takagi.ru.monica.security.SecureStartupResult.Ready)
+    }
+
     @Test fun systemSourcePickerCancellationOrUnavailabilityNeverImportsData() = runBlocking {
         val fixture = TransferFixture()
         val visible = mutableStateOf(true)

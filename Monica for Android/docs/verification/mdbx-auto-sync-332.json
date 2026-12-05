@@ -1,0 +1,58 @@
+{
+  "version": "1.0.332",
+  "completed": true,
+  "editions": {
+    "main": {
+      "jvm": {
+        "tests": 30,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "buildSeconds": 386.8581313000177,
+      "deviceMethodsPassed": 20,
+      "finalBatch": "19/20 + unchanged APK UI recheck 3/3",
+      "apk": [
+        {
+          "path": "D:\\MonicaEvidence\\20261129-mdbx-auto-sync\\main\\app\\Monica-Android-x86_64-1.0.332-26112912-99.APK",
+          "sha256": "975162da23642104fc6bb45ae2b618fec6a5034d17183cbfb6e0028a21642195"
+        },
+        {
+          "path": "D:\\MonicaEvidence\\20261129-mdbx-auto-sync\\main\\test\\app-debug-androidTest.apk",
+          "sha256": "96b5e2c1be8929bed0ea8224462618104315297c3baf154f1a1dd66113ef866e"
+        }
+      ]
+    },
+    "fd": {
+      "jvm": {
+        "tests": 30,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "buildSeconds": 357.81862340000225,
+      "deviceMethodsPassed": 20,
+      "finalBatch": "20/20",
+      "apk": [
+        {
+          "path": "D:\\MonicaEvidence\\20261129-mdbx-auto-sync\\fd\\app\\Monica-Android-x86_64-1.0.332.apk",
+          "sha256": "52ddb8fca11ae3d591d1889b2d34ea5c0106aab271a2131341ce80600a91e310"
+        },
+        {
+          "path": "D:\\MonicaEvidence\\20261129-mdbx-auto-sync\\fd\\test\\app-debug-androidTest.apk",
+          "sha256": "9571fce4538dfa6d2c3c79faae4984ec045ef8ae74401f9b03054f526fc906c7"
+        }
+      ]
+    }
+  },
+  "noCommitPushReleaseOrApkDelivery": true,
+  "nativeFormatChanged": false,
+  "limitations": [
+    "MuMu API35/x86_64 Debug with synthetic SAF and loopback WebDAV only",
+    "No physical device, OEM background limits, real cloud, OneDrive, R8 upgrade or power-loss validation",
+    "Exact user environment cause not established; provider-failure/backoff issue reproduced",
+    "Main UI final batch had one missing Compose hierarchy; same APK 3/3 isolated recheck passed"
+  ],
+  "sharedPaths": 10,
+  "fullyIdenticalPaths": 10
+}

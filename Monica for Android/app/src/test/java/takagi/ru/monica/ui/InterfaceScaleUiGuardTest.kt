@@ -21,11 +21,11 @@ class InterfaceScaleUiGuardTest {
         assertTrue(content.contains("InterfaceScale.calculateEffectiveDpi("))
         assertTrue(content.contains("LocalDensity provides systemDensity"))
         assertTrue(content.contains("stateDescription"))
-        assertTrue(content.contains("InterfaceScale.DEFAULT_PERCENT"))
+        assertTrue(content.contains("InterfaceScale.MIN_DISPLAY_PERCENT"))
         assertTrue(settingsScreen.contains("showInterfaceScaleSheet"))
         assertTrue(settingsScreen.contains("InterfaceScaleSettingsItem("))
         assertTrue(settingsScreen.contains("InterfaceScaleSelectionSheet("))
-        assertTrue(settingsScreen.contains("viewModel.updateInterfaceScalePercent("))
+        assertTrue(settingsScreen.contains("viewModel.updateInterfaceScaleDisplayPercent("))
         assertTrue(content.contains("R.string.interface_scale_title"))
     }
 

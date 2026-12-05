@@ -217,7 +217,7 @@
     <string name="archive_empty_hint">Noch keine archivierten Einträge</string>
     <string name="archive_item_subtitle_empty">Kein Benutzername oder Website</string>
     <string name="group_mode_menu_title">Stapelstil</string>
-    <string name="group_mode_smart">Smart (Notizen &gt; Web &gt; App &gt; Titel)</string>
+    <string name="group_mode_smart">Smart</string>
     <string name="smart_deduplication">Intelligente Deduplizierung</string>
     <string name="smart_deduplication_desc">Doppelte Einträge aus verschiedenen Quellen in der Ansicht „Alle“ zusammenführen</string>
     <string name="separate_username_account_title">Separater Benutzername/Konto</string>
@@ -767,11 +767,11 @@
     <string name="theme_system">Systemstandard</string>
     <string name="theme_light">Hell</string>
     <string name="theme_dark">Dunkel</string>
-    <string name="oled_pure_black">OLED reines Schwarz</string>
-    <string name="oled_pure_black_description">Erzwingen Sie, dass Hintergründe und Oberflächencontainer im Dunkelmodus absolutes Schwarz verwenden.</string>
+    <string name="oled_pure_black">Amoled-Modus</string>
+    <string name="oled_pure_black_description">Im Dunkelmodus bleibt der Hintergrund tiefschwarz und Karten sind dunkelgrau.</string>
     <string name="oled_pure_black_dark_mode_hint">Reines Schwarz wird nur wirksam, wenn sich die App im Dunkelmodus befindet.</string>
-    <string name="appearance_sheet_description">Wählen Sie das Erscheinungsbild der App und legen Sie fest, ob dunkle Flächen in reinem OLED-Schwarz erscheinen sollen.</string>
-    <string name="appearance_with_oled_subtitle">%1$s · OLED-Reinschwarz</string>
+    <string name="appearance_sheet_description">Wählen Sie das Erscheinungsbild der App und ob der Amoled-Modus aktiviert werden soll.</string>
+    <string name="appearance_with_oled_subtitle">%1$s · Amoled-Modus</string>
 
     <!-- Auto Lock Options -->
     <string name="auto_lock_immediately">Sofort</string>
@@ -1677,6 +1677,13 @@
     <string name="webdav_connection_success">Verbindung erfolgreich</string>
     <string name="webdav_connection_failed">Verbindung fehlgeschlagen: %s</string>
     <string name="webdav_fill_all_fields">Bitte geben Sie den Server URL ein</string>
+    <string name="webdav_backup_subfolder">In einem Unterordner speichern</string>
+    <string name="webdav_backup_subfolder_description">Backups liegen in einem Ordner unter der Server-URL. Aus: direkt in der URL speichern.</string>
+    <string name="webdav_backup_subfolder_name">Ordnername</string>
+    <string name="webdav_backup_subfolder_name_hint">Ein Ordnername. Ohne / oder \\</string>
+    <string name="webdav_backup_subfolder_name_required">Geben Sie einen Ordnernamen ein oder schalten Sie den Unterordner aus</string>
+    <string name="webdav_backup_subfolder_name_invalid">Der Ordnername darf kein / oder \\ enthalten und nicht . oder .. sein</string>
+    <string name="webdav_backup_address_missing">Die Server-URL existiert nicht: %1$s. Erstellen Sie sie oder schalten Sie den Unterordner ein.</string>
     <string name="webdav_backup_list">Backup Liste</string>
     <string name="webdav_no_backups">Keine Backups gefunden</string>
     <string name="delete_backup">Backup löschen</string>
@@ -2342,7 +2349,7 @@
     <string name="custom_mnemonic_words_optional">Benutzerdefinierte mnemonische Wörter (optional)</string>
     <string name="custom_mnemonic_words_placeholder">Beispiel: Cloud River Maple</string>
     <string name="custom_mnemonic_words_hint">Wörter durch Leerzeichen oder Kommas trennen. Die generierte Phrase mischt diese Wörter ein.</string>
-    <string name="generator_history_description">Passwörter, die durch automatisches Ausfüllen generiert und verwendet werden, werden hier angezeigt</string>
+    <string name="generator_history_description">Jedes erzeugte Passwort wird gespeichert. „Nur erzeugt“ behält die letzten 50 ungenutzten Ergebnisse; kopierte, verwendete und ältere Einträge haben weitere 50 Plätze. Kopieren oder Speichern aktualisiert denselben Eintrag.</string>
     <string name="character_types">Zeichentypen</string>
     <string name="include_uppercase">Großbuchstaben einschließen (A-Z)</string>
     <string name="include_lowercase">Kleinbuchstaben einschließen (a-z)</string>
@@ -4519,7 +4526,7 @@
     <string name="wallet_stack_selected_count">%1$d Karten ausgewählt</string>
     <string name="wallet_stack_add_to_existing">Zu vorhandenem Stapel hinzufügen</string>
     <string name="wallet_stack_manage">Stapel verwalten</string>
-    <string name="wallet_stack_manage_hint">Ordnen Sie Karten neu oder entfernen Sie sie aus diesem Stapel. Entfernte Karten erscheinen einzeln in Ihrer Karten-Wallet.</string>
+    <string name="wallet_stack_manage_hint">Zum Sortieren lange drücken und ziehen. Aus dem Stapel entfernte Karten bleiben einzeln in Ihrer Karten-Wallet sichtbar.</string>
     <string name="wallet_stack_unavailable_card">Karte nicht verfügbar</string>
     <string name="wallet_stack_remove_card">Aus Stapel entfernen</string>
     <string name="wallet_stack_single_hint">Bei weniger als zwei Karten wird der Stapel beim Speichern aufgelöst.</string>

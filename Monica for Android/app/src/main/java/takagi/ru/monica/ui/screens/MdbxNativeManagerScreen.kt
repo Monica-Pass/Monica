@@ -68,9 +68,26 @@ internal fun MdbxNativeManagerScreen(databaseId: Long, databaseName: String, vie
         }
     }
     val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var backupRequest by remember(databaseId) { mutableStateOf<MdbxBackupPickerRequest?>(null) }
+    var backupComplete by remember { mutableStateOf(false) }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val request = backupRequest
+        backupRequest = null
+        if (uri != null && request != null) scope.launch {
+            busy = true; backupComplete = false; mutationFailure = false
+            try {
+                val authorize = request.resume(lifecycle)
+                viewModel.exportCompleteMdbxBackup(databaseId, uri, request.source, authorize)
+                backupComplete = true
+            }
+            catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) { mutationFailure = true }
+            finally { busy = false }
+        }
+    }
     val saved = rememberSaveableStateHolder()
     val unlocked by SessionManager.isUnlocked.collectAsState()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     val contentAuthorized = database != null && foreground && unlocked
     DisposableEffect(lifecycle) {
@@ -81,13 +98,16 @@ internal fun MdbxNativeManagerScreen(databaseId: Long, databaseName: String, vie
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(databaseId, foreground, unlocked, contentAuthorized, revision) {
+    LaunchedEffect(databaseId, foreground, unlocked, contentAuthorized, revision, detailId) {
         if (!foreground || !unlocked || !contentAuthorized) {
             browser = null; detail = null; detailId = null; nameAction = null; moveAction = null
             seedCreationDraft = false; editing = false; editorFailure = null; deleteConfirmation = false; previewAttachment = null
             saved.removeState("browser")
             return@LaunchedEffect
         }
+        // Saving opens this object's detail. Do not make it queue behind a whole-vault
+        // summary reload; refresh the browser when the user returns to that view.
+        if (detailId != null) { loading = false; return@LaunchedEffect }
         loading = true; failure = false
         try { browser = viewModel.nativeBrowser(databaseId) }
         catch (cancelled: CancellationException) { throw cancelled }
@@ -212,6 +232,7 @@ internal fun MdbxNativeManagerScreen(databaseId: Long, databaseName: String, vie
             failed = failure, onBack = { detailId = null }, notice = stringResource(R.string.mdbx_native_editable),
             allowSelection = true,
             metadataContent = {
+                MdbxExternalPublicationStatus(database, busy) { mutate { viewModel.publishExternalEdits(databaseId) } }
                 detail?.let { record ->
                     Text(stringResource(R.string.mdbx_native_schema, record.summary.version.toInt()), style = MaterialTheme.typography.labelMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,6 +254,7 @@ internal fun MdbxNativeManagerScreen(databaseId: Long, databaseName: String, vie
     }
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp)) {
+            MdbxExternalPublicationStatus(database, busy) { mutate { viewModel.publishExternalEdits(databaseId) } }
             if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (failure || mutationFailure) Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.large) {
                 Column(Modifier.padding(12.dp)) {
@@ -241,6 +263,14 @@ internal fun MdbxNativeManagerScreen(databaseId: Long, databaseName: String, vie
                 }
             }
             if (browser != null) {
+                TextButton(onClick = {
+                    backupRequest = MdbxBackupPickerRequest(checkNotNull(database))
+                    backupPicker.launch("${databaseName.take(80)}.mdbx.zip")
+                },
+                    enabled = !busy && contentAuthorized, modifier = Modifier.testTag("mdbx_complete_backup")) {
+                    Text(stringResource(R.string.webdav_backup_now))
+                }
+                if (backupComplete) Text(stringResource(R.string.webdav_backup_success), style = MaterialTheme.typography.bodySmall)
                 FilledTonalButton(onClick = { detailId = null; detail = null; editorFailure = null; uploadUris = emptyList(); editing = true },
                     enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("native_add_login")) {
                     Text(stringResource(R.string.mdbx_native_add_login))
@@ -292,5 +322,21 @@ internal fun MdbxNativeManagerScreen(databaseId: Long, databaseName: String, vie
                 }
             }
         }, confirmButton = {}, dismissButton = { TextButton(onClick = { moveAction = null }) { Text(stringResource(R.string.cancel)) } })
+    }
+}
+
+@Composable
+internal fun MdbxExternalPublicationStatus(database: takagi.ru.monica.data.LocalMdbxDatabase?, busy: Boolean,
+    onPublish: () -> Unit) {
+    if (database?.sourceTypeEnum != takagi.ru.monica.data.MdbxSourceType.LOCAL_EXTERNAL) return
+    val failed = database.lastSyncStatus == takagi.ru.monica.data.MdbxSyncStatus.FAILED.name
+    if (!failed && database.lastSyncStatus != takagi.ru.monica.data.MdbxSyncStatus.PENDING_UPLOAD.name) return
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().testTag("mdbx_publication_pending")) {
+        Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(stringResource(if (failed) R.string.mdbx_saved_sync_failed else R.string.mdbx_saved_pending_sync),
+                style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            TextButton(enabled = !busy, onClick = onPublish) { Text(stringResource(R.string.sync_now)) }
+        }
     }
 }

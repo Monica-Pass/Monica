@@ -1,15 +1,12 @@
 package takagi.ru.monica.ui.password
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -18,66 +15,73 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 
-internal val PasswordTopActionsMenuOffset = DpOffset(x = 48.dp, y = 6.dp)
-private val PasswordTopActionsMenuShape = RoundedCornerShape(20.dp)
-
-private fun passwordTopActionsMenuLayoutModifier(modifier: Modifier): Modifier {
-    return modifier.widthIn(min = 220.dp, max = 260.dp)
-}
+internal val PasswordTopActionsMenuOffset = DpOffset(x = 0.dp, y = 6.dp)
 
 @Composable
 internal fun PasswordTopActionsDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    showNearbySync: Boolean = true,
+    showNearbySync: Boolean = false,
+    quickActions: List<TopMenuQuickAction> = emptyList(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (!expanded) return
-
-    MaterialTheme(
-        shapes = MaterialTheme.shapes.copy(
-            extraSmall = RoundedCornerShape(20.dp),
-            small = RoundedCornerShape(20.dp)
-        )
+    TopActionsMenuPopup(
+        expanded = expanded,
+        onDismiss = onDismissRequest,
+        modifier = modifier,
+        quickActions = quickActions,
     ) {
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = onDismissRequest,
-            offset = PasswordTopActionsMenuOffset,
-            shape = PasswordTopActionsMenuShape,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shadowElevation = 10.dp,
-            tonalElevation = 0.dp,
-            modifier = passwordTopActionsMenuLayoutModifier(modifier)
-                .shadow(10.dp, PasswordTopActionsMenuShape)
-                .clip(PasswordTopActionsMenuShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
-                    shape = PasswordTopActionsMenuShape
-                )
-        ) {
-            if (showNearbySync) NearbySyncTopActionsMenuItem(onDismissMenu = onDismissRequest)
-            content()
+        if (showNearbySync) {
+            NearbySyncTopActionsMenuItem(onDismissMenu = onDismissRequest)
         }
+        content()
+    }
+}
+
+@Composable
+internal fun passwordTopQuickActions(
+    onScan: (() -> Unit)? = null,
+    onArchive: (() -> Unit)? = null,
+    onTrash: (() -> Unit)? = null,
+): List<TopMenuQuickAction> = buildList {
+    onScan?.let {
+        add(
+            TopMenuQuickAction(
+                label = stringResource(R.string.passkey_scan_qr_menu_title),
+                icon = Icons.Default.QrCodeScanner,
+                onClick = it,
+                preferIconOnly = true,
+            )
+        )
+    }
+    onArchive?.let {
+        add(
+            TopMenuQuickAction(
+                label = stringResource(R.string.archive_page_title),
+                icon = Icons.Default.Archive,
+                onClick = it,
+                preferIconOnly = true,
+            )
+        )
+    }
+    onTrash?.let {
+        add(TopMenuQuickAction(
+            label = stringResource(R.string.timeline_trash_title),
+            icon = Icons.Default.Delete,
+            onClick = it,
+            preferIconOnly = true,
+        ))
     }
 }
 
@@ -86,7 +90,7 @@ internal fun PasskeyScanTopActionsMenuItem(
     onDismissMenu: () -> Unit,
     onScanFidoQr: () -> Unit,
 ) {
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = { Text(stringResource(R.string.passkey_scan_qr_menu_title)) },
         leadingIcon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
         onClick = {
@@ -108,9 +112,10 @@ internal fun CommonPasswordTopActionsMenuItems(
     showSettingsEntry: Boolean = false,
     onOpenSettings: (() -> Unit)? = null,
     onScanFidoQr: (() -> Unit)? = null,
+    showTrashEntry: Boolean = true,
 ) {
     if (showDisplayOptionsEntry) {
-        DropdownMenuItem(
+        TopActionsMenuItem(
             text = { Text(stringResource(R.string.display_options_menu_title)) },
             leadingIcon = { Icon(Icons.Default.DashboardCustomize, contentDescription = null) },
             onClick = {
@@ -122,7 +127,7 @@ internal fun CommonPasswordTopActionsMenuItems(
     if (onScanFidoQr != null) {
         PasskeyScanTopActionsMenuItem(onDismissMenu = onDismissMenu, onScanFidoQr = onScanFidoQr)
     }
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = { Text(stringResource(R.string.common_account_title)) },
         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
         onClick = {
@@ -130,7 +135,7 @@ internal fun CommonPasswordTopActionsMenuItems(
             onOpenCommonAccountTemplates()
         }
     )
-    DropdownMenuItem(
+    if (showTrashEntry) TopActionsMenuItem(
         text = { Text(stringResource(R.string.timeline_trash_title)) },
         leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
         onClick = {
@@ -139,7 +144,7 @@ internal fun CommonPasswordTopActionsMenuItems(
         }
     )
     if (showArchiveEntry) {
-        DropdownMenuItem(
+        TopActionsMenuItem(
             text = { Text(stringResource(R.string.archive_page_title)) },
             leadingIcon = { Icon(Icons.Default.Archive, contentDescription = null) },
             onClick = {
@@ -149,7 +154,7 @@ internal fun CommonPasswordTopActionsMenuItems(
         )
     }
     if (showSettingsEntry && onOpenSettings != null) {
-        DropdownMenuItem(
+        TopActionsMenuItem(
             text = { Text(stringResource(R.string.nav_settings)) },
             leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
             onClick = {
@@ -164,7 +169,7 @@ internal fun CommonPasswordTopActionsMenuItems(
 internal fun KeepassRefreshTopActionsMenuItem(
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = {
             Text(stringResource(R.string.kp_file_reload))
         },
@@ -177,7 +182,7 @@ internal fun KeepassRefreshTopActionsMenuItem(
 internal fun KeepassNativeManagerTopActionsMenuItem(
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = { Text(stringResource(R.string.keepass_native_open_manager)) },
         leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
         onClick = onClick,
@@ -188,7 +193,7 @@ internal fun KeepassNativeManagerTopActionsMenuItem(
 internal fun MdbxSyncTopActionsMenuItem(
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = { Text(stringResource(R.string.legacy_ui_sync_mdbx)) },
         leadingIcon = { Icon(Icons.Default.Sync, contentDescription = null) },
         onClick = onClick
@@ -199,7 +204,7 @@ internal fun MdbxSyncTopActionsMenuItem(
 internal fun MdbxCreateSnapshotTopActionsMenuItem(
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = { Text(stringResource(R.string.mdbx_create_snapshot_menu)) },
         leadingIcon = { Icon(Icons.Default.Restore, contentDescription = null) },
         onClick = onClick
@@ -210,7 +215,7 @@ internal fun MdbxCreateSnapshotTopActionsMenuItem(
 internal fun MdbxCommitHistoryTopActionsMenuItem(
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = { Text(stringResource(R.string.mdbx_commit_history_menu)) },
         leadingIcon = { Icon(Icons.Default.History, contentDescription = null) },
         onClick = onClick
@@ -223,7 +228,7 @@ internal fun BitwardenSyncTopActionsMenuItem(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = {
             Text(
                 if (isSyncing) {
@@ -252,7 +257,7 @@ internal fun BitwardenSyncTopActionsMenuItem(
 internal fun BitwardenReunlockTopActionsMenuItem(
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = { Text(stringResource(R.string.reunlock_current_database_menu)) },
         leadingIcon = { Icon(Icons.Default.LockOpen, contentDescription = null) },
         onClick = onClick
@@ -263,7 +268,7 @@ internal fun BitwardenReunlockTopActionsMenuItem(
 internal fun BitwardenLockTopActionsMenuItem(
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = { Text(stringResource(R.string.lock_current_database_menu)) },
         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
         onClick = onClick
@@ -275,10 +280,11 @@ internal fun BitwardenClearCacheTopActionsMenuItem(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    TopActionsMenuItem(
         text = { Text(stringResource(R.string.clear_bitwarden_cache_menu)) },
         leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
         enabled = enabled,
+        destructive = true,
         onClick = onClick
     )
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bitwarden_vault_remark">Alias bazy danych</string>
+    <string name="bitwarden_vault_remark_hint">Tylko na tym urządzeniu. Pozostaw puste, aby użyć nazwy użytkownika, a w razie jej braku adresu e-mail.</string>
+</resources>

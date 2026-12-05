@@ -34,7 +34,7 @@ object AutofillSecretResolver {
         val decrypted = runCatching {
             securityManager.decryptData(encryptedOrPlain)
         }.onFailure { e ->
-            Log.w(logTag, "Password decrypt failed for autofill entry", e)
+            takagi.ru.monica.autofill_ng.core.AutofillLogger.w(logTag, "Password decrypt failed for autofill entry", e)
         }.getOrNull() ?: return if (looksEncryptedPayload(encryptedOrPlain)) {
             null
         } else {

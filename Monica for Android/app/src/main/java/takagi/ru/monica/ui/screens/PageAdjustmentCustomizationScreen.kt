@@ -68,7 +68,6 @@ import takagi.ru.monica.data.AuthenticatorLayoutMode
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordCardDisplayField
 import takagi.ru.monica.data.PasswordEntry
-import takagi.ru.monica.data.PasswordPageContentType
 import takagi.ru.monica.data.ProgressBarStyle
 import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.UnifiedProgressBarMode
@@ -268,112 +267,6 @@ fun PasswordListCustomizationScreen(
     onNavigateBack: () -> Unit
 ) {
     val settings by viewModel.settings.collectAsState()
-    val supportedContentTypes = remember {
-        listOf(
-            PasswordPageContentType.PASSWORD,
-            PasswordPageContentType.CARD_WALLET,
-            PasswordPageContentType.NOTE,
-            PasswordPageContentType.AUTHENTICATOR,
-            PasswordPageContentType.PASSKEY
-        )
-    }
-    val selectedContentTypes = remember(settings.passwordPageVisibleContentTypes) {
-        mutableStateListOf<PasswordPageContentType>().apply {
-            addAll(
-                PasswordPageContentType.normalizeEnabledTypes(
-                    settings.passwordPageVisibleContentTypes
-                ).filter { supportedContentTypes.contains(it) }
-            )
-        }
-    }
-    LaunchedEffect(settings.passwordPageVisibleContentTypes) {
-        val normalized = PasswordPageContentType.normalizeEnabledTypes(
-            settings.passwordPageVisibleContentTypes
-        ).filter { supportedContentTypes.contains(it) }
-        if (normalized != settings.passwordPageVisibleContentTypes) {
-            viewModel.updatePasswordPageVisibleContentTypes(normalized)
-        }
-        selectedContentTypes.clear()
-        selectedContentTypes.addAll(normalized)
-    }
-    var contentTypeOrder by remember(settings.passwordPageVisibleContentTypes) {
-        mutableStateOf(
-            buildList {
-                PasswordPageContentType.normalizeEnabledTypes(settings.passwordPageVisibleContentTypes)
-                    .filter { supportedContentTypes.contains(it) }
-                    .forEach { add(it) }
-                supportedContentTypes
-                    .filter { !contains(it) }
-                    .forEach { add(it) }
-            }
-        )
-    }
-    val allAddButtonActions = remember {
-        AddButtonMenuAction.values().toList()
-    }
-
-    fun syncAddButtonMenuFromContent(
-        order: List<PasswordPageContentType>,
-        enabledTypes: List<PasswordPageContentType>
-    ) {
-        val mappedOrder = order
-            .mapNotNull { it.toAddButtonMenuActionOrNull() }
-            .distinct()
-        val targetOrder = buildList {
-            addAll(mappedOrder)
-            allAddButtonActions.forEach { action ->
-                if (action !in this) {
-                    add(action)
-                }
-            }
-        }
-
-        val mappedEnabled = enabledTypes
-            .mapNotNull { it.toAddButtonMenuActionOrNull() }
-            .distinct()
-
-        val normalizedCurrentOrder = AddButtonMenuAction.sanitizeOrder(settings.addButtonMenuOrder)
-        if (targetOrder != normalizedCurrentOrder) {
-            viewModel.updateAddButtonMenuOrder(targetOrder)
-        }
-
-        val normalizedCurrentEnabled = AddButtonMenuAction.normalizeEnabledActions(
-            settings.addButtonMenuEnabledActions,
-            settings.addButtonMenuOrder
-        )
-        if (mappedEnabled != normalizedCurrentEnabled) {
-            viewModel.updateAddButtonMenuEnabledActions(mappedEnabled)
-        }
-    }
-
-    LaunchedEffect(
-        settings.passwordPageVisibleContentTypes,
-        settings.addButtonMenuOrder,
-        settings.addButtonMenuEnabledActions
-    ) {
-        val normalizedTypes = PasswordPageContentType.normalizeEnabledTypes(
-            settings.passwordPageVisibleContentTypes
-        ).filter { supportedContentTypes.contains(it) }
-        syncAddButtonMenuFromContent(
-            order = normalizedTypes,
-            enabledTypes = normalizedTypes
-        )
-    }
-
-    LaunchedEffect(settings.passwordPageAggregateEnabled, settings.addButtonBehaviorMode) {
-        val expectedMode = if (settings.passwordPageAggregateEnabled) {
-            AddButtonBehaviorMode.EXPANDABLE_MENU
-        } else {
-            AddButtonBehaviorMode.DIRECT_PASSWORD
-        }
-        if (settings.addButtonBehaviorMode != expectedMode) {
-            viewModel.updateAddButtonBehaviorMode(expectedMode)
-        }
-    }
-
-    var previewAggregateEnabled by remember(settings.passwordPageAggregateEnabled) {
-        mutableStateOf(settings.passwordPageAggregateEnabled)
-    }
     var previewQuickFiltersEnabled by remember(settings.passwordListQuickFiltersEnabled) {
         mutableStateOf(settings.passwordListQuickFiltersEnabled)
     }
@@ -399,38 +292,10 @@ fun PasswordListCustomizationScreen(
                     SuggestionChip(onClick = {}, label = { Text(stringResource(R.string.password_list_quick_filter_2fa)) })
                 }
                 if (previewCategoryQuickFiltersEnabled) SuggestionChip(onClick = {}, label = { Text(stringResource(R.string.page_adjustment_preview_games)) })
-                if (previewAggregateEnabled) selectedContentTypes.filter { it != PasswordPageContentType.PASSWORD }.forEach { type ->
-                    SuggestionChip(onClick = {}, label = { Text(stringResource(type.toLabelRes())) })
-                }
             }
             PasswordEntryCard(entry = PasswordEntry(title = "GitHub", username = "monica", password = "", website = "github.com"),
                 onClick = {}, isSingleCard = true, enableSharedBounds = false)
             if (previewQuickAccessEnabled) Text(stringResource(R.string.password_list_quick_access_switch_title), style = MaterialTheme.typography.labelLarge)
-        }
-        Column(Modifier.padding(top = 24.dp)) {
-            CustomizationToggle(Setting.PASSWORD_PAGE_AGGREGATE_SWITCH_TITLE, Setting.PASSWORD_PAGE_AGGREGATE_SWITCH_TITLE.summary(), previewAggregateEnabled,
-                { checked ->
-                    previewAggregateEnabled = checked
-                    viewModel.updatePasswordPageAggregateEnabled(checked)
-                    viewModel.updateAddButtonBehaviorMode(if (checked) AddButtonBehaviorMode.EXPANDABLE_MENU else AddButtonBehaviorMode.DIRECT_PASSWORD)
-                }, icon = Icons.Default.Dashboard)
-        }
-        if (previewAggregateEnabled) {
-            CustomizationSection(Setting.PASSWORD_PAGE_AGGREGATE_CONTENT_TITLE, Setting.PASSWORD_PAGE_AGGREGATE_CONTENT_TITLE.summary()) {
-                CustomizationOrderGroup(Setting.PASSWORD_PAGE_AGGREGATE_CONTENT_TITLE, contentTypeOrder, selectedContentTypes.toList(), label = { stringResource(it.toLabelRes()) }, icon = { it.toIcon() },
-                    onOrder = { order ->
-                        contentTypeOrder = order
-                        val values = order.filter { it in selectedContentTypes }
-                        selectedContentTypes.clear(); selectedContentTypes.addAll(values)
-                        viewModel.updatePasswordPageVisibleContentTypes(values)
-                        syncAddButtonMenuFromContent(order, values)
-                    }, onToggle = { type, checked ->
-                        val values = contentTypeOrder.filter { if (it == type) checked else it in selectedContentTypes }
-                        selectedContentTypes.clear(); selectedContentTypes.addAll(values)
-                        viewModel.updatePasswordPageVisibleContentTypes(values)
-                        syncAddButtonMenuFromContent(contentTypeOrder, values)
-                    }, required = { it == PasswordPageContentType.PASSWORD })
-            }
         }
         CustomizationSection(Setting.CUSTOMIZATION_FILTERS_NAVIGATION) {
             CustomizationToggle(Setting.PASSWORD_LIST_QUICK_FILTERS_SWITCH_TITLE, Setting.PASSWORD_LIST_QUICK_FILTERS_SWITCH_TITLE.summary(), previewQuickFiltersEnabled, { checked -> previewQuickFiltersEnabled = checked; viewModel.updatePasswordListQuickFiltersEnabled(checked) }, index = 0, count = 5)
@@ -450,35 +315,6 @@ private data class GroupModeOption(
     val icon: ImageVector
 )
 
-
-private fun PasswordPageContentType.toLabelRes(): Int = when (this) {
-    PasswordPageContentType.PASSWORD -> R.string.nav_passwords
-    PasswordPageContentType.CARD_WALLET -> R.string.nav_card_wallet
-    PasswordPageContentType.NOTE -> R.string.nav_notes
-    PasswordPageContentType.AUTHENTICATOR -> R.string.nav_authenticator
-    PasswordPageContentType.PASSKEY -> R.string.nav_passkey
-    PasswordPageContentType.API_KEY -> R.string.content_block_api_key
-    PasswordPageContentType.API_TOKEN -> R.string.entry_type_api_token
-    PasswordPageContentType.GPG_KEY -> R.string.content_block_gpg
-}
-
-private fun PasswordPageContentType.toIcon(): ImageVector = when (this) {
-    PasswordPageContentType.PASSWORD -> Icons.Default.Lock
-    PasswordPageContentType.CARD_WALLET -> Icons.Default.CreditCard
-    PasswordPageContentType.NOTE -> Icons.Default.Description
-    PasswordPageContentType.AUTHENTICATOR -> Icons.Default.Security
-    PasswordPageContentType.PASSKEY -> Icons.Default.VpnKey
-    PasswordPageContentType.API_KEY, PasswordPageContentType.API_TOKEN, PasswordPageContentType.GPG_KEY -> Icons.Default.VpnKey
-}
-
-private fun PasswordPageContentType.toAddButtonMenuActionOrNull(): AddButtonMenuAction? = when (this) {
-    PasswordPageContentType.PASSWORD -> AddButtonMenuAction.PASSWORD
-    PasswordPageContentType.CARD_WALLET -> AddButtonMenuAction.BANK_CARD
-    PasswordPageContentType.NOTE -> AddButtonMenuAction.NOTE
-    PasswordPageContentType.AUTHENTICATOR -> AddButtonMenuAction.AUTHENTICATOR
-    PasswordPageContentType.PASSKEY -> null
-    PasswordPageContentType.API_KEY, PasswordPageContentType.API_TOKEN, PasswordPageContentType.GPG_KEY -> null
-}
 
 private fun AddButtonMenuAction.toLabelRes(): Int = when (this) {
     AddButtonMenuAction.PASSWORD -> R.string.item_type_password

@@ -1,0 +1,7 @@
+# Fullscreen note selector sizing — 1.0.334 (unreleased)
+
+Fullscreen editing now uses a larger Edit/Preview selector: a 44dp visible track at ordinary text size, 18dp icons, labelLarge text and 16dp horizontal padding. Normal editing retains its compact 36dp track, 14dp icons and labelMedium text. Both retain 48dp minimum touch targets and the existing sliding capsule animation. Large text can increase row height. No editor callbacks, text, storage or database logic changed.
+
+The main Debug app and test build passed in 129.798s using shared D-drive incremental outputs. Ten NoteEditorViewModel JVM tests and eight existing editor instrumentation tests passed, including save/reopen, preview/fullscreen/back, synthetic embedded metadata, formatting, custom fields, cancel, keyboard and large text. Larger fullscreen screenshots were reviewed locally; no images are committed. The prior note-mode-motion-334 report covers the unchanged motion implementation.
+
+Validation used MuMu Android 35/x86_64, synthetic data and the existing fixture IME. Original users, display, input method and hardware-keyboard preference were restored; disposable packages removed and emulator remains running. Two premature device commands stopped before installation because the build receipt did not yet exist; after build completion, normal install and tests passed. This is not physical-device or Release/R8 validation. No tag, release or APK delivery.

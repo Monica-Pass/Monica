@@ -137,8 +137,9 @@ class MdbxPickerSaveUiTest : MdbxAutofillFixture() {
             val record = requireNotNull(vault.revealObjectWithLimits(physical,
                 MdbxObjectDisclosureLimits(1024uL * 1024uL)).`object`)
             val payload = JSONObject(record.payloadJson)
-            assertEquals(logical, payload.getString("monica_entry_id"))
-            assertEquals(row.id, payload.getLong("room_id"))
+            // New native objects use their canonical UUID; Room identity is only a projection.
+            assertEquals(logical, requireNotNull(takagi.ru.monica.repository.MdbxNativeReference.decode(row.mdbxNativeRef)).objectId)
+            assertEquals(physical, record.objectId)
             assertEquals(username, payload.getString("username"))
             assertEquals(newPassword, payload.getString("password_plain"))
         } finally { vault.close() }

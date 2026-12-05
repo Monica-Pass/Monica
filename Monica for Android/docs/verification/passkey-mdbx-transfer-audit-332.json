@@ -1,0 +1,172 @@
+{
+  "date": "2026-11-29",
+  "scope": "audit-only; production unchanged; bugs remain",
+  "version": "1.0.332",
+  "331SourceComparison": {
+    "tag": "V1.0.331",
+    "sameRejectionPresent": true,
+    "onlyPasswordAndItemMatched": true,
+    "tagCommit": "e99e6ad74233cf08da8f6bb4fdfcb3b313aeb616"
+  },
+  "productionVerification": {
+    "baselineUnchanged": true,
+    "files": [
+      {
+        "path": "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerPortable.kt",
+        "sha256": {
+          "main": "7835614ef82e8106b9342eaea4a6793ae6c93bdfea5201f0d0abb6287b42ecf7",
+          "fd": "7835614ef82e8106b9342eaea4a6793ae6c93bdfea5201f0d0abb6287b42ecf7"
+        },
+        "bytesEqual": true,
+        "textEqual": true
+      },
+      {
+        "path": "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerRepository.kt",
+        "sha256": {
+          "main": "3505e7c5c7b9a9c9778d929a9d03a1029b3ff3587d1f20a33a60e16cf4d48236",
+          "fd": "3505e7c5c7b9a9c9778d929a9d03a1029b3ff3587d1f20a33a60e16cf4d48236"
+        },
+        "bytesEqual": true,
+        "textEqual": true
+      },
+      {
+        "path": "app/src/main/java/takagi/ru/monica/repository/PasskeyRepository.kt",
+        "sha256": {
+          "main": "f5f9e6802ee785adcd042d214ee7490e144634c44af30beb92028f2dc1e8b04e",
+          "fd": "f5f9e6802ee785adcd042d214ee7490e144634c44af30beb92028f2dc1e8b04e"
+        },
+        "bytesEqual": true,
+        "textEqual": true
+      },
+      {
+        "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativePasskeyEditor.kt",
+        "sha256": {
+          "main": "45bc81498515d5d2ed7d759d373ea32c34938a44a743bb2ac25af94ba6cb7443",
+          "fd": "45bc81498515d5d2ed7d759d373ea32c34938a44a743bb2ac25af94ba6cb7443"
+        },
+        "bytesEqual": true,
+        "textEqual": true
+      },
+      {
+        "path": "app/src/main/java/takagi/ru/monica/repository/MdbxPasskeyPayload.kt",
+        "sha256": {
+          "main": "1c9c409bcdd7ec9404ef483dc359af767e8e341746766fb55dc88e9d536bb2c3",
+          "fd": "abbde98b4d18ba3ca019ac6d5bb094da263a6d5e032c728a896f44d67d29df96"
+        },
+        "bytesEqual": false,
+        "textEqual": true
+      },
+      {
+        "path": "app/src/main/java/takagi/ru/monica/repository/Mdbx2Repository.kt",
+        "sha256": {
+          "main": "4f3d5f2b27a87dff701cf18a3b19e82e4fa5d74266a7e3ae49878100015f6a00",
+          "fd": "4f3d5f2b27a87dff701cf18a3b19e82e4fa5d74266a7e3ae49878100015f6a00"
+        },
+        "bytesEqual": true,
+        "textEqual": true
+      },
+      {
+        "path": "app/src/main/java/takagi/ru/monica/repository/MdbxNativeTransfer.kt",
+        "sha256": {
+          "main": "c5e9f9552c0a01c132f2a3ac918dbf5d73c49821a6d9611c3557f8d9f44d0d07",
+          "fd": "c5e9f9552c0a01c132f2a3ac918dbf5d73c49821a6d9611c3557f8d9f44d0d07"
+        },
+        "bytesEqual": true,
+        "textEqual": true
+      }
+    ]
+  },
+  "device": {
+    "emulator": "MuMu instance 0",
+    "api": 35,
+    "abi": "x86_64",
+    "syntheticOnly": true,
+    "originalUsersPreserved": true,
+    "ownedUserRemoved": 14,
+    "emulatorStillRunning": true
+  },
+  "missingNativeFields": [
+    "use_count",
+    "created_at",
+    "last_used_at",
+    "icon_url",
+    "is_discoverable",
+    "is_user_verification_required"
+  ],
+  "results": {
+    "main": {
+      "tests": 3,
+      "passed": 2,
+      "failed": 1,
+      "failure": "dedicated transfer missing native metadata",
+      "managerLocalRejectionReproduced": true,
+      "sourceRetained": true,
+      "signatureChecksPassed": true,
+      "nativeMdbxMovePreservedUnknownExtensionAndBigInteger": true,
+      "deviceRunnerSeconds": 2.836,
+      "driverSeconds": 5.938833199965302,
+      "testBuildSeconds": 44.88140170002589,
+      "apks": [
+        {
+          "kind": "app",
+          "sha256": "078d59d97ab3b2e9ae13cc8f31caa2ddcbf24a8fd4cd253f1d461c789adb29fb",
+          "source": "reused autofill-return-target-332"
+        },
+        {
+          "kind": "test",
+          "sha256": "ecfa010a087c1e4d96eb5074f7f11c132a50b57d2747458dfcba107e943515e1",
+          "source": "current audit"
+        }
+      ],
+      "markers": [
+        "managerLocalToMdbx copy=REJECTED move=REJECTED exactScreenshotReason=true sourceRetained=true sourceSigns=true",
+        "nativeKey coreIdentityPreserved=true privateKeySelfContained=true keySigns=true signCountPreserved=true backupFlagsPreserved=true",
+        "sameCredential dedicatedRoute=MOVED nativeReopened=true keySigns=true folderPreserved=true useCountPreserved=false lastUsedPreserved=false discoverablePreserved=false verificationRequiredPreserved=false",
+        "nativeMetadata missingFields=use_count,created_at,last_used_at,icon_url,is_discoverable,is_user_verification_required",
+        "nativeKey coreIdentityPreserved=true privateKeySelfContained=true keySigns=true signCountPreserved=true backupFlagsPreserved=true",
+        "nativeMetadata missingFields=none",
+        "managerMdbxToMdbx=MOVED unknownExtensionPreserved=true bigIntegerPreserved=true keySigns=true"
+      ]
+    },
+    "fd": {
+      "tests": 3,
+      "passed": 2,
+      "failed": 1,
+      "failure": "dedicated transfer missing native metadata",
+      "managerLocalRejectionReproduced": true,
+      "sourceRetained": true,
+      "signatureChecksPassed": true,
+      "nativeMdbxMovePreservedUnknownExtensionAndBigInteger": true,
+      "deviceRunnerSeconds": 2.412,
+      "driverSeconds": 4.658572099986486,
+      "testBuildSeconds": 39.047627899970394,
+      "apks": [
+        {
+          "kind": "app",
+          "sha256": "da5fe8a9b3df403d1dc987b2ee1d60c97d93d2e23b926db50b2c832051226bed",
+          "source": "reused autofill-return-target-332"
+        },
+        {
+          "kind": "test",
+          "sha256": "6c27b007d5283b7507ff7709e3b4103a48b9d9068f2a10ee51c048b8bd17f807",
+          "source": "current audit"
+        }
+      ],
+      "markers": [
+        "managerLocalToMdbx copy=REJECTED move=REJECTED exactScreenshotReason=true sourceRetained=true sourceSigns=true",
+        "nativeKey coreIdentityPreserved=true privateKeySelfContained=true keySigns=true signCountPreserved=true backupFlagsPreserved=true",
+        "sameCredential dedicatedRoute=MOVED nativeReopened=true keySigns=true folderPreserved=true useCountPreserved=false lastUsedPreserved=false discoverablePreserved=false verificationRequiredPreserved=false",
+        "nativeMetadata missingFields=use_count,created_at,last_used_at,icon_url,is_discoverable,is_user_verification_required",
+        "nativeKey coreIdentityPreserved=true privateKeySelfContained=true keySigns=true signCountPreserved=true backupFlagsPreserved=true",
+        "nativeMetadata missingFields=none",
+        "managerMdbxToMdbx=MOVED unknownExtensionPreserved=true bigIntegerPreserved=true keySigns=true"
+      ]
+    }
+  },
+  "limitations": [
+    "331 source only, no 331 runtime",
+    "repository entry points, not full click-through UI",
+    "synthetic EC signature, not a real-site WebAuthn login",
+    "no R8/OEM/hardware-bound/complete bound-project coverage"
+  ]
+}

@@ -108,6 +108,24 @@ class TrashNavigationTest {
         compose.onNodeWithText("$prefix other database").assertDoesNotExist()
     }
 
+    @Test fun vaultListMenuKeepsLocalScopeAndQuickActions() {
+        runBlocking { settings.updateVaultOverviewEnabled(false) }
+        addDeletedPassword("local")
+        addDeletedPassword("other database", bitwardenVaultId = Long.MAX_VALUE)
+        showMain(startTab = 0)
+        compose.onNodeWithContentDescription(context.getString(R.string.more_options)).performClick()
+        settleFrames()
+        action(R.string.passkey_scan_qr_menu_title).assertIsDisplayed()
+        action(R.string.archive_page_title).assertIsDisplayed()
+        val dir = File(context.filesDir, "top-menu").apply { mkdirs() }
+        File(dir, "vault-list.png").outputStream().use {
+            compose.onNode(isPopup()).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        action(R.string.timeline_trash_title).performClick()
+        awaitText("$prefix local")
+        compose.onNodeWithText("$prefix other database").assertDoesNotExist()
+    }
+
     @Test fun trashKeepsItsDatabaseScopeBeforeDatabaseMetadataArrives() {
         addDeletedPassword("local")
         addDeletedPassword("bitwarden", bitwardenVaultId = Long.MAX_VALUE)
@@ -352,7 +370,7 @@ class TrashNavigationTest {
     private fun openTrash() {
         compose.onNodeWithContentDescription(context.getString(R.string.more_options)).performClick()
         compose.mainClock.advanceTimeBy(250)
-        compose.onNodeWithText(context.getString(R.string.timeline_trash_title)).performClick()
+        action(R.string.timeline_trash_title).performClick()
     }
 
     private fun awaitText(text: String) {

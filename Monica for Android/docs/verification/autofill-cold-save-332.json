@@ -1,0 +1,119 @@
+{
+  "edition": "main",
+  "version": "1.0.332",
+  "status": "verified-unreleased",
+  "scope": "Android client only; no KMP, MDBX format, schema or encryption changes",
+  "debugBuildSeconds": 208.83244399999967,
+  "jvmTests": 66,
+  "device": [
+    {
+      "label": "final-core02",
+      "tests": 38,
+      "runnerSeconds": 30.628,
+      "hostSeconds": 34.264818600029685
+    },
+    {
+      "label": "final-cold-seed03",
+      "tests": 1,
+      "runnerSeconds": 1.091,
+      "hostSeconds": 4.9776286999695
+    },
+    {
+      "label": "final-cold-save03",
+      "tests": 1,
+      "runnerSeconds": 4.426,
+      "hostSeconds": 8.511338100011926
+    }
+  ],
+  "releaseBuildSeconds": 451.391470600036,
+  "releaseSha256": "914befce8831d422e7d96d73ea51dfb536da9f9a04a61fc67ceede938948fc76",
+  "certificateSha256": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+  "abi": "x86_64",
+  "deviceApi": 35,
+  "upgrade": "331 Release -> initial 332 Release -> final 332 Release; same package, certificate, UID and firstInstallTime; no uninstall or data clear",
+  "releaseColdSave": "INSTRUMENTATION_RESULT: stream=PASS save PID=60125\n\nINSTRUMENTATION_CODE: -1",
+  "backupRestore": {
+    "passed": true,
+    "mode": "Replace Monica Local Library",
+    "keepLocalConfiguration": true,
+    "syntheticOld331Record": "ColdUpgrade331",
+    "verifiedOldValue": true,
+    "removedBeforeRestore": true,
+    "removedPid": "58412",
+    "coldReadbackPid": "59735",
+    "encryptedBackupCreatedBeforeFinalRebuild": true,
+    "restoreAndReadbackOnFinalRelease": true,
+    "evidence": [
+      "main-release-backup-created.json",
+      "main-final-release-backup-removed.json",
+      "main-final-release-backup-result.json",
+      "main-final-release-backup-restored.json"
+    ]
+  },
+  "sharedFiles": [
+    {
+      "path": "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenEditorAuthorization.kt",
+      "sha256": "1f359563358efcca33552dfd5641882bff3d5b1d9b924c239fd04dacbe941cf9"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordHistoryStore.kt",
+      "sha256": "5ec6db56bfa5902532164cb04f25badab7265496ef199d100a4f640a8938a383"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCipherSourceStore.kt",
+      "sha256": "b183316993d9e140c396d5c3625df14e36bd2034daca97d70b63987b01cd5b30"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt",
+      "sha256": "902ab91eb72066a9c4f3302e0e8ede206271ee5db0d258310859fce707ada765"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/credentialexchange/BitwardenAutofillEditorTest.kt",
+      "sha256": "267d225149b5dc71befe6bd0c9da910dc026e7e880182ce035a58140cf29de1f"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/credentialexchange/BitwardenAutofillAuthorizationTest.kt",
+      "sha256": "41a9f5b5dbd26b9a6a28d163a7a48193499c73d109f676a22501ece7e8ce936a"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/BitwardenAutofillColdProcessTest.kt",
+      "sha256": "124bba390f5f307c996783204095a49c86c990095e2fea339d3d60b009612651"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillFlowInstrumentedTest.kt",
+      "sha256": "c16c594a90023389a0f39eaba7718b03974019138db4839c13031ee87454ada5"
+    }
+  ],
+  "metadataChecks": [
+    {
+      "script": "check-fdroid-release.py",
+      "exit": 0
+    },
+    {
+      "script": "test_fdroid_release.py",
+      "exit": 0
+    }
+  ],
+  "limitations": [
+    "Synthetic data on MuMu API35 x86_64 only; no physical device/OEM validation",
+    "No live Bitwarden server/account or upload was exercised",
+    "Release probe opens the real non-exported save Activity; this is not a complete AutofillManager service trigger",
+    "Cold recovery requires the existing never-lock preference and a non-explicitly-locked account",
+    "Initial failures and fixture corrections are retained and disclosed in the Markdown report"
+  ],
+  "cleanup": {
+    "ownedTestUserRemoved": 17,
+    "originalUsersRetained": [
+      0,
+      10,
+      11,
+      12,
+      16
+    ],
+    "currentUser": 0,
+    "emulatorKeptRunning": true,
+    "reclaimedUnusedUnsignedApkBytes": 23190,
+    "firstRemoveAttempt": "Failed immediately after stop; confirmed stopped and retried successfully",
+    "retained": "Final acceptance APKs, unique initial/final R8 maps, sources, failed diagnostics and recovery materials"
+  }
+}

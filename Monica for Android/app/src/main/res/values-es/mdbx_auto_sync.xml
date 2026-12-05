@@ -3,4 +3,5 @@
     <string name="mdbx_auto_sync_enabled_hint">Subir al guardar; comprobar actualizaciones mientras está desbloqueado en primer plano</string>
     <string name="mdbx_auto_sync_manual_hint">Desactivado · Sincronizar manualmente cuando sea necesario</string>
     <string name="mdbx_auto_sync_title">Sincronización automática</string>
+    <string name="mdbx_remote_move_hint">Al mover una bóveda con sincronización incremental, copia tanto el archivo .mdbx como su carpeta .mdbx.sync. La carpeta contiene los cambios posteriores y los adjuntos.</string>
 </resources>

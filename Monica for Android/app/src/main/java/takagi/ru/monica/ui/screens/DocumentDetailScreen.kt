@@ -530,6 +530,7 @@ fun DocumentDetailScreen(
                     isSavingCardFace = true
                     val updatedData = data.copy(cardFace = edit.config)
                     viewModel.saveDocumentAcrossTargets(
+                        expectedMdbxRef = item.mdbxNativeRef,
                         id = item.id,
                         title = item.title,
                         documentData = updatedData,

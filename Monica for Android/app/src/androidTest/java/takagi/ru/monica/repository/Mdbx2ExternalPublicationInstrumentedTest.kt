@@ -145,27 +145,21 @@ class Mdbx2ExternalPublicationInstrumentedTest {
                 )
             )
         )
+        val wasUnlocked = takagi.ru.monica.security.SessionManager.isUnlocked.value
+        val wasForeground = Mdbx2NativeReadSessions.isForeground
+        takagi.ru.monica.security.SessionManager.markUnlocked()
+        Mdbx2NativeReadSessions.updateForeground(true)
         try {
             fixture.selectDevice("external-test-device-a")
-            fixture.repositoryA.upsertPasswords(
-                listOf(
-                    testEntry(
-                        id = SHARED_ENTRY_ID,
-                        databaseId = fixture.databaseAId,
-                        title = "Shared from A"
-                    )
-                )
-            )
+            val objectA = fixture.repositoryA.nativeBrowser(fixture.databaseAId).objects.values.single()
+            val originalA = fixture.repositoryA.nativeObject(fixture.databaseAId, objectA.id)
+            fixture.repositoryA.saveNativeObject(fixture.databaseAId, originalA, "Shared from A",
+                originalA.summary.type, originalA.payload)
             fixture.selectDevice("external-test-device-b")
-            fixture.repositoryB.upsertPasswords(
-                listOf(
-                    testEntry(
-                        id = SHARED_ENTRY_ID,
-                        databaseId = fixture.databaseBId,
-                        title = "Shared from B"
-                    )
-                )
-            )
+            val objectB = fixture.repositoryB.nativeBrowser(fixture.databaseBId).objects.values.single()
+            val originalB = fixture.repositoryB.nativeObject(fixture.databaseBId, objectB.id)
+            fixture.repositoryB.saveNativeObject(fixture.databaseBId, originalB, "Shared from B",
+                originalB.summary.type, originalB.payload)
 
             val finalDatabaseId = fixture.importPublishedVault()
             val conflicts = fixture.repositoryA.listConflicts(finalDatabaseId)
@@ -175,6 +169,8 @@ class Mdbx2ExternalPublicationInstrumentedTest {
             assertTrue(conflicts.all { it.incomingCommitId.isNotBlank() })
         } finally {
             fixture.close()
+            Mdbx2NativeReadSessions.updateForeground(wasForeground)
+            if (!wasUnlocked) takagi.ru.monica.security.SessionManager.markLocked()
         }
     }
 
@@ -376,20 +372,24 @@ class Mdbx2ExternalPublicationInstrumentedTest {
         }
     }
 
-    private fun invokePublishMainFile(
+    private suspend fun invokePublishMainFile(
         storage: Mdbx2ExternalStorage,
         targetUri: Uri,
         workingCopy: File
     ) {
         val method = Mdbx2ExternalStorage::class.java.getDeclaredMethod(
-            "publishMainFile",
-            Uri::class.java,
-            File::class.java
+            "publishMainFile", Uri::class.java, File::class.java,
+            kotlin.jvm.functions.Function2::class.java, kotlin.coroutines.Continuation::class.java
         ).apply { isAccessible = true }
-        try {
-            method.invoke(storage, targetUri, workingCopy)
-        } catch (error: InvocationTargetException) {
-            throw error.targetException
+        val prepared: suspend (File) -> Unit = {}
+        kotlin.coroutines.suspendCoroutine<Any?> { continuation ->
+            try {
+                val result = method.invoke(storage, targetUri, workingCopy, prepared, continuation)
+                if (result !== kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED)
+                    continuation.resumeWith(Result.success(result))
+            } catch (error: InvocationTargetException) {
+                continuation.resumeWith(Result.failure(error.targetException))
+            }
         }
     }
 

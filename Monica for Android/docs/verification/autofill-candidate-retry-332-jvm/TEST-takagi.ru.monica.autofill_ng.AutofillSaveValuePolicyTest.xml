@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="takagi.ru.monica.autofill_ng.AutofillSaveValuePolicyTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-11-28T06:54:51.909Z" hostname="JOYIN" time="0.008">
+  <properties/>
+  <testcase name="unicodeAndLongPasswordsAreSavedVerbatimRegardlessOfFieldOrder" classname="takagi.ru.monica.autofill_ng.AutofillSaveValuePolicyTest" time="0.008"/>
+  <testcase name="missingOrMismatchedConfirmationDoesNotSaveOldPassword" classname="takagi.ru.monica.autofill_ng.AutofillSaveValuePolicyTest" time="0.0"/>
+  <testcase name="changePasswordSavesNewValueIncludingIntentionalWhitespace" classname="takagi.ru.monica.autofill_ng.AutofillSaveValuePolicyTest" time="0.0"/>
+  <testcase name="legacyLoginRemainsSavableButOtpAndAccountOnlyDoNot" classname="takagi.ru.monica.autofill_ng.AutofillSaveValuePolicyTest" time="0.0"/>
+  <testcase name="confirmationIsExactWithoutUnicodeNormalizationOrWhitespaceTrimming" classname="takagi.ru.monica.autofill_ng.AutofillSaveValuePolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
