@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -32,11 +34,12 @@ internal fun AutofillSaveScopeSetting(
     mdbx: List<LocalMdbxDatabase>?,
     onSave: (AutofillSaveScope) -> Unit,
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     var open by remember { mutableStateOf(false) }
     val ready = value != null && keepass != null && bitwarden != null && mdbx != null
     val choices = listOf(AutofillSettingsChoice("local", stringResource(R.string.filter_monica))) +
         bitwarden.orEmpty().map { AutofillSettingsChoice("bitwarden:${it.id}",
-            "Bitwarden · ${it.displayName?.takeIf(String::isNotBlank) ?: it.email}", it.email) } +
+            "Bitwarden · ${it.displayLabel(vaultRemarks)}", it.serverUrl) } +
         keepass.orEmpty().map { AutofillSettingsChoice("keepass:${it.id}", "KeePass · ${it.name}") } +
         mdbx.orEmpty().map { AutofillSettingsChoice("mdbx:${it.id}", "MDBX · ${it.name}") }
     SettingsPanelRow(

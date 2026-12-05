@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Storage
@@ -32,6 +34,7 @@ internal fun AutofillSourceSettings(
     onMdbxSelected: (Long?) -> Unit = {},
     defaultsReady: Boolean = true,
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     var picker by remember { mutableStateOf<AutofillSourcePicker?>(null) }
     val allDatabases = stringResource(R.string.password_picker_all_databases)
     val allVaults = stringResource(R.string.password_picker_all_vaults)
@@ -45,7 +48,7 @@ internal fun AutofillSourceSettings(
     val bitwardenLabel = when {
         bitwardenVaults == null -> loading
         bitwardenId == null -> allVaults
-        else -> bitwardenVaults.firstOrNull { it.id == bitwardenId }?.displayLabel() ?: unavailable
+        else -> bitwardenVaults.firstOrNull { it.id == bitwardenId }?.displayLabel(vaultRemarks) ?: unavailable
     }
     val mdbxLabel = when {
         mdbxDatabases == null -> loading
@@ -94,7 +97,7 @@ internal fun AutofillSourceSettings(
             onDismiss = { picker = null })
         AutofillSourcePicker.BITWARDEN -> AutofillSettingsChoiceSheet(
             stringResource(R.string.autofill_v2_default_bitwarden_title), stringResource(R.string.autofill_v2_default_bitwarden_desc),
-            listOf(AutofillSettingsChoice("all", allVaults)) + bitwardenVaults.orEmpty().map { AutofillSettingsChoice(it.id.toString(), it.displayLabel()) },
+            listOf(AutofillSettingsChoice("all", allVaults)) + bitwardenVaults.orEmpty().map { AutofillSettingsChoice(it.id.toString(), it.displayLabel(vaultRemarks)) },
             bitwardenId?.toString() ?: "all",
             onSelect = { key -> onBitwardenSelected(if (key == "all") null else key.toLong()); picker = null },
             onDismiss = { picker = null })
@@ -116,5 +119,3 @@ private fun AutofillDefaultSourceFilter.label(): String = stringResource(when (t
     AutofillDefaultSourceFilter.BITWARDEN -> R.string.filter_bitwarden
     AutofillDefaultSourceFilter.MDBX -> R.string.filter_mdbx
 })
-
-private fun BitwardenVault.displayLabel(): String = displayName?.takeIf { it.isNotBlank() }?.let { "$it ($email)" } ?: email

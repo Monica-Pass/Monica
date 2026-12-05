@@ -128,11 +128,12 @@ class BitwardenSettingsDesignTest {
 
     @Test fun textBoundsGuardRejectsActualSingleLineClipping() {
         val label = "Synthetic text that cannot fit in this narrow single line"
-        show { androidx.compose.material3.Text(label, Modifier.width(80.dp), maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Clip) }
+        show { androidx.compose.foundation.layout.Box { androidx.compose.material3.Text(label, Modifier.width(80.dp), maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Clip) } }
         val results = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(label).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
         assertTrue(results.isNotEmpty())
+        assertTrue("Negative fixture must actually be narrow", results.all { it.size.width <= with(it.layoutInput.density) { 81.dp.roundToPx() } })
         assertTrue("The guard must reject real truncation", results.none(::textFits))
     }
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bitwarden_vault_remark">Anzeigename des Tresors</string>
+    <string name="bitwarden_vault_remark_hint">Nur auf diesem Gerät. Leer lassen, um den Benutzernamen oder ersatzweise die E-Mail-Adresse zu verwenden.</string>
+</resources>

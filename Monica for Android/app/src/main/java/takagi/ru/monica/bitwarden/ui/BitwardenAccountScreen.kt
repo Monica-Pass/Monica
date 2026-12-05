@@ -1,5 +1,7 @@
 package takagi.ru.monica.bitwarden.ui
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.ui.navigation.MonicaPageContent
 
 import android.content.Intent
@@ -41,6 +43,7 @@ import takagi.ru.monica.security.SessionManager
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BitwardenAccountScreen(viewModel: BitwardenViewModel, vaultId: Long, onNavigateBack: () -> Unit) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val vaults by viewModel.vaults.collectAsState()
     val loginState by viewModel.loginState.collectAsState()
     val vault = vaults.firstOrNull { it.id == vaultId }
@@ -237,7 +240,7 @@ fun BitwardenAccountScreen(viewModel: BitwardenViewModel, vaultId: Long, onNavig
     }) { padding ->
         BitwardenAccountContent(
             modifier = Modifier.fillMaxSize().padding(padding),
-            displayName = vault?.displayName, email = vault?.email.orEmpty(), serverUrl = vault?.serverUrl.orEmpty(),
+            displayName = vault?.displayLabel(vaultRemarks), email = vault?.email.orEmpty(), serverUrl = vault?.serverUrl.orEmpty(),
             devices = if (unlocked && resumed) devices else emptyList(), busy = busy && unlocked,
             error = if (unlocked) error else stringResource(R.string.legacy_ui_vault_locked),
             onFingerprint = { if (fingerprintSessionCurrent()) showFingerprint = true },

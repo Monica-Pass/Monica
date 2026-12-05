@@ -165,6 +165,8 @@ enum class Setting(
         listOf(R.string.settings_title, R.string.sync_backup_title), summaryRes = R.string.webdav_backup_description),
     ONEDRIVE_BACKUP_TITLE(R.string.onedrive_backup_title, Screen.SyncBackup.route,
         listOf(R.string.settings_title, R.string.sync_backup_title), summaryRes = R.string.onedrive_backup_description),
+    BITWARDEN_VAULT_REMARK(R.string.bitwarden_vault_remark, Screen.SyncBackup.route,
+        listOf(R.string.settings_title, R.string.sync_backup_title, R.string.sync_backup_bitwarden_sync_title), summaryRes = R.string.bitwarden_vault_remark_hint),
     SYNC_BACKUP_BITWARDEN_SYNC_TITLE(R.string.sync_backup_bitwarden_sync_title, Screen.SyncBackup.route,
         listOf(R.string.settings_title, R.string.sync_backup_title), summaryRes = R.string.sync_backup_bitwarden_sync_desc),
     LOCAL_KEEPASS_DATABASE(R.string.local_keepass_database, Screen.SyncBackup.route,

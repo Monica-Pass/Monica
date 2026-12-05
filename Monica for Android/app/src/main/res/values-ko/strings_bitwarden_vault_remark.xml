@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bitwarden_vault_remark">데이터베이스 별칭</string>
+    <string name="bitwarden_vault_remark_hint">이 기기에만 저장됩니다. 비워 두면 사용자 이름을 표시하고, 이름이 없으면 이메일을 표시합니다.</string>
+</resources>

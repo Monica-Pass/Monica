@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bitwarden_vault_remark">Tên gợi nhớ cơ sở dữ liệu</string>
+    <string name="bitwarden_vault_remark_hint">Chỉ trên thiết bị này. Để trống để dùng tên người dùng, nếu không có thì dùng email.</string>
+</resources>

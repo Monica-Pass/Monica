@@ -1,6 +1,8 @@
 package takagi.ru.monica.ui.components
 
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 import androidx.compose.runtime.setValue
@@ -160,6 +162,7 @@ fun UnifiedMoveToCategoryBottomSheet(
     onTargetSelected: (UnifiedMoveCategoryTarget, UnifiedMoveAction) -> Unit
 ) {
     if (!visible) return
+    val vaultRemarks = rememberBitwardenVaultRemarks()
 
     val selectedAction = remember { mutableStateOf(if (allowMove) UnifiedMoveAction.MOVE else UnifiedMoveAction.COPY) }
     val blockedKeePassOperation = remember { mutableStateOf<KeePassUnavailableMoveState?>(null) }
@@ -178,7 +181,7 @@ fun UnifiedMoveToCategoryBottomSheet(
         }
     }
 
-    val sources = remember(keepassDatabases, mdbxDatabases, bitwardenVaults, allowLocalTarget) {
+    val sources = remember(vaultRemarks, keepassDatabases, mdbxDatabases, bitwardenVaults, allowLocalTarget) {
         buildList {
             if (allowLocalTarget) add(MovePickerSource.MonicaLocal)
             keepassDatabases.forEach { add(MovePickerSource.KeePassDatabase(it)) }
@@ -232,7 +235,7 @@ fun UnifiedMoveToCategoryBottomSheet(
             MovePickerSource.MonicaLocal -> monicaLabel
             is MovePickerSource.KeePassDatabase -> source.database.name
             is MovePickerSource.MdbxDatabase -> source.database.name
-            is MovePickerSource.BitwardenVaultSource -> source.vault.displayName ?: source.vault.email
+            is MovePickerSource.BitwardenVaultSource -> source.vault.displayLabel(vaultRemarks)
         }
     }
 
@@ -268,7 +271,7 @@ fun UnifiedMoveToCategoryBottomSheet(
                 MdbxSourceType.REMOTE_WEBDAV -> "WebDAV"
                 MdbxSourceType.REMOTE_ONEDRIVE -> "OneDrive"
             }
-            is MovePickerSource.BitwardenVaultSource -> if (source.vault.isDefault) defaultLabel else source.vault.email
+            is MovePickerSource.BitwardenVaultSource -> if (source.vault.isDefault) defaultLabel else source.vault.serverUrl
         }
     }
 
@@ -312,7 +315,7 @@ fun UnifiedMoveToCategoryBottomSheet(
             )
             is MovePickerSource.BitwardenVaultSource -> stageTarget(
                 target = UnifiedMoveCategoryTarget.BitwardenVaultTarget(source.vault.id),
-                label = "${source.vault.email} / $bitwardenRootLabel"
+                label = "${source.vault.displayLabel(vaultRemarks)} / $bitwardenRootLabel"
             )
         }
     }
@@ -455,7 +458,7 @@ fun UnifiedMoveToCategoryBottomSheet(
                 add(
                     MovePickerTarget(
                         target = UnifiedMoveCategoryTarget.BitwardenVaultTarget(source.vault.id),
-                        label = "${source.vault.email} / $bitwardenRootLabel",
+                        label = "${source.vault.displayLabel(vaultRemarks)} / $bitwardenRootLabel",
                         title = bitwardenRootLabel,
                         icon = Icons.Default.FolderOff
                     )
@@ -468,7 +471,7 @@ fun UnifiedMoveToCategoryBottomSheet(
                                     vaultId = source.vault.id,
                                     folderId = folder.bitwardenFolderId
                                 ),
-                                label = "${source.vault.email} / ${folder.name}",
+                                label = "${source.vault.displayLabel(vaultRemarks)} / ${folder.name}",
                                 title = folder.name,
                                 icon = Icons.Default.Folder
                             )

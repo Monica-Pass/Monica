@@ -3758,7 +3758,8 @@ fun MonicaContent(
                     database.localKeePassDatabaseDao(),
                     database.bitwardenVaultDao(),
                     database.passkeyDao(),
-                    passkeySupportCatalog
+                    passkeySupportCatalog,
+                    labelContext = context.applicationContext
                 )
             }
             val securitySettings by settingsViewModel.settings.collectAsState()

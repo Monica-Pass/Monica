@@ -1,5 +1,6 @@
 package takagi.ru.monica.credentialexchange
 
+import takagi.ru.monica.bitwarden.BitwardenVaultLabels
 import takagi.ru.monica.repository.MdbxPasskeyPayload
 
 
@@ -561,8 +562,8 @@ class ImportDestinationWriter(
                 db.bitwardenVaultDao().getAllVaults().forEach { vault ->
                     val unlocked = vault.isConnected && bw.isVaultUnlocked(vault.id)
                     add(ImportDestinationOption(ImportDestination(ImportDestinationKind.BITWARDEN, vault.id),
-                        vault.displayName ?: vault.email,
-                        if (unlocked) "Bitwarden · ${vault.email}" else context.getString(R.string.exchange_destination_unlock), unlocked))
+                        BitwardenVaultLabels.label(context, vault),
+                        if (unlocked) "Bitwarden · ${vault.serverUrl}" else context.getString(R.string.exchange_destination_unlock), unlocked))
                 }
             }
         }

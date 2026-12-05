@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bitwarden_vault_remark">Apelido do banco de dados</string>
+    <string name="bitwarden_vault_remark_hint">Somente neste dispositivo. Deixe em branco para usar o nome de usuário ou, se não houver, o e-mail.</string>
+</resources>

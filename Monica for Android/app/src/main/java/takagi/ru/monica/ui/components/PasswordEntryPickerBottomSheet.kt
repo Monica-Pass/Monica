@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.components
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +86,7 @@ fun PasswordEntryPickerBottomSheet(
     onSelect: (PasswordEntry) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     if (!visible) return
 
     val context = LocalContext.current
@@ -120,9 +123,9 @@ fun PasswordEntryPickerBottomSheet(
     val mdbxNameById = remember(mdbxDatabases) {
         mdbxDatabases.associate { it.id to it.name }
     }
-    val vaultLabelById = remember(bitwardenVaults) {
+    val vaultLabelById = remember(vaultRemarks, bitwardenVaults) {
         bitwardenVaults.associate { vault ->
-            val label = vault.displayName?.takeIf { it.isNotBlank() } ?: vault.email
+            val label = vault.displayLabel(vaultRemarks)
             vault.id to label
         }
     }

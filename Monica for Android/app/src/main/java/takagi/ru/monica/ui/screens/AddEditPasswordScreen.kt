@@ -1,6 +1,8 @@
 package takagi.ru.monica.ui.screens
 
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.data.model.CredentialExchangeMetadata
 
 import takagi.ru.monica.data.passwordProjectKey
@@ -5292,6 +5294,7 @@ private fun PasswordTotpBindingPickerBottomSheet(
     onSelect: (PasswordTotpBindingCandidate) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     if (!visible) return
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -5328,9 +5331,9 @@ private fun PasswordTotpBindingPickerBottomSheet(
     val mdbxNameById = remember(mdbxDatabases) {
         mdbxDatabases.associate { it.id to it.name }
     }
-    val vaultLabelById = remember(bitwardenVaults) {
+    val vaultLabelById = remember(vaultRemarks, bitwardenVaults) {
         bitwardenVaults.associate { vault ->
-            val label = vault.displayName?.takeIf { it.isNotBlank() } ?: vault.email
+            val label = vault.displayLabel(vaultRemarks)
             vault.id to label
         }
     }

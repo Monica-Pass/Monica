@@ -1,5 +1,7 @@
 package takagi.ru.monica.ime
 
+import takagi.ru.monica.bitwarden.displayLabel
+import takagi.ru.monica.bitwarden.BitwardenVaultLabels
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
@@ -532,10 +534,10 @@ open class MonicaInputMethodService : InputMethodService() {
                         }
                     }
                     .distinctUntilChanged(),
-                    database.bitwardenVaultDao().getAllVaultsFlow()
-                    .map { vaults ->
+                    combine(database.bitwardenVaultDao().getAllVaultsFlow(),
+                        BitwardenVaultLabels.observe(this@MonicaInputMethodService)) { vaults, remarks ->
                         vaults.map { vault ->
-                            Triple(vault.id, vault.email, vault.displayName.orEmpty())
+                            Triple(vault.id, vault.email, vault.displayLabel(remarks))
                         }
                     }
                     .distinctUntilChanged(),
@@ -830,10 +832,12 @@ open class MonicaInputMethodService : InputMethodService() {
             val keepassDatabases = database.localKeePassDatabaseDao().getAllDatabasesSync()
             val mdbxDatabases = database.localMdbxDatabaseDao().getAvailableDatabasesSnapshot()
             val bitwardenVaults = database.bitwardenVaultDao().getAllVaults()
+            val vaultRemarks = BitwardenVaultLabels.observe(this).first()
             val keepassLookup = keepassDatabases.associateBy { it.id }
             val mdbxLookup = mdbxDatabases.associateBy { it.id }
-            val bitwardenLookup = bitwardenVaults.associateBy { it.id }
+            val bitwardenLookup = bitwardenVaults.associate { it.id to it.displayLabel(vaultRemarks) }
             val databaseOptions = buildDatabaseOptions(
+                vaultRemarks = vaultRemarks,
                 localLabel = localLabel,
                 keepassLabel = keepassLabel,
                 mdbxLabel = mdbxLabel,
@@ -973,7 +977,7 @@ open class MonicaInputMethodService : InputMethodService() {
         passwordEntries: List<ImePasswordRow>,
         keepassLookup: Map<Long, LocalKeePassDatabase>,
         mdbxLookup: Map<Long, LocalMdbxDatabase>,
-        bitwardenLookup: Map<Long, BitwardenVault>,
+        bitwardenLookup: Map<Long, String>,
         localLabel: String,
         keepassLabel: String,
         mdbxLabel: String,
@@ -1031,7 +1035,7 @@ open class MonicaInputMethodService : InputMethodService() {
         secureItems: List<SecureItem>,
         keepassLookup: Map<Long, LocalKeePassDatabase>,
         mdbxLookup: Map<Long, LocalMdbxDatabase>,
-        bitwardenLookup: Map<Long, BitwardenVault>,
+        bitwardenLookup: Map<Long, String>,
         localLabel: String,
         keepassLabel: String,
         mdbxLabel: String,
@@ -1070,7 +1074,7 @@ open class MonicaInputMethodService : InputMethodService() {
     private fun SecureItem.toImeAuthenticatorEntryOrNull(
         keepassLookup: Map<Long, LocalKeePassDatabase>,
         mdbxLookup: Map<Long, LocalMdbxDatabase>,
-        bitwardenLookup: Map<Long, BitwardenVault>,
+        bitwardenLookup: Map<Long, String>,
         localLabel: String,
         keepassLabel: String,
         mdbxLabel: String,
@@ -1209,7 +1213,7 @@ open class MonicaInputMethodService : InputMethodService() {
     private fun ImePasswordRow.toVirtualImeAuthenticatorEntryOrNull(
         keepassLookup: Map<Long, LocalKeePassDatabase>,
         mdbxLookup: Map<Long, LocalMdbxDatabase>,
-        bitwardenLookup: Map<Long, BitwardenVault>,
+        bitwardenLookup: Map<Long, String>,
         localLabel: String,
         keepassLabel: String,
         mdbxLabel: String,
@@ -1267,7 +1271,7 @@ open class MonicaInputMethodService : InputMethodService() {
     private fun SecureItem.toImeCardWalletEntryOrNull(
         keepassLookup: Map<Long, LocalKeePassDatabase>,
         mdbxLookup: Map<Long, LocalMdbxDatabase>,
-        bitwardenLookup: Map<Long, BitwardenVault>,
+        bitwardenLookup: Map<Long, String>,
         localLabel: String,
         keepassLabel: String,
         mdbxLabel: String,
@@ -1301,7 +1305,7 @@ open class MonicaInputMethodService : InputMethodService() {
 
     private fun SecureItem.toImeBillingAddressEntryOrNull(
         keepassLookup: Map<Long, LocalKeePassDatabase>, mdbxLookup: Map<Long, LocalMdbxDatabase>,
-        bitwardenLookup: Map<Long, BitwardenVault>, localLabel: String, keepassLabel: String,
+        bitwardenLookup: Map<Long, String>, localLabel: String, keepassLabel: String,
         mdbxLabel: String, bitwardenLabel: String
     ): MonicaImeCardWalletEntry? {
         val data = takagi.ru.monica.autofill_ng.parseBillingAddressCandidate(
@@ -1329,7 +1333,7 @@ open class MonicaInputMethodService : InputMethodService() {
     private fun SecureItem.toImeBankCardEntryOrNull(
         keepassLookup: Map<Long, LocalKeePassDatabase>,
         mdbxLookup: Map<Long, LocalMdbxDatabase>,
-        bitwardenLookup: Map<Long, BitwardenVault>,
+        bitwardenLookup: Map<Long, String>,
         localLabel: String,
         keepassLabel: String,
         mdbxLabel: String,
@@ -1384,7 +1388,7 @@ open class MonicaInputMethodService : InputMethodService() {
     private fun SecureItem.toImeDocumentEntryOrNull(
         keepassLookup: Map<Long, LocalKeePassDatabase>,
         mdbxLookup: Map<Long, LocalMdbxDatabase>,
-        bitwardenLookup: Map<Long, BitwardenVault>,
+        bitwardenLookup: Map<Long, String>,
         localLabel: String,
         keepassLabel: String,
         mdbxLabel: String,
@@ -1430,7 +1434,7 @@ open class MonicaInputMethodService : InputMethodService() {
     private fun ImePasswordRow.toImeEntryOrNull(
         keepassLookup: Map<Long, LocalKeePassDatabase>,
         mdbxLookup: Map<Long, LocalMdbxDatabase>,
-        bitwardenLookup: Map<Long, BitwardenVault>,
+        bitwardenLookup: Map<Long, String>,
         localLabel: String,
         keepassLabel: String,
         mdbxLabel: String,
@@ -1475,7 +1479,7 @@ open class MonicaInputMethodService : InputMethodService() {
         entry: ImePasswordRow,
         keepassLookup: Map<Long, LocalKeePassDatabase>,
         mdbxLookup: Map<Long, LocalMdbxDatabase>,
-        bitwardenLookup: Map<Long, BitwardenVault>,
+        bitwardenLookup: Map<Long, String>,
         localLabel: String,
         keepassLabel: String,
         mdbxLabel: String,
@@ -1483,9 +1487,7 @@ open class MonicaInputMethodService : InputMethodService() {
     ): String {
         return when {
             entry.bitwardenVaultId != null -> {
-                val vaultName = bitwardenLookup[entry.bitwardenVaultId]?.displayName
-                    ?.takeIf { it.isNotBlank() }
-                    ?: bitwardenLookup[entry.bitwardenVaultId]?.email
+                val vaultName = bitwardenLookup[entry.bitwardenVaultId]
                 listOf(bitwardenLabel, vaultName).filterNotNull().joinToString(" · ")
             }
             entry.keepassDatabaseId != null -> {
@@ -1504,7 +1506,7 @@ open class MonicaInputMethodService : InputMethodService() {
         item: SecureItem,
         keepassLookup: Map<Long, LocalKeePassDatabase>,
         mdbxLookup: Map<Long, LocalMdbxDatabase>,
-        bitwardenLookup: Map<Long, BitwardenVault>,
+        bitwardenLookup: Map<Long, String>,
         localLabel: String,
         keepassLabel: String,
         mdbxLabel: String,
@@ -1512,9 +1514,7 @@ open class MonicaInputMethodService : InputMethodService() {
     ): String {
         return when {
             item.bitwardenVaultId != null -> {
-                val vaultName = bitwardenLookup[item.bitwardenVaultId]?.displayName
-                    ?.takeIf { it.isNotBlank() }
-                    ?: bitwardenLookup[item.bitwardenVaultId]?.email
+                val vaultName = bitwardenLookup[item.bitwardenVaultId]
                 listOf(bitwardenLabel, vaultName).filterNotNull().joinToString(" · ")
             }
             item.keepassDatabaseId != null -> {
@@ -1599,7 +1599,8 @@ open class MonicaInputMethodService : InputMethodService() {
         allDatabasesLabel: String,
         keepassDatabases: List<LocalKeePassDatabase>,
         mdbxDatabases: List<LocalMdbxDatabase>,
-        bitwardenVaults: List<BitwardenVault>
+        bitwardenVaults: List<BitwardenVault>,
+        vaultRemarks: Map<String, String> = emptyMap(),
     ): List<MonicaImeDatabaseOption> {
         return buildList {
             add(MonicaImeDatabaseOption(MonicaImeDatabaseScope.All, allDatabasesLabel))
@@ -1635,10 +1636,10 @@ open class MonicaInputMethodService : InputMethodService() {
             bitwardenVaults
                 .sortedWith(
                     compareByDescending<BitwardenVault> { it.isDefault }
-                        .thenBy { (it.displayName ?: it.email).lowercase() }
+                        .thenBy { it.displayLabel(vaultRemarks).lowercase() }
                 )
                 .forEach { vault ->
-                    val vaultName = vault.displayName?.takeIf { it.isNotBlank() } ?: vault.email
+                    val vaultName = vault.displayLabel(vaultRemarks)
                     add(
                         MonicaImeDatabaseOption(
                             scope = MonicaImeDatabaseScope.Bitwarden(vault.id),
@@ -1980,6 +1981,6 @@ private data class ImeVaultSourceCache(
     val passwordIndex: ImePasswordIndex,
     val keepassLookup: Map<Long, LocalKeePassDatabase>,
     val mdbxLookup: Map<Long, LocalMdbxDatabase>,
-    val bitwardenLookup: Map<Long, BitwardenVault>,
+    val bitwardenLookup: Map<Long, String>,
     val databaseOptions: List<MonicaImeDatabaseOption>,
 )

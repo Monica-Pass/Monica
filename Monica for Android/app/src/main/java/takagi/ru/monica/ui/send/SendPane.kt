@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.ui.common.layout.AdaptiveListDetailLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +57,7 @@ internal fun SendPane(
     showStandaloneSettingsEntry: Boolean = false,
     onOpenStandaloneSettings: () -> Unit = {}
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val vaults by bitwardenViewModel.vaults.collectAsState()
     val activeVault by bitwardenViewModel.activeVault.collectAsState()
     val unlockStateByVault by bitwardenViewModel.unlockStateByVault.collectAsState()
@@ -110,7 +113,7 @@ internal fun SendPane(
                     val labelVault = vaults.firstOrNull { it.id == selectedSend.vaultId }
                         ?: activeVault?.takeIf { it.id == selectedSend.vaultId }
                     val vaultLabel = labelVault?.let {
-                        it.displayName?.takeIf { name -> name.isNotBlank() } ?: it.email
+                        it.displayLabel(vaultRemarks)
                     }.orEmpty()
                     SendDetailPane(
                         send = selectedSend,

@@ -292,7 +292,8 @@ class StoragePickerPresentationTest {
     }
 
     private fun longList(font: Float, scale: Float, dark: Boolean, rtl: Boolean) {
-        val name = "Synthetic shared database with a long complete display name"
+        // Force wrapping even on a wide MuMu viewport at the compact density.
+        val name = "Synthetic shared database with a long complete display name ".repeat(3).trim()
         val density = show(confirm = true, font = font, scale = scale, dark = dark, rtl = rtl,
             dbs = listOf(LocalKeePassDatabase(11, name, "synthetic")),
             categories = (1L..80L).map { Category(it, "Folder $it with a readable full name") })
@@ -319,7 +320,16 @@ class StoragePickerPresentationTest {
             val layout = layouts.single()
             assertEquals(font, layout.layoutInput.density.fontScale, .001f)
             assertEquals(density, layout.layoutInput.density.density, .001f)
-            assertFalse(layout.hasVisualOverflow)
+            // RTL paragraphs may retain a wider constraint than the measured text node.
+            // Verify real glyph bounds and complete character coverage instead.
+            assertEquals(layout.layoutInput.text.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = false))
+            for (line in 0 until layout.lineCount) {
+                assertFalse(layout.isLineEllipsized(line))
+                assertTrue("Left glyph bound: ${layout.getLineLeft(line)}", layout.getLineLeft(line) >= -1f)
+                assertTrue("Right glyph bound: ${layout.getLineRight(line)} > ${layout.size.width}", layout.getLineRight(line) <= layout.size.width + 1f)
+                assertTrue(layout.getLineTop(line) >= -1f)
+                assertTrue(layout.getLineBottom(line) <= layout.size.height + 1f)
+            }
             assertTrue(layout.lineCount > 1)
         }
         capture(if (rtl) "compact-rtl" else "large-dark")

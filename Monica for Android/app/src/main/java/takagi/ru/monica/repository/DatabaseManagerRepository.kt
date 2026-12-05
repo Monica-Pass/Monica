@@ -1,5 +1,6 @@
 package takagi.ru.monica.repository
 
+import takagi.ru.monica.bitwarden.BitwardenVaultLabels
 import android.content.Context
 import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
@@ -44,7 +45,7 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
         val source = location.database
         if (source.kind == ImportDestinationKind.MDBX) mdbx.requireRoomMirrorAllowed(source.databaseId)
         val title = stores().firstOrNull { it.key == source }?.title
-            ?: source.bitwardenId?.let { db.bitwardenVaultDao().getVaultById(it)?.displayName ?: "Bitwarden" }
+            ?: source.bitwardenId?.let { db.bitwardenVaultDao().getVaultById(it)?.let { vault -> BitwardenVaultLabels.label(context, vault) } ?: "Bitwarden" }
             ?: error("Database unavailable")
         when (source.kind) {
             ImportDestinationKind.MDBX -> mdbx.nativeBrowser(source.databaseId).let {
