@@ -1685,6 +1685,9 @@ fun VaultV2Pane(
 	var categoryFolderTransferFailure by remember { mutableStateOf<Triple<Int, Int, String>?>(null) }
 	// U7/R8：删源前降级确认门宿主状态（本窗格全部批量移动路径共享渲染）。
 	val mappingDegradationGate = remember { takagi.ru.monica.ui.password.MappingDegradationGate() }
+	// 移动中止/删源失败的提示文案在组合期读取（配置感知），供失败分支的 Toast 使用。
+	val moveAbortedSourcesPreservedText = stringResource(R.string.entry_mapping_move_aborted_sources_preserved)
+	val moveSourceDeleteFailedText = stringResource(R.string.entry_mapping_move_source_delete_failed)
 	var pendingFolderScrollRestore by remember {
 		mutableStateOf<VaultV2FolderNavigationEntry?>(null)
 	}
@@ -4644,9 +4647,9 @@ fun VaultV2Pane(
 									context,
 									when (error) {
 										is takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException ->
-											context.getString(R.string.entry_mapping_move_aborted_sources_preserved)
+											moveAbortedSourcesPreservedText
 										is takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException ->
-											context.getString(R.string.entry_mapping_move_source_delete_failed)
+											moveSourceDeleteFailedText
 										else -> context.getString(
 											R.string.webdav_operation_failed,
 											error.message.orEmpty(),
