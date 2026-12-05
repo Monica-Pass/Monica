@@ -8,6 +8,38 @@ import org.junit.Test
 class WebDavUrlBuilderTest {
 
     @Test
+    fun backupDirectoryPreservesEncodedBaseSegmentsWithAndWithoutSubfolder() {
+        for (segment in listOf("team%23one", "team%3Fone", "team%2Fone", "literal%252Fname", "team%25one")) {
+            val base = "https://example.com/dav/$segment"
+            assertEquals(base, WebDavUrlBuilder.backupDirectory("$base/", false))
+            assertEquals("$base/Monica_Backups", WebDavUrlBuilder.backupDirectory(base, true))
+        }
+    }
+
+    @Test
+    fun backupDirectoryKeepsEncodedCustomNameWhenAlreadyInTheAddress() {
+        val base = "https://example.com/dav/team%23one"
+        assertEquals(base, WebDavUrlBuilder.backupDirectory(base, true, "team#one"))
+        assertEquals("https://example.com/dav/team%20backups",
+            WebDavUrlBuilder.backupDirectory("https://example.com/dav/team%20backups/", true, "team backups"))
+    }
+
+    @Test
+    fun backupDirectoryTreatsCustomFolderNamesAsCaseSensitive() {
+        assertEquals("https://example.com/dav/archives/Archives",
+            WebDavUrlBuilder.backupDirectory("https://example.com/dav/archives", true, "Archives"))
+        // Preserve the legacy default-directory compatibility behavior.
+        assertEquals("https://example.com/dav/monica_backups",
+            WebDavUrlBuilder.backupDirectory("https://example.com/dav/monica_backups", true))
+    }
+
+    @Test
+    fun backupDirectoryPreservesIpv6Authority() {
+        assertEquals("https://[::1]:8443/dav/Team",
+            WebDavUrlBuilder.backupDirectory("https://[::1]:8443/dav", true, "Team"))
+    }
+
+    @Test
     fun collectionItselfHandlesRelativeAbsoluteAndEncodedPathsWithoutHidingRealChildren() {
         val url = "https://example.com/dav/My%20Files"
         for (href in listOf("/dav/My%20Files/", "$url/", "./", "/dav/My%20%46iles/")) {

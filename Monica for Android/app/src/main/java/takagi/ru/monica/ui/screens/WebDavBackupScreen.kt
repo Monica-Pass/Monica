@@ -302,6 +302,8 @@ private class WebDavBackupScreenState(
         serverUrl = ""
         username = ""
         password = ""
+        useSubfolder = true
+        subfolderName = takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER
         backupList = emptyList()
     }
 }

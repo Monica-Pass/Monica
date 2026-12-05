@@ -156,9 +156,23 @@ object WebDavUrlBuilder {
         useSubfolder: Boolean,
         folderName: String = DEFAULT_BACKUP_FOLDER,
     ): String {
-        val base = normalizeServer(baseUrl)
-        if (!useSubfolder) return base
+        // Keep encoded path segments intact. normalizeServer's display-oriented
+        // decoding would turn %23 into a fragment and %2F into a path separator.
+        val raw = baseUrl.trim()
+        val withScheme = if (raw.contains("://")) raw else "https://$raw"
+        val parsed = withScheme.toHttpUrlOrNull()
+        requireNotNull(parsed) { "Invalid WebDAV server URL" }
+        val base = parsed.newBuilder()
+            .encodedPath(parsed.encodedPath.trimEnd('/').ifEmpty { "/" })
+            .query(null)
+            .fragment(null)
+            .build()
+        if (!useSubfolder) return base.toString().trimEnd('/')
         val name = folderName.trim().takeIf(::isValidBackupFolderName) ?: DEFAULT_BACKUP_FOLDER
-        return if (base.endsWith("/$name", ignoreCase = true)) base else join(base, name)
+        val lastSegment = base.pathSegments.lastOrNull()
+        val alreadyNamesFolder = lastSegment == name ||
+            (name == DEFAULT_BACKUP_FOLDER && lastSegment.equals(name, ignoreCase = true))
+        val directory = if (alreadyNamesFolder) base else base.newBuilder().addPathSegment(name).build()
+        return directory.toString().trimEnd('/')
     }
 }

@@ -4,8 +4,8 @@
 
 ## 中文
 
-- 暂无新增变更，后续更新将在此记录。
+- **WebDAV 备份目录**：支持关闭子目录、直接使用服务器地址，或自定义子目录名称；保留旧配置的默认目录。修正特殊字符转义、IPv6 地址和自定义目录大小写识别，避免备份写入错误位置。
 
 ## English
 
-- No changes yet. Upcoming updates will be recorded here.
+- **WebDAV backup directory**: Save directly at the server URL or choose a custom subfolder. Existing configurations retain the default directory. Preserve encoded path segments and IPv6 addresses, and distinguish custom folder names by case to avoid writing to the wrong location.

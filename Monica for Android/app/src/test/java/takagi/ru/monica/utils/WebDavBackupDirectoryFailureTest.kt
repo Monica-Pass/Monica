@@ -27,8 +27,7 @@ import takagi.ru.monica.webdav.WebDavGateway
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class, shadows = [
-    DeviceVaultProviderTest.SecureStoreShadow::class, DeviceVaultProviderTest.PreparedStoreShadow::class,
-    DeviceVaultProviderTest.SecurityShadow::class
+    DeviceVaultProviderTest.SecureStoreShadow::class, DeviceVaultProviderTest.PreparedStoreShadow::class
 ])
 class WebDavBackupDirectoryFailureTest {
     private val server = MockWebServer()
@@ -151,6 +150,49 @@ class WebDavBackupDirectoryFailureTest {
         }
     }
 
+    @Test fun encodedExistingAddressKeepsItsPathForProbeAndUpload() = runBlocking {
+        directoryResponse(MockResponse().setResponseCode(207))
+        val path = "/dav/team%23one/literal%252Fname"
+        assertTrue(helper(useSubfolder = false, basePath = path).uploadBackup(file).isSuccess)
+        assertEquals(path, server.takeRequest().path)
+        val uploaded = server.takeRequest()
+        assertEquals("PUT", uploaded.method)
+        assertTrue(uploaded.path.orEmpty(), uploaded.path.orEmpty().startsWith("$path/monica_backup_"))
+        assertArrayEquals(bytes, uploaded.body.readByteArray())
+    }
+
+    @Test fun encodedCustomDirectoryIsNotReinterpretedWhenTheAddressAlreadyNamesIt() = runBlocking {
+        directoryResponse(MockResponse().setResponseCode(207))
+        val path = "/dav/team%23one"
+        assertTrue(helper(folderName = "team#one", basePath = path).uploadBackup(file).isSuccess)
+        assertEquals(path, server.takeRequest().path)
+        assertTrue(server.takeRequest().path.orEmpty().startsWith("$path/monica_backup_"))
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun subfolderConfigurationSurvivesReloadAndClearRestoresLegacyDefaults() {
+        val context = RuntimeEnvironment.getApplication()
+        val helper = WebDavHelper(context)
+        helper.configure(server.url("/dav").toString(), "fixture-user", "fixture-password", false, "Team #2026")
+        val reloaded = WebDavHelper(context)
+        assertEquals(false, reloaded.getCurrentConfig()!!.useSubfolder)
+        assertEquals("Team #2026", reloaded.getCurrentConfig()!!.subfolderName)
+        reloaded.clearConfig()
+        assertNull(WebDavHelper(context).getCurrentConfig())
+        reloaded.configure(server.url("/dav").toString(), "fixture-user", "fixture-password")
+        assertEquals(true, WebDavHelper(context).getCurrentConfig()!!.useSubfolder)
+        assertEquals("Monica_Backups", WebDavHelper(context).getCurrentConfig()!!.subfolderName)
+    }
+
+    @Test fun oldPreferencesWithoutFolderKeysUseTheLegacyDirectory() {
+        val context = RuntimeEnvironment.getApplication()
+        WebDavHelper(context).configure(server.url("/dav").toString(), "fixture-user", "fixture-password", false, "Team")
+        context.getSharedPreferences("webdav_config", android.content.Context.MODE_PRIVATE).edit()
+            .remove("backup_subfolder_enabled").remove("backup_subfolder_name").commit()
+        assertEquals(true, WebDavHelper(context).getCurrentConfig()!!.useSubfolder)
+        assertEquals("Monica_Backups", WebDavHelper(context).getCurrentConfig()!!.subfolderName)
+    }
+
     private fun assertOnlyDirectoryCheck() {
         assertEquals("Directory uncertainty must not trigger MKCOL or PUT", 1, server.requestCount)
         assertEquals("PROPFIND", server.takeRequest(1, TimeUnit.SECONDS)?.method)
@@ -159,8 +201,9 @@ class WebDavBackupDirectoryFailureTest {
     private fun helper(
         useSubfolder: Boolean = true,
         folderName: String = "Monica_Backups",
+        basePath: String = "/dav",
     ): WebDavHelper {
-        val url = server.url("/dav").toString()
+        val url = server.url(basePath).toString()
         val credentials = WebDavCredentials("fixture-user", "fixture-password")
         val client = WebDavGateway.buildHttpClient(credentials, url).newBuilder()
             .readTimeout(100, TimeUnit.MILLISECONDS)

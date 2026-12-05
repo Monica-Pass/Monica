@@ -436,14 +436,18 @@ class CloudBackupUiTest {
             .performScrollTo()
             .assertIsDisplayed()
             .assertTextContains("Monica_Backups")
-        // The connection form has one toggle: storing backups in a subfolder.
-        compose.onNode(isToggleable()).performScrollTo().performClick()
+            .performTextReplacement("Team #2026")
+        Espresso.closeSoftKeyboard()
+        // F-Droid also has an HTTP opt-in toggle; select the folder option by its label.
+        val folderSwitch = isToggleable() and hasAnySibling(
+            hasText(label(R.string.webdav_backup_subfolder)))
+        compose.onNode(folderSwitch).performScrollTo().performClick()
         compose.onNodeWithTag("cloud_backup_subfolder_name").assertDoesNotExist()
-        compose.onNode(isToggleable()).performClick()
+        compose.onNode(folderSwitch).performClick()
         compose.onNodeWithTag("cloud_backup_subfolder_name")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertTextContains("Monica_Backups")
+            .assertTextContains("Team #2026")
         capture("webdav-subfolder-form")
     }
 
