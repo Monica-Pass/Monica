@@ -1191,6 +1191,13 @@
     <string name="webdav_connection_success">Соединение установлено</string>
     <string name="webdav_connection_failed">Ошибка соединения: %s</string>
     <string name="webdav_fill_all_fields">Введите URL сервера</string>
+    <string name="webdav_backup_subfolder">Сохранять в подпапке</string>
+    <string name="webdav_backup_subfolder_description">Резервные копии сохраняются в папке по адресу сервера. Отключите, чтобы писать прямо в адрес.</string>
+    <string name="webdav_backup_subfolder_name">Имя папки</string>
+    <string name="webdav_backup_subfolder_name_hint">Одно имя папки. Без / и \\</string>
+    <string name="webdav_backup_subfolder_name_required">Введите имя папки или отключите подпапку</string>
+    <string name="webdav_backup_subfolder_name_invalid">Имя папки не может содержать / или \\, а также быть . или ..</string>
+    <string name="webdav_backup_address_missing">Адрес сервера не существует: %1$s. Создайте его или включите подпапку.</string>
     <string name="webdav_backup_list">Список копий</string>
     <string name="webdav_no_backups">Копий не найдено</string>
     <string name="delete_backup">Удалить копию</string>

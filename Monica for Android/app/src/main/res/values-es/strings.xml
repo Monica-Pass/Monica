@@ -1677,6 +1677,13 @@
     <string name="webdav_connection_success">Conexión exitosa</string>
     <string name="webdav_connection_failed">Conexión fallida: %s</string>
     <string name="webdav_fill_all_fields">Ingrese el servidor URL</string>
+    <string name="webdav_backup_subfolder">Guardar en una subcarpeta</string>
+    <string name="webdav_backup_subfolder_description">Las copias se guardan en una carpeta dentro de la URL del servidor. Desactívalo para escribir directamente en la URL.</string>
+    <string name="webdav_backup_subfolder_name">Nombre de la carpeta</string>
+    <string name="webdav_backup_subfolder_name_hint">Un nombre de carpeta. Sin / ni \\</string>
+    <string name="webdav_backup_subfolder_name_required">Introduce un nombre de carpeta o desactiva la subcarpeta</string>
+    <string name="webdav_backup_subfolder_name_invalid">El nombre de la carpeta no puede contener / ni \\, ni ser . o ..</string>
+    <string name="webdav_backup_address_missing">La URL del servidor no existe: %1$s. Créala o activa la subcarpeta.</string>
     <string name="webdav_backup_list">Lista de copias de seguridad</string>
     <string name="webdav_no_backups">No se encontraron copias de seguridad</string>
     <string name="delete_backup">Eliminar copia de seguridad</string>

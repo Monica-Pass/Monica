@@ -126,4 +126,53 @@ object WebDavUrlBuilder {
             else "${parsed.host}:${parsed.port}"
         }.orEmpty()
     }
+
+    const val DEFAULT_BACKUP_FOLDER = "Monica_Backups"
+
+    /**
+     * 备份子目录名是否可以安全地用作单个路径段。
+     *
+     * 只允许一个非空段名；拒绝 `.`、`..` 以及包含 `/`、`\` 或控制字符的名字，
+     * 避免拼出用户指定范围之外的路径。
+     */
+    fun isValidBackupFolderName(name: String): Boolean {
+        val trimmed = name.trim()
+        return trimmed.isNotEmpty() &&
+            trimmed != "." &&
+            trimmed != ".." &&
+            trimmed.none { it == '/' || it == '\\' || it.isISOControl() }
+    }
+
+    /**
+     * 计算云备份文件所在目录。
+     *
+     * - [useSubfolder] 为 false 时直接使用 [baseUrl] 规范化后的地址，文件放在该地址内。
+     * - 为 true 时在地址下追加 [folderName]；名字无效（空白、`.`、`..`、含 `/` 或 `\`）
+     *   时使用 [DEFAULT_BACKUP_FOLDER]。
+     * - 地址已经以该目录名结尾时不再重复追加，兼容用户直接填写完整备份目录的情况。
+     */
+    fun backupDirectory(
+        baseUrl: String,
+        useSubfolder: Boolean,
+        folderName: String = DEFAULT_BACKUP_FOLDER,
+    ): String {
+        // Keep encoded path segments intact. normalizeServer's display-oriented
+        // decoding would turn %23 into a fragment and %2F into a path separator.
+        val raw = baseUrl.trim()
+        val withScheme = if (raw.contains("://")) raw else "https://$raw"
+        val parsed = withScheme.toHttpUrlOrNull()
+        requireNotNull(parsed) { "Invalid WebDAV server URL" }
+        val base = parsed.newBuilder()
+            .encodedPath(parsed.encodedPath.trimEnd('/').ifEmpty { "/" })
+            .query(null)
+            .fragment(null)
+            .build()
+        if (!useSubfolder) return base.toString().trimEnd('/')
+        val name = folderName.trim().takeIf(::isValidBackupFolderName) ?: DEFAULT_BACKUP_FOLDER
+        val lastSegment = base.pathSegments.lastOrNull()
+        val alreadyNamesFolder = lastSegment == name ||
+            (name == DEFAULT_BACKUP_FOLDER && lastSegment.equals(name, ignoreCase = true))
+        val directory = if (alreadyNamesFolder) base else base.newBuilder().addPathSegment(name).build()
+        return directory.toString().trimEnd('/')
+    }
 }

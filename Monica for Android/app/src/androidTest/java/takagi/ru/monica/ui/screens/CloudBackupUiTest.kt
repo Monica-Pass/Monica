@@ -425,6 +425,32 @@ class CloudBackupUiTest {
         Espresso.closeSoftKeyboard()
     }
 
+    @Test fun realWebDavConnectionFormCarriesTheFolderChoiceAndKeepsTypedName() {
+        room = Room.inMemoryDatabaseBuilder(targetContext, PasswordDatabase::class.java).build()
+        show {
+            CompositionLocalProvider(LocalExpansionAnimationsEnabled provides false) {
+                WebDavBackupScreen(PasswordRepository(room!!.passwordEntryDao()), SecureItemRepository(room!!.secureItemDao()), {})
+            }
+        }
+        compose.onNodeWithTag("cloud_backup_subfolder_name")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("Monica_Backups")
+            .performTextReplacement("Team #2026")
+        Espresso.closeSoftKeyboard()
+        // F-Droid also has an HTTP opt-in toggle; select the folder option by its label.
+        val folderSwitch = isToggleable() and hasAnySibling(
+            hasText(label(R.string.webdav_backup_subfolder)))
+        compose.onNode(folderSwitch).performScrollTo().performClick()
+        compose.onNodeWithTag("cloud_backup_subfolder_name").assertDoesNotExist()
+        compose.onNode(folderSwitch).performClick()
+        compose.onNodeWithTag("cloud_backup_subfolder_name")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("Team #2026")
+        capture("webdav-subfolder-form")
+    }
+
     @Test fun darkPressedBackupUsesRoundedFeedback() {
         dark = true
         show { Page() }

@@ -1688,6 +1688,13 @@
     <string name="webdav_connection_success">Connection successful</string>
     <string name="webdav_connection_failed">Connection failed: %s</string>
     <string name="webdav_fill_all_fields">Please enter the server URL</string>
+    <string name="webdav_backup_subfolder">Save in a subfolder</string>
+    <string name="webdav_backup_subfolder_description">Backups go in a folder under the server URL. Turn off to write directly in the URL.</string>
+    <string name="webdav_backup_subfolder_name">Folder name</string>
+    <string name="webdav_backup_subfolder_name_hint">One folder name. No / or \\</string>
+    <string name="webdav_backup_subfolder_name_required">Enter a folder name, or turn off the subfolder</string>
+    <string name="webdav_backup_subfolder_name_invalid">The folder name cannot contain / or \\, or be . or ..</string>
+    <string name="webdav_backup_address_missing">The server URL does not exist: %1$s. Create it or turn on the subfolder.</string>
     <string name="webdav_backup_list">Backup List</string>
     <string name="webdav_no_backups">No backups found</string>
     <string name="delete_backup">Delete Backup</string>

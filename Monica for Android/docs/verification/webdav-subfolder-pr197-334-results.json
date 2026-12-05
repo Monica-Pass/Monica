@@ -1,0 +1,214 @@
+{
+  "pr": "https://github.com/Monica-Pass/Monica/pull/197",
+  "reviewedHead": "7e18c68792e508212f29639cd647d071749f6d4f",
+  "negativeControl": {
+    "tests": 12,
+    "failures": 4,
+    "source": "Original PR WebDavUrlBuilder.kt, compiled with cached Kotlin/OkHttp and the final regression tests"
+  },
+  "editions": {
+    "main": {
+      "buildSeconds": 86.91729179999675,
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.utils.BackupRetentionPolicyTest",
+          "tests": "14",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.026"
+        },
+        {
+          "name": "takagi.ru.monica.utils.WebDavBackupDirectoryFailureTest",
+          "tests": "13",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "5.624"
+        },
+        {
+          "name": "takagi.ru.monica.utils.WebDavSecurityStorageGuardTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.052"
+        },
+        {
+          "name": "takagi.ru.monica.utils.WebDavSettingsBackupRegressionGuardTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.037"
+        },
+        {
+          "name": "takagi.ru.monica.webdav.WebDavBackupTransportTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "17.754"
+        },
+        {
+          "name": "takagi.ru.monica.webdav.WebDavUrlBuilderTest",
+          "tests": "12",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.027"
+        }
+      ],
+      "jvmTests": 53,
+      "deviceTests": 19,
+      "deviceSeconds": 28.097,
+      "sourceHashes": {
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/CloudBackupUiTest.kt": "c158d18a7f8019e4ea7e198aeb5aef00b0ff8942a1bcb046d8a0602f5efd5801",
+        "app/src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt": "162c5ae7ed8190f9b086cc267f5ddf34ec882ed2a6506475b5264b45a974996a",
+        "app/src/main/java/takagi/ru/monica/utils/WebDavHelper.kt": "52d462944ea09a832446bd883e1904210bc2c8466fd36c85ae2b9ebbccac00b4",
+        "app/src/main/java/takagi/ru/monica/webdav/WebDavUrlBuilder.kt": "bb9bf83594e28c82e4ea3110659c191fc1baeec17b3a9c98c227b4f4c77e8b7d",
+        "app/src/main/res/values-ar/strings.xml": "f23d4d1910ebd550097a16dbd1e1fc4ae4ebe106816b2153b6ad9b9c940beccf",
+        "app/src/main/res/values-b+lzh/strings.xml": "6b85967dc0bfd8446d8ce89c4ed7c2827815a5a49a2410635d640943a4e0adce",
+        "app/src/main/res/values-b+zh+Hant+TW/strings.xml": "371b79cd8831561a682315543fc19e41c83b250d639dc23a6cf266d5fc843b0a",
+        "app/src/main/res/values-b+zh+Hant/strings.xml": "499b69e1f5778e95b011ac1fdce97fb26b9a215c096adffbab2386cdf6d63158",
+        "app/src/main/res/values-de/strings.xml": "d34c4914e6bd922d77ea60b000ef841e5eff5a0c0a4a5b60903b318ce4cf959c",
+        "app/src/main/res/values-es/strings.xml": "18b9afd122b965d18e1237044d41850c31e2bce7c2f7512d745956010397d594",
+        "app/src/main/res/values-fr/strings.xml": "f51c1625c277615a9ff8545f8bba45cd88e9d0d991aedef27881c746cb4bec5e",
+        "app/src/main/res/values-in/strings.xml": "4b06a9dde75ee51277b755e05262cfd06adf637bf9ae90f374253808be220117",
+        "app/src/main/res/values-it/strings.xml": "71c064830651ebe9d8d8e8b46b77ce7b770c951216b26d6c6aa0c9a3c8fd5db4",
+        "app/src/main/res/values-ja/strings.xml": "6cd9d5f12086d9184a046e97ee58f5ec53cfe713a043a0c259875d050670d2b3",
+        "app/src/main/res/values-ko/strings.xml": "4aa21209eb2c89d2e7098b2c601e5d64ad812a57425688d46dc42a80afa42f1e",
+        "app/src/main/res/values-pl/strings.xml": "04ecdb9c31d908da77bf5a774457b30a98dd5b58730855686e3e7aeb0bd7c6d3",
+        "app/src/main/res/values-pt-rBR/strings.xml": "cc16a78978c08d8756a68a42610f1e765a8b56d34abe21d38690fd8a125cad37",
+        "app/src/main/res/values-pt/strings.xml": "584d4b2e2bd798a5b22f31f05c47307db743e59a7d59036078ff5d52ba1c97f4",
+        "app/src/main/res/values-ru/strings.xml": "1ccd74deb07f04ed19a2594bc6c90d05490757b6581d35721c61ea43baabdbb1",
+        "app/src/main/res/values-tr/strings.xml": "e341c563d0145d75ed3a97243b3a110784f04a52005ff59489255a625ec62bd0",
+        "app/src/main/res/values-vi/strings.xml": "2c86ead0fb9cad25dcea5f3ebc44cfa1cf1b444f04c1f45db6a6e7fdd6926f0e",
+        "app/src/main/res/values-zh/strings.xml": "2829575ccc47fa13942f50bb7285a33b7587b3bcf5908d6dd1a6b68b551a3855",
+        "app/src/main/res/values/strings.xml": "87e329e4d85b68e4f8b1373e3643a2099625e6cfbe9650dd1d4dfa4938900297",
+        "app/src/test/java/takagi/ru/monica/utils/WebDavBackupDirectoryFailureTest.kt": "65a80c50ee7866de8f1bc2cd0c11ece8d9bb07c35ca2c24aef7f86646ee13f56",
+        "app/src/test/java/takagi/ru/monica/utils/WebDavSettingsBackupRegressionGuardTest.kt": "4a7289d21c53470b0f2438d3c614f85f875b846cde152738756ba739dbdba9a4",
+        "app/src/test/java/takagi/ru/monica/webdav/WebDavUrlBuilderTest.kt": "4e4e11187d31fedcec0ecb1a920faba135e840743659b5375f6a978a90813bb7"
+      },
+      "apkHashes": {
+        "Monica-Android-x86_64-1.0.334-26120512-99.APK": "88502a078f4e7906049f73520c1d1e83011d1f5c0c906530575355e4e95ef4fa",
+        "app-debug-androidTest.apk": "2a2a09f023c3da72904e0bbd2d5cddf3306ddf2f85df089058dc829a8ca6eebc"
+      }
+    },
+    "fd": {
+      "buildSeconds": 66.74739949998911,
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.utils.BackupRetentionPolicyTest",
+          "tests": "14",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.126"
+        },
+        {
+          "name": "takagi.ru.monica.utils.WebDavBackupDirectoryFailureTest",
+          "tests": "13",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "10.222"
+        },
+        {
+          "name": "takagi.ru.monica.utils.WebDavSecurityStorageGuardTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.052"
+        },
+        {
+          "name": "takagi.ru.monica.utils.WebDavSettingsBackupRegressionGuardTest",
+          "tests": "5",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.083"
+        },
+        {
+          "name": "takagi.ru.monica.webdav.WebDavBackupTransportTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "18.803"
+        },
+        {
+          "name": "takagi.ru.monica.webdav.WebDavUrlBuilderTest",
+          "tests": "12",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0",
+          "time": "0.042"
+        }
+      ],
+      "jvmTests": 53,
+      "deviceTests": 19,
+      "deviceSeconds": 23.491,
+      "sourceHashes": {
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/CloudBackupUiTest.kt": "c158d18a7f8019e4ea7e198aeb5aef00b0ff8942a1bcb046d8a0602f5efd5801",
+        "app/src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt": "a8c72df7e9168887a3cd23997498d338336173c351c6a80b768dc1c074e33f39",
+        "app/src/main/java/takagi/ru/monica/utils/WebDavHelper.kt": "3c55e8a6e41d14f6fa611fa19f4b66e00f60411c4781e9d0b1b2f169f1a63890",
+        "app/src/main/java/takagi/ru/monica/webdav/WebDavUrlBuilder.kt": "bb9bf83594e28c82e4ea3110659c191fc1baeec17b3a9c98c227b4f4c77e8b7d",
+        "app/src/main/res/values-ar/strings.xml": "f23d4d1910ebd550097a16dbd1e1fc4ae4ebe106816b2153b6ad9b9c940beccf",
+        "app/src/main/res/values-b+lzh/strings.xml": "36df559c24e30974e6367c8956e0e1d82ad791a2db52fb045cb1db0b2a95c8b4",
+        "app/src/main/res/values-b+zh+Hant+TW/strings.xml": "371b79cd8831561a682315543fc19e41c83b250d639dc23a6cf266d5fc843b0a",
+        "app/src/main/res/values-b+zh+Hant/strings.xml": "499b69e1f5778e95b011ac1fdce97fb26b9a215c096adffbab2386cdf6d63158",
+        "app/src/main/res/values-de/strings.xml": "03d000d4d81cc431f1a924d04915f1d7ab9dbcfb92b4ad01f4cb361537837301",
+        "app/src/main/res/values-es/strings.xml": "94d4f222d9da30f9dbca6b2e9288656ef5aab782bc4879e16ea08fc3117b846b",
+        "app/src/main/res/values-fr/strings.xml": "402e9ee7246adfdc043053a44aef4a027316ececc0b576c9fca7249f04634a39",
+        "app/src/main/res/values-in/strings.xml": "4b06a9dde75ee51277b755e05262cfd06adf637bf9ae90f374253808be220117",
+        "app/src/main/res/values-it/strings.xml": "71c064830651ebe9d8d8e8b46b77ce7b770c951216b26d6c6aa0c9a3c8fd5db4",
+        "app/src/main/res/values-ja/strings.xml": "ced9181cd4a3c622eab224f0df289637e2752a04f81b0360f2755915bb4bb25b",
+        "app/src/main/res/values-ko/strings.xml": "3a1b23013349781ebf58fa2d8f33aaceb3e2bbd7c6e817546020b289da98cfbb",
+        "app/src/main/res/values-pl/strings.xml": "dd249bdb933b46908f90d1b3e27cb877035cdc664d1e22f94c49c25164b772f7",
+        "app/src/main/res/values-pt-rBR/strings.xml": "cc16a78978c08d8756a68a42610f1e765a8b56d34abe21d38690fd8a125cad37",
+        "app/src/main/res/values-pt/strings.xml": "584d4b2e2bd798a5b22f31f05c47307db743e59a7d59036078ff5d52ba1c97f4",
+        "app/src/main/res/values-ru/strings.xml": "ef11ede3697e8fcd7ac16bddfc49efc6ff954de5e7144e940cb0e527334e8919",
+        "app/src/main/res/values-tr/strings.xml": "e341c563d0145d75ed3a97243b3a110784f04a52005ff59489255a625ec62bd0",
+        "app/src/main/res/values-vi/strings.xml": "fd58694bb8fcec8ca6378541810e0cd38a5354db4c51d878924e473bcfc491bb",
+        "app/src/main/res/values-zh/strings.xml": "2829575ccc47fa13942f50bb7285a33b7587b3bcf5908d6dd1a6b68b551a3855",
+        "app/src/main/res/values/strings.xml": "87e329e4d85b68e4f8b1373e3643a2099625e6cfbe9650dd1d4dfa4938900297",
+        "app/src/test/java/takagi/ru/monica/utils/WebDavBackupDirectoryFailureTest.kt": "3f1be5ef6c395f185732c399dee8f739f661eeeef6e1e7453cd99cca955bec7a",
+        "app/src/test/java/takagi/ru/monica/utils/WebDavSettingsBackupRegressionGuardTest.kt": "4a7289d21c53470b0f2438d3c614f85f875b846cde152738756ba739dbdba9a4",
+        "app/src/test/java/takagi/ru/monica/webdav/WebDavUrlBuilderTest.kt": "4e4e11187d31fedcec0ecb1a920faba135e840743659b5375f6a978a90813bb7"
+      },
+      "apkHashes": {
+        "Monica-Android-x86_64-1.0.334.apk": "d7b1b98d9d6dd88be719832e4e7f2b0c8186cb1102db30bc699084c8ff919eb9",
+        "app-debug-androidTest.apk": "07e22fee7970d93fc5040d42b8b1f504e5e722187c3fc266eadd546865dec78c"
+      }
+    }
+  },
+  "scope": "Synthetic loopback MockWebServer / Robolectric and dedicated MuMu API35 x86_64 Debug packages; no real WebDAV account or user vault, no R8 release upgrade test.",
+  "priorFailedBuilds": [
+    {
+      "receipt": "main-build-1796450487616714800.json",
+      "exit": 1,
+      "seconds": 499.959233600006,
+      "reason": "New JVM test passed an unsupported type argument to Robolectric RuntimeEnvironment.getApplication(); removed the type argument, with assertions unchanged."
+    },
+    {
+      "receipt": "main-build-1796451012897408000.json",
+      "exit": 1,
+      "seconds": 97.81752889999188,
+      "reason": "Two new configuration-reload tests failed because the generic SecurityShadow used a separate map for reads but did not shadow bulk writes. Removed that shadow to exercise actual SecurityManager read/write methods with only the hardware-backed store substituted; assertions unchanged."
+    }
+  ],
+  "priorDeviceFailure": {
+    "edition": "fd",
+    "tests": 19,
+    "failures": 1,
+    "reason": "The new folder-switch test matched every toggle, including the F-Droid HTTP opt-in. Scoped the selector to the existing translated folder label; no production or safety-policy changes."
+  },
+  "selectorLocaleFailure": {
+    "edition": "main",
+    "tests": 19,
+    "failures": 1,
+    "reason": "The first narrowed selector used the instrumentation context language instead of the fixture language. Switched to the existing label() helper to match the displayed locale."
+  }
+}

@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">連線成功</string>
     <string name="webdav_connection_failed">連線失敗: %s</string>
     <string name="webdav_fill_all_fields">請輸入伺服器地址</string>
+    <string name="webdav_backup_subfolder">儲存在子資料夾</string>
+    <string name="webdav_backup_subfolder_description">備份會放在伺服器位址下的資料夾。關閉後直接寫入位址。</string>
+    <string name="webdav_backup_subfolder_name">資料夾名稱</string>
+    <string name="webdav_backup_subfolder_name_hint">一個資料夾名稱，不含 / 或 \\</string>
+    <string name="webdav_backup_subfolder_name_required">請輸入資料夾名稱，或關閉子資料夾</string>
+    <string name="webdav_backup_subfolder_name_invalid">資料夾名稱不能包含 / 或 \\，也不能是 . 或 ..</string>
+    <string name="webdav_backup_address_missing">伺服器位址不存在：%1$s。請建立它，或開啟子資料夾。</string>
     <string name="webdav_backup_list">備份清單</string>
     <string name="webdav_no_backups">未找到備份</string>
     <string name="delete_backup">刪除備份</string>

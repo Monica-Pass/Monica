@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">"Connessione riuscita"</string>
     <string name="webdav_connection_failed">"Connessione non riuscita: %s"</string>
     <string name="webdav_fill_all_fields">"Inserisci l\'URL del server"</string>
+    <string name="webdav_backup_subfolder">Salva in una sottocartella</string>
+    <string name="webdav_backup_subfolder_description">I backup vanno in una cartella sotto l\'URL del server. Disattiva per scrivere direttamente nell\'URL.</string>
+    <string name="webdav_backup_subfolder_name">Nome cartella</string>
+    <string name="webdav_backup_subfolder_name_hint">Un nome di cartella. Senza / o \\</string>
+    <string name="webdav_backup_subfolder_name_required">Inserisci un nome di cartella o disattiva la sottocartella</string>
+    <string name="webdav_backup_subfolder_name_invalid">Il nome della cartella non può contenere / o \\, né essere . o ..</string>
+    <string name="webdav_backup_address_missing">L\'URL del server non esiste: %1$s. Creala o attiva la sottocartella.</string>
     <string name="webdav_backup_list">"Lista di backup"</string>
     <string name="webdav_no_backups">"Nessun backup trovato"</string>
     <string name="delete_backup">"Elimina backup"</string>

@@ -1660,6 +1660,13 @@
     <string name="webdav_connection_success">连接成功</string>
     <string name="webdav_connection_failed">连接失败: %s</string>
     <string name="webdav_fill_all_fields">请输入服务器地址</string>
+    <string name="webdav_backup_subfolder">保存在子目录中</string>
+    <string name="webdav_backup_subfolder_description">备份文件放在服务器地址下的文件夹中。关闭后直接写入该地址。</string>
+    <string name="webdav_backup_subfolder_name">文件夹名</string>
+    <string name="webdav_backup_subfolder_name_hint">一个文件夹名，不含 / 或 \\</string>
+    <string name="webdav_backup_subfolder_name_required">请输入文件夹名，或关闭子目录</string>
+    <string name="webdav_backup_subfolder_name_invalid">文件夹名不能包含 / 或 \\，也不能是 . 或 ..</string>
+    <string name="webdav_backup_address_missing">服务器地址不存在：%1$s。请创建该地址，或开启子目录。</string>
     <string name="webdav_backup_list">备份列表</string>
     <string name="webdav_no_backups">未找到备份</string>
     <string name="delete_backup">删除备份</string>

@@ -77,6 +77,8 @@ private class WebDavBackupScreenState(
     var username by mutableStateOf("")
     var password by mutableStateOf("")
     var passwordVisible by mutableStateOf(false)
+    var useSubfolder by mutableStateOf(true)
+    var subfolderName by mutableStateOf(takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER)
     var isConfigured by mutableStateOf(false)
     var isEditingConnection by mutableStateOf(false)
     var isTesting by mutableStateOf(false)
@@ -115,10 +117,22 @@ private class WebDavBackupScreenState(
             errorMessage = context.getString(R.string.webdav_fill_all_fields)
             return
         }
+        if (useSubfolder) {
+            val name = subfolderName.trim()
+            if (name.isEmpty()) {
+                errorMessage = context.getString(R.string.webdav_backup_subfolder_name_required)
+                return
+            }
+            if (!takagi.ru.monica.webdav.WebDavUrlBuilder.isValidBackupFolderName(name)) {
+                errorMessage = context.getString(R.string.webdav_backup_subfolder_name_invalid)
+                return
+            }
+            subfolderName = name
+        }
 
         isTesting = true
         errorMessage = ""
-        webDavHelper.configure(serverUrl, username, password)
+        webDavHelper.configure(serverUrl, username, password, useSubfolder, subfolderName)
 
         coroutineScope.launch {
             webDavHelper.testConnection().fold(
@@ -266,6 +280,8 @@ private class WebDavBackupScreenState(
             serverUrl = config.serverUrl
             username = config.username
             password = webDavHelper.getCurrentPasswordForEdit()
+            useSubfolder = config.useSubfolder
+            subfolderName = config.subfolderName
             passwordVisible = false
             isEditingConnection = true
             isConfigured = false
@@ -286,6 +302,8 @@ private class WebDavBackupScreenState(
         serverUrl = ""
         username = ""
         password = ""
+        useSubfolder = true
+        subfolderName = takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER
         backupList = emptyList()
     }
 }
@@ -476,6 +494,35 @@ fun WebDavBackupScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     singleLine = true, enabled = !isTesting,
                 )
+                CloudBackupOptionSwitch(
+                    title = stringResource(R.string.webdav_backup_subfolder),
+                    description = stringResource(R.string.webdav_backup_subfolder_description),
+                    checked = useSubfolder,
+                    onCheckedChange = {
+                        useSubfolder = it
+                        isConfigured = false
+                    },
+                    enabled = !isTesting,
+                )
+                MonicaExpandableContent(useSubfolder) {
+                    OutlinedTextField(
+                        shape = DatabaseManagementFieldShape,
+                        value = subfolderName,
+                        onValueChange = {
+                            subfolderName = it
+                            isConfigured = false
+                        },
+                        label = { Text(stringResource(R.string.webdav_backup_subfolder_name)) },
+                        supportingText = { Text(stringResource(R.string.webdav_backup_subfolder_name_hint)) },
+                        isError = subfolderName.isNotBlank() &&
+                            !takagi.ru.monica.webdav.WebDavUrlBuilder.isValidBackupFolderName(subfolderName),
+                        leadingIcon = { Icon(Icons.Default.Folder, null) },
+                        modifier = Modifier.fillMaxWidth().testTag("cloud_backup_subfolder_name"),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        singleLine = true,
+                        enabled = !isTesting,
+                    )
+                }
             },
             settings = {
                 CloudBackupEncryptionSettings(
@@ -682,7 +729,7 @@ fun WebDavBackupScreen(
                         pendingUntrustedCertificate = null
                         isTesting = true
                         coroutineScope.launch {
-                            webDavHelper.configure(serverUrl, username, password)
+                            webDavHelper.configure(serverUrl, username, password, useSubfolder, subfolderName)
                             webDavHelper.testConnection().fold(
                                 onSuccess = {
                                     isTesting = false

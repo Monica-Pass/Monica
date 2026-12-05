@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">"Ligação estabelecida"</string>
     <string name="webdav_connection_failed">"Falha na ligação: %s"</string>
     <string name="webdav_fill_all_fields">"Introduza o URL do servidor"</string>
+    <string name="webdav_backup_subfolder">Guardar numa subpasta</string>
+    <string name="webdav_backup_subfolder_description">As cópias de segurança ficam numa pasta dentro do URL do servidor. Desative para escrever diretamente no URL.</string>
+    <string name="webdav_backup_subfolder_name">Nome da pasta</string>
+    <string name="webdav_backup_subfolder_name_hint">Um nome de pasta. Sem / ou \\</string>
+    <string name="webdav_backup_subfolder_name_required">Introduza um nome de pasta ou desative a subpasta</string>
+    <string name="webdav_backup_subfolder_name_invalid">O nome da pasta não pode conter / ou \\, nem ser . ou ..</string>
+    <string name="webdav_backup_address_missing">O URL do servidor não existe: %1$s. Crie-o ou ative a subpasta.</string>
     <string name="webdav_backup_list">"Lista de cópias de segurança"</string>
     <string name="webdav_no_backups">"Nenhuma cópia de segurança encontrada"</string>
     <string name="delete_backup">"Eliminar cópia de segurança"</string>

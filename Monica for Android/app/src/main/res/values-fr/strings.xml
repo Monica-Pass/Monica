@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">Connexion réussie</string>
     <string name="webdav_connection_failed">Échec de la connexion : %s</string>
     <string name="webdav_fill_all_fields">Veuillez saisir l\'URL du serveur</string>
+    <string name="webdav_backup_subfolder">Enregistrer dans un sous-dossier</string>
+    <string name="webdav_backup_subfolder_description">Les sauvegardes vont dans un dossier sous l\'URL du serveur. Désactivez pour écrire directement dans l\'URL.</string>
+    <string name="webdav_backup_subfolder_name">Nom du dossier</string>
+    <string name="webdav_backup_subfolder_name_hint">Un seul nom de dossier. Sans / ni \\</string>
+    <string name="webdav_backup_subfolder_name_required">Saisissez un nom de dossier ou désactivez le sous-dossier</string>
+    <string name="webdav_backup_subfolder_name_invalid">Le nom du dossier ne peut pas contenir / ni \\, ni être . ou ..</string>
+    <string name="webdav_backup_address_missing">L\'URL du serveur n\'existe pas : %1$s. Créez-la ou activez le sous-dossier.</string>
     <string name="webdav_backup_list">Liste de sauvegarde</string>
     <string name="webdav_no_backups">Aucune sauvegarde trouvée</string>
     <string name="delete_backup">Supprimer la sauvegarde</string>

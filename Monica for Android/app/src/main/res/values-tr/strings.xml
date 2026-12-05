@@ -1522,6 +1522,13 @@
     <string name="webdav_connection_success">Bağlantı başarılı</string>
     <string name="webdav_connection_failed">Bağlantı başarısız oldu: %s</string>
     <string name="webdav_fill_all_fields">Lütfen URL sunucusuna girin</string>
+    <string name="webdav_backup_subfolder">Alt klasöre kaydet</string>
+    <string name="webdav_backup_subfolder_description">Yedekler sunucu URL\'sinin altındaki bir klasöre gider. Doğrudan URL\'ye yazmak için kapatın.</string>
+    <string name="webdav_backup_subfolder_name">Klasör adı</string>
+    <string name="webdav_backup_subfolder_name_hint">Tek bir klasör adı. / veya \\ olmadan</string>
+    <string name="webdav_backup_subfolder_name_required">Bir klasör adı girin veya alt klasörü kapatın</string>
+    <string name="webdav_backup_subfolder_name_invalid">Klasör adı / veya \\ içeremez; . veya .. olamaz</string>
+    <string name="webdav_backup_address_missing">Sunucu URL\'si mevcut değil: %1$s. Oluşturun veya alt klasörü açın.</string>
     <string name="webdav_backup_list">Yedekleme Listesi</string>
     <string name="webdav_no_backups">Yedekleme bulunamadı</string>
     <string name="delete_backup">Yedeklemeyi Sil</string>

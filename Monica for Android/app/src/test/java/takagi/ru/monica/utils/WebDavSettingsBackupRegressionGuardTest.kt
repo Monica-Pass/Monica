@@ -107,6 +107,20 @@ class WebDavSettingsBackupRegressionGuardTest {
         )
     }
 
+    @Test
+    fun webDavConnectionBackupCarriesTheBackupFolderChoiceAndDefaultsOldBackupsToAFolder() {
+        val source = projectFile("app/src/main/java/takagi/ru/monica/utils/WebDavHelper.kt")
+        val entry = source.substringAfter("private data class WebDavConnectionBackupEntry(")
+            .substringBefore("private data class AutofillBlockedFieldsBackupEntry(")
+
+        assertTrue(entry.contains("val backupSubfolder: Boolean? = null"))
+        assertTrue(entry.contains("val backupSubfolderName: String? = null"))
+        assertTrue(source.contains("backupSubfolder = backupSubfolderEnabled"))
+        assertTrue(source.contains("backupSubfolderName = backupSubfolderName"))
+        assertTrue(source.contains("useSubfolder = webDavConfigBackup.backupSubfolder ?: true"))
+        assertTrue(source.contains("webDavConfigBackup.backupSubfolderName"))
+    }
+
     private fun projectFile(relativePath: String): String {
         val start = Paths.get("").toAbsolutePath()
         var cursor = start

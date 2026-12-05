@@ -1523,6 +1523,13 @@
     <string name="webdav_connection_success">已连通</string>
     <string name="webdav_connection_failed">未能连通：%s</string>
     <string name="webdav_fill_all_fields">请入服务器 URL</string>
+    <string name="webdav_backup_subfolder">存于子目录</string>
+    <string name="webdav_backup_subfolder_description">备份置于服务器 URL 下之子目录。关闭则直存于该地址。</string>
+    <string name="webdav_backup_subfolder_name">目录名</string>
+    <string name="webdav_backup_subfolder_name_hint">仅一目录名，不得含 / 或 \\</string>
+    <string name="webdav_backup_subfolder_name_required">请输入目录名，或关闭子目录</string>
+    <string name="webdav_backup_subfolder_name_invalid">目录名不得含 / 或 \\，亦不得为 . 或 ..</string>
+    <string name="webdav_backup_address_missing">服务器 URL 不存在：%1$s。请创建之，或开启子目录。</string>
     <string name="webdav_backup_list">备份之列</string>
     <string name="webdav_no_backups">未寻得备份</string>
     <string name="delete_backup">删备份</string>
