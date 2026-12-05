@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">同期できなかった項目</string>
+    <string name="bitwarden_sync_issues_title">同期に問題がある項目</string>
     <string name="bitwarden_sync_issues_button">同期の問題を確認（%1$d）</string>
     <string name="bitwarden_sync_issues_help">このアカウントの直近の同期結果です。読み取れるタイトルは表示されます。タイトルを読み取れない項目は、項目 ID で特定できます。アカウントをロックすると、この詳細情報は消去されます。</string>
     <string name="bitwarden_sync_issues_empty">今回の同期で失敗した項目はありません。</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">操作を完了できませんでした。ローカルの変更は保持されています。</string>
     <string name="bitwarden_sync_issue_reason_attachment">添付ファイルを転送または検証できませんでした。</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">添付先の項目をアップロードし、添付ファイルが利用可能か確認してから再度お試しください。</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">読み取り可能な内容は同期済みです。一部のカスタムフィールドは復号できません。元の暗号文を保持し、この項目の編集はアップロードしません。</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">カスタムフィールドを復号できないため、アップロードを保留しました。サーバーの元データとローカルの変更は保持されています。</string>
 </resources>

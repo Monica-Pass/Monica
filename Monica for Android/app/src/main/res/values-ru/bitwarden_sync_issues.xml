@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">Элементы, которые не удалось синхронизировать</string>
+    <string name="bitwarden_sync_issues_title">Элементы с проблемами синхронизации</string>
     <string name="bitwarden_sync_issues_button">Проблемы синхронизации (%1$d)</string>
     <string name="bitwarden_sync_issues_help">Последняя попытка для этого аккаунта. Названия отображаются, если их удалось прочитать; иначе найдите элемент по его ID. Эти сведения удаляются при блокировке аккаунта.</string>
     <string name="bitwarden_sync_issues_empty">В этой попытке нет ошибок отдельных элементов.</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">Не удалось завершить операцию. Локальные изменения сохранены.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Не удалось передать или проверить вложение.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Загрузите элемент, которому принадлежит вложение, и проверьте доступность вложения перед повторной попыткой.</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">Читаемые данные синхронизированы. Некоторые дополнительные поля не расшифровываются. Исходный шифротекст сохранён; изменения этого элемента не отправляются.</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">Отправка приостановлена: дополнительные поля не расшифровываются. Исходные данные сервера и локальные изменения сохранены.</string>
 </resources>

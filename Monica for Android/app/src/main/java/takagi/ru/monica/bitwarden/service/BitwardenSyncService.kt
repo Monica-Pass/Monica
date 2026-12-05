@@ -362,6 +362,7 @@ class BitwardenSyncService(
         var foldersAdded = 0
         var ciphersAdded = 0
         var ciphersUpdated = 0
+        var partialCustomFieldCiphers = 0
         var conflictsDetected = 0
         var skippedDueToLocalDirty = 0
         var sendsSynced = 0
@@ -437,6 +438,7 @@ class BitwardenSyncService(
                 }
                 try {
                     // 使用 CipherSyncProcessor 处理所有类型
+                    var unreadableCustomFields = 0
                     val result = database.withTransaction {
                         requireCurrent()
                         val outcome = cipherSyncProcessor.syncCipherFromServer(
@@ -444,15 +446,22 @@ class BitwardenSyncService(
                             cipher = cipherApi,
                             symmetricKey = symmetricKey,
                             forensicsCollector = forensicsCollector,
-                            organizationKeys = organizationKeys?.keys.orEmpty()
+                            organizationKeys = organizationKeys?.keys.orEmpty(),
+                            unreadableCustomFieldsCollector = { unreadableCustomFields = it }
                         )
                         val bound = passwordEntryDao.getByBitwardenCipherIdInVault(vault.id, cipherApi.id)?.bitwardenRevisionDate
                             ?: secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipherApi.id)?.bitwardenRevisionDate
                         requireCurrent()
                         cipherSourceStore.accept(vault.copy(userId = response.profile.id), cipherApi, bound)
+                        currentCoroutineContext().ensureActive()
+                        requireCurrent()
                         outcome
                     }
                     requireCurrent()
+                    if (unreadableCustomFields > 0) {
+                        partialCustomFieldCiphers++
+                        report(SyncIssueReason.PARTIAL_CUSTOM_FIELDS)
+                    }
                     when (result) {
                         is CipherSyncResult.Added -> ciphersAdded++
                         is CipherSyncResult.Updated -> ciphersUpdated++
@@ -603,6 +612,11 @@ class BitwardenSyncService(
             }
 
             requireCurrent()
+            BitwardenDiagLogger.append(
+                "Bitwarden download result: added=$ciphersAdded, updated=$ciphersUpdated, " +
+                    "failedPersonal=$failedPersonalCiphers, failedOrganization=$failedOrganizationCiphers, " +
+                    "failedOther=$failedOtherRecords, partialCustomFieldItems=$partialCustomFieldCiphers"
+            )
             if (formatRejections.isNotEmpty()) {
                 BitwardenDiagLogger.append("Bitwarden format rejections: " +
                     formatRejections.entries.joinToString(",") { "${it.key.name}=${it.value}" })
@@ -1417,9 +1431,10 @@ class BitwardenSyncService(
         vault: BitwardenVault, entry: PasswordEntry, cipherId: String, accessToken: String,
         symmetricKey: SymmetricCryptoKey, baselineCipher: CipherApiResponse, sessionKey: SymmetricCryptoKey
     ): UploadAttemptResult {
-        val vaultApi = apiManager.getVaultApi(vault)
-        // Validate before field merging can alter the local custom-field projection or send a PUT.
+        // Check before merging fields or preparing history, which can mutate local snapshots.
+        BitwardenCustomFieldRecovery.requireReadableForUpdate(baselineCipher.fields, symmetricKey)
         BitwardenCipherFieldValidator.validate(baselineCipher, symmetricKey)
+        val vaultApi = apiManager.getVaultApi(vault)
         val customFieldsInitialized = passwordCustomFieldSyncState.isInitialized(vault.id, cipherId)
         val mergedFields = baselineCipher?.let { baseline ->
             mergeCipherFieldsPreservingUnknown(

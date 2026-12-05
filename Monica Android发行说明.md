@@ -6,6 +6,10 @@
 
 - **Bitwarden 数据库备注**：支持为账号设置仅本机使用的备注；新建、移动/复制、筛选、自动填充、输入法及其他数据库选择入口统一优先显示备注，其次用户名，再其次邮箱。同步不会覆盖备注，清空即可恢复默认显示。
 
+- **Bitwarden 密文校验**：拒绝缺少认证码、结构异常的密文及无效 UTF-8 文本，防止错误内容被静默接受；现有标准密文、数据库结构与加密写入格式保持兼容。
+
+- **Bitwarden 异常字段兼容**：普通登录项目存在无法解密的自定义字段时，继续同步通过校验的可读内容，保留原始密文和已有本地字段，并在同步问题中提示。此类可读内容已同步的提醒不计入同步队列失败数；诊断日志区分真实下载失败与字段异常提醒。异常字段恢复前暂停该项目的编辑上传，避免不完整数据覆盖远端；核心字段和密钥仍严格校验；已识别的 SSH、API、GPG、Steam 等特殊凭据遇到不可读字段时保留原有完整数据，不接受部分替换。保护范围补齐复合账号、通行密钥绑定与自定义 URL 规则；未知加密格式明确报告不支持，不再误报为部分同步成功。
+
 - **URL 匹配规则**：兼容内容完全相同的旧重复规则，避免误判为不可读而无法编辑；保存时收敛重复副本并保留保护标记。冲突、损坏或未知格式继续保留原值并阻止覆盖，补充无敏感内容的失败分类诊断。
 
 - **笔记模式切换**：编辑与预览共用平滑滑动的选中底色，统一内外胶囊圆角，普通页紧凑、全屏页适当放大；兼顾快速切换、RTL、大字号和减少动画设置，保留原编辑与保存逻辑。
@@ -25,6 +29,10 @@
 ## English
 
 - **Bitwarden database remarks**: Add a local name for each account. Creation, move/copy, filters, autofill, the keyboard and other database selectors consistently prefer the remark, then the username, then email. Sync preserves remarks; clearing one restores the default name.
+
+- **Bitwarden ciphertext validation**: Reject missing authentication codes, malformed ciphertext and invalid UTF-8 instead of silently accepting changed content. Standard existing ciphertext, database schema and encrypted write formats remain compatible.
+
+- **Bitwarden unreadable custom fields**: Sync authenticated readable ordinary-login content while retaining the complete encrypted source and existing local fields. Partial-field download warnings remain visible without increasing the queue failure count; diagnostics distinguish real download failures from field warnings. Defer edits to affected records until their custom fields are readable, preventing incomplete projections from overwriting the server. Core fields and keys remain strictly authenticated. Recognized SSH, API, GPG and Steam credentials retain their complete prior data instead of accepting partial replacements. This also protects compound credentials, passkey bindings and custom URL rules; unsupported encryption formats remain explicit failures rather than successful partial downloads.
 
 - **URL matching rules**: Accept identical legacy rule copies so editing is not incorrectly blocked; consolidate them on save while retaining protection flags. Conflicting, malformed or unknown metadata stays protected from overwrites, with value-free failure diagnostics.
 

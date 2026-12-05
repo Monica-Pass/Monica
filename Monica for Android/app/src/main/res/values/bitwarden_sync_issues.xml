@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">Items that could not sync</string>
+    <string name="bitwarden_sync_issues_title">Items with sync issues</string>
     <string name="bitwarden_sync_issues_button">View sync issues (%1$d)</string>
     <string name="bitwarden_sync_issues_help">Latest attempt for this account. Titles are shown when available; use the item ID to locate an item whose title cannot be read. Details are cleared when this account locks.</string>
     <string name="bitwarden_sync_issues_empty">No item failures in this attempt.</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">The operation could not be completed. Local changes are retained.</string>
     <string name="bitwarden_sync_issue_reason_attachment">The attachment could not be transferred or verified.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Upload the parent item and check attachment availability before retrying.</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">Readable content synced. Some custom fields cannot be decrypted. Original ciphertext is retained; edits to this item are not uploaded.</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">Upload paused because custom fields cannot be decrypted. Original server data and local edits are retained.</string>
 </resources>

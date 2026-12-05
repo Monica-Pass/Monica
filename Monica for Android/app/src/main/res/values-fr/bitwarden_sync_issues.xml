@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">Éléments non synchronisés</string>
+    <string name="bitwarden_sync_issues_title">Éléments présentant des problèmes de synchronisation</string>
     <string name="bitwarden_sync_issues_button">Voir les problèmes de synchronisation (%1$d)</string>
     <string name="bitwarden_sync_issues_help">Dernière tentative pour ce compte. Les titres sont affichés lorsqu’ils sont disponibles ; si un titre est illisible, utilisez l’ID de l’élément pour le retrouver. Ces détails sont effacés au verrouillage du compte.</string>
     <string name="bitwarden_sync_issues_empty">Aucun élément en échec lors de cette tentative.</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">L’opération n’a pas pu être terminée. Les modifications locales sont conservées.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Impossible de transférer ou de vérifier la pièce jointe.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Envoyez d’abord l’élément auquel appartient la pièce jointe et vérifiez sa disponibilité avant de réessayer.</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">Le contenu lisible est synchronisé. Certains champs personnalisés sont indéchiffrables. Le texte chiffré original est conservé ; les modifications de cet élément ne sont pas envoyées.</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">Envoi suspendu : certains champs personnalisés sont indéchiffrables. Les données originales du serveur et les modifications locales sont conservées.</string>
 </resources>
