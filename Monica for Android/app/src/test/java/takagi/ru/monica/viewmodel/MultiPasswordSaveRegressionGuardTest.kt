@@ -2392,7 +2392,9 @@ class MultiPasswordSaveRegressionGuardTest {
             "Copying encrypted password rows into MDBX needs a dedicated batch path so it does not call addPasswordEntryWithResult once per selected item.",
             viewModelSource.contains("suspend fun createMdbxPasswordEntriesBatchAlreadyEncrypted(entries: List<PasswordEntry>): List<Long>") &&
                 encryptedBatchCopyBody.contains("password = normalizedEntry.password") &&
-                encryptedBatchCopyBody.contains("repository.insertPasswordEntries(encryptedEntries)")
+                // 仍是单次批量提交；第二个参数是 Room 提交相位内物化复制侧表的挂点。
+                encryptedBatchCopyBody.contains("repository.insertPasswordEntries(encryptedEntries, onEntriesPersisted)") &&
+                !encryptedBatchCopyBody.contains("addPasswordEntryWithResult(")
         )
         assertTrue(
             "The normal password-page copy flow must collapse MDBX database/folder targets into one batch insert.",
