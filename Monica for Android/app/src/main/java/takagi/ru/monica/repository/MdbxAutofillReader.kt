@@ -269,9 +269,10 @@ internal object MdbxAutofillReader {
             require(ProjectCredentialGroup.read(fields) != null)
         }
         val ruleFields = fields.filter { it.title == PasswordUrlRules.FIELD }
-        val rules = if (ruleFields.isEmpty()) null else ruleFields.singleOrNull()?.let {
-            runCatching { BitwardenWireJson.parseObject(it.value, MAX_PAYLOAD_BYTES); PasswordUrlRules.decode(it.value) }.getOrNull()
-        }.orEmpty()
+        val rules = if (ruleFields.isEmpty()) null else runCatching {
+            ruleFields.forEach { BitwardenWireJson.parseObject(it.value, MAX_PAYLOAD_BYTES) }
+            PasswordUrlRules.read(ruleFields)
+        }.getOrNull().orEmpty()
         val entry = PasswordEntry(id = 0, title = title, website = source.string("website"),
             username = plain("username"), password = password, notes = plain("notes"),
             appPackageName = source.stringAlias("app_package_name", "appPackageName"),

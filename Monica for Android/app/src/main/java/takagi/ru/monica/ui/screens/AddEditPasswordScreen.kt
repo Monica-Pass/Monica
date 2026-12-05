@@ -2554,6 +2554,15 @@ private fun PasswordEntryEditor(
                         if (existingDrafts.any { it.title == PasswordUrlRules.FIELD }) {
                             val rules = PasswordUrlRules.read(existingDrafts)
                             urlRulesLoadFailed = rules == null
+                            if (rules == null) {
+                                val copies = existingDrafts.filter { it.title == PasswordUrlRules.FIELD }
+                                val stage = if (copies.size > 1 && copies.all { PasswordUrlRules.decode(it.value) != null }) {
+                                    takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.URL_RULES_CONFLICT
+                                } else {
+                                    takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.URL_RULES_FORMAT
+                                }
+                                takagi.ru.monica.security.RuntimeDiagnostics.credentialLoadFailure(stage)
+                            }
                             if (rules != null) {
                                 websiteUrls.clear(); websiteUrls.addAll(rules.map { it.url })
                                 websiteMatchModes.clear(); websiteMatchModes.addAll(rules.map { it.mode.name })

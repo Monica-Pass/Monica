@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **URL 匹配规则**：兼容内容完全相同的旧重复规则，避免误判为不可读而无法编辑；保存时收敛重复副本并保留保护标记。冲突、损坏或未知格式继续保留原值并阻止覆盖，补充无敏感内容的失败分类诊断。
+
 - **笔记模式切换**：编辑与预览共用平滑滑动的选中底色，统一内外胶囊圆角，普通页紧凑、全屏页适当放大；兼顾快速切换、RTL、大字号和减少动画设置，保留原编辑与保存逻辑。
 
 - **扫码页面**：普通扫码、通行密钥与 Steam 扫码采用 M3E 取景框、轻量标题、色块操作与弹簧反馈；合并重复提示，支持横屏侧栏、大字号和 RTL，Steam 账号选择列表同步更新。
@@ -19,6 +21,8 @@
 - **备份页面体验**：WebDAV 和共用备份页面适配宽屏分栏与手机布局；使用 M3E 色块分组、形状与弹簧反馈，收紧输入区域和主操作按钮，并优化大字号与从右到左语言显示。
 
 ## English
+
+- **URL matching rules**: Accept identical legacy rule copies so editing is not incorrectly blocked; consolidate them on save while retaining protection flags. Conflicting, malformed or unknown metadata stays protected from overwrites, with value-free failure diagnostics.
 
 - **Note mode switch**: A shared selection capsule slides smoothly between Edit and Preview, with matching pill contours, compact in normal editing and larger in fullscreen. Supports quick reversals, RTL, large text and reduced motion while preserving editing and saving behavior.
 

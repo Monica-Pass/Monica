@@ -1,0 +1,45 @@
+{
+  "buildSeconds": 153.813,
+  "jvm": [
+    {
+      "name": "takagi.ru.monica.autofill_ng.PasswordUrlRuleMatcherTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.096"
+    },
+    {
+      "name": "takagi.ru.monica.bitwarden.service.BitwardenLoginUriRulesTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "5.147"
+    },
+    {
+      "name": "takagi.ru.monica.data.model.PasswordUrlRulesCompatibilityTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.148"
+    }
+  ],
+  "editorTests": 3,
+  "editorSeconds": 15.168,
+  "sourceHashes": {
+    "app/src/main/java/takagi/ru/monica/data/model/PasswordUrlRules.kt": "b610cded74b859d7c5bbaf73bba6b6e08a5fc1c9daee5a4fe8c291cae8322f03",
+    "app/src/main/java/takagi/ru/monica/autofill_ng/PasswordUrlRuleStore.kt": "57384c01c0ccd57b800eb57011034187f1f5d066d5142a128f1af13a9ac1c0c4",
+    "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPasswordSource.kt": "be51466553142aea09b210765651ea3396f3298247260258c1bffb1c92b1301e",
+    "app/src/main/java/takagi/ru/monica/repository/MdbxAutofillReader.kt": "d6f1b881bfb9f54589ce865d2aca02d9d66a2eaf0ea7e978d3f2bb8bf567c4bc",
+    "app/src/main/java/takagi/ru/monica/security/RuntimeDiagnostics.kt": "b86ef632b5c9c66dfe112e4137f43d027ad5349ebe5ca527118ecb3357b7cc27",
+    "app/src/main/java/takagi/ru/monica/ui/screens/AddEditPasswordScreen.kt": "a63f1702716e486eba0ea4119ef1599e9a4c73f6919a0c6c520a1ca7b87c4aad",
+    "app/src/test/java/takagi/ru/monica/data/model/PasswordUrlRulesCompatibilityTest.kt": "66ebd457a7428e6870ca5e244e21f86c2fcacd5c638fa32017093f6422e5f4a3",
+    "app/src/androidTest/java/takagi/ru/monica/ui/ProjectCredentialEditorTest.kt": "4516213a98ff96a4bedb255406d3b44302832a0ae71d7e3681ac2af0a977633c"
+  },
+  "apkSha256": {
+    "Monica-Android-x86_64-1.0.334-26120512-99.APK": "61eb75c46fd929ae26418ba7b200ccd6289a213629d1150afd0c926721a3739d",
+    "app-debug-androidTest.apk": "f70cfd73de002b85435971a8b67a30147c4b26e5832b70c050601f1b85bd7de4"
+  }
+}

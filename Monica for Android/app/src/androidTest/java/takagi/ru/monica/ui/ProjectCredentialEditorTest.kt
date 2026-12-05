@@ -208,6 +208,60 @@ class ProjectCredentialEditorTest {
         assertNull(rules())
     }
 
+    @Test fun identicalUrlRuleCopiesRemainEditableAndPreserveCredentials() {
+        checkUrlRuleCopies(conflict = false)
+    }
+
+    @Test fun conflictingUrlRuleCopiesBlockSaveWithoutChangingStoredData() {
+        checkUrlRuleCopies(conflict = true)
+    }
+
+    private fun checkUrlRuleCopies(conflict: Boolean) {
+        check(InstrumentationRegistry.getArguments().getString("isolatedPackage") == context.packageName)
+        val rule = takagi.ru.monica.data.model.PasswordUrlRules.Rule(
+            "https://accounts.example.invalid/Case", takagi.ru.monica.data.model.PasswordUrlRules.Mode.HOST)
+        val value = takagi.ru.monica.data.model.PasswordUrlRules.encode(listOf(rule), native = true)
+        val other = if (conflict) takagi.ru.monica.data.model.PasswordUrlRules.encode(
+            listOf(rule.copy(mode = takagi.ru.monica.data.model.PasswordUrlRules.Mode.NEVER)), native = true) else value
+        val id = runBlocking {
+            val id = db.passwordEntryDao().insertPasswordEntry(PasswordEntry(
+                title = "Synthetic URL copies", website = rule.url, username = "synthetic-account",
+                password = security.encryptData("synthetic-password")))
+            db.customFieldDao().insertAll(listOf(
+                CustomField(entryId = id, title = takagi.ru.monica.data.model.PasswordUrlRules.FIELD, value = value),
+                CustomField(entryId = id, title = takagi.ru.monica.data.model.PasswordUrlRules.FIELD, value = other, isProtected = true),
+                CustomField(entryId = id, title = "User field", value = "retained")))
+            id
+        }
+        val original = runBlocking { db.passwordEntryDao().getPasswordEntryById(id) }
+        val originalFields = runBlocking { db.customFieldDao().getFieldsByEntryIdSync(id) }
+        val matches = runBlocking { takagi.ru.monica.autofill_ng.PasswordUrlRuleStore.load(db.customFieldDao(), listOf(id)) }
+        assertEquals(if (conflict) emptyList() else listOf(rule), matches[id])
+        editId = id
+        showSimpleEditor()
+        scroll(hasTestTag("url_row_0")).assertTextContains(rule.url)
+        // Opening the editor must not repair or rewrite persisted metadata.
+        assertEquals(originalFields, runBlocking { db.customFieldDao().getFieldsByEntryIdSync(id) })
+        if (conflict) {
+            compose.onNodeWithText(context.getString(R.string.url_match_unreadable)).assertExists()
+            compose.onNodeWithTag("password_editor_save").assertIsNotEnabled()
+            assertEquals(original, runBlocking { db.passwordEntryDao().getPasswordEntryById(id) })
+            return
+        }
+        compose.onNodeWithText(context.getString(R.string.url_match_unreadable)).assertDoesNotExist()
+        save()
+        val saved = runBlocking { requireNotNull(db.passwordEntryDao().getPasswordEntryById(id)) }
+        val fields = runBlocking { db.customFieldDao().getFieldsByEntryIdSync(id) }
+        assertEquals("synthetic-account", saved.username)
+        assertEquals("synthetic-password", security.decryptData(saved.password))
+        assertEquals(listOf(rule), takagi.ru.monica.data.model.PasswordUrlRules.read(fields.map(CustomFieldDraft::fromCustomField)))
+        assertTrue(fields.single { it.title == takagi.ru.monica.data.model.PasswordUrlRules.FIELD }.isProtected)
+        assertEquals("retained", fields.single { it.title == "User field" }.value)
+        compose.runOnIdle { savedId = null; editorEpoch++ }
+        scroll(hasTestTag("url_row_0")).assertTextContains(rule.url)
+        compose.onNodeWithTag("password_editor_save").assertIsEnabled()
+    }
+
     @Test fun singleCredentialNoteSavesReopensAndClearsWithoutPageNotes() {
         showSimpleEditor()
         scroll(hasTestTag("password_editor_credential_note")).performTextReplacement("Only this credential\nSecond line")
