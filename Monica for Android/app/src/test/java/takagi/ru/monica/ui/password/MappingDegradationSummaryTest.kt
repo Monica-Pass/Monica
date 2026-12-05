@@ -238,6 +238,69 @@ class MappingDegradationSummaryTest {
         }
     }
 
+    @Test
+    fun `count strings are plurals with every category populated in all twenty two values directories`() {
+        val countStringNames = setOf(
+            "entry_mapping_degradation_dialog_message",
+            "entry_mapping_degradation_dialog_overflow",
+            "entry_mapping_copy_degradation_summary",
+        )
+        val base = entryMappingPlurals("values")
+        assertEquals("base must declare the three count strings as plurals", countStringNames, base.keys)
+        val baseMessage = base.getValue("entry_mapping_degradation_dialog_message")
+        assertEquals("English needs a singular and a plural form", setOf("one", "other"), baseMessage.keys)
+        assertTrue(
+            "English singular must differ from plural (no \"1 entries\")",
+            baseMessage.getValue("one") != baseMessage.getValue("other"),
+        )
+
+        localeDirectories.forEach { directory ->
+            val localized = entryMappingPlurals(directory)
+            assertEquals(
+                "$directory/strings_entry_mapping.xml plurals key set must match base",
+                base.keys,
+                localized.keys,
+            )
+            localized.forEach { (name, items) ->
+                assertTrue("$directory/$name must include other", items.containsKey("other"))
+                items.forEach { (quantity, text) ->
+                    assertTrue("$directory/$name/$quantity must not be blank", text.isNotBlank())
+                    assertEquals(
+                        "$directory/$name/$quantity format args",
+                        listOf("%1\$d"),
+                        formatTokens(text),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun entryMappingPlurals(directory: String): Map<String, Map<String, String>> {
+        val file = resDirectory().resolve(directory).resolve("strings_entry_mapping.xml")
+        assertTrue("Missing $directory/strings_entry_mapping.xml", file.isFile)
+        val parser = DocumentBuilderFactory.newInstance().apply {
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        }.newDocumentBuilder()
+        val result = linkedMapOf<String, Map<String, String>>()
+        val children = parser.parse(file).documentElement.childNodes
+        for (index in 0 until children.length) {
+            val element = children.item(index) as? Element ?: continue
+            if (element.tagName != "plurals") continue
+            val name = element.getAttribute("name")
+            assertFalse("Duplicate $directory/$name", result.containsKey(name))
+            val items = element.getElementsByTagName("item")
+            val parts = linkedMapOf<String, String>()
+            for (itemIndex in 0 until items.length) {
+                val item = items.item(itemIndex) as Element
+                val quantity = item.getAttribute("quantity")
+                assertFalse("Duplicate $directory/$name/$quantity", parts.containsKey(quantity))
+                parts[quantity] = item.textContent
+            }
+            result[name] = parts
+        }
+        return result
+    }
+
     private fun entryMappingStrings(directory: String): Map<String, String> {
         val file = resDirectory().resolve(directory).resolve("strings_entry_mapping.xml")
         assertTrue("Missing $directory/strings_entry_mapping.xml", file.isFile)

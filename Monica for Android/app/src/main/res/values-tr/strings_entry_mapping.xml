@@ -1,13 +1,25 @@
 <resources>
     <string name="entry_mapping_degradation_dialog_title">Orijinaller silinmeden önce onaylayın</string>
-    <string name="entry_mapping_degradation_dialog_message">%1$d kayıt, hedef kasa için kanalı olmayan anlamlar taşıyor. Orijinal kayıtlar yalnızca onayınızdan sonra silinir.</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="one">%1$d kayıt, hedef kasa için kanalı olmayan bir anlam taşıyor. Orijinal kayıt yalnızca onayınızdan sonra silinir.</item>
+        <item quantity="other">%1$d kayıt, hedef kasa için kanalı olmayan anlamlar taşıyor. Orijinal kayıtlar yalnızca onayınızdan sonra silinir.</item>
+    </plurals>
+
     <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
     <string name="entry_mapping_degradation_dialog_details">Etkilenen kayıtları görüntüle</string>
     <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
-    <string name="entry_mapping_degradation_dialog_overflow">%1$d kayıt daha</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="one">%1$d kayıt daha</item>
+        <item quantity="other">%1$d kayıt daha</item>
+    </plurals>
+
     <string name="entry_mapping_degradation_dialog_confirm">Yine de taşı</string>
     <string name="entry_mapping_degradation_dialog_cancel">İptal et ve orijinalleri koru</string>
-    <string name="entry_mapping_copy_degradation_summary">Kopyalandı. %1$d kayıt, hedef kasa için kanalı olmayan anlamlar taşıyor.</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="one">Kopyalandı. %1$d kayıt, hedef kasa için kanalı olmayan bir anlam taşıyor.</item>
+        <item quantity="other">Kopyalandı. %1$d kayıt, hedef kasa için kanalı olmayan anlamlar taşıyor.</item>
+    </plurals>
+
     <string name="entry_mapping_move_aborted_sources_preserved">Taşıma iptal edildi — orijinal kayıtlar korundu.</string>
     <string name="entry_mapping_move_source_delete_failed">Taşıma tamamlandı, ancak orijinal kayıtların silinmesi başarısız oldu — orijinaller kopyalarla birlikte korundu.</string>
     <string name="entry_mapping_role_title">Başlık</string>

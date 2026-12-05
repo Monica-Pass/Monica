@@ -1,13 +1,31 @@
 <resources>
     <string name="entry_mapping_degradation_dialog_title">Potwierdź przed usunięciem oryginałów</string>
-    <string name="entry_mapping_degradation_dialog_message">%1$d wpisów zawiera semantykę, dla której docelowy sejf nie ma kanału. Oryginalne wpisy zostaną usunięte dopiero po potwierdzeniu.</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="one">%1$d wpis zawiera semantykę, dla której docelowy sejf nie ma kanału. Oryginalny wpis zostanie usunięty dopiero po potwierdzeniu.</item>
+        <item quantity="few">%1$d wpisy zawierają semantykę, dla której docelowy sejf nie ma kanału. Oryginalne wpisy zostaną usunięte dopiero po potwierdzeniu.</item>
+        <item quantity="many">%1$d wpisów zawiera semantykę, dla której docelowy sejf nie ma kanału. Oryginalne wpisy zostaną usunięte dopiero po potwierdzeniu.</item>
+        <item quantity="other">%1$d wpisu zawiera semantykę, dla której docelowy sejf nie ma kanału. Oryginalne wpisy zostaną usunięte dopiero po potwierdzeniu.</item>
+    </plurals>
+
     <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
     <string name="entry_mapping_degradation_dialog_details">Pokaż dotyczone wpisy</string>
     <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
-    <string name="entry_mapping_degradation_dialog_overflow">%1$d kolejnych wpisów</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="one">%1$d kolejny wpis</item>
+        <item quantity="few">%1$d kolejne wpisy</item>
+        <item quantity="many">%1$d kolejnych wpisów</item>
+        <item quantity="other">%1$d kolejnego wpisu</item>
+    </plurals>
+
     <string name="entry_mapping_degradation_dialog_confirm">Mimo to przenieś</string>
     <string name="entry_mapping_degradation_dialog_cancel">Anuluj i zachowaj oryginały</string>
-    <string name="entry_mapping_copy_degradation_summary">Skopiowano. %1$d wpisów zawiera semantykę, dla której docelowy sejf nie ma kanału.</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="one">Skopiowano. %1$d wpis zawiera semantykę, dla której docelowy sejf nie ma kanału.</item>
+        <item quantity="few">Skopiowano. %1$d wpisy zawierają semantykę, dla której docelowy sejf nie ma kanału.</item>
+        <item quantity="many">Skopiowano. %1$d wpisów zawiera semantykę, dla której docelowy sejf nie ma kanału.</item>
+        <item quantity="other">Skopiowano. %1$d wpisu zawiera semantykę, dla której docelowy sejf nie ma kanału.</item>
+    </plurals>
+
     <string name="entry_mapping_move_aborted_sources_preserved">Przenoszenie anulowano — oryginalne wpisy zachowano.</string>
     <string name="entry_mapping_move_source_delete_failed">Przenoszenie ukończono, ale usunięcie oryginalnych wpisów nie powiodło się — oryginały zachowano wraz z kopiami.</string>
     <string name="entry_mapping_role_title">Tytuł</string>

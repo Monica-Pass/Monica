@@ -1756,7 +1756,11 @@ internal fun showPasswordBatchCopyDegradationToast(
     val degradedEntryCount = report.distinctEntryCount
     Toast.makeText(
         context,
-        context.getString(R.string.entry_mapping_copy_degradation_summary, degradedEntryCount),
+        context.resources.getQuantityString(
+            R.plurals.entry_mapping_copy_degradation_summary,
+            degradedEntryCount,
+            degradedEntryCount
+        ),
         Toast.LENGTH_SHORT
     ).show()
 }

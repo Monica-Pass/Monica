@@ -1,13 +1,22 @@
 <resources>
     <string name="entry_mapping_degradation_dialog_title">元エントリを削除する前に確認</string>
-    <string name="entry_mapping_degradation_dialog_message">%1$d 件のエントリには、移動先のボールトに対応チャネルのないセマンティクスがあります。確認後にのみ元エントリを削除します。</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="other">%1$d 件のエントリには、移動先のボールトに対応チャネルのないセマンティクスがあります。確認後にのみ元エントリを削除します。</item>
+    </plurals>
+
     <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
     <string name="entry_mapping_degradation_dialog_details">影響を受けるエントリを表示</string>
     <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
-    <string name="entry_mapping_degradation_dialog_overflow">他 %1$d 件</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="other">他 %1$d 件</item>
+    </plurals>
+
     <string name="entry_mapping_degradation_dialog_confirm">それでも移動する</string>
     <string name="entry_mapping_degradation_dialog_cancel">キャンセルして元エントリを保持</string>
-    <string name="entry_mapping_copy_degradation_summary">コピーしました。%1$d 件のエントリには、移動先のボールトに対応チャネルのないセマンティクスがあります。</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="other">コピーしました。%1$d 件のエントリには、移動先のボールトに対応チャネルのないセマンティクスがあります。</item>
+    </plurals>
+
     <string name="entry_mapping_move_aborted_sources_preserved">移動をキャンセルしました — 元エントリは保持されています。</string>
     <string name="entry_mapping_move_source_delete_failed">移動は完了しましたが、元エントリの削除に失敗しました — 元エントリはコピーとともに保持されています。</string>
     <string name="entry_mapping_role_title">タイトル</string>

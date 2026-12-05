@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
@@ -55,7 +56,11 @@ fun MappingDegradationConfirmDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = stringResource(summary.messageRes, summary.degradedEntryCount),
+                    text = pluralStringResource(
+                        summary.messagePluralsRes,
+                        summary.degradedEntryCount,
+                        summary.degradedEntryCount,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 summary.roleCounts.forEach { roleCount ->
@@ -96,8 +101,9 @@ fun MappingDegradationConfirmDialog(
                         }
                         if (summary.overflowCount > 0) {
                             Text(
-                                text = stringResource(
-                                    R.string.entry_mapping_degradation_dialog_overflow,
+                                text = pluralStringResource(
+                                    R.plurals.entry_mapping_degradation_dialog_overflow,
+                                    summary.overflowCount,
                                     summary.overflowCount,
                                 ),
                                 style = MaterialTheme.typography.bodySmall,

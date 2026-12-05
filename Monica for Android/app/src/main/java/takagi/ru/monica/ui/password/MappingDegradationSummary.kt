@@ -53,7 +53,8 @@ data class MappingDegradationEntryLine(
 
 data class MappingDegradationSummary(
     val titleRes: Int,
-    val messageRes: Int,
+    /** 门正文为复数资源：按 [degradedEntryCount] 取各语言的对应复数类别。 */
+    val messagePluralsRes: Int,
     val degradedEntryCount: Int,
     val roleCounts: List<MappingDegradationRoleCount>,
     val entryLines: List<MappingDegradationEntryLine>,
@@ -94,7 +95,7 @@ fun buildMappingDegradationSummary(
     val cap = entryLineCap.coerceAtLeast(0)
     return MappingDegradationSummary(
         titleRes = R.string.entry_mapping_degradation_dialog_title,
-        messageRes = R.string.entry_mapping_degradation_dialog_message,
+        messagePluralsRes = R.plurals.entry_mapping_degradation_dialog_message,
         degradedEntryCount = degradations.map(MappingDegradation::entryId).distinct().size,
         roleCounts = roleCounts,
         entryLines = entryLines.take(cap),

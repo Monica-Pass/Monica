@@ -1,13 +1,25 @@
 <resources>
     <string name="entry_mapping_degradation_dialog_title">Vor dem Löschen der Originale bestätigen</string>
-    <string name="entry_mapping_degradation_dialog_message">%1$d Einträge enthalten Semantiken, für die der Ziel-Tresor keinen Kanal bereitstellt. Die Originale werden erst nach Ihrer Bestätigung gelöscht.</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="one">%1$d Eintrag enthält Semantiken, für die der Ziel-Tresor keinen Kanal bereitstellt. Das Original wird erst nach Ihrer Bestätigung gelöscht.</item>
+        <item quantity="other">%1$d Einträge enthalten Semantiken, für die der Ziel-Tresor keinen Kanal bereitstellt. Die Originale werden erst nach Ihrer Bestätigung gelöscht.</item>
+    </plurals>
+
     <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
     <string name="entry_mapping_degradation_dialog_details">Betroffene Einträge anzeigen</string>
     <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
-    <string name="entry_mapping_degradation_dialog_overflow">%1$d weitere Einträge</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="one">%1$d weiterer Eintrag</item>
+        <item quantity="other">%1$d weitere Einträge</item>
+    </plurals>
+
     <string name="entry_mapping_degradation_dialog_confirm">Trotzdem verschieben</string>
     <string name="entry_mapping_degradation_dialog_cancel">Abbrechen und Originale behalten</string>
-    <string name="entry_mapping_copy_degradation_summary">Kopiert. %1$d Einträge enthalten Semantiken, für die der Ziel-Tresor keinen Kanal bereitstellt.</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="one">Kopiert. %1$d Eintrag enthält Semantiken, für die der Ziel-Tresor keinen Kanal bereitstellt.</item>
+        <item quantity="other">Kopiert. %1$d Einträge enthalten Semantiken, für die der Ziel-Tresor keinen Kanal bereitstellt.</item>
+    </plurals>
+
     <string name="entry_mapping_move_aborted_sources_preserved">Verschieben abgebrochen — die ursprünglichen Einträge wurden beibehalten.</string>
     <string name="entry_mapping_move_source_delete_failed">Verschieben abgeschlossen, aber das Löschen der Originale schlug fehl — Originale bleiben neben den Kopien erhalten.</string>
     <string name="entry_mapping_role_title">Titel</string>

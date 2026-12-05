@@ -1,13 +1,25 @@
 <resources>
     <string name="entry_mapping_degradation_dialog_title">Confirm before originals are deleted</string>
-    <string name="entry_mapping_degradation_dialog_message">%1$d entries carry semantics the target vault has no channel for. The original entries will be deleted only after you confirm.</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="one">%1$d entry carries semantics the target vault has no channel for. The original entry will be deleted only after you confirm.</item>
+        <item quantity="other">%1$d entries carry semantics the target vault has no channel for. The original entries will be deleted only after you confirm.</item>
+    </plurals>
+
     <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
     <string name="entry_mapping_degradation_dialog_details">View affected entries</string>
     <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
-    <string name="entry_mapping_degradation_dialog_overflow">%1$d more entries</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="one">%1$d more entry</item>
+        <item quantity="other">%1$d more entries</item>
+    </plurals>
+
     <string name="entry_mapping_degradation_dialog_confirm">Move anyway</string>
     <string name="entry_mapping_degradation_dialog_cancel">Cancel and keep originals</string>
-    <string name="entry_mapping_copy_degradation_summary">Copied. %1$d entries carry semantics the target vault has no channel for.</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="one">Copied. %1$d entry carries semantics the target vault has no channel for.</item>
+        <item quantity="other">Copied. %1$d entries carry semantics the target vault has no channel for.</item>
+    </plurals>
+
     <string name="entry_mapping_move_aborted_sources_preserved">Move cancelled — original entries kept.</string>
     <string name="entry_mapping_move_source_delete_failed">Move finished, but deleting the original entries failed — originals kept alongside the copies.</string>
     <string name="entry_mapping_role_title">Title</string>
