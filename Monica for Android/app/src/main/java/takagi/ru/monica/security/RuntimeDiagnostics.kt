@@ -31,7 +31,7 @@ internal object RuntimeDiagnostics {
     }
     enum class Outcome { READY, BLOCKED, TIMEOUT, CANCELLED }
     enum class DataFormat { MDK, V2, C2 }
-    enum class CredentialLoadStage { NATIVE_BASELINE, RESTORE }
+    enum class CredentialLoadStage { NATIVE_BASELINE, RESTORE, URL_RULES_CONFLICT, URL_RULES_FORMAT }
 
     fun install() {
         if (!installed.compareAndSet(false, true)) return

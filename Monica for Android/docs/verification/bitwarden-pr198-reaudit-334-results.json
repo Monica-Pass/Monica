@@ -1,0 +1,118 @@
+{
+  "baseMain": "bad5d48e240a24913f41abdf3bb37f529f005260",
+  "previousPr": "908db9d550475ceefe102373a24c59596da389f0",
+  "upstream": [
+    {
+      "repo": "AChep/keyguard-app",
+      "sha": "ed7d29d1bf79d994adcc3e4d6d2267b0d9cdabca",
+      "date": "2026-12-04T09:50:53Z"
+    },
+    {
+      "repo": "bitwarden/android",
+      "sha": "1862658f0766728c3ff9fae66ab022beb80b764d",
+      "date": "2026-12-03T15:52:37Z"
+    },
+    {
+      "repo": "bitwarden/sdk-internal",
+      "sha": "f946b437c9c99f1f598d5a22d0596a704538ffc4",
+      "date": "2026-12-04T16:20:14Z"
+    }
+  ],
+  "androidPinnedSdk": "fb5bf50aa28648ebb590edcba88c21395f668476",
+  "jvmTests": 96,
+  "deviceTests": 28,
+  "upgradePhases": 3,
+  "buildSeconds": 203.51295589999063,
+  "deviceSeconds": 11.535890200000722,
+  "sourceHashes": {
+    "Monica for Android/app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenCipherDocumentInstrumentedTest.kt": "340245a30408509edce59b5cd509694cec47c9c99aa6672fa2fc1217062ba541",
+    "Monica for Android/app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenUpgradeBackupTest.kt": "cccb6fd1bbc65f4eb2a003a8e0690af97ab9299fc7f0b327412772d9fb659473",
+    "Monica for Android/app/src/androidTest/java/takagi/ru/monica/credentialexchange/BitwardenUnreadableFieldsInstrumentedTest.kt": "c65c1e2a6c89e337dac7cf85dfcdf18d7c513f7992a97d410f124a0b1cd658ef",
+    "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenCrypto.kt": "487a77782112dade13645cf51b29ab30fb9477e5a166224fd51252acffa0bcd9",
+    "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCipherDocument.kt": "4e370bf4702e473fd83bf81f89446cbce011dcb35f9247aa78af47097b66f8d0",
+    "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCustomFieldRecovery.kt": "4d58c885151d1210324dc10e2f5369e85e9bd42b97472e5217a205042401658f",
+    "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordCustomFieldAdapter.kt": "58f87ff636087dfe66a1cc2896926c7055aa901b268e5eb27f8ffbdeb1ae99fa",
+    "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncIssues.kt": "43299cde18dd3fb2128da241d92572fc42a1cc55ffa2cdf7131ced3d9cb4f9c9",
+    "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncService.kt": "f5ca0dd78e02cc279d11488d1710f3c642d8aeca2898c49d272b1403695c0690",
+    "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/CipherSyncProcessor.kt": "a69d540eecd6a2c651739bc5a5329846d6c43545059c6213034ce70a216271fc",
+    "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/sync/BitwardenSyncQueueReader.kt": "46b759b713dff7a3d5f0cf1909d252bd7a64ecc3a8f47c663d90a41776559e4c",
+    "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSyncIssuesSheet.kt": "dba72e58d5cab82880120c28fbfcbcd3e95849396290c6b652405d03e3852e0f",
+    "Monica for Android/app/src/main/res/values-ar/bitwarden_sync_issues.xml": "33d7b5b1d852ed0dcdf60d3db2395c0f9b1bce51995842f9805fd79d42c6cdcc",
+    "Monica for Android/app/src/main/res/values-b+lzh/bitwarden_sync_issues.xml": "6eb04671eedcfea9373cc49c26c2d6b73e58382ec3b90102e7bb104e6631233a",
+    "Monica for Android/app/src/main/res/values-b+zh+Hant+TW/bitwarden_sync_issues.xml": "f15584d4e09befd640a696606e7c18be0e77feed4dba6b2c9a3d15abc6cbfc4f",
+    "Monica for Android/app/src/main/res/values-b+zh+Hant/bitwarden_sync_issues.xml": "ee781ee35ef9550b37f921cc0debf23b4a0c9cd267db6dac04d951604b92da65",
+    "Monica for Android/app/src/main/res/values-de/bitwarden_sync_issues.xml": "c6f4a01c67530db3e0865b77bb5e80bee142f90a68058ddb0ae2c8a67fdf9262",
+    "Monica for Android/app/src/main/res/values-es/bitwarden_sync_issues.xml": "41252bd7e636dd8e4a31c1bf68232c2857604f3c2f887ed05f2b6bddb49516d9",
+    "Monica for Android/app/src/main/res/values-fr/bitwarden_sync_issues.xml": "0c916cc336f8bec9b24ee355c889cb690656c97afddbb5fc4e490827ad18b1fe",
+    "Monica for Android/app/src/main/res/values-in/bitwarden_sync_issues.xml": "73638f0c755720566dbdbe0c970a498e42fa92efe1b6e466c766bd92fdce641b",
+    "Monica for Android/app/src/main/res/values-it/bitwarden_sync_issues.xml": "1b22e1874d203d735ff8b512666194c1cdafe6149542f3fd2861ddfff13700b0",
+    "Monica for Android/app/src/main/res/values-ja/bitwarden_sync_issues.xml": "bbecfa7504d4b48ffd54f1e95b0bcf9974fd26c967c2c831c9cc19c3f941bb76",
+    "Monica for Android/app/src/main/res/values-ko/bitwarden_sync_issues.xml": "2d2dcaaa815397e22992eed31a94c3ebfbcf9ec7460098919156b964a2dd6687",
+    "Monica for Android/app/src/main/res/values-pl/bitwarden_sync_issues.xml": "b6de532476d0921bc16ee22da5dc22b0f68f35372e7b14043f5c4a22bb566eb9",
+    "Monica for Android/app/src/main/res/values-pt-rBR/bitwarden_sync_issues.xml": "aad61c1ba2f59b5a4d4cefea5af814d06d7eeed7d94753bd4bd8121c70e1af6d",
+    "Monica for Android/app/src/main/res/values-pt/bitwarden_sync_issues.xml": "a3e7aa33ae1257b3531af54b829836e3e82bee4dc93ead73ac49fbc89d5079c3",
+    "Monica for Android/app/src/main/res/values-ru/bitwarden_sync_issues.xml": "b0eaafd24acbc4e215eeb3032fec7d18b0d6400e6c029e7e8a7971dede86937d",
+    "Monica for Android/app/src/main/res/values-tr/bitwarden_sync_issues.xml": "a0f446752e76f5a8d03fc58caeb29cc5327d89fbe36f0bcbf60d426313420958",
+    "Monica for Android/app/src/main/res/values-vi/bitwarden_sync_issues.xml": "ebf7dad4eabb99a4520808831f5e895c5257fbfef4da6ad1f67197f4873b3499",
+    "Monica for Android/app/src/main/res/values-zh-rCN/bitwarden_sync_issues.xml": "31573173b05333bd0c5b297aff62fcc144df64153b28fba5da89791b943a02be",
+    "Monica for Android/app/src/main/res/values-zh-rNY/bitwarden_sync_issues.xml": "b03dc322ada20bb70c7825daa57e3d05fe96b5e7ae72aaa70f77d341ad2319c3",
+    "Monica for Android/app/src/main/res/values-zh-rXB/bitwarden_sync_issues.xml": "31573173b05333bd0c5b297aff62fcc144df64153b28fba5da89791b943a02be",
+    "Monica for Android/app/src/main/res/values-zh/bitwarden_sync_issues.xml": "31573173b05333bd0c5b297aff62fcc144df64153b28fba5da89791b943a02be",
+    "Monica for Android/app/src/main/res/values/bitwarden_sync_issues.xml": "a98a233777e98592487c600e5cf2e0abbaea18799215124478d4f344aa734639",
+    "Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/BitwardenCipherAuthenticationTest.kt": "c304b05b7046c9fc9eca833cf7772d0601a119df6e8ae2a0956bcd0902caa92f",
+    "Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenCustomFieldRecoveryTest.kt": "0c6103f818ad7372167ed19bbf212561e9eaa910dd4284158ec3055074196b78",
+    "Monica for Android/app/src/test/java/takagi/ru/monica/bitwarden/sync/BitwardenSyncQueueTest.kt": "ef8319a5fc77bc379dad72097770eae9c802b50ddf88ed0bf4dc4bd68c3e8811"
+  },
+  "apks": {
+    "D:\\MonicaEvidence\\20261205-bitwarden-pr198-reaudit\\final\\app\\Monica-Android-x86_64-1.0.334-26120512-99.APK": "a3d932278450e3f2dc1c53768a86151b090ffabc80373556e77adb630ee4a0ca",
+    "D:\\MonicaEvidence\\20261205-bitwarden-pr198-reaudit\\final\\test\\app-debug-androidTest.apk": "8eeb65e26807f13e0f3076975e5eec46430c7bd286dfa13382ffd3012d3033e5"
+  },
+  "upgrade": [
+    {
+      "passed": true,
+      "log": "upgrade-seedBeforeUpgrade-1796479293970617500.txt",
+      "seconds": 7.0936781000345945,
+      "package": "takagi.ru.monica.autofilllandscapemain334.scrollfix",
+      "apkBuild": "baseline-build.json"
+    },
+    {
+      "passed": true,
+      "log": "upgrade-verifyAfterUpgradeAndRestoreOldBackup-1796479564595507500.txt",
+      "seconds": 4.746697499998845,
+      "package": "takagi.ru.monica.autofilllandscapemain334.scrollfix",
+      "apkBuild": "final-build.json"
+    },
+    {
+      "passed": true,
+      "log": "upgrade-verifyNewWriteAfterColdRestart-1796479577344599200.txt",
+      "seconds": 2.8934030000236817,
+      "package": "takagi.ru.monica.autofilllandscapemain334.scrollfix",
+      "apkBuild": "final-build.json"
+    }
+  ],
+  "negativeJvm": {
+    "tests": 17,
+    "passed": 11,
+    "expectedFailures": 6
+  },
+  "independentProbe": {
+    "results": {
+      "independentType2Vector": "true",
+      "officialDowngradeRejected": "true",
+      "trailingSegmentRejected": "true",
+      "invalidUtf8Rejected": "true",
+      "parsedMissingMacRejected": "true"
+    },
+    "productionSha256": "487a77782112dade13645cf51b29ab30fb9477e5a166224fd51252acffa0bcd9",
+    "scope": "Exact current production CBC/HMAC functions; JVM Base64 shim; official SDK downgrade vector and independent Python cryptography payloads."
+  },
+  "releaseRuntime": "Not verified: external test harness references bridge methods removed by R8; raw failures retained. Production baseline app built, unchanged across test harness repairs.",
+  "scope": "Synthetic MuMu Android35/x86_64 Debug; local mock HTTP only. No real cloud, user vault, physical device, F-Droid integration, v2/COSE support or historical plaintext recovery.",
+  "releaseBuild": {
+    "seconds": 512.8261066999985,
+    "apks": {
+      "D:\\MonicaEvidence\\20261205-bitwarden-pr198-reaudit\\release-after\\app\\Monica-Android-x86_64-1.0.334-26120512-99.APK": "4d972f78fb9c6212dcf63742a458f8735e89d916625ea32f1b0b647169532c97"
+    },
+    "sourceUnchanged": true
+  }
+}

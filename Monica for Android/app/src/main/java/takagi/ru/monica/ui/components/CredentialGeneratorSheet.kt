@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
@@ -257,6 +258,10 @@ internal fun CredentialGeneratorSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // Consume the top safe area before the sheet's draggable layout. Offset-dependent
+        // inner padding can make near-full content switch between wrapped and constrained
+        // heights mid-drag, updating the expanded anchor and snapping the sheet back.
+        modifier = Modifier.statusBarsPadding(),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         dragHandle = { BottomSheetDefaults.DragHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

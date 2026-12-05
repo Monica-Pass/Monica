@@ -24,8 +24,20 @@ object PasswordUrlRules {
         }.also { require(it.isNotEmpty() || root["native"]?.jsonPrimitive?.booleanOrNull == true) }
     }.getOrNull()
 
+    /** Historical copies are readable only when the complete understood payload agrees. */
+    fun readValues(values: List<String>): List<Rule>? {
+        val first = values.firstOrNull() ?: return null
+        val rules = decode(first) ?: return null
+        val original = Json.parseToJsonElement(first)
+        return rules.takeIf {
+            values.drop(1).all { value ->
+                decode(value) != null && Json.parseToJsonElement(value) == original
+            }
+        }
+    }
+
     fun read(fields: List<CustomFieldDraft>): List<Rule>? =
-        fields.singleOrNull { it.title == FIELD }?.let { decode(it.value) }
+        readValues(fields.filter { it.title == FIELD }.map { it.value })
 
     fun put(fields: List<CustomFieldDraft>, rules: List<Rule>, native: Boolean = false): List<CustomFieldDraft> {
         require(fields.none { it.title == FIELD } || read(fields) != null) {
@@ -35,7 +47,8 @@ object PasswordUrlRules {
         val rows = rules.filter { it.url.isNotBlank() }.map { if (native) it else it.copy(url = it.url.trim()) }
         if (!native && rows.none { it.mode != Mode.DEFAULT }) return retained
         val value = encode(rows, native)
-        return retained + (fields.firstOrNull { it.title == FIELD }?.copy(value = value)
+        return retained + (fields.firstOrNull { it.title == FIELD }?.copy(
+            value = value, isProtected = fields.any { it.title == FIELD && it.isProtected })
             ?: CustomFieldDraft(title = FIELD, value = value))
     }
 

@@ -98,6 +98,89 @@ class BitwardenCipherDocumentInstrumentedTest {
         }
     }
 
+    @Test fun partialCompoundContentRetainsCompleteLocalFieldsAndRevision(): Unit = runBlocking {
+        scenario {
+            seed("compound-partial", 1)
+            val source = remote.getValue("compound-partial")
+            val metadata = takagi.ru.monica.data.model.ProjectCredentialGroup.rows(listOf(
+                takagi.ru.monica.data.model.ProjectCredentialGroup.Group(username = "synthetic-user")
+            )).single().metadata.raw.toString()
+            remote["compound-partial"] = JsonObject(source + ("fields" to JsonArray(listOf(buildJsonObject {
+                put("name", BitwardenCrypto.encryptString("monica.content.credential", key))
+                put("value", BitwardenCrypto.encryptString(metadata, key)); put("type", 1)
+            }))))
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val before = requireNotNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, "compound-partial"))
+            val fieldsBefore = db.customFieldDao().getFieldsByEntryIdSync(before.id)
+            val readable = remote.getValue("compound-partial")
+            val wrong = SymmetricCryptoKey(ByteArray(32) { 21 }, ByteArray(32) { 43 })
+            val bad = try { JsonPrimitive(BitwardenCrypto.encryptString("opaque", wrong)) } finally { wrong.clear() }
+            for (revision in listOf(revision1, revision2)) for (opaqueName in listOf(false, true)) {
+                val oldField = readable.getValue("fields").jsonArray.single().jsonObject
+                val field = JsonObject(oldField + ("value" to bad) +
+                    if (opaqueName) mapOf("name" to bad) else emptyMap())
+                remote["compound-partial"] = JsonObject(readable + ("revisionDate" to JsonPrimitive(revision)) +
+                    ("fields" to JsonArray(listOf(field))))
+                assertTrue("Compound credentials must not become ordinary partial logins", service.fullSync(vault, token, key) is SyncResult.Error)
+                assertEquals(before, db.passwordEntryDao().getPasswordEntryById(before.id))
+                assertEquals(fieldsBefore, db.customFieldDao().getFieldsByEntryIdSync(before.id))
+                assertNull(db.bitwardenCipherSourceDao().get(vault.id, "compound-partial", revision2))
+                assertEquals(readable, BitwardenCipherSourceStore(context).read(vault, "compound-partial", revision1) { active }?.sourceDocument)
+                assertTrue(bodies.isEmpty())
+            }
+        }
+    }
+
+    @Test fun unsupportedCustomFieldFormatRetainsPreviousRecordAndReportsUnsupported(): Unit = runBlocking {
+        scenario {
+            seed("new-format", 1)
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val before = requireNotNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, "new-format"))
+            val original = remote.getValue("new-format")
+            remote["new-format"] = JsonObject(original + ("revisionDate" to JsonPrimitive(revision2)) +
+                ("fields" to JsonArray(listOf(buildJsonObject {
+                    put("name", BitwardenCrypto.encryptString("Future format field", key))
+                    put("value", "7.ABC"); put("type", 1)
+                }))))
+            val reports = BitwardenSyncIssues(); val session = reports.begin(vault.id)
+            assertTrue("Unsupported encryption must not be a successful partial download", service.fullSync(vault, token, key, session) is SyncResult.Error)
+            session.finish()
+            assertEquals(SyncIssueReason.UNSUPPORTED, reports.reports.value.getValue(vault.id).items.single().reason)
+            assertEquals(before, db.passwordEntryDao().getPasswordEntryById(before.id))
+            assertNull(db.bitwardenCipherSourceDao().get(vault.id, "new-format", revision2))
+            assertTrue(bodies.isEmpty())
+        }
+    }
+
+    @Test fun unauthenticatedOrInvalidTextCoreFieldsNeverReachLocalOrRemoteWrites(): Unit = runBlocking {
+        scenario {
+            seed("authenticated-only", 1)
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val before = requireNotNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, "authenticated-only"))
+            val original = remote.getValue("authenticated-only")
+            val valid = original.getValue("login").jsonObject.getValue("password").jsonPrimitive.content
+            val cases = listOf("0." + valid.substringAfter('.').substringBeforeLast('|'),
+                valid + "|ignored", BitwardenCrypto.encrypt(byteArrayOf(0xc3.toByte(), 0x28), key))
+            for (bad in cases) {
+                remote["authenticated-only"] = JsonObject(original + ("revisionDate" to JsonPrimitive(revision2)) +
+                    ("login" to JsonObject(original.getValue("login").jsonObject + ("password" to JsonPrimitive(bad)))))
+                assertTrue("Invalid authenticated text must not be accepted", service.fullSync(vault, token, key) is SyncResult.Error)
+                assertEquals(before, db.passwordEntryDao().getPasswordEntryById(before.id))
+                assertNull(db.bitwardenCipherSourceDao().get(vault.id, "authenticated-only", revision2))
+                // Match the baseline revision so rejection proves field authentication,
+                // rather than only the independent revision-conflict check.
+                remote["authenticated-only"] = JsonObject(remote.getValue("authenticated-only") +
+                    ("revisionDate" to JsonPrimitive(revision1)))
+                db.passwordEntryDao().update(before.copy(notes = "retained local edit", bitwardenLocalModified = true))
+                val upload = service.uploadModifiedEntries(vault, token, key) as UploadResult.Success
+                assertEquals(0, upload.uploaded); assertEquals(1, upload.failed)
+                assertTrue(bodies.isEmpty())
+                assertEquals("retained local edit", db.passwordEntryDao().getPasswordEntryById(before.id)?.notes)
+                db.passwordEntryDao().update(before)
+            }
+        }
+    }
+
     @Test fun partialTypeOneSshRetainsTheCompleteLocalCredentialAndOriginalRevision(): Unit = runBlocking {
         scenario {
             seed("ssh-partial", 1)

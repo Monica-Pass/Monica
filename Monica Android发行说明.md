@@ -4,7 +4,17 @@
 
 ## 中文
 
-- **Bitwarden 异常字段兼容**：普通登录项目存在无法解密的自定义字段时，继续同步通过校验的可读内容，保留原始密文和已有本地字段，并在同步问题中提示。此类可读内容已同步的提醒不计入同步队列失败数；诊断日志区分真实下载失败与字段异常提醒。异常字段恢复前暂停该项目的编辑上传，避免不完整数据覆盖远端；核心字段和密钥仍严格校验；已识别的 SSH、API、GPG、Steam 等特殊凭据遇到不可读字段时保留原有完整数据，不接受部分替换。
+- **Bitwarden 密文校验**：拒绝缺少认证码、结构异常的密文及无效 UTF-8 文本，防止错误内容被静默接受；现有标准密文、数据库结构与加密写入格式保持兼容。
+
+- **Bitwarden 异常字段兼容**：普通登录项目存在无法解密的自定义字段时，继续同步通过校验的可读内容，保留原始密文和已有本地字段，并在同步问题中提示。此类可读内容已同步的提醒不计入同步队列失败数；诊断日志区分真实下载失败与字段异常提醒。异常字段恢复前暂停该项目的编辑上传，避免不完整数据覆盖远端；核心字段和密钥仍严格校验；已识别的 SSH、API、GPG、Steam 等特殊凭据遇到不可读字段时保留原有完整数据，不接受部分替换。保护范围补齐复合账号、通行密钥绑定与自定义 URL 规则；未知加密格式明确报告不支持，不再误报为部分同步成功。
+
+- **URL 匹配规则**：兼容内容完全相同的旧重复规则，避免误判为不可读而无法编辑；保存时收敛重复副本并保留保护标记。冲突、损坏或未知格式继续保留原值并阻止覆盖，补充无敏感内容的失败分类诊断。
+
+- **笔记模式切换**：编辑与预览共用平滑滑动的选中底色，统一内外胶囊圆角，普通页紧凑、全屏页适当放大；兼顾快速切换、RTL、大字号和减少动画设置，保留原编辑与保存逻辑。
+
+- **扫码页面**：普通扫码、通行密钥与 Steam 扫码采用 M3E 取景框、轻量标题、色块操作与弹簧反馈；合并重复提示，支持横屏侧栏、大字号和 RTL，Steam 账号选择列表同步更新。
+
+- **生成器弹层**：修复接近全屏时下拉反复回跳，保留内容滚动、弹簧动效和原有生成操作。
 
 - **Bitwarden 同步保护**：解密诊断定位到具体字段路径，不记录字段内容；更新前验证远端记录，遇到不可读字段时保留本地修改并停止上传，避免继续写回异常数据。
 
@@ -16,7 +26,17 @@
 
 ## English
 
-- **Bitwarden unreadable custom fields**: Sync authenticated readable ordinary-login content while retaining the complete encrypted source and existing local fields. Partial-field download warnings remain visible without increasing the queue failure count; diagnostics distinguish real download failures from field warnings. Defer edits to affected records until their custom fields are readable, preventing incomplete projections from overwriting the server. Core fields and keys remain strictly authenticated. Recognized SSH, API, GPG and Steam credentials retain their complete prior data instead of accepting partial replacements.
+- **Bitwarden ciphertext validation**: Reject missing authentication codes, malformed ciphertext and invalid UTF-8 instead of silently accepting changed content. Standard existing ciphertext, database schema and encrypted write formats remain compatible.
+
+- **Bitwarden unreadable custom fields**: Sync authenticated readable ordinary-login content while retaining the complete encrypted source and existing local fields. Partial-field download warnings remain visible without increasing the queue failure count; diagnostics distinguish real download failures from field warnings. Defer edits to affected records until their custom fields are readable, preventing incomplete projections from overwriting the server. Core fields and keys remain strictly authenticated. Recognized SSH, API, GPG and Steam credentials retain their complete prior data instead of accepting partial replacements. This also protects compound credentials, passkey bindings and custom URL rules; unsupported encryption formats remain explicit failures rather than successful partial downloads.
+
+- **URL matching rules**: Accept identical legacy rule copies so editing is not incorrectly blocked; consolidate them on save while retaining protection flags. Conflicting, malformed or unknown metadata stays protected from overwrites, with value-free failure diagnostics.
+
+- **Note mode switch**: A shared selection capsule slides smoothly between Edit and Preview, with matching pill contours, compact in normal editing and larger in fullscreen. Supports quick reversals, RTL, large text and reduced motion while preserving editing and saving behavior.
+
+- **Scanner**: M3E viewfinder, compact header, tonal actions and spring feedback for regular, passkey and Steam scanning. Unified hints, a landscape side panel, large-text and RTL layouts, and refreshed Steam account selection.
+
+- **Generator sheet**: Fix repeated snap-backs when dragging a nearly full-height sheet, preserving content scrolling, spring motion and generation controls.
 
 - **Bitwarden sync protection**: Diagnostics identify the failing field path without recording its contents. Validate remote records before updating; retain local edits and stop uploads when a field cannot be authenticated.
 

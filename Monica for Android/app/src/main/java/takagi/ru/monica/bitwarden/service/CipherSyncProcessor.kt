@@ -370,6 +370,12 @@ class CipherSyncProcessor(
             login.uris, symmetricKey
         )
         val localUserFields = existing?.let { loadPasswordCustomFields(it.id) }.orEmpty()
+        if (hasUnreadableCustomFields && (localUserFields.any {
+                it.name != takagi.ru.monica.data.model.PasswordUrlRules.FIELD &&
+                    BitwardenCustomFieldRecovery.ownsCompoundMetadata(it.name)
+            } || existing?.passwordGroupId != null || !existing?.passkeyBindings.isNullOrBlank())) {
+            error("Cannot decrypt complete compound login metadata")
+        }
         val incomingCustomFieldMerge = if (existing != null && !existing.bitwardenLocalModified) {
             BitwardenPasswordCustomFieldAdapter.mergeIncoming(
                 local = BitwardenLoginUriRules.withoutLocalRules(localUserFields),

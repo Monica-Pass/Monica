@@ -10,28 +10,24 @@ import android.widget.Toast
 import androidx.camera.view.PreviewView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -50,12 +46,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.scanner.DecodedBarcode
 import takagi.ru.monica.ui.scanner.QrCameraScanSession
 import takagi.ru.monica.ui.scanner.QrScanRestartReason
 import takagi.ru.monica.ui.scanner.QrScannerDiagnostics
-import takagi.ru.monica.ui.scanner.selectScanCandidates
-import takagi.ru.monica.ui.scanner.DecodedBarcode
+import takagi.ru.monica.ui.scanner.QrScannerGalleryActionButton
+import takagi.ru.monica.ui.scanner.QrScannerOverlay
+import takagi.ru.monica.ui.scanner.QrScannerPermissionView
+import takagi.ru.monica.ui.scanner.QrScannerViewfinderFrame
 import takagi.ru.monica.ui.scanner.ZxingBarcodeDecoder
+import takagi.ru.monica.ui.scanner.selectScanCandidates
 import java.util.concurrent.atomic.AtomicBoolean
 
 private val DEFAULT_SCANNER_FORMATS = listOf(
@@ -147,40 +147,10 @@ private fun CameraPermissionRequest(
     permissionState: PermissionState,
     onNavigateBack: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = stringResource(R.string.qr_camera_permission_title),
-            style = MaterialTheme.typography.headlineSmall
-        )
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        Text(
-            text = stringResource(R.string.camera_permission_required),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        
-        Spacer(modifier = Modifier.height(24.dp))
-        
-        Button(
-            onClick = { permissionState.launchPermissionRequest() }
-        ) {
-            Text(stringResource(R.string.grant_permission))
-        }
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        TextButton(onClick = onNavigateBack) {
-            Text(stringResource(R.string.go_back))
-        }
-    }
+    QrScannerPermissionView(
+        onRequestPermission = { permissionState.launchPermissionRequest() },
+        onNavigateBack = onNavigateBack
+    )
 }
 
 @Composable
@@ -378,118 +348,28 @@ private fun QrCodeScanner(
         showOverlay = true
     }
     
+    val warningMessage = when {
+        multipleCandidatesSeen -> stringResource(R.string.qr_multiple_codes)
+        invalidCandidateSeen && invalidResultMessage != null -> invalidResultMessage
+        else -> null
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         AndroidView(
             factory = { previewView },
             modifier = Modifier.fillMaxSize()
         )
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.scrim.copy(alpha = 0.46f),
-                            Color.Transparent,
-                            MaterialTheme.colorScheme.scrim.copy(alpha = 0.66f)
-                        )
-                    )
-                )
-        )
-
-        AnimatedVisibility(
-            visible = showOverlay,
-            enter = fadeIn(animationSpec = tween(280)) + slideInVertically(
-                animationSpec = tween(280),
-                initialOffsetY = { -it / 8 }
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                tonalElevation = 6.dp,
-                shadowElevation = 8.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.go_back)
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.padding(start = 8.dp)
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (multipleCandidatesSeen) {
-                            Text(stringResource(R.string.qr_multiple_codes), style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error)
-                        } else if (invalidCandidateSeen && invalidResultMessage != null) {
-                            Text(invalidResultMessage, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
+        QrScannerOverlay(
+            title = title,
+            subtitle = subtitle,
+            warningMessage = warningMessage,
+            showOverlay = showOverlay,
+            onNavigateBack = onNavigateBack,
+            bottomContent = {
+                bottomContent { photoPickerLauncher.launch("image/*") }
             }
-        }
-
-        ScannerFrame(
-            modifier = Modifier.align(Alignment.Center)
         )
-
-        AnimatedVisibility(
-            visible = showOverlay,
-            enter = fadeIn(animationSpec = tween(320)) + slideInVertically(
-                animationSpec = tween(320),
-                initialOffsetY = { it / 6 }
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-        ) {
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    bottomContent { photoPickerLauncher.launch("image/*") }
-                }
-            }
-        }
     }
 }
 
@@ -497,115 +377,18 @@ private fun QrCodeScanner(
 private fun DefaultQrScannerBottomContent(
     launchGallery: () -> Unit
 ) {
-    Text(
-        text = stringResource(R.string.qr_align_hint),
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Medium
-    )
-    FilledTonalButton(
+    QrScannerGalleryActionButton(
+        text = stringResource(R.string.qr_pick_from_gallery),
         onClick = launchGallery,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Default.Image,
-            contentDescription = stringResource(R.string.qr_pick_from_gallery)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(stringResource(R.string.qr_pick_from_gallery))
-    }
+        modifier = Modifier.widthIn(min = 196.dp, max = 280.dp)
+    )
 }
 
 @Composable
 internal fun ScannerFrame(
     modifier: Modifier = Modifier
 ) {
-    val cornerColor = Color(0xFF80CBC4)
-    Box(modifier = modifier.size(268.dp).testTag("scanner_frame")) {
-        ScannerCorner(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(14.dp),
-            color = cornerColor,
-            position = ScannerCornerPosition.TopStart
-        )
-        ScannerCorner(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(14.dp),
-            color = cornerColor,
-            position = ScannerCornerPosition.TopEnd
-        )
-        ScannerCorner(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(14.dp),
-            color = cornerColor,
-            position = ScannerCornerPosition.BottomStart
-        )
-        ScannerCorner(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(14.dp),
-            color = cornerColor,
-            position = ScannerCornerPosition.BottomEnd
-        )
-    }
-}
-
-private enum class ScannerCornerPosition {
-    TopStart,
-    TopEnd,
-    BottomStart,
-    BottomEnd
-}
-
-@Composable
-private fun ScannerCorner(
-    modifier: Modifier = Modifier,
-    color: Color,
-    position: ScannerCornerPosition
-) {
-    val horizontalAlignment = when (position) {
-        ScannerCornerPosition.TopStart, ScannerCornerPosition.BottomStart -> Alignment.CenterStart
-        ScannerCornerPosition.TopEnd, ScannerCornerPosition.BottomEnd -> Alignment.CenterEnd
-    }
-    val verticalAlignment = when (position) {
-        ScannerCornerPosition.TopStart, ScannerCornerPosition.TopEnd -> Alignment.TopCenter
-        ScannerCornerPosition.BottomStart, ScannerCornerPosition.BottomEnd -> Alignment.BottomCenter
-    }
-    val cornerAlignment = when (position) {
-        ScannerCornerPosition.TopStart -> Alignment.TopStart
-        ScannerCornerPosition.TopEnd -> Alignment.TopEnd
-        ScannerCornerPosition.BottomStart -> Alignment.BottomStart
-        ScannerCornerPosition.BottomEnd -> Alignment.BottomEnd
-    }
-
-    Box(modifier = modifier.size(30.dp)) {
-        Box(
-            modifier = Modifier
-                .align(verticalAlignment)
-                .height(5.dp)
-                .width(30.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Box(
-            modifier = Modifier
-                .align(horizontalAlignment)
-                .width(5.dp)
-                .height(30.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Box(
-            modifier = Modifier
-                .align(cornerAlignment)
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-    }
+    QrScannerViewfinderFrame(modifier = modifier)
 }
 
 internal suspend fun processImageWithZxing(

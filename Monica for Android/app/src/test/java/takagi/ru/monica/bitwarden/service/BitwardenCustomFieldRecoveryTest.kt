@@ -64,6 +64,27 @@ class BitwardenCustomFieldRecoveryTest {
             listOf(CipherFieldApiData(seal("ordinary custom field"), damaged("opaque"))), key).hasSpecializedMetadata)
     }
 
+    @Test fun compoundContentAndAutofillRulesCannotBecomeAnOrdinaryPartialLogin() {
+        for (name in listOf("monica.content.credential", "monica.content.order",
+                "monica.content.block.synthetic.0", "monica.content.wallet.synthetic",
+                "monica.autofill.url_rules", "monica_passkey_bindings")) {
+            val projection = BitwardenCustomFieldRecovery.inspect(
+                listOf(CipherFieldApiData(seal(name), damaged("opaque"))), key)
+            assertTrue(name, projection.hasSpecializedMetadata)
+            assertTrue(projection.readableFields.isEmpty())
+        }
+    }
+
+    @Test fun unsupportedOrUnauthenticatedFormatsAreNotOrdinaryDamagedFields() {
+        for (value in listOf("7.ABC", "8.ABC", "0.iv|cipher", "1.iv|cipher|mac")) {
+            val error = assertThrows(IllegalArgumentException::class.java) {
+                BitwardenCustomFieldRecovery.inspect(listOf(CipherFieldApiData(seal("name"), value)), key)
+            }
+            assertEquals(SyncIssueReason.UNSUPPORTED, SyncIssueReason.from(error.message))
+            assertFalse(error.toString().contains(value))
+        }
+    }
+
     @Test fun incompleteNewRevisionPreservesLocalOccurrencesAndDoesNotScheduleAnUpload() {
         val local = MonicaPlainCustomField("old readable field", "secret", true)
         val remote = MonicaPlainCustomField("remote field", "value", false)

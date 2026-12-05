@@ -25,12 +25,11 @@ internal object BitwardenCustomFieldRecovery {
             val name = readableValue(field.name, key)
             // Even an opaque value can have a readable credential marker. Do not lose that
             // evidence when filtering the pair, especially on the first download.
-            if (name != null && (ApiKeyEntryFields.owns(name) || GpgEntryFields.owns(name) ||
-                    name == "monica_login_type" || name.startsWith("monica_ssh_") ||
-                    name.trim().equals(SteamExternalMaFileContract.MARKER_FIELD, ignoreCase = true))) {
+            if (name != null && ownsCompoundMetadata(name)) {
                 specialized = true
             }
-            val valid = name != null && readableValue(field.value, key) != null
+            val value = readableValue(field.value, key)
+            val valid = name != null && value != null
             if (!valid) unreadable.add(index)
             valid
         }
@@ -57,11 +56,21 @@ internal object BitwardenCustomFieldRecovery {
         }
     }
 
+    internal fun ownsCompoundMetadata(name: String): Boolean =
+        ApiKeyEntryFields.owns(name) || GpgEntryFields.owns(name) ||
+            name == "monica_login_type" || name.startsWith("monica_ssh_") ||
+            name.startsWith("monica.content.") || name == "monica_passkey_bindings" ||
+            name == takagi.ru.monica.data.model.PasswordUrlRules.FIELD ||
+            name.trim().equals(SteamExternalMaFileContract.MARKER_FIELD, ignoreCase = true)
+
     private fun readableValue(value: String?, key: SymmetricCryptoKey): String? {
         if (value.isNullOrEmpty()) return ""
         val separator = value.indexOf('.')
         // Keep compatibility with historical plaintext extension metadata.
         if (separator <= 0 || !value.substring(0, separator).all(Char::isDigit)) return value
+        // A new/unauthenticated format is not a damaged optional field. Do not turn a
+        // client compatibility gap into a successful partial download.
+        require(value.substring(0, separator) == "2") { "Unsupported Bitwarden field encryption format" }
         return try {
             BitwardenCrypto.decryptToString(value, key)
         } catch (error: CancellationException) {

@@ -571,7 +571,7 @@ class AutofillPasswordSource(
             val urlRules = activeEntries.mapNotNull { source ->
                 val fields = source.customFields.filter { it.title == PasswordUrlRules.FIELD }
                 if (fields.isEmpty()) null else nativeId(databaseId, requireNotNull(source.entryUuid)) to
-                    fields.singleOrNull()?.let { PasswordUrlRules.decode(it.value) }.orEmpty()
+                    PasswordUrlRules.readValues(fields.map { it.value }).orEmpty()
             }.toMap()
             NativeRows(snapshot.revision.sha256, rows.associateBy { it.id }, snapshot.groups, urlRules)
         }

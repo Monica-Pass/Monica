@@ -1,0 +1,34 @@
+{
+  "buildSeconds": 40.795,
+  "sourceHashes": {
+    "app/src/main/java/takagi/ru/monica/ui/screens/AddEditNoteExpressiveComponents.kt": "2e1f747b91e40fb9c236d2f1eba96bff0c8c1a1eed9c7cf87452dab3f157e9c5",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/NoteModeMotionTest.kt": "d6d7cabe6ceb524a6342a6cde6719e8fb1352cafabd47e191085196ffecc05f0",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/NoteEditorExpressiveTest.kt": "4c550fed4b573e189775cd66c1e75fb33140a8e7c9c0ed024562680adc51e488"
+  },
+  "jvm": [
+    {
+      "name": "takagi.ru.monica.viewmodel.NoteEditorViewModelTest",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.368"
+    }
+  ],
+  "device": {
+    "layout": {
+      "tests": 3,
+      "passed": true,
+      "seconds": 5.459
+    },
+    "session": {
+      "tests": 8,
+      "passed": true,
+      "seconds": 22.35
+    }
+  },
+  "apkSha256": {
+    "Monica-Android-x86_64-1.0.334-26120512-99.APK": "8008a913c591541b20651d10443e71a128de59d34b30cc9343fea9aa5211ccff",
+    "app-debug-androidTest.apk": "1b02bee45f2f041fa6e4d94b0a26a8bff39318464f3455a06aa4479f0d38b5e2"
+  }
+}
