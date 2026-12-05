@@ -224,7 +224,8 @@ class CipherSyncProcessor(
         cipher: CipherApiResponse,
         symmetricKey: SymmetricCryptoKey,
         forensicsCollector: ((BitwardenSyncForensicsSummary) -> Unit)? = null,
-        organizationKeys: Map<String, SymmetricCryptoKey> = emptyMap()
+        organizationKeys: Map<String, SymmetricCryptoKey> = emptyMap(),
+        unreadableCustomFieldsCollector: ((Int) -> Unit)? = null
     ): CipherSyncResult {
         if (!cipher.organizationId.isNullOrBlank() && cipher.viewPassword == false) {
             return CipherSyncResult.Skipped("Organization item restricts password visibility")
@@ -238,12 +239,21 @@ class CipherSyncProcessor(
         }
         val historySession = if (cipher.type == 1) passwordHistoryStore.captureSession(vault.id) else null
         return BitwardenCipherKeyResolver.withCipherKey(cipher, symmetricKey, TAG, organizationKeys) { effectiveKey ->
-            // Validate every encrypted field before any projection or source revision is committed.
-            validateEncryptedFields(cipher, effectiveKey)
+            val fieldRecovery = if (cipher.type == 1) {
+                BitwardenCustomFieldRecovery.inspect(cipher.fields, effectiveKey)
+            } else null
+            val hasUnreadableCustomFields = fieldRecovery?.unreadableIndexes?.isNotEmpty() == true
+            val projection = if (hasUnreadableCustomFields) {
+                cipher.copy(fields = requireNotNull(fieldRecovery).readableFields)
+            } else cipher
+            // Core fields, keys, history, attachments and all projected fields still authenticate.
+            // The caller retains cipher's complete original source, including opaque custom fields.
+            validateEncryptedFields(projection, effectiveKey)
             val serverDeletedAt = parseBitwardenDeletedAt(cipher.deletedDate)
             val serverArchivedAt = parseBitwardenArchivedAt(cipher.archivedDate)
             val metrics = if (forensicsCollector != null) {
-                collectForensicsMetrics(cipher, effectiveKey)
+                collectForensicsMetrics(cipher, effectiveKey) +
+                    ("unreadableCustomFieldCount" to (fieldRecovery?.unreadableIndexes?.size ?: 0))
             } else {
                 emptyMap()
             }
@@ -254,7 +264,7 @@ class CipherSyncProcessor(
             }
 
             val syncResult = when (cipher.type) {
-                1 -> syncLoginCipher(vault, cipher, effectiveKey, serverDeletedAt, serverArchivedAt)
+                1 -> syncLoginCipher(vault, projection, effectiveKey, serverDeletedAt, serverArchivedAt, hasUnreadableCustomFields)
                 2 -> syncSecureNoteCipher(vault, cipher, effectiveKey, serverDeletedAt)
                 3 -> syncCardCipher(vault, cipher, effectiveKey, serverDeletedAt)
                 4 -> syncIdentityCipher(vault, cipher, effectiveKey, serverDeletedAt)
@@ -268,6 +278,11 @@ class CipherSyncProcessor(
                         passwordHistoryStore.refresh(entry.id, cipher, effectiveKey, historySession)
                     }
                 }
+            }
+            if (hasUnreadableCustomFields && (syncResult is CipherSyncResult.Added ||
+                    syncResult is CipherSyncResult.Updated || syncResult is CipherSyncResult.Skipped &&
+                    syncResult.reason == SKIP_REMOTE_UNCHANGED)) {
+                unreadableCustomFieldsCollector?.invoke(requireNotNull(fieldRecovery).unreadableIndexes.size)
             }
             val outcome = mapCipherSyncOutcome(syncResult)
             forensicsCollector?.invoke(
@@ -295,9 +310,10 @@ class CipherSyncProcessor(
         cipher: CipherApiResponse,
         symmetricKey: SymmetricCryptoKey,
         serverDeletedAt: Date?,
-        serverArchivedAt: Date?
+        serverArchivedAt: Date?,
+        hasUnreadableCustomFields: Boolean
     ): CipherSyncResult {
-        val passwordResult = syncPasswordCipher(vault, cipher, symmetricKey, serverDeletedAt, serverArchivedAt)
+        val passwordResult = syncPasswordCipher(vault, cipher, symmetricKey, serverDeletedAt, serverArchivedAt, hasUnreadableCustomFields)
         val passwordRemoteUnchanged =
             passwordResult is CipherSyncResult.Skipped && passwordResult.reason == SKIP_REMOTE_UNCHANGED
         val supplementalResult = when {
@@ -329,7 +345,8 @@ class CipherSyncProcessor(
         cipher: CipherApiResponse,
         symmetricKey: SymmetricCryptoKey,
         serverDeletedAt: Date?,
-        serverArchivedAt: Date?
+        serverArchivedAt: Date?,
+        hasUnreadableCustomFields: Boolean
     ): CipherSyncResult {
         val login = cipher.login ?: return CipherSyncResult.Skipped("No login data")
         val isServerDeleted = serverDeletedAt != null
@@ -354,7 +371,8 @@ class CipherSyncProcessor(
             BitwardenPasswordCustomFieldAdapter.mergeIncoming(
                 local = BitwardenLoginUriRules.withoutLocalRules(localUserFields),
                 remote = remoteUserFields,
-                sameRevision = hasSameRemoteRevision(existing.bitwardenRevisionDate, cipher.revisionDate)
+                sameRevision = hasSameRemoteRevision(existing.bitwardenRevisionDate, cipher.revisionDate),
+                remoteIncomplete = hasUnreadableCustomFields
             )
         } else {
             IncomingPasswordCustomFieldMerge(
@@ -426,7 +444,7 @@ class CipherSyncProcessor(
             remoteSshKeyData.isNotBlank() -> LOGIN_TYPE_SSH_KEY
             customFields["monica_login_type"]?.equals(LOGIN_TYPE_SSH_KEY, ignoreCase = true) == true ->
                 LOGIN_TYPE_SSH_KEY
-            else -> "PASSWORD"
+            else -> if (hasUnreadableCustomFields) existing?.loginType ?: "PASSWORD" else "PASSWORD"
         }
         // 调试：记录 SSH 识别结果
         if (customFields.isNotEmpty()) {

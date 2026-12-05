@@ -6,6 +6,25 @@ import takagi.ru.monica.bitwarden.service.*
 import takagi.ru.monica.data.bitwarden.BitwardenSyncQueueRecord
 
 class BitwardenSyncQueueTest {
+    @Test fun readableDownloadsWithOpaqueFieldsRemainVisibleWithoutBeingCountedAsFailed() {
+        val report = BitwardenSyncIssueReport(1, false, listOf(
+            BitwardenSyncIssue("readable-1", SyncIssueKind.CIPHER, SyncIssuePhase.DOWNLOAD, SyncIssueReason.PARTIAL_CUSTOM_FIELDS),
+            BitwardenSyncIssue("readable-2", SyncIssueKind.CIPHER, SyncIssuePhase.DOWNLOAD, SyncIssueReason.PARTIAL_CUSTOM_FIELDS)))
+        val result = summarizeBitwardenQueue(listOf(BitwardenSyncQueueSnapshot(1, locked = false)), mapOf(1L to report))
+        assertEquals(BitwardenSyncQueueSummary(), result)
+        assertEquals(2, report.items.size)
+    }
+
+    @Test fun readableDownloadWarningsDoNotHideActualUploadOrCoreDecryptionFailures() {
+        val rows = listOf(BitwardenSyncQueueRecord("op:1", "readable", "Local upload", "CIPHER", "UPDATE", "FAILED"))
+        val report = BitwardenSyncIssueReport(1, false, listOf(
+            BitwardenSyncIssue("readable", SyncIssueKind.CIPHER, SyncIssuePhase.DOWNLOAD, SyncIssueReason.PARTIAL_CUSTOM_FIELDS),
+            BitwardenSyncIssue("readable", SyncIssueKind.CIPHER, SyncIssuePhase.UPDATE, SyncIssueReason.UNREADABLE_CUSTOM_FIELDS),
+            BitwardenSyncIssue("bad-core", SyncIssueKind.CIPHER, SyncIssuePhase.DOWNLOAD, SyncIssueReason.DECRYPTION)))
+        val result = summarizeBitwardenQueue(listOf(BitwardenSyncQueueSnapshot(1, locked = false, items = rows)), mapOf(1L to report))
+        assertEquals(BitwardenSyncQueueSummary(failed = 2), result)
+    }
+
     @Test fun namesRequireTheSameAccountAndBothCurrentLockEpochs() {
         val snapshot = BitwardenSyncQueueSnapshot(7, "server/account", 3, 8, locked = false,
             items = listOf(BitwardenSyncQueueRecord("password:1", "cipher", "Private title", "CIPHER", "UPDATE", "PENDING")))

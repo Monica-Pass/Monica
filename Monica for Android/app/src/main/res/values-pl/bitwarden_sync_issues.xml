@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">Elementy, których nie udało się zsynchronizować</string>
+    <string name="bitwarden_sync_issues_title">Elementy z problemami synchronizacji</string>
     <string name="bitwarden_sync_issues_button">Zobacz problemy synchronizacji (%1$d)</string>
     <string name="bitwarden_sync_issues_help">Ostatnia próba dla tego konta. Tytuły są wyświetlane, jeśli są dostępne; gdy tytułu nie można odczytać, znajdź element po jego identyfikatorze. Szczegóły są usuwane po zablokowaniu konta.</string>
     <string name="bitwarden_sync_issues_empty">W tej próbie nie wystąpiły błędy elementów.</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">Nie udało się ukończyć operacji. Lokalne zmiany zostały zachowane.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Nie udało się przesłać lub zweryfikować załącznika.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Prześlij element, do którego należy załącznik, i sprawdź dostępność załącznika przed ponowną próbą.</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">Czytelna zawartość została zsynchronizowana. Niektórych pól niestandardowych nie można odszyfrować. Oryginalny szyfrogram jest zachowany; zmiany tego elementu nie są wysyłane.</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">Wysyłanie wstrzymane, ponieważ nie można odszyfrować pól niestandardowych. Oryginalne dane serwera i lokalne zmiany są zachowane.</string>
 </resources>

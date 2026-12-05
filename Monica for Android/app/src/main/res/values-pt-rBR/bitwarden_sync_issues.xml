@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">Itens que não puderam ser sincronizados</string>
+    <string name="bitwarden_sync_issues_title">Itens com problemas de sincronização</string>
     <string name="bitwarden_sync_issues_button">Ver problemas de sincronização (%1$d)</string>
     <string name="bitwarden_sync_issues_help">Última tentativa desta conta. Os títulos são exibidos quando disponíveis; se não for possível ler um título, use o ID para localizar o item. Estes detalhes são apagados quando a conta é bloqueada.</string>
     <string name="bitwarden_sync_issues_empty">Nenhum item falhou nesta tentativa.</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">Não foi possível concluir a operação. As alterações locais foram mantidas.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Não foi possível transferir ou verificar o anexo.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Envie o item ao qual o anexo pertence e verifique a disponibilidade do anexo antes de tentar de novo.</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">O conteúdo legível foi sincronizado. Alguns campos personalizados não podem ser descriptografados. O texto cifrado original é preservado; as alterações deste item não são enviadas.</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">Envio suspenso porque alguns campos personalizados não podem ser descriptografados. Os dados originais do servidor e as alterações locais são preservados.</string>
 </resources>

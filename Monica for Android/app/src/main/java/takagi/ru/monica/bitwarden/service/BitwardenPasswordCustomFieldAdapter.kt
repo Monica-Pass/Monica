@@ -83,8 +83,17 @@ internal object BitwardenPasswordCustomFieldAdapter {
     fun mergeIncoming(
         local: List<MonicaPlainCustomField>,
         remote: List<MonicaPlainCustomField>,
-        sameRevision: Boolean
+        sameRevision: Boolean,
+        remoteIncomplete: Boolean = false
     ): IncomingPasswordCustomFieldMerge {
+        if (remoteIncomplete) {
+            // A missing projection is not a server deletion. Retain local readable snapshots,
+            // but never schedule these snapshots to overwrite the original opaque fields.
+            return IncomingPasswordCustomFieldMerge(
+                fields = appendMissingOccurrences(primary = remote, secondary = local),
+                needsUpload = false
+            )
+        }
         if (!sameRevision) {
             return IncomingPasswordCustomFieldMerge(
                 fields = remote,

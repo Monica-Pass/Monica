@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">Senkronize edilemeyen öğeler</string>
+    <string name="bitwarden_sync_issues_title">Senkronizasyon sorunu olan öğeler</string>
     <string name="bitwarden_sync_issues_button">Senkronizasyon sorunlarını görüntüle (%1$d)</string>
     <string name="bitwarden_sync_issues_help">Bu hesap için son deneme. Başlıklar mevcut olduğunda gösterilir; Başlığı okunamayan bir öğeyi bulmak için öğe kimliğini kullanın. Bu hesap kilitlendiğinde ayrıntılar silinir.</string>
     <string name="bitwarden_sync_issues_empty">Bu denemede öğe hatası yok.</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">İşlem tamamlanamadı. Yerel değişiklikler korunur.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Ek aktarılamadı veya doğrulanamadı.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Yeniden denemeden önce üst öğeyi yükleyin ve ekin kullanılabilirliğini kontrol edin.</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">Okunabilir içerik senkronize edildi. Bazı özel alanların şifresi çözülemiyor. Özgün şifreli metin korunur; bu öğedeki düzenlemeler yüklenmez.</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">Özel alanların şifresi çözülemediği için yükleme duraklatıldı. Sunucudaki özgün veriler ve yerel değişiklikler korunur.</string>
 </resources>

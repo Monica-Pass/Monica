@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bitwarden_sync_issues_title">Elementi non sincronizzati</string>
+    <string name="bitwarden_sync_issues_title">Elementi con problemi di sincronizzazione</string>
     <string name="bitwarden_sync_issues_button">Visualizza problemi di sincronizzazione (%1$d)</string>
     <string name="bitwarden_sync_issues_help">Ultimo tentativo per questo account. I titoli vengono mostrati quando disponibili; se un titolo non è leggibile, usa l’ID per individuare l’elemento. Questi dettagli vengono cancellati al blocco dell’account.</string>
     <string name="bitwarden_sync_issues_empty">Nessun errore relativo agli elementi in questo tentativo.</string>
@@ -27,4 +27,6 @@
     <string name="bitwarden_sync_issue_reason_rejected">Impossibile completare l’operazione. Le modifiche locali vengono conservate.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Impossibile trasferire o verificare l’allegato.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Carica prima l’elemento a cui appartiene l’allegato e verificane la disponibilità, quindi riprova.</string>
+    <string name="bitwarden_sync_issue_reason_partial_custom_fields">Il contenuto leggibile è sincronizzato. Alcuni campi personalizzati non possono essere decifrati. Il testo cifrato originale è conservato; le modifiche a questo elemento non vengono caricate.</string>
+    <string name="bitwarden_sync_issue_reason_unreadable_custom_fields">Caricamento sospeso perché alcuni campi personalizzati non possono essere decifrati. I dati originali del server e le modifiche locali sono conservati.</string>
 </resources>

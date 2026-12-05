@@ -7,13 +7,15 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class SyncIssueKind { CIPHER, FOLDER, SEND, ATTACHMENT, PASSKEY }
 enum class SyncIssuePhase { DOWNLOAD, CREATE, UPDATE, DELETE, RESTORE }
 enum class SyncIssueReason {
-    AUTHENTICATION, NETWORK, CONFLICT, UNSUPPORTED, DECRYPTION, REJECTED, ATTACHMENT, PENDING_PARENT;
+    AUTHENTICATION, NETWORK, CONFLICT, UNSUPPORTED, DECRYPTION, REJECTED, ATTACHMENT, PENDING_PARENT,
+    PARTIAL_CUSTOM_FIELDS, UNREADABLE_CUSTOM_FIELDS;
 
     companion object {
         /** Error bodies and exception text may contain secrets. Only retain an allowlisted category. */
         fun from(message: String?): SyncIssueReason {
             val value = message.orEmpty().lowercase(java.util.Locale.ROOT)
             return when {
+                value.contains("unreadable custom fields") -> UNREADABLE_CUSTOM_FIELDS
                 value.contains("401") || value.contains("403") || value.contains("locked") ||
                     value.contains("authentication") || value.contains("session changed") -> AUTHENTICATION
                 value.contains("conflict") || value.contains("revision") || value.contains("changed") ||
