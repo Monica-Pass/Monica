@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **Bitwarden 设置页**：账号信息与展开操作整合在同一张 M3E 卡片内，同步、锁定、备注和退出采用横排图标并保留无障碍名称；支持按压形状反馈、弹簧展开、宽屏双栏、大字号、RTL 和减少动画，去除重复邮箱。
+
 - **Bitwarden 数据库备注**：支持为账号设置仅本机使用的备注；新建、移动/复制、筛选、自动填充、输入法及其他数据库选择入口统一优先显示备注，其次用户名，再其次邮箱。同步不会覆盖备注，清空即可恢复默认显示。
 
 - **Bitwarden 密文校验**：拒绝缺少认证码、结构异常的密文及无效 UTF-8 文本，防止错误内容被静默接受；现有标准密文、数据库结构与加密写入格式保持兼容。
@@ -27,6 +29,8 @@
 - **备份页面体验**：WebDAV 和共用备份页面适配宽屏分栏与手机布局；使用 M3E 色块分组、形状与弹簧反馈，收紧输入区域和主操作按钮，并优化大字号与从右到左语言显示。
 
 ## English
+
+- **Bitwarden settings**: Account details and expanded actions share one M3E card. Sync, lock, remark and logout use a horizontal icon row with accessible names. Includes shape feedback, spring expansion, wide two-pane layouts, large text, RTL and reduced motion, without duplicate email labels.
 
 - **Bitwarden database remarks**: Add a local name for each account. Creation, move/copy, filters, autofill, the keyboard and other database selectors consistently prefer the remark, then the username, then email. Sync preserves remarks; clearing one restores the default name.
 

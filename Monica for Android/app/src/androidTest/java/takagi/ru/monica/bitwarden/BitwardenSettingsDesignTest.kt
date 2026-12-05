@@ -56,9 +56,11 @@ class BitwardenSettingsDesignTest {
             R.string.bitwarden_account_security, R.string.legacy_ui_lock, R.string.legacy_ui_logout)
         ids.forEach { id ->
             val label = context.getString(id)
-            compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
-            assertNoOverflow(label)
-            compose.onNodeWithText(label).performClick()
+            val iconOnly = id == R.string.legacy_ui_sync || id == R.string.legacy_ui_lock || id == R.string.legacy_ui_logout
+            val action = if (iconOnly) compose.onNodeWithContentDescription(label) else compose.onNodeWithText(label)
+            action.performScrollTo().assertIsDisplayed()
+            if (!iconOnly) assertNoOverflow(label)
+            action.performClick()
         }
         compose.onNodeWithText(context.getString(R.string.bitwarden_sync_issues_button, 2)).performScrollTo().performClick()
         assertEquals(listOf("select", "sync", "account", "lock", "logout", "issues"), actions)
@@ -78,10 +80,10 @@ class BitwardenSettingsDesignTest {
         }
         compose.onNodeWithText(vault.displayName!!).performClick()
         settleLayout()
-        compose.onNodeWithText(context.getString(R.string.legacy_ui_lock)).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.legacy_ui_lock)).performScrollTo().performClick()
         compose.onNodeWithText(context.getString(R.string.bitwarden_sync_issues_button, 2)).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.legacy_ui_sync)).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.unlock)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.legacy_ui_sync)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.unlock)).performScrollTo().assertIsDisplayed()
         screenshot("account-locked-large")
     }
 
@@ -178,8 +180,11 @@ class BitwardenSettingsDesignTest {
         !result.didOverflowHeight && result.lineCount > 0 &&
             result.getLineEnd(result.lineCount - 1, visibleEnd = false) == result.layoutInput.text.length &&
             (0 until result.lineCount).all { line ->
-                !result.isLineEllipsized(line) && result.getLineLeft(line) >= -1f &&
-                    result.getLineRight(line) <= result.size.width + 1f &&
+                !result.isLineEllipsized(line) &&
+                    // Center/RTL alignment uses the paragraph constraint's origin, while Text
+                    // can wrap its own measured width to the glyph span. Compare the span,
+                    // retaining complete-character, ellipsis and vertical clipping checks.
+                    result.getLineRight(line) - result.getLineLeft(line) <= result.size.width + 1f &&
                     result.getLineTop(line) >= -1f && result.getLineBottom(line) <= result.size.height + 1f
             }
 
