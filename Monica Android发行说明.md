@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **Bitwarden 数据库备注**：支持为账号设置仅本机使用的备注；新建、移动/复制、筛选、自动填充、输入法及其他数据库选择入口统一优先显示备注，其次用户名，再其次邮箱。同步不会覆盖备注，清空即可恢复默认显示。
+
 - **URL 匹配规则**：兼容内容完全相同的旧重复规则，避免误判为不可读而无法编辑；保存时收敛重复副本并保留保护标记。冲突、损坏或未知格式继续保留原值并阻止覆盖，补充无敏感内容的失败分类诊断。
 
 - **笔记模式切换**：编辑与预览共用平滑滑动的选中底色，统一内外胶囊圆角，普通页紧凑、全屏页适当放大；兼顾快速切换、RTL、大字号和减少动画设置，保留原编辑与保存逻辑。
@@ -21,6 +23,8 @@
 - **备份页面体验**：WebDAV 和共用备份页面适配宽屏分栏与手机布局；使用 M3E 色块分组、形状与弹簧反馈，收紧输入区域和主操作按钮，并优化大字号与从右到左语言显示。
 
 ## English
+
+- **Bitwarden database remarks**: Add a local name for each account. Creation, move/copy, filters, autofill, the keyboard and other database selectors consistently prefer the remark, then the username, then email. Sync preserves remarks; clearing one restores the default name.
 
 - **URL matching rules**: Accept identical legacy rule copies so editing is not incorrectly blocked; consolidate them on save while retaining protection flags. Conflicting, malformed or unknown metadata stays protected from overwrites, with value-free failure diagnostics.
 

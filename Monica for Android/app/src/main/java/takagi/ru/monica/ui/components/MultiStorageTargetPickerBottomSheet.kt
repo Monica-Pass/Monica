@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.components
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -135,8 +137,9 @@ fun MultiStorageTargetPickerBottomSheet(
     showMonicaLocal: Boolean = true,
 ) {
     if (!visible) return
+    val vaultRemarks = rememberBitwardenVaultRemarks()
 
-    val sources = remember(keepassDatabases, mdbxDatabases, bitwardenVaults, showMonicaLocal) {
+    val sources = remember(vaultRemarks, keepassDatabases, mdbxDatabases, bitwardenVaults, showMonicaLocal) {
         buildList {
             if (showMonicaLocal) add(StoragePickerSource.MonicaLocal)
             keepassDatabases.forEach { add(StoragePickerSource.KeePassDatabase(it)) }
@@ -232,7 +235,7 @@ fun MultiStorageTargetPickerBottomSheet(
                 }
             }
             is StoragePickerSource.MdbxDatabase -> source.database.name
-            is StoragePickerSource.BitwardenVaultSource -> source.vault.displayName ?: source.vault.email
+            is StoragePickerSource.BitwardenVaultSource -> source.vault.displayLabel(vaultRemarks)
         }
     }
 
@@ -397,6 +400,7 @@ fun MultiStorageTargetPickerBottomSheet(
     }
 
     val folderTargets = remember(
+        vaultRemarks,
         selectionMode,
         singleSourceKey,
         activeSourceKeys.toList(),
@@ -418,6 +422,7 @@ fun MultiStorageTargetPickerBottomSheet(
         }
     }
     val groupedFolderTargets = remember(
+        vaultRemarks,
         sources,
         activeSourceKeys.toList(),
         categories,

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bitwarden_vault_remark">データベースの表示名</string>
+    <string name="bitwarden_vault_remark_hint">この端末にのみ保存します。空欄の場合はユーザー名、なければメールアドレスを表示します。</string>
+</resources>

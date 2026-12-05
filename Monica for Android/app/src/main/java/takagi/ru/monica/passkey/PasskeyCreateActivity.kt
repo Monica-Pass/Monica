@@ -1,5 +1,7 @@
 package takagi.ru.monica.passkey
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.security.showSecureStorageBlocked
 
 import takagi.ru.monica.security.launchWithSecureStorage
@@ -1473,6 +1475,7 @@ private fun PasskeyCreateScreen(
     onBindToPassword: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     var isCreating by remember { mutableStateOf(false) }
     var showStoragePicker by remember { mutableStateOf(false) }
     var showTargetPicker by remember { mutableStateOf(false) }
@@ -1497,7 +1500,7 @@ private fun PasskeyCreateScreen(
         keepassDatabases.find { it.id == id }?.name
     }
     val selectedBitwardenName = selectedBitwardenVault?.let { vault ->
-        vault.displayName ?: vault.email
+        vault.displayLabel(vaultRemarks)
     }
     val selectedBitwardenFolderName = selectedBitwardenFolderId?.let { folderId ->
         selectedBitwardenFolders.find { it.bitwardenFolderId == folderId }?.name

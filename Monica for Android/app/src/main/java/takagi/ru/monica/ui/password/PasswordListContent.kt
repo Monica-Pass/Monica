@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.ui.screens.NativeTokenFilterChip
 import android.app.Activity
 import android.content.ContextWrapper
@@ -339,6 +341,7 @@ fun PasswordListContent(
     onOpenStandaloneSettings: () -> Unit = {},
     aggregateConfig: PasswordListAggregateConfig? = null
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val nativeFilter by viewModel.categoryFilter.collectAsState()
     val nativeScope = takagi.ru.monica.keepass.KeePassPasswordNativeScope.from(nativeFilter)
     if (nativeScope != null) {
@@ -573,6 +576,7 @@ fun PasswordListContent(
         bitwardenSyncStatusByVault[vaultId].isUserVisibleSyncInProgress()
     } == true
     val quickStatusBitwardenSyncState = remember(
+        vaultRemarks,
         selectedBitwardenVaultId,
         bitwardenSyncStatusByVault,
         bitwardenVaults
@@ -582,9 +586,7 @@ fun PasswordListContent(
         if (!status.isUserVisibleSyncInProgress()) return@remember null
         val vaultName = bitwardenVaults
             .firstOrNull { it.id == vaultId }
-            ?.displayName
-            ?.takeIf { it.isNotBlank() }
-            ?: bitwardenVaults.firstOrNull { it.id == vaultId }?.email
+            ?.displayLabel(vaultRemarks)
             ?: "Bitwarden"
         QuickStatusBitwardenSyncState(
             vaultName = vaultName,

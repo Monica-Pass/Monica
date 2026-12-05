@@ -1,5 +1,7 @@
 package takagi.ru.monica.autofill_ng
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.ui.components.MonicaSlider as Slider
 import takagi.ru.monica.ui.haptic.switchClick
 
@@ -1918,6 +1920,7 @@ private fun AutofillPickerContent(
     onMarkAsNonAutofill: () -> Unit,
     onSmartCopy: suspend (PasswordEntry, Boolean, Long) -> Unit
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     var selectedScope by remember { mutableStateOf<AutofillScope>(AutofillScope.All) }
     val sourceFilter = selectedScope.toDefaultSourceFilter().toUiFilter()
     val selectedKeePassDatabaseId = (selectedScope as? AutofillScope.KeePass)?.databaseId
@@ -2474,9 +2477,9 @@ private fun AutofillPickerContent(
     val keepassNameById = remember(keepassDatabases) {
         keepassDatabases.associate { it.id to it.name }
     }
-    val vaultLabelById = remember(bitwardenVaults) {
+    val vaultLabelById = remember(vaultRemarks, bitwardenVaults) {
         bitwardenVaults.associate { vault ->
-            vault.id to (vault.displayName?.takeIf { it.isNotBlank() } ?: vault.email)
+            vault.id to (vault.displayLabel(vaultRemarks))
         }
     }
     val folderNameById = remember(selectedVaultFolders) {

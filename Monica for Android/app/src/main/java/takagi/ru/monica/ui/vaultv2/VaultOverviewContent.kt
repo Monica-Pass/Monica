@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
@@ -25,9 +27,10 @@ internal fun rememberVaultSearchSources(
     keepassDatabases: List<LocalKeePassDatabase>, mdbxDatabases: List<LocalMdbxDatabase>,
     bitwardenVaults: List<BitwardenVault>, localKeePassViewModel: LocalKeePassViewModel,
 ): List<VaultOverviewSource> {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val verificationStates by localKeePassViewModel.verificationStates.collectAsState()
     val localLabel = stringResource(R.string.vault_overview_local)
-    return remember(keepassDatabases, mdbxDatabases, bitwardenVaults, verificationStates, localLabel) {
+    return remember(vaultRemarks, keepassDatabases, mdbxDatabases, bitwardenVaults, verificationStates, localLabel) {
         buildList {
             add(VaultOverviewSource("local", localLabel, "Monica"))
             keepassDatabases.forEach {
@@ -37,7 +40,7 @@ internal fun rememberVaultSearchSources(
                             it.keyFileInternalPath.isNullOrBlank() && verificationStates[it.id] !is LocalKeePassViewModel.VerificationState.Verified)))
             }
             bitwardenVaults.forEach {
-                add(VaultOverviewSource("bitwarden:${it.id}", it.displayName?.takeIf(String::isNotBlank) ?: it.email, "Bitwarden", it.isLocked))
+                add(VaultOverviewSource("bitwarden:${it.id}", it.displayLabel(vaultRemarks), "Bitwarden", it.isLocked))
             }
             mdbxDatabases.forEach { add(VaultOverviewSource("mdbx:${it.id}", it.name, "MDBX")) }
         }

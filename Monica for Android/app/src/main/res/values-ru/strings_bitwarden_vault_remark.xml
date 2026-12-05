@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bitwarden_vault_remark">Название базы данных</string>
+    <string name="bitwarden_vault_remark_hint">Только на этом устройстве. Оставьте пустым, чтобы использовать имя пользователя, а при его отсутствии — электронную почту.</string>
+</resources>

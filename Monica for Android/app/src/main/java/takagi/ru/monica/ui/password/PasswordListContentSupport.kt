@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
@@ -216,6 +218,7 @@ internal fun rememberPasswordListQuickFolderUiState(
     quickFoldersEnabledForCurrentFilter: Boolean,
     quickFolderPathBannerEnabledForCurrentFilter: Boolean
 ): PasswordListQuickFolderUiState {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val quickFolderStyle = appSettings.passwordListQuickFolderStyle
     val quickFolderNodes = remember(categories) {
         buildPasswordQuickFolderNodes(categories)
@@ -316,6 +319,7 @@ internal fun rememberPasswordListQuickFolderUiState(
         }
     }
     val quickFolderShortcuts = rememberAsyncComputed(
+        vaultRemarks,
         appSettings.passwordListQuickFoldersEnabled,
         quickFolderStyle,
         currentFilter,
@@ -336,6 +340,7 @@ internal fun rememberPasswordListQuickFolderUiState(
         initialValue = emptyList()
     ) {
         buildQuickFolderShortcuts(
+            vaultRemarks = vaultRemarks,
             context = context,
             quickFoldersEnabledForCurrentFilter = quickFoldersEnabledForCurrentFilter,
             includeBackNavigation = false,
@@ -358,6 +363,7 @@ internal fun rememberPasswordListQuickFolderUiState(
         )
     }
     val categoryMenuQuickFolderShortcuts = rememberAsyncComputed(
+        vaultRemarks,
         currentFilter,
         quickFolderCurrentPath,
         quickFolderNodes,
@@ -375,6 +381,7 @@ internal fun rememberPasswordListQuickFolderUiState(
         initialValue = emptyList()
     ) {
         buildCategoryMenuFolderShortcuts(
+            vaultRemarks = vaultRemarks,
             context = context,
             currentFilter = currentFilter,
             quickFolderCurrentPath = quickFolderCurrentPath,
@@ -393,6 +400,7 @@ internal fun rememberPasswordListQuickFolderUiState(
         )
     }
     val quickFolderBreadcrumbs = rememberAsyncComputed(
+        vaultRemarks,
         appSettings.passwordListQuickFolderPathBannerEnabled,
         currentFilter,
         quickFolderCurrentPath,
@@ -407,6 +415,7 @@ internal fun rememberPasswordListQuickFolderUiState(
         initialValue = emptyList()
     ) {
         buildQuickFolderBreadcrumbs(
+            vaultRemarks = vaultRemarks,
             context = context,
             quickFolderPathBannerEnabledForCurrentFilter = quickFolderPathBannerEnabledForCurrentFilter,
             currentFilter = currentFilter,

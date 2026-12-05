@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.components
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
 import takagi.ru.monica.R
@@ -19,11 +21,12 @@ fun EmbeddedWalletPicker(
     mdbxDatabases: List<LocalMdbxDatabase> = emptyList(),
     bitwardenVaults: List<BitwardenVault> = emptyList(),
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val security = rememberUiSecurityManager()
     val entries = remember(items) { embeddedWalletPickerEntries(items) }
     val localLabel = stringResource(R.string.vault_overview_local)
     // The caller supplies accessible cards/notes. Never fetch additional entries here.
-    val sources = remember(entries, keepassDatabases, mdbxDatabases, bitwardenVaults, localLabel) {
+    val sources = remember(vaultRemarks, entries, keepassDatabases, mdbxDatabases, bitwardenVaults, localLabel) {
         entries.map { it.overviewSource() }.distinct().map { key ->
             val id = key.substringAfter(':', "").toLongOrNull()
             when {
@@ -33,7 +36,7 @@ fun EmbeddedWalletPicker(
                     mdbxDatabases.firstOrNull { it.id == id }?.name ?: "MDBX", "MDBX")
                 key.startsWith("bitwarden:") -> {
                     val vault = bitwardenVaults.firstOrNull { it.id == id }
-                    VaultOverviewSource(key, vault?.displayName?.takeIf(String::isNotBlank) ?: vault?.email ?: "Bitwarden",
+                    VaultOverviewSource(key, vault?.displayLabel(vaultRemarks) ?: "Bitwarden",
                         "Bitwarden", locked = vault?.isLocked == true)
                 }
                 else -> VaultOverviewSource(key, localLabel, "Monica")

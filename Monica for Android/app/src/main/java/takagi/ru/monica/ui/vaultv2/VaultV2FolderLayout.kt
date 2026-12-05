@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -95,6 +96,7 @@ internal fun buildVaultV2HierarchicalContent(
     localSourceTitle: String,
     includeExternalSources: Boolean,
     keepassGroups: List<takagi.ru.monica.utils.KeePassGroupInfo> = emptyList(),
+    vaultRemarks: Map<String, String> = emptyMap(),
 ): VaultV2HierarchicalContent {
     if (!storageSelection.supportsVaultV2FolderHierarchy()) {
         return VaultV2HierarchicalContent(
@@ -106,6 +108,7 @@ internal fun buildVaultV2HierarchicalContent(
     val directItems = filterVaultV2DirectItems(storageSelection, filteredItems, keepassGroups)
     val folderRows = if (storageSelection is UnifiedCategoryFilterSelection.All) {
         buildVaultV2SourceRows(
+            vaultRemarks = vaultRemarks,
             allItems = allItems,
             keepassDatabases = keepassDatabases,
             bitwardenVaults = bitwardenVaults,
@@ -155,6 +158,7 @@ internal fun buildVaultV2HierarchicalContent(
                 key = "hierarchy:${shortcut.key}",
                 title = shortcut.title,
                 sourceName = folderSourceName(
+                    vaultRemarks = vaultRemarks,
                     targetFilter = shortcut.targetFilter,
                     localSourceTitle = localSourceTitle,
                     keepassDatabases = keepassDatabases,
@@ -309,6 +313,7 @@ private fun buildVaultV2SourceRows(
     mdbxDatabases: List<LocalMdbxDatabase>,
     localSourceTitle: String,
     includeExternalSources: Boolean,
+    vaultRemarks: Map<String, String> = emptyMap(),
 ): List<VaultV2FolderRowModel> = buildList {
     add(
         VaultV2FolderRowModel(
@@ -338,7 +343,7 @@ private fun buildVaultV2SourceRows(
         add(
             VaultV2FolderRowModel(
                 key = "hierarchy:source:bitwarden:${vault.id}",
-                title = vault.displayName?.takeIf(String::isNotBlank) ?: vault.email,
+                title = vault.displayLabel(vaultRemarks),
                 sourceName = "Bitwarden",
                 itemCount = allItems.count { it.bitwardenVaultId() == vault.id },
                 targetFilter = CategoryFilter.BitwardenVault(vault.id),
@@ -366,13 +371,14 @@ private fun folderSourceName(
     keepassDatabases: List<LocalKeePassDatabase>,
     bitwardenVaults: List<BitwardenVault>,
     mdbxDatabases: List<LocalMdbxDatabase>,
+    vaultRemarks: Map<String, String> = emptyMap(),
 ): String = when (targetFilter) {
     is CategoryFilter.Custom -> localSourceTitle
     is CategoryFilter.KeePassGroupFilter ->
         keepassDatabases.firstOrNull { it.id == targetFilter.databaseId }?.name ?: "KeePass"
     is CategoryFilter.BitwardenFolderFilter ->
         bitwardenVaults.firstOrNull { it.id == targetFilter.vaultId }
-            ?.let { it.displayName?.takeIf(String::isNotBlank) ?: it.email }
+            ?.let { it.displayLabel(vaultRemarks) }
             ?: "Bitwarden"
     is CategoryFilter.MdbxFolderFilter ->
         mdbxDatabases.firstOrNull { it.id == targetFilter.databaseId }?.name ?: "MDBX"

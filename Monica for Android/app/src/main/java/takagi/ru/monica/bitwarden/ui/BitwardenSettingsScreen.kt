@@ -1,5 +1,10 @@
 package takagi.ru.monica.bitwarden.ui
 
+import androidx.compose.material.icons.outlined.Edit
+import takagi.ru.monica.bitwarden.localRemark
+import takagi.ru.monica.ui.screens.Setting
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.ui.res.stringResource
 import takagi.ru.monica.R
@@ -52,6 +57,7 @@ fun BitwardenSettingsScreen(
     onNavigateToAccount: (Long) -> Unit,
     onNavigateToSyncQueue: () -> Unit = {}
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val vaults by viewModel.vaults.collectAsState()
     val activeVault by viewModel.activeVault.collectAsState()
     val unlockStateByVault by viewModel.unlockStateByVault.collectAsState()
@@ -315,7 +321,7 @@ fun BitwardenSettingsScreen(
     val issueVault = vaults.firstOrNull { it.id == issueVaultId }
     val visibleReport = issueVaultId?.let { issueReports[it] }
     if (issueVault != null && visibleReport != null && viewModel.isVaultUnlocked(issueVault.id)) {
-        BitwardenSyncIssuesSheet(account = issueVault.displayName ?: issueVault.email, report = visibleReport,
+        BitwardenSyncIssuesSheet(account = issueVault.displayLabel(vaultRemarks), report = visibleReport,
             onDismiss = { issueVaultId = null }, onRetry = { viewModel.requestManualSync(issueVault.id) })
     } else if (issueVaultId != null) {
         LaunchedEffect(issueVaultId, visibleReport) { issueVaultId = null }
@@ -380,6 +386,9 @@ fun VaultCard(
     issueCount: Int? = null,
     onIssues: () -> Unit = {}
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
+    var editRemark by remember(vault.id) { mutableStateOf(false) }
+    if (editRemark) BitwardenVaultRemarkDialog(vault, vaultRemarks, onDismiss = { editRemark = false })
     var expanded by remember(vault.id) { mutableStateOf(false) }
     val isUnlocked = unlockState == BitwardenViewModel.UnlockState.Unlocked
     val isUnlocking = unlockState == BitwardenViewModel.UnlockState.Unlocking
@@ -402,8 +411,8 @@ fun VaultCard(
                 else Icon(if (isUnlocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock, null,
                     tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(vault.displayName?.takeIf { it.isNotBlank() } ?: vault.email, style = MaterialTheme.typography.titleMedium)
-                    if (!vault.displayName.isNullOrBlank()) Text(vault.email, style = MaterialTheme.typography.bodyMedium)
+                    Text(vault.displayLabel(vaultRemarks), style = MaterialTheme.typography.titleMedium)
+                    if (vault.displayLabel(vaultRemarks) != vault.email) Text(vault.email, style = MaterialTheme.typography.bodyMedium)
                     Text(vault.serverUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(listOfNotNull(if (isActive) stringResource(R.string.legacy_ui_current) else null,
                         stringResource(if (isUnlocked) R.string.ime_state_unlocked else R.string.ime_state_locked), status).joinToString(" · "),
@@ -414,6 +423,10 @@ fun VaultCard(
             }
         }
         if (expanded) {
+            BitwardenSettingRow(stringResource(Setting.BITWARDEN_VAULT_REMARK.titleRes), Icons.Outlined.Edit,
+                supporting = vault.localRemark(vaultRemarks).ifBlank { stringResource(R.string.bitwarden_vault_remark_hint) },
+                first = false, last = false, onClick = { editRemark = true },
+                modifier = Modifier.testTag("bitwarden_remark_edit_${vault.id}"))
             BitwardenSettingRow(stringResource(if (isActive) R.string.legacy_ui_current else R.string.bitwarden_settings_select_account),
                 Icons.Outlined.CheckCircle, first = false, last = false, enabled = !isActive, onClick = onSelect)
             if (isUnlocked) BitwardenSettingRow(stringResource(if (isSyncing) R.string.legacy_ui_syncing else R.string.legacy_ui_sync),

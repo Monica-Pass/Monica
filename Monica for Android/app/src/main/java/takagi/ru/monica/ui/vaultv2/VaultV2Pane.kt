@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.material.icons.filled.QrCodeScanner
 import takagi.ru.monica.ui.password.TopActionsMenuDivider
 import takagi.ru.monica.ui.password.TopMenuQuickAction
@@ -1039,6 +1041,7 @@ private fun rememberVaultV2StorageFilterLabel(
 	bitwardenFolders: List<BitwardenFolder>,
 	mdbxFolders: List<MdbxStoredFolderEntry>,
 ): String {
+	val vaultRemarks = rememberBitwardenVaultRemarks()
 	val monica = stringResource(R.string.filter_monica)
 	val context = LocalContext.current
 	val bitwarden = stringResource(R.string.filter_bitwarden)
@@ -1074,18 +1077,18 @@ private fun rememberVaultV2StorageFilterLabel(
 			"${keepassDatabases.find { it.id == selected.databaseId }?.name ?: keepass} · $uncategorized"
 		}
 		is UnifiedCategoryFilterSelection.BitwardenVaultFilter -> {
-			bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel() ?: bitwarden
+			bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel(vaultRemarks) ?: bitwarden
 		}
 		is UnifiedCategoryFilterSelection.BitwardenFolderFilter -> {
-			val vaultLabel = bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel() ?: bitwarden
+			val vaultLabel = bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel(vaultRemarks) ?: bitwarden
 			val folderLabel = bitwardenFolders.find { it.bitwardenFolderId == selected.folderId }?.name
 			if (folderLabel.isNullOrBlank()) vaultLabel else "$vaultLabel · $folderLabel"
 		}
 		is UnifiedCategoryFilterSelection.BitwardenVaultStarredFilter -> {
-			"${bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel() ?: bitwarden} · $starred"
+			"${bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel(vaultRemarks) ?: bitwarden} · $starred"
 		}
 		is UnifiedCategoryFilterSelection.BitwardenVaultUncategorizedFilter -> {
-			"${bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel() ?: bitwarden} · $uncategorized"
+			"${bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel(vaultRemarks) ?: bitwarden} · $uncategorized"
 		}
 		is UnifiedCategoryFilterSelection.MdbxDatabaseFilter -> {
 			mdbxDatabases.find { it.id == selected.databaseId }?.name ?: "MDBX"
@@ -1096,10 +1099,6 @@ private fun rememberVaultV2StorageFilterLabel(
 			if (folderLabel.isNullOrBlank()) databaseLabel else "$databaseLabel · $folderLabel"
 		}
 	}
-}
-
-private fun BitwardenVault.displayLabel(): String {
-	return displayName?.takeIf { it.isNotBlank() } ?: email
 }
 
 internal fun VaultV2Item.matchesStorageFilter(
@@ -1565,6 +1564,7 @@ fun VaultV2Pane(
 	biometricEnabled: Boolean,
 	modifier: Modifier = Modifier,
 ) {
+	val vaultRemarks = rememberBitwardenVaultRemarks()
 	// 内嵌历史/回收站页面状态（不切换底部 tab）
 	// 0 = closed, 2 = recycle bin (retain saved-state value).
 	val showOverview = appSettings.vaultOverviewEnabled && !state.overviewListOpen && !state.isArchiveView
@@ -2138,6 +2138,7 @@ fun VaultV2Pane(
 		}
 	}
 	val pathBreadcrumbs = rememberVaultV2AsyncComputed(
+		vaultRemarks,
 		breadcrumbCategoryFilter,
 		quickFolderCurrentPath,
 		quickFolderNodeByPath,
@@ -2150,6 +2151,7 @@ fun VaultV2Pane(
 	) {
 		val currentFilter = breadcrumbCategoryFilter ?: return@rememberVaultV2AsyncComputed emptyList()
 		buildQuickFolderBreadcrumbs(
+			vaultRemarks = vaultRemarks,
 			context = context,
 			quickFolderPathBannerEnabledForCurrentFilter = true,
 			currentFilter = currentFilter,
@@ -2389,6 +2391,7 @@ fun VaultV2Pane(
 		if (!categoryMenuFilter.supportsQuickFolders()) emptyMap() else baseQuickFolderPasswordCountByCategoryId
 	}
 	val categoryMenuQuickFolderShortcuts = rememberVaultV2AsyncComputed(
+		vaultRemarks,
 		categoryMenuFilter,
 		quickFolderCurrentPath,
 		quickFolderNodes,
@@ -2405,6 +2408,7 @@ fun VaultV2Pane(
 		initialValue = emptyList()
 	) {
 		buildCategoryMenuFolderShortcuts(
+			vaultRemarks = vaultRemarks,
 			context = context,
 			currentFilter = categoryMenuFilter,
 			quickFolderCurrentPath = quickFolderCurrentPath,
@@ -3038,6 +3042,7 @@ fun VaultV2Pane(
 	val baseSectionedItems = visibleListState.sectionedItems
 	val hierarchyLocalSourceTitle = stringResource(R.string.vault_v2_hierarchy_local_source)
 	val hierarchicalContent = remember(
+		vaultRemarks,
 		useHierarchicalLayout,
 		storageSelection,
 		allItems,
@@ -3054,6 +3059,7 @@ fun VaultV2Pane(
 	) {
 		if (useHierarchicalLayout) {
 			buildVaultV2HierarchicalContent(
+				vaultRemarks = vaultRemarks,
 				storageSelection = storageSelection,
 				allItems = allItems,
 				filteredItems = baseFilteredItems,

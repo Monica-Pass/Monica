@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.components
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -200,6 +202,7 @@ fun UnifiedCategoryFilterBottomSheet(
     onMoveKeePassGroup: ((sourceDatabaseId: Long, groupPath: String, targetDatabaseId: Long, targetParentPath: String?) -> Unit)? = null,
     quickFilterContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     if (!visible) return
 
     val context = LocalContext.current
@@ -696,7 +699,7 @@ fun UnifiedCategoryFilterBottomSheet(
                                 val folders by getBitwardenFolders(vault.id).collectAsState(initial = emptyList())
                                 Column {
                                     UnifiedCategoryListItem(
-                                        title = vault.email,
+                                        title = vault.displayLabel(vaultRemarks),
                                         icon = Icons.Default.CloudSync,
                                         selected = (
                                             selected is UnifiedCategoryFilterSelection.BitwardenVaultFilter &&
@@ -1428,6 +1431,7 @@ private fun rememberCategoryFilterLabel(
     keepassDatabases: List<LocalKeePassDatabase>,
     bitwardenVaults: List<BitwardenVault>
 ): String {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val monica = stringResource(R.string.filter_monica)
     val bitwarden = stringResource(R.string.filter_bitwarden)
     val keepass = stringResource(R.string.filter_keepass)
@@ -1442,7 +1446,7 @@ private fun rememberCategoryFilterLabel(
         UnifiedCategoryFilterSelection.LocalUncategorized -> "$monica · $uncategorized"
         is UnifiedCategoryFilterSelection.Custom -> categories.find { it.id == selected.categoryId }?.name
             ?: stringResource(R.string.unknown_category)
-        is UnifiedCategoryFilterSelection.BitwardenVaultFilter -> bitwardenVaults.find { it.id == selected.vaultId }?.email
+        is UnifiedCategoryFilterSelection.BitwardenVaultFilter -> bitwardenVaults.find { it.id == selected.vaultId }?.displayLabel(vaultRemarks)
             ?: bitwarden
         is UnifiedCategoryFilterSelection.BitwardenFolderFilter -> bitwarden
         is UnifiedCategoryFilterSelection.BitwardenVaultStarredFilter -> "$bitwarden · $starred"

@@ -1,5 +1,7 @@
 package takagi.ru.monica.bitwarden.ui
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -22,6 +24,7 @@ import takagi.ru.monica.security.SessionManager
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BitwardenSyncQueueScreen(viewModel: BitwardenViewModel, onNavigateBack: () -> Unit) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val vaults by viewModel.vaults.collectAsState()
     val snapshots by viewModel.syncQueueByVault.collectAsState()
     val statuses by viewModel.syncStatusByVault.collectAsState()
@@ -52,8 +55,8 @@ fun BitwardenSyncQueueScreen(viewModel: BitwardenViewModel, onNavigateBack: () -
                 val summary = summarizeBitwardenQueue(listOfNotNull(snapshot).filter { current },
                     if (report == null) emptyMap() else mapOf(vault.id to report))
                 item(key = "account:${vault.id}") {
-                    BitwardenSectionTitle(vault.displayName?.takeIf { it.isNotBlank() } ?: vault.email)
-                    Text(vault.email, style = MaterialTheme.typography.bodySmall,
+                    BitwardenSectionTitle(vault.displayLabel(vaultRemarks))
+                    if (vault.displayLabel(vaultRemarks) != vault.email) Text(vault.email, style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
                 }
                 if (!current) item(key = "locked:${vault.id}") {
@@ -103,7 +106,7 @@ fun BitwardenSyncQueueScreen(viewModel: BitwardenViewModel, onNavigateBack: () -
     val selectedVault = selected?.let { s -> vaults.firstOrNull { it.id == s.vaultId } }
     val selectedReport = selected?.let { reports[it.vaultId] }
     if (selected != null && selectedVault != null && selectedReport != null && unlocked) {
-        BitwardenSyncIssuesSheet(selectedVault.email, selectedReport,
+        BitwardenSyncIssuesSheet(selectedVault.displayLabel(vaultRemarks), selectedReport,
             onDismiss = { issueVaultId = null }, onRetry = {
                 if (viewModel.isSyncQueueCurrent(selected)) viewModel.requestManualSync(selected.vaultId)
             })

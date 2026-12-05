@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.bitwarden.displayLabel
 import android.content.Context
 import takagi.ru.monica.R
 import takagi.ru.monica.data.Category
@@ -141,7 +142,8 @@ internal fun buildQuickFolderShortcuts(
     bitwardenVaults: List<takagi.ru.monica.data.bitwarden.BitwardenVault>,
     selectedBitwardenFolders: List<takagi.ru.monica.data.bitwarden.BitwardenFolder>,
     selectedMdbxFolders: List<MdbxStoredFolderEntry>,
-    categories: List<Category>
+    categories: List<Category>,
+    vaultRemarks: Map<String, String> = emptyMap(),
 ): List<PasswordQuickFolderShortcut> {
     if (!quickFoldersEnabledForCurrentFilter || !currentFilter.supportsQuickFolders()) {
         return emptyList()
@@ -320,6 +322,7 @@ internal fun buildQuickFolderShortcuts(
 
     if (currentFilter is CategoryFilter.All && quickFolderCurrentPath == null) {
         appendRootDatabaseShortcuts(
+            vaultRemarks = vaultRemarks,
             context = context,
             shortcuts = shortcuts,
             currentFilter = currentFilter,
@@ -352,7 +355,8 @@ internal fun buildCategoryMenuFolderShortcuts(
     bitwardenVaults: List<takagi.ru.monica.data.bitwarden.BitwardenVault>,
     selectedBitwardenFolders: List<takagi.ru.monica.data.bitwarden.BitwardenFolder>,
     selectedMdbxFolders: List<MdbxStoredFolderEntry>,
-    categories: List<Category>
+    categories: List<Category>,
+    vaultRemarks: Map<String, String> = emptyMap(),
 ): List<PasswordQuickFolderShortcut> {
     if (!currentFilter.supportsQuickFolders()) return emptyList()
 
@@ -555,7 +559,8 @@ internal fun buildQuickFolderBreadcrumbs(
     selectedMdbxFolders: List<MdbxStoredFolderEntry>,
     bitwardenVaults: List<takagi.ru.monica.data.bitwarden.BitwardenVault>,
     selectedBitwardenFolders: List<takagi.ru.monica.data.bitwarden.BitwardenFolder>,
-    categories: List<Category>
+    categories: List<Category>,
+    vaultRemarks: Map<String, String> = emptyMap(),
 ): List<PasswordQuickFolderBreadcrumb> {
     if (!quickFolderPathBannerEnabledForCurrentFilter || !currentFilter.supportsQuickFolderBreadcrumbs()) {
         return emptyList()
@@ -579,12 +584,12 @@ internal fun buildQuickFolderBreadcrumbs(
         }
 
         is CategoryFilter.BitwardenVault -> {
-            val vaultName = bitwardenVaults.find { it.id == filter.vaultId }?.email ?: "Bitwarden"
+            val vaultName = bitwardenVaults.find { it.id == filter.vaultId }?.displayLabel(vaultRemarks) ?: "Bitwarden"
             crumbs += PasswordQuickFolderBreadcrumb("root_bitwarden_${filter.vaultId}", vaultName, filter, true)
         }
 
         is CategoryFilter.BitwardenFolderFilter -> {
-            val vaultName = bitwardenVaults.find { it.id == filter.vaultId }?.email ?: "Bitwarden"
+            val vaultName = bitwardenVaults.find { it.id == filter.vaultId }?.displayLabel(vaultRemarks) ?: "Bitwarden"
             crumbs += PasswordQuickFolderBreadcrumb(
                 key = "root_bitwarden_${filter.vaultId}",
                 title = vaultName,
@@ -697,7 +702,8 @@ private fun appendRootDatabaseShortcuts(
     isSearchActive: Boolean,
     keepassDatabases: List<takagi.ru.monica.data.LocalKeePassDatabase>,
     bitwardenVaults: List<takagi.ru.monica.data.bitwarden.BitwardenVault>,
-    categories: List<Category>
+    categories: List<Category>,
+    vaultRemarks: Map<String, String> = emptyMap(),
 ) {
     if (currentFilter !is CategoryFilter.All) return
 
@@ -756,7 +762,7 @@ private fun appendRootDatabaseShortcuts(
     knownFolderKeys.forEach { key ->
         val vaultId = key.first
         val folderId = key.second
-        val vaultName = bitwardenVaults.find { it.id == vaultId }?.email ?: "Bitwarden"
+        val vaultName = bitwardenVaults.find { it.id == vaultId }?.displayLabel(vaultRemarks) ?: "Bitwarden"
         val folderName = linkedFolderNameByKey[key] ?: context.getString(R.string.legacy_ui_folder_fallback, folderId.take(8))
         shortcuts += PasswordQuickFolderShortcut(
             key = "bitwarden_${vaultId}_${folderId}",

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bitwarden_vault_remark">Database remark</string>
+    <string name="bitwarden_vault_remark_hint">Only on this device. Leave blank to use the username, then the email.</string>
+</resources>

@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -72,9 +74,10 @@ internal fun PasswordDatabaseFiltersSection(
     params: PasswordDatabaseFiltersSectionParams,
     modifier: Modifier = Modifier
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
         val allLabel = stringResource(R.string.category_all)
         val localLabel = stringResource(R.string.category_selection_menu_local_database)
-        val items = remember(params.keepassDatabases, params.mdbxDatabases, params.bitwardenVaults, allLabel, localLabel) {
+        val items = remember(vaultRemarks, params.keepassDatabases, params.mdbxDatabases, params.bitwardenVaults, allLabel, localLabel) {
             buildList<DatabaseFilterChipItem<CategoryFilter>> {
                 add(DatabaseFilterChipItem("all", allLabel, Icons.Default.List, CategoryFilter.All))
                 add(DatabaseFilterChipItem("local", localLabel, Icons.Default.Smartphone, CategoryFilter.Local))
@@ -93,7 +96,7 @@ internal fun PasswordDatabaseFiltersSection(
                 }
                 params.bitwardenVaults.forEach { vault ->
                     add(DatabaseFilterChipItem(
-                        "bitwarden:${vault.id}", vault.email.ifBlank { "Bitwarden" }, Icons.Default.CloudSync,
+                        "bitwarden:${vault.id}", vault.displayLabel(vaultRemarks), Icons.Default.CloudSync,
                         CategoryFilter.BitwardenVault(vault.id),
                         if (vault.hasHealthyConnection()) StorageHealthyGreen else null,
                     ))

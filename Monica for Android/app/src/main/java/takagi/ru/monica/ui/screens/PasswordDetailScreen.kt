@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
+import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import takagi.ru.monica.data.model.CredentialExchangeMetadata
 
@@ -207,6 +209,7 @@ fun PasswordDetailScreen(
     modifier: Modifier = Modifier,
     initialSnapshot: takagi.ru.monica.repository.PasswordDetailSnapshot? = null,
 ) {
+    val vaultRemarks = rememberBitwardenVaultRemarks()
     val context = LocalContext.current
     val securityManager = takagi.ru.monica.ui.rememberUiSecurityManager()
     DisposableEffect(passwordId) {
@@ -757,6 +760,7 @@ fun PasswordDetailScreen(
             val isGpgTemplate = entry.isGpgKeyEntry() || customFields.any { it.title == takagi.ru.monica.data.model.GpgEntryFields.MARKER && it.value == "GPG_KEY" }
             val isApiTemplate = entry.isApiKeyEntry() || takagi.ru.monica.data.model.ApiKeyEntryFields.isApiKey(customFields.associate { it.title to it.value })
             val storageInfoEntries = remember(
+        vaultRemarks,
                 groupPasswords,
                 entry,
                 categories,
@@ -770,6 +774,7 @@ fun PasswordDetailScreen(
                 val entries = groupPasswords.ifEmpty { listOf(entry) }
                 val infos = entries.map { candidate ->
                     buildPasswordStorageInfo(
+                        vaultRemarks = vaultRemarks,
                         entry = candidate,
                         categories = categories,
                         keepassDatabases = keepassDatabases,
@@ -788,6 +793,7 @@ fun PasswordDetailScreen(
                 }
                 val currentInfo = infos.firstOrNull { it.entryId == entry.id }
                     ?: buildPasswordStorageInfo(
+                        vaultRemarks = vaultRemarks,
                         entry = entry,
                         categories = categories,
                         keepassDatabases = keepassDatabases,
@@ -2463,7 +2469,8 @@ private fun buildPasswordStorageInfo(
     passwordOwnerConflictShortLabel: String,
     passwordOwnerConflictDatabaseLabel: String,
     passwordOwnerConflictDisplayLabel: String,
-    rootLabel: String
+    rootLabel: String,
+    vaultRemarks: Map<String, String> = emptyMap(),
 ): PasswordStorageInfo {
     val containerKey = when {
         entry.hasOwnershipConflict() -> "conflict:${entry.id}"
@@ -2477,7 +2484,7 @@ private fun buildPasswordStorageInfo(
     val mdbxDatabaseName = mdbxDatabases.firstOrNull { it.id == entry.mdbxDatabaseId }?.name
     val bitwardenVaultName = bitwardenVaults
         .firstOrNull { it.id == entry.bitwardenVaultId }
-        ?.let { vault -> vault.displayName?.takeIf { it.isNotBlank() } ?: vault.email }
+        ?.let { vault -> vault.displayLabel(vaultRemarks) }
     val bitwardenFolderName = entry.bitwardenVaultId
         ?.let { vaultId ->
             bitwardenFoldersByVault[vaultId]

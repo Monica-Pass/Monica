@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bitwarden_vault_remark">Veritabanı takma adı</string>
+    <string name="bitwarden_vault_remark_hint">Yalnızca bu cihazda. Kullanıcı adını, yoksa e-posta adresini kullanmak için boş bırakın.</string>
+</resources>
