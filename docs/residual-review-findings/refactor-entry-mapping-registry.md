@@ -28,9 +28,20 @@
 14. `MdbxAndroidIntegrationGuardTest.appFacingWordingUsesGenericMdbxBranding` — `SyncBackupScreen.kt` 不再引用 `mdbx_ui_manager_entry_title`（merge-base `33a3bda2` 处即为 0 引用）。
 15. `MdbxAndroidIntegrationGuardTest.mdbxFolderIdRoundTripsThroughPayloadProjectIndexAndRoomImport` — `importPasskey` 缺 `mdbxFolderId = payload.optMdbxFolderId()` 恢复（merge-base 处 2/3 处缺失，现状相同）。
 
+全量对照后的完整情况：同一台机器上，基线提交的全量单测为 3468 例 57 失败，分支为 3609 例 55 失败，分支没有新增失败用例。失败清单与分类见 `Monica for Android/docs/verification/entry-mapping-registry-20261128.md`。
+
 ## 测试缺口（后续补强方向）
 
 物化挂点抛出的行为级测试（现仅有源码守护）；`vaultWriteTargetFor` 目标映射臂未钉；零 Notice 短路未测（反置会静默清空全部报告）；MDBX ownership-conflict 抛出未钉；KeePass 批量字段装载器（位置对齐/id 重键/有损回退）零覆盖；确认窗并发修改与拆分批次部分提交场景；Bitwarden 常量角色报告策略（普通条目空报告）未钉；DisposableEffect 取消兜底无仪器化覆盖（JVM 范围边界已记录）。
 
 ---
-运行工件：`/tmp/compound-engineering/ce-code-review/20261130-031605-e1d88c3d/`（review.json + 各评审人格完整 JSON）。
+运行工件（review.json 与各评审人格的完整 JSON）保存在本地任务目录。
+
+## 后续处理记录（2026-12-06）
+
+- **第 6 条已修复**（提交 `852fbdc87`）：三条计数文案转为复数资源，22 个资源目录按各语言的复数类别补齐（阿语六类，俄语、波兰语四类），调用点改为 `pluralStringResource` 与 `getQuantityString`。静态契约测试与 Robolectric 解析测试（18 种语言逐类别）钉住。
+- **文言文文案修正**（同一提交）：`values-b+lzh/strings_entry_mapping.xml` 此前是简体现代汉语，与 `values-zh` 逐字相同，已按既有文言文案的语体与用词重写。译文未经母语审校。
+- **守护测试同步**（提交 `88d10aa56`）：`MultiPasswordSaveRegressionGuardTest.mdbxBatchMoveAndCopyUseSingleCommitBatchPaths` 钉住的批量插入调用文本因物化挂点参数而变化，已更新为新调用，并补充“批量路径不得调用逐条插入”的反向断言。此前定向测试没有覆盖 `viewmodel` 包，全量对照时才发现。
+- **主题外的既有测试改动**：提交 `6bd14cf23` 让 `DefaultLanguageResourceTest` 跳过 `translatable="false"` 的资源，与 `LocaleResourceCoverageTest` 的排除口径一致。该测试在基线上因版本代号 `version_info_codename` 含 CJK 而失败。请评审时确认这一对齐。
+- **lint 归因**：`main.yml` 的 `:app:lintDebug` 在基线提交与上游 `main` 上即失败（基线提交对应上游 run 45932833409，同为 616 errors）。本分支曾引入 2 个 `LocalContextGetResourceValueCall` error，已在提交 `0a8237b4b` 修复；修复后分支与基线的 lint error 条目完全相同。新增 15 条 `MissingQuantity` warning 未处理，说明见验证记录。
+- **第 3 条的用户可见后果**：排序与分类对每条条目恒出现且在 Bitwarden 目标被声明为提示类结局，因此当前每次移动或复制到 Bitwarden 都会弹出确认或汇总提示。已写入发行说明，裁决前不建议合入。
