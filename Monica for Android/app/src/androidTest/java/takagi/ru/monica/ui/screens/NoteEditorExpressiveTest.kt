@@ -49,7 +49,7 @@ import takagi.ru.monica.utils.AppLocaleStringResolver
 import takagi.ru.monica.viewmodel.NoteEditorViewModel
 import takagi.ru.monica.viewmodel.NoteViewModel
 
-/** Real editor and persistence; synthetic entries only, restricted to a secondary test user. */
+/** Real editor and persistence; synthetic entries in a secondary user or explicit disposable package. */
 @RunWith(AndroidJUnit4::class)
 class NoteEditorExpressiveTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -68,8 +68,11 @@ class NoteEditorExpressiveTest {
             compose.activity.enableEdgeToEdge()
             compose.activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
-        check(context.packageName.contains(".cxfperf328"))
-        check(android.os.Process.myUid() / 100000 > 0)
+        val disposablePackage = context.packageName.startsWith("takagi.ru.monica.autofilllandscape") &&
+            context.packageName.endsWith(".scrollfix") &&
+            InstrumentationRegistry.getArguments().getString("isolatedPackage") == context.packageName
+        check(disposablePackage || (context.packageName.contains(".cxfperf328") &&
+            android.os.Process.myUid() / 100000 > 0))
         check(SecureStorageStartup.prepareWithRetry(context) is SecureStartupResult.Ready)
         fixture = TransferFixture()
         val syntheticPassword = "Synthetic-NoteEditor-Dec04-Only!"

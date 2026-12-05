@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -15,9 +16,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -45,12 +50,18 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -59,6 +70,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.LocalReduceAnimations
@@ -166,7 +178,7 @@ internal fun NoteTonalIconAction(
 
 /**
  * Borderless Material 3 Expressive segmented mode switch (Edit / Preview).
- * Uses a single tonal pill track with spring-morphed active capsule and >= 48dp touch height.
+ * A shared capsule slides between equal, stable tabs; both contours remain concentric pills.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -176,43 +188,72 @@ internal fun NoteModeSegmentedSwitch(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
-    val animate = noteExpressiveMotionEnabled()
+    // The host's shared-transition safe mode must not disable this local control's motion.
+    val animate = LocalExpansionAnimationsEnabled.current && ValueAnimator.areAnimatorsEnabled()
     val effectsSpec = if (animate) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
-    val spatialSpec = if (animate) MaterialTheme.motionScheme.fastSpatialSpec<Dp>() else snap()
+    val targetPosition = if (isMarkdownPreview) 1f else 0f
+    val position = if (animate) {
+        animateFloatAsState(
+            targetValue = targetPosition,
+            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+            label = "noteModeIndicatorPosition"
+        )
+    } else {
+        rememberUpdatedState(targetPosition)
+    }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val indicatorColor = MaterialTheme.colorScheme.primary
 
-    Surface(
-        modifier = modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    Row(
+        modifier = modifier
+            .width(IntrinsicSize.Max)
+            .height(IntrinsicSize.Min)
+            .selectableGroup()
+            .drawBehind {
+                // Keep a 48dp touch row while making the visible control only 36dp high.
+                val trackTop = 6.dp.toPx()
+                val inset = 3.dp.toPx()
+                val trackHeight = size.height - trackTop * 2f
+                drawRoundRect(
+                    color = trackColor,
+                    topLeft = Offset(0f, trackTop),
+                    size = Size(size.width, trackHeight),
+                    cornerRadius = CornerRadius(trackHeight / 2f)
+                )
+                val segmentWidth = (size.width - inset * 2f) / 2f
+                val progress = position.value.coerceIn(0f, 1f)
+                val visualProgress = if (isRtl) 1f - progress else progress
+                val capsuleHeight = trackHeight - inset * 2f
+                drawRoundRect(
+                    color = indicatorColor,
+                    topLeft = Offset(inset + segmentWidth * visualProgress, trackTop + inset),
+                    size = Size(segmentWidth, capsuleHeight),
+                    cornerRadius = CornerRadius(capsuleHeight / 2f)
+                )
+            },
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .selectableGroup()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NoteModeSegment(
-                label = stringResource(R.string.note_mode_edit),
-                icon = Icons.Rounded.Edit,
-                selected = !isMarkdownPreview,
-                onClick = { onModeChange(false) },
-                animate = animate,
-                effectsSpec = effectsSpec,
-                spatialSpec = spatialSpec,
-                compact = compact
-            )
-            NoteModeSegment(
-                label = stringResource(R.string.note_mode_preview),
-                icon = Icons.Rounded.Visibility,
-                selected = isMarkdownPreview,
-                onClick = { onModeChange(true) },
-                animate = animate,
-                effectsSpec = effectsSpec,
-                spatialSpec = spatialSpec,
-                compact = compact
-            )
-        }
+        NoteModeSegment(
+            label = stringResource(R.string.note_mode_edit),
+            icon = Icons.Rounded.Edit,
+            selected = !isMarkdownPreview,
+            onClick = { onModeChange(false) },
+            animate = animate,
+            effectsSpec = effectsSpec,
+            compact = compact,
+            modifier = Modifier.weight(1f).fillMaxHeight()
+        )
+        NoteModeSegment(
+            label = stringResource(R.string.note_mode_preview),
+            icon = Icons.Rounded.Visibility,
+            selected = isMarkdownPreview,
+            onClick = { onModeChange(true) },
+            animate = animate,
+            effectsSpec = effectsSpec,
+            compact = compact,
+            modifier = Modifier.weight(1f).fillMaxHeight()
+        )
     }
 }
 
@@ -225,22 +266,13 @@ private fun NoteModeSegment(
     onClick: () -> Unit,
     animate: Boolean,
     effectsSpec: androidx.compose.animation.core.FiniteAnimationSpec<Color>,
-    spatialSpec: androidx.compose.animation.core.FiniteAnimationSpec<Dp>,
-    compact: Boolean
+    compact: Boolean,
+    modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scaleSpec = if (animate) MaterialTheme.motionScheme.fastSpatialSpec<Float>() else snap()
 
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            Color.Transparent
-        },
-        animationSpec = effectsSpec,
-        label = "noteModeSegContainer"
-    )
     val contentColor by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.onPrimary
@@ -250,31 +282,21 @@ private fun NoteModeSegment(
         animationSpec = effectsSpec,
         label = "noteModeSegContent"
     )
-    val corner by animateDpAsState(
-        targetValue = when {
-            pressed -> 14.dp
-            selected -> 20.dp
-            else -> 18.dp
-        },
-        animationSpec = spatialSpec,
-        label = "noteModeSegCorner"
-    )
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.95f else 1f,
         animationSpec = scaleSpec,
         label = "noteModeSegScale"
     )
 
-    val shape = RoundedCornerShape(corner)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .heightIn(min = 48.dp)
+            .widthIn(min = 48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(shape)
-            .background(containerColor)
+            .clip(CircleShape)
             .selectable(
                 selected = selected,
                 interactionSource = interactionSource,
@@ -282,20 +304,20 @@ private fun NoteModeSegment(
                 role = Role.Tab,
                 onClick = onClick
             )
-            .padding(horizontal = if (compact) 12.dp else 14.dp, vertical = 8.dp),
+            .padding(horizontal = if (compact) 10.dp else 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(14.dp)
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
             color = contentColor,
             maxLines = 1,
             softWrap = false,
