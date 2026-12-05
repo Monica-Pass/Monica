@@ -24,3 +24,7 @@ Only synthetic records and local fake HTTP servers were used. No user vault was 
 ## Local evidence
 
 Raw build output, the expected negative failure, final device results and exact pre-review snapshots remain in the private task workspace. Build outputs and incremental caches are physically on D:. Personal logs, shared conversation content and screenshots are excluded from this report and repository.
+
+## Subsequent integration
+
+PR #198 has now been merged. F-Droid validation and the completed ordinary Release UI upgrade/backup and mapped crypto checks are documented in [the merge follow-up](bitwarden-pr198-merge-334.md). Earlier failures and limitations above are historical evidence and remain preserved.

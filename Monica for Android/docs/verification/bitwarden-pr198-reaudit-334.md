@@ -34,3 +34,7 @@ All build artifacts and caches reside physically on D:. Original users/data/disp
 ## Limits
 
 No user database or live Bitwarden/Vaultwarden account was modified. No physical-device, final Release/R8 runtime or F-Droid validation is claimed. Type-7/COSE support and recovery of already opaque historical fields remain outside this PR. F-Droid integration is deferred while the PR remains unmerged. The earlier review report remains as historical evidence.
+
+## Subsequent integration
+
+PR #198 has now been merged. F-Droid validation and the completed ordinary Release UI upgrade/backup and mapped crypto checks are documented in [the merge follow-up](bitwarden-pr198-merge-334.md). Earlier failures and limitations above are historical evidence and remain preserved.

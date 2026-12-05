@@ -1,0 +1,95 @@
+{
+  "pr": "https://github.com/Monica-Pass/Monica/pull/198",
+  "mergeCommit": "9df290ee4e8fa4d1dfddd489988bbc0a36d6b3c3",
+  "reviewedCodeUnchanged": true,
+  "vaultRemarksPreserved": true,
+  "sharedPaths": [
+    "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenCipherDocumentInstrumentedTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenUpgradeBackupTest.kt",
+    "app/src/androidTest/java/takagi/ru/monica/credentialexchange/BitwardenUnreadableFieldsInstrumentedTest.kt",
+    "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenCrypto.kt",
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCipherDocument.kt",
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCustomFieldRecovery.kt",
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordCustomFieldAdapter.kt",
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncIssues.kt",
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncService.kt",
+    "app/src/main/java/takagi/ru/monica/bitwarden/service/CipherSyncProcessor.kt",
+    "app/src/main/java/takagi/ru/monica/bitwarden/sync/BitwardenSyncQueueReader.kt",
+    "app/src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSyncIssuesSheet.kt",
+    "app/src/main/res/values-ar/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-b+lzh/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-b+zh+Hant+TW/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-b+zh+Hant/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-de/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-es/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-fr/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-in/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-it/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-ja/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-ko/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-pl/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-pt-rBR/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-pt/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-ru/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-tr/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-vi/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-zh-rCN/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-zh-rNY/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-zh-rXB/bitwarden_sync_issues.xml",
+    "app/src/main/res/values-zh/bitwarden_sync_issues.xml",
+    "app/src/main/res/values/bitwarden_sync_issues.xml",
+    "app/src/test/java/takagi/ru/monica/bitwarden/BitwardenCipherAuthenticationTest.kt",
+    "app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenCustomFieldRecoveryTest.kt",
+    "app/src/test/java/takagi/ru/monica/bitwarden/sync/BitwardenSyncQueueTest.kt"
+  ],
+  "fdroid": {
+    "buildSeconds": 389.411590099975,
+    "jvmTests": 96,
+    "deviceMethods": 28,
+    "runnerSeconds": 8.63,
+    "apks": {
+      "D:\\MonicaEvidence\\20261205-pr198-merge\\final\\app\\Monica-Android-x86_64-1.0.334.apk": "3f437e7823beb40f439e8ff1158feffd8f0250434ed90f8c58489bb866937395",
+      "D:\\MonicaEvidence\\20261205-pr198-merge\\final\\test\\app-debug-androidTest.apk": "eddfb2362c5490ecb39d7c985279283128f8802ea96b160e40b9b5176b9c35f2"
+    }
+  },
+  "ordinaryRelease": {
+    "beforeApk": {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-pr198-reaudit\\release-before\\app\\Monica-Android-x86_64-1.0.334-26120512-99.APK",
+      "sha256": "2be683ab708dd73538e05aef758cc60e301df7d6903e6384317284dc23ef7fc2"
+    },
+    "afterApk": {
+      "path": "D:\\MonicaEvidence\\20261205-bitwarden-pr198-reaudit\\release-after\\app\\Monica-Android-x86_64-1.0.334-26120512-99.APK",
+      "sha256": "4d972f78fb9c6212dcf63742a458f8735e89d916625ea32f1b0b647169532c97"
+    },
+    "signatureSha256": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+    "pids": [
+      "15141",
+      "17480",
+      "19445"
+    ],
+    "oldPassword": true,
+    "oldRecord": true,
+    "oldEncryptedBackupRestored": true,
+    "newWriteAndColdRead": true,
+    "cryptoAssertions": 17,
+    "sourceMatch": {
+      "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCipherDocument.kt": "4e370bf4702e473fd83bf81f89446cbce011dcb35f9247aa78af47097b66f8d0",
+      "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCustomFieldRecovery.kt": "4d58c885151d1210324dc10e2f5369e85e9bd42b97472e5217a205042401658f",
+      "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordCustomFieldAdapter.kt": "58f87ff636087dfe66a1cc2896926c7055aa901b268e5eb27f8ffbdeb1ae99fa",
+      "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncIssues.kt": "43299cde18dd3fb2128da241d92572fc42a1cc55ffa2cdf7131ced3d9cb4f9c9",
+      "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncService.kt": "f5ca0dd78e02cc279d11488d1710f3c642d8aeca2898c49d272b1403695c0690",
+      "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/service/CipherSyncProcessor.kt": "a69d540eecd6a2c651739bc5a5329846d6c43545059c6213034ce70a216271fc",
+      "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/sync/BitwardenSyncQueueReader.kt": "46b759b713dff7a3d5f0cf1909d252bd7a64ecc3a8f47c663d90a41776559e4c",
+      "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSyncIssuesSheet.kt": "dba72e58d5cab82880120c28fbfcbcd3e95849396290c6b652405d03e3852e0f",
+      "Monica for Android/app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenCrypto.kt": "487a77782112dade13645cf51b29ab30fb9477e5a166224fd51252acffa0bcd9"
+    },
+    "backupSha256": "a58bf1a73a0008ee8fb032344157aafac53828821e7150f63a18a7c7d004a913"
+  },
+  "limitations": [
+    "Synthetic MuMu API35/x86_64 only",
+    "F-Droid Debug; ordinary Release",
+    "Old direct Download export EACCES retained; folder backup verified",
+    "Type 7/COSE and sealed documents unsupported"
+  ],
+  "cleanup": "Four owned packages and owned device backup removed; emulators/users/settings preserved"
+}
