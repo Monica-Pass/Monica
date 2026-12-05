@@ -294,6 +294,7 @@ class CipherUploadProcessor(
         symmetricKey: SymmetricCryptoKey, userKey: SymmetricCryptoKey, baselineCipher: CipherApiResponse
     ): UploadItemResult {
         return try {
+            BitwardenCipherFieldValidator.validate(baselineCipher, symmetricKey)
             val unpreparedRequest = when (item.itemType) {
                 ItemType.TOTP -> createTotpCipherRequest(item, symmetricKey)
                 ItemType.BANK_CARD -> createCardCipherRequest(item, symmetricKey)

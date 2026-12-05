@@ -1422,7 +1422,7 @@ class BitwardenSyncService(
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
         } catch (error: Exception) {
-            android.util.Log.w(TAG, "Cipher update deferred: ${error.javaClass.simpleName}")
+            android.util.Log.w(TAG, "Cipher update deferred: ${if (error is BitwardenCipherFieldException) error.message else error.javaClass.simpleName}")
             UploadAttemptResult(success = false, authRequired = isMdkUnavailableException(error), reason = SyncIssueReason.from(error.javaClass.simpleName + " " + error.message))
         }
     }
@@ -1433,6 +1433,7 @@ class BitwardenSyncService(
     ): UploadAttemptResult {
         // Check before merging fields or preparing history, which can mutate local snapshots.
         BitwardenCustomFieldRecovery.requireReadableForUpdate(baselineCipher.fields, symmetricKey)
+        BitwardenCipherFieldValidator.validate(baselineCipher, symmetricKey)
         val vaultApi = apiManager.getVaultApi(vault)
         val customFieldsInitialized = passwordCustomFieldSyncState.isInitialized(vault.id, cipherId)
         val mergedFields = baselineCipher?.let { baseline ->

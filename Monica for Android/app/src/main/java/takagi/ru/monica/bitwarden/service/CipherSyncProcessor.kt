@@ -243,12 +243,15 @@ class CipherSyncProcessor(
                 BitwardenCustomFieldRecovery.inspect(cipher.fields, effectiveKey)
             } else null
             val hasUnreadableCustomFields = fieldRecovery?.unreadableIndexes?.isNotEmpty() == true
+            if (hasUnreadableCustomFields && requireNotNull(fieldRecovery).hasSpecializedMetadata) {
+                error("Cannot decrypt complete specialized login metadata")
+            }
             val projection = if (hasUnreadableCustomFields) {
                 cipher.copy(fields = requireNotNull(fieldRecovery).readableFields)
             } else cipher
             // Core fields, keys, history, attachments and all projected fields still authenticate.
             // The caller retains cipher's complete original source, including opaque custom fields.
-            validateEncryptedFields(projection, effectiveKey)
+            BitwardenCipherFieldValidator.validate(projection, effectiveKey)
             val serverDeletedAt = parseBitwardenDeletedAt(cipher.deletedDate)
             val serverArchivedAt = parseBitwardenArchivedAt(cipher.archivedDate)
             val metrics = if (forensicsCollector != null) {
@@ -383,9 +386,10 @@ class CipherSyncProcessor(
         val passwordCustomFieldsChanged = existing != null &&
             incomingCustomFieldMerge.fields != localUserFields
 
-        if (existing != null && shouldSkipPasswordRemoteSync(existing, cipher, serverDeletedAt, serverArchivedAt) &&
+        val remoteUnchanged = existing != null &&
+            shouldSkipPasswordRemoteSync(existing, cipher, serverDeletedAt, serverArchivedAt) &&
             !passwordCustomFieldsChanged && !incomingCustomFieldMerge.needsUpload
-        ) {
+        if (remoteUnchanged && !hasUnreadableCustomFields) {
             passwordCustomFieldSyncState.markInitialized(vault.id, cipher.id)
             return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
         }
@@ -445,6 +449,13 @@ class CipherSyncProcessor(
             customFields["monica_login_type"]?.equals(LOGIN_TYPE_SSH_KEY, ignoreCase = true) == true ->
                 LOGIN_TYPE_SSH_KEY
             else -> if (hasUnreadableCustomFields) existing?.loginType ?: "PASSWORD" else "PASSWORD"
+        }
+        if (hasUnreadableCustomFields) {
+            BitwardenCustomFieldRecovery.requireOrdinaryLogin(existing?.loginType, remoteLoginType)
+        }
+        if (remoteUnchanged) {
+            passwordCustomFieldSyncState.markInitialized(vault.id, cipher.id)
+            return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
         }
         // 调试：记录 SSH 识别结果
         if (customFields.isNotEmpty()) {
@@ -558,7 +569,7 @@ class CipherSyncProcessor(
             // 标记为本地已修改，触发下次同步时以 Type 1 + 自定义字段重新上传。
             val localIsSshKey = existing.loginType.equals(LOGIN_TYPE_SSH_KEY, ignoreCase = true) &&
                 existing.sshKeyData.isNotBlank()
-            val serverLostSshData = localIsSshKey && remoteSshKeyData.isBlank() &&
+            val serverLostSshData = !hasUnreadableCustomFields && localIsSshKey && remoteSshKeyData.isBlank() &&
                 customFields.isEmpty()
             
             val updated = existing.copy(
@@ -1692,46 +1703,6 @@ class CipherSyncProcessor(
                 publicKeyAlgorithm = publicKeyAlgorithm
             )
         }
-    }
-
-    private fun validateEncryptedFields(cipher: CipherApiResponse, key: SymmetricCryptoKey) {
-        fun encrypted(value: String?) {
-            if (!value.isNullOrEmpty()) BitwardenCrypto.decryptToString(value, key)
-        }
-        // Legacy extension metadata may be plaintext; recognizable ciphertext must still authenticate.
-        fun compatible(value: String?) {
-            if (value != null && looksLikeCipherString(value)) encrypted(value)
-        }
-        encrypted(requireNotNull(cipher.name))
-        encrypted(cipher.notes)
-        cipher.login?.let { login ->
-            listOf(login.username, login.password, login.totp).forEach(::encrypted)
-            login.uris.orEmpty().forEach { encrypted(it.uri); encrypted(it.uriChecksum) }
-            login.fido2Credentials.orEmpty().forEach { credential ->
-                listOf(credential.credentialId, credential.keyType, credential.keyAlgorithm,
-                    credential.keyCurve, credential.keyValue, credential.rpId, credential.rpName,
-                    credential.counter, credential.userHandle, credential.userName,
-                    credential.userDisplayName, credential.discoverable, credential.creationDate)
-                    .forEach(::compatible)
-            }
-        }
-        cipher.card?.let { card ->
-            listOf(card.cardholderName, card.brand, card.number, card.expMonth, card.expYear, card.code)
-                .forEach(::encrypted)
-        }
-        cipher.identity?.let { identity ->
-            listOf(identity.title, identity.firstName, identity.middleName, identity.lastName,
-                identity.address1, identity.address2, identity.address3, identity.city, identity.state,
-                identity.postalCode, identity.country, identity.company, identity.email, identity.phone,
-                identity.ssn, identity.username, identity.passportNumber, identity.licenseNumber)
-                .forEach(::encrypted)
-        }
-        cipher.sshKey?.let { ssh ->
-            listOf(ssh.privateKey, ssh.publicKey, ssh.keyFingerprint).forEach(::encrypted)
-        }
-        cipher.fields.orEmpty().forEach { compatible(it.name); compatible(it.value) }
-        cipher.attachments.orEmpty().forEach { compatible(it.fileName) }
-        BitwardenPasswordHistory.decode(cipher.passwordHistory, key)
     }
 
     private fun decryptOrPlain(value: String?, key: SymmetricCryptoKey): String? {

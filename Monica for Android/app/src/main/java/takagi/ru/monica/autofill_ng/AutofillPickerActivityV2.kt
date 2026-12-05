@@ -43,6 +43,24 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import takagi.ru.monica.ui.animation.AnimationUtils
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Badge
@@ -71,6 +89,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -600,6 +619,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                 androidx.compose.runtime.CompositionLocalProvider(
                     takagi.ru.monica.ui.LocalHapticFeedbackStrength provides settings.hapticFeedbackStrength,
                     takagi.ru.monica.ui.LocalHapticFeedbackEnabled provides settings.hapticFeedbackEnabled,
+                    takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled provides !settings.reduceAnimations,
                 ) {
                 AutofillPickerContent(
                     args = args,
@@ -3073,91 +3093,104 @@ private fun AutofillPickerContent(
                 }
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        AutofillExpressiveSearchBar(
-                            query = searchQuery,
-                            onQueryChange = { searchQuery = it },
-                            showMarkButton = canMarkAsNonAutofill,
-                            onMarkClick = { showMarkAsNonAutofillDialog = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                        AutofillFilterTrigger(
-                            sourceFilter = sourceFilter,
-                            summary = filterSummary,
-                            chips = filterTokens,
-                            activeFilterCount = activeFilterCount,
-                            expanded = isFilterExpanded,
-                            onClick = { if (pickerDefaultsRestored) isFilterExpanded = !isFilterExpanded },
-                            panelContent = {
-                                AutofillFilterPanelBody(
-                                    sourceFilter = sourceFilter,
-                                    activeFilterCount = activeFilterCount,
-                                    keepassDatabases = keepassDatabases,
-                                    keepassNameById = keepassNameById,
-                                    selectedKeePassDatabaseId = selectedKeePassDatabaseId,
-                                    selectedKeePassGroupPath = selectedKeePassGroupPath,
-                                    keepassGroupsForSelectedDb = keepassGroupsForSelectedDb,
-                                    hasUncategorizedKeepassEntries = hasUncategorizedKeepassEntries,
-                                    bitwardenVaults = bitwardenVaults,
-                                    vaultLabelById = vaultLabelById,
-                                    selectedVaultId = selectedVaultId,
-                                    selectedFolderId = selectedFolderId,
-                                    selectedVaultFolders = selectedVaultFolders,
-                                    folderNameById = folderNameById,
-                                    hasUncategorizedBitwardenEntries = hasUncategorizedBitwardenEntries,
-                                    mdbxDatabases = mdbxDatabases,
-                                    mdbxNameById = mdbxNameById,
-                                    selectedMdbxDatabaseId = selectedMdbxDatabaseId,
-                                    onSourceFilterChange = { next ->
-                                        if (next != selectedScope.toDefaultSourceFilter().toUiFilter()) changeScope(next.toPreferenceFilter().toAutofillScope())
-                                    },
-                                    onSelectKeePassDatabase = { changeScope(AutofillScope.KeePass(it)) },
-                                    onSelectKeePassGroup = { selectedKeePassGroupPath = it; copyJob?.cancel(); structuredCopyDialog = null },
-                                    onSelectVault = { changeScope(AutofillScope.Bitwarden(it)) },
-                                    onSelectFolder = { selectedFolderId = it; copyJob?.cancel(); structuredCopyDialog = null },
-                                    onSelectMdbxDatabase = { changeScope(AutofillScope.Mdbx(it)) },
-                                    onResetAllFilters = { changeScope(AutofillScope.All) }
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 2.dp)
-                        )
-                        
-                        AutofillPickerContentTypeTabs(
-                            selectedType = selectedContentType,
-                            passwordCount = filteredPasswords.size,
-                            bankCardCount = filteredBankCards.size,
-                            documentCount = filteredDocuments.size,
-                            billingAddressCount = filteredBillingAddresses.size,
-                            onSelectType = { selectedContentType = it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp)
-                        )
-
+                    // Controls and entries share one viewport: short landscape windows and
+                    // expanded filters must never consume the entire height above the list.
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize().testTag("autofill_picker_scroll"),
+                        contentPadding = PaddingValues(bottom = 96.dp)
+                    ) {
+                        item(key = "picker_search") {
+                            AutofillExpressiveSearchBar(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                showMarkButton = canMarkAsNonAutofill,
+                                onMarkClick = { showMarkAsNonAutofillDialog = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                            )
+                        }
+                        item(key = "picker_filters") {
+                            AutofillFilterTrigger(
+                                sourceFilter = sourceFilter,
+                                summary = filterSummary,
+                                chips = filterTokens,
+                                activeFilterCount = activeFilterCount,
+                                expanded = isFilterExpanded,
+                                onClick = { if (pickerDefaultsRestored) isFilterExpanded = !isFilterExpanded },
+                                panelContent = {
+                                    AutofillFilterPanelBody(
+                                        sourceFilter = sourceFilter,
+                                        activeFilterCount = activeFilterCount,
+                                        keepassDatabases = keepassDatabases,
+                                        keepassNameById = keepassNameById,
+                                        selectedKeePassDatabaseId = selectedKeePassDatabaseId,
+                                        selectedKeePassGroupPath = selectedKeePassGroupPath,
+                                        keepassGroupsForSelectedDb = keepassGroupsForSelectedDb,
+                                        hasUncategorizedKeepassEntries = hasUncategorizedKeepassEntries,
+                                        bitwardenVaults = bitwardenVaults,
+                                        vaultLabelById = vaultLabelById,
+                                        selectedVaultId = selectedVaultId,
+                                        selectedFolderId = selectedFolderId,
+                                        selectedVaultFolders = selectedVaultFolders,
+                                        folderNameById = folderNameById,
+                                        hasUncategorizedBitwardenEntries = hasUncategorizedBitwardenEntries,
+                                        mdbxDatabases = mdbxDatabases,
+                                        mdbxNameById = mdbxNameById,
+                                        selectedMdbxDatabaseId = selectedMdbxDatabaseId,
+                                        onSourceFilterChange = { next ->
+                                            if (next != selectedScope.toDefaultSourceFilter().toUiFilter()) changeScope(next.toPreferenceFilter().toAutofillScope())
+                                        },
+                                        onSelectKeePassDatabase = { changeScope(AutofillScope.KeePass(it)) },
+                                        onSelectKeePassGroup = { selectedKeePassGroupPath = it; copyJob?.cancel(); structuredCopyDialog = null },
+                                        onSelectVault = { changeScope(AutofillScope.Bitwarden(it)) },
+                                        onSelectFolder = { selectedFolderId = it; copyJob?.cancel(); structuredCopyDialog = null },
+                                        onSelectMdbxDatabase = { changeScope(AutofillScope.Mdbx(it)) },
+                                        onResetAllFilters = { changeScope(AutofillScope.All) }
+                                    )
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                            )
+                        }
+                        item(key = "picker_types") {
+                            AutofillPickerContentTypeTabs(
+                                selectedType = selectedContentType,
+                                passwordCount = filteredPasswords.size,
+                                bankCardCount = filteredBankCards.size,
+                                documentCount = filteredDocuments.size,
+                                billingAddressCount = filteredBillingAddresses.size,
+                                onSelectType = { selectedContentType = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                            )
+                        }
                         if (unavailableNativeDatabases.isNotEmpty() &&
                             (sourceFilter == AutofillStorageSourceFilter.ALL ||
                                 sourceFilter == AutofillStorageSourceFilter.KEEPASS &&
                                 (selectedKeePassDatabaseId == null || selectedKeePassDatabaseId in unavailableNativeDatabases))) {
-                            Text(stringResource(R.string.keepass_native_load_failed),
-                                modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+                            item(key = "picker_keepass_error") {
+                                Text(stringResource(R.string.keepass_native_load_failed),
+                                    modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+                            }
                         }
                         if (unavailableMdbxDatabases.isNotEmpty() ||
                             (selectedMdbxDatabaseId != null && selectedMdbxDatabaseId !in mdbxNameById)) {
-                            Text(stringResource(R.string.autofill_selected_source_unavailable),
-                                modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+                            item(key = "picker_mdbx_error") {
+                                Text(stringResource(R.string.autofill_selected_source_unavailable),
+                                    modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+                            }
                         }
                         if (isLoading) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                PasswordListInitialLoadingIndicator()
+                            item(key = "picker_loading") {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 128.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    PasswordListInitialLoadingIndicator()
+                                }
                             }
                         } else {
                             when (selectedContentType) {
@@ -3178,104 +3211,42 @@ private fun AutofillPickerContent(
                                         searchQuery.isBlank() &&
                                         visibleSuggestedPasswords.isEmpty()
 
-                                    LazyColumn(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .weight(1f)
-                                    ) {
-                                        if (isSearchLoading) {
-                                            item(key = "search_loading") {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(18.dp),
-                                                        strokeWidth = 2.dp
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        if (showSuggestedSection) {
-                                            item {
-                                                Text(
-                                                    text = stringResource(R.string.autofill_suggested_fill),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                                )
-                                            }
-
-                                            items(
-                                                items = visibleSuggestedPasswords,
-                                                key = { "suggested_${it.id}" }
-                                            ) { password ->
-                                                SuggestedPasswordListItem(
-                                                    password = password,
-                                                    displayUsernameOverride = displayUsernames[password.id],
-                                                    credentialLabel = credentialNumbers[password.id]?.let { stringResource(R.string.project_credential_password_number, it) },
-                                                    iconCardsEnabled = iconCardsEnabled,
-                                                    showSmartCopyOptions = hasNotificationPermission,
-                                                    showFrameworkFillActions = !notificationEntry,
-                                                    onAction = handlePasswordAction
-                                                )
-                                            }
-
-                                            item {
-                                                HorizontalDivider(
-                                                    modifier = Modifier.padding(vertical = 8.dp),
-                                                    color = MaterialTheme.colorScheme.outlineVariant
+                                    if (isSearchLoading) {
+                                        item(key = "search_loading") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(18.dp),
+                                                    strokeWidth = 2.dp
                                                 )
                                             }
                                         }
+                                    }
 
-                                        if (showNoSuggestionsHint) {
-                                            item {
-                                                NoSuggestionsHint()
-                                            }
+                                    if (showSuggestedSection) {
+                                        item {
+                                            Text(
+                                                text = stringResource(R.string.autofill_suggested_fill),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                            )
                                         }
 
-                                        if (mainPasswords.isNotEmpty()) {
-                                            item {
-                                                Text(
-                                                    text = if (showSuggestedSection) {
-                                                        stringResource(R.string.autofill_other_entries)
-                                                    } else {
-                                                        when (sourceFilter) {
-                                                            AutofillStorageSourceFilter.ALL -> stringResource(R.string.autofill_all_entries)
-                                                            AutofillStorageSourceFilter.LOCAL -> stringResource(R.string.filter_local_only)
-                                                            AutofillStorageSourceFilter.KEEPASS -> stringResource(R.string.filter_keepass)
-                                                            AutofillStorageSourceFilter.BITWARDEN -> stringResource(R.string.filter_bitwarden)
-                                                            AutofillStorageSourceFilter.MDBX -> stringResource(R.string.filter_mdbx)
-                                                        }
-                                                    },
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                                )
-                                            }
-                                        } else if (!showNoSuggestionsHint) {
-                                            item {
-                                                EmptyPasswordState(
-                                                    modifier = Modifier
-                                                        .fillParentMaxSize()
-                                                        .padding(top = 32.dp)
-                                                )
-                                            }
-                                        }
-
-                                        items(
-                                            items = mainPasswords,
-                                            key = { it.id }
-                                        ) { password ->
-                                            PasswordListItem(
+                                        itemsIndexed(
+                                            items = visibleSuggestedPasswords,
+                                            key = { _, entry -> "suggested_${entry.id}" }
+                                        ) { index, password ->
+                                            SuggestedPasswordListItem(
                                                 password = password,
+                                                index = index,
+                                                count = visibleSuggestedPasswords.size,
                                                 displayUsernameOverride = displayUsernames[password.id],
-                                                    credentialLabel = credentialNumbers[password.id]?.let { stringResource(R.string.project_credential_password_number, it) },
-                                                showDropdownMenu = true,
+                                            credentialLabel = credentialNumbers[password.id]?.let { stringResource(R.string.project_credential_password_number, it) },
                                                 iconCardsEnabled = iconCardsEnabled,
                                                 showSmartCopyOptions = hasNotificationPermission,
                                                 showFrameworkFillActions = !notificationEntry,
@@ -3284,132 +3255,169 @@ private fun AutofillPickerContent(
                                         }
 
                                         item {
-                                            Spacer(modifier = Modifier.height(80.dp))
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(vertical = 8.dp),
+                                                color = MaterialTheme.colorScheme.outlineVariant
+                                            )
                                         }
                                     }
+
+                                    if (showNoSuggestionsHint) {
+                                        item {
+                                            NoSuggestionsHint()
+                                        }
+                                    }
+
+                                    if (mainPasswords.isNotEmpty()) {
+                                        item {
+                                            Text(
+                                                text = if (showSuggestedSection) {
+                                                    stringResource(R.string.autofill_other_entries)
+                                                } else {
+                                                    when (sourceFilter) {
+                                                        AutofillStorageSourceFilter.ALL -> stringResource(R.string.autofill_all_entries)
+                                                        AutofillStorageSourceFilter.LOCAL -> stringResource(R.string.filter_local_only)
+                                                        AutofillStorageSourceFilter.KEEPASS -> stringResource(R.string.filter_keepass)
+                                                        AutofillStorageSourceFilter.BITWARDEN -> stringResource(R.string.filter_bitwarden)
+                                                        AutofillStorageSourceFilter.MDBX -> stringResource(R.string.filter_mdbx)
+                                                    }
+                                                },
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                            )
+                                        }
+                                    } else if (!showNoSuggestionsHint) {
+                                        item {
+                                            EmptyPasswordState(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 160.dp)
+                                                    .padding(top = 32.dp)
+                                            )
+                                        }
+                                    }
+
+                                    itemsIndexed(
+                                        items = mainPasswords,
+                                        key = { _, entry -> entry.id }
+                                    ) { index, password ->
+                                        PasswordListItem(
+                                            password = password,
+                                            index = index,
+                                            count = mainPasswords.size,
+                                            displayUsernameOverride = displayUsernames[password.id],
+                                            credentialLabel = credentialNumbers[password.id]?.let { stringResource(R.string.project_credential_password_number, it) },
+                                            showDropdownMenu = true,
+                                            iconCardsEnabled = iconCardsEnabled,
+                                            showSmartCopyOptions = hasNotificationPermission,
+                                            showFrameworkFillActions = !notificationEntry,
+                                            onAction = handlePasswordAction
+                                        )
+                                    }
+
                                 }
                                 AutofillPickerContentType.PAYMENT -> {
-                                    LazyColumn(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .weight(1f)
-                                    ) {
-                                        if (filteredBankCards.isNotEmpty()) {
-                                            item(key = "cards_header") {
-                                                Text(
-                                                    text = stringResource(R.string.item_type_bank_card),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                                )
-                                            }
-                                            items(
-                                                items = filteredBankCards,
-                                                key = { (item, _) -> "card_${item.id}" }
-                                            ) { (item, data) ->
-                                                AutofillStructuredItemCard(
-                                                    title = bankCardDisplayTitle(item, data),
-                                                    subtitle = bankCardDisplaySubtitle(data),
-                                                    billingAddress = bankCardBillingAddressDisplay(data),
-                                                    onClick = { handleBankCardClick(item, data) }
-                                                )
-                                            }
-                                        } else {
-                                            item {
-                                                EmptyPasswordState(
-                                                    modifier = Modifier
-                                                        .fillParentMaxSize()
-                                                        .padding(top = 32.dp)
-                                                )
-                                            }
+                                    if (filteredBankCards.isNotEmpty()) {
+                                        item(key = "cards_header") {
+                                            Text(
+                                                text = stringResource(R.string.item_type_bank_card),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                            )
                                         }
-
+                                        items(
+                                            items = filteredBankCards,
+                                            key = { (item, _) -> "card_${item.id}" }
+                                        ) { (item, data) ->
+                                            AutofillStructuredItemCard(
+                                                title = bankCardDisplayTitle(item, data),
+                                                icon = Icons.Default.CreditCard,
+                                                subtitle = bankCardDisplaySubtitle(data),
+                                                billingAddress = bankCardBillingAddressDisplay(data),
+                                                onClick = { handleBankCardClick(item, data) }
+                                            )
+                                        }
+                                    } else {
                                         item {
-                                            Spacer(modifier = Modifier.height(80.dp))
+                                            EmptyPasswordState(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 160.dp)
+                                                    .padding(top = 32.dp)
+                                            )
                                         }
                                     }
+
                                 }
                                 AutofillPickerContentType.DOCUMENT -> {
-                                    LazyColumn(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .weight(1f)
-                                    ) {
-                                        if (filteredDocuments.isNotEmpty()) {
-                                            item(key = "documents_header") {
-                                                Text(
-                                                    text = stringResource(R.string.item_type_document),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                                )
-                                            }
-                                            items(
-                                                items = filteredDocuments,
-                                                key = { (item, _) -> "document_${item.id}" }
-                                            ) { (item, data) ->
-                                                AutofillStructuredItemCard(
-                                                    title = documentDisplayTitle(item, data),
-                                                    subtitle = documentDisplaySubtitle(data),
-                                                    billingAddress = documentBillingAddressDisplay(data),
-                                                    onClick = { handleDocumentClick(item, data) }
-                                                )
-                                            }
-                                        } else {
-                                            item {
-                                                EmptyPasswordState(
-                                                    modifier = Modifier
-                                                        .fillParentMaxSize()
-                                                        .padding(top = 32.dp)
-                                                )
-                                            }
+                                    if (filteredDocuments.isNotEmpty()) {
+                                        item(key = "documents_header") {
+                                            Text(
+                                                text = stringResource(R.string.item_type_document),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                            )
                                         }
-
+                                        items(
+                                            items = filteredDocuments,
+                                            key = { (item, _) -> "document_${item.id}" }
+                                        ) { (item, data) ->
+                                            AutofillStructuredItemCard(
+                                                title = documentDisplayTitle(item, data),
+                                                icon = Icons.Default.Badge,
+                                                subtitle = documentDisplaySubtitle(data),
+                                                billingAddress = documentBillingAddressDisplay(data),
+                                                onClick = { handleDocumentClick(item, data) }
+                                            )
+                                        }
+                                    } else {
                                         item {
-                                            Spacer(modifier = Modifier.height(80.dp))
+                                            EmptyPasswordState(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 160.dp)
+                                                    .padding(top = 32.dp)
+                                            )
                                         }
                                     }
+
                                 }
                                 AutofillPickerContentType.BILLING_ADDRESS -> {
-                                    LazyColumn(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .weight(1f)
-                                    ) {
-                                        if (filteredBillingAddresses.isNotEmpty()) {
-                                            item(key = "billing_addresses_header") {
-                                                Text(
-                                                    text = stringResource(R.string.billing_address),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                                )
-                                            }
-                                            items(
-                                                items = filteredBillingAddresses,
-                                                key = { (item, _) -> "billing_address_${item.id}" }
-                                            ) { (item, data) ->
-                                                AutofillStructuredItemCard(
-                                                    title = billingAddressDisplayTitle(item, data),
-                                                    subtitle = billingAddressDisplaySubtitle(data),
-                                                    billingAddress = data.toAutofillAddressForPicker(),
-                                                    onClick = { handleBillingAddressClick(item, data) }
-                                                )
-                                            }
-                                        } else {
-                                            item {
-                                                EmptyPasswordState(
-                                                    modifier = Modifier
-                                                        .fillParentMaxSize()
-                                                        .padding(top = 32.dp)
-                                                )
-                                            }
+                                    if (filteredBillingAddresses.isNotEmpty()) {
+                                        item(key = "billing_addresses_header") {
+                                            Text(
+                                                text = stringResource(R.string.billing_address),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                            )
                                         }
-
+                                        items(
+                                            items = filteredBillingAddresses,
+                                            key = { (item, _) -> "billing_address_${item.id}" }
+                                        ) { (item, data) ->
+                                            AutofillStructuredItemCard(
+                                                title = billingAddressDisplayTitle(item, data),
+                                                icon = Icons.Default.Home,
+                                                subtitle = billingAddressDisplaySubtitle(data),
+                                                billingAddress = data.toAutofillAddressForPicker(),
+                                                onClick = { handleBillingAddressClick(item, data) }
+                                            )
+                                        }
+                                    } else {
                                         item {
-                                            Spacer(modifier = Modifier.height(80.dp))
+                                            EmptyPasswordState(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 160.dp)
+                                                    .padding(top = 32.dp)
+                                            )
                                         }
                                     }
+
                                 }
                             }
                         }
@@ -3650,58 +3658,51 @@ private fun AutofillPickerContent(
 
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AutofillStructuredItemCard(
     title: String,
     subtitle: String,
     billingAddress: String,
     onClick: () -> Unit,
+    icon: ImageVector = Icons.Default.Badge,
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        onClick = onClick
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = rememberAutofillInteractiveShape(AutofillCornerRadii.uniform(16.dp), pressed)
+    // The subtitle already includes the address for address-only entries.
+    val distinctAddress = billingAddress.takeIf { it.isNotBlank() && !subtitle.contains(it) }
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = title.ifBlank { "-" },
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            AutofillPolygonBadge(
+                icon = icon,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                polygon = MaterialShapes.Circle,
             )
-            if (subtitle.isNotBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (billingAddress.isNotBlank()) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 6.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-                Text(
-                    text = stringResource(R.string.billing_address),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = billingAddress,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title.ifBlank { "-" }, style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle.isNotBlank()) {
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (distinctAddress != null) {
+                    Text(stringResource(R.string.billing_address), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text(distinctAddress, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -3734,7 +3735,8 @@ private fun AutofillPickerContentTypeTabs(
 ) {
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         AutofillPickerContentTypeChip(
             selected = selectedType == AutofillPickerContentType.ACCOUNT,
@@ -3775,24 +3777,93 @@ private fun AutofillPickerContentTypeChip(
     count: Int,
     onClick: () -> Unit,
 ) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        leadingIcon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-        },
-        label = {
-            Text(
-                text = "$label $count",
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val chipShape = rememberAutofillInteractiveShape(
+        radii = AutofillCornerRadii.uniform(if (selected) 18.dp else 12.dp),
+        pressed = pressed,
+        pressedRadius = 8.dp,
     )
+    val containerColor = animateAutofillColor(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        label = "autofillTabContainer",
+    )
+    val contentColor = animateAutofillColor(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        label = "autofillTabContent",
+    )
+    val countColor = contentColor.copy(alpha = if (selected) 0.82f else 0.72f)
+    val formattedLabel = remember(label, count, selected, contentColor, countColor) {
+        buildAnnotatedString {
+            withStyle(
+                SpanStyle(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = contentColor,
+                )
+            ) {
+                append(label)
+            }
+            withStyle(
+                SpanStyle(
+                    fontWeight = FontWeight.Medium,
+                    color = countColor,
+                    fontFeatureSettings = "tnum",
+                )
+            ) {
+                append(" ")
+                append(count.toString())
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .selectable(
+                selected = selected,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier
+                .heightIn(min = 36.dp)
+                .clip(chipShape)
+                .indication(interactionSource, ripple(bounded = true)),
+            shape = chipShape,
+            color = containerColor,
+            contentColor = contentColor,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = formattedLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 private fun AutofillStorageSourceFilter.toPreferenceFilter(): AutofillPreferences.AutofillDefaultSourceFilter {
@@ -4374,16 +4445,21 @@ private fun generateAutofillPassword(options: AutofillPasswordGeneratorOptions):
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AutofillFabMenu(
     menuActions: List<AutofillFabMenuAction>,
     modifier: Modifier = Modifier,
 ) {
+    val motion = autofillMotionEnabled()
     var isExpanded by rememberSaveable { mutableStateOf(false) }
-    val animatedCornerRadius by animateDpAsState(
-        targetValue = if (isExpanded) 28.dp else 16.dp,
-        animationSpec = spring(),
-        label = "autofill_fab_corner"
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val buttonShape = rememberAutofillPolygonShape(
+        from = MaterialShapes.Clover4Leaf,
+        to = MaterialShapes.Circle,
+        morphed = isExpanded || pressed,
+        fast = false,
     )
 
     fun updateExpanded(next: Boolean) {
@@ -4397,8 +4473,8 @@ private fun AutofillFabMenu(
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = isExpanded,
-            enter = fadeIn(animationSpec = tween(durationMillis = 120)),
-            exit = fadeOut(animationSpec = tween(durationMillis = 90)),
+            enter = if (motion) fadeIn(animationSpec = tween(durationMillis = 120)) else EnterTransition.None,
+            exit = if (motion) fadeOut(animationSpec = tween(durationMillis = 90)) else ExitTransition.None,
             modifier = Modifier.matchParentSize()
         ) {
             Box(
@@ -4421,7 +4497,7 @@ private fun AutofillFabMenu(
             menuActions.forEachIndexed { index, action ->
                 AnimatedVisibility(
                     visible = isExpanded,
-                    enter = fadeIn(
+                    enter = if (motion) fadeIn(
                         animationSpec = tween(durationMillis = 160, delayMillis = index * 28)
                     ) + slideInVertically(
                         initialOffsetY = { it / 3 },
@@ -4430,11 +4506,11 @@ private fun AutofillFabMenu(
                             delayMillis = index * 28,
                             easing = LinearEasing
                         )
-                    ),
-                    exit = fadeOut(animationSpec = tween(durationMillis = 90)) + slideOutVertically(
+                    ) else EnterTransition.None,
+                    exit = if (motion) fadeOut(animationSpec = tween(durationMillis = 90)) + slideOutVertically(
                         targetOffsetY = { it / 4 },
                         animationSpec = tween(durationMillis = 120)
-                    )
+                    ) else ExitTransition.None
                 ) {
                     Surface(
                         onClick = {
@@ -4468,7 +4544,8 @@ private fun AutofillFabMenu(
 
             Surface(
                 modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(animatedCornerRadius),
+                shape = buttonShape,
+                interactionSource = interactionSource,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 tonalElevation = 6.dp,
@@ -4619,62 +4696,138 @@ private fun AutofillExpressiveSearchBar(
     onMarkClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val motion = autofillMotionEnabled()
+    val fieldInteractionSource = remember { MutableInteractionSource() }
+    val isFocused by fieldInteractionSource.collectIsFocusedAsState()
+    val searchShape = rememberAutofillInteractiveShape(
+        radii = AutofillCornerRadii.uniform(if (isFocused) 18.dp else 24.dp),
+        pressed = false,
+    )
+    val containerColor = animateAutofillColor(
+        targetValue = if (isFocused) {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        label = "autofillSearchContainer",
+    )
+    val leadingIconColor = animateAutofillColor(
+        targetValue = if (isFocused || query.isNotBlank()) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        label = "autofillSearchIcon",
+    )
+
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TextField(
+        BasicTextField(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.weight(1f),
             singleLine = true,
-            shape = RoundedCornerShape(22.dp),
-            placeholder = {
-                Text(
-                    text = stringResource(R.string.search_passwords),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = null
-                )
-            },
-            trailingIcon = {
-                if (query.isNotBlank()) {
-                    IconButton(onClick = { onQueryChange("") }) {
+            interactionSource = fieldInteractionSource,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+            ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            decorationBox = { innerTextField ->
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    shape = searchShape,
+                    color = containerColor,
+                    border = if (isFocused) {
+                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+                    } else {
+                        null
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = if (query.isNotBlank()) 4.dp else 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.clear_search)
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = leadingIconColor,
+                            modifier = Modifier.size(20.dp),
                         )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.search_passwords),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            innerTextField()
+                        }
+                        AnimatedVisibility(
+                            visible = query.isNotBlank(),
+                            enter = if (motion) fadeIn(tween(120)) + scaleIn(initialScale = 0.85f) else EnterTransition.None,
+                            exit = if (motion) fadeOut(tween(90)) + scaleOut(targetScale = 0.85f) else ExitTransition.None,
+                        ) {
+                            IconButton(
+                                onClick = { onQueryChange("") },
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.clear_search),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
                 }
             },
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent
-            )
         )
         if (showMarkButton) {
-            FilledTonalIconButton(
+            val markInteractionSource = remember { MutableInteractionSource() }
+            val markPressed by markInteractionSource.collectIsPressedAsState()
+            val markShape = rememberAutofillInteractiveShape(
+                radii = AutofillCornerRadii.uniform(16.dp),
+                pressed = markPressed,
+                pressedRadius = 10.dp,
+            )
+            Surface(
                 onClick = onMarkClick,
-                modifier = Modifier.size(52.dp)
+                interactionSource = markInteractionSource,
+                modifier = Modifier.size(48.dp),
+                shape = markShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Block,
-                    contentDescription = stringResource(R.string.autofill_mark_not_field_button)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.Block,
+                        contentDescription = stringResource(R.string.autofill_mark_not_field_button),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AutofillFilterTrigger(
     sourceFilter: AutofillStorageSourceFilter,
@@ -4686,136 +4839,201 @@ private fun AutofillFilterTrigger(
     panelContent: (@Composable ColumnScope.() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val motion = autofillMotionEnabled()
+    val fontScale = LocalDensity.current.fontScale
     val interactionSource = remember { MutableInteractionSource() }
-    val triggerShape = RoundedCornerShape(22.dp)
-    val panelShape = RoundedCornerShape(20.dp)
-    val containerMotion = tween<IntSize>(
-        durationMillis = 140,
-        easing = LinearEasing
+    val pressed by interactionSource.collectIsPressedAsState()
+    val hasActiveFilter = activeFilterCount > 0
+    val triggerRadii = remember(expanded) {
+        if (expanded) {
+            AutofillCornerRadii.topCap(outer = 18.dp, inner = 6.dp)
+        } else {
+            AutofillCornerRadii.uniform(18.dp)
+        }
+    }
+    val triggerShape = rememberAutofillInteractiveShape(
+        radii = triggerRadii,
+        pressed = pressed,
+        pressedRadius = 10.dp,
     )
+    val panelShape = remember {
+        AutofillCornerRadii.bottomCap(outer = 18.dp, inner = 6.dp).toShape()
+    }
+    val targetRotation = if (expanded) 180f else 0f
     val arrowRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 120, easing = LinearEasing),
+        targetValue = targetRotation,
+        animationSpec = if (motion) AnimationUtils.expansionRotationSpec else snap(),
         label = "filter_arrow_rotation"
     )
-    val visibleChips = if (activeFilterCount > 0) chips.take(2) else emptyList()
+    val triggerContainerColor = animateAutofillColor(
+        targetValue = if (expanded) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        label = "filterTriggerContainer",
+    )
+    val iconContainerColor = animateAutofillColor(
+        targetValue = if (hasActiveFilter) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        },
+        label = "filterIconContainer",
+    )
+    val iconTintColor = animateAutofillColor(
+        targetValue = if (hasActiveFilter) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        label = "filterIconTint",
+    )
+    val chevronContainerColor = animateAutofillColor(
+        targetValue = if (expanded) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        },
+        label = "filterChevronContainer",
+    )
+    val chevronTintColor = animateAutofillColor(
+        targetValue = if (expanded) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        label = "filterChevronTint",
+    )
+    val resolvedSummary = remember(summary, chips) {
+        summary.ifBlank { chips.joinToString(" · ") }
+    }
+    val visibility = remember(motion) { MutableTransitionState(expanded) }
+    visibility.targetState = expanded
+    HighRefreshDuringMotion(active = motion && !visibility.isIdle, enabled = motion)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .animateContentSize(animationSpec = containerMotion),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Surface(
-            modifier = Modifier
-                .clip(triggerShape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onClick
-                ),
+            onClick = onClick,
+            interactionSource = interactionSource,
+            modifier = Modifier.fillMaxWidth(),
             shape = triggerShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = if (expanded) 2.dp else 0.dp
+            color = triggerContainerColor,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                    ) {
-                        Icon(
-                            imageVector = sourceFilter.icon(),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .size(30.dp)
-                                .padding(6.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
+                AutofillPolygonBadge(
+                    icon = sourceFilter.icon(),
+                    containerColor = iconContainerColor,
+                    contentColor = iconTintColor,
+                    polygon = MaterialShapes.Clover4Leaf,
+                    morphedPolygon = MaterialShapes.Circle,
+                    morphed = expanded || pressed,
+                    size = 32.dp,
+                    iconSize = 18.dp,
+                )
+
+                if (fontScale >= 1.35f) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.filter_title),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = summary,
+                            text = resolvedSummary,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (hasActiveFilter) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (hasActiveFilter) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (activeFilterCount > 0) {
+                } else {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.filter_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                         Surface(
+                            modifier = Modifier.weight(1f, fill = false),
                             shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer
+                            color = if (hasActiveFilter) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            contentColor = if (hasActiveFilter) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         ) {
                             Text(
-                                text = activeFilterCount.toString(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                text = resolvedSummary,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (hasActiveFilter) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                             )
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
                     }
+                }
+
+                if (activeFilterCount > 1) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .padding(5.dp)
-                                .graphicsLayer { rotationZ = arrowRotation }
+                        Text(
+                            text = activeFilterCount.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                         )
                     }
                 }
 
-                if (visibleChips.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        visibleChips.forEach { chip ->
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ) {
-                                Text(
-                                    text = chip,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-                        if (chips.size > visibleChips.size) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.tertiaryContainer
-                            ) {
-                                Text(
-                                    text = "+${chips.size - visibleChips.size}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
+                Surface(
+                    modifier = Modifier.size(30.dp),
+                    shape = CircleShape,
+                    color = chevronContainerColor,
+                    contentColor = chevronTintColor,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .graphicsLayer { rotationZ = arrowRotation },
+                        )
                     }
                 }
             }
@@ -4823,31 +5041,26 @@ private fun AutofillFilterTrigger(
 
         if (panelContent != null) {
             AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically(
-                    animationSpec = tween(durationMillis = 150, easing = LinearEasing),
-                    expandFrom = Alignment.Top
-                ) + fadeIn(animationSpec = tween(durationMillis = 110, easing = LinearEasing)),
-                exit = shrinkVertically(
-                    animationSpec = tween(durationMillis = 130, easing = LinearEasing),
-                    shrinkTowards = Alignment.Top
-                ) + fadeOut(animationSpec = tween(durationMillis = 90, easing = LinearEasing))
+                visibleState = visibility,
+                enter = autofillExpansionEnter(motion),
+                exit = autofillExpansionExit(motion),
+                label = "autofillFilterPanelVisibility",
             ) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(animationSpec = containerMotion),
-                    shape = panelShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    tonalElevation = 1.dp
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = panelShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
-                        panelContent()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            panelContent()
+                        }
                     }
                 }
             }
@@ -4858,25 +5071,265 @@ private fun AutofillFilterTrigger(
 @Composable
 private fun FilterScopeCard(
     title: String,
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(
+                    start = 10.dp,
+                    end = 10.dp,
+                    top = if (trailing != null) 2.dp else 8.dp,
+                    bottom = 10.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(if (trailing != null) 4.dp else 8.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                trailing?.invoke()
+            }
             content()
         }
+    }
+}
+
+@Composable
+private fun AutofillSourceFilterChip(
+    selected: Boolean,
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val chipShape = rememberAutofillInteractiveShape(
+        radii = AutofillCornerRadii.uniform(if (selected) 18.dp else 12.dp),
+        pressed = pressed,
+        pressedRadius = 8.dp,
+    )
+    val containerColor = animateAutofillColor(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        label = "sourceFilterContainer",
+    )
+    val contentColor = animateAutofillColor(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        label = "sourceFilterContent",
+    )
+
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .selectable(
+                selected = selected,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier
+                .heightIn(min = 36.dp)
+                .clip(chipShape)
+                .indication(interactionSource, ripple(bounded = true)),
+            shape = chipShape,
+            color = containerColor,
+            contentColor = contentColor,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AutofillFilterResetButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val buttonShape = rememberAutofillInteractiveShape(
+        radii = AutofillCornerRadii.uniform(16.dp),
+        pressed = pressed,
+        pressedRadius = 9.dp,
+    )
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier
+                .heightIn(min = 32.dp)
+                .clip(buttonShape)
+                .indication(interactionSource, ripple(bounded = true)),
+            shape = buttonShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.primary,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    text = stringResource(R.string.clear),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AutofillCompactDropdownField(
+    fieldLabel: String,
+    value: String,
+    leadingIcon: ImageVector,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    menuContent: @Composable ColumnScope.() -> Unit,
+) {
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
+        modifier = modifier,
+    ) {
+        // Keep read-only BasicTextField as the menuAnchor so SemanticsProperties.EditableText
+        // and clickable anchor semantics remain intact for accessibility and UI tests.
+        BasicTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+            ),
+            modifier = Modifier
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                .fillMaxWidth(),
+            decorationBox = { innerTextField ->
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = if (expanded) {
+                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    } else {
+                        null
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = leadingIcon,
+                            contentDescription = null,
+                            tint = if (expanded) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                        ) {
+                            Text(
+                                text = fieldLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (expanded) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                innerTextField()
+                            }
+                        }
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                    }
+                }
+            },
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            content = menuContent,
+        )
     }
 }
 
@@ -4914,123 +5367,89 @@ private fun AutofillFilterPanelBody(
     var keepassGroupMenuExpanded by remember { mutableStateOf(false) }
     var vaultMenuExpanded by remember { mutableStateOf(false) }
     var folderMenuExpanded by remember { mutableStateOf(false) }
-    val sourceOptions = AutofillStorageSourceFilter.values().toList()
+    val sourceOptions = remember { AutofillStorageSourceFilter.values().toList() }
     val hasActiveFilters = activeFilterCount > 0
-    val dropdownFieldColors = TextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        focusedIndicatorColor = Color.Transparent,
-        unfocusedIndicatorColor = Color.Transparent,
-        disabledIndicatorColor = Color.Transparent
-    )
+    val hasScopeCard = sourceFilter == AutofillStorageSourceFilter.KEEPASS ||
+        sourceFilter == AutofillStorageSourceFilter.MDBX ||
+        sourceFilter == AutofillStorageSourceFilter.BITWARDEN
+    val fontScale = LocalDensity.current.fontScale
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             sourceOptions.forEach { option ->
-                FilterChip(
+                AutofillSourceFilterChip(
                     selected = sourceFilter == option,
+                    icon = option.icon(),
+                    label = stringResource(option.labelResId()),
                     onClick = { onSourceFilterChange(option) },
-                    label = { Text(stringResource(option.labelResId())) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = option.icon(),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
                 )
             }
         }
 
         if (sourceFilter == AutofillStorageSourceFilter.KEEPASS) {
-            FilterScopeCard(title = stringResource(R.string.filter_keepass)) {
-                Text(
-                    text = stringResource(R.string.password_picker_filter_database),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                ExposedDropdownMenuBox(
-                    expanded = keepassMenuExpanded,
-                    onExpandedChange = { keepassMenuExpanded = !keepassMenuExpanded }
-                ) {
-                    TextField(
-                        readOnly = true,
-                        value = if (selectedKeePassDatabaseId == null) stringResource(R.string.password_picker_all_databases)
-                            else keepassNameById[selectedKeePassDatabaseId] ?: stringResource(R.string.autofill_selected_source_unavailable),
-                        onValueChange = {},
-                        leadingIcon = { Icon(Icons.Default.Storage, contentDescription = null) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = keepassMenuExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = dropdownFieldColors
-                    )
-                    ExposedDropdownMenu(
-                        expanded = keepassMenuExpanded,
-                        onDismissRequest = { keepassMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.password_picker_all_databases)) },
-                            onClick = {
-                                onSelectKeePassDatabase(null)
-                                keepassMenuExpanded = false
-                            }
-                        )
-                        keepassDatabases.forEach { databaseItem ->
+            val selectedDbValue = if (selectedKeePassDatabaseId == null) {
+                stringResource(R.string.password_picker_all_databases)
+            } else {
+                keepassNameById[selectedKeePassDatabaseId]
+                    ?: stringResource(R.string.autofill_selected_source_unavailable)
+            }
+            val selectedGroupValue = when (selectedKeePassGroupPath) {
+                null -> stringResource(R.string.password_picker_all_folders)
+                KEEPASS_GROUP_UNCATEGORIZED -> stringResource(R.string.category_none)
+                else -> decodeKeePassPathForDisplay(selectedKeePassGroupPath)
+            }
+            FilterScopeCard(
+                title = stringResource(R.string.filter_keepass),
+                trailing = if (hasActiveFilters) {
+                    { AutofillFilterResetButton(onClick = onResetAllFilters) }
+                } else null,
+            ) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val sideBySide = selectedKeePassDatabaseId != null && maxWidth >= 420.dp && fontScale < 1.3f
+                    val dbDropdown: @Composable (Modifier) -> Unit = { fieldModifier ->
+                        AutofillCompactDropdownField(
+                            fieldLabel = stringResource(R.string.password_picker_filter_database),
+                            value = selectedDbValue,
+                            leadingIcon = Icons.Default.Storage,
+                            expanded = keepassMenuExpanded,
+                            onExpandedChange = { keepassMenuExpanded = it },
+                            modifier = fieldModifier,
+                        ) {
                             DropdownMenuItem(
-                                text = { Text(databaseItem.name) },
+                                text = { Text(stringResource(R.string.password_picker_all_databases)) },
                                 onClick = {
-                                    onSelectKeePassDatabase(databaseItem.id)
+                                    onSelectKeePassDatabase(null)
                                     keepassMenuExpanded = false
                                 }
                             )
+                            keepassDatabases.forEach { databaseItem ->
+                                DropdownMenuItem(
+                                    text = { Text(databaseItem.name) },
+                                    onClick = {
+                                        onSelectKeePassDatabase(databaseItem.id)
+                                        keepassMenuExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
-                }
-
-                if (selectedKeePassDatabaseId != null) {
-                    Text(
-                        text = stringResource(R.string.password_picker_filter_folder),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    ExposedDropdownMenuBox(
-                        expanded = keepassGroupMenuExpanded,
-                        onExpandedChange = { keepassGroupMenuExpanded = !keepassGroupMenuExpanded }
-                    ) {
-                        TextField(
-                            readOnly = true,
-                            value = when (selectedKeePassGroupPath) {
-                                null -> stringResource(R.string.password_picker_all_folders)
-                                KEEPASS_GROUP_UNCATEGORIZED -> stringResource(R.string.category_none)
-                                else -> decodeKeePassPathForDisplay(selectedKeePassGroupPath)
-                            },
-                            onValueChange = {},
-                            leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null) },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = keepassGroupMenuExpanded)
-                            },
-                            modifier = Modifier
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = dropdownFieldColors
-                        )
-                        ExposedDropdownMenu(
+                    val groupDropdown: @Composable (Modifier) -> Unit = { fieldModifier ->
+                        AutofillCompactDropdownField(
+                            fieldLabel = stringResource(R.string.password_picker_filter_folder),
+                            value = selectedGroupValue,
+                            leadingIcon = Icons.Default.Folder,
                             expanded = keepassGroupMenuExpanded,
-                            onDismissRequest = { keepassGroupMenuExpanded = false }
+                            onExpandedChange = { keepassGroupMenuExpanded = it },
+                            modifier = fieldModifier,
                         ) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.password_picker_all_folders)) },
@@ -5059,114 +5478,127 @@ private fun AutofillFilterPanelBody(
                             }
                         }
                     }
+
+                    if (sideBySide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            dbDropdown(Modifier.weight(1f))
+                            groupDropdown(Modifier.weight(1f))
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            dbDropdown(Modifier.fillMaxWidth())
+                            if (selectedKeePassDatabaseId != null) {
+                                groupDropdown(Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
                 }
             }
         }
 
         if (sourceFilter == AutofillStorageSourceFilter.MDBX) {
-            FilterScopeCard(title = stringResource(R.string.filter_mdbx)) {
-                Text(stringResource(R.string.password_picker_filter_database),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ExposedDropdownMenuBox(expanded = mdbxMenuExpanded,
-                    onExpandedChange = { mdbxMenuExpanded = !mdbxMenuExpanded }) {
-                    TextField(readOnly = true,
-                        value = if (selectedMdbxDatabaseId == null) stringResource(R.string.password_picker_all_databases)
-                            else mdbxNameById[selectedMdbxDatabaseId] ?: stringResource(R.string.autofill_selected_source_unavailable),
-                        onValueChange = {}, leadingIcon = { Icon(Icons.Default.Storage, contentDescription = null) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = mdbxMenuExpanded) },
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                        singleLine = true, shape = RoundedCornerShape(16.dp), colors = dropdownFieldColors)
-                    ExposedDropdownMenu(expanded = mdbxMenuExpanded, onDismissRequest = { mdbxMenuExpanded = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.password_picker_all_databases)) },
-                            onClick = { onSelectMdbxDatabase(null); mdbxMenuExpanded = false })
-                        mdbxDatabases.forEach { database ->
-                            DropdownMenuItem(text = { Text(database.name) },
-                                onClick = { onSelectMdbxDatabase(database.id); mdbxMenuExpanded = false })
+            val selectedMdbxValue = if (selectedMdbxDatabaseId == null) {
+                stringResource(R.string.password_picker_all_databases)
+            } else {
+                mdbxNameById[selectedMdbxDatabaseId]
+                    ?: stringResource(R.string.autofill_selected_source_unavailable)
+            }
+            FilterScopeCard(
+                title = stringResource(R.string.filter_mdbx),
+                trailing = if (hasActiveFilters) {
+                    { AutofillFilterResetButton(onClick = onResetAllFilters) }
+                } else null,
+            ) {
+                AutofillCompactDropdownField(
+                    fieldLabel = stringResource(R.string.password_picker_filter_database),
+                    value = selectedMdbxValue,
+                    leadingIcon = Icons.Default.Storage,
+                    expanded = mdbxMenuExpanded,
+                    onExpandedChange = { mdbxMenuExpanded = it },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.password_picker_all_databases)) },
+                        onClick = {
+                            onSelectMdbxDatabase(null)
+                            mdbxMenuExpanded = false
                         }
+                    )
+                    mdbxDatabases.forEach { database ->
+                        DropdownMenuItem(
+                            text = { Text(database.name) },
+                            onClick = {
+                                onSelectMdbxDatabase(database.id)
+                                mdbxMenuExpanded = false
+                            }
+                        )
                     }
                 }
             }
         }
 
         if (sourceFilter == AutofillStorageSourceFilter.BITWARDEN) {
-            FilterScopeCard(title = stringResource(R.string.filter_bitwarden)) {
-                Text(
-                    text = stringResource(R.string.password_picker_filter_vault),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                ExposedDropdownMenuBox(
-                    expanded = vaultMenuExpanded,
-                    onExpandedChange = { vaultMenuExpanded = !vaultMenuExpanded }
-                ) {
-                    TextField(
-                        readOnly = true,
-                        value = if (selectedVaultId == null) stringResource(R.string.password_picker_all_vaults)
-                            else vaultLabelById[selectedVaultId] ?: stringResource(R.string.autofill_selected_source_unavailable),
-                        onValueChange = {},
-                        leadingIcon = { Icon(Icons.Default.CloudSync, contentDescription = null) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = vaultMenuExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = dropdownFieldColors
-                    )
-                    ExposedDropdownMenu(
-                        expanded = vaultMenuExpanded,
-                        onDismissRequest = { vaultMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.password_picker_all_vaults)) },
-                            onClick = {
-                                onSelectVault(null)
-                                vaultMenuExpanded = false
-                            }
-                        )
-                        bitwardenVaults.forEach { vault ->
-                            val label = vaultLabelById[vault.id].orEmpty()
+            val selectedVaultValue = if (selectedVaultId == null) {
+                stringResource(R.string.password_picker_all_vaults)
+            } else {
+                vaultLabelById[selectedVaultId]
+                    ?: stringResource(R.string.autofill_selected_source_unavailable)
+            }
+            val selectedFolderValue = when (selectedFolderId) {
+                null -> stringResource(R.string.password_picker_all_folders)
+                BITWARDEN_FOLDER_UNCATEGORIZED -> stringResource(R.string.category_none)
+                else -> folderNameById[selectedFolderId].orEmpty()
+            }
+            FilterScopeCard(
+                title = stringResource(R.string.filter_bitwarden),
+                trailing = if (hasActiveFilters) {
+                    { AutofillFilterResetButton(onClick = onResetAllFilters) }
+                } else null,
+            ) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val sideBySide = selectedVaultId != null && maxWidth >= 420.dp && fontScale < 1.3f
+                    val vaultDropdown: @Composable (Modifier) -> Unit = { fieldModifier ->
+                        AutofillCompactDropdownField(
+                            fieldLabel = stringResource(R.string.password_picker_filter_vault),
+                            value = selectedVaultValue,
+                            leadingIcon = Icons.Default.CloudSync,
+                            expanded = vaultMenuExpanded,
+                            onExpandedChange = { vaultMenuExpanded = it },
+                            modifier = fieldModifier,
+                        ) {
                             DropdownMenuItem(
-                                text = { Text(label) },
+                                text = { Text(stringResource(R.string.password_picker_all_vaults)) },
                                 onClick = {
-                                    onSelectVault(vault.id)
+                                    onSelectVault(null)
                                     vaultMenuExpanded = false
                                 }
                             )
+                            bitwardenVaults.forEach { vault ->
+                                val label = vaultLabelById[vault.id].orEmpty()
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        onSelectVault(vault.id)
+                                        vaultMenuExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
-                }
-
-                if (selectedVaultId != null) {
-                    Text(
-                        text = stringResource(R.string.password_picker_filter_folder),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    ExposedDropdownMenuBox(
-                        expanded = folderMenuExpanded,
-                        onExpandedChange = { folderMenuExpanded = !folderMenuExpanded }
-                    ) {
-                        TextField(
-                            readOnly = true,
-                            value = when (selectedFolderId) {
-                                null -> stringResource(R.string.password_picker_all_folders)
-                                BITWARDEN_FOLDER_UNCATEGORIZED -> stringResource(R.string.category_none)
-                                else -> folderNameById[selectedFolderId].orEmpty()
-                            },
-                            onValueChange = {},
-                            leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = folderMenuExpanded) },
-                            modifier = Modifier
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = dropdownFieldColors
-                        )
-                        ExposedDropdownMenu(
+                    val folderDropdown: @Composable (Modifier) -> Unit = { fieldModifier ->
+                        AutofillCompactDropdownField(
+                            fieldLabel = stringResource(R.string.password_picker_filter_folder),
+                            value = selectedFolderValue,
+                            leadingIcon = Icons.Default.Folder,
                             expanded = folderMenuExpanded,
-                            onDismissRequest = { folderMenuExpanded = false }
+                            onExpandedChange = { folderMenuExpanded = it },
+                            modifier = fieldModifier,
                         ) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.password_picker_all_folders)) },
@@ -5195,18 +5627,36 @@ private fun AutofillFilterPanelBody(
                             }
                         }
                     }
+
+                    if (sideBySide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            vaultDropdown(Modifier.weight(1f))
+                            folderDropdown(Modifier.weight(1f))
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            vaultDropdown(Modifier.fillMaxWidth())
+                            if (selectedVaultId != null) {
+                                folderDropdown(Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        if (hasActiveFilters) {
+        if (hasActiveFilters && !hasScopeCard) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = onResetAllFilters) {
-                    Text(text = stringResource(R.string.clear))
-                }
+                AutofillFilterResetButton(onClick = onResetAllFilters)
             }
         }
     }

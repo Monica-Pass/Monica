@@ -52,6 +52,18 @@ class BitwardenCustomFieldRecoveryTest {
         }
     }
 
+    @Test fun readableCredentialNamesRemainRecognizableWhenTheirValuesAreOpaque() {
+        for (name in listOf("monica_login_type", "monica_ssh_private_key", "monica_api_key_type",
+                "monica_gpg_public_0000", "Monica.Type")) {
+            val projection = BitwardenCustomFieldRecovery.inspect(
+                listOf(CipherFieldApiData(seal(name), damaged("opaque"))), key)
+            assertTrue(name, projection.hasSpecializedMetadata)
+            assertTrue(projection.readableFields.isEmpty())
+        }
+        assertFalse(BitwardenCustomFieldRecovery.inspect(
+            listOf(CipherFieldApiData(seal("ordinary custom field"), damaged("opaque"))), key).hasSpecializedMetadata)
+    }
+
     @Test fun incompleteNewRevisionPreservesLocalOccurrencesAndDoesNotScheduleAnUpload() {
         val local = MonicaPlainCustomField("old readable field", "secret", true)
         val remote = MonicaPlainCustomField("remote field", "value", false)
@@ -100,6 +112,15 @@ class BitwardenCustomFieldRecoveryTest {
         session.record("late", SyncIssueKind.CIPHER, SyncIssuePhase.DOWNLOAD, SyncIssueReason.PARTIAL_CUSTOM_FIELDS)
         session.finish()
         assertTrue(reports.reports.value.isEmpty())
+    }
+
+    @Test fun onlyOrdinaryPasswordsAllowPartialCustomFieldProjection() {
+        BitwardenCustomFieldRecovery.requireOrdinaryLogin(null, "PASSWORD")
+        BitwardenCustomFieldRecovery.requireOrdinaryLogin("PASSWORD", "PASSWORD")
+        for (type in listOf("SSH_KEY", "API_KEY", "GPG_KEY", "STEAM_MAFILE", "future_type")) {
+            assertThrows(IllegalStateException::class.java) { BitwardenCustomFieldRecovery.requireOrdinaryLogin(type, "PASSWORD") }
+            assertThrows(IllegalStateException::class.java) { BitwardenCustomFieldRecovery.requireOrdinaryLogin("PASSWORD", type) }
+        }
     }
 
     private val revision = "2026-12-05T00:00:00Z"
