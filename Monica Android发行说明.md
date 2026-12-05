@@ -4,7 +4,7 @@
 
 ## 中文
 
-- **笔记模式切换**：编辑与预览共用平滑滑动的选中底色，统一内外胶囊圆角；兼顾快速切换、RTL、大字号和减少动画设置，保留原编辑与保存逻辑。
+- **笔记模式切换**：编辑与预览共用平滑滑动的选中底色，统一内外胶囊圆角，普通页紧凑、全屏页适当放大；兼顾快速切换、RTL、大字号和减少动画设置，保留原编辑与保存逻辑。
 
 - **扫码页面**：普通扫码、通行密钥与 Steam 扫码采用 M3E 取景框、轻量标题、色块操作与弹簧反馈；合并重复提示，支持横屏侧栏、大字号和 RTL，Steam 账号选择列表同步更新。
 
@@ -20,7 +20,7 @@
 
 ## English
 
-- **Note mode switch**: A shared selection capsule slides smoothly between Edit and Preview, with matching pill contours. Supports quick reversals, RTL, large text and reduced motion while preserving editing and saving behavior.
+- **Note mode switch**: A shared selection capsule slides smoothly between Edit and Preview, with matching pill contours, compact in normal editing and larger in fullscreen. Supports quick reversals, RTL, large text and reduced motion while preserving editing and saving behavior.
 
 - **Scanner**: M3E viewfinder, compact header, tonal actions and spring feedback for regular, passkey and Steam scanning. Unified hints, a landscape side panel, large-text and RTL layouts, and refreshed Steam account selection.
 

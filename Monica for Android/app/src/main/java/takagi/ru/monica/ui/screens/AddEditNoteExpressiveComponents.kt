@@ -186,7 +186,7 @@ internal fun NoteModeSegmentedSwitch(
     isMarkdownPreview: Boolean,
     onModeChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false
+    expanded: Boolean = false
 ) {
     // The host's shared-transition safe mode must not disable this local control's motion.
     val animate = LocalExpansionAnimationsEnabled.current && ValueAnimator.areAnimatorsEnabled()
@@ -211,8 +211,8 @@ internal fun NoteModeSegmentedSwitch(
             .height(IntrinsicSize.Min)
             .selectableGroup()
             .drawBehind {
-                // Keep a 48dp touch row while making the visible control only 36dp high.
-                val trackTop = 6.dp.toPx()
+                // Normal editing stays compact; the fullscreen toolbar has room for a 44dp track.
+                val trackTop = (if (expanded) 2.dp else 6.dp).toPx()
                 val inset = 3.dp.toPx()
                 val trackHeight = size.height - trackTop * 2f
                 drawRoundRect(
@@ -241,7 +241,7 @@ internal fun NoteModeSegmentedSwitch(
             onClick = { onModeChange(false) },
             animate = animate,
             effectsSpec = effectsSpec,
-            compact = compact,
+            expanded = expanded,
             modifier = Modifier.weight(1f).fillMaxHeight()
         )
         NoteModeSegment(
@@ -251,7 +251,7 @@ internal fun NoteModeSegmentedSwitch(
             onClick = { onModeChange(true) },
             animate = animate,
             effectsSpec = effectsSpec,
-            compact = compact,
+            expanded = expanded,
             modifier = Modifier.weight(1f).fillMaxHeight()
         )
     }
@@ -266,7 +266,7 @@ private fun NoteModeSegment(
     onClick: () -> Unit,
     animate: Boolean,
     effectsSpec: androidx.compose.animation.core.FiniteAnimationSpec<Color>,
-    compact: Boolean,
+    expanded: Boolean,
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -304,7 +304,7 @@ private fun NoteModeSegment(
                 role = Role.Tab,
                 onClick = onClick
             )
-            .padding(horizontal = if (compact) 10.dp else 12.dp, vertical = 10.dp),
+            .padding(horizontal = if (expanded) 16.dp else 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
     ) {
@@ -312,11 +312,11 @@ private fun NoteModeSegment(
             imageVector = icon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(14.dp)
+            modifier = Modifier.size(if (expanded) 18.dp else 14.dp)
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = if (expanded) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = contentColor,
             maxLines = 1,
@@ -465,7 +465,7 @@ internal fun NoteExpressiveFullScreenTopBar(
             NoteModeSegmentedSwitch(
                 isMarkdownPreview = isMarkdownPreview,
                 onModeChange = onModeChange,
-                compact = true,
+                expanded = true,
                 modifier = Modifier.widthIn(max = 240.dp)
             )
         }
