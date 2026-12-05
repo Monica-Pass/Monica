@@ -6,6 +6,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -34,7 +35,21 @@ abstract class MdbxAutofillFixture {
 
     @Before fun prepare() = runBlocking {
         val user = android.os.Process.myUid() / 100000
-        check(user > 0 && InstrumentationRegistry.getArguments().getString("autofillBatchUser") == user.toString())
+        val arguments = InstrumentationRegistry.getArguments()
+        val isolatedOwner = user == 0 &&
+            context.packageName.matches(Regex("takagi\\.ru\\.monica\\.autofilllandscape(main|fd)334\\.scrollfix")) &&
+            arguments.getString("isolatedPackage") == context.packageName
+        check(isolatedOwner || (user > 0 && arguments.getString("autofillBatchUser") == user.toString()))
+        if (isolatedOwner) {
+            // MuMu may route guest ActivityScenario launches to user 0. This opt-in only permits
+            // the two disposable UI-test application IDs, never the installed product package.
+            val appDb = PasswordDatabase.getDatabase(context)
+            check(appDb.passwordEntryDao().getAllPasswordEntriesSync().isEmpty())
+            check(appDb.secureItemDao().getAllItemsIncludingArchived().first().isEmpty())
+            check(appDb.localKeePassDatabaseDao().getAllDatabases().first().isEmpty())
+            check(appDb.localMdbxDatabaseDao().getAllDatabases().first().isEmpty())
+            check(appDb.bitwardenVaultDao().getAllVaults().isEmpty())
+        }
         security = SecurityManager(context)
         val password = InstrumentationRegistry.getArguments().getString("syntheticMasterPassword") ?: "Batch328-synthetic-master!"
         if (!security.isMasterPasswordSet()) check(security.setMasterPassword(password))

@@ -73,6 +73,7 @@ class NativeMultivaultPickerUiTest : MdbxAutofillFixture() {
     private val appDb by lazy { PasswordDatabase.getDatabase(context) }
     private val settings by lazy { SettingsManager(context) }
     private val preferences by lazy { AutofillPreferences(context) }
+    private val masterPassword get() = InstrumentationRegistry.getArguments().getString("syntheticMasterPassword") ?: "Batch328-synthetic-master!"
     private val suffix = UUID.randomUUID().toString().take(8)
     private val localTitle = "LocalScope-$suffix"
     private val scenarios = mutableListOf<ActivityScenario<AutofillPickerActivityV2>>()
@@ -115,7 +116,7 @@ class NativeMultivaultPickerUiTest : MdbxAutofillFixture() {
         // JUnit runs this subclass cleanup before the inherited native-file cleanup.
         scenarios.asReversed().forEach { it.close() }
         AutofillSessionGrants.clear()
-        check(security.unlockVaultWithPassword(MASTER))
+        check(security.unlockVaultWithPassword(masterPassword))
         ownedPasswordIds.forEach { appDb.passwordEntryDao().deletePasswordEntryById(it) }
         nativeFixtures.forEach { appDb.localMdbxDatabaseDao().deleteDatabaseById(it.databaseId) }
         ownedBwIds.forEach { id -> appDb.bitwardenVaultDao().getVaultById(id)?.let { appDb.bitwardenVaultDao().delete(it) } }
@@ -397,7 +398,7 @@ class NativeMultivaultPickerUiTest : MdbxAutofillFixture() {
         scenarios += scenario
         scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
         compose.waitUntil(15_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
-        compose.onNode(hasSetTextAction()).performTextReplacement(MASTER)
+        compose.onNode(hasSetTextAction()).performTextReplacement(masterPassword)
         scenario.onActivity { WindowCompat.getInsetsController(it.window, it.window.decorView).hide(WindowInsetsCompat.Type.ime()) }
         compose.waitForIdle()
         compose.onNodeWithText(text(R.string.confirm)).performClick()
@@ -543,7 +544,6 @@ class NativeMultivaultPickerUiTest : MdbxAutofillFixture() {
     }
 
     companion object {
-        private const val MASTER = "Batch328-synthetic-master!"
         private const val KDBX_PASSWORD = "Native328-kdbx-synthetic-password!"
     }
 }
