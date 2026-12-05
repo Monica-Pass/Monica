@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
@@ -28,6 +30,63 @@ class CredentialGeneratorSheetTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private var applied: String? = null
     private var dismissed = false
+    @Test fun fullHeightEmailAliasDownDragHasNoBackwardJump() {
+        compose.runOnUiThread { compose.activity.enableEdgeToEdge() }
+        val scale = InstrumentationRegistry.getArguments().getString("dragScale")?.toFloat() ?: 1f
+        show(username = true, scale = scale, suggestions = listOf(
+            GeneratorSuggestion("Email", "synthetic@example.invalid"),
+            GeneratorSuggestion("Phone", "12345678900"),
+            GeneratorSuggestion("Email", "second@example.invalid")))
+        awaitResult(); mode("EMAIL")
+        compose.onNodeWithTag("credential_generator_scroll").performScrollToNode(hasTestTag("generator_kind_EMAIL"))
+        compose.waitForIdle()
+        captureWindow("drag-before")
+        val root = compose.onNode(isRoot() and hasAnyDescendant(hasTestTag("credential_generator_scroll")))
+        val sheet = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+        val trace = org.json.JSONArray()
+        fun sample(): Float {
+            val pane = sheet.fetchSemanticsNode().boundsInRoot
+            val body = compose.onNodeWithTag("credential_generator_scroll").fetchSemanticsNode().boundsInRoot
+            val mode = compose.onNodeWithTag("generator_kind_EMAIL").fetchSemanticsNode().boundsInRoot
+            val scroll = compose.onNodeWithTag("credential_generator_scroll").fetchSemanticsNode()
+                .config[SemanticsProperties.VerticalScrollAxisRange]
+            trace.put(org.json.JSONObject().put("sheetTop", pane.top).put("sheetHeight", pane.height)
+                .put("bodyTop", body.top).put("modeTop", mode.top).put("scroll", scroll.value())
+                .put("maxScroll", scroll.maxValue()))
+            return pane.top
+        }
+        compose.mainClock.autoAdvance = false
+        try {
+            val start = root.fetchSemanticsNode().boundsInRoot.let {
+                Offset(sheet.fetchSemanticsNode().boundsInRoot.left + 12f, it.height * .60f)
+            }
+            val initialTop = sample()
+            var previous = initialTop
+            root.performTouchInput { down(start) }
+            repeat(32) { step ->
+                root.performTouchInput { moveTo(start + Offset(0f, (step + 1) * 5f), delayMillis = 16) }
+                compose.mainClock.advanceTimeByFrame()
+                compose.mainClock.advanceTimeByFrame()
+                compose.waitForIdle()
+                val top = sample()
+                assertTrue("Sheet moved backwards during downward drag: $previous -> $top", top >= previous - 2f)
+                previous = top
+            }
+            assertTrue("The drag must actually move the sheet", previous > initialTop + 50f)
+            captureWindow("drag-held")
+            repeat(8) {
+                compose.mainClock.advanceTimeByFrame(); compose.waitForIdle()
+                val top = sample()
+                assertTrue("Sheet snapped back while the pointer was held: $previous -> $top", top >= previous - 2f)
+                previous = top
+            }
+            root.performTouchInput { up() }
+        } finally {
+            File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "sheet-drag-trace.json")
+                .writeText(trace.toString())
+            compose.mainClock.autoAdvance = true
+        }
+    }
     private fun show(username: Boolean = false, prefs: GeneratorPreferences = GeneratorPreferences(), large: Boolean = false, suggestions: List<GeneratorSuggestion>? = null, scale: Float = 1f, rtl: Boolean = false, motion: Boolean = true, motionState: State<Boolean>? = null) {
         compose.runOnUiThread {
             compose.activity.setTurnScreenOn(true)
