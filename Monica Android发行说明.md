@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **扫码页面**：普通扫码、通行密钥与 Steam 扫码采用 M3E 取景框、轻量标题、色块操作与弹簧反馈；合并重复提示，支持横屏侧栏、大字号和 RTL，Steam 账号选择列表同步更新。
+
 - **生成器弹层**：修复接近全屏时下拉反复回跳，保留内容滚动、弹簧动效和原有生成操作。
 
 - **Bitwarden 同步保护**：解密诊断定位到具体字段路径，不记录字段内容；更新前验证远端记录，遇到不可读字段时保留本地修改并停止上传，避免继续写回异常数据。
@@ -15,6 +17,8 @@
 - **备份页面体验**：WebDAV 和共用备份页面适配宽屏分栏与手机布局；使用 M3E 色块分组、形状与弹簧反馈，收紧输入区域和主操作按钮，并优化大字号与从右到左语言显示。
 
 ## English
+
+- **Scanner**: M3E viewfinder, compact header, tonal actions and spring feedback for regular, passkey and Steam scanning. Unified hints, a landscape side panel, large-text and RTL layouts, and refreshed Steam account selection.
 
 - **Generator sheet**: Fix repeated snap-backs when dragging a nearly full-height sheet, preserving content scrolling, spring motion and generation controls.
 

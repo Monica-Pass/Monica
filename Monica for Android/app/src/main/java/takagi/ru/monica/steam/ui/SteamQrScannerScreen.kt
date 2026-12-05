@@ -1,36 +1,40 @@
 package takagi.ru.monica.steam.ui
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,8 +44,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,6 +75,11 @@ import takagi.ru.monica.steam.data.SteamStorageSource
 import takagi.ru.monica.steam.diagnostics.SteamDiagLogger
 import takagi.ru.monica.steam.network.SteamQrChallenge
 import takagi.ru.monica.ui.components.MonicaModalBottomSheet
+import takagi.ru.monica.ui.scanner.ScannerCornerRadii
+import takagi.ru.monica.ui.scanner.ScannerPolygonBadge
+import takagi.ru.monica.ui.scanner.animateScannerColor
+import takagi.ru.monica.ui.scanner.animateScannerPressScale
+import takagi.ru.monica.ui.scanner.rememberScannerInteractiveShape
 import takagi.ru.monica.ui.screens.QrScannerScreen
 import takagi.ru.monica.utils.KeePassKdbxService
 
@@ -206,110 +222,293 @@ private fun isValidSteamQrPayload(raw: String): Boolean {
 
 
 @Composable
-private fun SteamQrScannerBottomContent(
+internal fun SteamQrScannerBottomContent(
     selectedAccount: SteamAccount?,
     onSelectAccount: () -> Unit,
-    onPickFromGallery: () -> Unit
+    onPickFromGallery: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val unavailableReason = selectedAccount?.takeUnless { it.canApproveLogins }?.steamQrUnavailableText()
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val fontScale = LocalDensity.current.fontScale
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("steam_qr_bottom_controls")
     ) {
-        FilledTonalButton(
-            onClick = onSelectAccount,
-            modifier = Modifier
-                .weight(1f)
-                .height(72.dp),
-            shape = RoundedCornerShape(18.dp)
+        val useStackedLayout = maxWidth < 308.dp || fontScale >= 1.55f
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (selectedAccount != null) {
-                SteamAvatarImage(
-                    account = selectedAccount,
-                    size = 36.dp
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.AccountCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(36.dp)
-                )
+            if (unavailableReason != null) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("steam_qr_unavailable_reason"),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = unavailableReason,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.steam_account_label),
-                    style = MaterialTheme.typography.labelMedium
-                )
-                Text(
-                    text = selectedAccount?.displayNameForQr()
-                        ?: stringResource(R.string.steam_no_login_session),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.SemiBold
-                )
-                if (unavailableReason != null) {
-                    Text(
-                        text = unavailableReason,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+
+            if (useStackedLayout) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    SteamQrAccountTrigger(
+                        selectedAccount = selectedAccount,
+                        hasIssue = unavailableReason != null,
+                        compact = true,
+                        radii = ScannerCornerRadii.vertical(index = 0, count = 2, outer = 22.dp, inner = 8.dp),
+                        onClick = onSelectAccount,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    SteamQrAlbumTrigger(
+                        radii = ScannerCornerRadii.vertical(index = 1, count = 2, outer = 22.dp, inner = 8.dp),
+                        compact = true,
+                        onClick = onPickFromGallery,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SteamQrAccountTrigger(
+                        selectedAccount = selectedAccount,
+                        hasIssue = unavailableReason != null,
+                        compact = false,
+                        radii = ScannerCornerRadii.horizontalStart(outer = 26.dp, inner = 10.dp),
+                        onClick = onSelectAccount,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    SteamQrAlbumTrigger(
+                        radii = ScannerCornerRadii.horizontalEnd(outer = 26.dp, inner = 10.dp),
+                        compact = false,
+                        onClick = onPickFromGallery,
+                        modifier = Modifier.fillMaxHeight()
                     )
                 }
             }
         }
+    }
+}
 
-        val albumInteractionSource = remember { MutableInteractionSource() }
-        val albumPressed by albumInteractionSource.collectIsPressedAsState()
-        val albumShape = RoundedCornerShape(18.dp)
-        val albumContainerColor by animateColorAsState(
-            targetValue = if (albumPressed) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
-            } else {
-                MaterialTheme.colorScheme.primaryContainer
-            },
-            label = "SteamQrAlbumContainerColor"
-        )
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(albumShape)
-                .background(albumContainerColor)
-                .clickable(
-                    interactionSource = albumInteractionSource,
-                    indication = null,
-                    onClick = onPickFromGallery
-                )
-                .padding(8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Image,
-                contentDescription = stringResource(R.string.steam_qr_album_select),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(24.dp)
+@Composable
+private fun SteamQrAccountTrigger(
+    selectedAccount: SteamAccount?,
+    hasIssue: Boolean,
+    compact: Boolean,
+    radii: ScannerCornerRadii,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = rememberScannerInteractiveShape(
+        radii = radii,
+        pressed = pressed,
+        pressedRadius = 14.dp,
+    )
+    val scale = animateScannerPressScale(pressed = pressed, pressedScale = 0.97f)
+    val containerColor = animateScannerColor(
+        targetValue = when {
+            hasIssue && pressed -> MaterialTheme.colorScheme.errorContainer
+            hasIssue -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.92f)
+            pressed -> MaterialTheme.colorScheme.surfaceContainerHighest
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)
+        },
+        label = "SteamQrAccountContainerColor"
+    )
+    val contentColor = animateScannerColor(
+        targetValue = if (hasIssue) {
+            MaterialTheme.colorScheme.onErrorContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        label = "SteamQrAccountContentColor"
+    )
+    val trailingTint = if (hasIssue) {
+        MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.80f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val avatarSize = if (compact) 30.dp else 32.dp
+
+    Surface(
+        modifier = modifier
+            .heightIn(min = if (compact) 48.dp else 52.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
+                role = Role.Button,
+                onClick = onClick
             )
+            .testTag("steam_qr_account_button"),
+        shape = shape,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = 12.dp,
+                vertical = if (compact) 8.dp else 10.dp
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (selectedAccount != null) {
+                SteamAvatarImage(
+                    account = selectedAccount,
+                    size = avatarSize
+                )
+            } else {
+                Surface(
+                    modifier = Modifier.size(avatarSize),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
             Text(
-                text = stringResource(R.string.steam_qr_album_select),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                text = selectedAccount?.displayNameForQr()
+                    ?: stringResource(R.string.steam_no_login_session),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                modifier = Modifier.align(Alignment.BottomCenter)
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+
+            Icon(
+                imageVector = Icons.Rounded.UnfoldMore,
+                contentDescription = stringResource(R.string.steam_switch_account),
+                tint = trailingTint,
+                modifier = Modifier.size(18.dp)
             )
         }
     }
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
-private fun SteamQrAccountPickerDialog(
+private fun SteamQrAlbumTrigger(
+    radii: ScannerCornerRadii,
+    compact: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val albumShape = rememberScannerInteractiveShape(
+        radii = radii,
+        pressed = pressed,
+        pressedRadius = 14.dp,
+    )
+    val scale = animateScannerPressScale(pressed = pressed, pressedScale = 0.94f)
+    val albumContainerColor = animateScannerColor(
+        targetValue = if (pressed) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        },
+        label = "SteamQrAlbumContainerColor"
+    )
+    val albumContentColor = animateScannerColor(
+        targetValue = if (pressed) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        },
+        label = "SteamQrAlbumContentColor"
+    )
+
+    Surface(
+        modifier = modifier
+            .heightIn(min = if (compact) 48.dp else 52.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(albumShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
+                role = Role.Button,
+                onClick = onClick
+            )
+            .testTag("steam_qr_album_button"),
+        shape = albumShape,
+        color = albumContainerColor,
+        contentColor = albumContentColor,
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (compact) 16.dp else 14.dp,
+                vertical = if (compact) 10.dp else 10.dp
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PhotoLibrary,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp)
+            )
+            Text(
+                text = stringResource(R.string.steam_qr_album_select),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+internal fun SteamQrAccountPickerDialog(
     accounts: List<SteamAccount>,
     selectedAccountId: Long?,
     onSelectAccount: (SteamAccount) -> Unit,
@@ -324,7 +523,8 @@ private fun SteamQrAccountPickerDialog(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp),
+                .padding(bottom = 20.dp)
+                .testTag("steam_qr_account_picker_sheet"),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
@@ -334,101 +534,141 @@ private fun SteamQrAccountPickerDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AccountCircle,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .size(22.dp)
-                    )
-                }
+                ScannerPolygonBadge(
+                    icon = Icons.Rounded.AccountCircle,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    polygon = MaterialShapes.Cookie6Sided,
+                    size = 42.dp,
+                    iconSize = 22.dp,
+                )
                 Text(
                     text = stringResource(R.string.steam_switch_account),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { heading() }
                 )
             }
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 360.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(accounts, key = { it.id }) { account ->
-                    SteamQrAccountOptionRow(
-                        account = account,
-                        selected = account.id == selectedAccountId,
-                        onClick = { onSelectAccount(account) }
+            if (accounts.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ) {
+                    Text(
+                        text = stringResource(R.string.steam_no_login_session),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
                     )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .heightIn(max = 380.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    itemsIndexed(accounts, key = { _, account -> account.id }) { index, account ->
+                        SteamQrAccountOptionRow(
+                            account = account,
+                            selected = account.id == selectedAccountId,
+                            radii = ScannerCornerRadii.vertical(
+                                index = index,
+                                count = accounts.size,
+                                outer = 22.dp,
+                                inner = 6.dp,
+                            ),
+                            onClick = { onSelectAccount(account) }
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SteamQrAccountOptionRow(
     account: SteamAccount,
     selected: Boolean,
+    radii: ScannerCornerRadii,
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val containerColor by animateColorAsState(
+    val displayName = account.displayNameForQr()
+    val unavailableReason = account.takeUnless { it.canApproveLogins }?.steamQrUnavailableText()
+    val hasIssue = unavailableReason != null
+    val effectiveRadii = if (selected) ScannerCornerRadii.uniform(22.dp) else radii
+    val shape = rememberScannerInteractiveShape(
+        radii = effectiveRadii,
+        pressed = pressed,
+        pressedRadius = 14.dp,
+    )
+    val scale = animateScannerPressScale(pressed = pressed, pressedScale = 0.98f)
+    val containerColor = animateScannerColor(
         targetValue = when {
-            selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+            selected && hasIssue -> MaterialTheme.colorScheme.errorContainer
+            selected -> MaterialTheme.colorScheme.primaryContainer
             pressed -> MaterialTheme.colorScheme.surfaceContainerHighest
             else -> MaterialTheme.colorScheme.surfaceContainer
         },
         label = "SteamQrAccountOptionContainerColor"
     )
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val displayName = account.displayNameForQr()
-    val unavailableReason = account.takeUnless { it.canApproveLogins }?.steamQrUnavailableText()
+    val contentColor = animateScannerColor(
+        targetValue = when {
+            selected && hasIssue -> MaterialTheme.colorScheme.onErrorContainer
+            selected -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> MaterialTheme.colorScheme.onSurface
+        },
+        label = "SteamQrAccountOptionContentColor"
+    )
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .heightIn(min = 58.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = ripple(bounded = true),
+                role = Role.RadioButton,
                 onClick = onClick
-            ),
-        shape = RoundedCornerShape(18.dp),
+            )
+            .testTag("steam_qr_account_option_${account.id}"),
+        shape = shape,
         color = containerColor,
         contentColor = contentColor,
-        tonalElevation = if (selected) 1.dp else 0.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SteamAvatarImage(
                 account = account,
-                size = 35.dp
+                size = 36.dp
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     text = displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -437,23 +677,34 @@ private fun SteamQrAccountOptionRow(
                 if (!secondaryText.isNullOrBlank()) {
                     Text(
                         text = secondaryText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (unavailableReason == null) {
-                            contentColor.copy(alpha = 0.68f)
-                        } else {
-                            MaterialTheme.colorScheme.error
+                        style = MaterialTheme.typography.bodySmall,
+                        color = when {
+                            unavailableReason != null && selected -> MaterialTheme.colorScheme.onErrorContainer
+                            unavailableReason != null -> MaterialTheme.colorScheme.error
+                            else -> contentColor.copy(alpha = 0.72f)
                         },
-                        maxLines = 1,
+                        maxLines = if (unavailableReason != null) 2 else 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
             if (selected) {
-                Icon(
-                    imageVector = Icons.Default.Check,
+                ScannerPolygonBadge(
+                    icon = Icons.Rounded.Check,
+                    containerColor = if (hasIssue) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                    contentColor = if (hasIssue) {
+                        MaterialTheme.colorScheme.onError
+                    } else {
+                        MaterialTheme.colorScheme.onPrimary
+                    },
+                    polygon = MaterialShapes.Cookie6Sided,
+                    size = 26.dp,
+                    iconSize = 15.dp,
                     contentDescription = stringResource(R.string.steam_selected_account_marker),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
                 )
             }
         }

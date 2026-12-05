@@ -1,0 +1,80 @@
+{
+  "version": "1.0.334 (unreleased)",
+  "edition": "main",
+  "author": "Claude Code default; free design and user screenshot refinement. Codex integration and verification.",
+  "sourceHashes": {
+    "app/src/main/java/takagi/ru/monica/ui/screens/QrScannerScreen.kt": "c783eb901a2d4ce5c340a4d4f07450d213b8fa6b6b1f5a7b2599aff0679c23f0",
+    "app/src/main/java/takagi/ru/monica/steam/ui/SteamQrScannerScreen.kt": "1e8780f8c21390fd172643d4163b4ae7dc0379c9ea0f96e755111a9ee2c177e0",
+    "app/src/main/java/takagi/ru/monica/ui/scanner/QrScannerOverlay.kt": "eb1d5acf8c8320714ca729c09c26de74e4261487b6137f610b6ef7065c103549",
+    "app/src/androidTest/java/takagi/ru/monica/ui/scanner/ScannerFrameUiTest.kt": "cea5ab464c8cad172e35bc75f307944df578e51acef1533174ce32055456c7bb",
+    "app/src/androidTest/java/takagi/ru/monica/ui/scanner/ScannerExpressiveUiTest.kt": "0a2576458f9bb596f2e49be94332f6505d5f21707004a469b7e9c631cfc4d8c7",
+    "app/src/androidTest/java/takagi/ru/monica/ui/scanner/SteamScannerExpressiveUiTest.kt": "35c28311b2363b46848fd21409f6bdcdf03e1d5854999a8defc8546a7e4a6194",
+    "app/src/androidTest/java/takagi/ru/monica/ui/scanner/ScannerPermissionMotionTest.kt": "8583998598012613476ff3731d08cd727717737b5515b736529bbc0e7ce3f8b5"
+  },
+  "buildSeconds": 96.242,
+  "jvm": [
+    {
+      "name": "takagi.ru.monica.steam.SteamQrChallengeParserTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.072"
+    },
+    {
+      "name": "takagi.ru.monica.ui.scanner.FidoQrCodeTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.166"
+    },
+    {
+      "name": "takagi.ru.monica.ui.scanner.QrScanHealthPolicyTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.008"
+    },
+    {
+      "name": "takagi.ru.monica.ui.scanner.ScanCandidateSelectionTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.004"
+    },
+    {
+      "name": "takagi.ru.monica.ui.scanner.ZxingBarcodeDecoderTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.1"
+    }
+  ],
+  "device": {
+    "layout": {
+      "tests": 11,
+      "passed": true,
+      "seconds": 22.684
+    },
+    "session": {
+      "tests": 26,
+      "passed": true,
+      "seconds": 70.604
+    }
+  },
+  "apkSha256": {
+    "Monica-Android-x86_64-1.0.334-26120512-99.APK": "33e2a5f893c359cc7faf83763a62b86df7e3b491f3c279e5169253a4ffe43a87",
+    "app-debug-androidTest.apk": "a8f071d2ff6ad43260586e3276f420582cca88314ab2c3a3b953a855c21045ba"
+  },
+  "limits": [
+    "MuMu Android 35 x86_64 Debug with synthetic QR/account data.",
+    "CameraX sessions use real emulator frame delivery with synthetic test pixels; no physical camera or OEM visual claim.",
+    "Gallery tests exercise activity-result/decoder callbacks with synthetic images; not external providers or real Steam approval.",
+    "Permission view callbacks tested; existing system grant request code unchanged.",
+    "No database, encryption, authentication, release tag or APK delivery changes."
+  ]
+}
