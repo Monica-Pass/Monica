@@ -15,6 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import takagi.ru.monica.ui.LocalReduceAnimations
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
@@ -55,7 +58,8 @@ class CloudBackupUiTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val targetContext get() = instrumentation.targetContext
     private val events = mutableListOf<String>()
-    private var frameWidth: Dp? = null
+    private var frameWidth by mutableStateOf<Dp?>(null)
+    private var rtl = false
     private var fontScale = 1f
     private var locale = Locale.SIMPLIFIED_CHINESE
     private var dark = false
@@ -101,6 +105,8 @@ class CloudBackupUiTest {
                 }.apply { applyOverrideConfiguration(config) }
             }
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides config,
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalReduceAnimations provides true, LocalExpansionAnimationsEnabled provides true,
                 LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 MonicaTheme(darkTheme = dark) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), Alignment.TopStart) {
@@ -206,6 +212,7 @@ class CloudBackupUiTest {
     }
 
     @Test fun bothProvidersKeepCreationAtTwelveDpWhileBrowsingLongHistory() {
+        frameWidth = 390.dp
         show { Page() }
         compose.onNodeWithText("WebDAV 备份").assertIsDisplayed()
         val frame = compose.onNodeWithTag("backup_test_frame").fetchSemanticsNode().boundsInRoot
@@ -439,8 +446,7 @@ class CloudBackupUiTest {
             .performTextReplacement("Team #2026")
         Espresso.closeSoftKeyboard()
         // F-Droid also has an HTTP opt-in toggle; select the folder option by its label.
-        val folderSwitch = isToggleable() and hasAnySibling(
-            hasText(label(R.string.webdav_backup_subfolder)))
+        val folderSwitch = isToggleable() and hasText(label(R.string.webdav_backup_subfolder))
         compose.onNode(folderSwitch).performScrollTo().performClick()
         compose.onNodeWithTag("cloud_backup_subfolder_name").assertDoesNotExist()
         compose.onNode(folderSwitch).performClick()
@@ -461,6 +467,91 @@ class CloudBackupUiTest {
         compose.onNodeWithTag("cloud_backup_file_/backups/1").performTouchInput { cancel() }
         compose.mainClock.autoAdvance = true
     }
+
+    @Test fun wideConnectionUsesSeparatePanesAndResizingKeepsTypedValues() {
+        room = Room.inMemoryDatabaseBuilder(targetContext, PasswordDatabase::class.java).build()
+        show { WebDavBackupScreen(PasswordRepository(room!!.passwordEntryDao()), SecureItemRepository(room!!.secureItemDao()), {}) }
+        val server = compose.onNodeWithTag("cloud_backup_server_url")
+        server.performScrollTo().performTextReplacement("https://example.invalid/team")
+        val frame = compose.onNodeWithTag("backup_test_frame").fetchSemanticsNode().boundsInRoot
+        val field = server.fetchSemanticsNode().boundsInRoot
+        val location = compose.onNodeWithTag("cloud_backup_location").fetchSemanticsNode().boundsInRoot
+        assertTrue("Wide form must leave room for a separate location pane", field.width < frame.width * 0.8f)
+        assertTrue("Location and form must occupy separate columns", location.right <= field.left)
+        compose.onNodeWithTag("cloud_backup_connection_password").performScrollTo().performTextReplacement("Synthetic resize password")
+        Espresso.closeSoftKeyboard()
+        compose.onNodeWithContentDescription(label(R.string.show_password)).performClick()
+        compose.onNodeWithTag("cloud_backup_subfolder_name").performScrollTo().performTextReplacement("Team #2026")
+        Espresso.closeSoftKeyboard()
+        capture("webdav-wide")
+
+        compose.runOnIdle { frameWidth = 390.dp }
+        compose.onNodeWithTag("cloud_backup_server_url").performScrollTo().assertTextContains("https://example.invalid/team")
+        compose.onNodeWithTag("cloud_backup_connection_password").performScrollTo().assertTextContains("Synthetic resize password")
+        compose.onNodeWithTag("cloud_backup_subfolder_name").performScrollTo().assertTextContains("Team #2026")
+        compose.onNodeWithTag("cloud_backup_primary").assertIsDisplayed().assertIsEnabled()
+        capture("webdav-phone")
+
+        compose.runOnIdle { frameWidth = null }
+        compose.onNodeWithTag("cloud_backup_server_url").performScrollTo().assertTextContains("https://example.invalid/team")
+        compose.onNodeWithTag("cloud_backup_connection_password").performScrollTo().assertTextContains("Synthetic resize password")
+        compose.onNodeWithTag("cloud_backup_subfolder_name").performScrollTo().assertTextContains("Team #2026")
+    }
+
+    @Test fun narrowLargeRtlConnectionKeepsFieldsAndActionReachable() {
+        frameWidth = 320.dp
+        fontScale = 1.5f
+        locale = Locale.forLanguageTag("ar")
+        rtl = true
+        dark = true
+        room = Room.inMemoryDatabaseBuilder(targetContext, PasswordDatabase::class.java).build()
+        show { WebDavBackupScreen(PasswordRepository(room!!.passwordEntryDao()), SecureItemRepository(room!!.secureItemDao()), {}) }
+        val frame = compose.onNodeWithTag("backup_test_frame").fetchSemanticsNode().boundsInRoot
+        for ((tag, value) in listOf(
+            "cloud_backup_server_url" to "https://example.invalid/backup",
+            "cloud_backup_connection_password" to "Synthetic RTL password",
+            "cloud_backup_subfolder_name" to "نسخ احتياطي",
+        )) {
+            compose.onNodeWithTag(tag).performScrollTo().performTextReplacement(value)
+            Espresso.closeSoftKeyboard()
+            val bounds = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue(tag, bounds.left >= frame.left - 1 && bounds.right <= frame.right + 1)
+        }
+        compose.onNodeWithTag("cloud_backup_primary").assertIsDisplayed().assertIsEnabled()
+        val action = compose.onNodeWithTag("cloud_backup_primary").fetchSemanticsNode().boundsInRoot
+        assertTrue(action.bottom <= frame.bottom + 1)
+        capture("webdav-rtl-large")
+    }
+
+    @Test fun actualHostMotionPreferenceAnimatesShapesAndReducedMotionSnaps() {
+        var pressed by mutableStateOf(false)
+        var reduce by mutableStateOf(false)
+        var radius = 0f
+        show {
+            CompositionLocalProvider(LocalExpansionAnimationsEnabled provides !reduce) {
+                val shape = rememberAnimatedCloudBackupShape(
+                    CloudBackupCornerRadii.uniform(24.dp), pressed = pressed, pressedRadius = 12.dp)
+                SideEffect { radius = shape.topStart.toPx(androidx.compose.ui.geometry.Size(200f, 100f), Density(1f)) }
+                Surface(shape = shape, modifier = Modifier.size(100.dp)) {}
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        assertEquals(24f, radius, 0.1f)
+        compose.runOnIdle { pressed = true }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(32)
+        compose.waitForIdle()
+        assertTrue("Shape must expose an intermediate frame under the actual host providers: $radius", radius < 23.9f && radius > 12.1f)
+        compose.mainClock.advanceTimeBy(2000)
+        compose.waitForIdle()
+        assertEquals(12f, radius, 0.1f)
+        compose.runOnIdle { reduce = true; pressed = false }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        assertEquals(24f, radius, 0.1f)
+        compose.mainClock.autoAdvance = true
+    }
+
 
     private fun capture(name: String, wait: Boolean = true) {
         if (wait) compose.waitForIdle()

@@ -8,6 +8,8 @@ import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -454,74 +456,153 @@ fun WebDavBackupScreen(
                 )
             },
             connection = {
-                FilledTonalButton(onClick = { showPasswordPicker = true }, enabled = !isTesting,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Icon(Icons.Default.Key, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.webdav_fill_from_password))
-                }
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = serverUrl, onValueChange = { serverUrl = it; isConfigured = false },
-                    label = { Text(stringResource(R.string.webdav_server_url)) },
-                    placeholder = { Text("https://example.com/webdav") },
-                    leadingIcon = { Icon(Icons.Default.Cloud, null) },
-                    modifier = Modifier.fillMaxWidth().testTag("cloud_backup_server_url"),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-                    singleLine = true, enabled = !isTesting,
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = username, onValueChange = { username = it; isConfigured = false },
-                    label = { Text(stringResource(R.string.webdav_username_optional)) },
-                    leadingIcon = { Icon(Icons.Default.Person, null) },
+                val layout = LocalCloudBackupLayoutMetrics.current
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), singleLine = true, enabled = !isTesting,
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = password, onValueChange = { password = it; isConfigured = false },
-                    label = { Text(stringResource(R.string.webdav_password_optional)) },
-                    leadingIcon = { Icon(Icons.Default.Lock, null) },
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                stringResource(if (passwordVisible) R.string.hide_password else R.string.show_password))
+                    verticalArrangement = Arrangement.spacedBy(CloudBackupGroupGap),
+                ) {
+                    CloudBackupSectionHeader(
+                        title = stringResource(R.string.webdav_config),
+                        modifier = Modifier.padding(bottom = 8.dp),
+                        trailing = {
+                            FilledTonalButton(
+                                onClick = { showPasswordPicker = true },
+                                enabled = !isTesting,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 38.dp),
+                            ) {
+                                Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.webdav_fill_from_password),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        },
+                    )
+                    CloudBackupTonalTextField(
+                        value = serverUrl,
+                        onValueChange = { serverUrl = it; isConfigured = false },
+                        label = stringResource(R.string.webdav_server_url),
+                        placeholder = "https://example.com/webdav",
+                        leadingIcon = Icons.Default.Cloud,
+                        testTag = "cloud_backup_server_url",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                        enabled = !isTesting,
+                        radii = CloudBackupCornerRadii.topCap(),
+                    )
+                    if (layout.useTwoColumnFields) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(CloudBackupGroupGap),
+                        ) {
+                            CloudBackupTonalTextField(
+                                value = username,
+                                onValueChange = { username = it; isConfigured = false },
+                                label = stringResource(R.string.webdav_username_optional),
+                                leadingIcon = Icons.Default.Person,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                enabled = !isTesting,
+                                radii = CloudBackupCornerRadii.bottomStartCell(),
+                                modifier = Modifier.weight(1f),
+                            )
+                            CloudBackupTonalTextField(
+                                value = password,
+                                onValueChange = { password = it; isConfigured = false },
+                                label = stringResource(R.string.webdav_password_optional),
+                                leadingIcon = Icons.Default.Lock,
+                                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                trailingIcon = {
+                                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                        Icon(
+                                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                            contentDescription = stringResource(
+                                                if (passwordVisible) R.string.hide_password else R.string.show_password
+                                            ),
+                                        )
+                                    }
+                                },
+                                testTag = "cloud_backup_connection_password",
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                                enabled = !isTesting,
+                                radii = CloudBackupCornerRadii.bottomEndCell(),
+                                saveTextState = false,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("cloud_backup_connection_password"),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    singleLine = true, enabled = !isTesting,
-                )
-                CloudBackupOptionSwitch(
-                    title = stringResource(R.string.webdav_backup_subfolder),
-                    description = stringResource(R.string.webdav_backup_subfolder_description),
-                    checked = useSubfolder,
-                    onCheckedChange = {
-                        useSubfolder = it
-                        isConfigured = false
-                    },
-                    enabled = !isTesting,
-                )
-                MonicaExpandableContent(useSubfolder) {
-                    OutlinedTextField(
-                        shape = DatabaseManagementFieldShape,
-                        value = subfolderName,
-                        onValueChange = {
-                            subfolderName = it
+                    } else {
+                        CloudBackupTonalTextField(
+                            value = username,
+                            onValueChange = { username = it; isConfigured = false },
+                            label = stringResource(R.string.webdav_username_optional),
+                            leadingIcon = Icons.Default.Person,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            enabled = !isTesting,
+                            radii = CloudBackupCornerRadii.middle(),
+                        )
+                        CloudBackupTonalTextField(
+                            value = password,
+                            onValueChange = { password = it; isConfigured = false },
+                            label = stringResource(R.string.webdav_password_optional),
+                            leadingIcon = Icons.Default.Lock,
+                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                    Icon(
+                                        imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = stringResource(
+                                            if (passwordVisible) R.string.hide_password else R.string.show_password
+                                        ),
+                                    )
+                                }
+                            },
+                            testTag = "cloud_backup_connection_password",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                            enabled = !isTesting,
+                            radii = CloudBackupCornerRadii.bottomCap(),
+                            saveTextState = false,
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(CloudBackupGroupGap),
+                ) {
+                    CloudBackupOptionSwitch(
+                        title = stringResource(R.string.webdav_backup_subfolder),
+                        description = stringResource(R.string.webdav_backup_subfolder_description),
+                        checked = useSubfolder,
+                        onCheckedChange = {
+                            useSubfolder = it
                             isConfigured = false
                         },
-                        label = { Text(stringResource(R.string.webdav_backup_subfolder_name)) },
-                        supportingText = { Text(stringResource(R.string.webdav_backup_subfolder_name_hint)) },
-                        isError = subfolderName.isNotBlank() &&
-                            !takagi.ru.monica.webdav.WebDavUrlBuilder.isValidBackupFolderName(subfolderName),
-                        leadingIcon = { Icon(Icons.Default.Folder, null) },
-                        modifier = Modifier.fillMaxWidth().testTag("cloud_backup_subfolder_name"),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        singleLine = true,
                         enabled = !isTesting,
+                        icon = Icons.Default.CreateNewFolder,
+                        radii = if (useSubfolder) {
+                            CloudBackupCornerRadii.topCap()
+                        } else {
+                            CloudBackupCornerRadii.uniform(CloudBackupOuterRadius)
+                        },
                     )
+                    MonicaExpandableContent(useSubfolder) {
+                        CloudBackupTonalTextField(
+                            value = subfolderName,
+                            onValueChange = {
+                                subfolderName = it
+                                isConfigured = false
+                            },
+                            label = stringResource(R.string.webdav_backup_subfolder_name),
+                            supportingText = stringResource(R.string.webdav_backup_subfolder_name_hint),
+                            isError = subfolderName.isNotBlank() &&
+                                !takagi.ru.monica.webdav.WebDavUrlBuilder.isValidBackupFolderName(subfolderName),
+                            leadingIcon = Icons.Default.Folder,
+                            testTag = "cloud_backup_subfolder_name",
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            enabled = !isTesting,
+                            radii = CloudBackupCornerRadii.bottomCap(),
+                        )
+                    }
                 }
             },
             settings = {
@@ -548,46 +629,83 @@ fun WebDavBackupScreen(
                     trashCount = trashCount, passkeyCount = passkeyCount, localKeePassCount = localKeePassCount,
                     isWebDavConfigured = isConfigured,
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    DatabaseManagementCard(modifier = Modifier.fillMaxWidth(), shape = settingsSectionItemShape(0, 3)) {
-                        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Schedule, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(stringResource(R.string.webdav_auto_backup), style = MaterialTheme.typography.bodyLarge)
-                                Text(stringResource(R.string.webdav_auto_backup_description), style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Switch(checked = autoBackupEnabled, onCheckedChange = { enabled ->
-                                autoBackupEnabled = enabled
-                                webDavHelper.configureAutoBackup(enabled)
-                                if (!enabled) ChangeTriggeredBackupScheduler.cancel(context)
-                                Toast.makeText(context, context.getString(if (enabled) R.string.webdav_auto_backup_enabled
-                                    else R.string.webdav_auto_backup_disabled), Toast.LENGTH_SHORT).show()
-                            })
-                        }
-                    }
-                    DatabaseManagementActionRow(DatabaseManagementAction(Icons.Default.Tune,
-                        stringResource(R.string.webdav_sync_settings), {
-                            changeTriggeredConfig = webDavHelper.getChangeTriggeredBackupConfig()
-                            backupRetentionConfig = webDavHelper.getBackupRetentionConfig()
-                            showSyncSettings = true
-                        }), 1, 3)
-                    DatabaseManagementActionRow(DatabaseManagementAction(Icons.Default.PlayArrow,
-                        stringResource(R.string.webdav_backup_now), ::triggerAutomaticBackup,
-                        enabled = !isLoading && !isBackupInProgress && !restoreBusy, showChevron = false), 2, 3)
+                Column(verticalArrangement = Arrangement.spacedBy(CloudBackupGroupGap)) {
+                    CloudBackupSectionHeader(
+                        title = stringResource(R.string.webdav_auto_backup),
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    CloudBackupOptionSwitch(
+                        title = stringResource(R.string.webdav_auto_backup),
+                        description = stringResource(R.string.webdav_auto_backup_description),
+                        checked = autoBackupEnabled,
+                        onCheckedChange = { enabled ->
+                            autoBackupEnabled = enabled
+                            webDavHelper.configureAutoBackup(enabled)
+                            if (!enabled) ChangeTriggeredBackupScheduler.cancel(context)
+                            Toast.makeText(
+                                context,
+                                context.getString(
+                                    if (enabled) R.string.webdav_auto_backup_enabled
+                                    else R.string.webdav_auto_backup_disabled
+                                ),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                        icon = Icons.Default.Schedule,
+                        radii = CloudBackupCornerRadii.vertical(0, 3),
+                    )
+                    DatabaseManagementActionRow(
+                        DatabaseManagementAction(
+                            Icons.Default.Tune,
+                            stringResource(R.string.webdav_sync_settings),
+                            {
+                                changeTriggeredConfig = webDavHelper.getChangeTriggeredBackupConfig()
+                                backupRetentionConfig = webDavHelper.getBackupRetentionConfig()
+                                showSyncSettings = true
+                            },
+                        ),
+                        1,
+                        3,
+                    )
+                    DatabaseManagementActionRow(
+                        DatabaseManagementAction(
+                            Icons.Default.PlayArrow,
+                            stringResource(R.string.webdav_backup_now),
+                            ::triggerAutomaticBackup,
+                            enabled = !isLoading && !isBackupInProgress && !restoreBusy,
+                            showChevron = false,
+                        ),
+                        2,
+                        3,
+                    )
                 }
                 CloudBackupConnectionSettings(
                     title = stringResource(R.string.webdav_config),
-                    fields = webDavHelper.getCurrentConfig()?.let { config -> listOf(
-                        stringResource(R.string.webdav_server_url) to config.serverUrl,
-                        stringResource(R.string.username) to config.username,
-                    ) }.orEmpty(),
+                    fields = webDavHelper.getCurrentConfig()?.let { config ->
+                        buildList {
+                            add(stringResource(R.string.webdav_server_url) to config.serverUrl)
+                            if (config.useSubfolder) {
+                                add(stringResource(R.string.webdav_backup_subfolder_name) to config.subfolderName)
+                            }
+                            add(stringResource(R.string.username) to config.username)
+                        }
+                    }.orEmpty(),
                     actions = listOf(
-                    DatabaseManagementAction(Icons.Default.Edit, stringResource(R.string.webdav_reconfigure), ::editConnection,
-                        enabled = !isBackupInProgress && !restoreBusy),
-                    DatabaseManagementAction(Icons.Default.LinkOff, stringResource(R.string.webdav_clear_config), ::clearConnection,
-                        enabled = !isBackupInProgress && !restoreBusy, warning = true),
-                ))
+                        DatabaseManagementAction(
+                            Icons.Default.Edit,
+                            stringResource(R.string.webdav_reconfigure),
+                            ::editConnection,
+                            enabled = !isBackupInProgress && !restoreBusy,
+                        ),
+                        DatabaseManagementAction(
+                            Icons.Default.LinkOff,
+                            stringResource(R.string.webdav_clear_config),
+                            ::clearConnection,
+                            enabled = !isBackupInProgress && !restoreBusy,
+                            warning = true,
+                        ),
+                    ),
+                )
             },
             backupRow = { index, backup ->
                 CloudBackupFileRow(
@@ -818,141 +936,204 @@ internal fun WebDavSyncSettingsDialog(
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
         },
     ) {
-        CloudBackupOptionSwitch(
-            title = stringResource(R.string.webdav_change_triggered_title),
-            description = stringResource(R.string.webdav_change_triggered_description),
-            checked = draft.enabled, enabled = autoBackupEnabled,
-            onCheckedChange = { draft = draft.copy(enabled = it) },
-        )
-
-        if (!autoBackupEnabled) {
-            Text(
-                text = stringResource(R.string.webdav_change_triggered_requires_auto_backup),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
+        val syncTimingExpanded = draft.enabled && autoBackupEnabled
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(CloudBackupGroupGap),
+        ) {
+            CloudBackupOptionSwitch(
+                title = stringResource(R.string.webdav_change_triggered_title),
+                description = stringResource(R.string.webdav_change_triggered_description),
+                checked = draft.enabled,
+                enabled = autoBackupEnabled,
+                onCheckedChange = { draft = draft.copy(enabled = it) },
+                icon = Icons.Default.Sync,
+                radii = if (syncTimingExpanded) {
+                    CloudBackupCornerRadii.topCap()
+                } else {
+                    CloudBackupCornerRadii.uniform(CloudBackupOuterRadius)
+                },
             )
-        }
 
-        MonicaExpandableContent(draft.enabled && autoBackupEnabled) {
-            Column {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = stringResource(R.string.webdav_change_triggered_quiet),
-                        modifier = Modifier.weight(1f).padding(end = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.webdav_change_triggered_quiet_value,
-                            draft.quietMinutes
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Slider(
-                    value = draft.quietMinutes.toFloat(),
-                    onValueChange = { draft = draft.copy(quietMinutes = it.toInt()) },
-                    valueRange = WebDavHelper.QUIET_MINUTES_RANGE.first.toFloat()..
-                        WebDavHelper.QUIET_MINUTES_RANGE.last.toFloat()
-                )
-                Text(
-                    text = stringResource(R.string.webdav_change_triggered_quiet_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = stringResource(R.string.webdav_change_triggered_min_interval),
-                        modifier = Modifier.weight(1f).padding(end = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        text = if (draft.minIntervalMinutes == 0) {
-                            stringResource(R.string.webdav_change_triggered_min_interval_off)
-                        } else {
-                            stringResource(
-                                R.string.webdav_change_triggered_min_interval_value,
-                                draft.minIntervalMinutes
-                            )
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Slider(
-                    value = draft.minIntervalMinutes.toFloat(),
-                    onValueChange = { draft = draft.copy(minIntervalMinutes = it.toInt()) },
-                    valueRange = WebDavHelper.MIN_INTERVAL_MINUTES_RANGE.first.toFloat()..
-                        WebDavHelper.MIN_INTERVAL_MINUTES_RANGE.last.toFloat()
-                )
-                Text(
-                    text = stringResource(R.string.webdav_change_triggered_min_interval_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (!autoBackupEnabled) {
+                CloudBackupNotice(
+                    message = stringResource(R.string.webdav_change_triggered_requires_auto_backup),
+                    error = true,
+                    modifier = Modifier.padding(top = 6.dp),
                 )
             }
 
+            MonicaExpandableContent(syncTimingExpanded) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CloudBackupCornerRadii.bottomCap().toShape(),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.webdav_change_triggered_quiet),
+                                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.webdav_change_triggered_quiet_value,
+                                            draft.quietMinutes,
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                            Slider(
+                                value = draft.quietMinutes.toFloat(),
+                                onValueChange = { draft = draft.copy(quietMinutes = it.toInt()) },
+                                valueRange = WebDavHelper.QUIET_MINUTES_RANGE.first.toFloat()..
+                                    WebDavHelper.QUIET_MINUTES_RANGE.last.toFloat(),
+                            )
+                            Text(
+                                text = stringResource(R.string.webdav_change_triggered_quiet_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.webdav_change_triggered_min_interval),
+                                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                ) {
+                                    Text(
+                                        text = if (draft.minIntervalMinutes == 0) {
+                                            stringResource(R.string.webdav_change_triggered_min_interval_off)
+                                        } else {
+                                            stringResource(
+                                                R.string.webdav_change_triggered_min_interval_value,
+                                                draft.minIntervalMinutes,
+                                            )
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                            Slider(
+                                value = draft.minIntervalMinutes.toFloat(),
+                                onValueChange = { draft = draft.copy(minIntervalMinutes = it.toInt()) },
+                                valueRange = WebDavHelper.MIN_INTERVAL_MINUTES_RANGE.first.toFloat()..
+                                    WebDavHelper.MIN_INTERVAL_MINUTES_RANGE.last.toFloat(),
+                            )
+                            Text(
+                                text = stringResource(R.string.webdav_change_triggered_min_interval_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
         }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-        CloudBackupOptionSwitch(
-            title = stringResource(R.string.webdav_retention_title),
-            description = stringResource(R.string.webdav_retention_description),
-            checked = retentionEnabled, onCheckedChange = { retentionEnabled = it },
-        )
-        MonicaExpandableContent(retentionEnabled) {
-            OutlinedTextField(
-                shape = DatabaseManagementFieldShape,
-                value = retentionCount,
-                onValueChange = { value ->
-                    if (value.length <= 4 && value.all { it in '0'..'9' }) {
-                        retentionCount = value
-                    }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(CloudBackupGroupGap),
+        ) {
+            CloudBackupOptionSwitch(
+                title = stringResource(R.string.webdav_retention_title),
+                description = stringResource(R.string.webdav_retention_description),
+                checked = retentionEnabled,
+                onCheckedChange = { retentionEnabled = it },
+                icon = Icons.Default.Inventory2,
+                radii = if (retentionEnabled) {
+                    CloudBackupCornerRadii.topCap()
+                } else {
+                    CloudBackupCornerRadii.uniform(CloudBackupOuterRadius)
                 },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                label = { Text(stringResource(R.string.webdav_retention_count)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Done
-                ),
-                isError = !retentionCountValid,
-                supportingText = {
-                    Text(stringResource(
+            )
+            MonicaExpandableContent(retentionEnabled) {
+                CloudBackupTonalTextField(
+                    value = retentionCount,
+                    onValueChange = { value ->
+                        if (value.length <= 4 && value.all { it in '0'..'9' }) {
+                            retentionCount = value
+                        }
+                    },
+                    label = stringResource(R.string.webdav_retention_count),
+                    leadingIcon = Icons.Default.Tune,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                    ),
+                    isError = !retentionCountValid,
+                    supportingText = stringResource(
                         R.string.webdav_retention_count_hint,
                         BackupRetentionConfig.MAX_BACKUPS_RANGE.first,
-                        BackupRetentionConfig.MAX_BACKUPS_RANGE.last
-                    ))
-                }
-            )
+                        BackupRetentionConfig.MAX_BACKUPS_RANGE.last,
+                    ),
+                    radii = CloudBackupCornerRadii.bottomCap(),
+                )
+            }
         }
-        Text(
-            text = stringResource(R.string.webdav_retention_permanent_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (!retentionEnabled) {
-            Text(
-                text = stringResource(
-                    R.string.webdav_retention_disabled_hint,
-                    BackupRetentionPolicy.DEFAULT_RETENTION_DAYS,
-                    BackupRetentionPolicy.DEFAULT_MIN_TEMPORARY_BACKUPS_TO_KEEP
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.webdav_retention_permanent_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (!retentionEnabled) {
+                    Text(
+                        text = stringResource(
+                            R.string.webdav_retention_disabled_hint,
+                            BackupRetentionPolicy.DEFAULT_RETENTION_DAYS,
+                            BackupRetentionPolicy.DEFAULT_MIN_TEMPORARY_BACKUPS_TO_KEEP,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
