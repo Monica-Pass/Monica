@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">Llave física desconectada. Vuelve a conectarla para continuar.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · La clave privada permanece en la llave física</string>
     <string name="hardware_key_create_on_key">Crear en la llave física</string>
+    <string name="hardware_key_trusted_browsers">Navegadores de confianza</string>
+    <string name="hardware_key_trusted_browsers_summary">Navegadores autorizados a pasar el origen de un sitio a esta llave</string>
+    <string name="hardware_key_trusted_browsers_hint">Activa solo los navegadores en los que confíes. Monica comprueba la firma de la aplicación instalada; la confianza se registra con la versión del navegador que confirmaste, y un cambio de firma requiere volver a confirmar.</string>
+    <string name="hardware_key_trusted_browsers_empty">No se encontraron aplicaciones de navegador</string>
+    <string name="hardware_key_trusted_browsers_not_installed">No instalado</string>
+    <string name="hardware_key_trusted_browsers_current_version">Instalado %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">De confianza %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">De confianza para Monica</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">La firma difiere de la compilación de confianza; confirma de nuevo.</string>
+    <string name="hardware_key_trusted_browsers_refresh">Registrar esta compilación de nuevo</string>
+    <string name="hardware_key_error_not_trusted">Este navegador no está en la lista de confianza de Monica. Si confías en él, abre Ajustes → Relleno automático y claves de acceso → Navegadores de confianza para añadirlo; si no, usa Chrome / Firefox.</string>
+    <string name="hardware_key_error_origin">El origen del sitio no coincide con el dominio de credenciales de esta solicitud.</string>
+    <string name="hardware_key_error_app_link">La aplicación que llama no está asociada a este sitio.</string>
+    <string name="hardware_key_error_unsupported">Esta solicitud usa opciones que la ruta de llave física no admite (extensiones o attestation).</string>
 </resources>

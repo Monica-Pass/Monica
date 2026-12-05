@@ -7,6 +7,7 @@ import android.hardware.usb.UsbManager
 import android.nfc.NfcAdapter
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -122,12 +123,17 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
             try {
                 val create = intent.action == ACTION_CREATE
                 val (raw, caller, hash) = if (create) {
-                    val provider = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent) ?: error("Missing provider request")
-                    val request = provider.callingRequest as? CreatePublicKeyCredentialRequest ?: error("Invalid request type")
+                    val provider = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)
+                        ?: throw HardwareRequestException(HardwareRequestFailure.MISSING_REQUEST)
+                    val request = provider.callingRequest as? CreatePublicKeyCredentialRequest
+                        ?: throw HardwareRequestException(HardwareRequestFailure.INVALID_REQUEST)
                     Triple(request.requestJson, provider.callingAppInfo, request.clientDataHash)
                 } else {
-                    val provider = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent) ?: error("Missing provider request")
-                    val request = provider.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>().singleOrNull() ?: error("Ambiguous request")
+                    val provider = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)
+                        ?: throw HardwareRequestException(HardwareRequestFailure.MISSING_REQUEST)
+                    val options = provider.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>()
+                    val request = options.singleOrNull()
+                        ?: throw HardwareRequestException(HardwareRequestFailure.AMBIGUOUS_REQUEST)
                     Triple(request.requestJson, provider.callingAppInfo, request.clientDataHash)
                 }
                 val request = withContext(Dispatchers.IO) {
@@ -151,8 +157,20 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
                 // The tag is only a connection hint. Request validation above remains authoritative.
                 connectInitialProviderKey()
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { state = state.copy(error = R.string.hardware_key_invalid_request, busy = false) }
+            catch (e: Exception) {
+                Log.e(TAG, "provider request rejected: ${e.message}", e)
+                state = state.copy(error = requestError(e), busy = false)
+            }
         }
+    }
+
+    /** Every rejected request gets the message that matches the check that failed. */
+    private fun requestError(e: Exception): Int = when ((e as? HardwareRequestException)?.failure) {
+        HardwareRequestFailure.BROWSER_NOT_TRUSTED -> R.string.hardware_key_error_not_trusted
+        HardwareRequestFailure.ORIGIN_MISMATCH -> R.string.hardware_key_error_origin
+        HardwareRequestFailure.APP_NOT_ASSOCIATED -> R.string.hardware_key_error_app_link
+        HardwareRequestFailure.UNSUPPORTED_OPTION -> R.string.hardware_key_error_unsupported
+        else -> R.string.hardware_key_invalid_request
     }
 
     private fun findUsb() {
@@ -178,7 +196,8 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
         if (state.busy) return
         disconnect()
         val startedEpoch = epoch
-        state = state.copy(busy = true, error = null, status = null)
+        // "error = null" would erase a request-validation failure the user still needs to see.
+        state = state.copy(busy = true, status = null)
         job = lifecycleScope.launch {
             var opened: FidoTransport? = null
             try {
@@ -331,6 +350,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
     override fun onDestroy() { runCatching { unregisterReceiver(receiver) }; disconnect(); super.onDestroy() }
 
     companion object {
+        private const val TAG = "HardwareKey"
         const val ACTION_CREATE = "takagi.ru.monica.hardware.CREATE"
         const val ACTION_GET = "takagi.ru.monica.hardware.GET"
         internal const val EXTRA_NFC_TAG = "takagi.ru.monica.hardware.NFC_TAG"

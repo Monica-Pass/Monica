@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">實體金鑰已中斷，請重新連接</string>
     <string name="hardware_key_hardware_location_hint">%1$s · 私密金鑰儲存在實體金鑰中</string>
     <string name="hardware_key_create_on_key">在實體金鑰中建立</string>
+    <string name="hardware_key_trusted_browsers">受信任的瀏覽器</string>
+    <string name="hardware_key_trusted_browsers_summary">允許將網站來源傳給此金鑰的瀏覽器</string>
+    <string name="hardware_key_trusted_browsers_hint">只勾選你信任的瀏覽器。Monica 會核對已安裝應用程式的簽章，信任與記錄都和該瀏覽器目前版本綁定；簽章變更後需要重新確認。</string>
+    <string name="hardware_key_trusted_browsers_empty">找不到瀏覽器應用程式</string>
+    <string name="hardware_key_trusted_browsers_not_installed">未安裝</string>
+    <string name="hardware_key_trusted_browsers_current_version">目前版本 %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">已信任版本 %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Monica 內建信任</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">簽章與信任時不同，請重新確認。</string>
+    <string name="hardware_key_trusted_browsers_refresh">重新記錄目前版本</string>
+    <string name="hardware_key_error_not_trusted">目前瀏覽器不在 Monica 的信任清單。如果你信任它，請開啟 設定 → 自動填入與通行金鑰 → 受信任的瀏覽器 將它加入；否則請改用 Chrome / Firefox。</string>
+    <string name="hardware_key_error_origin">網站來源與本次請求的憑證網域不符。</string>
+    <string name="hardware_key_error_app_link">發起請求的應用程式未與網站建立應用程式關聯。</string>
+    <string name="hardware_key_error_unsupported">此請求使用了實體金鑰路徑不支援的選項（擴充功能或 attestation）。</string>
 </resources>

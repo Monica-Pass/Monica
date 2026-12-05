@@ -91,20 +91,33 @@ class UsbTransport private constructor(val deviceId: Int, private val io: UsbPac
             check(manager.hasPermission(device)) { "USB permission required" }
             val connection = manager.openDevice(device) ?: throw IOException("Cannot open USB key")
             try {
+                var claimError: IOException? = null
                 for (i in 0 until device.interfaceCount) {
                     val intf = device.getInterface(i)
                     if (intf.interfaceClass != 3 || intf.interfaceSubclass != 0 || intf.interfaceProtocol != 0) continue
                     val endpoints = endpoints(intf) ?: continue
+                    // Claim first: Android's usbhid driver owns every HID interface it probed
+                    // (the FIDO class-3/subclass-0/protocol-0 one included), and USBFS rejects a
+                    // control transfer on an interface a kernel driver still holds (EPIPE -> -1).
+                    // claimInterface(force = true) detaches that driver, so the report descriptor
+                    // must be read afterwards; reading it before the claim makes a working key
+                    // look like "No FIDO2 HID interface".
+                    if (!connection.claimInterface(intf, true)) {
+                        claimError = IOException("USB key busy")
+                        continue
+                    }
                     val report = ByteArray(4096)
                     val length = connection.controlTransfer(0x81, 6, 0x2200, intf.id, report, report.size, 1000)
-                    if (length <= 0 || !hasFidoUsage(report.copyOf(length))) continue
+                    if (length <= 0 || !hasFidoUsage(report.copyOf(length))) {
+                        connection.releaseInterface(intf)
+                        continue
+                    }
                     CtapHid.limit(endpoints.first.maxPacketSize); CtapHid.limit(endpoints.second.maxPacketSize)
-                    check(connection.claimInterface(intf, true)) { "USB key busy" }
                     val result = UsbTransport(device.deviceId, UsbPackets(connection, intf, endpoints.first, endpoints.second))
                     result.hid.initialize()
                     return result
                 }
-                throw IOException("No FIDO2 HID interface")
+                throw claimError ?: IOException("No FIDO2 HID interface")
             } catch (e: Exception) { connection.close(); throw e }
         }
     }

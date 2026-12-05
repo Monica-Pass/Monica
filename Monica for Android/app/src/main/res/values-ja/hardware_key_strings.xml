@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">物理キーが切断されました。続行するには再接続してください。</string>
     <string name="hardware_key_hardware_location_hint">%1$s · 秘密鍵は物理キー内に保持されます</string>
     <string name="hardware_key_create_on_key">物理キー内に作成</string>
+    <string name="hardware_key_trusted_browsers">信頼するブラウザ</string>
+    <string name="hardware_key_trusted_browsers_summary">このキーにサイトのオリジンを渡すことを許可するブラウザ</string>
+    <string name="hardware_key_trusted_browsers_hint">信頼するブラウザだけを有効にしてください。Monica はインストール済みアプリの署名を確認し、信頼は確認したブラウザのバージョンに対して記録されます。署名が変わった場合は再確認が必要です。</string>
+    <string name="hardware_key_trusted_browsers_empty">ブラウザアプリが見つかりません</string>
+    <string name="hardware_key_trusted_browsers_not_installed">未インストール</string>
+    <string name="hardware_key_trusted_browsers_current_version">インストール済み %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">信頼済み %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Monica が信頼</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">署名が信頼したビルドと異なります。再確認してください。</string>
+    <string name="hardware_key_trusted_browsers_refresh">このビルドを記録し直す</string>
+    <string name="hardware_key_error_not_trusted">このブラウザは Monica の信頼リストにありません。信頼する場合は 設定 → 自動入力とパスキー → 信頼するブラウザ で追加してください。そうでなければ Chrome / Firefox を使用してください。</string>
+    <string name="hardware_key_error_origin">サイトのオリジンがこのリクエストの資格情報ドメインと一致しません。</string>
+    <string name="hardware_key_error_app_link">呼び出し元アプリはこのサイトに関連付けられていません。</string>
+    <string name="hardware_key_error_unsupported">このリクエストは物理キーの経路で未対応のオプション（拡張または attestation）を使用しています。</string>
 </resources>

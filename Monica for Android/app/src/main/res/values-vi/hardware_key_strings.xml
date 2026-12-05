@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">Khóa vật lý đã ngắt kết nối. Kết nối lại để tiếp tục.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · Khóa riêng vẫn nằm trên khóa vật lý</string>
     <string name="hardware_key_create_on_key">Tạo trên khóa vật lý</string>
+    <string name="hardware_key_trusted_browsers">Trình duyệt tin cậy</string>
+    <string name="hardware_key_trusted_browsers_summary">Trình duyệt được phép chuyển nguồn trang web cho khóa này</string>
+    <string name="hardware_key_trusted_browsers_hint">Chỉ bật những trình duyệt bạn tin tưởng. Monica kiểm tra chữ ký của ứng dụng đã cài; mức tin cậy được ghi theo phiên bản trình duyệt bạn đã xác nhận, và khi chữ ký thay đổi cần xác nhận lại.</string>
+    <string name="hardware_key_trusted_browsers_empty">Không tìm thấy ứng dụng trình duyệt</string>
+    <string name="hardware_key_trusted_browsers_not_installed">Chưa cài đặt</string>
+    <string name="hardware_key_trusted_browsers_current_version">Đã cài %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">Tin cậy %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Được Monica tin cậy</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">Chữ ký khác với bản đã tin cậy; hãy xác nhận lại.</string>
+    <string name="hardware_key_trusted_browsers_refresh">Ghi lại bản này</string>
+    <string name="hardware_key_error_not_trusted">Trình duyệt này không có trong danh sách tin cậy của Monica. Nếu bạn tin tưởng, hãy mở Cài đặt → Tự động điền và passkey → Trình duyệt tin cậy để thêm; nếu không, hãy dùng Chrome / Firefox.</string>
+    <string name="hardware_key_error_origin">Nguồn trang web không khớp với miền thông tin đăng nhập của yêu cầu này.</string>
+    <string name="hardware_key_error_app_link">Ứng dụng gọi không được liên kết với trang web này.</string>
+    <string name="hardware_key_error_unsupported">Yêu cầu này dùng tùy chọn mà đường dẫn khóa vật lý không hỗ trợ (tiện ích mở rộng hoặc attestation).</string>
 </resources>

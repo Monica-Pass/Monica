@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">تم قطع اتصال المفتاح الفعلي. أعد الاتصال للمتابعة.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · يبقى المفتاح الخاص على المفتاح الفعلي</string>
     <string name="hardware_key_create_on_key">الإنشاء على المفتاح الفعلي</string>
+    <string name="hardware_key_trusted_browsers">المتصفحات الموثوقة</string>
+    <string name="hardware_key_trusted_browsers_summary">المتصفحات المسموح لها بتمرير أصل موقع الويب إلى هذا المفتاح</string>
+    <string name="hardware_key_trusted_browsers_hint">فعّل المتصفحات التي تثق بها فقط. يتحقق Monica من توقيع التطبيق المثبت، وتُسجَّل الثقة بحسب إصدار المتصفح الذي أكدته؛ ويستلزم تغيير التوقيع تأكيدًا جديدًا.</string>
+    <string name="hardware_key_trusted_browsers_empty">لم يتم العثور على تطبيقات متصفح</string>
+    <string name="hardware_key_trusted_browsers_not_installed">غير مثبت</string>
+    <string name="hardware_key_trusted_browsers_current_version">الإصدار المثبت %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">الإصدار الموثوق %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">موثوق من Monica</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">يختلف التوقيع عن البناء الموثوق؛ أكّد مرة أخرى.</string>
+    <string name="hardware_key_trusted_browsers_refresh">سجّل هذا البناء مرة أخرى</string>
+    <string name="hardware_key_error_not_trusted">هذا المتصفح ليس في قائمة الثقة لدى Monica. إذا كنت تثق به، افتح الإعدادات → التعبئة التلقائية ومفاتيح المرور → المتصفحات الموثوقة لإضافته؛ وإلا فاستخدم Chrome / Firefox.</string>
+    <string name="hardware_key_error_origin">أصل موقع الويب لا يطابق نطاق بيانات الاعتماد لهذا الطلب.</string>
+    <string name="hardware_key_error_app_link">التطبيق الطالب غير مرتبط بهذا الموقع.</string>
+    <string name="hardware_key_error_unsupported">يستخدم هذا الطلب خيارات لا يدعمها مسار المفتاح الفيزيائي (الامتدادات أو الإثبات).</string>
 </resources>

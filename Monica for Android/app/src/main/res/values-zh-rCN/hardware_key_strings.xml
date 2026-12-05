@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">物理密钥已断开，请重新连接</string>
     <string name="hardware_key_hardware_location_hint">%1$s · 私钥保存在物理密钥中</string>
     <string name="hardware_key_create_on_key">在物理密钥中创建</string>
+    <string name="hardware_key_trusted_browsers">信任的浏览器</string>
+    <string name="hardware_key_trusted_browsers_summary">允许把网站来源传给物理密钥的浏览器</string>
+    <string name="hardware_key_trusted_browsers_hint">只勾选你信任的浏览器。Monica 会核对已安装应用的签名，信任和记录都与该浏览器当前版本绑定；签名变化后需要重新确认。</string>
+    <string name="hardware_key_trusted_browsers_empty">没有找到浏览器应用</string>
+    <string name="hardware_key_trusted_browsers_not_installed">未安装</string>
+    <string name="hardware_key_trusted_browsers_current_version">当前版本 %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">已信任版本 %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Monica 内置信任</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">签名与信任时不同，请重新确认。</string>
+    <string name="hardware_key_trusted_browsers_refresh">重新记录当前版本</string>
+    <string name="hardware_key_error_not_trusted">当前浏览器不在 Monica 的信任列表。如果你信任它，请打开 设置 → 自动填充与通行密钥 → 信任的浏览器 添加它；否则请改用 Chrome / Firefox。</string>
+    <string name="hardware_key_error_origin">网站来源与本次请求的凭据域不匹配。</string>
+    <string name="hardware_key_error_app_link">发起请求的应用未与网站建立应用关联。</string>
+    <string name="hardware_key_error_unsupported">该请求使用了物理密钥路径不支持的选项（扩展或 attestation）。</string>
 </resources>

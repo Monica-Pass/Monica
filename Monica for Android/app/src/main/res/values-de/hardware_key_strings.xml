@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">Physischer Schlüssel getrennt. Verbinde ihn erneut, um fortzufahren.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · Der private Schlüssel bleibt auf dem physischen Schlüssel</string>
     <string name="hardware_key_create_on_key">Auf physischem Schlüssel erstellen</string>
+    <string name="hardware_key_trusted_browsers">Vertrauenswürdige Browser</string>
+    <string name="hardware_key_trusted_browsers_summary">Browser, denen ein Website-Ursprung an diesen Schlüssel übergeben werden darf</string>
+    <string name="hardware_key_trusted_browsers_hint">Nur Browser aktivieren, denen du vertraust. Monica prüft die Signatur der installierten App; die Freigabe wird an die bestätigte Browserversion gebunden, eine Signaturänderung erfordert eine erneute Bestätigung.</string>
+    <string name="hardware_key_trusted_browsers_empty">Keine Browser-Apps gefunden</string>
+    <string name="hardware_key_trusted_browsers_not_installed">Nicht installiert</string>
+    <string name="hardware_key_trusted_browsers_current_version">Installiert %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">Vertraut %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Von Monica vertraut</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">Signatur weicht von der vertrauten Version ab; erneut bestätigen.</string>
+    <string name="hardware_key_trusted_browsers_refresh">Diesen Build erneut erfassen</string>
+    <string name="hardware_key_error_not_trusted">Dieser Browser steht nicht auf der Vertrauensliste von Monica. Wenn du ihm vertraust, öffne Einstellungen → Autofill &amp; Passkeys → Vertrauenswürdige Browser, um ihn hinzuzufügen; andernfalls nutze Chrome / Firefox.</string>
+    <string name="hardware_key_error_origin">Der Website-Ursprung passt nicht zur Anmeldedaten-Domain dieser Anfrage.</string>
+    <string name="hardware_key_error_app_link">Die aufrufende App ist nicht mit dieser Website verknüpft.</string>
+    <string name="hardware_key_error_unsupported">Diese Anfrage nutzt Optionen, die der Pfad für physische Schlüssel nicht unterstützt (Erweiterungen oder Attestation).</string>
 </resources>

@@ -1,6 +1,7 @@
 package takagi.ru.monica.passkey.hardware
 
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,6 +74,19 @@ fun HardwareKeyScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!state.providerMode) HardwarePasskeySetting()
             if (!state.featureEnabled) return@Column
+            if (!state.providerMode) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                takagi.ru.monica.ui.components.SettingsSubpageRow(
+                    setting = takagi.ru.monica.ui.screens.Setting.TRUSTED_BROWSERS,
+                    icon = Icons.Default.Language,
+                    index = 0,
+                    count = 1,
+                    onClick = {
+                        context.startActivity(android.content.Intent(context,
+                            takagi.ru.monica.passkey.TrustedBrowsersActivity::class.java))
+                    },
+                )
+            }
             state.request?.let { request ->
                 KeyGroup {
                     SectionTitle(if (request.create) R.string.hardware_key_create else R.string.hardware_key_authenticate, Icons.Default.Language)

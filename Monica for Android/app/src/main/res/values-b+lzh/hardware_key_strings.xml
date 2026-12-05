@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">实体密钥已断，请重连以续。</string>
     <string name="hardware_key_hardware_location_hint">%1$s · 私钥留存于实体密钥</string>
     <string name="hardware_key_create_on_key">于实体密钥中创建</string>
+    <string name="hardware_key_trusted_browsers">可信瀏覽器</string>
+    <string name="hardware_key_trusted_browsers_summary">許以此鑰傳網站之源者</string>
+    <string name="hardware_key_trusted_browsers_hint">惟爾所信者用之。Monica 驗所裝應用之簽，信隨所認版本而記；簽易則須復認。</string>
+    <string name="hardware_key_trusted_browsers_empty">未得瀏覽器之屬</string>
+    <string name="hardware_key_trusted_browsers_not_installed">未裝</string>
+    <string name="hardware_key_trusted_browsers_current_version">今裝 %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">所信 %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Monica 所信</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">簽與所信者異，請復認。</string>
+    <string name="hardware_key_trusted_browsers_refresh">復記此版</string>
+    <string name="hardware_key_error_not_trusted">此瀏覽器不在 Monica 所信之列。若信之，請啟 設置 → 自動填充與通行密鑰 → 可信瀏覽器 以加之；否則請用 Chrome / Firefox。</string>
+    <string name="hardware_key_error_origin">網站之源與此請求之憑證域不合。</string>
+    <string name="hardware_key_error_app_link">所請之應用未與此網站相聯。</string>
+    <string name="hardware_key_error_unsupported">此請求所用之項，實體密鑰之途不之支持（擴展或證明）。</string>
 </resources>
