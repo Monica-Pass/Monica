@@ -41,7 +41,7 @@
 
 ## 验证
 
-本轮只做了 JVM 单元测试、本地构建与远端 CI。**设备回归未执行，维护者将自行手动冒烟**，见“未验证范围”与“建议冒烟清单”。
+本轮完成了 JVM 单元测试、本地构建与 lint。**设备回归未执行，维护者将自行手动冒烟**，见“未验证范围”与“建议冒烟清单”。远端 CI 的手动触发被 GitHub 拒绝，尚未产生本轮 run，见“远端 CI”。
 
 ### 主题定向 JVM 回归
 
@@ -82,6 +82,13 @@
 
 - `./gradlew :app:updateLintBaselineDebug --offline`：通过。baseline 随上游 AGP 从 lint 8.7.3 更新到 9.3.1，共 3564 条既有问题；本主题改动文件没有新增 baseline 条目。
 - `./gradlew :app:lintDebug --offline`：通过。最终报告仅 1 条 hint，0 error、0 warning；`MissingQuantity` 为 0，`entry_mapping_*` 资源没有数量词警告。
+
+### 远端 CI
+
+- 分支已推送到 `refactor/entry-mapping-registry`。
+- 手动触发 `main.yml` 与 `Android-Preview.yml` 均被 GitHub 返回 `422 Actions has been disabled for this repository`；`gh workflow run` 返回 `malformed version`，改用 workflow id 直接调用 dispatch API 后仍为同一 422。
+- `GET /repos/aiguozhi123456/Monica/actions/permissions` 返回 `enabled: true`，两条工作流均为 `active`，但 dispatch 持续被拒绝；没有本轮 run id，不能宣称 CI 全绿。
+- 需要维护者在仓库 Settings → Actions 检查并恢复手动触发权限后，再触发这两条工作流。本轮未开 PR、未推送 `v*`/`V*` 标签、未创建 Release。
 
 ## 需求覆盖
 
