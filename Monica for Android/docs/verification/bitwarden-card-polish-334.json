@@ -1,0 +1,209 @@
+{
+  "edition": "main",
+  "version": "1.0.334",
+  "unreleased": true,
+  "buildSeconds": 81.92892179999035,
+  "sourceHashes": {
+    "app/src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSettingsScreen.kt": "dddbe8bf11850abfd0cdd86197f6f48b57b6407fdeb404b826f632fe14ce0791",
+    "app/src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSettingsComponents.kt": "6b0b9a81ecab11c0ba1a0c2246bdb7fa6878c33ec8079669a22f7e38def5c1ff",
+    "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenSettingsExpressiveTest.kt": "a869e182552b57d9a5374ca729570296d2a746a0d473102c98d4f84127b1ec40",
+    "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenSettingsDesignTest.kt": "1d833a4ddc8e2e25e1ee63b0d04efa2be839dfdeed893a185242e7fd587dbba8",
+    "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenNeverLockSettingsInstrumentedTest.kt": "5650eb30e4178042879da02d2deabac9fbc2e80be4de7f99e1e1b97e518e543f",
+    "app/src/androidTest/java/takagi/ru/monica/localization/EnglishBitwardenUiInstrumentedTest.kt": "0216cfa9eb8e15265a2aa716ba64678de9b00f442db0fa14fe43ff620d583781",
+    "app/src/androidTest/java/takagi/ru/monica/localization/LocalizedBitwardenUiInstrumentedTest.kt": "a1277c1d4e7b07265f7d9b009bfc76d93b394937dac9a0166c47400d1a5588bc",
+    "app/src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenVaultMotion.kt": "c22115ee5b4a118d941b3398bd20f622bc014f8b04e47db57023f095b917ff2a"
+  },
+  "apks": {
+    "Monica-Android-x86_64-1.0.334-26120612-99.APK": "1ece3df6f28410da18705f6d0e73dfaf26305a705ff2dcedaab0d0009bdd63e2",
+    "app-debug-androidTest.apk": "214a5fd3a94e926fc1bbf6bedda18a62dff78ddaf58b73bb6eb79b863351675a"
+  },
+  "jvm": {
+    "tests": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "deviceMethods": 28,
+  "deviceRunnerSeconds": 96.337,
+  "deviceDriverSeconds": 150.28906630002894,
+  "deviceRuns": [
+    {
+      "class": "takagi.ru.monica.ui.MotionRefreshWindowTest#concurrentAnimationsReleaseTheirWindowPreferenceIndependently",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 4.0601919000037014,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.localization.EnglishBitwardenUiInstrumentedTest#polishSettingsRemainReadableWithLargeText",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 4.167878300009761,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 8.869240299973171,
+      "runner": [
+        "OK (5 tests)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenServerConfigurationUiInstrumentedTest#largeTextKeepsRealDialogControlsReadableInEnglishChinesePortugueseAndRtl",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 15.892662500031292,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenServerLoginUiInstrumentedTest#emailEditAndBackgroundClearPasswordButKeepCapturedConnectionUntilGlobalLock",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 7.255029599997215,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 8.591928100038785,
+      "runner": [
+        "OK (4 tests)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 23.14047240000218,
+      "runner": [
+        "OK (5 tests)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSyncIssuesUiInstrumentedTest",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 6.7997403999906965,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#actualSettingsOpensLiveQueueCountsChangeAndRetryTargetsOnlyItsAccount",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 7.099149500019848,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#collapsedHeaderShowsDuplicateIdentityOnlyOnce",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 3.8096877000061795,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#expansionHasIntermediateFramesAndCanReverse",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 5.479356799973175,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#reducedMotionOpensImmediatelyAndUnlockingPreventsAnotherRequest",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 4.143263400008436,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#primaryAndAccountActionsStayConnectedWithAccessibleNames",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 4.818355099996552,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#fullPageExpansionFollowsLocalPreferenceInSharedTransitionSafeMode",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 18.79850490001263,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#fullPageNormalLight",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 9.179017899965402,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#fullPageLargeDark",
+      "wide": false,
+      "verifiedDisplay": "1080 x 1920",
+      "passed": true,
+      "seconds": 9.209402900014538,
+      "runner": [
+        "OK (1 test)"
+      ]
+    },
+    {
+      "class": "takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#fullPageWideRtl",
+      "wide": true,
+      "verifiedDisplay": "1920 x 1080",
+      "passed": true,
+      "seconds": 8.975184599985369,
+      "runner": [
+        "OK (1 test)"
+      ]
+    }
+  ],
+  "environment": "Existing MuMu API35 / x86_64 / synthetic Debug packages; display modes up to 60Hz; original animator scale 0.5",
+  "motionGeometry": "collapsed=409.0 expanded=882.0 closing=762.0 reversed=654.0\nheight=409.0 nextTop=751.0\nheight=409.0 nextTop=751.0\nheight=429.0 nextTop=771.0\nheight=474.0 nextTop=816.0\nheight=529.0 nextTop=871.0\nheight=585.0 nextTop=927.0\nheight=637.0 nextTop=979.0\nheight=683.0 nextTop=1025.0\nheight=722.0 nextTop=1064.0\nheight=755.0 nextTop=1097.0\nheight=782.0 nextTop=1124.0\nheight=803.0 nextTop=1145.0\nheight=821.0 nextTop=1163.0\nheight=835.0 nextTop=1177.0\nheight=845.0 nextTop=1187.0\nheight=854.0 nextTop=1196.0\nheight=861.0 nextTop=1203.0\nheight=866.0 nextTop=1208.0\nheight=870.0 nextTop=1212.0\nheight=873.0 nextTop=1215.0\nheight=875.0 nextTop=1217.0\nheight=877.0 nextTop=1219.0\nheight=878.0 nextTop=1220.0\nheight=879.0 nextTop=1221.0\nheight=880.0 nextTop=1222.0\nheight=880.0 nextTop=1222.0\nheight=881.0 nextTop=1223.0\nheight=881.0 nextTop=1223.0\nheight=881.0 nextTop=1223.0\nheight=881.0 nextTop=1223.0\nheight=882.0 nextTop=1224.0\nheight=882.0 nextTop=1224.0\nheight=882.0 nextTop=1224.0\nheight=882.0 nextTop=1224.0\nheight=882.0 nextTop=1224.0\nheight=882.0 nextTop=1224.0\nheight=882.0 nextTop=1224.0\nheight=882.0 nextTop=1224.0\nheight=882.0 nextTop=1224.0\nheight=882.0 nextTop=1224.0\ntitleCollapsed=Rect.fromLTRB(242.5, 375.8, 777.4, 435.1) titleExpanded=Rect.fromLTRB(232.0, 360.0, 854.0, 429.0)\nRect.fromLTRB(242.5, 375.8, 777.4, 435.1)\nRect.fromLTRB(242.5, 375.8, 777.4, 435.1)\nRect.fromLTRB(242.1, 375.1, 780.7, 434.8)\nRect.fromLTRB(241.1, 373.6, 788.0, 434.3)\nRect.fromLTRB(239.8, 371.8, 796.9, 433.5)\nRect.fromLTRB(238.6, 369.9, 805.9, 432.8)\nRect.fromLTRB(237.4, 368.2, 814.3, 432.2)\nRect.fromLTRB(236.4, 366.6, 821.7, 431.6)\nRect.fromLTRB(235.6, 365.3, 828.1, 431.1)\nRect.fromLTRB(234.8, 364.2, 833.4, 430.6)\nRect.fromLTRB(234.2, 363.3, 837.8, 430.3)\nRect.fromLTRB(233.7, 362.6, 841.3, 430.0)\nRect.fromLTRB(233.4, 362.0, 844.1, 429.8)\nRect.fromLTRB(233.1, 361.6, 846.3, 429.6)\nRect.fromLTRB(232.8, 361.2, 848.1, 429.5)\nRect.fromLTRB(232.6, 360.9, 849.5, 429.4)\nRect.fromLTRB(232.5, 360.7, 850.5, 429.3)\nRect.fromLTRB(232.4, 360.5, 851.3, 429.2)\nRect.fromLTRB(232.3, 360.4, 852.0, 429.2)\nRect.fromLTRB(232.2, 360.3, 852.5, 429.1)\nRect.fromLTRB(232.2, 360.2, 852.8, 429.1)\nRect.fromLTRB(232.1, 360.2, 853.1, 429.1)\nRect.fromLTRB(232.1, 360.1, 853.3, 429.1)\nRect.fromLTRB(232.1, 360.1, 853.5, 429.0)\nRect.fromLTRB(232.1, 360.1, 853.6, 429.0)\nRect.fromLTRB(232.0, 360.1, 853.7, 429.0)\nRect.fromLTRB(232.0, 360.0, 853.8, 429.0)\nRect.fromLTRB(232.0, 360.0, 853.8, 429.0)\nRect.fromLTRB(232.0, 360.0, 853.9, 429.0)\nRect.fromLTRB(232.0, 360.0, 853.9, 429.0)\nRect.fromLTRB(232.0, 360.0, 854.0, 429.0)\nRect.fromLTRB(232.0, 360.0, 854.0, 429.0)\nRect.fromLTRB(232.0, 360.0, 854.0, 429.0)\nRect.fromLTRB(232.0, 360.0, 854.0, 429.0)\nRect.fromLTRB(232.0, 360.0, 854.0, 429.0)\nRect.fromLTRB(232.0, 360.0, 854.0, 429.0)\nRect.fromLTRB(232.0, 360.0, 854.0, 429.0)\nRect.fromLTRB(232.0, 360.0, 854.0, 429.0)\nRect.fromLTRB(232.0, 360.0, 854.0, 429.0)\nRect.fromLTRB(232.0, 360.0, 854.0, 429.0)",
+  "localScreenshots": 64,
+  "limits": [
+    "No physical-device 90/120Hz certification",
+    "No production accounts or R8/Release validation",
+    "Full composable screen reproduces MainActivity locals; does not replace complete Activity navigation testing"
+  ]
+}

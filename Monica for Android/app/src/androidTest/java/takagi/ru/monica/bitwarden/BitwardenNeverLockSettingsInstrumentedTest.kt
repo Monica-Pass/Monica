@@ -61,7 +61,8 @@ class BitwardenNeverLockSettingsInstrumentedTest {
         compose.onNodeWithTag("bitwarden_sync_queue_entry").assertIsDisplayed()
         screenshot("full-settings-sync-$suffix")
         compose.onNodeWithTag("bitwarden_never_lock").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(english.getString(R.string.legacy_ui_never_lock_warning)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("bitwarden_never_lock").assertIsOn()
+        compose.onNodeWithText(english.getString(R.string.legacy_ui_never_lock_warning)).assertDoesNotExist()
         screenshot("full-settings-security-$suffix")
         compose.onNodeWithTag("bitwarden_never_lock").performClick()
         compose.runOnIdle { assertFalse(model.isNeverLockEnabled) }
