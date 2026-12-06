@@ -18,7 +18,11 @@
     </plurals>
 
     <string name="entry_mapping_move_aborted_sources_preserved">已取消移动——原条目已保留。</string>
+    <string name="entry_mapping_move_rollback_incomplete">已取消移动，但部分原始条目状态无法还原。请重新加载并检查条目后再重试。</string>
     <string name="entry_mapping_move_source_delete_failed">移动已完成，但删除原条目失败——原条目与副本均已保留。</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="other">部分移动：已删除 %2$d 个来源条目中的 %1$d 个；保留 %3$d 个。</item>
+    </plurals>
     <string name="entry_mapping_role_title">标题</string>
     <string name="entry_mapping_role_username">用户名</string>
     <string name="entry_mapping_role_password">密码</string>

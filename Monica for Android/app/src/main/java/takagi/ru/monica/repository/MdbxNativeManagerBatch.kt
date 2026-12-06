@@ -1,6 +1,7 @@
 package takagi.ru.monica.repository
 
 import android.content.Context
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -158,21 +159,40 @@ internal class MdbxNativeManagerBatch(private val context: Context, private val 
                 authorize(); sourceLease.beforeWrite(); targetLease.verifyPending(pending)
                 val operation=UUID.nameUUIDFromBytes("${pending.operationId}:delete:$sourceId".toByteArray()).toString()
                 withContext(sourceLease.context()) {
-                    if(vault.getOperationReceipt(operation)==null) {
-                        val revision=vault.getVaultRevision()
-                        val commands=values.map { value ->
-                            check(vault.getObjectSummary(value.summary.id)?.nativeBrowserSummary()==value.summary) {
-                                "The source changed; both copies were retained"
+                    currentCoroutineContext().ensureActive()
+                    withContext(NonCancellable) {
+                        var receipt = vault.getOperationReceipt(operation)
+                        if (receipt == null) {
+                            val revision = vault.getVaultRevision()
+                            val commands = values.map { value ->
+                                check(vault.getObjectSummary(value.summary.id)?.nativeBrowserSummary() == value.summary) {
+                                    "The source changed; both copies were retained"
+                                }
+                                verifyMdbxManagerObject(vault, value.summary.id, value, value.summary.collectionId)
+                                MdbxWriteCommand.DeleteEntry(value.summary.id, value.summary.collectionId)
                             }
-                            verifyMdbxManagerObject(vault,value.summary.id,value,value.summary.collectionId)
-                            MdbxWriteCommand.DeleteEntry(value.summary.id,value.summary.collectionId)
+                            authorize()
+                            sourceLease.beforeWrite()
+                            try {
+                                vault.commitNativeOperation(revision, "manager-copy-delete-source", commands, operationId = operation)
+                            } catch (error: Exception) {
+                                if (error is MdbxNativeWriteNotApplied ||
+                                    error is uniffi.mdbx_ffi.MdbxFfiException.RevisionConflict) {
+                                    throw error
+                                }
+                                receipt = try {
+                                    vault.getOperationReceipt(operation)
+                                } catch (_: Exception) {
+                                    throw MdbxNativeCommitStateUnknownException(error)
+                                }
+                                if (receipt == null) throw error
+                            }
                         }
-                        authorize(); sourceLease.beforeWrite()
-                        vault.commitNativeOperation(revision,"manager-copy-delete-source",commands,operationId=operation)
-                    } else check(values.all { vault.getObjectSummary(it.summary.id)?.deleted==true }) {
-                        "Source deletion changed; recovery retained"
+                        check(values.all { vault.getObjectSummary(it.summary.id)?.deleted == true }) {
+                            "Source deletion changed; recovery retained"
+                        }
+                        afterSourceCommitted()
                     }
-                    afterSourceCommitted()
                 }
             }
             sessions.flushExternalWorkingCopy(sourceId,onlyIfPending=true); authorize()
@@ -191,10 +211,12 @@ internal class MdbxNativeManagerBatch(private val context: Context, private val 
         }
     }
 
-    suspend fun move(databaseId: Long, values: List<MdbxNativeObjectSummary>, folder: String?) {
-        require(values.isNotEmpty() && values.size<=128)
+    suspend fun move(databaseId: Long, values: List<MdbxNativeObjectSummary>, folder: String?,
+        onCommitted: () -> Unit = {}) {
+        require(values.isNotEmpty() && values.size<=256)
         val hash=MdbxOperationJournal.digest(values.toString()+folder.orEmpty())
-        journaledMdbxWrite(context,security,sessions,databaseId,"manager-move",values.first().id,hash) { vault,revision ->
+        journaledMdbxWrite(context,security,sessions,databaseId,"manager-move",values.first().id,hash,
+            onCommitted = onCommitted) { vault,revision ->
             val target=folder ?: Mdbx2VaultSessionExecutor.rootProjectId(revision.vaultId)
             val createRoot=folder==null && vault.getCollectionSummary(target)==null
             check(createRoot || vault.getCollectionSummary(target)?.deleted==false)

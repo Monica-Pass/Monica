@@ -4587,28 +4587,35 @@ fun VaultV2Pane(
 						onProgressUpdate(0, movePlan.totalCount)
 						selectedKeys.clear()
 						passwordViewModel.viewModelScope.launch {
-							runCatching {
-								executeMixedPasswordBatchMove(
-									context = context,
-									action = effectiveAction,
-									target = target,
-									selectedEntries = movePlan.passwordEntries,
-									aggregateSelection = movePlan.aggregateSelection,
-									categories = categories,
-									keepassDatabases = keepassDatabases,
-									localKeePassViewModel = localKeePassViewModel,
-									securityManager = securityManager,
-									viewModel = passwordViewModel,
-									aggregateViewModels = aggregateViewModels,
-									bitwardenRepository = bitwardenRepository,
-									onProgress = onProgressUpdate,
-									sourceDeleteGate = mappingDegradationGate.asSourceDeleteGate(),
-									onCopyDegradations = { report ->
-										takagi.ru.monica.ui.showPasswordBatchCopyDegradationToast(context, report)
-									},
+							val result = try {
+								Result.success(
+									executeMixedPasswordBatchMove(
+										context = context,
+										action = effectiveAction,
+										target = target,
+										selectedEntries = movePlan.passwordEntries,
+										aggregateSelection = movePlan.aggregateSelection,
+										categories = categories,
+										keepassDatabases = keepassDatabases,
+										localKeePassViewModel = localKeePassViewModel,
+										securityManager = securityManager,
+										viewModel = passwordViewModel,
+										aggregateViewModels = aggregateViewModels,
+										bitwardenRepository = bitwardenRepository,
+										onProgress = onProgressUpdate,
+										sourceDeleteGate = mappingDegradationGate.asSourceDeleteGate(),
+										onCopyDegradations = { report ->
+											takagi.ru.monica.ui.showPasswordBatchCopyDegradationToast(context, report)
+										},
+									)
 								)
-							}.onSuccess { result ->
-								if (result.successCount > 0) {
+							} catch (cancelled: CancellationException) {
+								throw cancelled
+							} catch (error: Exception) {
+								Result.failure(error)
+							}
+							result.onSuccess { result ->
+								if (result.successCount > 0 && !result.terminatedEarly) {
 									PasswordBatchTransferProgressTracker.complete(
 										action = effectiveAction,
 										targetLabel = targetLabel,
@@ -4624,14 +4631,24 @@ fun VaultV2Pane(
 									successCount = result.successCount,
 									failedCount = result.failedCount,
 								)
-								if (result.failedCount > 0) {
+								if (result.failedCount > 0 || result.terminatedEarly) {
+									val sourceOutcomeText = takagi.ru.monica.ui.mixedPasswordBatchMoveSourceOutcomeText(context, result)
+									val resultMessage = buildString {
+										append(
+											context.getString(
+												R.string.password_batch_transfer_partial_result,
+												result.successCount,
+												result.failedCount,
+											)
+										)
+										if (!sourceOutcomeText.isNullOrBlank()) {
+											append("\n\n")
+											append(sourceOutcomeText)
+										}
+									}
 									Toast.makeText(
 										context,
-										context.getString(
-											R.string.password_batch_transfer_partial_result,
-											result.successCount,
-											result.failedCount,
-										),
+										resultMessage,
 										Toast.LENGTH_SHORT,
 									).show()
 								}
@@ -4657,9 +4674,14 @@ fun VaultV2Pane(
 									when (error) {
 										is takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException ->
 											moveAbortedSourcesPreservedText
-										is takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException ->
-											moveSourceDeleteFailedText
-										else -> context.getString(
+											is takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException ->
+												moveSourceDeleteFailedText
+											is takagi.ru.monica.ui.password.PasswordMoveRollbackIncompleteException ->
+												passwordMoveFailureDetail(context, error)
+											is takagi.ru.monica.ui.password.PasswordMoveSourceStateUnknownException,
+											is takagi.ru.monica.repository.MdbxNativeCommitStateUnknownException ->
+												passwordMoveFailureDetail(context, error)
+											else -> context.getString(
 											R.string.webdav_operation_failed,
 											error.message.orEmpty(),
 										)

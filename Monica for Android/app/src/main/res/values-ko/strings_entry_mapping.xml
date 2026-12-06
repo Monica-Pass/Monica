@@ -18,7 +18,11 @@
     </plurals>
 
     <string name="entry_mapping_move_aborted_sources_preserved">이동이 취소되었습니다 — 원본 항목이 유지됩니다.</string>
+    <string name="entry_mapping_move_rollback_incomplete">이동이 취소되었지만 일부 원본 항목 상태를 복원하지 못했습니다. 다시 로드하고 항목을 검토한 후 다시 시도하세요.</string>
     <string name="entry_mapping_move_source_delete_failed">이동은 완료되었지만 원본 항목 삭제에 실패했습니다 — 원본이 사본과 함께 유지됩니다.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="other">부분 이동: 원본 항목 %2$d개 중 %1$d개 삭제, %3$d개 유지.</item>
+    </plurals>
     <string name="entry_mapping_role_title">제목</string>
     <string name="entry_mapping_role_username">사용자 이름</string>
     <string name="entry_mapping_role_password">비밀번호</string>

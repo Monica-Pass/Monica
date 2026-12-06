@@ -8,16 +8,15 @@ import takagi.ru.monica.domain.entrymapping.VaultWriteTarget
 import takagi.ru.monica.domain.entrymapping.VaultWriteMapping
 
 /**
- * MDBX 写出映射声明（U4）：逐角色登记写侧结局，口径与 `MdbxVaultStore.passwordEntryMutation`
- * / `Mdbx2Repository.passwordMutation` 经 `MdbxPasswordPayloadBuilder` 收敛后的载荷键集一致
- * （语义归位表 MDBX 列）。本文件驻 repository/，通道键直接引用 MDBX 载荷键拼写；
- * 权威集合是 `MdbxPasswordPayloadBuilder.payloadKeys`，一一对应由
- * `MdbxRegistryCoverageTest` 钉住。editor 通道（`MdbxPasswordEditorPayload`）本轮不并入，
- * 仅通过拼写守护共享键拼写（重叠键拼写一致，editor 文件行为不动）。
+ * MDBX 默认可移植构建器通道的写出映射声明（U4）：逐角色登记写侧结局，口径与
+ * `MdbxVaultStore.passwordEntryMutation` / `Mdbx2Repository.passwordMutation` 经
+ * `MdbxPasswordPayloadBuilder` 收敛后的载荷键集一致（语义归位表 MDBX 列）。本文件驻
+ * repository/，通道键直接引用 MDBX 载荷键拼写；权威集合是
+ * `MdbxPasswordPayloadBuilder.payloadKeys`，一一对应由 `MdbxRegistryCoverageTest` 钉住。
  *
- * 两条通道在新基线上都是实际写出口：本构建器服务导入批次与数据库管理器的可移植传输
- * （跨库移入 MDBX），editor 通道服务编辑保存与批量复制（MDBX 写入原生优先）。
- * 把 editor 通道并入声明是后续事项。
+ * 本映射沿用 [takagi.ru.monica.domain.entrymapping.DefaultWriteRoute]，服务导入批次与
+ * 数据库管理器的可移植传输（跨库移入 MDBX）。原生编辑保存与批量复制使用
+ * [MdbxPasswordEditorWriteMapping] 的独立路由；两条通道的键集与语义分别登记，不相互冒充。
  *
  * 保护位口径：
  * - `password_plain`/`authenticator_key` 及卡号/CVV 内容键为 ENCRYPTED——调用方把本地密文
@@ -27,9 +26,9 @@ import takagi.ru.monica.domain.entrymapping.VaultWriteMapping
  * - `custom_fields` 为 PROTECTED——逐字段 `is_protected` 显示保护位随行；
  * - 其余文本/标识通道原样承载（PLAINTEXT）。
  *
- * 降级声明：密码历史与图标本轮不写载荷键（Notice，进降级报告）；归档无载荷键——两个载荷
- * 写入器均不产出 `is_archived`，仅 editor decode 读取（Notice）。绑定关系（SecureItem/
- * Passkey 的 boundPasswordId 反向引用）按归位表"核实后声明"登记为通道占位，由 U6 核实后定型。
+ * 降级声明：本构建器通道的密码历史、图标与归档均不写载荷键（Notice，进降级报告）。
+ * 绑定关系（SecureItem/Passkey 的 boundPasswordId 反向引用）按归位表"核实后声明"登记为
+ * 通道占位，由 U6 核实后定型。
  */
 object MdbxWriteMapping : VaultWriteMapping {
 

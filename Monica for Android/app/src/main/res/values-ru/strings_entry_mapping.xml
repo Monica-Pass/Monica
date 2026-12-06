@@ -27,7 +27,14 @@
     </plurals>
 
     <string name="entry_mapping_move_aborted_sources_preserved">Перемещение отменено — оригинальные записи сохранены.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Перемещение отменено, но не удалось восстановить некоторые исходные состояния записей. Перезагрузите и проверьте записи перед повторной попыткой.</string>
     <string name="entry_mapping_move_source_delete_failed">Перемещение завершено, но удаление оригинальных записей не удалось — оригиналы сохранены вместе с копиями.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="one">Частичное перемещение: удалено %1$d из %2$d исходных элементов; сохранено %3$d.</item>
+        <item quantity="few">Частичное перемещение: удалено %1$d из %2$d исходных элементов; сохранено %3$d.</item>
+        <item quantity="many">Частичное перемещение: удалено %1$d из %2$d исходных элементов; сохранено %3$d.</item>
+        <item quantity="other">Частичное перемещение: удалено %1$d из %2$d исходных элементов; сохранено %3$d.</item>
+    </plurals>
     <string name="entry_mapping_role_title">Название</string>
     <string name="entry_mapping_role_username">Имя пользователя</string>
     <string name="entry_mapping_role_password">Пароль</string>

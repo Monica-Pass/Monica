@@ -37,7 +37,7 @@ class EntryFieldRoleComparabilityTest {
     }
 
     @Test
-    fun `registration rejects duplicate targets`() {
+    fun `registration rejects duplicate target and route pairs`() {
         val error = runCatching {
             EntryFieldMappingRegistry(listOf(MonicaLocalWriteMapping, MonicaLocalWriteMapping))
         }

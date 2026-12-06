@@ -22,9 +22,17 @@ class BitwardenMappingDegradationSinkTest {
     @Test
     fun `sink receives degradation record without attachment data`() {
         val records = mutableListOf<MappingDegradation>()
-        val sink = BitwardenMappingDegradationSink { records += it }
+        var routedVaultId: Long? = null
+        var routedPhase: SyncIssuePhase? = null
+        val sink = BitwardenMappingDegradationSink { vaultId, phase, record ->
+            routedVaultId = vaultId
+            routedPhase = phase
+            records += record
+        }
 
         sink.onDegradation(
+            7L,
+            SyncIssuePhase.CREATE,
             MappingDegradation(
                 entryId = 42L,
                 entryTitle = "synthetic",
@@ -33,6 +41,8 @@ class BitwardenMappingDegradationSinkTest {
             )
         )
 
+        assertEquals(7L, routedVaultId!!)
+        assertEquals(SyncIssuePhase.CREATE, routedPhase)
         assertEquals(1, records.size)
         val record = records.single()
         assertEquals(42L, record.entryId)
@@ -57,17 +67,32 @@ class BitwardenMappingDegradationSinkTest {
             "服务层挂点必须咨询降级汇",
             source.contains("degradationSink?.onDegradation")
         )
-        // 评审 C1 核实：服务端上传路径的 sink 尚未接线（BitwardenSyncService 构造本
-        // 处理器时未传 degradationSink）——守护注释与事实一致，接线另行跟踪。
-        assertTrue(
-            source.contains("sink 尚未接线")
-        )
         val hook = source
             .substringAfter("degradationSink?.onDegradation")
             .substringBefore("return Result.failure")
         assertFalse(hook.contains("fileName"))
         assertFalse(hook.contains("imageAttachmentName"))
         assertTrue(hook.contains("EntryFieldRole.ATTACHMENT"))
+    }
+
+    @Test
+    fun `sync service forwards its degradation sink to the upload processor`() {
+        val source = projectSource(
+            "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncService.kt"
+        ).replace("\r\n", "\n")
+        assertTrue(source.contains("degradationSink: BitwardenMappingDegradationSink? = null"))
+        assertTrue(source.contains("transportIsActive,\n        degradationSink,"))
+    }
+
+    @Test
+    fun `repository installs a real sync issue consumer by default`() {
+        val source = projectSource(
+            "app/src/main/java/takagi/ru/monica/bitwarden/repository/BitwardenRepository.kt"
+        )
+        assertTrue(source.contains("degradationSink: BitwardenMappingDegradationSink? = null"))
+        assertTrue(source.contains("degradationSink ?: BitwardenMappingDegradationSink"))
+        assertTrue(source.contains("syncIssues.recordDegradation(vaultId, phase, record)"))
+        assertTrue(source.contains("degradationSink = mappingDegradationSink"))
     }
 
     private fun projectSource(relativePath: String): String = projectFile(relativePath).readText()

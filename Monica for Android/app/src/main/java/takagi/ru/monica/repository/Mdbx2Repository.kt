@@ -18,6 +18,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import uniffi.mdbx_ffi.MdbxAttachmentBatchCommand
@@ -154,6 +155,31 @@ class Mdbx2Repository(
         entries: List<PasswordEntry>,
         newEntryFields: ((PasswordEntry) -> List<CustomFieldDraft>)?,
     ) = passwordActions.save(entries, newEntryFields)
+
+    override suspend fun moveNativePasswordsToFolder(
+        entries: List<PasswordEntry>,
+        folderId: String?,
+        onCommitted: () -> Unit,
+    ) {
+        if (entries.isEmpty()) return
+        requireNativeMdbxEditorWriteWithinLimit(entries.size, 0)
+        val databaseId = requireNotNull(entries.first().mdbxDatabaseId)
+        require(entries.all { it.mdbxDatabaseId == databaseId })
+        val browser = nativeBrowser(databaseId)
+        val values = entries.map { entry ->
+            val reference = requireNotNull(MdbxNativeReference.decode(entry.mdbxNativeRef)) {
+                "Reload the MDBX entry before moving it"
+            }
+            val summary = browser.objects.getValue(reference.objectId)
+            check(reference.databaseId == databaseId && reference.revision == summary.revision &&
+                reference.collectionId == summary.collectionId && reference.type == summary.type) {
+                "MDBX entry changed; reload before moving"
+            }
+            summary
+        }
+        managerBatch.move(databaseId, values, folderId, onCommitted)
+    }
+
     private val passkeyEditor by lazy { MdbxNativePasskeyEditor(appContext, PasswordDatabase.getDatabase(appContext), securityManager) }
     override suspend fun loadNativePasskey(passkey: PasskeyEntry, request: (() -> Boolean)?) = passkeyEditor.load(passkey, request)
     override suspend fun saveNativePasskeys(passkeys: List<PasskeyEntry>, delete: Boolean, request: (() -> Boolean)?) = passkeyEditor.save(passkeys, delete, request)
@@ -1123,24 +1149,24 @@ class Mdbx2Repository(
         }
     }
 
-    internal suspend fun managerMove(databaseId: Long, value: MdbxNativeObjectSummary, folder: String?) {
-        sessions.withUserMutatingVault(databaseId) { _, vault ->
-            moveMdbxManagerObject(vault, value, folder)
-            markPendingUpload(databaseId)
-        }
+    internal suspend fun managerMove(databaseId: Long, value: MdbxNativeObjectSummary, folder: String?,
+        onSourceCommitted: () -> Unit = {}) {
+        managerBatch.move(databaseId, listOf(value), folder, onSourceCommitted)
     }
 
-    internal suspend fun managerDeleteVerifiedSource(databaseId: Long, value: MdbxManagerObject) {
-        sessions.withUserMutatingVault(databaseId) { _, vault ->
-            val revision = vault.getVaultRevision()
+    internal suspend fun managerDeleteVerifiedSource(databaseId: Long, value: MdbxManagerObject,
+        onSourceCommitted: () -> Unit = {}) {
+        val hash = MdbxOperationJournal.digest(value.summary.toString() + value.payload)
+        journaledMdbxWrite(appContext, securityManager, sessions, databaseId, "manager-delete",
+            value.summary.id, hash, onCommitted = onSourceCommitted) { vault, _ ->
             check(takagi.ru.monica.security.SessionManager.isUnlocked.value) { "The vault is locked; both copies were retained." }
             check(vault.getObjectSummary(value.summary.id)?.nativeBrowserSummary() == value.summary) {
                 "The source changed while copying. Both copies were retained."
             }
             verifyMdbxManagerObject(vault, value.summary.id, value, value.summary.collectionId)
-            vault.commitNativeOperation(revision, "manager-move-source", listOf(
-                MdbxWriteCommand.DeleteEntry(value.summary.id, value.summary.collectionId)))
-            markPendingUpload(databaseId)
+            MdbxNativeMutationPlan(listOf(
+                MdbxWriteCommand.DeleteEntry(value.summary.id, value.summary.collectionId),
+            ))
         }
     }
 

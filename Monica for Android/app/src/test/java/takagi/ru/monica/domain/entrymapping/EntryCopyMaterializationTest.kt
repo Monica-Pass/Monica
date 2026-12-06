@@ -84,6 +84,34 @@ class EntryCopyMaterializationTest {
     }
 
     @Test
+    fun `source-only history notice augments a channel target without duplicates`() {
+        val entry = entryWithSideTables(id = 7L, title = "Native history")
+        val history = mapOf(7L to listOf(PasswordHistoryEntry(entryId = 7L, password = "old-enc")))
+        val localReport = collectEntryMappingDegradationReport(
+            registry = registry,
+            writeTarget = MonicaLocalTarget,
+            sources = listOf(entry),
+            customFieldsBySource = emptyMap(),
+            historyBySource = history,
+            additionalNoticeRolesByEntry = mapOf(7L to setOf(EntryFieldRole.PASSWORD_HISTORY)),
+        )
+        assertEquals(
+            listOf(MappingDegradation(7L, "Native history", EntryFieldRole.PASSWORD_HISTORY, MonicaLocalTarget)),
+            localReport.degradations,
+        )
+
+        val mdbxReport = collectEntryMappingDegradationReport(
+            registry = registry,
+            writeTarget = MdbxTarget,
+            sources = listOf(entry),
+            customFieldsBySource = emptyMap(),
+            historyBySource = history,
+            additionalNoticeRolesByEntry = mapOf(7L to setOf(EntryFieldRole.PASSWORD_HISTORY)),
+        )
+        assertEquals(1, mdbxReport.degradations.count { it.role == EntryFieldRole.PASSWORD_HISTORY })
+    }
+
+    @Test
     fun `empty side table presence yields empty report`() {
         val entry = PasswordEntry(id = 9L, title = "", website = "", username = "", password = "")
         // 出现集合仅剩恒定角色（SORT_ORDER/CATEGORY/ENTRY_UUID）——MDBX 皆为通道、

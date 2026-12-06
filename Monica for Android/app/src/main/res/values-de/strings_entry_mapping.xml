@@ -21,7 +21,12 @@
     </plurals>
 
     <string name="entry_mapping_move_aborted_sources_preserved">Verschieben abgebrochen — die ursprünglichen Einträge wurden beibehalten.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Verschieben abgebrochen, aber einige ursprüngliche Eintragszustände konnten nicht wiederhergestellt werden. Laden Sie die Einträge neu und prüfen Sie sie, bevor Sie es erneut versuchen.</string>
     <string name="entry_mapping_move_source_delete_failed">Verschieben abgeschlossen, aber das Löschen der Originale schlug fehl — Originale bleiben neben den Kopien erhalten.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="one">Teilweise verschoben: gelöschte Quellobjekte: %1$d von %2$d; behalten: %3$d.</item>
+        <item quantity="other">Teilweise verschoben: gelöschte Quellobjekte: %1$d von %2$d; behalten: %3$d.</item>
+    </plurals>
     <string name="entry_mapping_role_title">Titel</string>
     <string name="entry_mapping_role_username">Benutzername</string>
     <string name="entry_mapping_role_password">Passwort</string>

@@ -2,6 +2,7 @@ package takagi.ru.monica.domain.entrymapping
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,6 +11,8 @@ class EntryFieldMappingRegistryTest {
 
     /** AE3 扩展位证明：测试源集可定义第五合成目标（VaultWriteTarget 为普通 interface）。 */
     private object SyntheticTarget : VaultWriteTarget
+
+    private object SyntheticRoute : VaultWriteRoute
 
     private val syntheticMapping = object : VaultWriteMapping {
         override val target = SyntheticTarget
@@ -20,6 +23,12 @@ class EntryFieldMappingRegistryTest {
                 FieldOutcome.Channel("synthetic:$role", Protection.PLAINTEXT)
             }
         }
+    }
+
+    private val alternateSyntheticMapping = object : VaultWriteMapping {
+        override val target = SyntheticTarget
+        override val route = SyntheticRoute
+        override val declarations = EntryFieldRole.entries.associateWith { FieldOutcome.Notice }
     }
 
     @Test
@@ -44,6 +53,25 @@ class EntryFieldMappingRegistryTest {
             val mapping = registry.requireMappingFor(target)
             assertSame(target, mapping.target)
         }
+    }
+
+    @Test
+    fun `same target can register distinct routes while target stays deduplicated`() {
+        val registry = EntryFieldMappingRegistry(listOf(syntheticMapping, alternateSyntheticMapping))
+        assertSame(syntheticMapping, registry.requireMappingFor(SyntheticTarget, DefaultWriteRoute))
+        assertSame(alternateSyntheticMapping, registry.requireMappingFor(SyntheticTarget, SyntheticRoute))
+        assertEquals(setOf(DefaultWriteRoute, SyntheticRoute), registry.routesFor(SyntheticTarget))
+        assertEquals(setOf(SyntheticTarget), registry.registeredTargets)
+    }
+
+    @Test
+    fun `default route queries remain compatible with existing callers`() {
+        val registry = EntryFieldMappingRegistry(listOf(syntheticMapping))
+        assertSame(syntheticMapping, registry.mappingFor(SyntheticTarget))
+        assertSame(syntheticMapping, registry.mappingFor(SyntheticTarget, DefaultWriteRoute))
+        assertSame(syntheticMapping, registry.requireMappingFor(SyntheticTarget))
+        assertNull(registry.mappingFor(SyntheticTarget, SyntheticRoute))
+        assertTrue(registry.routesFor(KeePassTarget).isEmpty())
     }
 
     @Test

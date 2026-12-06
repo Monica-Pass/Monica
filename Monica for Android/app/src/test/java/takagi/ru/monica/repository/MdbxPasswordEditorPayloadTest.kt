@@ -26,6 +26,7 @@ class MdbxPasswordEditorPayloadTest {
         val result = Json.parseToJsonElement(MdbxPasswordEditorPayload.encode(d, read, read.copy(password = "new"), edited, { it })).jsonObject
         val original = Json.parseToJsonElement(d.payload).jsonObject
         assertEquals(original["future"], result["future"])
+        assertFalse(result.keys.all { it in MdbxPasswordEditorPayload.ownedPayloadKeys })
         val saved = result.getValue("custom_fields").jsonArray
         assertEquals("second", saved[0].jsonObject.getValue("uuid").jsonPrimitive.content)
         assertEquals("first", saved[1].jsonObject.getValue("uuid").jsonPrimitive.content)
@@ -77,5 +78,58 @@ class MdbxPasswordEditorPayloadTest {
         assertThrows(IllegalArgumentException::class.java) {
             MdbxPasswordEditorPayload.encode(d, before, before.copy(boundNoteId = 8), emptyList(), { it })
         }
+    }
+
+    @Test fun passwordChangesWritePlaintextMarkerAndSynchronizeLegacyPassword() {
+        val d = detail("""{"password":"legacy","username":"native"}""")
+        val read = decode(d)
+        assertEquals("legacy", read.password)
+        val unchanged = Json.parseToJsonElement(MdbxPasswordEditorPayload.encode(d, read, read, emptyList(), { it })).jsonObject
+        assertFalse(unchanged.containsKey("monica_password_encoding"))
+        assertEquals(Json.parseToJsonElement(d.payload), JsonObject(unchanged))
+
+        val changed = Json.parseToJsonElement(MdbxPasswordEditorPayload.encode(d, read,
+            read.copy(password = "new"), emptyList(), { it })).jsonObject
+        assertEquals("new", changed.getValue("password_plain").jsonPrimitive.content)
+        assertEquals("plaintext-v1", changed.getValue("monica_password_encoding").jsonPrimitive.content)
+        assertEquals("new", changed.getValue("password").jsonPrimitive.content)
+    }
+
+    @Test fun legacyCustomFieldsReadAndStaySynchronizedWhenEdited() {
+        val d = detail("""{"password_plain":"secret","customFields":[{"label":"legacy","value":"one","isProtected":true,"extra":null}]}""")
+        val read = decode(d)
+        val fields = MdbxPasswordEditorPayload.fields(d, read.id)
+        assertEquals("legacy", fields.single().title)
+        assertTrue(fields.single().isProtected)
+        val changed = Json.parseToJsonElement(MdbxPasswordEditorPayload.encode(d, read, read,
+            fields.map { CustomFieldDraft.fromCustomField(it).copy(value = "two") }, { it })).jsonObject
+        val saved = changed.getValue("custom_fields").jsonArray.single().jsonObject
+        assertEquals("legacy", saved.getValue("title").jsonPrimitive.content)
+        assertEquals("two", saved.getValue("value").jsonPrimitive.content)
+        assertEquals(JsonNull, saved["extra"])
+        assertEquals(changed["custom_fields"], changed["customFields"])
+    }
+
+    @Test fun archivedBitIsReadAndWrittenByTheEditor() {
+        val d = detail("""{"is_archived":true}""")
+        val read = decode(d)
+        assertTrue(read.isArchived)
+        val changed = Json.parseToJsonElement(MdbxPasswordEditorPayload.encode(d, read,
+            read.copy(isArchived = false), emptyList(), { it })).jsonObject
+        assertFalse(changed.getValue("is_archived").jsonPrimitive.boolean)
+        val created = Json.parseToJsonElement(MdbxPasswordEditorPayload.encode(null, null,
+            base.copy(isArchived = true), emptyList(), { it })).jsonObject
+        assertTrue(created.getValue("is_archived").jsonPrimitive.boolean)
+    }
+
+    @Test fun newPayloadsDoNotProduceReadOnlyCompatibilityAliases() {
+        val requested = base.copy(password = "secret", appPackageName = "com.example.synthetic",
+            appName = "Synthetic", wifiMetadata = """{"ssid":"synthetic"}""")
+        val result = Json.parseToJsonElement(MdbxPasswordEditorPayload.encode(null, null,
+            requested, emptyList(), { it })).jsonObject
+        assertTrue(result.keys.none { it in MdbxPasswordEditorPayload.readOnlyCompatibilityKeys })
+        assertEquals("com.example.synthetic", result.getValue("app_package_name").jsonPrimitive.content)
+        assertEquals("Synthetic", result.getValue("app_name").jsonPrimitive.content)
+        assertEquals(JsonPrimitive(requested.wifiMetadata), result["wifi_metadata"])
     }
 }

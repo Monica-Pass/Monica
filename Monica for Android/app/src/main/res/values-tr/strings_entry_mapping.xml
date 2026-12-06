@@ -21,7 +21,12 @@
     </plurals>
 
     <string name="entry_mapping_move_aborted_sources_preserved">Taşıma iptal edildi — orijinal kayıtlar korundu.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Taşıma iptal edildi, ancak bazı orijinal kayıt durumları geri getirilemedi. Yeniden yükleyin, kayıtları inceleyin ve ardından yeniden deneyin.</string>
     <string name="entry_mapping_move_source_delete_failed">Taşıma tamamlandı, ancak orijinal kayıtların silinmesi başarısız oldu — orijinaller kopyalarla birlikte korundu.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="one">Kısmi taşıma: %2$d kaynak öğeden %1$d tanesi silindi; %3$d tanesi korundu.</item>
+        <item quantity="other">Kısmi taşıma: %2$d kaynak öğeden %1$d tanesi silindi; %3$d tanesi korundu.</item>
+    </plurals>
     <string name="entry_mapping_role_title">Başlık</string>
     <string name="entry_mapping_role_username">Kullanıcı adı</string>
     <string name="entry_mapping_role_password">Parola</string>

@@ -70,6 +70,14 @@ interface MdbxRepository {
         newEntryFields: ((PasswordEntry) -> List<CustomFieldDraft>)? = null,
     ): List<PasswordEntry> =
         throw UnsupportedOperationException("Native MDBX password editor is unavailable")
+    /** Move existing native objects without rebuilding their payloads or Room rows. */
+    suspend fun moveNativePasswordsToFolder(
+        entries: List<PasswordEntry>,
+        folderId: String?,
+        onCommitted: () -> Unit = {},
+    ) {
+        throw UnsupportedOperationException("Native MDBX password move is unavailable")
+    }
     suspend fun upsertPassword(entry: PasswordEntry)
     suspend fun deletePassword(entry: PasswordEntry)
     suspend fun upsertPasswords(entries: List<PasswordEntry>) {

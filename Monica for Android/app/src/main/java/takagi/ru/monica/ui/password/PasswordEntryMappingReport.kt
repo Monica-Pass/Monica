@@ -8,6 +8,7 @@ import takagi.ru.monica.domain.entrymapping.EntryFieldMappingRegistry
 import takagi.ru.monica.domain.entrymapping.EntryFieldPresence
 import takagi.ru.monica.domain.entrymapping.EntryFieldRole
 import takagi.ru.monica.domain.entrymapping.KeePassTarget
+import takagi.ru.monica.domain.entrymapping.MappingDegradation
 import takagi.ru.monica.domain.entrymapping.MappingDegradationReport
 import takagi.ru.monica.domain.entrymapping.MdbxTarget
 import takagi.ru.monica.domain.entrymapping.MonicaLocalTarget
@@ -46,10 +47,12 @@ internal fun vaultWriteTargetFor(target: UnifiedMoveCategoryTarget): VaultWriteT
  *   `PasswordViewModel.getPasswordHistoryRowsForMappingReport`，本函数不触 DAO）。
  * 其余角色由 [EntryFieldPresence.modelRoles] 从公共模型列推导。
  *
- * 绑定关系边界（U6 首项核实结论，声明不盲改）：BOUND_RELATIONS（SecureItem/Passkey 的
- * boundPasswordId 反向引用）不在本报告的出现集合内——rebind 型移动保持 Room 行 id，
- * 引用继续有效；复制后删源型移动的静默悬空引用已按核实结论记录于
- * `PasswordViewModel.copyBoundTotpsForPasswordCopies` 的 KDoc（Notice 候选，U7 口径）。
+ * [additionalNoticeRolesByEntry] 用于源侧专有、无法物化到目标的历史等语义：即使目标
+ * 映射把该角色声明为通道，也只为实际受影响的源条目补 Notice，已存在的记录去重。
+ *
+ * 绑定关系边界（U6 首项核实结论）：BOUND_RELATIONS 的反向引用由移动前的只读预检
+ * 统一阻断——上游跨库传输取全新 Room id，无法证明随迁关系完整时拒绝移动并保留源；
+ * 复制路径不删源，仍按注册声明呈现提示。预检位于确认门之前，避免确认后才失败。
  *
  * 可见性 public：纯函数无 Android 依赖，domain 测试源集（独立编译模块）直接调用
  * （internal 对 test 模块不可见）；调用面仍限复制漏斗接线与测试。
@@ -60,6 +63,7 @@ fun collectEntryMappingDegradationReport(
     sources: List<PasswordEntry>,
     customFieldsBySource: Map<Long, List<CustomField>>,
     historyBySource: Map<Long, List<PasswordHistoryEntry>>,
+    additionalNoticeRolesByEntry: Map<Long, Set<EntryFieldRole>> = emptyMap(),
 ): MappingDegradationReport {
     val mapping = registry.requireMappingFor(writeTarget)
     val presentRolesByEntry = sources.associate { entry ->
@@ -72,10 +76,17 @@ fun collectEntryMappingDegradationReport(
         }
         entry.id to roles.toSet()
     }
-    return MappingDegradationReport.collect(
+    val declared = MappingDegradationReport.collect(
         mapping = mapping,
         target = writeTarget,
         entries = sources.map { it.id to it.title },
         presentRolesByEntry = presentRolesByEntry,
     )
+    val additional = sources.flatMap { entry ->
+        additionalNoticeRolesByEntry[entry.id].orEmpty().map { role ->
+            MappingDegradation(entry.id, entry.title, role, writeTarget)
+        }
+    }
+    val existing = declared.degradations.map { it.entryId to it.role }.toSet()
+    return declared + MappingDegradationReport(additional.filter { (it.entryId to it.role) !in existing })
 }

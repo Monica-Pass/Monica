@@ -22,6 +22,9 @@ import takagi.ru.monica.domain.entrymapping.VaultWriteTarget
  *   完整携带，fido2 留空属零用户可见损失（KTD-1 收录准则），不进降级报告、不触发
  *   删源前确认门。FieldOutcome 无条目级"既定决策"槽位，故以本 KDoc 与
  *   `BitwardenWriteMappingTest` / `BitwardenCipherProtocolTest` 的源码守护与请求断言承载。
+ * - SORT_ORDER / CATEGORY 声明（DD）：Bitwarden 不承载 Monica 的本地排序与分类语义；
+ *   分类仅由调用方显式选择目标 folderId，不是源分类字段的映射通道。两项均为零用户
+ *   可见损失，不进降级报告、不触发删源前确认门。ICON / LINK_REFS 仍为 Notice。
  * - 绑定关系反向引用（BOUND_RELATIONS）的删源结局与重绑声明由 U6 核实后统一口径，
  *   本轮按现状态登记为通道（见归位表 Bitwarden 列"绑定 SecureItem / Passkey 反向引用"行）。
  */
@@ -67,10 +70,10 @@ object BitwardenWriteMapping : VaultWriteMapping {
         EntryFieldRole.PASSKEY_BINDING to Channel("monica_passkey_bindings", Protection.ENCRYPTED),
         EntryFieldRole.ICON to FieldOutcome.Notice,
         EntryFieldRole.FAVORITE to Channel("favorite flag", Protection.PLAINTEXT),
-        EntryFieldRole.SORT_ORDER to FieldOutcome.Notice,
+        EntryFieldRole.SORT_ORDER to FieldOutcome.DeclaredDrop,
         EntryFieldRole.ARCHIVED to Channel("archivedDate", Protection.PLAINTEXT),
         // cipher 无本地分类的文件夹通道（folderId 是目标投影，不入字段映射通道）。
-        EntryFieldRole.CATEGORY to FieldOutcome.Notice,
+        EntryFieldRole.CATEGORY to FieldOutcome.DeclaredDrop,
         EntryFieldRole.ENTRY_UUID to Channel("server-assigned cipher uuid", Protection.PLAINTEXT),
         // 无绑定笔记通道（绑定笔记链接声明提示丢弃，归位表 Bitwarden 列）。
         EntryFieldRole.LINK_REFS to FieldOutcome.Notice,

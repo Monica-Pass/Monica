@@ -3,6 +3,7 @@ package takagi.ru.monica.ui
 import takagi.ru.monica.utils.AppLocaleStringResolver
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.BitwardenVaultPremiumStore
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
@@ -18,6 +19,8 @@ import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.components.UnifiedMoveAction
 import takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget
+import takagi.ru.monica.ui.password.PasswordMoveRollbackIncompleteException
+import takagi.ru.monica.ui.password.PasswordMoveSourceStateUnknownException
 import takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate
 import takagi.ru.monica.util.TotpDataResolver
 import takagi.ru.monica.utils.buildLocalCategoryPath
@@ -432,7 +435,7 @@ internal suspend fun executePasswordCategoryFolderTransfer(
     var processedItems = 0
     val failureMessages = mutableListOf<String>()
 
-    for (content in contents) {
+    for ((contentIndex, content) in contents.withIndex()) {
         val target = targetByCategoryId.getValue(content.node.category.id)
         try {
             val result = executeMixedPasswordBatchMove(
@@ -459,6 +462,22 @@ internal suspend fun executePasswordCategoryFolderTransfer(
             var nodeSuccess = result.successCount
             var nodeFailed = result.failedCount
             failureMessages += result.keepassFailureMessages
+
+            if (result.terminatedEarly) {
+                val remainingInContent = (content.itemCount - nodeSuccess - nodeFailed).coerceAtLeast(0)
+                val remainingFailed = remainingInContent +
+                    contents.drop(contentIndex + 1).sumOf { it.itemCount }
+                successCount += nodeSuccess
+                failedCount += nodeFailed + remainingFailed
+                failureMessages += context.getString(
+                    R.string.password_batch_transfer_partial_result,
+                    nodeSuccess,
+                    nodeFailed + remainingFailed,
+                )
+                mixedPasswordBatchMoveSourceOutcomeText(context, result)?.let(failureMessages::add)
+                processedItems = contents.sumOf { it.itemCount }
+                break
+            }
 
             if (content.auxiliaryItems.isNotEmpty()) {
                 val paymentResult = when (target) {
@@ -567,6 +586,12 @@ internal suspend fun executePasswordCategoryFolderTransfer(
 
             successCount += nodeSuccess
             failedCount += nodeFailed
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: PasswordMoveRollbackIncompleteException) {
+            throw error
+        } catch (error: PasswordMoveSourceStateUnknownException) {
+            throw error
         } catch (error: Exception) {
             failedCount += content.itemCount
             failureMessages += (error.message ?: error::class.java.simpleName)

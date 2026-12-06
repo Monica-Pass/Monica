@@ -27,7 +27,14 @@
     </plurals>
 
     <string name="entry_mapping_move_aborted_sources_preserved">Przenoszenie anulowano — oryginalne wpisy zachowano.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Przenoszenie anulowano, ale nie udało się przywrócić niektórych oryginalnych stanów wpisów. Wczytaj ponownie wpisy i sprawdź je przed ponowną próbą.</string>
     <string name="entry_mapping_move_source_delete_failed">Przenoszenie ukończono, ale usunięcie oryginalnych wpisów nie powiodło się — oryginały zachowano wraz z kopiami.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="one">Częściowe przeniesienie: usunięte źródła: %1$d z %2$d; zachowane: %3$d.</item>
+        <item quantity="few">Częściowe przeniesienie: usunięte źródła: %1$d z %2$d; zachowane: %3$d.</item>
+        <item quantity="many">Częściowe przeniesienie: usunięte źródła: %1$d z %2$d; zachowane: %3$d.</item>
+        <item quantity="other">Częściowe przeniesienie: usunięte źródła: %1$d z %2$d; zachowane: %3$d.</item>
+    </plurals>
     <string name="entry_mapping_role_title">Tytuł</string>
     <string name="entry_mapping_role_username">Nazwa użytkownika</string>
     <string name="entry_mapping_role_password">Hasło</string>

@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import takagi.ru.monica.bitwarden.service.BitwardenWriteMapping
+import takagi.ru.monica.data.PasswordEntry
 
 /**
  * Bitwarden 写出映射声明测试（U5，R1/R12）：全部 22 角色必须有结局；关键角色的
@@ -57,15 +58,34 @@ class BitwardenWriteMappingTest {
     }
 
     @Test
-    fun `category sort order icon and link refs are notices`() {
-        listOf(
-            EntryFieldRole.CATEGORY,
-            EntryFieldRole.SORT_ORDER,
-            EntryFieldRole.ICON,
-            EntryFieldRole.LINK_REFS,
-        ).forEach { role ->
-            assertEquals("角色 ${role.name} 必须是 Notice 结局", FieldOutcome.Notice, mapping.outcome(role))
-        }
+    fun `category and sort order are declared drops`() {
+        assertEquals(FieldOutcome.DeclaredDrop, mapping.outcome(EntryFieldRole.CATEGORY))
+        assertEquals(FieldOutcome.DeclaredDrop, mapping.outcome(EntryFieldRole.SORT_ORDER))
+    }
+
+    @Test
+    fun `icon and link refs remain notices`() {
+        assertEquals(FieldOutcome.Notice, mapping.outcome(EntryFieldRole.ICON))
+        assertEquals(FieldOutcome.Notice, mapping.outcome(EntryFieldRole.LINK_REFS))
+    }
+
+    @Test
+    fun `ordinary password entry produces an empty degradation report`() {
+        val entry = PasswordEntry(
+            id = 1L,
+            title = "ordinary entry",
+            website = "https://example.invalid",
+            username = "synthetic-user",
+            password = "synthetic-ciphertext",
+        )
+        val report = MappingDegradationReport.collect(
+            mapping = mapping,
+            target = BitwardenTarget,
+            entries = listOf(entry.id to entry.title),
+            presentRolesByEntry = mapOf(entry.id to EntryFieldPresence.modelRoles(entry)),
+        )
+
+        assertTrue("普通条目的 SORT_ORDER/CATEGORY 是 DD，不得产生恒提示", report.isEmpty)
     }
 
     @Test

@@ -64,6 +64,45 @@ class PasswordBatchDispatchGuardTest {
     }
 
     @Test
+    fun `mixed partial move result never claims all sources were kept`() {
+        val mixedSource = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveMixedSupport.kt"
+        ).readText().replace("\r\n", "\n")
+        assertTrue(mixedSource.contains("PARTIAL_SOURCES_DELETED"))
+        assertTrue(mixedSource.contains("PARTIAL_SOURCE_DELETE_FAILED"))
+        assertTrue(mixedSource.contains("if (sourceDeletedCount <= 0) throw error"))
+        assertTrue(
+            mixedSource.contains("return if (result.terminatedEarly) partialResult(result.sourceOutcome, result.sourceRetainedCount) else null")
+        )
+
+        val moveSupport = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveSupport.kt"
+        ).readText().replace("\r\n", "\n")
+        val earlyBranch = moveSupport
+            .substringAfter("if (result.terminatedEarly)")
+            .substringBefore("if (result.keepassFailureMessages")
+        assertTrue("部分结局必须复用仅计数文案", earlyBranch.contains("formatBatchResultToast("))
+        assertTrue("部分结局必须追加已删源/未删源计数", earlyBranch.contains("mixedPasswordBatchMoveSourceOutcomeText"))
+        assertFalse(
+            "已有源删除后不得再整批宣称源已保留",
+            earlyBranch.contains("entry_mapping_move_aborted_sources_preserved"),
+        )
+
+        val vaultSource = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt"
+        ).readText().replace("\r\n", "\n")
+        assertTrue(vaultSource.contains("!result.terminatedEarly"))
+        assertTrue(vaultSource.contains("mixedPasswordBatchMoveSourceOutcomeText"))
+
+        val categoryTransfer = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/PasswordCategoryFolderTransferSupport.kt"
+        ).readText().replace("\r\n", "\n")
+        assertTrue(categoryTransfer.contains("if (result.terminatedEarly)"))
+        assertTrue(categoryTransfer.contains("remainingFailed"))
+        assertTrue(categoryTransfer.contains("mixedPasswordBatchMoveSourceOutcomeText"))
+    }
+
+    @Test
     fun `copy funnel materializes side tables inside the room commit phase`() {
         // U6/KTD-5：Bitwarden 单条复制经挂点在 Room 提交相位内物化。
         val moveSupportSource = projectFile(

@@ -5,12 +5,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.domain.entrymapping.EntryFieldRole
 import takagi.ru.monica.domain.entrymapping.FieldOutcome
 import takagi.ru.monica.domain.entrymapping.MappingDegradationReport
+import takagi.ru.monica.domain.entrymapping.MonicaLocalTarget
 import takagi.ru.monica.domain.entrymapping.VaultWriteTarget
+import takagi.ru.monica.keepass.KeePassMonicaPasswordStore
+import takagi.ru.monica.repository.MdbxNativeCommitStateUnknownException
+import takagi.ru.monica.repository.PasswordMoveBindingRestoreResult
 import takagi.ru.monica.ui.collectEntryMappingDegradationReport
 import takagi.ru.monica.viewmodel.PasswordViewModel
 
@@ -25,6 +35,50 @@ class PasswordMoveAbortedSourcesPreservedException(message: String) : IllegalSta
 /** 确认后删源失败：目标保留、源保留，必须呈现到结果面而非仅日志（R-C）。 */
 class PasswordMoveSourceDeleteFailedException(message: String) : IllegalStateException(message)
 
+/** 回滚无法恢复全部原始条目状态：不得继续呈现“源已完整保留”的中止文案。 */
+internal class PasswordMoveRollbackIncompleteException(
+    val result: PasswordMoveBindingRestoreResult,
+) : IllegalStateException(
+    "Move rollback incomplete; restored=${result.restoredEntryIds.size}, " +
+        "alreadyRestored=${result.alreadyRestoredEntryIds.size}, failed=${result.failures.size}",
+)
+
+internal class PasswordMoveSourceStateUnknownException(
+    cause: Throwable,
+) : IllegalStateException(cause.message, cause)
+
+/** Result-based batch paths must not downgrade this warning to an ordinary failed count. */
+internal fun throwIfPasswordMoveRollbackIncomplete(error: Throwable?) {
+    findPasswordMoveRollbackIncomplete(error)?.let { throw it }
+    findMdbxNativeCommitStateUnknown(error)?.let {
+        throw PasswordMoveSourceStateUnknownException(it)
+    }
+}
+
+internal fun findPasswordMoveRollbackIncomplete(error: Throwable?): PasswordMoveRollbackIncompleteException? =
+    findInThrowableChain(error) { it is PasswordMoveRollbackIncompleteException }
+        as? PasswordMoveRollbackIncompleteException
+
+internal fun findMdbxNativeCommitStateUnknown(error: Throwable?): MdbxNativeCommitStateUnknownException? =
+    findInThrowableChain(error) { it is MdbxNativeCommitStateUnknownException }
+        as? MdbxNativeCommitStateUnknownException
+
+private fun findInThrowableChain(
+    error: Throwable?,
+    predicate: (Throwable) -> Boolean,
+): Throwable? {
+    val seen = mutableSetOf<Throwable>()
+    fun visit(current: Throwable?): Throwable? {
+        if (current == null || !seen.add(current)) return null
+        if (predicate(current)) return current
+        current.suppressed.forEach { suppressed ->
+            visit(suppressed)?.let { return it }
+        }
+        return visit(current.cause)
+    }
+    return visit(error)
+}
+
 /** 门挂起提示（沿 `AttachmentAwareMovePrompt` 的 CompletableDeferred<Boolean> 模式）。 */
 data class MappingDegradationGatePrompt(
     val summary: MappingDegradationSummary,
@@ -37,21 +91,25 @@ data class MappingDegradationGatePrompt(
  * 点遮罩、取消按钮、宿主因自动锁定离开组合）一律 complete(false) = 中止。
  */
 class MappingDegradationGate {
+    private val promptMutex = Mutex()
+
     var prompt by mutableStateOf<MappingDegradationGatePrompt?>(null)
         internal set
 
     /** 降级为空 → 不弹确认直达（返回 true）；否则挂起等待用户决策。 */
     suspend fun awaitSourceDeleteConfirmation(report: MappingDegradationReport): Boolean {
         if (report.isEmpty) return true
-        val response = CompletableDeferred<Boolean>()
-        prompt = MappingDegradationGatePrompt(
-            summary = buildMappingDegradationSummary(report),
-            response = response,
-        )
-        try {
-            return response.await()
-        } finally {
-            prompt = null
+        return promptMutex.withLock {
+            val response = CompletableDeferred<Boolean>()
+            prompt = MappingDegradationGatePrompt(
+                summary = buildMappingDegradationSummary(report),
+                response = response,
+            )
+            try {
+                response.await()
+            } finally {
+                prompt = null
+            }
         }
     }
 }
@@ -93,8 +151,9 @@ internal suspend fun PasswordMoveSourceDeleteGate?.confirmSourceDeletionOrAbort(
  * 加载（自定义字段行 + 历史行，UI/VM 层不触 DAO 细节）。仅 Notice 结局收录、
  * 记录无值（R5）；复制漏斗与三条移动路径统一调用，保证同一语义同结局（R7）。
  *
- * 目标映射声明不含任何 Notice 结局时（如 Monica 本地），报告恒为空——提前返回
- * 空报告，避免为可判定为空的报告做逐条目侧表读取。
+ * 目标映射声明不含任何 Notice 结局且不存在源侧专有历史时，报告恒为空——提前返回
+ * 空报告，避免为可判定为空的报告做逐条目侧表读取。KDBX 原库历史无法物化到
+ * Monica 本地，即使本地映射的历史角色为通道，也按源侧实际历史补一条 Notice。
  */
 suspend fun collectPasswordMappingDegradationReport(
     viewModel: PasswordViewModel,
@@ -103,17 +162,34 @@ suspend fun collectPasswordMappingDegradationReport(
 ): MappingDegradationReport {
     if (sources.isEmpty()) return MappingDegradationReport.EMPTY
     val mapping = viewModel.entryFieldMappingRegistry.requireMappingFor(writeTarget)
-    if (mapping.declarations.values.none { it is FieldOutcome.Notice }) {
+    val sourceOnlyHistoryNotice = writeTarget == MonicaLocalTarget &&
+        sources.any { KeePassMonicaPasswordStore.isUiId(it.id) }
+    if (mapping.declarations.values.none { it is FieldOutcome.Notice } && !sourceOnlyHistoryNotice) {
         return MappingDegradationReport.EMPTY
+    }
+    val historyBySource = sources.associate { source ->
+        source.id to viewModel.getPasswordHistoryRowsForMappingReport(source.id)
+    }
+    val additionalNoticeRolesByEntry = if (sourceOnlyHistoryNotice) {
+        sources.associate { source ->
+            source.id to if (KeePassMonicaPasswordStore.isUiId(source.id) &&
+                !historyBySource[source.id].isNullOrEmpty()
+            ) {
+                setOf(EntryFieldRole.PASSWORD_HISTORY)
+            } else {
+                emptySet()
+            }
+        }
+    } else {
+        emptyMap()
     }
     return collectEntryMappingDegradationReport(
         registry = viewModel.entryFieldMappingRegistry,
         writeTarget = writeTarget,
         sources = sources,
         customFieldsBySource = viewModel.getCustomFieldsByEntryIds(sources.map(PasswordEntry::id)),
-        historyBySource = sources.associate { source ->
-            source.id to viewModel.getPasswordHistoryRowsForMappingReport(source.id)
-        },
+        historyBySource = historyBySource,
+        additionalNoticeRolesByEntry = additionalNoticeRolesByEntry,
     )
 }
 
@@ -136,12 +212,20 @@ fun MappingDegradationGateHost(gate: MappingDegradationGate) {
 }
 
 /** 结果面失败文案映射（R-C）：中止与删源失败呈现"源保留"类文案，其余浮现原始消息。 */
-fun passwordMoveFailureDetail(context: Context, error: Exception): String = when (error) {
-    is PasswordMoveAbortedSourcesPreservedException ->
-        context.getString(R.string.entry_mapping_move_aborted_sources_preserved)
-    is PasswordMoveSourceDeleteFailedException ->
-        context.getString(R.string.entry_mapping_move_source_delete_failed)
-    else -> error.message ?: error::class.java.simpleName
+fun passwordMoveFailureDetail(context: Context, error: Exception): String {
+    findPasswordMoveRollbackIncomplete(error)?.let {
+        return context.getString(R.string.entry_mapping_move_rollback_incomplete)
+    }
+    if (error is PasswordMoveSourceStateUnknownException || findMdbxNativeCommitStateUnknown(error) != null) {
+        return context.getString(R.string.entry_mapping_move_rollback_incomplete)
+    }
+    return when (error) {
+        is PasswordMoveAbortedSourcesPreservedException ->
+            context.getString(R.string.entry_mapping_move_aborted_sources_preserved)
+        is PasswordMoveSourceDeleteFailedException ->
+            context.getString(R.string.entry_mapping_move_source_delete_failed)
+        else -> error.message ?: error::class.java.simpleName
+    }
 }
 
 /** 取消/中止后的按流回滚记录（KTD-6：回滚按流选择，R-B）。 */
@@ -150,7 +234,7 @@ internal sealed interface PasswordMovePartRollback {
     data class CopiedTargets(val targetEntryIds: List<Long>) : PasswordMovePartRollback
 
     /**
-     * rebind 型部分：移动前的原始 Room 行（`updatePasswordEntries(originals)` 通道）。
+     * rebind 型部分：移动前的原始 Room 行（逐行尽力恢复通道）。
      * rebind 流严禁走删行回滚——同 id 重写下 Room 行即源本体。
      */
     data class RebindingOriginals(val originals: List<PasswordEntry>) : PasswordMovePartRollback
@@ -180,7 +264,7 @@ internal enum class PasswordRebindingMoveOutcome {
     /** 删源完成，移动闭环。 */
     SOURCE_DELETED,
 
-    /** 删源前再核验（会话/逐条目新鲜度）失败：还原移动前绑定，源保留（双保留）。 */
+    /** 删源前再核验失败且全部绑定已还原：源保留（双保留）。 */
     ABORTED_SOURCES_PRESERVED,
 
     /** 确认后删源执行失败：目标保留、源保留；调用方必须呈现到结果面（R-C）。 */
@@ -194,17 +278,40 @@ internal enum class PasswordRebindingMoveOutcome {
  * [PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED]（目标保留、源保留，不回滚目标）。
  */
 internal suspend fun finishRebindingPasswordMoveWithVerifiedSourceDelete(
-    restoreOriginals: suspend () -> Unit,
+    restoreOriginals: suspend () -> PasswordMoveBindingRestoreResult,
     verifySourcesFreshForDeletion: suspend () -> Boolean,
     deleteSources: suspend () -> Boolean,
 ): PasswordRebindingMoveOutcome {
-    if (!verifySourcesFreshForDeletion()) {
-        restoreOriginals()
+    val fresh = try {
+        verifySourcesFreshForDeletion()
+    } catch (cancelled: CancellationException) {
+        restoreOriginalsAfterVerificationFailure(restoreOriginals)?.let(cancelled::addSuppressed)
+        throw cancelled
+    } catch (error: Exception) {
+        restoreOriginalsAfterVerificationFailure(restoreOriginals)?.let(error::addSuppressed)
+        throw error
+    }
+    if (!fresh) {
+        val rollback = withContext(NonCancellable) { restoreOriginals() }
+        if (!rollback.isComplete) throw PasswordMoveRollbackIncompleteException(rollback)
         return PasswordRebindingMoveOutcome.ABORTED_SOURCES_PRESERVED
     }
     return if (deleteSources()) {
         PasswordRebindingMoveOutcome.SOURCE_DELETED
     } else {
         PasswordRebindingMoveOutcome.SOURCE_DELETE_FAILED
+    }
+}
+
+private suspend fun restoreOriginalsAfterVerificationFailure(
+    restoreOriginals: suspend () -> PasswordMoveBindingRestoreResult,
+): Throwable? = withContext(NonCancellable) {
+    try {
+        val rollback = restoreOriginals()
+        if (rollback.isComplete) null else PasswordMoveRollbackIncompleteException(rollback)
+    } catch (cancelled: CancellationException) {
+        cancelled
+    } catch (error: Exception) {
+        error
     }
 }

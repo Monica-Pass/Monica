@@ -1,7 +1,7 @@
 package takagi.ru.monica.domain.entrymapping
 
 /**
- * 单个目标格式的写出映射声明：逐角色 [FieldOutcome]（R1 写出组 + 降级规则声明）。
+ * 单个目标格式与写通道的写出映射声明：逐角色 [FieldOutcome]（R1 写出组 + 降级规则声明）。
  *
  * 声明必须覆盖全部 [EntryFieldRole]——注册中心在注册时强制（R12）。
  * 各格式映射声明文件驻各自格式包（keepass/、repository/、bitwarden/service/）；
@@ -9,6 +9,9 @@ package takagi.ru.monica.domain.entrymapping
  */
 interface VaultWriteMapping {
     val target: VaultWriteTarget
+
+    /** 写通道；未显式声明时沿用既有 [DefaultWriteRoute]。 */
+    val route: VaultWriteRoute get() = DefaultWriteRoute
 
     /** 逐角色结局声明，键必须为 [EntryFieldRole].entries 全集。 */
     val declarations: Map<EntryFieldRole, FieldOutcome>

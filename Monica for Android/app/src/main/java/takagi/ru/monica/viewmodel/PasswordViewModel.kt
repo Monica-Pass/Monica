@@ -57,8 +57,16 @@ import takagi.ru.monica.repository.KeePassCompatibilityBridge
 import takagi.ru.monica.repository.KeePassWorkspaceRepository
 import takagi.ru.monica.repository.CustomFieldRepository
 import takagi.ru.monica.repository.MdbxStoredFolderEntry
+import takagi.ru.monica.repository.MdbxPasswordEditorWriteMapping
+import takagi.ru.monica.repository.MdbxPasswordFolderMoveCancelledException
+import takagi.ru.monica.repository.MdbxPasswordFolderMovePartialException
 import takagi.ru.monica.repository.MdbxWriteMapping
+import takagi.ru.monica.repository.MdbxNativeCommitStateUnknownException
+import takagi.ru.monica.repository.PasswordMoveBindingRestoreFailure
+import takagi.ru.monica.repository.PasswordMoveBindingRestoreResult
 import takagi.ru.monica.repository.PasswordRepository
+import takagi.ru.monica.repository.hasSameMoveBinding
+import takagi.ru.monica.repository.requireNativeMdbxEditorWriteWithinLimit
 import takagi.ru.monica.repository.SecureItemRepository
 import takagi.ru.monica.steam.data.SteamExternalMaFileContract
 import takagi.ru.monica.repository.asMdbxBatchCopy
@@ -82,6 +90,7 @@ import takagi.ru.monica.data.model.toStorageTarget
 import takagi.ru.monica.ui.model.SecretValueState
 import takagi.ru.monica.ui.model.plainValueOrEmpty
 import takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException
+import takagi.ru.monica.ui.password.PasswordMoveRollbackIncompleteException
 import takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException
 import takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate
 import takagi.ru.monica.ui.password.PasswordRebindingMoveOutcome
@@ -481,6 +490,7 @@ class PasswordViewModel internal constructor(
         listOf(
             KeePassWriteMapping,
             MdbxWriteMapping,
+            MdbxPasswordEditorWriteMapping,
             BitwardenWriteMapping,
             MonicaLocalWriteMapping,
         )
@@ -2804,6 +2814,19 @@ class PasswordViewModel internal constructor(
         }
     }
 
+    private fun PasswordEntry.moveBindingToMonicaCategory(categoryId: Long?) = copy(
+        categoryId = categoryId,
+        keepassDatabaseId = null,
+        keepassGroupPath = null,
+        keepassEntryUuid = null,
+        keepassGroupUuid = null,
+        bitwardenVaultId = null,
+        bitwardenCipherId = null,
+        bitwardenFolderId = null,
+        bitwardenRevisionDate = null,
+        bitwardenLocalModified = false,
+    )
+
     suspend fun movePasswordsToCategoryAwait(
         ids: List<Long>,
         categoryId: Long?,
@@ -2819,21 +2842,22 @@ class PasswordViewModel internal constructor(
         val entries = repository.getPasswordsByIds(ids)
         // U7/R8 确认点：本流将删除的 KDBX 源之前确认降级；取消 → 中止（尚未执行任何变更）。
         confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, entries, MonicaLocalTarget, "category move")
-        repository.updateCategoryForPasswords(ids, categoryId)
+        val targetEntries = entries.map { it.moveBindingToMonicaCategory(categoryId) }
+        repository.updatePasswordMoveBindings(targetEntries, entries)
         // Moving a password to a Monica category must stay local-only.
         // Category linkage may be used by other sync workflows, but it must not
         // silently convert password ownership during a local move action.
-        repository.updateKeePassDatabaseForPasswords(ids, null)
         // U7/R-C：删源收尾——再核验 + 按流回滚 + 失败浮现（此前返回值被忽略）。
-        finishCategoryMoveSourceDeletion(entries)
+        finishCategoryMoveSourceDeletion(entries, targetEntries)
     }
 
     /** U7/R-C：rebind 收尾结局 → 结果面类型化异常（中止 = 双保留；删源失败 = 双保留）。 */
-    private suspend fun finishCategoryMoveSourceDeletion(entries: List<PasswordEntry>) {
+    private suspend fun finishCategoryMoveSourceDeletion(entries: List<PasswordEntry>,
+        targetEntries: List<PasswordEntry>) {
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            restoreOriginals = { repository.updatePasswordEntries(entries) },
+            restoreOriginals = { repository.restorePasswordMoveBindingsBestEffort(entries, targetEntries) },
             verifySourcesFreshForDeletion = {
-                passwordMoveSourcesFreshForDeletion(entries) { it.keepassDatabaseId == null }
+                passwordMoveSourcesFreshForDeletion(entries, targetEntries)
             },
             deleteSources = { deleteMovedKeePassPasswordSources(entries, "category") },
         )
@@ -2894,13 +2918,15 @@ class PasswordViewModel internal constructor(
      */
     private suspend fun passwordMoveSourcesFreshForDeletion(
         entries: List<PasswordEntry>,
-        expectMovedBinding: (PasswordEntry) -> Boolean = { true },
+        expectedMovedEntries: List<PasswordEntry>,
     ): Boolean {
         if (!SessionManager.isUnlocked.value) return false
+        val expectedById = expectedMovedEntries.associateBy(PasswordEntry::id)
         val byId = repository.getPasswordsByIds(entries.map(PasswordEntry::id)).associateBy(PasswordEntry::id)
         return entries.all { entry ->
             val current = byId[entry.id] ?: return@all false
-            expectMovedBinding(current)
+            val expected = expectedById[entry.id] ?: return@all false
+            current.hasSameMoveBinding(expected)
         }
     }
 
@@ -2910,39 +2936,46 @@ class PasswordViewModel internal constructor(
         sourceDeleteGate: PasswordMoveSourceDeleteGate? = null
     ): Result<Int> {
         if (ids.isEmpty()) return Result.success(0)
-        return runCatching {
+        return try {
             val entries = repository.getPasswordsByIds(ids)
             val keepassEntries = entries.filter { it.keepassDatabaseId != null }
-            if (keepassEntries.isEmpty()) return@runCatching 0
+            if (keepassEntries.isEmpty()) {
+                Result.success(0)
+            } else {
+                // U7/R8 确认点：原库直移 callee 删源内嵌，确认必须先于该分支。
+                confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, keepassEntries, MonicaLocalTarget, "KeePass move to Monica local")
 
-            // U7/R8 确认点：原库直移 callee 删源内嵌，确认必须先于该分支。
-            confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, keepassEntries, MonicaLocalTarget, "KeePass move to Monica local")
+                val nativeEntries = keepassEntries.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.id) }
+                if (nativeEntries.isNotEmpty()) {
+                    transferOriginalKeePassPasswords(nativeEntries) { buildMonicaLocalCopy(it, categoryId) }
+                    val remaining = keepassEntries - nativeEntries.toSet()
+                    val moved = nativeEntries.size +
+                        moveKeePassPasswordsToMonicaCategoryAwait(remaining.map { it.id }, categoryId, sourceDeleteGate).getOrThrow()
+                    Result.success(moved)
+                } else {
+                    val targetEntries = keepassEntries.map { it.moveBindingToMonicaCategory(categoryId) }
+                    repository.updatePasswordMoveBindings(targetEntries, keepassEntries)
 
-            val nativeEntries = keepassEntries.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.id) }
-            if (nativeEntries.isNotEmpty()) {
-                transferOriginalKeePassPasswords(nativeEntries) { buildMonicaLocalCopy(it, categoryId) }
-                val remaining = keepassEntries - nativeEntries.toSet()
-                return@runCatching nativeEntries.size + moveKeePassPasswordsToMonicaCategoryAwait(remaining.map { it.id }, categoryId, sourceDeleteGate).getOrThrow()
+                    // U7/R-C：删源收尾——再核验 + 按流回滚（此前仅布尔检查、无还原）。
+                    val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
+                        restoreOriginals = { repository.restorePasswordMoveBindingsBestEffort(keepassEntries, targetEntries) },
+                        verifySourcesFreshForDeletion = {
+                            passwordMoveSourcesFreshForDeletion(keepassEntries, targetEntries)
+                        },
+                        deleteSources = { deleteMovedKeePassPasswordSources(keepassEntries, "monica_local") },
+                    )
+                    requireRebindingMoveClosedOrThrow(
+                        outcome,
+                        abortedMessage = "Move to Monica local aborted before KeePass source deletion; originals preserved",
+                        deleteFailedMessage = "KeePass source cleanup failed after moving password to Monica local; originals preserved",
+                    )
+                    Result.success(keepassEntries.size)
+                }
             }
-
-            val originals = repository.getPasswordsByIds(keepassEntries.map { it.id })
-            repository.updateCategoryForPasswords(keepassEntries.map { it.id }, categoryId)
-            repository.updateKeePassDatabaseForPasswords(keepassEntries.map { it.id }, null)
-
-            // U7/R-C：删源收尾——再核验 + 按流回滚（此前仅布尔检查、无还原）。
-            val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-                restoreOriginals = { repository.updatePasswordEntries(originals) },
-                verifySourcesFreshForDeletion = {
-                    passwordMoveSourcesFreshForDeletion(keepassEntries) { it.keepassDatabaseId == null }
-                },
-                deleteSources = { deleteMovedKeePassPasswordSources(keepassEntries, "monica_local") },
-            )
-            requireRebindingMoveClosedOrThrow(
-                outcome,
-                abortedMessage = "Move to Monica local aborted before KeePass source deletion; originals preserved",
-                deleteFailedMessage = "KeePass source cleanup failed after moving password to Monica local; originals preserved",
-            )
-            keepassEntries.size
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
         }
     }
     
@@ -3100,6 +3133,24 @@ class PasswordViewModel internal constructor(
         )
     }
 
+    suspend fun preflightMdbxFolderMoveAwait(
+        entries: List<PasswordEntry>,
+        databaseId: Long,
+        folderIdsByPasswordId: Map<Long, String?>,
+    ) {
+        if (entries.isEmpty()) return
+        val transfer = MdbxListTransfer(requireNotNull(appContext))
+        val target = takagi.ru.monica.credentialexchange.ImportDestination(
+            takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, databaseId)
+        val crossStore = entries.filter { it.mdbxDatabaseId != databaseId }
+        val preflight = transfer.preflight(crossStore, target, folderIdsByPasswordId)
+        if (preflight.failures.isNotEmpty()) {
+            throw PasswordMoveAbortedSourcesPreservedException(
+                "MDBX move aborted by preflight; originals preserved"
+            )
+        }
+    }
+
     suspend fun movePasswordsToMdbxFoldersAwait(
         databaseId: Long,
         folderIdsByPasswordId: Map<Long, String?>,
@@ -3108,31 +3159,246 @@ class PasswordViewModel internal constructor(
         if (folderIdsByPasswordId.isEmpty()) return
         val entries = repository.getPasswordsByIds(folderIdsByPasswordId.keys.toList())
         check(entries.size == folderIdsByPasswordId.size) { "The selection changed; refresh and try again" }
-        val (sameVault, crossStore) = entries.partition { it.mdbxDatabaseId == databaseId }
-        // U7/R8 确认点：跨库部分经校验式可移植传输复制，删源内嵌于传输；确认必须先于
-        // 任何变更。同库改夹不删源，不入门。
-        confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, crossStore, MdbxTarget, "MDBX move")
-        if (sameVault.isNotEmpty()) repository.updatePasswordEntries(sameVault.map {
-            it.copy(mdbxFolderId = folderIdsByPasswordId[it.id], categoryId = null)
-        })
+        var sameVault = entries.filter { it.mdbxDatabaseId == databaseId }
+        var crossStore = entries.filter { it.mdbxDatabaseId != databaseId }
         val transfer = MdbxListTransfer(requireNotNull(appContext))
         val target = takagi.ru.monica.credentialexchange.ImportDestination(
             takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, databaseId)
-        crossStore.forEach { transfer.password(it, target, folderIdsByPasswordId[it.id]) }
+        val preflight = transfer.preflight(crossStore, target, folderIdsByPasswordId)
+        if (preflight.failures.isNotEmpty()) {
+            throw PasswordMoveAbortedSourcesPreservedException(
+                "MDBX move aborted by preflight; originals preserved"
+            )
+        }
+        // U7/R8 确认点：跨库部分经校验式可移植传输复制，删源内嵌于传输；确认必须先于
+        // 任何变更。同库改夹不删源，不入门。
+        confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, crossStore, MdbxTarget, "MDBX move")
+        val archivedIds = entries.filter { it.isArchived }.map { it.id }.toSet()
+        val archivedByDatabase = entries.filter { it.isArchived && it.mdbxDatabaseId != null }
+            .groupBy { requireNotNull(it.mdbxDatabaseId) }
+            .mapValues { (_, values) -> values.map { it.id }.toSet() }
+        val archivedNonMdbxIds = entries.filter { it.isArchived && it.mdbxDatabaseId == null }
+            .map { it.id }.toSet()
+        val expectedEntries = entries.associateBy { it.id }
+        var sameVaultCompleted = 0
+        var completedIds: Set<Long> = emptySet()
+        suspend fun transferCrossStoreAndMerge() {
+            try {
+                transfer.transfer(crossStore, target, folderIdsByPasswordId,
+                    onPasswordCommitted = { completedIds = completedIds + it },
+                    onPasswordUncertain = { completedIds = completedIds + it })
+            } catch (error: PasswordMovePartialSourcesException) {
+                if (sameVaultCompleted <= 0) throw error
+                throw PasswordMovePartialSourcesException(
+                    completed = error.completed + sameVaultCompleted,
+                    total = error.total + sameVaultCompleted,
+                    sourceDeleteFailed = error.sourceDeleteFailed,
+                    cause = error,
+                    sourceDeleted = error.sourceDeleted,
+                    sourceTotal = error.sourceTotal,
+                )
+            } catch (error: PasswordMoveAbortedSourcesPreservedException) {
+                if (sameVaultCompleted <= 0) throw error
+                throw PasswordMovePartialSourcesException(
+                    completed = sameVaultCompleted,
+                    total = entries.size,
+                    sourceDeleteFailed = false,
+                    cause = error,
+                    sourceDeleted = 0,
+                    sourceTotal = crossStore.size,
+                )
+            } catch (error: PasswordMoveSourceDeleteFailedException) {
+                if (sameVaultCompleted <= 0) throw error
+                throw PasswordMovePartialSourcesException(
+                    completed = sameVaultCompleted,
+                    total = entries.size,
+                    sourceDeleteFailed = true,
+                    cause = error,
+                    sourceDeleted = 0,
+                    sourceTotal = crossStore.size,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (unknown: MdbxNativeCommitStateUnknownException) {
+                throw unknown
+            } catch (error: Exception) {
+                if (sameVaultCompleted <= 0) throw error
+                throw PasswordMovePartialSourcesException(
+                    completed = sameVaultCompleted,
+                    total = entries.size,
+                    sourceDeleteFailed = false,
+                    cause = error,
+                    sourceDeleted = 0,
+                    sourceTotal = crossStore.size,
+                )
+            }
+        }
+        try {
+            try {
+                if (archivedIds.isNotEmpty()) {
+                    unarchivePasswordsAwait(archivedIds.toList())
+                    val refreshed = repository.getPasswordsByIds(entries.map { it.id })
+                    check(refreshed.size == entries.size) { "The selection changed; refresh and try again" }
+                    sameVault = refreshed.filter { it.mdbxDatabaseId == databaseId }
+                    crossStore = refreshed.filter { it.mdbxDatabaseId != databaseId }
+                }
+                if (sameVault.isNotEmpty()) {
+                    sameVaultCompleted = repository.moveMdbxPasswordsToFolder(sameVault, databaseId, folderIdsByPasswordId)
+                    completedIds = sameVault.map { it.id }.toSet()
+                    if (crossStore.isEmpty()) transfer.refreshAfterCommit(databaseId)
+                }
+                transferCrossStoreAndMerge()
+            } catch (cancelled: MdbxPasswordFolderMoveCancelledException) {
+                sameVaultCompleted = cancelled.completed
+                completedIds = cancelled.completedIds
+                throw cancelled
+            } catch (error: MdbxPasswordFolderMovePartialException) {
+                completedIds = error.completedIds
+                if (error.completed <= 0) {
+                    throw PasswordMoveAbortedSourcesPreservedException(error.message.orEmpty())
+                }
+                if (error.completed == error.total) {
+                    // Every native same-vault group committed; only Room bookkeeping failed.
+                    // Continue the remaining cross-store and supplementary work instead of
+                    // turning a fully committed password selection into an early batch abort.
+                    sameVaultCompleted = error.completed
+                    Log.w("PasswordViewModel", "MDBX move projection bookkeeping failed after commit")
+                    if (crossStore.isEmpty()) {
+                        transfer.refreshAfterCommit(databaseId)
+                        return
+                    }
+                    transferCrossStoreAndMerge()
+                    return
+                }
+                throw PasswordMovePartialSourcesException(
+                    completed = error.completed,
+                    total = entries.size,
+                    sourceDeleteFailed = false,
+                    cause = error,
+                    sourceDeleted = 0,
+                    sourceTotal = crossStore.size,
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            val rollback = withContext(NonCancellable) {
+                restoreMdbxMoveArchivesByDatabase(transfer, archivedByDatabase, completedIds, expectedEntries, archivedNonMdbxIds)
+            }
+            if (!rollback.isComplete) cancelled.addSuppressed(PasswordMoveRollbackIncompleteException(rollback))
+            throw cancelled
+        } catch (error: Exception) {
+            val rollback = withContext(NonCancellable) {
+                restoreMdbxMoveArchivesByDatabase(transfer, archivedByDatabase, completedIds, expectedEntries, archivedNonMdbxIds)
+            }
+            if (!rollback.isComplete) {
+                val incomplete = PasswordMoveRollbackIncompleteException(rollback)
+                incomplete.addSuppressed(error)
+                throw incomplete
+            }
+            throw error
+        }
     }
+
+    private suspend fun refreshAndRestoreMdbxMoveArchives(
+        transfer: MdbxListTransfer,
+        databaseId: Long,
+        ids: Set<Long>,
+        expectedEntries: Map<Long, PasswordEntry>,
+    ): PasswordMoveBindingRestoreResult {
+        try {
+            transfer.refresh(databaseId)
+        } catch (_: CancellationException) {
+            // The outer failure path already rethrows cancellation after restoration.
+        } catch (error: Exception) {
+            Log.w("PasswordViewModel", "MDBX move projection refresh failed: ${error.javaClass.simpleName}")
+        }
+        return restoreMdbxMoveArchives(ids, expectedEntries)
+    }
+
+    private suspend fun restoreMdbxMoveArchives(
+        ids: Set<Long>,
+        expectedEntries: Map<Long, PasswordEntry>,
+    ): PasswordMoveBindingRestoreResult =
+        restorePasswordMoveArchivesBestEffort(
+            ids = ids,
+            expectedEntries = expectedEntries,
+            load = repository::getPasswordEntryById,
+            archive = ::archiveSingleEntry,
+        )
 
     suspend fun moveMdbxPasswordsToMonicaCategoryAwait(
         entries: List<PasswordEntry>,
         categoryId: Long?,
         sourceDeleteGate: PasswordMoveSourceDeleteGate? = null
     ) {
+        val transfer = MdbxListTransfer(requireNotNull(appContext))
+        val target = takagi.ru.monica.credentialexchange.ImportDestination.Local
+        entries.forEach { require(it.mdbxDatabaseId != null) }
+        val preflight = transfer.preflight(entries, target,
+            entries.associate { it.id to categoryId?.let { category -> "folder:$category" } })
+        if (preflight.failures.isNotEmpty()) {
+            throw PasswordMoveAbortedSourcesPreservedException(
+                "MDBX move to Monica local aborted by preflight; originals preserved"
+            )
+        }
         // U7/R8 确认点：同上的可移植传输（删源内嵌）；Monica 本地目标当前零提示类结局。
         confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, entries, MonicaLocalTarget, "MDBX move to Monica local")
-        val transfer = MdbxListTransfer(requireNotNull(appContext))
-        entries.forEach { entry ->
-            require(entry.mdbxDatabaseId != null)
-            transfer.password(entry, takagi.ru.monica.credentialexchange.ImportDestination.Local, categoryId?.let { "folder:$it" })
+        val archivedByDatabase = entries.filter { it.isArchived }
+            .groupBy { requireNotNull(it.mdbxDatabaseId) }
+            .mapValues { (_, values) -> values.map { it.id }.toSet() }
+        val expectedEntries = entries.associateBy { it.id }
+        var transferEntries = entries
+        val committedIds = mutableSetOf<Long>()
+        try {
+            if (archivedByDatabase.isNotEmpty()) {
+                unarchivePasswordsAwait(archivedByDatabase.values.flatten().toList())
+                val refreshed = repository.getPasswordsByIds(entries.map { it.id })
+                check(refreshed.size == entries.size) { "The selection changed; refresh and try again" }
+                transferEntries = refreshed
+            }
+            transfer.transfer(transferEntries, target,
+                transferEntries.associate { it.id to categoryId?.let { category -> "folder:$category" } },
+                onPasswordCommitted = { committedIds += it },
+                onPasswordUncertain = { committedIds += it })
+        } catch (cancelled: CancellationException) {
+            val rollback = withContext(NonCancellable) {
+                restoreMdbxMoveArchivesByDatabase(transfer, archivedByDatabase, committedIds, expectedEntries)
+            }
+            if (!rollback.isComplete) cancelled.addSuppressed(PasswordMoveRollbackIncompleteException(rollback))
+            throw cancelled
+        } catch (error: Exception) {
+            val rollback = withContext(NonCancellable) {
+                restoreMdbxMoveArchivesByDatabase(transfer, archivedByDatabase, committedIds, expectedEntries)
+            }
+            if (!rollback.isComplete) {
+                val incomplete = PasswordMoveRollbackIncompleteException(rollback)
+                incomplete.addSuppressed(error)
+                throw incomplete
+            }
+            throw error
         }
+    }
+
+    private suspend fun restoreMdbxMoveArchivesByDatabase(
+        transfer: MdbxListTransfer,
+        archivedByDatabase: Map<Long, Set<Long>>,
+        committedIds: Set<Long>,
+        expectedEntries: Map<Long, PasswordEntry>,
+        archivedNonMdbxIds: Set<Long> = emptySet(),
+    ): PasswordMoveBindingRestoreResult {
+        val restored = mutableListOf<Long>()
+        val alreadyRestored = mutableListOf<Long>()
+        val failures = mutableListOf<PasswordMoveBindingRestoreFailure>()
+        archivedByDatabase.forEach { (databaseId, ids) ->
+            val result = refreshAndRestoreMdbxMoveArchives(transfer, databaseId, ids - committedIds, expectedEntries)
+            restored += result.restoredEntryIds
+            alreadyRestored += result.alreadyRestoredEntryIds
+            failures += result.failures
+        }
+        val other = restoreMdbxMoveArchives(archivedNonMdbxIds - committedIds, expectedEntries)
+        restored += other.restoredEntryIds
+        alreadyRestored += other.alreadyRestoredEntryIds
+        failures += other.failures
+        return PasswordMoveBindingRestoreResult(restored, alreadyRestored, failures)
     }
 
 
@@ -3254,12 +3520,12 @@ class PasswordViewModel internal constructor(
                 updatedAt = now
             )
         }
-        repository.updatePasswordEntries(targetEntries)
+        repository.updatePasswordMoveBindings(targetEntries, entries)
         // U7/R-C：删源收尾——再核验 + 按流回滚 + 失败浮现（此前返回值被忽略）。
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            restoreOriginals = { repository.updatePasswordEntries(entries) },
+            restoreOriginals = { repository.restorePasswordMoveBindingsBestEffort(entries, targetEntries) },
             verifySourcesFreshForDeletion = {
-                passwordMoveSourcesFreshForDeletion(entries) { it.bitwardenVaultId == vaultId }
+                passwordMoveSourcesFreshForDeletion(entries, targetEntries)
             },
             deleteSources = { deleteMovedKeePassPasswordSources(entries, "bitwarden") },
         )
@@ -4218,6 +4484,10 @@ class PasswordViewModel internal constructor(
         }
     }
 
+    private suspend fun archivePasswordsAwait(ids: List<Long>) {
+        archivePasswordsInternal(ids)
+    }
+
     suspend fun unarchivePasswordsAwait(ids: List<Long>) {
         unarchivePasswordsInternal(ids)
     }
@@ -4782,6 +5052,12 @@ class PasswordViewModel internal constructor(
             takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, databaseId)
         val conflicts = if (copy) emptySet() else findMdbxReplicaTargetConflictIds(items,
             secureRepository.getAllItemsIncludingArchived().first(), databaseId, folderId)
+        val transferable = items.filter { it.id !in conflicts }
+        val preflight = transfer.preflight(transferable, target, folderId, copy)
+        if (preflight.failures.isNotEmpty()) {
+            Log.w("PasswordViewModel", "MDBX secure-item batch preflight rejected the selection")
+            return MdbxSecureItemBatchResult(0, items.size)
+        }
         var success = 0
         val same = items.filter { !copy && it.mdbxDatabaseId == databaseId && it.id !in conflicts }
         if (same.isNotEmpty()) {
@@ -4790,11 +5066,13 @@ class PasswordViewModel internal constructor(
                 secureRepository.updateItems(current.map { it.copy(mdbxFolderId = folderId, categoryId = null) })
                 success += same.size
             } catch (cancelled: CancellationException) { throw cancelled }
+            catch (unknown: MdbxNativeCommitStateUnknownException) { throw unknown }
             catch (failure: Exception) { Log.w("PasswordViewModel", "Native folder move failed: ${failure.javaClass.simpleName}") }
         }
         items.filter { it.id !in conflicts && it !in same }.forEach { source ->
             try { transfer.item(source, target, folderId, copy); success++ }
             catch (cancelled: CancellationException) { throw cancelled }
+            catch (unknown: MdbxNativeCommitStateUnknownException) { throw unknown }
             catch (failure: Exception) { Log.w("PasswordViewModel", "Verified MDBX transfer failed: ${failure.javaClass.simpleName}") }
         }
         return MdbxSecureItemBatchResult(success, items.size - success)
@@ -4848,16 +5126,10 @@ class PasswordViewModel internal constructor(
      * - 本函数仅服务 MDBX 目标复制（`newPassword.mdbxDatabaseId == null` 即跳过，
      *   见下 MDBX-only 守卫）；KeePass/Monica 本地/Bitwarden 目标复制不克隆绑定 TOTP，
      *   条目上 authenticatorKey 仍随基础字段通道随行。
-     * - 删源结局核实结论（U6 首项，声明不盲改）：
-     *   - rebind 型移动（`movePasswordsToMdbxFoldersAwait` 的 Room 行原 id 更新、
-     *     `finalizePasswordsWrittenToKeePassAwait` 的投影重绑、分类内移动）保持
-     *     Room 行 id 不变——SecureItem（TOTP/笔记，itemData JSON `boundPasswordId`）
-     *     与 PasskeyEntry（`boundPasswordId` 列，无外键）的反向引用继续有效，无孤儿。
-     *   - 复制后删源型移动（`moveBitwardenPasswordToMonicaLocal` 源行硬删、KDBX 原库
-     *     源移动经 `transferOriginalKeePassPasswords` 新建后删 KDBX 原条目）不会重绑/
-     *     清理指向源 id 的 SecureItem/PasskeyEntry——引用静默悬空（无外键、无删除级联）。
-     *     按边界声明为 BOUND_RELATIONS 的 Notice 候选结局，本轮不修复（重绑/提示归
-     *     U7 删源前确认门与回滚口径），此处仅作口径记录。
+     * - 跨库移动由 `DatabaseManagerRepository.preflightTransfer` 在确认与写入前安全拒绝
+     *   无法随迁的绑定关系；复制不删源，因此源库反向引用继续有效。
+     * - 同库改夹保留 Room id 与原生身份，不需要重绑；本函数只在复制产生新 MDBX 密码后
+     *   把绑定 TOTP 克隆到目标库并改绑到新密码 id。
      */
     suspend fun copyBoundTotpsForPasswordCopies(idPairs: List<Pair<Long, Long>>): Int {
         val secureRepository = secureItemRepository ?: return 0
@@ -5689,6 +5961,21 @@ class PasswordViewModel internal constructor(
             val saved = mutableSetOf<Long>()
             val owners = mutableListOf<Long>()
             val assignedProjects = mutableMapOf<String, MutableSet<String>>()
+            // Validate every direct MDBX editor batch before any destination can write.
+            destinations.filterIsInstance<StorageTarget.Mdbx>().forEach { target ->
+                val scopeRows = all.filter { it.toStorageTarget().storageScopeKey() == target.storageScopeKey() }
+                val exactRows = scopeRows.filter { it.toStorageTarget().stableKey == target.stableKey }
+                val targetRows = exactRows.ifEmpty {
+                    if (destinations.count { it.storageScopeKey() == target.storageScopeKey() } == 1) scopeRows else emptyList()
+                }
+                val originals = rows.map { row -> targetRows.firstOrNull { it.id == row.password.originalEntryId }
+                    ?: targetRows.singleOrNull {
+                        takagi.ru.monica.data.model.ProjectCredentialGroup.read(fieldsById[it.id].orEmpty())?.passwordId == row.password.id
+                    }
+                }
+                val removed = targetRows.filter { it.id in originalIds && it.id !in originals.mapNotNull { old -> old?.id } }
+                requireNativeMdbxEditorWriteWithinLimit(rows.size, removed.size)
+            }
             for (target in destinations) {
                 val scopeRows = all.filter { it.toStorageTarget().storageScopeKey() == target.storageScopeKey() && it.id !in saved }
                 val exactRows = scopeRows.filter { it.toStorageTarget().stableKey == target.stableKey }
@@ -5723,6 +6010,7 @@ class PasswordViewModel internal constructor(
                             embeddedContentSave.initialFields(finalFields[index], fieldsById[existing?.id].orEmpty()) else finalFields[index]
                     }
                     val removed = targetRows.filter { it.id in originalIds && it.id !in originals.mapNotNull { old -> old?.id } }.map { it.id }
+                    requireNativeMdbxEditorWriteWithinLimit(rows.size, removed.size)
                     val committed = if (destinations.size == 1) editor.saveLocally(target.databaseId, batch, removed)
                         else editor.save(target.databaseId, batch, removed)
                     nativeBatchCommitted = true

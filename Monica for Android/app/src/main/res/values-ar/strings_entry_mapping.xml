@@ -33,7 +33,16 @@
     </plurals>
 
     <string name="entry_mapping_move_aborted_sources_preserved">تم إلغاء النقل — تم الاحتفاظ بالإدخالات الأصلية.</string>
+    <string name="entry_mapping_move_rollback_incomplete">تم إلغاء النقل، لكن تعذرت استعادة بعض حالات الإدخالات الأصلية. أعد التحميل وراجع الإدخالات قبل إعادة المحاولة.</string>
     <string name="entry_mapping_move_source_delete_failed">اكتمل النقل، لكن فشل حذف الإدخالات الأصلية — تم الاحتفاظ بالأصول مع النسخ.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="zero">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+        <item quantity="one">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+        <item quantity="two">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+        <item quantity="few">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+        <item quantity="many">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+        <item quantity="other">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+    </plurals>
     <string name="entry_mapping_role_title">العنوان</string>
     <string name="entry_mapping_role_username">اسم المستخدم</string>
     <string name="entry_mapping_role_password">كلمة المرور</string>

@@ -57,6 +57,7 @@ class BitwardenSyncService(
     private val sessionIsActive: ((Long, SymmetricCryptoKey) -> Boolean)? = null,
     private val transportIsActive: ((BitwardenVault) -> Boolean)? = null,
     private val publication: (suspend (BitwardenVault, SymmetricCryptoKey, suspend () -> Unit) -> Unit)? = null,
+    degradationSink: BitwardenMappingDegradationSink? = null,
 ) {
     
     companion object {
@@ -81,7 +82,13 @@ class BitwardenSyncService(
     
     // 多类型 Cipher 同步处理器
     private val cipherSyncProcessor = CipherSyncProcessor(context)
-    private val cipherUploadProcessor = CipherUploadProcessor(context, apiManager, sessionIsActive, transportIsActive)
+    private val cipherUploadProcessor = CipherUploadProcessor(
+        context,
+        apiManager,
+        sessionIsActive,
+        transportIsActive,
+        degradationSink,
+    )
     private val cipherSourceStore = BitwardenCipherSourceStore(context)
     private val passwordHistoryStore by lazy { BitwardenPasswordHistoryStore(context) }
 

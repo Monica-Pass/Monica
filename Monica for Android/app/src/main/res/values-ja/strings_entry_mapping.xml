@@ -18,7 +18,11 @@
     </plurals>
 
     <string name="entry_mapping_move_aborted_sources_preserved">移動をキャンセルしました — 元エントリは保持されています。</string>
+    <string name="entry_mapping_move_rollback_incomplete">移動をキャンセルしましたが、元のエントリの状態の一部を復元できませんでした。再読み込みしてエントリを確認してから、もう一度お試しください。</string>
     <string name="entry_mapping_move_source_delete_failed">移動は完了しましたが、元エントリの削除に失敗しました — 元エントリはコピーとともに保持されています。</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="other">一部移動：元の%2$d件のうち%1$d件を削除し、%3$d件を保持しました。</item>
+    </plurals>
     <string name="entry_mapping_role_title">タイトル</string>
     <string name="entry_mapping_role_username">ユーザー名</string>
     <string name="entry_mapping_role_password">パスワード</string>

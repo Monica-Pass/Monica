@@ -244,11 +244,12 @@ class MappingDegradationSummaryTest {
             "entry_mapping_degradation_dialog_message",
             "entry_mapping_degradation_dialog_overflow",
             "entry_mapping_copy_degradation_summary",
+            "entry_mapping_move_partial_source_outcome",
         )
         val base = entryMappingPlurals("values")
-        assertEquals("base must declare the three count strings as plurals", countStringNames, base.keys)
+        assertEquals("base must declare the four count strings as plurals", countStringNames, base.keys)
         val baseMessage = base.getValue("entry_mapping_degradation_dialog_message")
-        assertEquals("English needs a singular and a plural form", setOf("one", "other"), baseMessage.keys)
+        assertEquals("English needs singular, plural and many forms", setOf("one", "other", "many"), baseMessage.keys)
         assertTrue(
             "English singular must differ from plural (no \"1 entries\")",
             baseMessage.getValue("one") != baseMessage.getValue("other"),
@@ -267,7 +268,11 @@ class MappingDegradationSummaryTest {
                     assertTrue("$directory/$name/$quantity must not be blank", text.isNotBlank())
                     assertEquals(
                         "$directory/$name/$quantity format args",
-                        listOf("%1\$d"),
+                        if (name == "entry_mapping_move_partial_source_outcome") {
+                            listOf("%1\$d", "%2\$d", "%3\$d")
+                        } else {
+                            listOf("%1\$d")
+                        },
                         formatTokens(text),
                     )
                 }

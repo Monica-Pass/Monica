@@ -6,6 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import takagi.ru.monica.bitwarden.service.BitwardenWriteMapping
 import takagi.ru.monica.keepass.KeePassWriteMapping
+import takagi.ru.monica.repository.MdbxNativeEditorRoute
+import takagi.ru.monica.repository.MdbxPasswordEditorWriteMapping
 import takagi.ru.monica.repository.MdbxWriteMapping
 
 /**
@@ -26,7 +28,7 @@ import takagi.ru.monica.repository.MdbxWriteMapping
 class EntryMappingConsistencyTest {
 
     private val registry = EntryFieldMappingRegistry(
-        listOf(KeePassWriteMapping, MdbxWriteMapping, BitwardenWriteMapping, MonicaLocalWriteMapping)
+        listOf(KeePassWriteMapping, MdbxWriteMapping, MdbxPasswordEditorWriteMapping, BitwardenWriteMapping, MonicaLocalWriteMapping)
     )
 
     @Test
@@ -35,6 +37,16 @@ class EntryMappingConsistencyTest {
             setOf(KeePassTarget, MdbxTarget, BitwardenTarget, MonicaLocalTarget),
             registry.registeredTargets,
         )
+    }
+
+    @Test
+    fun `mdbx routes coexist without adding a fifth target`() {
+        assertEquals(
+            setOf(DefaultWriteRoute, MdbxNativeEditorRoute),
+            registry.routesFor(MdbxTarget),
+        )
+        assertSame(MdbxWriteMapping, registry.requireMappingFor(MdbxTarget))
+        assertSame(MdbxPasswordEditorWriteMapping, registry.requireMappingFor(MdbxTarget, MdbxNativeEditorRoute))
     }
 
     @Test

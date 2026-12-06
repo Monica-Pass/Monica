@@ -186,23 +186,3 @@ internal fun verifyMdbxManagerObject(vault: MdbxVault, id: String, expected: Mdb
         check(labels(actual) == labels(expected)) { "Label verification failed. The source was retained." }
     } finally { actual.clear() }
 }
-
-internal fun moveMdbxManagerObject(vault: MdbxVault, expected: MdbxNativeObjectSummary, folderId: String?) {
-    val revision = vault.getVaultRevision()
-    val current = requireNotNull(vault.getObjectSummary(expected.id))
-    check(current.nativeBrowserSummary() == expected && !current.deleted) { "The source changed. Refresh and try again." }
-    val target = folderId ?: Mdbx2VaultSessionExecutor.rootProjectId(vault.info().vaultId)
-    if (current.collectionId == target) return
-    val createRoot = folderId == null && vault.getCollectionSummary(target) == null
-    check(createRoot || vault.getCollectionSummary(target)?.deleted == false) { "The destination folder no longer exists." }
-    val commands = buildList {
-            if (createRoot) add(MdbxWriteCommand.CreateProject(target, Mdbx2VaultSessionExecutor.ROOT_PROJECT_TITLE))
-            add(MdbxWriteCommand.MoveEntry(expected.id, current.collectionId, target))
-            if (expected.version == 1u) {
-                val payload = vault.revealObjectWithLimits(expected.id, MdbxObjectDisclosureLimits(4uL * 1024uL * 1024uL)).`object`!!.payloadJson
-                val updated = managerPayloadInFolder(payload, folderId)
-                if (updated != payload) add(MdbxWriteCommand.UpdateEntry(expected.id, target, expected.type, expected.title, updated))
-            }
-        }
-    vault.commitNativeOperation(revision, "manager-move-entry", commands)
-}

@@ -4,6 +4,11 @@ import takagi.ru.monica.data.explicitPasswordGroupId
 import android.util.Log
 import takagi.ru.monica.autofill_ng.AutofillScope
 import takagi.ru.monica.autofill_ng.includesKeePass
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
@@ -28,6 +33,65 @@ import takagi.ru.monica.data.model.isExternalSteamMaFileEntry
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+
+internal fun requireNativeMdbxEditorWriteWithinLimit(rowCount: Int, removedCount: Int) {
+    require(rowCount >= 0 && removedCount >= 0 && rowCount.toLong() + removedCount <= 256L) {
+        "MDBX native writes are limited to 256 rows including removals; split the batch before saving."
+    }
+}
+
+internal class MdbxPasswordFolderMovePartialException(
+    val completed: Int,
+    val total: Int,
+    val completedIds: Set<Long>,
+    cause: Exception,
+) : IllegalStateException(cause.message, cause)
+
+internal class MdbxPasswordFolderMoveCancelledException(
+    val completed: Int,
+    val total: Int,
+    val completedIds: Set<Long>,
+    cause: CancellationException,
+) : CancellationException(cause.message) {
+    init { initCause(cause) }
+}
+
+internal enum class PasswordMoveBindingRestoreFailureReason {
+    MISSING,
+    DELETED_OR_UNSUPPORTED,
+    CONFLICT,
+    WRITE_FAILED,
+}
+
+internal data class PasswordMoveBindingRestoreFailure(
+    val entryId: Long,
+    val reason: PasswordMoveBindingRestoreFailureReason,
+    val cause: Throwable? = null,
+)
+
+internal data class PasswordMoveBindingRestoreResult(
+    val restoredEntryIds: List<Long> = emptyList(),
+    val alreadyRestoredEntryIds: List<Long> = emptyList(),
+    val failures: List<PasswordMoveBindingRestoreFailure> = emptyList(),
+) {
+    val isComplete: Boolean get() = failures.isEmpty()
+}
+
+private sealed interface PasswordMoveBindingRestoreStep {
+    data object Restored : PasswordMoveBindingRestoreStep
+    data object AlreadyRestored : PasswordMoveBindingRestoreStep
+    data class Failed(val reason: PasswordMoveBindingRestoreFailureReason) : PasswordMoveBindingRestoreStep
+}
+
+internal fun PasswordEntry.hasSameMoveBinding(other: PasswordEntry): Boolean =
+    categoryId == other.categoryId &&
+        keepassDatabaseId == other.keepassDatabaseId && keepassGroupPath == other.keepassGroupPath &&
+        keepassEntryUuid == other.keepassEntryUuid && keepassGroupUuid == other.keepassGroupUuid &&
+        mdbxDatabaseId == other.mdbxDatabaseId && mdbxFolderId == other.mdbxFolderId &&
+        bitwardenVaultId == other.bitwardenVaultId && bitwardenCipherId == other.bitwardenCipherId &&
+        bitwardenFolderId == other.bitwardenFolderId && bitwardenRevisionDate == other.bitwardenRevisionDate &&
+        bitwardenLocalModified == other.bitwardenLocalModified && replicaGroupId == other.replicaGroupId &&
+        isArchived == other.isArchived && archivedAt == other.archivedAt && isDeleted == other.isDeleted
 
 /**
  * Repository for password entries
@@ -239,6 +303,116 @@ class PasswordRepository(
         passwordEntryDao.updateCategoryForPasswords(ids, categoryId)
     }
 
+    /** Strict forward rebind: compare-and-set inside one Room transaction. */
+    suspend fun updatePasswordMoveBindings(entries: List<PasswordEntry>, expectedEntries: List<PasswordEntry>) {
+        if (entries.isEmpty()) return
+        requireRoomIds(entries.map { it.id })
+        val expectedById = requireExpectedMoveBindings(entries, expectedEntries)
+        commitLocalPasswordSave {
+            entries.forEach { entry ->
+                val expected = expectedById.getValue(entry.id)
+                val current = requireNotNull(passwordEntryDao.getPasswordEntryById(entry.id)) {
+                    "Password row disappeared before the move could update its binding"
+                }
+                check(!current.isDeleted && current.mdbxDatabaseId == null && entry.mdbxDatabaseId == null &&
+                    current.hasSameMoveBinding(expected)) {
+                    "Password binding changed during the move; reload before retrying"
+                }
+                check(updatePasswordMoveBindingRow(entry) == 1) {
+                    "Password row disappeared before the move could update its binding"
+                }
+            }
+        }
+    }
+
+    /**
+     * Rollback is best-effort per row: a missing or concurrently changed row must not prevent
+     * other surviving rows from recovering their original bindings. Credential content is never
+     * written, and cancellation still escapes immediately.
+     */
+    internal suspend fun restorePasswordMoveBindingsBestEffort(
+        originals: List<PasswordEntry>,
+        expectedMovedEntries: List<PasswordEntry>,
+    ): PasswordMoveBindingRestoreResult {
+        if (originals.isEmpty()) return PasswordMoveBindingRestoreResult()
+        requireRoomIds(originals.map { it.id })
+        val expectedById = requireExpectedMoveBindings(originals, expectedMovedEntries)
+        val restored = mutableListOf<Long>()
+        val alreadyRestored = mutableListOf<Long>()
+        val failures = mutableListOf<PasswordMoveBindingRestoreFailure>()
+        originals.forEach { original ->
+            val expected = expectedById.getValue(original.id)
+            try {
+                val step = commitLocalPasswordSave {
+                    val current = passwordEntryDao.getPasswordEntryById(original.id)
+                    when {
+                        current == null -> PasswordMoveBindingRestoreStep.Failed(
+                            PasswordMoveBindingRestoreFailureReason.MISSING,
+                        )
+                        current.isDeleted || current.mdbxDatabaseId != null || original.mdbxDatabaseId != null ->
+                            PasswordMoveBindingRestoreStep.Failed(
+                                PasswordMoveBindingRestoreFailureReason.DELETED_OR_UNSUPPORTED,
+                            )
+                        current.hasSameMoveBinding(original) -> PasswordMoveBindingRestoreStep.AlreadyRestored
+                        !current.hasSameMoveBinding(expected) -> PasswordMoveBindingRestoreStep.Failed(
+                            PasswordMoveBindingRestoreFailureReason.CONFLICT,
+                        )
+                        updatePasswordMoveBindingRow(original) != 1 -> PasswordMoveBindingRestoreStep.Failed(
+                            PasswordMoveBindingRestoreFailureReason.MISSING,
+                        )
+                        else -> PasswordMoveBindingRestoreStep.Restored
+                    }
+                }
+                when (step) {
+                    PasswordMoveBindingRestoreStep.Restored -> restored += original.id
+                    PasswordMoveBindingRestoreStep.AlreadyRestored -> alreadyRestored += original.id
+                    is PasswordMoveBindingRestoreStep.Failed ->
+                        failures += PasswordMoveBindingRestoreFailure(original.id, step.reason)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                failures += PasswordMoveBindingRestoreFailure(
+                    original.id,
+                    PasswordMoveBindingRestoreFailureReason.WRITE_FAILED,
+                    error,
+                )
+            }
+        }
+        return PasswordMoveBindingRestoreResult(restored, alreadyRestored, failures)
+    }
+
+    private fun requireExpectedMoveBindings(
+        entries: List<PasswordEntry>,
+        expectedEntries: List<PasswordEntry>,
+    ): Map<Long, PasswordEntry> {
+        require(entries.size == expectedEntries.size)
+        val expectedById = expectedEntries.associateBy(PasswordEntry::id)
+        require(expectedById.size == expectedEntries.size)
+        require(entries.map(PasswordEntry::id).toSet() == expectedById.keys)
+        return expectedById
+    }
+
+    private suspend fun updatePasswordMoveBindingRow(entry: PasswordEntry): Int =
+        passwordEntryDao.updatePasswordMoveBinding(
+            id = entry.id,
+            categoryId = entry.categoryId,
+            keepassDatabaseId = entry.keepassDatabaseId,
+            keepassGroupPath = entry.keepassGroupPath,
+            keepassEntryUuid = entry.keepassEntryUuid,
+            keepassGroupUuid = entry.keepassGroupUuid,
+            mdbxDatabaseId = entry.mdbxDatabaseId,
+            mdbxFolderId = entry.mdbxFolderId,
+            bitwardenVaultId = entry.bitwardenVaultId,
+            bitwardenCipherId = entry.bitwardenCipherId,
+            bitwardenFolderId = entry.bitwardenFolderId,
+            bitwardenRevisionDate = entry.bitwardenRevisionDate,
+            bitwardenLocalModified = entry.bitwardenLocalModified,
+            replicaGroupId = entry.replicaGroupId,
+            isArchived = entry.isArchived,
+            archivedAt = entry.archivedAt,
+        )
+
     suspend fun updateBoundNoteId(id: Long, noteId: Long?) {
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(id)) {
             updatePasswordEntry(requireNotNull(getPasswordEntryById(id)).copy(boundNoteId = noteId)); return
@@ -271,6 +445,56 @@ class PasswordRepository(
         val rows = getPasswordsByIds(ids)
         require(rows.all { it.mdbxDatabaseId == databaseId }) { "Use a verified copy for cross-vault moves" }
         updatePasswordEntries(rows.map { it.copy(mdbxFolderId = folderId) })
+    }
+
+    /** Same-vault folder moves patch only folder/category fields; they never rebind ownership. */
+    suspend fun moveMdbxPasswordsToFolder(entries: List<PasswordEntry>, databaseId: Long,
+        folderIdsByPasswordId: Map<Long, String?>): Int {
+        if (entries.isEmpty()) return 0
+        require(entries.all { it.id in folderIdsByPasswordId }) { "Destination folder selection is incomplete" }
+        require(entries.all { it.mdbxDatabaseId == databaseId &&
+            passwordEntryDao.getPasswordEntryById(it.id)?.mdbxDatabaseId == databaseId }) {
+            "Use a verified copy for cross-vault moves"
+        }
+        val groups = entries.groupBy { folderIdsByPasswordId[it.id] }
+        groups.values.forEach { requireNativeMdbxEditorWriteWithinLimit(it.size, 0) }
+        var completed = 0
+        val completedIds = linkedSetOf<Long>()
+        try {
+            groups.forEach { (folderId, group) ->
+                currentCoroutineContext().ensureActive()
+                // Once a native group starts, finish its commit and Room bookkeeping before
+                // observing cancellation so completed IDs cannot be lost between the two writes.
+                withContext(NonCancellable) {
+                    var committedInGroup = 0
+                    try {
+                        requireNotNull(mdbxRepository).moveNativePasswordsToFolder(group, folderId) {
+                            // The native receipt is durable before publication or Room bookkeeping.
+                            // Record the whole group now so later failures cannot rearchive moved rows.
+                            committedInGroup = group.size
+                            completed += group.size
+                            completedIds += group.map { it.id }
+                        }
+                    } catch (unknown: MdbxNativeCommitStateUnknownException) {
+                        // The native state cannot be proven. Exclude these ids from archive
+                        // restoration rather than risk changing an already-committed group.
+                        completedIds += group.map { it.id }
+                        throw unknown
+                    }
+                    // Already-present folder assignments are successful no-ops with no native receipt.
+                    completed += group.size - committedInGroup
+                    commitLocalPasswordSave {
+                        passwordEntryDao.updateMdbxFolderForPasswords(group.map { it.id }, databaseId, folderId)
+                    }
+                }
+            }
+            currentCoroutineContext().ensureActive()
+        } catch (cancelled: CancellationException) {
+            throw MdbxPasswordFolderMoveCancelledException(completed, entries.size, completedIds.toSet(), cancelled)
+        } catch (error: Exception) {
+            throw MdbxPasswordFolderMovePartialException(completed, entries.size, completedIds.toSet(), error)
+        }
+        return completed
     }
 
     suspend fun updateKeePassGroupForPasswords(ids: List<Long>, databaseId: Long, groupPath: String) {
@@ -473,6 +697,7 @@ class PasswordRepository(
         require(entries.all { it.id == 0L && it.mdbxDatabaseId != null }) {
             "Native MDBX copies require new rows bound to an MDBX database"
         }
+        validateNativeMdbxBoundNoteCopies(entries)
         val ids = LongArray(entries.size)
         var firstFailure: Exception? = null
         entries.withIndex().chunked(NATIVE_MDBX_EDITOR_ROW_LIMIT).forEach { batch ->
@@ -490,6 +715,28 @@ class PasswordRepository(
         // 一行都没写出时保留调用方的失败呈现（原因随异常上抛），而不是报成“全部失败”的计数。
         if (ids.all { it == 0L }) firstFailure?.let { throw it }
         return ids.toList()
+    }
+
+    /** Resolve every bound note before the first copy chunk can commit. */
+    private suspend fun validateNativeMdbxBoundNoteCopies(entries: List<PasswordEntry>) {
+        val boundEntries = entries.filter { it.boundNoteId != null }
+        if (boundEntries.isEmpty()) return
+        val dao = requireNotNull(secureItemDao) { "Bound note validation is unavailable" }
+        val notes = dao.getItemsByIds(boundEntries.mapNotNull { it.boundNoteId }.distinct()).associateBy { it.id }
+        boundEntries.forEach { entry ->
+            val note = requireNotNull(notes[entry.boundNoteId]) {
+                "A bound note is unavailable in the target MDBX database; no copy batch was started."
+            }
+            check(note.itemType == takagi.ru.monica.data.ItemType.NOTE &&
+                !note.isDeleted && note.mdbxDatabaseId == entry.mdbxDatabaseId) {
+                "A bound note is unavailable in the target MDBX database; no copy batch was started."
+            }
+            val native = requireNotNull(mdbxRepository).loadNativeSecureItem(note)
+            check(native.itemType == takagi.ru.monica.data.ItemType.NOTE && !native.isDeleted &&
+                native.mdbxDatabaseId == entry.mdbxDatabaseId) {
+                "A bound note is unavailable in the target MDBX database; no copy batch was started."
+            }
+        }
     }
 
     /** 原生 MDBX 新行：按库分组经原生编辑器提交，返回的 id 与 [entries] 按位对应。 */
@@ -556,6 +803,10 @@ class PasswordRepository(
     }
 
     suspend fun updatePasswordEntries(entries: List<PasswordEntry>) {
+        // Validate every native group before the first group can write.
+        entries.filter { it.mdbxDatabaseId != null }.groupBy { it.mdbxDatabaseId }.values.forEach { group ->
+            requireNativeMdbxEditorWriteWithinLimit(group.size, 0)
+        }
         if (entries.any { it.mdbxDatabaseId != null }) {
             entries.groupBy { it.mdbxDatabaseId }.forEach { (databaseId, group) ->
                 if (databaseId == null) updatePasswordEntries(group)

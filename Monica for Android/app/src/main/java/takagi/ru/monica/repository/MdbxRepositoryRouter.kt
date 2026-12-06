@@ -91,6 +91,17 @@ class MdbxRepositoryRouter(
         return repositoryFor(databaseId).saveNativePasswords(entries, newEntryFields)
     }
 
+    override suspend fun moveNativePasswordsToFolder(
+        entries: List<PasswordEntry>,
+        folderId: String?,
+        onCommitted: () -> Unit,
+    ) {
+        if (entries.isEmpty()) return
+        val databaseId = requireNotNull(entries.first().mdbxDatabaseId)
+        require(entries.all { it.mdbxDatabaseId == databaseId })
+        repositoryFor(databaseId).moveNativePasswordsToFolder(entries, folderId, onCommitted)
+    }
+
     override suspend fun upsertPassword(entry: PasswordEntry) =
         repositoryForEntry(entry.mdbxDatabaseId).upsertPassword(entry)
 

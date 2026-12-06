@@ -1,7 +1,9 @@
 package takagi.ru.monica.ui.password
 
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -9,6 +11,7 @@ import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -18,6 +21,13 @@ import takagi.ru.monica.domain.entrymapping.MappingDegradation
 import takagi.ru.monica.domain.entrymapping.MappingDegradationReport
 import takagi.ru.monica.domain.entrymapping.MdbxTarget
 import takagi.ru.monica.domain.entrymapping.VaultWriteTarget
+import takagi.ru.monica.repository.PasswordMoveBindingRestoreFailure
+import takagi.ru.monica.repository.PasswordMoveBindingRestoreFailureReason
+import takagi.ru.monica.repository.PasswordMoveBindingRestoreResult
+import takagi.ru.monica.repository.MdbxNativeCommitStateUnknownException
+import takagi.ru.monica.repository.hasSameMoveBinding
+import takagi.ru.monica.ui.MixedPasswordBatchMoveResult
+import takagi.ru.monica.ui.MixedPasswordBatchMoveSourceOutcome
 
 /**
  * U7/R8 删源前确认门与按流回滚（R-B/R-C）：真实对象穿过门与回滚链，
@@ -33,6 +43,12 @@ class MoveGateRollbackTest {
         )
 
         val emptyReport: MappingDegradationReport = MappingDegradationReport.EMPTY
+
+        val secondDegradeReport: MappingDegradationReport = MappingDegradationReport(
+            listOf(
+                MappingDegradation(2L, "entry-two", EntryFieldRole.ICON, MdbxTarget),
+            )
+        )
     }
 
     private fun entry(id: Long, keepassDatabaseId: Long? = 5L, uuid: String? = "uuid-$id") =
@@ -46,6 +62,35 @@ class MoveGateRollbackTest {
             keepassDatabaseId = keepassDatabaseId,
             keepassEntryUuid = uuid,
         )
+
+    @Test
+    fun `result based batch paths preserve incomplete rollback warnings`() {
+        val incomplete = PasswordMoveRollbackIncompleteException(
+            PasswordMoveBindingRestoreResult(
+                failures = listOf(
+                    PasswordMoveBindingRestoreFailure(
+                        1L,
+                        PasswordMoveBindingRestoreFailureReason.CONFLICT,
+                    ),
+                ),
+            ),
+        )
+
+        val failure = runCatching { throwIfPasswordMoveRollbackIncomplete(incomplete) }.exceptionOrNull()
+
+        assertSame(incomplete, failure)
+        throwIfPasswordMoveRollbackIncomplete(IllegalStateException("ordinary failure"))
+
+        val primary = IllegalStateException("primary verification failure")
+        primary.addSuppressed(incomplete)
+        val propagated = runCatching { throwIfPasswordMoveRollbackIncomplete(primary) }.exceptionOrNull()
+        assertSame(incomplete, propagated)
+
+        val unknownPrimary = IllegalStateException("primary native failure")
+        unknownPrimary.addSuppressed(MdbxNativeCommitStateUnknownException(IllegalStateException("receipt unavailable")))
+        val unknown = runCatching { throwIfPasswordMoveRollbackIncomplete(unknownPrimary) }.exceptionOrNull()
+        assertTrue(unknown is PasswordMoveSourceStateUnknownException)
+    }
 
     // ---- 门语义（R8：确认前置；降级为空直达；dismissal 一律取消） ----
 
@@ -76,6 +121,38 @@ class MoveGateRollbackTest {
     }
 
     @Test
+    fun `concurrent non-empty reports cannot overwrite the active prompt`() = runBlocking {
+        coroutineScope {
+            val gate = MappingDegradationGate()
+            var firstConfirmed = false
+            var secondConfirmed = false
+            val first = launch {
+                firstConfirmed = gate.awaitSourceDeleteConfirmation(degradeReport)
+            }
+            withPolling { gate.prompt != null }
+            val firstPrompt = requireNotNull(gate.prompt)
+
+            // UNDISPATCHED makes the second call reach the gate before this assertion.
+            val second = launch(start = CoroutineStart.UNDISPATCHED) {
+                secondConfirmed = gate.awaitSourceDeleteConfirmation(secondDegradeReport)
+            }
+            assertSame("第二个报告不得覆盖首个提示", firstPrompt, gate.prompt)
+
+            firstPrompt.response.complete(true)
+            first.join()
+            withPolling { gate.prompt != null && gate.prompt !== firstPrompt }
+            val secondPrompt = requireNotNull(gate.prompt)
+            assertEquals("entry-two", secondPrompt.summary.entryLines.single().entryTitle)
+            secondPrompt.response.complete(true)
+            second.join()
+
+            assertTrue(firstConfirmed)
+            assertTrue(secondConfirmed)
+            assertNull("两个提示生命周期结束后必须清空", gate.prompt)
+        }
+    }
+
+    @Test
     fun `dismiss routes and the cancel button share the same abort path`() = runBlocking {
         // onDismissRequest 与取消按钮都走 onDismiss = complete(false) 同一入口 ——
         // 断言结果一致：中止 + 提示清空。
@@ -101,6 +178,32 @@ class MoveGateRollbackTest {
         assertTrue(gate.confirm(degradeReport))
         assertTrue("同一批量决策必须覆盖后续全部删源点（R7 汇总一致性）", gate.confirm(degradeReport))
         assertEquals(1, promptCount)
+    }
+
+    @Test
+    fun `partial mixed result distinguishes deleted retained and delete failed sources`() {
+        val partial = MixedPasswordBatchMoveResult(
+            successCount = 2,
+            failedCount = 1,
+            blockedPasskeyCount = 0,
+            copiedPasswordIds = emptyList(),
+            sourceOutcome = MixedPasswordBatchMoveSourceOutcome.PARTIAL_SOURCES_DELETED,
+            sourceDeletedCount = 2,
+            sourceRetainedCount = 1,
+        )
+        assertTrue(partial.terminatedEarly)
+        assertEquals(2, partial.sourceDeletedCount)
+        assertEquals(1, partial.sourceRetainedCount)
+
+        val deleteFailed = partial.copy(
+            sourceOutcome = MixedPasswordBatchMoveSourceOutcome.PARTIAL_SOURCE_DELETE_FAILED,
+        )
+        assertTrue(deleteFailed.terminatedEarly)
+        assertEquals(
+            MixedPasswordBatchMoveSourceOutcome.PARTIAL_SOURCE_DELETE_FAILED,
+            deleteFailed.sourceOutcome,
+        )
+        assertFalse(partial.copy(sourceOutcome = MixedPasswordBatchMoveSourceOutcome.COMPLETED).terminatedEarly)
     }
 
     @Test
@@ -184,11 +287,27 @@ class MoveGateRollbackTest {
     // ---- 删源收尾编排（R-C：再核验中止双保留；删源失败浮现） ----
 
     @Test
+    fun `binding comparison ignores content but detects archive ownership and deletion`() {
+        val original = PasswordEntry(
+            id = 7L,
+            title = "synthetic",
+            website = "https://example.invalid",
+            username = "synthetic-user",
+            password = "synthetic-ciphertext",
+            categoryId = 3L,
+        )
+        assertTrue(original.hasSameMoveBinding(original.copy(title = "concurrent edit", password = "new-ciphertext")))
+        assertFalse(original.hasSameMoveBinding(original.copy(categoryId = 9L)))
+        assertFalse(original.hasSameMoveBinding(original.copy(isArchived = true)))
+        assertFalse(original.hasSameMoveBinding(original.copy(isDeleted = true)))
+    }
+
+    @Test
     fun `freshness failure after confirmation keeps rows restored and sources intact`() = runBlocking {
         var restored = false
         var deleted = false
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            restoreOriginals = { restored = true },
+            restoreOriginals = { restored = true; PasswordMoveBindingRestoreResult() },
             verifySourcesFreshForDeletion = { false },
             deleteSources = { deleted = true; true },
         )
@@ -198,10 +317,110 @@ class MoveGateRollbackTest {
     }
 
     @Test
+    fun `incomplete rollback never reports that all originals were preserved`() = runBlocking {
+        val rollback = PasswordMoveBindingRestoreResult(
+            restoredEntryIds = listOf(1L),
+            failures = listOf(
+                PasswordMoveBindingRestoreFailure(2L, PasswordMoveBindingRestoreFailureReason.CONFLICT),
+            ),
+        )
+        try {
+            finishRebindingPasswordMoveWithVerifiedSourceDelete(
+                restoreOriginals = { rollback },
+                verifySourcesFreshForDeletion = { false },
+                deleteSources = { error("freshness failure must not delete sources") },
+            )
+            fail("Expected incomplete rollback failure")
+        } catch (error: PasswordMoveRollbackIncompleteException) {
+            assertSame(rollback, error.result)
+            assertFalse(error.result.isComplete)
+        }
+    }
+
+    @Test
+    fun `verification failure keeps its primary error and attaches incomplete rollback`() = runBlocking {
+        val primary = IllegalStateException("synthetic verification failure")
+        val rollback = PasswordMoveBindingRestoreResult(
+            failures = listOf(
+                PasswordMoveBindingRestoreFailure(2L, PasswordMoveBindingRestoreFailureReason.MISSING),
+            ),
+        )
+        try {
+            finishRebindingPasswordMoveWithVerifiedSourceDelete(
+                restoreOriginals = { rollback },
+                verifySourcesFreshForDeletion = { throw primary },
+                deleteSources = { error("verification failure must not delete sources") },
+            )
+            fail("Expected verification failure")
+        } catch (error: IllegalStateException) {
+            assertSame(primary, error)
+            val suppressed = error.suppressed.single()
+            assertTrue(suppressed is PasswordMoveRollbackIncompleteException)
+            assertSame(rollback, (suppressed as PasswordMoveRollbackIncompleteException).result)
+        }
+    }
+
+    @Test
+    fun `verification cancellation keeps cancellation and attaches incomplete rollback`() = runBlocking {
+        val primary = CancellationException("synthetic cancellation")
+        val rollback = PasswordMoveBindingRestoreResult(
+            failures = listOf(
+                PasswordMoveBindingRestoreFailure(2L, PasswordMoveBindingRestoreFailureReason.WRITE_FAILED),
+            ),
+        )
+        try {
+            finishRebindingPasswordMoveWithVerifiedSourceDelete(
+                restoreOriginals = { rollback },
+                verifySourcesFreshForDeletion = { throw primary },
+                deleteSources = { error("cancelled verification must not delete sources") },
+            )
+            fail("Expected cancellation")
+        } catch (error: CancellationException) {
+            assertSame(primary, error)
+            val suppressed = error.suppressed.single()
+            assertTrue(suppressed is PasswordMoveRollbackIncompleteException)
+            assertSame(rollback, (suppressed as PasswordMoveRollbackIncompleteException).result)
+        }
+    }
+
+    @Test
+    fun `verification exception restores bindings before rethrow`() = runBlocking {
+        var restored = false
+        val failure = IllegalStateException("synthetic verification failure")
+        try {
+            finishRebindingPasswordMoveWithVerifiedSourceDelete(
+                restoreOriginals = { restored = true; PasswordMoveBindingRestoreResult() },
+                verifySourcesFreshForDeletion = { throw failure },
+                deleteSources = { error("verification failure must not delete sources") },
+            )
+            fail("Expected verification failure")
+        } catch (error: IllegalStateException) {
+            assertSame(failure, error)
+        }
+        assertTrue("verification exception must restore the original binding", restored)
+    }
+
+    @Test
+    fun `verification cancellation restores bindings before rethrow`() = runBlocking {
+        var restored = false
+        try {
+            finishRebindingPasswordMoveWithVerifiedSourceDelete(
+                restoreOriginals = { restored = true; PasswordMoveBindingRestoreResult() },
+                verifySourcesFreshForDeletion = { throw CancellationException("synthetic cancellation") },
+                deleteSources = { error("cancelled verification must not delete sources") },
+            )
+            fail("Expected cancellation")
+        } catch (_: CancellationException) {
+            // Expected.
+        }
+        assertTrue("cancelled verification must restore the original binding", restored)
+    }
+
+    @Test
     fun `delete-source failure surfaces as a failed outcome without touching rows`() = runBlocking {
         var restored = false
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            restoreOriginals = { restored = true },
+            restoreOriginals = { restored = true; PasswordMoveBindingRestoreResult() },
             verifySourcesFreshForDeletion = { true },
             deleteSources = { false },
         )
@@ -212,7 +431,7 @@ class MoveGateRollbackTest {
     @Test
     fun `verified deletion completes the move`() = runBlocking {
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
-            restoreOriginals = { fail("成功路径不得回滚") },
+            restoreOriginals = { error("成功路径不得回滚") },
             verifySourcesFreshForDeletion = { true },
             deleteSources = { true },
         )
@@ -310,10 +529,30 @@ class MoveGateRollbackTest {
             "再核验中止必须以类型化异常呈现（源保留）",
             viewModel.contains("PasswordMoveAbortedSourcesPreservedException"),
         )
-        // R-B：rebind 型回滚还原移动前绑定（updatePasswordEntries），不排队 cipher 删除。
+        // R-B：rebind 型回滚只还原归属/分类列，不能整行覆盖确认期间的并发编辑。
+        val repository = projectFile(
+            "app/src/main/java/takagi/ru/monica/repository/PasswordRepository.kt"
+        ).readText().replace("\r\n", "\n")
         assertTrue(
-            "rebind 回滚必须走 updatePasswordEntries(originals)",
-            viewModel.contains("restoreOriginals = { repository.updatePasswordEntries(entries) }"),
+            "rebind 回滚必须走逐行尽力恢复，不得让单行冲突阻断其他行",
+            viewModel.contains("restoreOriginals = { repository.restorePasswordMoveBindingsBestEffort(entries, targetEntries) }") &&
+                viewModel.contains("repository.restorePasswordMoveBindingsBestEffort(keepassEntries, targetEntries)") &&
+                repository.contains("internal suspend fun restorePasswordMoveBindingsBestEffort("),
+        )
+        assertTrue(
+            "前向重绑仍必须在 Room 事务内按原绑定做严格 compare-and-set",
+            repository.contains("current.hasSameMoveBinding(expected)") &&
+                repository.contains("check(updatePasswordMoveBindingRow(entry) == 1)"),
+        )
+        assertTrue(
+            "尽力恢复必须按行提交并记录缺失/冲突/写入失败",
+            repository.contains("originals.forEach { original ->") &&
+                repository.contains("PasswordMoveBindingRestoreFailureReason.CONFLICT") &&
+                repository.contains("PasswordMoveBindingRestoreFailureReason.WRITE_FAILED"),
+        )
+        assertFalse(
+            "rebind 回滚不得再写整行",
+            viewModel.contains("restoreOriginals = { repository.updatePasswordEntries("),
         )
         // R8：rebind 移动流具备删源确认点。
         assertTrue(
@@ -357,7 +596,7 @@ class MoveGateRollbackTest {
         val toMdbxGate = toMdbx.indexOf(
             "confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, crossStore, MdbxTarget, \"MDBX move\")"
         )
-        val toMdbxTransfer = toMdbx.indexOf("transfer.password(")
+        val toMdbxTransfer = toMdbx.indexOf("transfer.transfer(")
         assertTrue("移到 MDBX 必须接确认门", toMdbxGate >= 0)
         assertTrue("确认门必须先于可移植传输", toMdbxTransfer > toMdbxGate)
 
@@ -365,15 +604,22 @@ class MoveGateRollbackTest {
         val toLocal = viewModel.substringAfter("suspend fun moveMdbxPasswordsToMonicaCategoryAwait(")
             .substringBefore("private suspend fun movePasswordsToKeePassInternal(")
         val toLocalGate = toLocal.indexOf("confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, entries, MonicaLocalTarget,")
+        val toLocalUnarchive = toLocal.indexOf("unarchivePasswordsAwait(")
+        val toLocalTransfer = toLocal.indexOf("transfer.transfer(")
         assertTrue("MDBX 移出到本地必须接确认门", toLocalGate >= 0)
-        assertTrue("确认门必须先于可移植传输", toLocal.indexOf("transfer.password(") > toLocalGate)
+        assertTrue("确认门必须先于取消归档", toLocalUnarchive > toLocalGate)
+        assertTrue("取消归档必须先于批量可移植传输", toLocalTransfer > toLocalUnarchive)
+        assertTrue("归档恢复必须按来源数据库分组", toLocal.contains("groupBy { requireNotNull(it.mdbxDatabaseId) }"))
+        assertTrue("失败/取消必须在 NonCancellable 上下文恢复归档", toLocal.contains("val rollback = withContext(NonCancellable)"))
+        assertTrue("已删源条目不得重新归档", toLocal.contains("restoreMdbxMoveArchivesByDatabase(transfer, archivedByDatabase, committedIds, expectedEntries)"))
 
         // R-C 在传输路径上的形态：目标已写出并读回、仅删源失败 → 双保留，必须以类型化异常浮现。
         assertTrue(
-            "可移植传输必须把删源段失败标记为“源已保留”",
-            portable.contains("catch (failure: Exception) { throw PortableTransferSourceRetainedException(failure) }"),
+            "可移植传输必须区分删源失败与删源后的发布失败",
+            portable.contains("if (sourceCommitted) throw PortableTransferSourceCommittedException(failure)") &&
+                portable.contains("throw PortableTransferSourceRetainedException(failure)"),
         )
-        val sourceDelete = portable.indexOf("if (!copy) try { when (source.database.kind) {")
+        val sourceDelete = portable.indexOf("if (!copy) {")
         val destinationVerified = portable.indexOf("\"Attachment content differs. The source was retained.\"")
         assertTrue(
             "“源已保留”标记只允许出现在目标写入与读回校验之后",

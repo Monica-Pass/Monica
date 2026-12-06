@@ -230,7 +230,8 @@ class CipherUploadProcessor(
                 item = item,
                 cipher = createdCipher,
                 accessToken = accessToken,
-                vaultKey = symmetricKey
+                vaultKey = symmetricKey,
+                phase = SyncIssuePhase.CREATE,
             )
             val updatedItem = item.copy(
                 bitwardenCipherId = createdCipher.id,
@@ -385,7 +386,8 @@ class CipherUploadProcessor(
                 item = item,
                 cipher = updatedCipher,
                 accessToken = accessToken,
-                vaultKey = userKey
+                vaultKey = userKey,
+                phase = SyncIssuePhase.UPDATE,
             )
             database.withTransaction {
                 requireActive(vault, userKey)
@@ -449,7 +451,8 @@ class CipherUploadProcessor(
         item: SecureItem,
         cipher: CipherApiResponse,
         accessToken: String,
-        vaultKey: SymmetricCryptoKey
+        vaultKey: SymmetricCryptoKey,
+        phase: SyncIssuePhase,
     ): Result<Unit> {
         if (item.itemType != ItemType.BANK_CARD && item.itemType != ItemType.DOCUMENT) {
             return Result.success(Unit)
@@ -471,16 +474,15 @@ class CipherUploadProcessor(
         }
         if (hasPendingLocalImage && !BitwardenVaultPremiumStore.isPremium(context, vault.id)) {
             // U5：门禁判断与跳过行为保留，只补降级记录（不含附件文件名/内容）。
-            // 评审 C1 核实：服务端上传路径的 sink 尚未接线（BitwardenSyncService 构造本
-            // 处理器时未传 degradationSink，记录暂为 no-op）；接线完成前不得声称
-            // "已汇入移动/复制漏斗"。接线工作另行跟踪。
             degradationSink?.onDegradation(
+                vault.id,
+                phase,
                 MappingDegradation(
                     entryId = item.id,
                     entryTitle = item.title,
                     role = EntryFieldRole.ATTACHMENT,
                     target = BitwardenTarget,
-                )
+                ),
             )
             return Result.failure(IllegalStateException("Bitwarden attachment entitlement unavailable"))
         }

@@ -3243,19 +3243,27 @@ class LocalKeePassViewModel(
      * 服务端以写入目标条目的 `entry.id` 取字段，因此按源↔目标位置对齐把源字段
      * 重键到目标 id 上（移动路径目标保留真实 id，无键冲突）。
      * id 归零的批量复制副本不适用本助手——走 [loadPasswordCustomFieldsByPosition]。
+     * 位置契约破坏时 fail fast，禁止静默退回空字段而继续写入。
      */
     private suspend fun loadPasswordCustomFieldsForTargets(
         sources: List<PasswordEntry>,
         targets: List<PasswordEntry>
     ): Map<Long, List<KeePassCustomFieldData>> {
-        if (sources.size != targets.size) return emptyMap()
+        require(sources.size == targets.size) {
+            "KeePass custom field source/target size mismatch: ${sources.size} != ${targets.size}"
+        }
+        val targetIds = HashSet<Long>(targets.size)
+        sources.zip(targets).forEach { (_, target) ->
+            check(targetIds.add(target.id)) {
+                "Duplicate KeePass custom field target id: ${target.id}"
+            }
+        }
         val sourceFields = loadPasswordCustomFieldsByEntryId(sources)
         if (sourceFields.isEmpty()) return emptyMap()
         val fieldsByTargetId = linkedMapOf<Long, List<KeePassCustomFieldData>>()
         sources.zip(targets).forEach { (source, target) ->
             val fields = sourceFields[source.id].orEmpty()
             if (fields.isEmpty()) return@forEach
-            if (fieldsByTargetId.containsKey(target.id)) return emptyMap()
             fieldsByTargetId[target.id] = fields
         }
         return fieldsByTargetId

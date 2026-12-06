@@ -3,29 +3,40 @@ package takagi.ru.monica.domain.entrymapping
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import takagi.ru.monica.repository.MdbxPasswordEditorPayload
+import takagi.ru.monica.repository.MdbxPasswordEditorWriteMapping
 import takagi.ru.monica.repository.MdbxPasswordPayloadBuilder
 import takagi.ru.monica.repository.MdbxWriteMapping
-import java.io.File
 
 /**
- * R12 覆盖对照（U4）：`MdbxPasswordPayloadBuilder` 的载荷键集 ↔ MDBX 写出映射声明
- * 一一对应——每个构建器键有唯一角色归属（台账），每个通道键段可对构建器权威键或
- * 登记的描述性键解析，每个权威键出现在恰好一个声明通道中；Notice 角色不占用任何键。
- * 另以拼写守护钉住构建器与 editor 通道（`MdbxPasswordEditorPayload`，行为不动）的
- * 共享键拼写一致。
+ * R12 覆盖对照（U4）：MDBX 默认可移植构建器与原生编辑器两条写通道分别对照各自
+ * 载荷键集——每个键有唯一角色归属，每个通道键段可对权威键或登记的描述性键解析，
+ * 每个权威键出现在恰好一个声明通道中；Notice 角色不占用任何键。
  */
 class MdbxRegistryCoverageTest {
 
     private val mapping = MdbxWriteMapping
+    private val editorMapping = MdbxPasswordEditorWriteMapping
 
     /** 构建器权威键集（R12 对照的构建器侧权威）。 */
     private val authorityKeys = MdbxPasswordPayloadBuilder.payloadKeys.toSet()
+
+    /** 编辑器可能写出的权威键集；补丁保留的未知键不属于此集合。 */
+    private val editorAuthorityKeys = MdbxPasswordEditorPayload.ownedPayloadKeys
 
     /** 非载荷键的描述性通道键（与 KeePass 覆盖对照同一登记口径）。 */
     private val descriptiveChannelKeys = setOf(
         "native object title",
         "local-attachment-clone",
         "source-bound relation",
+    )
+
+    private val editorDescriptiveChannelKeys = setOf(
+        "native object title",
+        "native-attachment-retention",
+        "source-bound relation",
+        "native collection",
+        "native object id",
     )
 
     /** 构建器权威键 → 承载角色（语义归位表 MDBX 列的代码化台账）。 */
@@ -77,8 +88,49 @@ class MdbxRegistryCoverageTest {
         put("credit_card_cvv_plain", EntryFieldRole.CONTENT_EXTENSIONS)
     }
 
+    /** 编辑器权威键 → 承载角色（只登记编辑器实际可能写出的键）。 */
+    private val editorCoverageLedger: Map<String, EntryFieldRole> = buildMap {
+        put("website", EntryFieldRole.URL)
+        put("username", EntryFieldRole.USERNAME)
+        put("password_plain", EntryFieldRole.PASSWORD)
+        put("password", EntryFieldRole.PASSWORD)
+        put("monica_password_encoding", EntryFieldRole.PASSWORD)
+        put("notes", EntryFieldRole.NOTES)
+        put("mdbx_folder_id", EntryFieldRole.CATEGORY)
+        put("kind", EntryFieldRole.CATEGORY)
+        put("password_group_id", EntryFieldRole.CATEGORY)
+        put("created_at", EntryFieldRole.CATEGORY)
+        put("is_favorite", EntryFieldRole.FAVORITE)
+        put("is_archived", EntryFieldRole.ARCHIVED)
+        put("sort_order", EntryFieldRole.SORT_ORDER)
+        put("bound_note_room_id", EntryFieldRole.LINK_REFS)
+        put("bound_note_entry_id", EntryFieldRole.LINK_REFS)
+        put("login_type", EntryFieldRole.SSH_KEY)
+        put("ssh_key_data", EntryFieldRole.SSH_KEY)
+        put("sso_provider", EntryFieldRole.SSO_PROVIDER)
+        put("wifi_metadata", EntryFieldRole.WIFI_METADATA)
+        put("authenticator_key", EntryFieldRole.TOTP)
+        put("passkey_bindings", EntryFieldRole.PASSKEY_BINDING)
+        put("custom_fields", EntryFieldRole.CUSTOM_FIELD)
+        put("customFields", EntryFieldRole.CUSTOM_FIELD)
+        put("app_package_name", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("app_name", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("email", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("phone", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("address_line", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("city", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("state", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("zip_code", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("country", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("credit_card_number_plain", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("credit_card_holder", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("credit_card_expiry", EntryFieldRole.CONTENT_EXTENSIONS)
+        put("credit_card_cvv_plain", EntryFieldRole.CONTENT_EXTENSIONS)
+    }
+
     @Test
     fun `every builder payload key is covered by exactly one declared role`() {
+        assertEquals(37, authorityKeys.size)
         assertEquals(
             "构建器权威键集与映射台账必须一一对应（R12）",
             authorityKeys,
@@ -87,7 +139,26 @@ class MdbxRegistryCoverageTest {
     }
 
     @Test
-    fun `every declared channel key segment resolves against the builder authority`() {
+    fun `every editor payload key is covered by exactly one declared role`() {
+        assertEquals(36, editorAuthorityKeys.size)
+        assertEquals(
+            "编辑器权威键集与映射台账必须一一对应（R12）",
+            editorAuthorityKeys,
+            editorCoverageLedger.keys,
+        )
+    }
+
+    @Test
+    fun `builder and editor key sets have the expected route only keys`() {
+        val builderOnlyKeys = setOf("monica_entry_id", "room_id", "category_id", "bitwarden_mode", "keepass_mode")
+        val editorOnlyKeys = setOf("is_archived", "monica_password_encoding", "password", "customFields")
+        assertEquals(builderOnlyKeys, authorityKeys - editorAuthorityKeys)
+        assertEquals(editorOnlyKeys, editorAuthorityKeys - authorityKeys)
+        assertEquals(32, authorityKeys.intersect(editorAuthorityKeys).size)
+    }
+
+    @Test
+    fun `every declared builder channel key segment resolves against the builder authority`() {
         mapping.declarations.values.filterIsInstance<FieldOutcome.Channel>().forEach { channel ->
             channel.fieldKey.split(" + ").forEach { segment ->
                 assertTrue(
@@ -99,22 +170,25 @@ class MdbxRegistryCoverageTest {
     }
 
     @Test
-    fun `every builder key appears in exactly one declared channel`() {
-        val declared = mutableMapOf<String, EntryFieldRole>()
-        mapping.declarations.forEach { (role, outcome) ->
-            if (outcome !is FieldOutcome.Channel) return@forEach
-            outcome.fieldKey.split(" + ").filter { it in authorityKeys }.forEach { segment ->
+    fun `every declared editor channel key segment resolves against the editor authority`() {
+        editorMapping.declarations.values.filterIsInstance<FieldOutcome.Channel>().forEach { channel ->
+            channel.fieldKey.split(" + ").forEach { segment ->
                 assertTrue(
-                    "构建器键 $segment 同时出现在 ${declared[segment]?.name} 与 ${role.name} 通道中",
-                    declared.put(segment, role) == null,
+                    "编辑器通道键段 $segment 必须是编辑器权威键或登记的描述性键: $channel",
+                    segment in editorAuthorityKeys || segment in editorDescriptiveChannelKeys,
                 )
             }
         }
-        assertEquals(
-            "每个构建器键都必须出现在恰好一个声明通道中（R12 一一对应）",
-            authorityKeys,
-            declared.keys,
-        )
+    }
+
+    @Test
+    fun `every builder key appears in exactly one declared channel`() {
+        assertEachKeyAppearsOnce(mapping, authorityKeys)
+    }
+
+    @Test
+    fun `every editor key appears in exactly one declared channel`() {
+        assertEachKeyAppearsOnce(editorMapping, editorAuthorityKeys)
     }
 
     @Test
@@ -133,38 +207,44 @@ class MdbxRegistryCoverageTest {
     }
 
     @Test
-    fun `descriptive channel keys are exactly the registered set`() {
-        val used = mapping.declarations.values.filterIsInstance<FieldOutcome.Channel>()
-            .flatMap { it.fieldKey.split(" + ") }
-            .filter { it !in authorityKeys }
-            .toSet()
-        assertEquals(descriptiveChannelKeys, used)
-    }
-
-    @Test
-    fun `builder shared spellings stay identical to the editor channel`() {
-        val editorSource = projectFile(
-            "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditorPayload.kt"
-        ).readText()
-        // editor 通道不承载的构建器键：room_id（Room 镜像）与 category_id（Room 分类投影）
-        // 仅载荷写入器产出；bitwarden_mode/keepass_mode 仅被 editor parse 用作外部归属拒绝检查。
-        val builderOnlyKeys = setOf("room_id", "category_id", "bitwarden_mode", "keepass_mode")
-        (authorityKeys - builderOnlyKeys).forEach { key ->
+    fun `editor notice roles carry no editor key`() {
+        val noticeRoles = editorMapping.declarations.filterValues { it == FieldOutcome.Notice }.keys
+        assertEquals(setOf(EntryFieldRole.PASSWORD_HISTORY, EntryFieldRole.ICON), noticeRoles)
+        noticeRoles.forEach { role ->
             assertTrue(
-                "构建器键 $key 必须与 editor 通道拼写一致（editor 源码应含 \"$key\" 字面量）",
-                editorSource.contains("\"$key\""),
+                "结局 Notice 的角色 ${role.name} 不得在台账中占用编辑器键",
+                role !in editorCoverageLedger.values,
             )
         }
     }
 
-    private fun projectFile(relativePath: String): File {
-        val candidates = mutableListOf<File>()
-        var dir: File? = File(System.getProperty("user.dir") ?: ".")
-        while (dir != null) {
-            candidates += File(dir, relativePath)
-            dir = dir.parentFile
-        }
-        return candidates.firstOrNull { it.isFile }
-            ?: error("Unable to find project file: $relativePath from ${System.getProperty("user.dir")}")
+    @Test
+    fun `builder descriptive channel keys are exactly the registered set`() {
+        assertEquals(descriptiveChannelKeys, descriptiveKeys(mapping, authorityKeys))
     }
+
+    @Test
+    fun `editor descriptive channel keys are exactly the registered set`() {
+        assertEquals(editorDescriptiveChannelKeys, descriptiveKeys(editorMapping, editorAuthorityKeys))
+    }
+
+    private fun assertEachKeyAppearsOnce(mapping: VaultWriteMapping, authority: Set<String>) {
+        val declared = mutableMapOf<String, EntryFieldRole>()
+        mapping.declarations.forEach { (role, outcome) ->
+            if (outcome !is FieldOutcome.Channel) return@forEach
+            outcome.fieldKey.split(" + ").filter { it in authority }.forEach { segment ->
+                assertTrue(
+                    "权威键 $segment 同时出现在 ${declared[segment]?.name} 与 ${role.name} 通道中",
+                    declared.put(segment, role) == null,
+                )
+            }
+        }
+        assertEquals("每个权威键都必须出现在恰好一个声明通道中（R12 一一对应）", authority, declared.keys)
+    }
+
+    private fun descriptiveKeys(mapping: VaultWriteMapping, authority: Set<String>): Set<String> =
+        mapping.declarations.values.filterIsInstance<FieldOutcome.Channel>()
+            .flatMap { it.fieldKey.split(" + ") }
+            .filter { it !in authority }
+            .toSet()
 }

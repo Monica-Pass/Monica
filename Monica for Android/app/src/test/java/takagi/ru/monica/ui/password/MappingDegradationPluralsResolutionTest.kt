@@ -14,6 +14,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import takagi.ru.monica.R
+import takagi.ru.monica.repository.PasswordMoveBindingRestoreFailure
+import takagi.ru.monica.repository.PasswordMoveBindingRestoreFailureReason
+import takagi.ru.monica.repository.PasswordMoveBindingRestoreResult
+import takagi.ru.monica.repository.MdbxNativeCommitStateUnknownException
 
 /**
  * U7/R5 复数解析（Robolectric）：确认门与复制汇总的三条计数文案在全部支持语言、
@@ -54,6 +58,73 @@ class MappingDegradationPluralsResolutionTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `partial source outcome resolves all counts in every supported language`() {
+        val counts = listOf(0, 1, 2, 3, 5, 11, 21, 100)
+        languageTags.forEach { tag ->
+            val resources = localizedResources(tag)
+            val zeroDigit = DecimalFormatSymbols.getInstance(Locale.forLanguageTag(tag)).zeroDigit
+            counts.forEach { count ->
+                val text = resources.getQuantityString(
+                    R.plurals.entry_mapping_move_partial_source_outcome,
+                    count,
+                    count,
+                    count + 1,
+                    count + 2,
+                )
+                listOf(count, count + 1, count + 2).forEach { value ->
+                    val localized = value.toString().map { digit -> (zeroDigit + (digit - '0')).toChar() }.joinToString("")
+                    assertTrue("$tag/${value} must render in partial source outcome: $text", text.contains(localized))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `incomplete rollback detail resolves in every supported language`() {
+        languageTags.forEach { tag ->
+            val text = localizedResources(tag).getString(R.string.entry_mapping_move_rollback_incomplete)
+            assertTrue("$tag must provide incomplete rollback guidance", text.isNotBlank())
+        }
+        val context: android.content.Context = RuntimeEnvironment.getApplication()
+        val error = PasswordMoveRollbackIncompleteException(
+            PasswordMoveBindingRestoreResult(
+                failures = listOf(
+                    PasswordMoveBindingRestoreFailure(1L, PasswordMoveBindingRestoreFailureReason.CONFLICT),
+                ),
+            ),
+        )
+        assertEquals(
+            context.getString(R.string.entry_mapping_move_rollback_incomplete),
+            passwordMoveFailureDetail(context, error),
+        )
+        val primary = IllegalStateException("primary verification failure")
+        primary.addSuppressed(error)
+        assertEquals(
+            context.getString(R.string.entry_mapping_move_rollback_incomplete),
+            passwordMoveFailureDetail(context, primary),
+        )
+        val unknownPrimary = IllegalStateException("primary native failure")
+        unknownPrimary.addSuppressed(MdbxNativeCommitStateUnknownException(IllegalStateException("receipt unavailable")))
+        assertEquals(
+            context.getString(R.string.entry_mapping_move_rollback_incomplete),
+            passwordMoveFailureDetail(context, unknownPrimary),
+        )
+    }
+
+    @Test
+    fun `english distinguishes one deleted source item in a partial move`() {
+        val resources = localizedResources("en")
+        assertEquals(
+            "Partial move: 1 of 3 source item deleted; 2 retained.",
+            resources.getQuantityString(R.plurals.entry_mapping_move_partial_source_outcome, 1, 1, 3, 2),
+        )
+        assertEquals(
+            "Partial move: 2 of 3 source items deleted; 1 retained.",
+            resources.getQuantityString(R.plurals.entry_mapping_move_partial_source_outcome, 2, 2, 3, 1),
+        )
     }
 
     @Test

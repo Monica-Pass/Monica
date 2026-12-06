@@ -80,6 +80,43 @@ class MdbxPasswordEditorInstrumentedTest : MdbxAutofillFixture() {
         }
     }
 
+    @Test fun newNativeEditorRecordUsesStableIdentityMarkerArchiveAndPreservesPeerExtensions() = runBlocking {
+        val f = fixture(); val editor = editor()
+        val draft = PasswordEntry(title = "Native editor create", website = "", username = "synthetic",
+            password = "synthetic-secret", mdbxDatabaseId = f.databaseId, mdbxFolderId = f.folderId,
+            isArchived = true)
+        val saved = editor.save(f.databaseId, listOf(draft to emptyList())).single()
+        val objectId = requireNotNull(saved.replicaGroupId)
+        assertEquals(objectId, UUID.fromString(objectId).toString())
+        val originalPayload = native(f) { vault ->
+            val detail = readMdbxNativeObject(vault, objectId)
+            val json = Json.parseToJsonElement(detail.payload).jsonObject
+            assertEquals(objectId, detail.summary.id)
+            assertEquals("password", json.getValue("kind").jsonPrimitive.content)
+            assertEquals("plaintext-v1", json.getValue("monica_password_encoding").jsonPrimitive.content)
+            assertTrue(json.getValue("is_archived").jsonPrimitive.boolean)
+            listOf("room_id", "category_id", "monica_entry_id", "bitwarden_mode", "keepass_mode").forEach {
+                assertFalse("Native editor must not produce builder-only key $it", json.containsKey(it))
+            }
+            detail.payload
+        }
+        val future = Json.parseToJsonElement("""{"big":900719925474099312345,"values":[null,false,""]}""").jsonObject
+        val extended = JsonObject(Json.parseToJsonElement(originalPayload).jsonObject + ("future" to future)).toString()
+        native(f) { vault -> vault.executeWriteOperation(UUID.randomUUID().toString(), "fixture-future-field",
+            listOf(MdbxWriteCommand.UpdateEntry(objectId, f.folderId, "login", saved.title, extended))) }
+        lease!!.close()
+        val reopened = editor()
+        val loaded = reopened.load(saved)
+        reopened.save(f.databaseId, listOf(loaded.copy(notes = "edited") to emptyList()))
+        native(f) { vault ->
+            val detail = readMdbxNativeObject(vault, objectId)
+            val json = Json.parseToJsonElement(detail.payload).jsonObject
+            assertEquals(objectId, detail.summary.id)
+            assertEquals("edited", json.getValue("notes").jsonPrimitive.content)
+            assertEquals(future, json["future"])
+        }
+    }
+
     @Test fun lockBackgroundAndDisposedScreenCannotSaveLateDraft() = runBlocking {
         val f = fixture(); val row = mirror(f); var editor = editor(); var read = editor.load(row)
         SessionManager.markLocked()

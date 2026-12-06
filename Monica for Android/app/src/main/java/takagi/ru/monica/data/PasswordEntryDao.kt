@@ -234,6 +234,46 @@ interface PasswordEntryDao {
     @Query("UPDATE password_entries SET categoryId = :categoryId WHERE id IN (:ids)")
     suspend fun updateCategoryForPasswords(ids: List<Long>, categoryId: Long?)
 
+    /** Rebind/rollback writes only ownership and category columns, never credential content. */
+    @Query("""
+        UPDATE password_entries
+        SET categoryId = :categoryId,
+            keepassDatabaseId = :keepassDatabaseId,
+            keepassGroupPath = :keepassGroupPath,
+            keepass_entry_uuid = :keepassEntryUuid,
+            keepass_group_uuid = :keepassGroupUuid,
+            mdbx_database_id = :mdbxDatabaseId,
+            mdbx_folder_id = :mdbxFolderId,
+            bitwarden_vault_id = :bitwardenVaultId,
+            bitwarden_cipher_id = :bitwardenCipherId,
+            bitwarden_folder_id = :bitwardenFolderId,
+            bitwarden_revision_date = :bitwardenRevisionDate,
+            bitwarden_local_modified = :bitwardenLocalModified,
+            replica_group_id = :replicaGroupId,
+            isArchived = :isArchived,
+            archivedAt = :archivedAt
+        WHERE id = :id
+    """)
+    suspend fun updatePasswordMoveBinding(
+        id: Long,
+        categoryId: Long?,
+        keepassDatabaseId: Long?,
+        keepassGroupPath: String?,
+        keepassEntryUuid: String?,
+        keepassGroupUuid: String?,
+        mdbxDatabaseId: Long?,
+        mdbxFolderId: String?,
+        bitwardenVaultId: Long?,
+        bitwardenCipherId: String?,
+        bitwardenFolderId: String?,
+        bitwardenRevisionDate: String?,
+        bitwardenLocalModified: Boolean,
+        replicaGroupId: String?,
+        isArchived: Boolean,
+        archivedAt: java.util.Date?
+    ): Int
+
+
     @Query("UPDATE password_entries SET boundNoteId = :noteId WHERE id = :id")
     suspend fun updateBoundNoteId(id: Long, noteId: Long?)
 
@@ -335,6 +375,17 @@ interface PasswordEntryDao {
         folderId: String?,
         now: Long = System.currentTimeMillis()
     )
+
+    @Query(
+        """
+        UPDATE password_entries
+        SET mdbx_folder_id = :folderId,
+            categoryId = NULL
+        WHERE id IN (:ids)
+          AND mdbx_database_id = :databaseId
+        """
+    )
+    suspend fun updateMdbxFolderForPasswords(ids: List<Long>, databaseId: Long, folderId: String?)
 
     @Query(
         """
