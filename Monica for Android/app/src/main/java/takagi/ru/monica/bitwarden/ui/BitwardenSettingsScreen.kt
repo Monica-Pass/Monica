@@ -38,12 +38,10 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.ManageAccounts
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SyncProblem
 import androidx.compose.material.icons.outlined.Visibility
@@ -61,6 +59,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,6 +85,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -287,19 +287,19 @@ fun BitwardenSettingsScreen(
                             },
                         )
                     }
-                    BitwardenTonalIconAction(
-                        icon = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.legacy_ui_add_vault),
-                        onClick = onNavigateToLogin,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        restingRadius = 14.dp,
-                        pressedRadius = 10.dp,
-                        modifier = Modifier.padding(end = 6.dp),
-                    )
                 }
             )
-        }
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onNavigateToLogin,
+                modifier = Modifier.testTag("bitwarden_add_vault"),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.legacy_ui_add_vault))
+            }
+        },
     ) { paddingValues ->
         BoxWithConstraints(
             modifier = Modifier
@@ -333,7 +333,7 @@ fun BitwardenSettingsScreen(
                             modifier = Modifier
                                 .weight(0.52f)
                                 .fillMaxHeight(),
-                            contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
+                            contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             item {
@@ -389,7 +389,7 @@ fun BitwardenSettingsScreen(
                                 .weight(0.48f)
                                 .fillMaxHeight()
                                 .verticalScroll(rememberScrollState())
-                                .padding(top = 8.dp, bottom = 28.dp),
+                                .padding(top = 8.dp, bottom = 96.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             BitwardenSectionTitle(stringResource(R.string.legacy_ui_sync_settings))
@@ -405,8 +405,6 @@ fun BitwardenSettingsScreen(
                                 isNeverLockEnabled = isNeverLockEnabled,
                                 onNeverLockChanged = onNeverLockToggle,
                             )
-                            BitwardenSectionTitle(stringResource(R.string.about))
-                            AboutCard()
                         }
                     }
                 }
@@ -427,7 +425,7 @@ fun BitwardenSettingsScreen(
                                 }
                             )
                             .fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 10.dp),
+                        contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = 10.dp, bottom = 96.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         // 已连接的 Vault
@@ -499,20 +497,6 @@ fun BitwardenSettingsScreen(
                                 isNeverLockEnabled = isNeverLockEnabled,
                                 onNeverLockChanged = onNeverLockToggle,
                             )
-                        }
-
-                        // 关于
-                        item {
-                            BitwardenSectionTitle(stringResource(R.string.about))
-                        }
-
-                        item {
-                            AboutCard()
-                        }
-
-                        // 底部间距
-                        item {
-                            Spacer(modifier = Modifier.height(24.dp))
                         }
                     }
                 }
@@ -694,16 +678,16 @@ fun VaultCard(
     val hasIssues = isUnlocked && issueCount != null
 
     val cardContainer by animateColorAsState(
-        targetValue = if (isActive) colorScheme.secondaryContainer else colorScheme.surfaceContainer,
+        targetValue = if (isActive) {
+            lerp(colorScheme.surfaceContainer, colorScheme.secondaryContainer, 0.32f)
+        } else {
+            colorScheme.surfaceContainer
+        },
         animationSpec = colorSpec,
         label = "bwVaultCardContainer",
     )
-    val primaryTextColor = if (isActive) colorScheme.onSecondaryContainer else colorScheme.onSurface
-    val secondaryTextColor = if (isActive) {
-        colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
-    } else {
-        colorScheme.onSurfaceVariant
-    }
+    val primaryTextColor = colorScheme.onSurface
+    val secondaryTextColor = colorScheme.onSurfaceVariant
 
     val headerInteractionSource = remember { MutableInteractionSource() }
     val cardShape = RoundedCornerShape(28.dp)
@@ -721,14 +705,6 @@ fun VaultCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(
-                        RoundedCornerShape(
-                            topStart = 28.dp,
-                            topEnd = 28.dp,
-                            bottomStart = if (expanded) 12.dp else 28.dp,
-                            bottomEnd = if (expanded) 12.dp else 28.dp,
-                        )
-                    )
                     .clickable(
                         role = Role.Button,
                         interactionSource = headerInteractionSource,
@@ -762,9 +738,9 @@ fun VaultCard(
                         VaultStatusBadge(
                             text = stringResource(if (isUnlocked) R.string.ime_state_unlocked else R.string.ime_state_locked),
                             containerColor = if (isUnlocked) {
-                                colorScheme.surfaceContainerLowest
+                                colorScheme.surfaceContainerHigh
                             } else {
-                                colorScheme.surfaceContainerLowest.copy(alpha = 0.65f)
+                                colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
                             },
                             contentColor = if (isUnlocked) colorScheme.primary else secondaryTextColor,
                             leadingIcon = if (isUnlocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
@@ -792,7 +768,7 @@ fun VaultCard(
                     Surface(
                         modifier = Modifier.size(32.dp),
                         shape = CircleShape,
-                        color = colorScheme.surfaceContainerLowest.copy(alpha = 0.72f),
+                        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
                         contentColor = primaryTextColor,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -890,7 +866,7 @@ fun VaultCard(
                                 icon = Icons.Rounded.Lock,
                                 contentDescription = stringResource(R.string.legacy_ui_lock),
                                 radii = BitwardenCornerRadii.uniform(8.dp),
-                                containerColor = colorScheme.surfaceContainerLowest,
+                                containerColor = colorScheme.surfaceContainerHigh,
                                 contentColor = colorScheme.onSurface,
                                 enabled = !isUnlocking,
                                 onClick = onLock,
@@ -917,7 +893,7 @@ fun VaultCard(
                             icon = Icons.Outlined.Edit,
                             contentDescription = stringResource(Setting.BITWARDEN_VAULT_REMARK.titleRes),
                             radii = BitwardenCornerRadii.uniform(8.dp),
-                            containerColor = colorScheme.surfaceContainerLowest,
+                            containerColor = colorScheme.surfaceContainerHigh,
                             contentColor = if (remark.isNotBlank()) colorScheme.primary else colorScheme.onSurface,
                             onClick = { editRemark = true },
                             modifier = Modifier
@@ -928,7 +904,7 @@ fun VaultCard(
                             icon = Icons.Outlined.Logout,
                             contentDescription = stringResource(R.string.legacy_ui_logout),
                             radii = BitwardenCornerRadii(8.dp, 24.dp, 8.dp, 24.dp),
-                            containerColor = colorScheme.surfaceContainerLowest,
+                            containerColor = colorScheme.surfaceContainerHigh,
                             contentColor = colorScheme.error,
                             rippleColor = colorScheme.error,
                             onClick = onLogout,
@@ -983,7 +959,7 @@ fun VaultCard(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
-                        color = colorScheme.surfaceContainerLowest,
+                        color = colorScheme.surfaceContainerHigh,
                         contentColor = colorScheme.onSurface,
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1214,7 +1190,6 @@ fun SyncSettingsCard(
     failedCount: Int = 0,
     onOpenSyncQueue: () -> Unit = {}
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(BitwardenGroupGap)) {
         SyncQueueEntryCard(pendingCount, failedCount, onOpenSyncQueue, last = false)
         BitwardenSettingRow(
@@ -1229,7 +1204,6 @@ fun SyncSettingsCard(
         BitwardenSettingRow(
             title = stringResource(R.string.legacy_ui_sync_wifi_only),
             icon = Icons.Outlined.Wifi,
-            supporting = stringResource(R.string.legacy_ui_sync_wifi_only_hint),
             first = false,
             last = true,
             checked = isSyncOnWifiOnly,
@@ -1245,108 +1219,12 @@ fun SyncSettingsCard(
             icon = Icons.Outlined.LockOpen,
             supporting = stringResource(R.string.legacy_ui_never_lock_hint),
             first = true,
-            last = !isNeverLockEnabled,
+            last = true,
             checked = isNeverLockEnabled,
             onCheckedChange = onNeverLockChanged,
             enabled = isNeverLockEnabled || canEnableNeverLock,
             modifier = Modifier.testTag("bitwarden_never_lock"),
         )
-        if (isNeverLockEnabled) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = bitwardenGroupShape(first = false, last = true),
-                color = colorScheme.surfaceContainerHigh,
-                contentColor = colorScheme.onSurfaceVariant,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Shield,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = colorScheme.primary,
-                    )
-                    Text(
-                        text = stringResource(R.string.legacy_ui_never_lock_warning),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * 关于卡片
- */
-@Composable
-fun AboutCard() {
-    val colorScheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(BitwardenGroupOuterRadius),
-        color = colorScheme.surfaceContainer,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    text = stringResource(R.string.legacy_ui_bitwarden_integration),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-
-            Text(
-                text = stringResource(R.string.legacy_ui_bitwarden_integration_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant,
-            )
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = colorScheme.surfaceContainerLowest,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.legacy_ui_supported_servers),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.primary,
-                    )
-                    Text(
-                        text = stringResource(R.string.legacy_ui_bitwarden_servers),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -1478,7 +1356,7 @@ internal fun SyncQueueEntryCard(
     BitwardenSettingRow(
         title = stringResource(R.string.legacy_ui_sync_queue),
         icon = icon,
-        supporting = counts.ifBlank { stringResource(R.string.bitwarden_settings_queue_hint) },
+        supporting = counts.takeIf { it.isNotBlank() },
         onClick = onClick,
         last = last,
         iconTint = iconTint,
