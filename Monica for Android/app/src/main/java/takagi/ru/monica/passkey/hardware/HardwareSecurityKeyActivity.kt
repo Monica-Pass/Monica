@@ -7,7 +7,7 @@ import android.hardware.usb.UsbManager
 import android.nfc.NfcAdapter
 import android.os.Build
 import android.os.Bundle
-import android.view.WindowManager
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -31,6 +31,8 @@ import takagi.ru.monica.passkey.PasskeyBrowserOrigin
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.utils.LocaleHelper
 import takagi.ru.monica.utils.StartupLanguageCache
+import takagi.ru.monica.utils.ScreenshotProtection
+import takagi.ru.monica.utils.ScreenshotProtectionUtil
 
 class HardwareSecurityKeyActivity : FragmentActivity() {
     private var state by mutableStateOf(HardwareKeyUiState())
@@ -70,7 +72,8 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // Protect the initial frame until the persisted preference is available.
+        ScreenshotProtectionUtil.enableScreenshotProtection(this)
         state = HardwareKeyUiState(providerMode = providerMode, featureEnabled = HardwarePasskeyPreferences.isEnabled(this))
         lifecycleScope.launch {
             HardwarePasskeyPreferences.observe(this@HardwareSecurityKeyActivity).collect { enabled ->
@@ -93,7 +96,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
         }
         setContent {
             val settingsManager = remember { SettingsManager(this@HardwareSecurityKeyActivity) }
-            val settings by settingsManager.settingsFlow.collectAsState(initial = AppSettings())
+            val settings by settingsManager.settingsFlow.collectAsState(initial = AppSettings(screenshotProtectionEnabled = true))
             val darkTheme = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -104,6 +107,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
                 customPrimaryColor = settings.customPrimaryColor, customSecondaryColor = settings.customSecondaryColor,
                 customTertiaryColor = settings.customTertiaryColor, customNeutralColor = settings.customNeutralColor,
                 customNeutralVariantColor = settings.customNeutralVariantColor) {
+                ScreenshotProtection(settings.screenshotProtectionEnabled)
                 BackHandler { cancelAndFinish() }
                 HardwareKeyScreen(state, ::cancelAndFinish, ::findUsb, ::disconnect,
                     onPin = { state = state.copy(pin = it.take(128)) },
@@ -122,12 +126,17 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
             try {
                 val create = intent.action == ACTION_CREATE
                 val (raw, caller, hash) = if (create) {
-                    val provider = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent) ?: error("Missing provider request")
-                    val request = provider.callingRequest as? CreatePublicKeyCredentialRequest ?: error("Invalid request type")
+                    val provider = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)
+                        ?: throw HardwareRequestException(HardwareRequestFailure.MISSING_REQUEST)
+                    val request = provider.callingRequest as? CreatePublicKeyCredentialRequest
+                        ?: throw HardwareRequestException(HardwareRequestFailure.INVALID_REQUEST)
                     Triple(request.requestJson, provider.callingAppInfo, request.clientDataHash)
                 } else {
-                    val provider = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent) ?: error("Missing provider request")
-                    val request = provider.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>().singleOrNull() ?: error("Ambiguous request")
+                    val provider = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)
+                        ?: throw HardwareRequestException(HardwareRequestFailure.MISSING_REQUEST)
+                    val options = provider.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>()
+                    val request = options.singleOrNull()
+                        ?: throw HardwareRequestException(HardwareRequestFailure.AMBIGUOUS_REQUEST)
                     Triple(request.requestJson, provider.callingAppInfo, request.clientDataHash)
                 }
                 val request = withContext(Dispatchers.IO) {
@@ -135,7 +144,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
                     val json = JSONObject(raw)
                     val rp = if (create) json.getJSONObject("rp").optString("id") else json.optString("rpId")
                     val effectiveRp = rp.ifEmpty {
-                        java.net.URI(PasskeyBrowserOrigin.read(this@HardwareSecurityKeyActivity, caller) ?: error("Missing RP ID")).host
+                        java.net.URI(PasskeyBrowserOrigin.read(this@HardwareSecurityKeyActivity, caller, allowUserTrusted = true) ?: error("Missing RP ID")).host
                     }
                     val canonicalRp = HardwareRequestOrigin.canonicalHost(effectiveRp)
                     val origin = HardwareRequestOrigin.resolve(this@HardwareSecurityKeyActivity, caller, canonicalRp, hash)
@@ -145,14 +154,26 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
                     cancelAndFinish()
                     return@launch
                 }
-                state = state.copy(request = request, error = null, busy = false)
+                state = state.copy(request = request, requestError = null, error = null, busy = false)
                 // Release the loading job before connect/disconnect replaces the active job.
                 job = null
                 // The tag is only a connection hint. Request validation above remains authoritative.
                 connectInitialProviderKey()
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { state = state.copy(error = R.string.hardware_key_invalid_request, busy = false) }
+            catch (e: Exception) {
+                Log.w(TAG, "provider request rejected: ${(e as? HardwareRequestException)?.failure ?: HardwareRequestFailure.INVALID_REQUEST}")
+                state = state.copy(requestError = requestError(e), busy = false)
+            }
         }
+    }
+
+    /** Every rejected request gets the message that matches the check that failed. */
+    private fun requestError(e: Exception): Int = when ((e as? HardwareRequestException)?.failure) {
+        HardwareRequestFailure.BROWSER_NOT_TRUSTED -> R.string.hardware_key_error_not_trusted
+        HardwareRequestFailure.ORIGIN_MISMATCH -> R.string.hardware_key_error_origin
+        HardwareRequestFailure.APP_NOT_ASSOCIATED -> R.string.hardware_key_error_app_link
+        HardwareRequestFailure.UNSUPPORTED_OPTION -> R.string.hardware_key_error_unsupported
+        else -> R.string.hardware_key_invalid_request
     }
 
     private fun findUsb() {
@@ -178,7 +199,8 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
         if (state.busy) return
         disconnect()
         val startedEpoch = epoch
-        state = state.copy(busy = true, error = null, status = null)
+        // "error = null" would erase a request-validation failure the user still needs to see.
+        state = state.copy(busy = true, status = null)
         job = lifecycleScope.launch {
             var opened: FidoTransport? = null
             try {
@@ -327,10 +349,16 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
         state = state.copy(pin = "", currentPin = "", newPin = "", confirmPin = "")
         super.onPause()
     }
-    override fun onStop() { disconnect(); super.onStop() }
+    override fun onStop() {
+        disconnect()
+        // Returning from browser-trust settings must revalidate the caller before any key operation.
+        if (providerMode) state = state.copy(request = null)
+        super.onStop()
+    }
     override fun onDestroy() { runCatching { unregisterReceiver(receiver) }; disconnect(); super.onDestroy() }
 
     companion object {
+        private const val TAG = "HardwareKey"
         const val ACTION_CREATE = "takagi.ru.monica.hardware.CREATE"
         const val ACTION_GET = "takagi.ru.monica.hardware.GET"
         internal const val EXTRA_NFC_TAG = "takagi.ru.monica.hardware.NFC_TAG"

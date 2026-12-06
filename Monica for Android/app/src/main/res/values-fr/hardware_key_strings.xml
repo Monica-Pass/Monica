@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">Clé physique déconnectée. Reconnectez-la pour continuer.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · La clé privée reste sur la clé physique</string>
     <string name="hardware_key_create_on_key">Créer sur la clé physique</string>
+    <string name="hardware_key_trusted_browsers">Navigateurs de confiance</string>
+    <string name="hardware_key_trusted_browsers_summary">Navigateurs autorisés à transmettre l\'origine d\'un site à cette clé</string>
+    <string name="hardware_key_trusted_browsers_hint">N\'activez que les navigateurs auxquels vous faites confiance. Monica vérifie la signature de l\'application installée ; la confiance est enregistrée pour la version du navigateur confirmée, et un changement de signature demande une nouvelle confirmation.</string>
+    <string name="hardware_key_trusted_browsers_empty">Aucune application de navigation trouvée</string>
+    <string name="hardware_key_trusted_browsers_not_installed">Non installé</string>
+    <string name="hardware_key_trusted_browsers_current_version">Installé %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">De confiance %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Approuvé par Monica</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">La signature diffère de la version approuvée ; confirmez à nouveau.</string>
+    <string name="hardware_key_trusted_browsers_refresh">Enregistrer à nouveau cette version</string>
+    <string name="hardware_key_error_not_trusted">Ce navigateur n\'est pas dans la liste de confiance de Monica. Si vous lui faites confiance, ouvrez Paramètres → Remplissage automatique et clés d\'accès → Navigateurs de confiance pour l\'ajouter ; sinon utilisez Chrome / Firefox.</string>
+    <string name="hardware_key_error_origin">L\'origine du site ne correspond pas au domaine d\'identification de cette demande.</string>
+    <string name="hardware_key_error_app_link">L\'application appelante n\'est pas associée à ce site.</string>
+    <string name="hardware_key_error_unsupported">Cette demande utilise des options non prises en charge par la voie de la clé physique (extensions ou attestation).</string>
 </resources>

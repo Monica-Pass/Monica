@@ -78,6 +78,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- 信任的浏览器：列出能处理 https 链接的浏览器应用 -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application
@@ -350,6 +356,13 @@
         <!-- Passkey Create Activity -->
         <activity
             android:name=".passkey.hardware.HardwareSecurityKeyActivity"
+            android:theme="@style/Theme.Monica"
+            android:exported="false"
+            android:excludeFromRecents="true" />
+
+        <!-- 信任的浏览器（物理密钥委托来源的扩展） -->
+        <activity
+            android:name=".passkey.TrustedBrowsersActivity"
             android:theme="@style/Theme.Monica"
             android:exported="false"
             android:excludeFromRecents="true" />

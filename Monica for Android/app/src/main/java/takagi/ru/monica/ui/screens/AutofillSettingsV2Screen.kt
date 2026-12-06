@@ -345,6 +345,13 @@ fun AutofillSettingsV2Screen(
                     onClick = { openCredentialProviderSettings(context) },
                 )
                 takagi.ru.monica.passkey.hardware.HardwarePasskeySetting(inSettingsGroup = true)
+                SettingsPanelRow(
+                    icon = Icons.Outlined.Language,
+                    setting = Setting.TRUSTED_BROWSERS,
+                    onClick = {
+                        context.startActivity(Intent(context, takagi.ru.monica.passkey.TrustedBrowsersActivity::class.java))
+                    },
+                )
             }
 
             SectionCard(

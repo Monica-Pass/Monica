@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">Kunci fisik terputus. Hubungkan kembali untuk melanjutkan.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · Kunci pribadi tetap pada kunci fisik</string>
     <string name="hardware_key_create_on_key">Buat pada kunci fisik</string>
+    <string name="hardware_key_trusted_browsers">Browser tepercaya</string>
+    <string name="hardware_key_trusted_browsers_summary">Browser yang diizinkan meneruskan origin situs ke kunci ini</string>
+    <string name="hardware_key_trusted_browsers_hint">Aktifkan hanya browser yang Anda percayai. Monica memeriksa tanda tangan aplikasi yang terpasang; kepercayaan dicatat untuk versi browser yang Anda konfirmasi, dan perubahan tanda tangan memerlukan konfirmasi ulang.</string>
+    <string name="hardware_key_trusted_browsers_empty">Tidak ada aplikasi browser ditemukan</string>
+    <string name="hardware_key_trusted_browsers_not_installed">Tidak terpasang</string>
+    <string name="hardware_key_trusted_browsers_current_version">Terpasang %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">Tepercaya %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Dipercaya oleh Monica</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">Tanda tangan berbeda dari versi tepercaya; konfirmasi ulang.</string>
+    <string name="hardware_key_trusted_browsers_refresh">Catat ulang versi ini</string>
+    <string name="hardware_key_error_not_trusted">Browser ini tidak ada dalam daftar tepercaya Monica. Jika Anda mempercayainya, buka Setelan → Isi otomatis &amp; passkey → Browser tepercaya untuk menambahkannya; jika tidak, gunakan Chrome / Firefox.</string>
+    <string name="hardware_key_error_origin">Origin situs tidak cocok dengan domain kredensial permintaan ini.</string>
+    <string name="hardware_key_error_app_link">Aplikasi pemanggil tidak terhubung dengan situs ini.</string>
+    <string name="hardware_key_error_unsupported">Permintaan ini memakai opsi yang tidak didukung jalur kunci fisik (ekstensi atau attestation).</string>
 </resources>

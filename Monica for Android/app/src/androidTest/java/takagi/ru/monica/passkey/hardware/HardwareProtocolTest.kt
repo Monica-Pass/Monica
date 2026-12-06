@@ -123,9 +123,9 @@ class HardwareProtocolTest {
         for (pin in listOf("123", "a".repeat(64), "a\u0000bc", "e\u0301abc")) {
             assertThrows(IllegalArgumentException::class.java) { HardwarePin.validatePin(pin) }
         }
-        assertThrows(IllegalArgumentException::class.java) { request(creation(attestation = "enterprise")) }
-        assertThrows(IllegalArgumentException::class.java) { request(creation().put("origin", "https://evil.example")) }
-        assertThrows(IllegalArgumentException::class.java) { request(creation().put("extensions", JSONObject().put("prf", JSONObject()))) }
+        assertEquals(HardwareRequestFailure.UNSUPPORTED_OPTION, assertThrows(HardwareRequestException::class.java) { request(creation(attestation = "enterprise")) }.failure)
+        assertEquals(HardwareRequestFailure.ORIGIN_MISMATCH, assertThrows(HardwareRequestException::class.java) { request(creation().put("origin", "https://evil.example")) }.failure)
+        assertEquals(HardwareRequestFailure.UNSUPPORTED_OPTION, assertThrows(HardwareRequestException::class.java) { request(creation().put("extensions", JSONObject().put("prf", JSONObject()))) }.failure)
         val key = VirtualKey(2)
         val oversized = org.json.JSONArray().apply { repeat(4) { put(JSONObject().put("type", "public-key").put("id", "AQ")) } }
         try { request(creation().put("excludeCredentials", oversized)).register(key, key.info.copy(maxCredentialCountInList = 3), "1234"); fail() } catch (_: IllegalArgumentException) { }

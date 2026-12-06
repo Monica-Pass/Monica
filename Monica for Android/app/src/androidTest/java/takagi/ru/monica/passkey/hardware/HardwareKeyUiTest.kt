@@ -25,6 +25,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import takagi.ru.monica.utils.SettingsManager
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Before
@@ -39,7 +42,13 @@ class HardwareKeyUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var preference: HardwarePasskeyPreferenceFixture
+    private var originalScreenshotProtection = true
     @Before fun optIntoHardwareForExistingHardwareTests() {
+        runBlocking {
+            val settings = SettingsManager(context)
+            originalScreenshotProtection = settings.settingsFlow.first().screenshotProtectionEnabled
+            settings.updateScreenshotProtectionEnabled(true)
+        }
         preference = HardwarePasskeyPreferenceFixture(context)
         HardwarePasskeyPreferences.setEnabled(context, true)
         // MuMu's launcher/EmptyActivity can rotate to landscape between scenarios. Install
@@ -57,7 +66,10 @@ class HardwareKeyUiTest {
             ready
         }
     }
-    @After fun restoreHardwarePreference() = preference.restore()
+    @After fun restoreHardwarePreference() {
+        preference.restore()
+        runBlocking { SettingsManager(context).updateScreenshotProtectionEnabled(originalScreenshotProtection) }
+    }
     private fun screen(state: HardwareKeyUiState, onConnect: () -> Unit = {}, onPerform: () -> Unit = {}) {
         compose.setContent { MonicaTheme { HardwareKeyScreen(state, {}, onConnect, {}, {}, {}, { _,_,_ -> }, {}, {}, onPerform, {}) } }
     }
@@ -200,8 +212,10 @@ class HardwareKeyUiTest {
         })
         assertEquals("Real Activity content must extend behind the status bar to window top", 0, geometry.contentTop)
         assertTrue("Title must avoid the actual status-bar region", title.top >= geometry.statusTop - 1f)
-        assertTrue("Header must not reserve a second status-bar-sized blank band",
-            title.top - geometry.statusTop <= 24f * geometry.density + 1f)
+        // LargeTopAppBar places the expanded title below its navigation row.
+        // The close hit area still proves that the status inset is applied exactly once.
+        assertTrue("Navigation row must not reserve a second status-bar-sized blank band",
+            back.top - geometry.statusTop <= 24f * geometry.density + 1f)
         assertTrue("Close hit area must avoid status-bar icons", back.top >= geometry.statusTop - 1f)
         assertTrue("Close hit area must remain inside the visible content width",
             back.left >= geometry.contentLeft - 1f && back.right <= geometry.contentRight + 1f)

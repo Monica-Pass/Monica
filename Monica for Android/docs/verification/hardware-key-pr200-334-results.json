@@ -1,0 +1,692 @@
+{
+  "main": {
+    "buildSeconds": 89.6592431999743,
+    "finalTestBuildSeconds": 46.479134600027464,
+    "apks": {
+      "main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+      "main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+    },
+    "sourceHashes": {
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareBrowserTrustDeviceTest.kt": "f39197c9d40aa1141accc506b821e7d30c2043fdcff435d42d36f17f9429dab3",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareKeyUiTest.kt": "3e32cba3df3291dec807f69ade8f89a82bd1baf10443c4c11e94200ea59746e7",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareKeyVisualDeviceTest.kt": "df227a52cb2430b868fc686c6d45e85a741e8c52c6255d16da55fbff59c61abb",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwarePasskeyOptInLifecycleTest.kt": "79c66c7e99a9243cfe6a8552ba17ac75e85dbbbf7cf0dec217c7e66e7a78d30b",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwarePasskeyOptInTest.kt": "b372d50135e6ee43e06f4c14fc67d4ea2f55a8fa3adb35100a780d28a9e9ed86",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwarePasskeyOptInUiTest.kt": "b5eccc5f3ffb79d2cdbf2b6aea49d7327ae6d0f8f1b8f738b9dba5659f1e7108",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwarePasskeyPreferenceFixture.kt": "8d3965fd8edb2b6b98dbed5db33deedb454bafe1228bd8d7a79961d9572d9de6",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareProtocolTest.kt": "be8d37b73cca14f4b8c851ef0683d849ee523a9d5ed3945df03f64e4f1bebefb",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareProviderTest.kt": "5e7546c8138bbbaecc8016de5b1f1fcf50f625b4c8b50151ed7a8cf386eb91d5",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareRegistrationFlowTest.kt": "7138e52c79084df459ffa25846813e63a5bb75ff203b11520a28c839aba22a77",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareScreenshotPreferenceTest.kt": "7287e80adf6e6f2a90db4b2ed797f39df6d2c135bb88046fcafd828129365ea9",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareTargetPickerTest.kt": "ed9397fcc4fea782c305de9e283fd2cc149551f836d366464f5f9c568948b724",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareTransportTest.kt": "c74c126341ea8f880a9a239cbad7026f83cb1d3c4b785dc6684e0caa04c370c2",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareTrustedBrowserFixture.kt": "68ce3f850ac99ab9aa72659753856a70e6fb72f7ea6ed38a0b5a35d5a20ec4fd",
+      "app/src/main/AndroidManifest.xml": "dada52453dc248e8c8858d51c6739c269c0230dae0f0e56d0959137536b84722",
+      "app/src/main/java/takagi/ru/monica/passkey/PasskeyBrowserOrigin.kt": "7d811cab45ff093bfb8762fe8949f360f9de52740ec66139fac455e7261f93ca",
+      "app/src/main/java/takagi/ru/monica/passkey/TrustedBrowsers.kt": "3b49a66b0f9491617dfe319a3a6fe133d24b9fbf20fc27d47f674f5006c2129a",
+      "app/src/main/java/takagi/ru/monica/passkey/TrustedBrowsersActivity.kt": "1b47f81b6c5d1b054c095e1e3e017fe1d5e02bffa9a93d650ffb76a1b2d26be0",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareDialogPolicy.kt": "d66a83f99e73d6ce4f15b5245332041cc652e2f06b22e2cf9dfefe55800f5281",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareKeyScreen.kt": "ada581268c07f77566fd4d841d24b478bca5776d6b19fe2bb3e6e1bc38e8ac58",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareRequestFailure.kt": "50af1aea0a9517f9a3c5d75b7b83b0bd82895a1cd79467908ea87608e9c2c2e7",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareRequestOrigin.kt": "54bd0893d5e604350876fa5b25a27ab815aeaefc0dd2ad2e5b46005527e71370",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareSecurityKeyActivity.kt": "4fa7190b91eed9a3919aded53f260a5a45e1e8c13a09b39ca329b25abc0088a3",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareWebAuthn.kt": "ec468cfdea27e3fd144440c3950efe8d2bbe0979d2a862509f7c027891e75e8f",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/UsbTransport.kt": "701802610201a669140cd02ea2d206cf342da15b96412b9b4b5219d5496a6982",
+      "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsV2Screen.kt": "a68ce49cb41d637531abde3d579869dde47ffbeb7b8581b8c24d134b3b5b62a8",
+      "app/src/main/java/takagi/ru/monica/ui/screens/Setting.kt": "e0de1b4d5d3622d6e32c82934316b8ceb2658277a83909f64af54bac5da0842e",
+      "app/src/main/res/values-ar/hardware_key_strings.xml": "7c2abc51e87571448b26b844f6a01dd02b9c01727339b0119c2c734c0985348d",
+      "app/src/main/res/values-b+lzh/hardware_key_strings.xml": "3cfa1af6291f77af7a10b5292abcd00d7810d481a1d614222691aa88ec8928f9",
+      "app/src/main/res/values-b+zh+Hant+TW/hardware_key_strings.xml": "ad773f0120f985af41ed607873d5641c3b895e4ea3610430a7a8ecccf758c3b6",
+      "app/src/main/res/values-b+zh+Hant/hardware_key_strings.xml": "834df1db4d12bdd7317790c8676ef651ce433156cde326561ff05c9527c2b6c7",
+      "app/src/main/res/values-de/hardware_key_strings.xml": "ec0d3d7a44f111e886b914c7dbcc6aba72c8dba741ec120c2ba0d2badd0bb63c",
+      "app/src/main/res/values-es/hardware_key_strings.xml": "bcf49eeecaa7bd03347603e05bf2c80e09cd7ce659cc764faf8878a4b58fa89a",
+      "app/src/main/res/values-fr/hardware_key_strings.xml": "ac74ec28f100f3c14a610d60e5624a72953b6844b19020449bb9a68faa21e603",
+      "app/src/main/res/values-in/hardware_key_strings.xml": "97943f20224dd3a5013ad5a433c21031ce45cfe26c6cdce0944e6d7271661a3b",
+      "app/src/main/res/values-it/hardware_key_strings.xml": "d1bd57f49d68aefa894c5da5ebe59b207d030e3521ba4f7f07f920f5dfdffce4",
+      "app/src/main/res/values-ja/hardware_key_strings.xml": "cbc01f6a65dc18b9b19a8239204746aa5b75740a9692993e87720dd5778280a4",
+      "app/src/main/res/values-ko/hardware_key_strings.xml": "1ed37ccba350f621c9bdaf97bb07561cd88f85767300285d83591edb3b3ad56d",
+      "app/src/main/res/values-pl/hardware_key_strings.xml": "585cb02f8070946b18d1ae543fb8c63d87acb00ddf60e99790e3c9e6a7cdcac7",
+      "app/src/main/res/values-pt-rBR/hardware_key_strings.xml": "e3c264d5b259c5ef62b17732ff237a676c3488602d5f99d4d586282124de7125",
+      "app/src/main/res/values-pt/hardware_key_strings.xml": "3c1c904d8e19263b969257622d02f5e044faca0b325f2ce054dedb4e17a12644",
+      "app/src/main/res/values-ru/hardware_key_strings.xml": "7ffb71069e9e1d9fabb543eaf09b922ce87024c5306189fec2182ff37abe9b01",
+      "app/src/main/res/values-tr/hardware_key_strings.xml": "7598c99cb4cadb4525dfcb6c370c5de4006b145029dbe4e6234fb86c3e18c048",
+      "app/src/main/res/values-vi/hardware_key_strings.xml": "f2f389a18b5190dea2ad20d4ab72c1add1e968664c8e0ec07cc919bfeca6aeab",
+      "app/src/main/res/values-zh-rCN/hardware_key_strings.xml": "b4971a8df87e33d3b2f38801a0393496225fac1ddfc01091bb45321d93ee4c0f",
+      "app/src/main/res/values-zh/hardware_key_strings.xml": "b4971a8df87e33d3b2f38801a0393496225fac1ddfc01091bb45321d93ee4c0f",
+      "app/src/main/res/values/hardware_key_strings.xml": "31313fd0a6e9fe182af0792ccc1b43103b97ae80fb6000d3b927dcb5314beeb3",
+      "app/src/test/java/takagi/ru/monica/passkey/TrustedBrowsersTest.kt": "618f2578cb08de2dbe18c1a6cd09a9d5447248bcbe627f2a95c4a0ee5e06adc2",
+      "app/src/test/java/takagi/ru/monica/passkey/hardware/UsbInterfaceClaimTest.kt": "c4012353cd2f79fdb8f95ed1b103fcb2228279fe2517b9b6197aa2f2713df3f6",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt": "276e5172ed03f533c1e3313f7b4cce95c37fc47b4f849d53b70e3fbc03f77692"
+    },
+    "jvm": [
+      {
+        "name": "takagi.ru.monica.passkey.hardware.UsbInterfaceClaimTest",
+        "tests": 4,
+        "time": "0.221",
+        "sha256": "77ff577a9daa6e099915341ddc507b33ae5fd511b266b7e4181979f62c4be3bc"
+      },
+      {
+        "name": "takagi.ru.monica.passkey.TrustedBrowsersTest",
+        "tests": 13,
+        "time": "6.402",
+        "sha256": "ec3ab90f9949ebe60df2185095218aa9cb3384227ba2b663f555a59f8ed7fc09"
+      }
+    ],
+    "device": [
+      {
+        "test": "HardwareScreenshotPreferenceTest",
+        "count": 3,
+        "seconds": 51.012381999986246,
+        "methods": [
+          "trustedBrowserActivityFollowsSamePreference",
+          "hardwareManagementFollowsPreferenceLiveAndAfterRecreation",
+          "pinDialogInheritsPreferenceAndBackgroundErasesPinFields"
+        ],
+        "log": "main-device-HardwareScreenshotPreferenceTest-1796553071498961500.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "HardwareKeyVisualDeviceTest",
+        "count": 3,
+        "seconds": 8.66652220004471,
+        "methods": [
+          "landscapeManagementAndBrowserConsentRemainUsable",
+          "darkArabicLargeTextKeepsManagementActionsReachable",
+          "lightChineseManagementAndPinDialog"
+        ],
+        "log": "main-device-HardwareKeyVisualDeviceTest-1796553080270735900.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "HardwareBrowserTrustDeviceTest",
+        "count": 2,
+        "seconds": 4.209121399966534,
+        "methods": [
+          "actualBrowserRowGrantsAndRevokesOnlyHardwareOriginAccess",
+          "returningFromSettingsRevalidatesPreviouslyAcceptedProviderRequest"
+        ],
+        "log": "main-device-HardwareBrowserTrustDeviceTest-1796553084562936100.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "HardwareProtocolTest",
+        "count": 15,
+        "seconds": 2.8899209999945015,
+        "methods": [
+          "digitalAssetLinksRequireBothPackageAndCertificateAndRelation",
+          "authenticatorCannotReturnCredentialOutsideAllowList",
+          "trustedWebOriginsRequireHttpsRpRelationshipAndNonPublicSuffix",
+          "incorrectPinDoesNotRetryOrReachMakeCredential",
+          "browserSuppliedHashIsUsedUnchangedAndNoFabricatedClientDataReturned",
+          "readOnlyCredentialManagementEnumeratesRpAndAccountsWithoutResetOrDelete",
+          "setAndChangePinReachPeerOnceAndOldPinStopsWorking",
+          "requiredVerificationAndResidentKeyAreCheckedBeforeGeneratingCredential",
+          "realPackedAttestationAndAssertionVerifyForPinProtocolsOneAndTwo",
+          "cborRejectsDuplicateKeysTruncationOversizedAndDeeplyNestedData",
+          "hidReportUsageDoesNotSelectKeyboardOrOtpInterface",
+          "ctap20UsesOneUnscopedPinTokenRequestWithoutFallbackRetry",
+          "invalidPinAndUnsupportedRequestsFailBeforeDeviceMutation",
+          "wrongRpHashAndMissingUserVerificationCannotReturnSuccess",
+          "attestationNoneRemovesIdentifyingStatementAndAaguid"
+        ],
+        "log": "main-device-HardwareProtocolTest-1796553087527407600.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "HardwareTransportTest",
+        "count": 7,
+        "seconds": 2.9845394999720156,
+        "methods": [
+          "nfcRejectsBadStatusAndInfiniteEmptyChaining",
+          "hidRejectsWrongCommandSequenceLengthAndClosesToPreventStaleResponseReuse",
+          "hidFragmentsOutgoingDataAndReassemblesIncomingWithKeepaliveAndOtherChannel",
+          "nfcKeepaliveUsesCtapGetResponseAndDoesNotPolluteCbor",
+          "hidCancellationStopsWaitingAndClosesConnection",
+          "nfcCommandAndResponseChainingUseShortApdus",
+          "hidTimeoutClosesEvenWhenPeerNeverReplies"
+        ],
+        "log": "main-device-HardwareTransportTest-1796553090616081500.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "HardwareProviderTest",
+        "count": 4,
+        "seconds": 3.8374112999881618,
+        "methods": [
+          "frameworkResponsesPreserveHardwareWebauthnJsonAndCancellationType",
+          "forwardingPreservesFrameworkCallerAndHashAndRejectsPlatformOnlyOrMissingRequests",
+          "frameworkCreateRequestSuppliesTrustedCallerAndHashRatherThanIntentExtras",
+          "fakeDelegatedOriginWithMonicaCertificateIsRejected"
+        ],
+        "log": "main-device-HardwareProviderTest-1796553094541325700.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "HardwareRegistrationFlowTest",
+        "count": 2,
+        "seconds": 51.33392320002895,
+        "methods": [
+          "hardwareSelectionSurvivesRecreationAndCancellationWithoutSoftwareWrite",
+          "completedHardwareResponseReturnsToFrameworkWithoutSoftwareWrite"
+        ],
+        "log": "main-device-HardwareRegistrationFlowTest-1796553145951557400.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "HardwareTargetPickerTest",
+        "count": 3,
+        "seconds": 4.86202299996512,
+        "methods": [
+          "noDeviceOffersOnlySoftwareLocation",
+          "removalKeepsChosenHardwareDisabledAndReconnectionRestoresIt",
+          "pendingRegistrationDisablesBothLocations"
+        ],
+        "log": "main-device-HardwareTargetPickerTest-1796553150909852000.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "HardwareKeyUiTest",
+        "count": 9,
+        "seconds": 9.674603999999817,
+        "methods": [
+          "providerSubmitDisabledWithoutDeviceAndAfterMissingPin",
+          "managementActivityDrawsToWindowTopWithSafeHeaderAndClose",
+          "cancelledNativeOpenCannotCloseOrReplaceTheNextConnection",
+          "chineseConnectedPageKeepsReferenceGroupsAndReadableActions",
+          "connectedManagementRendersActualCapabilitiesWithoutAddingNavigationDock",
+          "bothProviderWindowsKeepSafeHeaderAndExplicitCancellation",
+          "managementActivityOpensOnApi32AndDoesNotWriteVaultData",
+          "noDeviceStateExplainsWebsiteRegistrationAndOffersUsbWithoutOfflineWriteButton",
+          "largeEnglishTextKeepsFullIdentifiersAndPinActionsReachable"
+        ],
+        "log": "main-device-HardwareKeyUiTest-1796553160688412700.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "HardwarePasskeyOptInTest",
+        "count": 4,
+        "seconds": 3.556147499999497,
+        "methods": [
+          "softwareCandidateMetadataAndRealSigningKeySurviveEnableDisable",
+          "explicitChoiceControlsBothProviderResponsesAndKeepsPlatformOnlyCreateSoftwareOnly",
+          "cancelledGetRequestPublishesNoHardwareOrSoftwareResponse",
+          "missingPreferenceDefaultsOffDespiteDeviceHardwareCapability"
+        ],
+        "log": "main-device-HardwarePasskeyOptInTest-1796553164327225100.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "HardwarePasskeyOptInUiTest",
+        "count": 4,
+        "seconds": 11.833057100011501,
+        "methods": [
+          "bothRealPagesShareChoiceAndReturningDoesNotUndoIt",
+          "renamedEntryAndHardwareAliasesNavigateToActualSwitchWithoutToggling",
+          "largeEnglishBothPagesKeepCompleteDescriptionAndReachableSwitch",
+          "chineseBothPagesRemainReadableInLightAndDarkThemes"
+        ],
+        "log": "main-device-HardwarePasskeyOptInUiTest-1796553176233209600.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "HardwarePasskeyOptInLifecycleTest",
+        "count": 5,
+        "seconds": 96.25443089997862,
+        "methods": [
+          "disabledCachedProviderDestinationsReturnCancellationForBothRequestTypes",
+          "managementTogglePersistsAcrossRecreationAndBackKeepsChoice",
+          "disablingAnOpenRegistrationClosesDiscoveryAndDropsSelectedHardwareTarget",
+          "disablingRejectsACompletedHardwareResponseBeforeObserverCanRun",
+          "defaultOffRegistrationDoesNotCreateDiscoveryMonitor"
+        ],
+        "log": "main-device-HardwarePasskeyOptInLifecycleTest-1796553272582679900.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "SettingsSearchInstrumentedTest#everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData",
+        "count": 1,
+        "seconds": 22.947901299980003,
+        "methods": [
+          "everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData"
+        ],
+        "log": "main-device-SettingsSearchInstrumentedTest-everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData-1796553295624365200.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      },
+      {
+        "test": "SettingsSearchInstrumentedTest#localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls",
+        "count": 1,
+        "seconds": 4.5187574999872595,
+        "methods": [
+          "localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls"
+        ],
+        "log": "main-device-SettingsSearchInstrumentedTest-localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls-1796553300237622400.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "e1ec615166788f4b3f1b88713d0b0f56ef09cdd7fbc2eaf54f8ac9622c1b9081",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\main\\test\\app-debug-androidTest.apk": "e1c331a9e87048c9095e0c8d4eefdf9591379708914c89029f548ce015e705dd"
+        }
+      }
+    ],
+    "deviceCount": 63
+  },
+  "fd": {
+    "buildSeconds": 99.40164910000749,
+    "finalTestBuildSeconds": 89.82574920001207,
+    "apks": {
+      "fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+      "fd\\test\\app-debug-androidTest.apk": "726a4158771648075e3216689bc1865107bba399b47f8dc02723cb2de85eb469"
+    },
+    "sourceHashes": {
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareBrowserTrustDeviceTest.kt": "f39197c9d40aa1141accc506b821e7d30c2043fdcff435d42d36f17f9429dab3",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareKeyUiTest.kt": "3e32cba3df3291dec807f69ade8f89a82bd1baf10443c4c11e94200ea59746e7",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareKeyVisualDeviceTest.kt": "df227a52cb2430b868fc686c6d45e85a741e8c52c6255d16da55fbff59c61abb",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwarePasskeyOptInLifecycleTest.kt": "79c66c7e99a9243cfe6a8552ba17ac75e85dbbbf7cf0dec217c7e66e7a78d30b",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwarePasskeyOptInTest.kt": "b372d50135e6ee43e06f4c14fc67d4ea2f55a8fa3adb35100a780d28a9e9ed86",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwarePasskeyOptInUiTest.kt": "b5eccc5f3ffb79d2cdbf2b6aea49d7327ae6d0f8f1b8f738b9dba5659f1e7108",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwarePasskeyPreferenceFixture.kt": "8d3965fd8edb2b6b98dbed5db33deedb454bafe1228bd8d7a79961d9572d9de6",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareProtocolTest.kt": "be8d37b73cca14f4b8c851ef0683d849ee523a9d5ed3945df03f64e4f1bebefb",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareProviderTest.kt": "5e7546c8138bbbaecc8016de5b1f1fcf50f625b4c8b50151ed7a8cf386eb91d5",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareRegistrationFlowTest.kt": "7138e52c79084df459ffa25846813e63a5bb75ff203b11520a28c839aba22a77",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareScreenshotPreferenceTest.kt": "7287e80adf6e6f2a90db4b2ed797f39df6d2c135bb88046fcafd828129365ea9",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareTargetPickerTest.kt": "ed9397fcc4fea782c305de9e283fd2cc149551f836d366464f5f9c568948b724",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareTransportTest.kt": "c74c126341ea8f880a9a239cbad7026f83cb1d3c4b785dc6684e0caa04c370c2",
+      "app/src/androidTest/java/takagi/ru/monica/passkey/hardware/HardwareTrustedBrowserFixture.kt": "68ce3f850ac99ab9aa72659753856a70e6fb72f7ea6ed38a0b5a35d5a20ec4fd",
+      "app/src/main/AndroidManifest.xml": "fe56583790c74b2467b9dd7744fc06c4a02b12179dbc8c489c46f8d502c2f35b",
+      "app/src/main/java/takagi/ru/monica/passkey/PasskeyBrowserOrigin.kt": "7d811cab45ff093bfb8762fe8949f360f9de52740ec66139fac455e7261f93ca",
+      "app/src/main/java/takagi/ru/monica/passkey/TrustedBrowsers.kt": "3b49a66b0f9491617dfe319a3a6fe133d24b9fbf20fc27d47f674f5006c2129a",
+      "app/src/main/java/takagi/ru/monica/passkey/TrustedBrowsersActivity.kt": "1b47f81b6c5d1b054c095e1e3e017fe1d5e02bffa9a93d650ffb76a1b2d26be0",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareDialogPolicy.kt": "d66a83f99e73d6ce4f15b5245332041cc652e2f06b22e2cf9dfefe55800f5281",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareKeyScreen.kt": "ada581268c07f77566fd4d841d24b478bca5776d6b19fe2bb3e6e1bc38e8ac58",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareRequestFailure.kt": "50af1aea0a9517f9a3c5d75b7b83b0bd82895a1cd79467908ea87608e9c2c2e7",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareRequestOrigin.kt": "54bd0893d5e604350876fa5b25a27ab815aeaefc0dd2ad2e5b46005527e71370",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareSecurityKeyActivity.kt": "4fa7190b91eed9a3919aded53f260a5a45e1e8c13a09b39ca329b25abc0088a3",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/HardwareWebAuthn.kt": "ec468cfdea27e3fd144440c3950efe8d2bbe0979d2a862509f7c027891e75e8f",
+      "app/src/main/java/takagi/ru/monica/passkey/hardware/UsbTransport.kt": "701802610201a669140cd02ea2d206cf342da15b96412b9b4b5219d5496a6982",
+      "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsV2Screen.kt": "a68ce49cb41d637531abde3d579869dde47ffbeb7b8581b8c24d134b3b5b62a8",
+      "app/src/main/java/takagi/ru/monica/ui/screens/Setting.kt": "e8e26d1224829cf992c60284f9c47042c4e871de764c577ddaa82b26bac29920",
+      "app/src/main/res/values-ar/hardware_key_strings.xml": "7c2abc51e87571448b26b844f6a01dd02b9c01727339b0119c2c734c0985348d",
+      "app/src/main/res/values-b+lzh/hardware_key_strings.xml": "3cfa1af6291f77af7a10b5292abcd00d7810d481a1d614222691aa88ec8928f9",
+      "app/src/main/res/values-b+zh+Hant+TW/hardware_key_strings.xml": "ad773f0120f985af41ed607873d5641c3b895e4ea3610430a7a8ecccf758c3b6",
+      "app/src/main/res/values-b+zh+Hant/hardware_key_strings.xml": "834df1db4d12bdd7317790c8676ef651ce433156cde326561ff05c9527c2b6c7",
+      "app/src/main/res/values-de/hardware_key_strings.xml": "ec0d3d7a44f111e886b914c7dbcc6aba72c8dba741ec120c2ba0d2badd0bb63c",
+      "app/src/main/res/values-es/hardware_key_strings.xml": "bcf49eeecaa7bd03347603e05bf2c80e09cd7ce659cc764faf8878a4b58fa89a",
+      "app/src/main/res/values-fr/hardware_key_strings.xml": "ac74ec28f100f3c14a610d60e5624a72953b6844b19020449bb9a68faa21e603",
+      "app/src/main/res/values-in/hardware_key_strings.xml": "97943f20224dd3a5013ad5a433c21031ce45cfe26c6cdce0944e6d7271661a3b",
+      "app/src/main/res/values-it/hardware_key_strings.xml": "d1bd57f49d68aefa894c5da5ebe59b207d030e3521ba4f7f07f920f5dfdffce4",
+      "app/src/main/res/values-ja/hardware_key_strings.xml": "cbc01f6a65dc18b9b19a8239204746aa5b75740a9692993e87720dd5778280a4",
+      "app/src/main/res/values-ko/hardware_key_strings.xml": "1ed37ccba350f621c9bdaf97bb07561cd88f85767300285d83591edb3b3ad56d",
+      "app/src/main/res/values-pl/hardware_key_strings.xml": "585cb02f8070946b18d1ae543fb8c63d87acb00ddf60e99790e3c9e6a7cdcac7",
+      "app/src/main/res/values-pt-rBR/hardware_key_strings.xml": "e3c264d5b259c5ef62b17732ff237a676c3488602d5f99d4d586282124de7125",
+      "app/src/main/res/values-pt/hardware_key_strings.xml": "3c1c904d8e19263b969257622d02f5e044faca0b325f2ce054dedb4e17a12644",
+      "app/src/main/res/values-ru/hardware_key_strings.xml": "7ffb71069e9e1d9fabb543eaf09b922ce87024c5306189fec2182ff37abe9b01",
+      "app/src/main/res/values-tr/hardware_key_strings.xml": "7598c99cb4cadb4525dfcb6c370c5de4006b145029dbe4e6234fb86c3e18c048",
+      "app/src/main/res/values-vi/hardware_key_strings.xml": "f2f389a18b5190dea2ad20d4ab72c1add1e968664c8e0ec07cc919bfeca6aeab",
+      "app/src/main/res/values-zh-rCN/hardware_key_strings.xml": "b4971a8df87e33d3b2f38801a0393496225fac1ddfc01091bb45321d93ee4c0f",
+      "app/src/main/res/values-zh/hardware_key_strings.xml": "b4971a8df87e33d3b2f38801a0393496225fac1ddfc01091bb45321d93ee4c0f",
+      "app/src/main/res/values/hardware_key_strings.xml": "31313fd0a6e9fe182af0792ccc1b43103b97ae80fb6000d3b927dcb5314beeb3",
+      "app/src/test/java/takagi/ru/monica/passkey/TrustedBrowsersTest.kt": "618f2578cb08de2dbe18c1a6cd09a9d5447248bcbe627f2a95c4a0ee5e06adc2",
+      "app/src/test/java/takagi/ru/monica/passkey/hardware/UsbInterfaceClaimTest.kt": "c4012353cd2f79fdb8f95ed1b103fcb2228279fe2517b9b6197aa2f2713df3f6",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt": "c722eddc26af384828bf1b6e57526924fbe5240294fe2fc3bb3e7f365bff8868"
+    },
+    "jvm": [
+      {
+        "name": "takagi.ru.monica.passkey.hardware.UsbInterfaceClaimTest",
+        "tests": 4,
+        "time": "0.228",
+        "sha256": "9f3c9f8a07880f8df2cdd8e9d73a3b683d90795313c022051be2501bb571ec79"
+      },
+      {
+        "name": "takagi.ru.monica.passkey.TrustedBrowsersTest",
+        "tests": 13,
+        "time": "4.904",
+        "sha256": "a573bb41a79d65dc120ac3d479add58b0e40834dde9a2e16834c5e3dc67b9141"
+      }
+    ],
+    "device": [
+      {
+        "test": "HardwareScreenshotPreferenceTest",
+        "count": 3,
+        "seconds": 50.471730899997056,
+        "methods": [
+          "trustedBrowserActivityFollowsSamePreference",
+          "hardwareManagementFollowsPreferenceLiveAndAfterRecreation",
+          "pinDialogInheritsPreferenceAndBackgroundErasesPinFields"
+        ],
+        "log": "fd-device-HardwareScreenshotPreferenceTest-1796553422914548000.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "HardwareKeyVisualDeviceTest",
+        "count": 3,
+        "seconds": 8.449978499964345,
+        "methods": [
+          "landscapeManagementAndBrowserConsentRemainUsable",
+          "darkArabicLargeTextKeepsManagementActionsReachable",
+          "lightChineseManagementAndPinDialog"
+        ],
+        "log": "fd-device-HardwareKeyVisualDeviceTest-1796553431447253800.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "HardwareBrowserTrustDeviceTest",
+        "count": 2,
+        "seconds": 4.067461099999491,
+        "methods": [
+          "actualBrowserRowGrantsAndRevokesOnlyHardwareOriginAccess",
+          "returningFromSettingsRevalidatesPreviouslyAcceptedProviderRequest"
+        ],
+        "log": "fd-device-HardwareBrowserTrustDeviceTest-1796553435594674100.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "HardwareProtocolTest",
+        "count": 15,
+        "seconds": 2.6935129000339657,
+        "methods": [
+          "digitalAssetLinksRequireBothPackageAndCertificateAndRelation",
+          "authenticatorCannotReturnCredentialOutsideAllowList",
+          "trustedWebOriginsRequireHttpsRpRelationshipAndNonPublicSuffix",
+          "incorrectPinDoesNotRetryOrReachMakeCredential",
+          "browserSuppliedHashIsUsedUnchangedAndNoFabricatedClientDataReturned",
+          "readOnlyCredentialManagementEnumeratesRpAndAccountsWithoutResetOrDelete",
+          "setAndChangePinReachPeerOnceAndOldPinStopsWorking",
+          "requiredVerificationAndResidentKeyAreCheckedBeforeGeneratingCredential",
+          "realPackedAttestationAndAssertionVerifyForPinProtocolsOneAndTwo",
+          "cborRejectsDuplicateKeysTruncationOversizedAndDeeplyNestedData",
+          "hidReportUsageDoesNotSelectKeyboardOrOtpInterface",
+          "ctap20UsesOneUnscopedPinTokenRequestWithoutFallbackRetry",
+          "invalidPinAndUnsupportedRequestsFailBeforeDeviceMutation",
+          "wrongRpHashAndMissingUserVerificationCannotReturnSuccess",
+          "attestationNoneRemovesIdentifyingStatementAndAaguid"
+        ],
+        "log": "fd-device-HardwareProtocolTest-1796553438375871900.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "HardwareTransportTest",
+        "count": 7,
+        "seconds": 2.8238834000076167,
+        "methods": [
+          "nfcRejectsBadStatusAndInfiniteEmptyChaining",
+          "hidRejectsWrongCommandSequenceLengthAndClosesToPreventStaleResponseReuse",
+          "hidFragmentsOutgoingDataAndReassemblesIncomingWithKeepaliveAndOtherChannel",
+          "nfcKeepaliveUsesCtapGetResponseAndDoesNotPolluteCbor",
+          "hidCancellationStopsWaitingAndClosesConnection",
+          "nfcCommandAndResponseChainingUseShortApdus",
+          "hidTimeoutClosesEvenWhenPeerNeverReplies"
+        ],
+        "log": "fd-device-HardwareTransportTest-1796553441275337400.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "HardwareProviderTest",
+        "count": 4,
+        "seconds": 3.372550699976273,
+        "methods": [
+          "frameworkResponsesPreserveHardwareWebauthnJsonAndCancellationType",
+          "forwardingPreservesFrameworkCallerAndHashAndRejectsPlatformOnlyOrMissingRequests",
+          "frameworkCreateRequestSuppliesTrustedCallerAndHashRatherThanIntentExtras",
+          "fakeDelegatedOriginWithMonicaCertificateIsRejected"
+        ],
+        "log": "fd-device-HardwareProviderTest-1796553444722457600.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "HardwareRegistrationFlowTest",
+        "count": 2,
+        "seconds": 50.76682590000564,
+        "methods": [
+          "hardwareSelectionSurvivesRecreationAndCancellationWithoutSoftwareWrite",
+          "completedHardwareResponseReturnsToFrameworkWithoutSoftwareWrite"
+        ],
+        "log": "fd-device-HardwareRegistrationFlowTest-1796553495570894500.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "HardwareTargetPickerTest",
+        "count": 3,
+        "seconds": 5.295599400007632,
+        "methods": [
+          "noDeviceOffersOnlySoftwareLocation",
+          "removalKeepsChosenHardwareDisabledAndReconnectionRestoresIt",
+          "pendingRegistrationDisablesBothLocations"
+        ],
+        "log": "fd-device-HardwareTargetPickerTest-1796553500999251400.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "HardwareKeyUiTest",
+        "count": 9,
+        "seconds": 10.055275099992286,
+        "methods": [
+          "providerSubmitDisabledWithoutDeviceAndAfterMissingPin",
+          "managementActivityDrawsToWindowTopWithSafeHeaderAndClose",
+          "cancelledNativeOpenCannotCloseOrReplaceTheNextConnection",
+          "chineseConnectedPageKeepsReferenceGroupsAndReadableActions",
+          "connectedManagementRendersActualCapabilitiesWithoutAddingNavigationDock",
+          "bothProviderWindowsKeepSafeHeaderAndExplicitCancellation",
+          "managementActivityOpensOnApi32AndDoesNotWriteVaultData",
+          "noDeviceStateExplainsWebsiteRegistrationAndOffersUsbWithoutOfflineWriteButton",
+          "largeEnglishTextKeepsFullIdentifiersAndPinActionsReachable"
+        ],
+        "log": "fd-device-HardwareKeyUiTest-1796553511152134000.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "HardwarePasskeyOptInTest",
+        "count": 4,
+        "seconds": 3.656255699985195,
+        "methods": [
+          "softwareCandidateMetadataAndRealSigningKeySurviveEnableDisable",
+          "explicitChoiceControlsBothProviderResponsesAndKeepsPlatformOnlyCreateSoftwareOnly",
+          "cancelledGetRequestPublishesNoHardwareOrSoftwareResponse",
+          "missingPreferenceDefaultsOffDespiteDeviceHardwareCapability"
+        ],
+        "log": "fd-device-HardwarePasskeyOptInTest-1796553514897222000.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "HardwarePasskeyOptInUiTest",
+        "count": 4,
+        "seconds": 12.360092399991117,
+        "methods": [
+          "bothRealPagesShareChoiceAndReturningDoesNotUndoIt",
+          "renamedEntryAndHardwareAliasesNavigateToActualSwitchWithoutToggling",
+          "largeEnglishBothPagesKeepCompleteDescriptionAndReachableSwitch",
+          "chineseBothPagesRemainReadableInLightAndDarkThemes"
+        ],
+        "log": "fd-device-HardwarePasskeyOptInUiTest-1796553527337792400.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "HardwarePasskeyOptInLifecycleTest",
+        "count": 5,
+        "seconds": 96.52955190005014,
+        "methods": [
+          "disabledCachedProviderDestinationsReturnCancellationForBothRequestTypes",
+          "managementTogglePersistsAcrossRecreationAndBackKeepsChoice",
+          "disablingAnOpenRegistrationClosesDiscoveryAndDropsSelectedHardwareTarget",
+          "disablingRejectsACompletedHardwareResponseBeforeObserverCanRun",
+          "defaultOffRegistrationDoesNotCreateDiscoveryMonitor"
+        ],
+        "log": "fd-device-HardwarePasskeyOptInLifecycleTest-1796553623964113900.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "c7f38a18de885db5d174935b64147da436cefb3edde785bf047d2c773698d72f"
+        }
+      },
+      {
+        "test": "SettingsSearchInstrumentedTest#everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData",
+        "count": 1,
+        "seconds": 21.90411760000279,
+        "methods": [
+          "everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData"
+        ],
+        "log": "fd-device-SettingsSearchInstrumentedTest-everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData-1796553919929595000.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "726a4158771648075e3216689bc1865107bba399b47f8dc02723cb2de85eb469"
+        }
+      },
+      {
+        "test": "SettingsSearchInstrumentedTest#localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls",
+        "count": 1,
+        "seconds": 4.1504891000222415,
+        "methods": [
+          "localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls"
+        ],
+        "log": "fd-device-SettingsSearchInstrumentedTest-localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls-1796553924161287400.txt",
+        "apks": {
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "2d28b5dc1eac5d8f3c79f8816b5066c3234639dfaa976044fe29b04bf94cb3ff",
+          "D:\\MonicaEvidence\\20261206-pr200-hardware-key\\fd\\test\\app-debug-androidTest.apk": "726a4158771648075e3216689bc1865107bba399b47f8dc02723cb2de85eb469"
+        }
+      }
+    ],
+    "deviceCount": 63
+  },
+  "checks": {
+    "sharedPaths": 50,
+    "identical": 47,
+    "expectedDifferences": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/takagi/ru/monica/ui/screens/Setting.kt",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt"
+    ],
+    "resources": {
+      "main": {
+        "values": 85,
+        "values-ar": 85,
+        "values-b+lzh": 85,
+        "values-b+zh+Hant": 85,
+        "values-b+zh+Hant+TW": 85,
+        "values-de": 85,
+        "values-es": 85,
+        "values-fr": 85,
+        "values-in": 85,
+        "values-it": 85,
+        "values-ja": 85,
+        "values-ko": 85,
+        "values-pl": 85,
+        "values-pt": 85,
+        "values-pt-rBR": 85,
+        "values-ru": 85,
+        "values-tr": 85,
+        "values-vi": 85,
+        "values-zh": 85,
+        "values-zh-rCN": 85
+      },
+      "fd": {
+        "values": 85,
+        "values-ar": 85,
+        "values-b+lzh": 85,
+        "values-b+zh+Hant": 85,
+        "values-b+zh+Hant+TW": 85,
+        "values-de": 85,
+        "values-es": 85,
+        "values-fr": 85,
+        "values-in": 85,
+        "values-it": 85,
+        "values-ja": 85,
+        "values-ko": 85,
+        "values-pl": 85,
+        "values-pt": 85,
+        "values-pt-rBR": 85,
+        "values-ru": 85,
+        "values-tr": 85,
+        "values-vi": 85,
+        "values-zh": 85,
+        "values-zh-rCN": 85
+      }
+    }
+  },
+  "scope": {
+    "emulator": "MuMu API35 x86_64",
+    "syntheticOnly": true,
+    "physicalKeyAttached": false,
+    "releaseR8Tested": false,
+    "websiteEndToEndTested": false
+  },
+  "history": {
+    "trustBaseline": "PR head c1226bd5: 1/6 passed; five expected failures demonstrated stale trust, signer and consent defects. Initial test dependency/hidden API compilation failure retained.",
+    "preDesign": "Earlier ordinary backend and UI runs retained but not counted as final UI acceptance.",
+    "broadSearch": "An earlier broad settings search run passed18/21; two methods required other explicitly named fixture package IDs and one covered unrelated folder-backup/Bitwarden anchors. Retained all failures, no guards/assertions relaxed. Final scope uses the two language/catalog checks plus real hardware navigation tests.",
+    "firstLifecycle": "Earlier lifecycle2/5: targetContext resources were English while actual Activity applied persisted app language. Read labels from actual Activity; five methods then passed.",
+    "firstOptInUi": "Earlier ordinary opt-in UI run: 1/4 passed, three failures from a localized test context without ActivityResultRegistryOwner. Fixture now supplies the actual host; production and assertions were not relaxed.",
+    "fdCatalog": "F-Droid first final batch62/63: old catalog assertion demanded OneDrive, which F-Droid excludes. FD fixture explicitly asserts absence; both catalog methods rerun. Other records retain original test APK hashes and unchanged source.",
+    "largeHeader": "Final ordinary UI batch7/9: old compact title inset assertion incompatible with official LargeTopAppBar. Screenshot and real window geometry confirm correct inset; same24dp bound moved to navigation hit area. Title/status/window containment assertions retained; both editions rerun.",
+    "screenshotFixture": "Earlier screenshot2/3 because test looked up targetContext language instead of actual Activity language; corrected fixture only.",
+    "screenshots": "Earlier captures could include Activity enter animation; final capture waits for Compose and platform idleness. Original captures retained locally.",
+    "design": "CC default proxy delivered the UI after user feedback, with no Canvas sketch. Proxy model identity is recorded locally; no independent model identity claim."
+  }
+}

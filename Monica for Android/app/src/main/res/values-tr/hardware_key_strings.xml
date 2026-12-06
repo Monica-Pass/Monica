@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">Fiziksel anahtarın bağlantısı kesildi. Devam etmek için yeniden bağlanın.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · Özel anahtar fiziksel anahtarda kalır</string>
     <string name="hardware_key_create_on_key">Fiziksel anahtarda oluşturun</string>
+    <string name="hardware_key_trusted_browsers">Güvenilen tarayıcılar</string>
+    <string name="hardware_key_trusted_browsers_summary">Bir sitenin kaynağını bu anahtara aktarmasına izin verilen tarayıcılar</string>
+    <string name="hardware_key_trusted_browsers_hint">Yalnızca güvendiğiniz tarayıcıları etkinleştirin. Monica yüklü uygulamanın imzasını denetler; güven, onayladığınız tarayıcı sürümü için kaydedilir ve imza değişirse yeniden onay gerekir.</string>
+    <string name="hardware_key_trusted_browsers_empty">Tarayıcı uygulaması bulunamadı</string>
+    <string name="hardware_key_trusted_browsers_not_installed">Yüklü değil</string>
+    <string name="hardware_key_trusted_browsers_current_version">Yüklü %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">Güvenilen %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Monica tarafından güveniliyor</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">İmza güvenilen yapıdan farklı; yeniden onaylayın.</string>
+    <string name="hardware_key_trusted_browsers_refresh">Bu yapıyı yeniden kaydet</string>
+    <string name="hardware_key_error_not_trusted">Bu tarayıcı Monica\'nın güvenilenler listesinde değil. Ona güveniyorsanız Ayarlar → Otomatik doldurma ve geçiş anahtarları → Güvenilen tarayıcılar bölümünden ekleyin; aksi halde Chrome / Firefox kullanın.</string>
+    <string name="hardware_key_error_origin">Site kaynağı bu isteğin kimlik bilgisi alan adıyla eşleşmiyor.</string>
+    <string name="hardware_key_error_app_link">İsteği yapan uygulama bu siteyle ilişkilendirilmemiş.</string>
+    <string name="hardware_key_error_unsupported">Bu istek fiziksel anahtar yolunun desteklemediği seçenekler (uzantılar veya attestation) kullanıyor.</string>
 </resources>

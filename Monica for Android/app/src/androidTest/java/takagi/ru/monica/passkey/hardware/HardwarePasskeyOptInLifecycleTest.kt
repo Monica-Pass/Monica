@@ -32,6 +32,13 @@ class HardwarePasskeyOptInLifecycleTest {
     @Before fun setUp() { preference = HardwarePasskeyPreferenceFixture(context); preference.removeChoice() }
     @After fun restore() = preference.restore()
 
+    // Activities apply the persisted app language; instrumentation targetContext does not.
+    private fun <T : Activity> label(scenario: ActivityScenario<T>, resource: Int): String {
+        var value = ""
+        scenario.onActivity { value = it.getString(resource) }
+        return value
+    }
+
     private fun source(): Intent {
         val json = """{"challenge":"AQIDBA","rp":{"id":"example.com","name":"Example"},"user":{"id":"BQYH","name":"hardware-opt-in-fixture","displayName":"Opt-in fixture"},"pubKeyCredParams":[{"type":"public-key","alg":-7}]}"""
         val caller = trustedHardwareBrowserCaller(context)
@@ -48,7 +55,7 @@ class HardwarePasskeyOptInLifecycleTest {
         ActivityScenario.launch<PasskeyCreateActivity>(source()).use { scenario ->
             compose.onNodeWithTag("passkey-save-location").performScrollTo().assertIsDisplayed()
             scenario.onActivity { assertNull(monitor.get(it)) }
-            compose.onNodeWithText(context.getString(R.string.bind_password)).assertExists()
+            compose.onNodeWithText(label(scenario, R.string.bind_password)).assertExists()
             compose.onNodeWithTag("passkey-save-location").performClick()
             compose.onNodeWithTag("passkey-target-hardware").assertDoesNotExist()
             compose.onNodeWithTag("passkey-target-software").assertDoesNotExist()
@@ -67,7 +74,7 @@ class HardwarePasskeyOptInLifecycleTest {
             }
             compose.onNodeWithTag("passkey-save-location").performClick()
             compose.onNodeWithTag("passkey-target-hardware").performClick()
-            compose.onNodeWithText(context.getString(R.string.bind_password)).assertDoesNotExist()
+            compose.onNodeWithText(label(scenario, R.string.bind_password)).assertDoesNotExist()
             scenario.onActivity { HardwarePasskeyPreferences.setEnabled(it, false) }
             compose.waitUntil(5_000) {
                 var stopped = false
@@ -83,7 +90,7 @@ class HardwarePasskeyOptInLifecycleTest {
                 @Suppress("UNCHECKED_CAST")
                 assertFalse((presence.get(it) as MutableState<HardwareKeyPresence>).value.available)
             }
-            compose.onNodeWithText(context.getString(R.string.bind_password)).assertExists()
+            compose.onNodeWithText(label(scenario, R.string.bind_password)).assertExists()
             compose.onNodeWithTag("passkey-save-location").performScrollTo().performClick()
             compose.onNodeWithTag("passkey-target-hardware").assertDoesNotExist()
         }
@@ -91,16 +98,16 @@ class HardwarePasskeyOptInLifecycleTest {
 
     @Test fun managementTogglePersistsAcrossRecreationAndBackKeepsChoice() {
         ActivityScenario.launchActivityForResult<HardwareSecurityKeyActivity>(Intent(context, HardwareSecurityKeyActivity::class.java)).use { scenario ->
-            val title = context.getString(R.string.hardware_key_enable)
+            val title = label(scenario, R.string.hardware_key_enable)
             compose.onNodeWithText(title).assertIsOff().performClick().assertIsOn()
             scenario.recreate()
             compose.onNodeWithText(title).assertIsOn()
-            compose.onNodeWithText(context.getString(R.string.hardware_key_find_usb)).assertExists()
+            compose.onNodeWithText(label(scenario, R.string.hardware_key_find_usb)).assertExists()
             compose.onNodeWithText(title).performClick().assertIsOff()
-            compose.onNodeWithText(context.getString(R.string.hardware_key_find_usb)).assertDoesNotExist()
+            compose.onNodeWithText(label(scenario, R.string.hardware_key_find_usb)).assertDoesNotExist()
             scenario.recreate()
             compose.onNodeWithText(title).assertIsOff()
-            compose.onNodeWithContentDescription(context.getString(R.string.hardware_key_back)).performClick()
+            compose.onNodeWithContentDescription(label(scenario, R.string.hardware_key_back)).performClick()
             assertEquals(Activity.RESULT_CANCELED, scenario.result.resultCode)
             assertFalse(HardwarePasskeyPreferences.isEnabled(context))
         }

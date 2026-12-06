@@ -22,19 +22,33 @@ class HardwareWebAuthn(val json: JSONObject, val rpId: String, val origin: Strin
         }.toString().replace("\\/", "/")
         clientHash = suppliedHash?.copyOf() ?: FidoCommands.hashClientData(clientJson!!)
         val requestedOrigin = json.optString("origin")
-        require(requestedOrigin.isEmpty() || requestedOrigin.removeSuffix("/") == origin) { "Origin mismatch" }
+        if (!(requestedOrigin.isEmpty() || requestedOrigin.removeSuffix("/") == origin)) {
+            rejected(HardwareRequestFailure.ORIGIN_MISMATCH)
+        }
         val extensions = json.optJSONObject("extensions")
         if (extensions != null) {
             // Unimplemented extensions must not be silently reported as having succeeded.
-            for (key in extensions.keys()) require(key == "credProps" || extensions.opt(key) == false || extensions.isNull(key)) { "Unsupported extension" }
+            for (key in extensions.keys()) {
+                if (!(key == "credProps" || extensions.opt(key) == false || extensions.isNull(key))) {
+                    rejected(HardwareRequestFailure.UNSUPPORTED_OPTION)
+                }
+            }
         }
         if (create) {
-            require(json.optString("attestation", "none") in listOf("none", "indirect", "direct")) { "Unsupported attestation" }
-            require(json.optJSONObject("authenticatorSelection")?.optString("authenticatorAttachment") != "platform") { "Platform-only request" }
+            if (json.optString("attestation", "none") !in listOf("none", "indirect", "direct")) {
+                rejected(HardwareRequestFailure.UNSUPPORTED_OPTION)
+            }
+            if (json.optJSONObject("authenticatorSelection")?.optString("authenticatorAttachment") == "platform") {
+                rejected(HardwareRequestFailure.UNSUPPORTED_OPTION)
+            }
             require(decode(json.getJSONObject("user").getString("id"), 64).isNotEmpty())
             require(algorithms().isNotEmpty())
         }
     }
+
+    /** Fails with a typed reason so the UI can explain which check rejected the request. */
+    private fun rejected(failure: HardwareRequestFailure): Nothing =
+        throw HardwareRequestException(failure)
 
     private fun algorithms(): List<Pair<String, Int>> {
         val list = json.getJSONArray("pubKeyCredParams")

@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">Klucz sprzętowy odłączony. Podłącz go ponownie, aby kontynuować.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · Klucz prywatny pozostaje na kluczu sprzętowym</string>
     <string name="hardware_key_create_on_key">Utwórz na kluczu sprzętowym</string>
+    <string name="hardware_key_trusted_browsers">Zaufane przeglądarki</string>
+    <string name="hardware_key_trusted_browsers_summary">Przeglądarki mogące przekazać pochodzenie witryny do tego klucza</string>
+    <string name="hardware_key_trusted_browsers_hint">Włącz tylko zaufane przeglądarki. Monica sprawdza podpis zainstalowanej aplikacji; zaufanie jest zapisywane dla potwierdzonej wersji przeglądarki, a zmiana podpisu wymaga ponownego potwierdzenia.</string>
+    <string name="hardware_key_trusted_browsers_empty">Nie znaleziono aplikacji przeglądarki</string>
+    <string name="hardware_key_trusted_browsers_not_installed">Nie zainstalowano</string>
+    <string name="hardware_key_trusted_browsers_current_version">Zainstalowano %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">Zaufano %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Zaufane przez Monica</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">Podpis różni się od zaufanej kompilacji; potwierdź ponownie.</string>
+    <string name="hardware_key_trusted_browsers_refresh">Zapisz tę kompilację ponownie</string>
+    <string name="hardware_key_error_not_trusted">Ta przeglądarka nie jest na liście zaufanych Monica. Jeśli jej ufasz, otwórz Ustawienia → Autouzupełnianie i klucze dostępu → Zaufane przeglądarki, aby ją dodać; w przeciwnym razie użyj Chrome / Firefox.</string>
+    <string name="hardware_key_error_origin">Pochodzenie witryny nie pasuje do domeny poświadczeń tego żądania.</string>
+    <string name="hardware_key_error_app_link">Aplikacja wywołująca nie jest powiązana z tą witryną.</string>
+    <string name="hardware_key_error_unsupported">To żądanie używa opcji nieobsługiwanych przez ścieżkę klucza fizycznego (rozszerzenia lub attestation).</string>
 </resources>

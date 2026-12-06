@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">Physical key disconnected. Reconnect to continue.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · Private key stays on the physical key</string>
     <string name="hardware_key_create_on_key">Create on physical key</string>
+    <string name="hardware_key_trusted_browsers">Trusted browsers</string>
+    <string name="hardware_key_trusted_browsers_summary">Browsers allowed to pass a website origin to this key</string>
+    <string name="hardware_key_trusted_browsers_hint">Only enable browsers you trust. Monica checks the signature of the installed app; the trust is recorded against the browser version you confirmed, and a signature change requires confirming again.</string>
+    <string name="hardware_key_trusted_browsers_empty">No browser apps found</string>
+    <string name="hardware_key_trusted_browsers_not_installed">Not installed</string>
+    <string name="hardware_key_trusted_browsers_current_version">Installed %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">Trusted %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Trusted by Monica</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">Signature differs from the trusted build; confirm again.</string>
+    <string name="hardware_key_trusted_browsers_refresh">Record this build again</string>
+    <string name="hardware_key_error_not_trusted">This browser is not in Monica\'s trusted list. If you trust it, open Settings → Autofill &amp; passkeys → Trusted browsers to add it; otherwise use Chrome / Firefox.</string>
+    <string name="hardware_key_error_origin">The website origin does not match the credential domain of this request.</string>
+    <string name="hardware_key_error_app_link">The calling app is not associated with this website.</string>
+    <string name="hardware_key_error_unsupported">This request uses options the physical-key path does not support (extensions or attestation).</string>
 </resources>
