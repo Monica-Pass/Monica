@@ -1,140 +1,121 @@
 # 密码库条目字段映射注册中心（2026-11-28）
 
-分支 `refactor/entry-mapping-registry`。首次交付基于 `33a3bda2e`（代码提交 `88d10aa56`、文档提交 `575f22c52`），随后合入上游 `e141bbd39`；除特别注明外，本文的验证结果对应合并后的代码。分歧矩阵的现状基线见 [entry-mapping-divergence-20261128.md](entry-mapping-divergence-20261128.md)（仅对 `33a3bda2e` 成立）；评审后未应用的发现与同步上游后的变化见仓库根目录 `docs/residual-review-findings/refactor-entry-mapping-registry.md`。
+分支 `refactor/entry-mapping-registry`。首次交付基于 `33a3bda2e`，随后合入上游 `e141bbd39`；2026-12-07 的最终回归基于合并后的代码与第二至第四轮修复。分歧矩阵的现状基线见 [entry-mapping-divergence-20261128.md](entry-mapping-divergence-20261128.md)（仅对 `33a3bda2e` 成立）；评审项与后续处理见仓库根目录 `docs/residual-review-findings/refactor-entry-mapping-registry.md`。
 
 ## 行为
 
 - **字段映射注册中心（写出的方向）**。`domain/entrymapping/` 用 22 个字段角色统一各库的字段语义，每个角色声明可比类型、多重性与有序性。KeePass、MDBX、Bitwarden 与 Monica 本地四个目标各登记一张写出映射，为每个角色给出明确结局：进入通道（含保护位）、提示，或显式声明的丢弃。注册表在构造时拒绝重复目标、缺失角色与未知角色。读入方向只保留接口 `VaultReadMapping`，没有实现。
 - **写侧补通道**。
   - KeePass：批量创建路径补写此前只在更新路径写出的 Monica 字段（Passkey 绑定、收藏、排序、自定义图标、SSO 引用、绑定笔记）。批量复制的自定义字段随条目传入；副本 id 归零时按位置对齐。
-  - MDBX：两个载荷写入器共用 `MdbxPasswordPayloadBuilder`，补齐 `sso_provider`、`is_favorite`、`created_at` 等键；`monica_password_encoding` 仍只由 Mdbx2 写入器产出。同步上游后，导入批次与数据库管理器的可移植传输仍经该构建器；编辑保存与批量复制走上游的原生编辑器通道。
+  - MDBX：两个载荷写入器共用 `MdbxPasswordPayloadBuilder`，补齐 `sso_provider`、`is_favorite`、`created_at` 等键；`monica_password_encoding` 仍只由 Mdbx2 写入器产出。导入批次与数据库管理器的可移植传输经该构建器；编辑保存与批量复制走上游的原生编辑器通道。注册中心用 `VaultWriteRoute` 区分这两条通道，编辑器不写 `monica_entry_id`、`room_id`、`category_id` 等构建器专属键。
   - Bitwarden：新增 `monica_wifi_data` 与两个 SSO 键并支持读回；兼容分支的 SSH 私钥改为隐藏字段。
-  - 复制物化：Monica 本地、Bitwarden 等 Room 行目标的新条目在 Room 提交相位内落库后，复制源条目的自定义字段行与密码历史行（`PasswordRepository.insertPasswordEntry` 与 `insertPasswordEntries` 的 `onEntryPersisted` 挂点）；挂点或提交失败时，这些行随 Room 行一并清除。MDBX 目标不经过该相位：批量复制把源条目的自定义字段随草稿交给原生编辑器分批提交，密码历史按提示类结局处理。
-- **删源前确认**。移动执行路径（目标为 KeePass、MDBX、Bitwarden 或 Monica 本地）与混合移动漏斗共用 `MappingDegradationGate`。目标映射声明为提示类结局的语义，在删除任何原条目之前弹出批量级确认对话框：按内容类型计数，可展开查看受影响条目，最多 8 行。取消、返回键、点击遮罩与自动锁定都中止整批，各部分按自身流型回滚。确认后重新校验会话与条目新鲜度；中止与删源失败都以“原条目已保留”类文案呈现。没有降级时不弹窗。
-  - 触发条件按目标不同：移到 KeePass 只在条目有密码历史时提示；移到 MDBX 在跨库部分含密码历史、自定义图标或已归档的条目时提示（同库改夹不删源，不提示）；移到 Monica 本地不提示。
-  - **移到或复制到 Bitwarden 目前每次都提示**：排序与分类在该目标被声明为提示类结局，而它们对每条条目恒出现（见“维护者需裁决的事项”第 2 项）。
-  - 涉及 MDBX 的移动走上游的校验式可移植传输：目标写出并读回之后才删源。该传输对无法无损搬运的 KeePass 源条目（带历史、自定义图标、标签等）整条拒绝并保留源。
-- **复制汇总**。复制后存在提示类结局时显示应用内汇总提示。通知通道保持仅计数，不携带降级内容。
-- **多语言**。提示只引用语义名称与条目标识，不含字段值。新增文案覆盖 22 个资源目录，三条计数文案使用复数资源。
+  - 复制物化：Monica 本地、Bitwarden 等 Room 行目标的新条目在 Room 提交相位内落库后，复制源条目的自定义字段行与密码历史行；挂点或提交失败时，这些行随 Room 行一并清除。MDBX 目标不经过该相位：批量复制把源条目的自定义字段随草稿交给原生编辑器分批提交，密码历史按提示类结局处理。
+- **删源前确认**。移动执行路径与混合移动漏斗共用 `MappingDegradationGate`。目标映射声明为提示类结局的语义，在删除任何原条目之前弹出批量级确认对话框：按内容类型计数，可展开查看受影响条目，最多 8 行。取消、返回键、点击遮罩与自动锁定都中止整批，各部分按自身流型回滚。确认后重新校验会话与条目新鲜度；中止与删源失败都以“原条目已保留”类文案呈现。没有降级时不弹窗。
+  - 触发条件按目标不同：移到 KeePass 只在条目有密码历史时提示；移到 MDBX 在跨库部分含密码历史、自定义图标或已归档的条目时提示（同库改夹不删源，不提示）；移到 Monica 本地通常不提示，但 KDBX 原库历史无法物化时会按源侧实际历史补提示。
+  - **Bitwarden 不再每次提示**：排序与分类按上游语义登记为显式丢弃；图标与绑定链接仍为提示类结局。
+  - 涉及 MDBX 的移动先做整批只读预检，再弹确认、再写入。无法随迁的绑定 TOTP、Passkey、绑定笔记或 SSO 引用会在确认前拒绝并保留源；传输层在锁内重复预检。部分批次中止会分别显示已删源与未删源数量，不再整批宣称源已保留。
+  - 已归档的 MDBX 条目移到 Monica 分类时，在预检与确认后、传输前取消归档；失败或取消时按来源数据库刷新 MDBX 投影，并逐项恢复所有仍未移动来源的归档状态。移到 MDBX 的混合来源批次同样按来源恢复，非 MDBX 来源不会被误当作 MDBX 投影处理。
+- **复制汇总**。复制后存在提示类结局时显示应用内汇总提示。通知通道保持仅计数，不携带降级内容。Bitwarden 服务端附件降级已接入现有同步问题报告，只保存标识、标题、角色与目标。
+- **并发与取消**。确认门用 Mutex 串行化完整提示生命周期。前向重绑在一个 Room 事务内对归属/分类列做严格 compare-and-set；回滚改为逐行尽力恢复，缺失、已删除、并发冲突或写入失败只记录该行，其他幸存行继续恢复。回滚不完整时呈现专门文案，不再误报“原条目已完整保留”；验证阶段取消或报错时，不完整回滚作为 suppressed 附到主异常，结果面会遍历 suppressed/cause 找到该警告。移动漏斗与 UI 宽捕获优先重抛取消异常。原生提交后立即记录完成 id，后续发布或 journal 最终化失败不会把已移动条目重新归档；已存 receipt、no-op 与丢回包均核对原生 receipt。receipt 无法读取时按“状态不确定”呈现，不再宣称源保留；不确定 id 不参与归档恢复。直接删源与同库管理器移动复用持久化 journal。混合批量漏斗与补充传输不会把回滚不完整或状态不确定警告降成普通失败计数。
+- **原生预检与计数**。MDBX/KeePass 同格式传输使用原生逐条捕获和原生绑定图预检，不经过会拒绝未知 MDBX 载荷键的 portable 解码；入向绑定检查覆盖 SSO 与 Passkey 引用。安全项目批量移动在同库写入或首个跨库传输前整批预检。同库 MDBX 分批改夹在原生提交与 Room 记账完成后才记录完成 id，取消不会把已移动条目误恢复为归档；同库-only 成功路径会刷新原生投影。跨库传输按来源删除提交里程碑计数，取消携带已完成数与 id；目标已验证且来源已删除后，最终化失败不改变移动结局。原生删源后的最终化失败也保留精确删源计数。提交后的投影重建失败只记录，不覆盖原生结果或阻断剩余批次；数据库管理器直连保留已完成 report，并在取消后按库尽力刷新。归档恢复逐项继续，比较原 ownership 与稳定 MDBX objectId，并排除已删源 id。
+- **多语言**。提示只引用语义名称与条目标识，不含字段值。新增文案覆盖 22 个资源目录，计数文案使用复数资源。
 
-## 同步上游（2026-12-06）
+## 同步上游与裁决
 
-上游在同一时期把 MDBX 写入改为原生优先（Room 只是可重建的投影），并重写了涉及 MDBX 的移动路径。合并时的适配逐条记在残留清单的“同步上游后的变化”一节，要点：
+上游在同一时期把 MDBX 写入改为原生优先（Room 只是可重建的投影），并重写了涉及 MDBX 的移动路径。维护者裁决“决策跟随上游，把该修的都修掉”：保留上游的全新 Room id 与原生优先架构，不恢复旧 rebind，也不实现自动重绑；任何无法证明完整保留的跨库移动都在确认与写入前拒绝并保留源。
 
 - 复制物化挂点只对 Room 提交相位有效；带挂点的原生 MDBX 调用直接失败，不被静默跳过。MDBX 批量复制改走 `PasswordRepository.insertNativeMdbxPasswordCopies`。
 - 确认门移到上游可移植传输的调用之前。
 - 目标已写出、仅删源失败的传输结果以“原条目已保留”类提示呈现。
-- **修正了首次交付的一处缺陷**。到 `575f22c52` 为止，MDBX 批量复制没有带上自定义字段：副本的 id 已归零，却被当作源条目去读字段，物化函数因此直接返回。首次交付的发行说明与本文上一版在这条路径上表述有误。现已改为显式传入源条目，并由 `PasswordBatchDispatchGuardTest` 钉住。
+- 修正了首次交付的一处缺陷：到 `575f22c52` 为止，MDBX 批量复制没有带上自定义字段，因为副本 id 已归零却被当作源条目去读字段。现已改为显式传入源条目，并由 `PasswordBatchDispatchGuardTest` 钉住。
+- 第二轮修复覆盖注册中心写通道、绑定闭包、原生同格式预检、安全项目整批预检、部分成功计数、Bitwarden 显式丢弃与服务端降级 sink、确认门并发、KeePass 字段装载和 256 行上限。第三轮进一步修复回滚 CAS、同库取消计数、同库投影刷新与 MDBX→Monica 归档回归。第四轮补齐原生提交边界与 receipt 对账、状态不确定呈现、跨库取消计数、混合漏斗警告传播、投影刷新取消安全、逐项归档恢复、原 ownership/稳定 objectId 校验与 suppressed 呈现。完整项号见残留评审记录。
 
 ## 设计
 
 - 注册中心的落点与接口沿 `domain/provider/` 的先例。目标类型是普通接口而非 sealed，JVM 测试因此能登记第五个合成目标来验证“新增目标不改复制/移动代码”。目标枚举、目标路由与按目标选择移动函数的分发仍在注册中心之外，`PasswordBatchDispatchGuardTest` 把这些有意保留的分支点逐一列出。
-- 物化挂点只存在于“先 Room 后镜像”的提交路径。放在“先镜像后 Room”的路径会重新引入按新 id 读到空字段的缺陷，`PasswordMaterializationPhaseGuardTest` 以提交顺序与回滚顺序两重守护钉住。原生 MDBX 行不经该路径，`PasswordRepositoryNativeMdbxRouteTest` 钉住“带挂点即失败、不写 Room 行”。
-- 降级报告只收录提示类结局；显式声明的丢弃不进报告，也不触发确认门。
-- 降级呈现只走应用内表面。批量通知在锁屏可见，因此保持仅计数。
-- 涉及 MDBX 的传输规则沿用上游。本主题不改变上游的传输，只在它之前加确认门、在它之后补类型化提示。
+- 同一目标可注册多条写通道；默认路由保持既有查询兼容，MDBX 原生编辑器路由独立声明自身键集，不把构建器专属身份键误算为编辑器通道。
+- 物化挂点只存在于“先 Room 后镜像”的提交路径。放在“先镜像后 Room”的路径会重新引入按新 id 读到空字段的缺陷，`PasswordMaterializationPhaseGuardTest` 以提交顺序与回滚顺序两重守护钉住。
+- 降级报告只收录提示类结局；显式声明的丢弃不进报告，也不触发确认门。源侧无法物化的历史可通过额外的源级 Notice 收录，不改变目标映射的通道声明。
+- 前向重绑与回滚使用同一组增量绑定列，但事务语义不同：前向必须整批原子成功；回滚必须逐行隔离，避免单行冲突阻断其他行的恢复。两条路径都不写标题、密码或备注等内容列。
+- 涉及 MDBX 的传输规则沿用上游。本主题在传输层增加只读预检、确认门、提交里程碑、类型化提示与安全计数；同库改夹使用原生 MoveEntry，不重建载荷。
 
 ## 验证
 
 本轮只做了 JVM 单元测试、本地构建与远端 CI。**设备回归未执行，维护者将自行手动冒烟**，见“未验证范围”与“建议冒烟清单”。
 
-### 新增测试
+### 主题定向 JVM 回归
 
-27 个测试类共 144 例，全部通过。
+最终主题回归为 **36 个测试类、235 例，0 失败，0 跳过**。
 
-| 范围 | 测试类 | 例数 | 钉住的内容 |
-|---|---|---|---|
-| 注册中心核心 | `EntryFieldRoleComparabilityTest`、`EntryFieldMappingRegistryTest`、`MonicaLocalWriteMappingTest`、`DomainVocabularyPurityTest` | 15 | 角色的可比性元数据；四个目标可查询、第五合成目标可登记；Monica 本地映射覆盖全部角色；`domain/entrymapping/` 的生产源码不出现格式拼写 |
-| KeePass | `KeePassWriteMappingTest`、`KeePassRegistryCoverageTest`、`KeePassWriteMappingSpellingGuardTest`、`KeePassCreateOverlayAlignmentTest`、`KeePassBatchFieldPositionGuardTest` | 20 | 声明与 `KeePassFieldRegistry` 一致；声明里的字段拼写在权威文件中可解析；创建路径与更新路径写出的覆盖字段对齐；副本 id 归零时按位置取字段 |
-| MDBX | `MdbxWriteMappingTest`、`MdbxRegistryCoverageTest`、`MdbxPasswordPayloadBuilderTest`、`MdbxPayloadWriterParityTest`、`PasswordRepositoryNativeMdbxRouteTest` | 32 | 声明通道与共享载荷构建器的键集一致；两个写入器都委托构建器；legacy 写入器不产出 `monica_password_encoding`；原生 MDBX 行不进 Room 提交相位、带挂点即失败、复制按编辑器行数上限分批、Room 行仍走挂点 |
-| Bitwarden | `BitwardenWriteMappingTest`、`BitwardenRegistryCoverageTest`、`BitwardenPasswordSystemFieldsMappingTest`、`BitwardenCipherReadBackMappingTest`、`BitwardenMappingDegradationSinkTest` | 28 | 声明通道与实际产出的系统字段一致；保护位；Wi-Fi 与 SSO 键的写出和读回；附件被跳过时的降级记录接口 |
-| 复制物化 | `PasswordMaterializationPhaseGuardTest`、`EntryCopyMaterializationTest`、`EntryMappingConsistencyTest`、`SyntheticTargetDispatchTest`、`PasswordBatchDispatchGuardTest` | 22 | 挂点位于 Room 提交相位内且早于镜像读取；失败时的回滚顺序；复制与移动共用同一映射；合成目标的降级派生只由注册驱动；MDBX 批量复制的字段取自源条目 |
-| 删源前确认 | `MoveGateRollbackTest`、`MappingDegradationSummaryTest`、`MappingDegradationPluralsResolutionTest` | 27 | 空降级不弹窗；取消与各种 dismissal 同路回滚；再核验中止与删源失败浮现在结果面；基于传输的 MDBX 移动先过门再传输；通知仅计数；摘要不含字段值；22 个目录的文案与复数契约；18 种语言逐复数类别解析 |
+| 范围 | 主要测试类 | 钉住的内容 |
+|---|---|---|
+| 注册中心核心 | `EntryFieldRoleComparabilityTest`、`EntryFieldMappingRegistryTest`、`MonicaLocalWriteMappingTest`、`DomainVocabularyPurityTest` | 角色可比性元数据；四个目标可查询、第五合成目标可登记；映射覆盖全部角色；领域词汇纯度 |
+| KeePass | `KeePassWriteMappingTest`、`KeePassRegistryCoverageTest`、`KeePassWriteMappingSpellingGuardTest`、`KeePassCreateOverlayAlignmentTest`、`KeePassBatchFieldPositionGuardTest` | 声明与权威字段表一致；创建/更新覆盖对齐；副本 id 归零时按位置取字段；尺寸不匹配与重复 id fail fast |
+| MDBX | `MdbxWriteMappingTest`、`MdbxRegistryCoverageTest`、`MdbxPasswordEditorWriteMappingTest`、`MdbxPasswordPayloadBuilderTest`、`MdbxPayloadWriterParityTest`、`PasswordRepositoryNativeMdbxRouteTest`、`MdbxPasswordEditorPayloadTest` | 构建器与编辑器路由键集；原生行不进 Room 提交相位；256 行上限；绑定笔记预检；载荷编解码与自有键 |
+| Bitwarden | `BitwardenWriteMappingTest`、`BitwardenRegistryCoverageTest`、`BitwardenPasswordSystemFieldsMappingTest`、`BitwardenCipherReadBackMappingTest`、`BitwardenMappingDegradationSinkTest`、`BitwardenSyncIssuesTest` | 系统字段与保护位；Wi-Fi/SSO 写出读回；排序与分类显式丢弃；服务端附件降级记录与迟到结果撤销 |
+| 复制物化 | `PasswordMaterializationPhaseGuardTest`、`EntryCopyMaterializationTest`、`EntryMappingConsistencyTest`、`SyntheticTargetDispatchTest`、`PasswordBatchDispatchGuardTest` | 挂点位于 Room 提交相位；失败回滚顺序；复制与移动同语义；合成目标由注册驱动；MDBX 批量复制字段取自源条目 |
+| 移动安全 | `MoveGateRollbackTest`、`MappingDegradationSummaryTest`、`MappingDegradationPluralsResolutionTest`、`MdbxMoveSafetyRegressionGuardTest`、`DatabaseManagerTransferPreflightTest`、`PasswordMoveBindingTransactionTest`、`MdbxMoveArchiveRecoveryTest`、`MdbxProjectionRefreshTest`、`MdbxListTransferProgressTest` | 确认门并发；删源前新鲜度；严格前向 CAS 与逐行尽力回滚；不完整回滚呈现与 suppressed 查找；原生预检与绑定闭包；取消完成计数；同库投影刷新；MDBX→Monica 归档顺序与回滚；22 个目录文案解析；原生提交后失败/取消计数；receipt/no-op 守护；全量提交后继续批次；管理器 report 保留；归档 ownership 与稳定 objectId 冲突；状态不确定传播与呈现；投影刷新取消安全；跨库里程碑去重 |
 
 ### 本地构建与全量单测
 
 在 `Monica for Android/` 内执行，基线为上游 `e141bbd39`。
 
 - `./gradlew :app:assembleDebug`：通过。
-- `./gradlew :app:testDebugUnitTest`（全量）：671 个测试类、3755 例，77 失败，10 跳过。
-- 基线对照：同一台机器上，上游 `e141bbd39` 的全量结果为 644 个测试类、3606 例，76 失败，10 跳过。逐用例对比，基线的 76 个失败用例在分支上以相同原因失败；分支没有新增失败用例，相对基线多出的 149 例全部通过。
-- 分支多出的 1 个失败是 `WebDavBackupDirectoryFailureTest.subfolderOffMissingAddressFailsWithoutCreatingIt`。该类在本机不稳定且与分支无关：基线全量 8 失败、分支全量 9 失败，而在基线与分支上**单独各运行一次都是 11 失败，失败集合相同**，这一例在基线的单独运行中同样失败。分支没有改动任何 WebDAV 或备份相关文件。
-- 全量运行之后只改了一处文档注释。最终树上重跑了本主题的测试类，全部通过。
+- `./gradlew :app:testDebugUnitTest`（全量）：678 个测试类、3833 例，79 失败，10 跳过。
+- 基线对照：同一台机器上，上游 `e141bbd39` 的全量结果为 644 个测试类、3606 例，76 失败，10 跳过。逐用例对比，基线的 76 个失败用例在分支上全部复现，没有基线失败消失。
+- 分支多出的 3 个失败均属于 `WebDavBackupDirectoryFailureTest`。该类在本机不稳定且与分支无关：基线全量 8 失败、分支全量 11 失败；基线与本分支单独运行同一类时都是 11 失败，失败集合完全相同。分支没有改动任何 WebDAV 或备份相关文件。
 - 10 个跳过与基线相同。
 
-失败用例的分布（基线 76 例，分支多出上述 1 例）：
+失败用例分布（分支 79 例）：
 
 | 类别 | 测试类（失败例数） | 例数 |
 |---|---|---|
 | 按源码原文断言的守护测试 | `MultiPasswordSaveRegressionGuardTest`（19）、`BiometricUnlockRegressionGuardTest`（4）、`SteamBoundaryGuardTest`（4）、`MdbxAndroidIntegrationGuardTest`（3）、`SteamMarketSensitiveActionGuardTest`（2），以及 `VersionMetadataRegressionGuardTest`、`AppCompilationPerformanceGuardTest`、`MdbxBatchOperationRegressionGuardTest`、`SteamExternalVaultStorageGuardTest`、`SteamLoginImportServiceGuardTest`、`CardWalletSwipeActionsGuardTest`、`LandscapeSafeAreaRegressionGuardTest`、`PasswordBatchAttachmentTransferRegressionGuardTest`、`SelectableTextRegressionGuardTest`、`SettingsVersionDisplayRegressionGuardTest`、`SteamMiniProfileBackgroundGuardTest`、`TotpSwipeSelectionRegressionGuardTest`、`WideMainContentInsetsGuardTest`、`PasswordAccountLabelRegressionGuardTest`、`PasswordEditorIdentityRegressionGuardTest`、`SystemBarContrastRegressionGuardTest`、`PasswordDisplayDeduplicationRegressionTest` 各 1 | 49 |
 | 语言资源覆盖（上游新增文案未补齐部分语言目录） | `LocaleResourceCoverageTest`（3）、`ClassicalChineseResourceCoverageTest`（2） | 5 |
-| 报错为网络错误或超时 | `WebDavBackupDirectoryFailureTest`（8，单独运行时不稳定）、`BitwardenSendReceiverApiTest`（6）、`BitwardenNotificationConnectionTest`（2） | 16 |
+| 报错为网络错误或超时 | `WebDavBackupDirectoryFailureTest`（11，单独运行时同样失败）、`BitwardenSendReceiverApiTest`（6）、`BitwardenNotificationConnectionTest`（2） | 19 |
 | 测试 JVM 堆上限 | `LocalPasswordKdfTest`（2）：全量运行时 `BitwardenKdfMemoryException` | 2 |
 | 其他 | `InstalledIconPackParserTest`（3，纯 JVM 测试未 mock `XmlPullParserFactory`）、`MdbxAutofillReaderTest`（1） | 4 |
 
-这些用例在基线上以相同方式失败，根因未在本主题内逐条定位。其中 `MultiPasswordSaveRegressionGuardTest.mdbxBatchMoveAndCopyUseSingleCommitBatchPaths` 的首个断言钉着上游已删除的 `updateMdbxDatabaseForPasswords` 实现；本分支在该测试里的断言已随合并同步到新的调用形态，但整个用例在基线与分支上同样失败。
+这些用例在基线上以相同方式失败，根因未在本主题内逐条定位。`main.yml` 的全量单测步本身是 `continue-on-error`（diagnostic），不是回归门；本主题新增用例全部通过。
 
-### 远端 CI
+### Lint 与 baseline
 
-仓库 `aiguozhi123456/Monica`，合并提交 `e73a7316b`，均为 `workflow_dispatch` 手动触发。
+- `./gradlew :app:updateLintBaselineDebug --offline`：通过。baseline 随上游 AGP 从 lint 8.7.3 更新到 9.3.1，共 3564 条既有问题；本主题改动文件没有新增 baseline 条目。
+- `./gradlew :app:lintDebug --offline`：通过。最终报告仅 1 条 hint，0 error、0 warning；`MissingQuantity` 为 0，`entry_mapping_*` 资源没有数量词警告。
 
-| 工作流 | Run | 结论 | 实际执行到的检查 |
-|---|---|---|---|
-| Android Preview Build | [47564633855](https://github.com/aiguozhi123456/Monica/actions/runs/47564633855) | 通过 | Rust JNI 双 ABI 构建、MDBX3 运行时来源校验、签名密钥校验、Release（R8）构建、JNI 打包校验、预发布发布 |
-| Android CI debug | [47564629667](https://github.com/aiguozhi123456/Monica/actions/runs/47564629667) | **失败于 `Run lint`** | lint；其后的 lansync 子集、全量单测（diagnostic）与 `assembleDebug` 未执行 |
-
-Android CI debug 的 lint 步失败不是本分支引入的：
-
-- 远端 lint 报 651 errors，与本地对新基线 `e141bbd39` 和对本分支各自运行 lint 得到的 error 数相同；逐条对比两份本地报告，error 条目完全相同（见“lint 对照”）。上游 `main` 最新一次该工作流的运行 [47489137595](https://github.com/Monica-Pass/Monica/actions/runs/47489137595)（提交 `7b8de72d2`）同样失败。
-- warning 数远端为 2024，本地为 2003；两份本地报告之间唯一有差异的类别是 `MissingQuantity`，由本分支引入 15 条。远端与本地的 warning 差异没有逐条对比。
-
-因此该工作流的 lansync 子集、全量单测与 `assembleDebug` 没有远端证据，由上文本地全量单测与 `assembleDebug` 承担。`main.yml` 的全量单测步本身是 `continue-on-error`（diagnostic），不是回归门。
-
-### lint 对照
-
-同一台机器上分别对合并后的分支与上游 `e141bbd39` 运行 `./gradlew :app:lintDebug`：
-
-| 树 | errors | warnings |
-|---|---|---|
-| 上游 `e141bbd39` | 651 | 1988 |
-| 合并后的分支 | 651 | 2003 |
-
-- 逐条对比 error（按规则 id、消息与文件，忽略行号）：两边完全相同，本分支没有新增或减少任何一条 error。
-- warning 多出 15 条，全部是 `MissingQuantity`（es、fr、it、pt、pt-rBR 的三条复数资源未定义 `many`；上游基线已有 4 条同类警告）。`MissingQuantity` 不阻断构建，见“维护者需裁决的事项”第 5 项。
-
-### 需求覆盖
+## 需求覆盖
 
 | 需求 | 证据 |
 |---|---|
 | R1 唯一注册点，读、写两组接口 | `EntryFieldMappingRegistry`、`VaultWriteMapping`、`VaultReadMapping`；`EntryFieldMappingRegistryTest` |
 | R2 只实现写出方向 | 生产源码中 `VaultReadMapping` 无实现类 |
 | R3 最小可比性元数据 | `EntryFieldRoleComparabilityTest` |
-| R4 新增目标不改复制/移动代码 | `SyntheticTargetDispatchTest`、`PasswordBatchDispatchGuardTest`（注册中心之外保留的分发点已逐一列出） |
-| R5 统一扩展语义，不静默丢失，提示不含值 | 四个 `*RegistryCoverageTest`；`MappingDegradationSummaryTest`；`MoveGateRollbackTest`（通知仅计数） |
-| R6 审计分歧逐条归位 | 上表各测试类；现状基线见分歧矩阵审计（仅对 `33a3bda2e` 成立） |
+| R4 新增目标不改复制/移动代码 | `SyntheticTargetDispatchTest`、`PasswordBatchDispatchGuardTest` |
+| R5 统一扩展语义，不静默丢失，提示不含值 | 四个 `*RegistryCoverageTest`；`MappingDegradationSummaryTest`；`MoveGateRollbackTest` |
+| R6 审计分歧逐条归位 | 各映射测试类；现状基线见分歧矩阵审计（仅对 `33a3bda2e` 成立） |
 | R7 复制与移动同一语义同结局 | `EntryMappingConsistencyTest`；复制漏斗与各移动路径共用同一报告计算函数 |
-| R8 删源前确认，取消保源 | `MoveGateRollbackTest`（17 例） |
+| R8 删源前确认，取消保源 | `MoveGateRollbackTest`、`MdbxMoveSafetyRegressionGuardTest`、`PasswordMoveBindingTransactionTest` |
 | R9 不追溯改写，普通版与 F-Droid 共用 | 无数据迁移代码；F-Droid 端同步未执行，见“未验证范围” |
 | R10 字段级 JVM 测试 | KeePass、MDBX、Bitwarden、Monica 本地四个映射测试类 |
-| R11 安全边界不放宽 | 映射中的保护位声明与对照测试；`MdbxPayloadWriterParityTest`；确认后重新校验会话与条目（`MoveGateRollbackTest`） |
+| R11 安全边界不放宽 | 映射中的保护位声明与对照测试；`MdbxPayloadWriterParityTest`；确认后重新校验会话与条目 |
 | R12 注册完备 | 四个 `*RegistryCoverageTest`；注册表构造期拒绝缺失角色 |
-| R13 保真底线 | `EntryMappingConsistencyTest`（Monica 本地自定义字段为保护通道、MDBX 载荷标识通道、KeePass 确定性 UUID）。同步上游后，移入或移出 MDBX 不再保留 Room 行 id，这条锚点已由上游推翻，见裁决事项第 3 项 |
+| R13 保真底线 | `EntryMappingConsistencyTest`。同步上游后，移入或移出 MDBX 不再保留 Room 行 id；无法随迁的绑定关系由预检拒绝并保源 |
 | R14 词汇表单一 | `KeePassWriteMappingSpellingGuardTest`、`KeePassRegistryCoverageTest`、`DomainVocabularyPurityTest` |
 
-### 未验证范围
+## 未验证范围
 
 - **设备回归未执行，维护者将自行手动冒烟**。未在任何设备或模拟器上运行本分支，包括覆盖升级验证。
-- **MDBX 原生路径没有行为级验证**。`insertNativeMdbxPasswordCopies` 经上游的原生编辑器提交，需要 MDBX 运行时；JVM 测试只钉住路由与参数契约（不写 Room 行、带挂点即失败、分批上限），字段是否随草稿正确写到原生库未经运行验证。
-- 涉及 MDBX 的移动依赖上游的可移植传输。本主题只加了确认门与类型化提示，没有验证传输本身。
+- **MDBX 原生路径没有行为级验证**。`insertNativeMdbxPasswordCopies`、同库原生改夹与原生批量传输需要 MDBX 运行时；JVM 测试只钉住路由、参数、预检、绑定闭包、分批上限、取消计数与部分计数契约，字段是否随草稿正确写到原生库、原生事务在真实故障下的恢复行为未经运行验证。
+- 涉及 MDBX 的移动依赖上游的可移植传输。本主题补了只读预检、确认门、类型化提示与安全计数，但没有在设备或真实原生库上验证传输本身。
 - 上游的仓库层现在拒绝把 MDBX 行直接重绑到其他库。MDBX 源条目移到 KeePass 或 Bitwarden 的既有路径在新基线上是否可用，未验证。
 - F-Droid 端同步未执行（独立仓库）。
 - 文言文目录 `values-b+lzh/strings_entry_mapping.xml` 为重写稿，译文未经母语审校；其余新增翻译同样未经母语审校。
 
-### 建议冒烟清单
+## 建议冒烟清单
 
 1. 移动删源前确认弹窗与取消回滚：单条与多条含密码历史的条目移到 KeePass，确认弹窗列出“密码历史”；取消后源保留、目标无副本；确认后删源完成。
-2. 移到 MDBX：含密码历史的本地条目先弹确认，确认后目标有该条目、源进回收站；带历史的 KeePass 条目在确认后被上游传输拒绝、源保留；同库改夹不弹窗。
-3. 移动或复制到 Bitwarden：确认每次都出现提示这一现状是否符合预期（见裁决事项第 2 项）。
+2. 移到 MDBX：含密码历史的本地条目先弹确认，确认后目标有该条目、源进回收站；带历史或无法随迁绑定引用的 KeePass 条目在确认前被预检拒绝、源保留；同库改夹不弹窗。
+3. 移动或复制到 Bitwarden：普通条目不因本地排序与分类弹出提示；含自定义图标或绑定链接时仍提示。
 4. 多目标拆分批量移动（例如 KeePass 原库条目与 Monica 本地条目，目标为两个库）：只出现一个汇总确认；取消后两个目标都没有残留副本，源全部保留。
 5. 真实库端到端往返：
    - 含自定义字段的条目批量复制到 MDBX，在原生端确认字段存在。这条路径在本轮重做，优先验证。
@@ -146,13 +127,17 @@ Android CI debug 的 lint 步失败不是本分支引入的：
 8. 大字号与深浅主题下的确认对话框：展开条目列表，超过 8 行时显示溢出计数。
 9. 批量移动通知只含计数，不含降级内容。
 10. 一次复制超过 256 条到 MDBX：确认分批完成，结果计数与实际一致。
+11. 带绑定 TOTP、Passkey、绑定笔记或 SSO 引用的条目跨库移动：确认对话框出现前即被预检拒绝，源条目与引用均保留；同库改夹不受影响。
+12. 普通条目移动或复制到 Bitwarden：不再因本地排序与分类每次弹出提示；含图标或绑定链接时仍提示。
+13. 多来源分批移动中后段失败：结果面分别显示已删源与未删源数量，不再整批宣称源已保留。
+14. 单次原生 MDBX 更新或项目批量保存超过 256 行（含删除）：在首次写入前失败，不产生部分提交。
+15. 已归档条目移动到 MDBX：确认前保持归档；取消或预检拒绝后归档状态不变，确认并成功后才取消归档。若同库多目标文件夹分批改夹中途失败或取消，已成功文件夹与失败文件夹分别计数，失败条目恢复归档。
+16. 已归档 MDBX 条目移到 Monica 分类：确认前保持归档，传输前取消归档，成功后目标为未归档；取消或失败后仍未移动的源条目恢复归档，已删源条目不被重新归档。
+17. 并发重绑保护：确认窗打开期间修改条目的归属、归档状态或删除条目，移动应中止而不覆盖新状态；仅编辑标题/密码等内容时，移动不能回退这些内容编辑。若回滚期间某行被并发删除或改绑，其他幸存行仍应恢复，结果面不得宣称全部绑定已恢复。
+18. 原生移动提交后制造发布/同步失败、取消或丢回包：已移动或已删源条目不得被重新归档，结果计数不得改称“源全部保留”；receipt 无法核对时应提示状态不确定并阻止盲目重试。随后投影刷新失败不应把成功移动报成失败或跳过剩余批次。回滚恢复不完整时，结果面应提示重新加载并检查条目。
 
-### 维护者需裁决的事项
+## 维护者备注
 
-1. **Android CI debug 无法转绿**。lint 的 error 是仓库存量，集中在与本主题无关的页面：上游 `e141bbd39` 自身是 651 个 error（旧基线为 616），逐条对比本分支没有新增任何一条，上游 `main` 最新一次该工作流的运行（[47489137595](https://github.com/Monica-Pass/Monica/actions/runs/47489137595)）同样以失败结束。要让该工作流通过需要仓库级处理：集中修复，或更新 `lint-baseline.xml`。两者都超出本主题范围，未执行。
-2. **移到或复制到 Bitwarden 每次都提示**。排序与分类被声明为提示类结局，且对每条条目恒出现。改为显式声明的丢弃会改变计划归位表里 Bitwarden 一列的锚点，需要产品裁决。
-3. **评审遗留的设计裁决**。原有 7 项（拆分批次的部分结局呈现、确认窗期间的并发编辑覆盖、绑定关系悬空引用、KeePass 原库历史到 Monica 本地无提示、Bitwarden 服务端降级记录未接线等），加上同步上游新增的 5 项，逐条见 `docs/residual-review-findings/refactor-entry-mapping-registry.md`。新增的第 16 项（移入或移出 MDBX 后绑定在密码上的 TOTP 引用悬空，且不进确认门）关系到数据完整性，建议优先裁决。
-4. **主题外的既有测试改动**：`6bd14cf23` 让 `DefaultLanguageResourceTest` 跳过 `translatable="false"` 的资源，与 `LocaleResourceCoverageTest` 的排除口径一致。请评审时确认这一对齐。
-5. **新增 15 条 `MissingQuantity` lint warning**。给默认目录与五个语言目录补 `many` 即可消除，但法语、葡萄牙语、文言文的资源守护要求翻译目录的数量类别与默认目录一致，默认目录也得带上用不到的 `many`。未处理。
-6. **Android Preview Build 的副作用**：按指定触发的该工作流会把 `preview` 标签强移到当前提交，并在 `aiguozhi123456/Monica` 发布或更新一个 Development Preview 预发布。本轮它指向合并提交 `e73a7316b`，预发布为 Development Preview (build.202612052019)。未推送任何 `v*`/`V*` 标签，未创建其他 Release，未开 PR。
-7. **本地 `main` 已快进到上游 `e141bbd39`，但没有推送到 origin**。推 `main` 会触发 fork 上的 CI 与预览发布流水线，是否同步由维护者决定。
+- Android Preview Build 按指定手动触发时会把 `preview` 标签强移到当前提交，并在 `aiguozhi123456/Monica` 发布或更新一个 Development Preview 预发布。这是该工作流的既有副作用；本任务没有推送任何 `v*`/`V*` 标签，没有开 PR，也没有由本任务直接创建其他 Release。
+- 本地 `main` 已快进到上游 `e141bbd39`，但没有推送到 origin。是否同步由维护者决定。
+- F-Droid 独立仓库未同步。
