@@ -77,6 +77,8 @@
 
 ## 版本与发行说明
 
+- 已处理的 issue 或 PR 必须在对应版本的发行说明中写明编号、可点击链接和实际处理内容；同步中英文及适用的 F-Droid 说明。未完成或仅调查的问题不标成已修复。
+
 - Android 版本入口是 `Monica for Android/app/build.gradle` 中的 `baseVersionName`、`appVersionCode` 和现有构建标识生成逻辑。普通版 `versionCode` 有意冻结以支持同签名回退，常规发版不要自行递增；F-Droid 使用独立递增的 `versionCode`。
 - 修复默认归入当前未发布版本；切换版本时同步已确定范围内的版本配置、根目录发行说明和对应 F-Droid fastlane changelog。开发版本变更不代表已经发布。
 - 根目录 [Android 发行说明](<Monica Android发行说明.md>)按 `## 中文`、`## English` 分区，不再拆简要版与详细版。已发布说明保存在 `docs/releases/`，保留历史标签和 changelog，新改动记入未发布部分。

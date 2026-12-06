@@ -176,11 +176,10 @@ object TotpUriParser {
         // 检查issuer中是否包含特殊服务提供商名称
         val issuerLower = issuer.lowercase()
         when {
-            issuerLower.contains("steam") -> return OtpType.STEAM
             issuerLower.contains("yandex") -> return OtpType.YANDEX
         }
 
-        // 检查是否有Steam特殊参数
+        // Steam requires an explicit encoder; issuer/account labels are not type markers.
         val encoder = uri.getQueryParameter("encoder")?.lowercase()
         if (encoder == "steam") {
             return OtpType.STEAM

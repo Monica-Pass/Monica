@@ -107,7 +107,7 @@ class TotpDataResolverTest {
     fun normalizeTotpDataRepairsCorruptedOtpAuthSecret() {
         // 模拟 otpauth URI 被误存为 secret 的情况
         val corrupted = TotpData(
-            secret = "otpauth://totp/Steam:user?secret=IFBEGRCFIZDUQSKKJNGE2TSPKBIVEU2U&issuer=Steam",
+            secret = "otpauth://totp/Steam:user?secret=IFBEGRCFIZDUQSKKJNGE2TSPKBIVEU2U&issuer=Steam&encoder=steam",
             issuer = "Steam",
             otpType = OtpType.TOTP,
             digits = 6
