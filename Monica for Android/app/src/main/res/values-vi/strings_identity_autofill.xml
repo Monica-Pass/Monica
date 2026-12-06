@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">Cải tiến tự động điền danh tính</string>
+    <string name="autofill_identity_enhancement_desc">Điền ô tên hoặc địa chỉ riêng lẻ được đánh dấu rõ ràng và đối chiếu tên, mã khu vực Trung Quốc. Khi có ô mới trong cùng biểu mẫu, chọn lại Monica để ưu tiên danh tính trước đó. Mặc định tắt.</string>
+    <string name="autofill_identity_continue">Tiếp tục điền · %1$s</string>
+</resources>

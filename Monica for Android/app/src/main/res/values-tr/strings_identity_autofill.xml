@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">Kimlik otomatik doldurma geliştirmeleri</string>
+    <string name="autofill_identity_enhancement_desc">Açıkça belirtilmiş tek ad veya adres alanlarını doldurur, Çin bölge adlarını ve kodlarını eşleştirir. Aynı formda yeni alanlar açıldığında önceki kimliğe öncelik vermek için Monica’yı yeniden seçin. Varsayılan olarak kapalıdır.</string>
+    <string name="autofill_identity_continue">Doldurmaya devam et · %1$s</string>
+</resources>

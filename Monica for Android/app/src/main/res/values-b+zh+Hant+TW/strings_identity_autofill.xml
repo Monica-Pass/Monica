@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">身分填寫增強</string>
+    <string name="autofill_identity_enhancement_desc">支援明確標示的單個姓名或地址欄位，以及中文地區名稱與編碼比對。同一表單新增欄位後，再次選擇 Monica 可優先使用上次的身分。預設關閉。</string>
+    <string name="autofill_identity_continue">繼續填寫 · %1$s</string>
+</resources>

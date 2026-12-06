@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">身份填充增强</string>
+    <string name="autofill_identity_enhancement_desc">支持明确标注的单个姓名或地址字段，以及中文地区名称与编码匹配。同一表单新增字段后，再次选择 Monica 可优先使用上次的身份。默认关闭。</string>
+    <string name="autofill_identity_continue">继续填写 · %1$s</string>
+</resources>

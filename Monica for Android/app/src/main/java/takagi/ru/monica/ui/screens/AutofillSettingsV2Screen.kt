@@ -134,6 +134,7 @@ fun AutofillSettingsV2Screen(
     }
 
     val autofillEnabled by preferences.isAutofillEnabled.collectAsState(initial = true)
+    val identityEnhancementEnabled by preferences.isIdentityEnhancementEnabled.collectAsState(initial = false)
     val activeFillNotificationEnabled by preferences.isActiveFillNotificationEnabled.collectAsState(initial = false)
     val requestLiveFillPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         scope.launch { preferences.setActiveFillNotificationEnabled(granted) }
@@ -463,6 +464,14 @@ fun AutofillSettingsV2Screen(
                     setting = Setting.AUTOFILL_DOMAIN_STRATEGY_TITLE,
                     subtitle = DomainMatchStrategy.getDisplayName(context, domainMatchStrategy),
                     onClick = { showDomainStrategyDialog = true },
+                )
+                SwitchSettingItem(
+                    icon = Icons.Outlined.AccountTree,
+                    setting = Setting.AUTOFILL_IDENTITY_ENHANCEMENT,
+                    checked = identityEnhancementEnabled,
+                    onCheckedChange = { enabled ->
+                        scope.launch { preferences.setIdentityEnhancementEnabled(enabled) }
+                    },
                 )
                 SwitchSettingItem(
                     icon = Icons.Outlined.DoNotDisturb,

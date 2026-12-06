@@ -31,10 +31,10 @@ internal object AutofillTypedValues {
         return nodes
     }
 
-    fun resolve(node: AssistStructure.ViewNode?, hint: String?, value: String): AutofillValue? {
+    fun resolve(node: AssistStructure.ViewNode?, hint: String?, value: String, identityEnhancement: Boolean = false, country: String = ""): AutofillValue? {
         if (value.isBlank()) return null
         return when (node?.autofillType) {
-            View.AUTOFILL_TYPE_LIST -> optionIndex(hint, value, node.autofillOptions?.map { it.toString() }.orEmpty())
+            View.AUTOFILL_TYPE_LIST -> optionIndex(hint, value, node.autofillOptions?.map { it.toString() }.orEmpty(), identityEnhancement, country)
                 ?.let(AutofillValue::forList)
             View.AUTOFILL_TYPE_DATE, View.AUTOFILL_TYPE_TOGGLE, View.AUTOFILL_TYPE_NONE -> null
             else -> {
@@ -51,7 +51,7 @@ internal object AutofillTypedValues {
         }
     }
 
-    fun optionIndex(rawHint: String?, value: String, options: List<String>): Int? {
+    fun optionIndex(rawHint: String?, value: String, options: List<String>, identityEnhancement: Boolean = false, country: String = ""): Int? {
         val hint = AutofillProfileValues.canonical(rawHint)
         fun key(text: String): String = text.trim().lowercase(Locale.ROOT)
         fun month(text: String): Int? {
@@ -67,7 +67,8 @@ internal object AutofillTypedValues {
         }
         val matches = options.indices.filter { index ->
             val option = options[index]
-            key(option) == key(value) || when (hint) {
+            key(option) == key(value) ||
+                (identityEnhancement && ChineseAutofillRegions.equivalent(hint, value, option, country)) || when (hint) {
                 "country", "country-name" -> AutofillProfileValues.countryCode(value)?.let { it == AutofillProfileValues.countryCode(option) } == true
                 "address-level1" -> regionName(value)?.let { key(it) == key(option) } == true || regionName(option)?.let { key(it) == key(value) } == true
                 "cc-exp-month" -> month(value)?.let { it == month(option) } == true

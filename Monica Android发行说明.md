@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **身份填充增强（可选）**：新增默认关闭的设置开关，支持明确标注的单个姓名、邮编及地址字段，补充中文省市名称、简称和编码的保守下拉匹配；同一表单出现新字段后，再次选择 Monica 可优先显示刚才使用的身份。仍需用户点击，未知或多义选项不自动猜测。
+
 - **Bitwarden 设置页**：账号信息与展开操作整合在同一张 M3E 卡片内，同步、锁定、备注和退出采用横排图标并保留无障碍名称；支持按压形状反馈、弹簧展开、宽屏双栏、大字号、RTL 和减少动画，去除重复邮箱。
 
 - **Bitwarden 数据库备注**：支持为账号设置仅本机使用的备注；新建、移动/复制、筛选、自动填充、输入法及其他数据库选择入口统一优先显示备注，其次用户名，再其次邮箱。同步不会覆盖备注，清空即可恢复默认显示。
@@ -29,6 +31,8 @@
 - **备份页面体验**：WebDAV 和共用备份页面适配宽屏分栏与手机布局；使用 M3E 色块分组、形状与弹簧反馈，收紧输入区域和主操作按钮，并优化大字号与从右到左语言显示。
 
 ## English
+
+- **Optional identity autofill enhancements**: A default-off setting supports explicitly marked single name, postal and address fields, conservative Chinese province/city name and code matching, and prioritizes the previous identity when new fields appear in the same form and Monica is selected again. Filling still requires a user choice; unknown or ambiguous options are left untouched.
 
 - **Bitwarden settings**: Account details and expanded actions share one M3E card. Sync, lock, remark and logout use a horizontal icon row with accessible names. Includes shape feedback, spring expansion, wide two-pane layouts, large text, RTL and reduced motion, without duplicate email labels.
 

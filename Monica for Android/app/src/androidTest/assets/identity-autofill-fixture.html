@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font:18px sans-serif;padding:12px}input,select,button{display:block;box-sizing:border-box;width:100%;font-size:20px;margin:12px 0;padding:12px}
+</style></head><body><form id="identity-delivery">
+<input id="identity-name" autocomplete="shipping name" aria-label="Identity name">
+<button id="next" type="button" onclick="nextStep()">Next identity fields</button><div id="extra"></div>
+</form><script>
+function report(){Fixture.reportIdentity(document.getElementById('identity-name').value,
+document.getElementById('region')?.value||'',document.getElementById('city')?.value||'');}
+function nextStep(){document.getElementById('extra').innerHTML='<select id="region" autocomplete="shipping address-level1" aria-label="Identity region"><option value="">Choose region</option><option value="440000">440000</option><option value="450000">450000</option></select><input id="city" autocomplete="shipping address-level2" aria-label="Identity city">';report();}
+document.addEventListener('input',report);document.addEventListener('change',report);setInterval(report,250);
+</script></body></html>

@@ -37,6 +37,7 @@ public class AutofillFormFixtureActivity extends Activity {
     private WebView webView;
     private boolean webVisualReady;
     private boolean initialEditorShown;
+    private boolean identityRegionCorrect;
 
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
@@ -88,6 +89,42 @@ public class AutofillFormFixtureActivity extends Activity {
         layout.addView(status);
         setContentView(layout);
         switch (scenario) {
+            case "identity_name":
+                field("identityName", "", InputType.TYPE_CLASS_TEXT, View.AUTOFILL_HINT_NAME); break;
+            case "identity_zip":
+                field("identityZip", "", InputType.TYPE_CLASS_TEXT, View.AUTOFILL_HINT_POSTAL_CODE); break;
+            case "identity_dynamic":
+                field("identityCountry", "", InputType.TYPE_CLASS_TEXT, "addressCountry");
+                button("Next identity step", () -> {
+                    if (fields.containsKey("identityCity")) return;
+                    android.widget.Spinner region = new android.widget.Spinner(this) {
+                        @Override public int getAutofillType() { return View.AUTOFILL_TYPE_LIST; }
+                        @Override public void onProvideAutofillStructure(ViewStructure structure, int flags) {
+                            super.onProvideAutofillStructure(structure, flags);
+                            structure.setAutofillOptions(new String[]{"Choose region", "440000", "450000"});
+                        }
+                        @Override public android.view.autofill.AutofillValue getAutofillValue() {
+                            return android.view.autofill.AutofillValue.forList(getSelectedItemPosition());
+                        }
+                        @Override public void autofill(android.view.autofill.AutofillValue value) {
+                            if (value.isList()) setSelection(value.getListValue());
+                        }
+                    };
+                    region.setAutofillHints("addressRegion");
+                    region.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
+                    region.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_spinner_item,
+                        new String[]{"Choose region", "440000", "450000"}));
+                    region.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+                        public void onItemSelected(android.widget.AdapterView<?> p, View v, int position, long id) {
+                            identityRegionCorrect = position == 1; updateStatus();
+                        }
+                        public void onNothingSelected(android.widget.AdapterView<?> p) {}
+                    });
+                    layout.addView(region);
+                    field("identityCity", "", InputType.TYPE_CLASS_TEXT, "addressLocality");
+                    updateStatus();
+                }); break;
+            case "identity_web": addWebForm(scenario); break;
             case "signup": case "change":
                 field("user", "Username", InputType.TYPE_CLASS_TEXT, View.AUTOFILL_HINT_USERNAME);
                 if (scenario.equals("change")) field("password", "Current password", PASSWORD_TYPE, View.AUTOFILL_HINT_PASSWORD);
@@ -252,6 +289,12 @@ public class AutofillFormFixtureActivity extends Activity {
     private String value(String key) { return fields.containsKey(key) ? fields.get(key).getText().toString() : null; }
 
     private void updateStatus() {
+        if (fields.containsKey("identityName")) { status.setText("identity-name=" + state(value("identityName"), "Test Person")); return; }
+        if (fields.containsKey("identityZip")) { status.setText("identity-zip=" + state(value("identityZip"), "518000")); return; }
+        if (fields.containsKey("identityCountry")) {
+            status.setText("identity-country=" + state(value("identityCountry"), "CN") + " region=" + identityRegionCorrect
+                + " city=" + state(value("identityCity"), "深圳")); return;
+        }
         if (fields.containsKey("street")) {
             status.setText("street=" + state(value("street"), "123 Main Street, Shanghai, Shanghai, 200000, CN")
                 + " city=" + state(value("city"), "Shanghai") + " region=" + state(value("region"), "Shanghai")
@@ -271,6 +314,11 @@ public class AutofillFormFixtureActivity extends Activity {
     }
 
     public class WebReporter {
+        @JavascriptInterface public void reportIdentity(String name, String region, String city) {
+            runOnUiThread(() -> status.setText("identity-name=" + state(name,"Test Person")
+                + " region=" + state(region,"440000") + " city=" + state(city,"深圳")
+                + (webVisualReady ? " web=READY" : " web=LOADING")));
+        }
         @JavascriptInterface public void reportSave(boolean ready, boolean submitted) {
             runOnUiThread(() -> status.setText("saveReady=" + ready + " submitted=" + submitted + (webVisualReady ? " web=READY" : " web=LOADING")));
         }
@@ -290,7 +338,7 @@ public class AutofillFormFixtureActivity extends Activity {
         webView.getSettings().setJavaScriptEnabled(true);
         if (getIntent().getBooleanExtra("accessibilityOnly",false)) webView.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         webView.addJavascriptInterface(new WebReporter(),"Fixture");
-        String asset = scenario.startsWith("web_save_") ? "autofill-save-fixture.html" :
+        String asset = scenario.equals("identity_web") ? "identity-autofill-fixture.html" : scenario.startsWith("web_save_") ? "autofill-save-fixture.html" :
                 scenario.startsWith("web_paired") ? "autofill-paired-fixture.html" :
                 scenario.equals("web_forms") ? "autofill-forms-fixture.html" : "autofill-fixture.html";
         try (InputStream input = getAssets().open(asset); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -308,7 +356,7 @@ public class AutofillFormFixtureActivity extends Activity {
             String origin = getIntent().getStringExtra("webOrigin");
             // Older WebViews omit the autofill origin for loadDataWithBaseURL. Navigate the
             // ordinary login fixture to its HTTPS address and serve it entirely from this APK.
-            boolean localNavigation = scenario.equals("web") && origin == null;
+            boolean localNavigation = (scenario.equals("web") || scenario.equals("identity_web")) && origin == null;
             String pageUrl = ORIGIN + "/login";
             byte[] page = html.getBytes(StandardCharsets.UTF_8);
             webView.setWebViewClient(new android.webkit.WebViewClient() {

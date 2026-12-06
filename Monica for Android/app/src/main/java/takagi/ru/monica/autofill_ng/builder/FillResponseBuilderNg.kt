@@ -45,6 +45,7 @@ class FillResponseBuilderNg(
         requireAuthentication: Boolean = true,
         matchedPasswords: List<PasswordEntry> = emptyList(),
         postFillOtpPasswordIds: Set<Long> = emptySet(),
+        identityClientState: android.os.Bundle? = null,
     ): FillResponse? {
         val fillableAutofillIds = filledData.fillableAutofillIds
         if (fillableAutofillIds.isEmpty()) {
@@ -55,7 +56,7 @@ class FillResponseBuilderNg(
 
         // Offer metadata-only authenticated datasets immediately. The chosen entry,
         // or the full picker when there is no match, owns the single system prompt.
-        val responseBuilder = FillResponse.Builder()
+        val responseBuilder = FillResponse.Builder().apply { identityClientState?.let(::setClientState) }
         var cipherDatasetCount = 0
         var failedCipherDatasetCount = 0
         var callbackCipherDatasetCount = 0

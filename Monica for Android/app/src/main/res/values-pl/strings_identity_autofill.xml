@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">Ulepszenia uzupełniania tożsamości</string>
+    <string name="autofill_identity_enhancement_desc">Uzupełniaj pojedyncze, wyraźnie oznaczone pola imienia lub adresu i dopasowuj nazwy oraz kody regionów Chin. Gdy pojawią się nowe pola w tym samym formularzu, ponownie wybierz Monica, aby nadać priorytet poprzedniej tożsamości. Domyślnie wyłączone.</string>
+    <string name="autofill_identity_continue">Kontynuuj uzupełnianie · %1$s</string>
+</resources>

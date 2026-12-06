@@ -42,6 +42,7 @@ class AutofillPreferences(private val context: Context) {
         private val KEY_AUTOFILL_ENABLED = booleanPreferencesKey("autofill_enabled")
         private val KEY_ACTIVE_FILL_NOTIFICATION_ENABLED =
             booleanPreferencesKey("active_fill_notification_enabled")
+        private val identityEnhancement = booleanPreferencesKey("identity_autofill_enhancement")
         private val browserPrompt = booleanPreferencesKey("developer_browser_fill_notification")
         private val KEY_DOMAIN_MATCH_STRATEGY = stringPreferencesKey("domain_match_strategy")
         private val KEY_FILL_SUGGESTIONS_ENABLED = booleanPreferencesKey("fill_suggestions_enabled")
@@ -145,6 +146,15 @@ class AutofillPreferences(private val context: Context) {
         context.dataStore.edit { preferences ->
             preferences[KEY_AUTOFILL_ENABLED] = enabled
         }
+    }
+
+    val isIdentityEnhancementEnabled: Flow<Boolean> = context.dataStore.data.map {
+        it[identityEnhancement] ?: false
+    }
+
+    suspend fun setIdentityEnhancementEnabled(enabled: Boolean) {
+        if (!enabled) IdentityAutofillContinuation.clear()
+        context.dataStore.edit { it[identityEnhancement] = enabled }
     }
 
     // Both legacy switches represent the same feature. Preserve either opt-in on upgrade.

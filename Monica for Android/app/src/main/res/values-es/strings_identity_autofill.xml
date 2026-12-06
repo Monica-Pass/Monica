@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">Mejoras de autocompletado de identidad</string>
+    <string name="autofill_identity_enhancement_desc">Rellena campos individuales de nombre o dirección con etiquetas explícitas y compara nombres y códigos de regiones chinas. Si aparecen nuevos campos en el mismo formulario, vuelve a elegir Monica para priorizar la identidad anterior. Desactivado por defecto.</string>
+    <string name="autofill_identity_continue">Seguir rellenando · %1$s</string>
+</resources>

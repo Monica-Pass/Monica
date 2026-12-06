@@ -47,6 +47,7 @@ class EnhancedAutofillStructureParserV2(
         val traversalIndex: Int = 0,
         // Browser semantics stay intact through picker authentication.
         val semanticHint: String? = null,
+        val explicitIdentityHint: Boolean = false,
 
     )
 
@@ -850,6 +851,9 @@ class EnhancedAutofillStructureParserV2(
                 items += ParsedItem(
                     id = groupedById.key,
                     semanticHint = parseContext.htmlTokens[groupedById.key]?.fillHint,
+                    explicitIdentityHint = groupedById.value.any {
+                        it.hint == selectedItem.hint && it.reason == "autofill-hint" && it.accuracy == Accuracy.HIGH
+                    },
                     hint = mappedHint,
                     value = selectedItem.value,
                     accuracy = selectedItem.accuracy,

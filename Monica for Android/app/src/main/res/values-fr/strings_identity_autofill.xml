@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">Améliorations du remplissage d’identité</string>
+    <string name="autofill_identity_enhancement_desc">Remplir les champs uniques de nom ou d’adresse explicitement identifiés et reconnaître les noms et codes des régions chinoises. Pour de nouveaux champs dans le même formulaire, choisissez à nouveau Monica pour privilégier l’identité précédente. Désactivé par défaut.</string>
+    <string name="autofill_identity_continue">Continuer le remplissage · %1$s</string>
+</resources>

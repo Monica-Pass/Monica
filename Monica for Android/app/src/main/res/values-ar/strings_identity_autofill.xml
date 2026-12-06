@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">تحسينات الملء التلقائي للهوية</string>
+    <string name="autofill_identity_enhancement_desc">ملء حقول الاسم أو العنوان المنفردة والمحددة بوضوح، ومطابقة أسماء المناطق الصينية ورموزها. عند ظهور حقول جديدة في النموذج نفسه، اختر Monica مجددًا لإعطاء الأولوية للهوية السابقة. معطّل افتراضيًا.</string>
+    <string name="autofill_identity_continue">متابعة الملء · %1$s</string>
+</resources>

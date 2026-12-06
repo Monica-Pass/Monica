@@ -138,6 +138,7 @@ class AutofillSettingsM3eTest {
         val localized = context.createConfigurationContext(config)
         compose.setContent {
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides config,
+                androidx.activity.compose.LocalActivityResultRegistryOwner provides compose.activity,
                 LocalResources provides localized.resources,
                 LocalDensity provides Density(LocalDensity.current.density, scale),
                 LocalSettingsSearchNavigation provides SettingsSearchNavigation(focus) {}) {
@@ -369,6 +370,45 @@ class AutofillSettingsM3eTest {
         compose.onNodeWithContentDescription(english.getString(R.string.autofill_settings_back)).performClick()
         compose.onNodeWithTag("autofill-m3e-closed").assertIsDisplayed()
         assertEquals(before, HardwarePasskeyPreferences.isEnabled(context))
+    }
+
+    @Test fun identityEnhancementToggleIsSearchablePersistsAndCanBeDisabled() {
+        identityToggle(1f, Locale.ENGLISH, false)
+    }
+
+    @Test fun identityEnhancementLargeChineseDarkKeepsToggleAndDescriptionVisible() {
+        identityToggle(1.5f, Locale.SIMPLIFIED_CHINESE, true)
+    }
+
+    private fun identityToggle(scale: Float, locale: Locale, night: Boolean) {
+        val before = runBlocking { preferences.isIdentityEnhancementEnabled.first() }
+        try {
+            runBlocking { preferences.setIdentityEnhancementEnabled(false) }
+            dark = night
+            show(scale=scale, locale=locale, focus=R.string.autofill_identity_enhancement)
+            val localized=context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(locale) })
+            val title=localized.getString(R.string.autofill_identity_enhancement)
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(SemanticsMatcher.expectValue(SettingsSearchTarget, true), useUnmergedTree=true)
+                    .fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onNode(SemanticsMatcher.expectValue(SettingsSearchTarget, true), useUnmergedTree=true).isDisplayed()
+            }
+            compose.onNodeWithText(title).assertIsDisplayed().performClick()
+            awaitValue(preferences.isIdentityEnhancementEnabled,true)
+            val description = localized.getString(R.string.autofill_identity_enhancement_desc)
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(description, useUnmergedTree = true).assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertTrue("The identity description must expose its rendered layout", layouts.isNotEmpty())
+            assertFalse("The full identity description must not be clipped or ellipsized", layouts.single().hasVisualOverflow)
+            screenshot("identity-enhancement-${if (night) "large-dark" else "normal-light"}.png")
+            reenter()
+            compose.onNodeWithText(title).performScrollTo().assertIsDisplayed().performClick()
+            awaitValue(preferences.isIdentityEnhancementEnabled,false)
+            compose.onNodeWithContentDescription(localized.getString(R.string.autofill_settings_back)).performClick()
+            compose.onNodeWithTag("autofill-m3e-closed").assertIsDisplayed()
+            assertFalse(runBlocking { preferences.isIdentityEnhancementEnabled.first() })
+        } finally { runBlocking { preferences.setIdentityEnhancementEnabled(before) } }
     }
 
     private fun screenshot(name: String) {
