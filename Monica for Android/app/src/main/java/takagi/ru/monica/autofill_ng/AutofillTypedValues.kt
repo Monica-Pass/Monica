@@ -32,7 +32,7 @@ internal object AutofillTypedValues {
     }
 
     fun resolve(node: AssistStructure.ViewNode?, hint: String?, value: String, identityEnhancement: Boolean = false, country: String = ""): AutofillValue? {
-        if (value.isBlank()) return null
+        if (value.isBlank() || node?.isReadOnlyOrDisabledAutofillTarget() == true) return null
         return when (node?.autofillType) {
             View.AUTOFILL_TYPE_LIST -> optionIndex(hint, value, node.autofillOptions?.map { it.toString() }.orEmpty(), identityEnhancement, country)
                 ?.let(AutofillValue::forList)

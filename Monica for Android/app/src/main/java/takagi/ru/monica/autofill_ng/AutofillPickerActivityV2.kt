@@ -2120,9 +2120,9 @@ private fun AutofillPickerContent(
     val autofillCopyPasswordUnavailable = stringResource(R.string.autofill_copy_password_unavailable)
     val autofillCopyAccountUnavailable = stringResource(R.string.autofill_copy_account_unavailable)
     val detectedAutofillTypeLabel = when {
+        requestProfile.wantsBillingAddresses && !requestProfile.wantsPasswords -> stringResource(R.string.billing_address)
         requestProfile.wantsBankCards && !requestProfile.wantsPasswords -> stringResource(R.string.item_type_bank_card)
         requestProfile.wantsDocuments && !requestProfile.wantsPasswords -> stringResource(R.string.item_type_document)
-        requestProfile.wantsBillingAddresses && !requestProfile.wantsPasswords -> stringResource(R.string.billing_address)
         else -> stringResource(R.string.item_type_password)
     }
     val canDirectFillBankCard = !isManualMode &&
@@ -3025,9 +3025,24 @@ private fun AutofillPickerContent(
     }
 
     structuredCopyDialog?.let { dialogState ->
+        val compatibleType = when (dialogState) {
+            is StructuredAutofillCopyDialogState.BankCard -> requestProfile.wantsBankCards
+            is StructuredAutofillCopyDialogState.Document -> requestProfile.wantsDocuments
+            is StructuredAutofillCopyDialogState.BillingAddress -> requestProfile.wantsBillingAddresses
+        }
+        val needsAccessibility = compatibleType && notificationEntry &&
+            !MonicaAccessibilityService.isCredentialFillAvailable(context)
+        val unavailableMessage = when {
+            needsAccessibility -> stringResource(if (liveNotificationMode) R.string.live_notification_setup_message
+                else R.string.autofill_accessibility_setup_message)
+            compatibleType -> stringResource(R.string.autofill_active_fill_target_unavailable)
+            else -> null
+        }
         StructuredAutofillCopyDialog(
             state = dialogState,
             detectedTypeLabel = detectedAutofillTypeLabel,
+            unavailableMessage = unavailableMessage,
+            onEnableAccessibility = if (needsAccessibility) ({ showAccessibilitySetup = true }) else null,
             onCopy = { action ->
                 structuredCopyDialog = null
                 val item = when (dialogState) {
@@ -3967,6 +3982,8 @@ private data class StructuredCopyAction(
 private fun StructuredAutofillCopyDialog(
     state: StructuredAutofillCopyDialogState,
     detectedTypeLabel: String,
+    unavailableMessage: String?,
+    onEnableAccessibility: (() -> Unit)?,
     onCopy: (StructuredCopyAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -4016,7 +4033,7 @@ private fun StructuredAutofillCopyDialog(
                     )
                 }
                 Text(
-                    text = stringResource(
+                    text = unavailableMessage ?: stringResource(
                         R.string.autofill_structured_copy_message,
                         detectedTypeLabel,
                         targetTypeLabel,
@@ -4025,12 +4042,13 @@ private fun StructuredAutofillCopyDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedButton(
-                    enabled = false,
-                    onClick = {},
+                    enabled = onEnableAccessibility != null,
+                    onClick = { onEnableAccessibility?.invoke() },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(text = stringResource(R.string.autofill_structured_fill_unavailable))
+                    Text(text = stringResource(if (onEnableAccessibility != null) R.string.autofill_accessibility_open_settings
+                        else R.string.autofill_structured_fill_unavailable))
                 }
                 actions.forEach { action ->
                     StructuredCopyActionButton(

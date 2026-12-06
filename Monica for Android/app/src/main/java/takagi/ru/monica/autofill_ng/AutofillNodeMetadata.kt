@@ -15,3 +15,10 @@ internal fun validHtmlAttribute(name: String?, value: String?): Pair<String, Str
 
 internal fun AssistStructure.ViewNode.validAutofillHints(): List<String> =
     autofillHints?.mapNotNull { hint: String? -> hint?.takeUnless(String::isBlank) }.orEmpty()
+
+/** HTML boolean attributes remain true even when their literal value is "false". */
+internal fun AssistStructure.ViewNode.isReadOnlyOrDisabledAutofillTarget(): Boolean =
+    !isEnabled || htmlInfo.validAttributes().any { (name, value) ->
+        name.equals("readonly", true) || name.equals("disabled", true) ||
+            ((name.equals("aria-readonly", true) || name.equals("aria-disabled", true)) && value.equals("true", true))
+    }

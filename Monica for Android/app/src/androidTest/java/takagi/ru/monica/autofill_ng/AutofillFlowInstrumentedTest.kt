@@ -267,7 +267,7 @@ class AutofillFlowInstrumentedTest {
             expectStatus("identity-name=OK region=EMPTY city=EMPTY web=READY")
             tap(waitNode { it.text?.toString()=="Next identity fields" })
             expectStatus("identity-name=OK region=EMPTY city=EMPTY web=READY")
-            tap(waitNode { it.isEditable && (it.contentDescription?.toString()=="Identity city" || it.hintText?.toString()=="Identity city") })
+            tap(waitNode { it.isEditable && (it.contentDescription?.toString()=="Identity city" || it.hintText?.toString()=="Identity city" || it.text.isNullOrBlank()) })
             selectSystemIdentitySuggestion()
             unlockIdentityPicker()
             // Some WebView providers omit form identifiers; the regular picker is the safe fallback.
@@ -344,7 +344,7 @@ class AutofillFlowInstrumentedTest {
 
     private fun selectSystemIdentitySuggestion() {
         val label = context.getString(R.string.autofill_manual_entry_title)
-        val suggestion = waitNode { it.text?.toString() == label || it.contentDescription?.toString() == label }
+        val suggestion = waitNode(scroll = true) { it.text?.toString() == label || it.contentDescription?.toString() == label }
         // The dropdown moves while the IME opens. Use its actual Android action,
         // as the existing login fixture does, rather than stale screen coordinates.
         val row = generateSequence(suggestion) { it.parent }.firstOrNull { it.isClickable }
@@ -380,6 +380,14 @@ class AutofillFlowInstrumentedTest {
                 security.encryptData("4242424242424242"), "Test Person", "08", "2030", security.encryptData("123")))),
             "card=OK cvv=OK")
     }
+
+    @Test fun liveNotificationFillsBankCard() = runBlocking { withLiveFill {
+        embeddedWalletForm("wallet_card", takagi.ru.monica.data.SecureItem(
+            itemType = takagi.ru.monica.data.ItemType.BANK_CARD, title = "Visa",
+            itemData = Json.encodeToString(takagi.ru.monica.data.model.BankCardData(
+                security.encryptData("4242424242424242"), "Test Person", "08", "2030", security.encryptData("123")))),
+            "card=OK cvv=OK", live = true)
+    } }
 
     @Test fun systemPickerFillsEmbeddedDocumentIntoNativeForm() = runBlocking {
         embeddedWalletForm("wallet_document", takagi.ru.monica.data.SecureItem(
@@ -451,11 +459,16 @@ class AutofillFlowInstrumentedTest {
         expectedPassword = "work-2"
         open(if (inline) "inline" else "standard")
         focusFirstField()
-        if (manual) tap(waitNode(scroll = true) { it.text?.toString() == context.getString(R.string.autofill_manual_entry_title) ||
-            it.contentDescription?.toString() == context.getString(R.string.autofill_manual_entry_title) })
+        if (manual) selectSystemIdentitySuggestion()
+        if (manual) unlockIdentityPicker()
         val number = context.getString(R.string.project_credential_password_number, 2)
         val suggestion = waitNode(scroll = true) { node ->
-            val label = "${node.text?.toString().orEmpty()} ${node.contentDescription?.toString().orEmpty()}"
+            if (manual && !node.isClickable) return@waitNode false
+            fun labels(item: AccessibilityNodeInfo): String = buildString {
+                append(item.text?.toString().orEmpty()); append(' '); append(item.contentDescription?.toString().orEmpty())
+                if (manual) repeat(item.childCount) { i -> item.getChild(i)?.let { append(' '); append(labels(it)) } }
+            }
+            val label = labels(node)
             label.contains("group-work") && label.contains(number) &&
                 (!inline || node.window?.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD)
         }
@@ -467,8 +480,8 @@ class AutofillFlowInstrumentedTest {
             bitmap.recycle()
         }
         assertNoOtpNotificationFor(300)
-        tap(suggestion)
-        if (manual) tap(waitNode(scroll = true) { it.text?.toString() == context.getString(R.string.autofill) })
+        if (manual) clickLiveNode(suggestion) else tap(suggestion)
+        if (manual) clickLiveNode(waitNode(scroll = true) { it.text?.toString() == context.getString(R.string.autofill) })
         expectStatus("user=OK password=OK")
         expectOtpNotification("Grouped autofill fixture")
     }
@@ -494,7 +507,7 @@ class AutofillFlowInstrumentedTest {
         expectStatus("new=EMPTY confirmation=EMPTY")
         tap(waitNode { it.contentDescription?.toString() == "fixture-field-2" })
         tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
-        tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) })
+        clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) })
         expectStatus("new=MATCH confirmation=SET")
         expectStatus("user=OK password=OK")
     }
@@ -556,9 +569,9 @@ class AutofillFlowInstrumentedTest {
             require(value.matches(Regex("[A-Za-z0-9!-]+")))
             value.forEachIndexed { index, char ->
                 shell("input text $char")
-                waitNode { it.viewIdResourceName == id && it.text?.toString() == value.take(index + 1) }
+                waitNode { it.viewIdResourceName == id && (it.text?.toString() == value.take(index + 1) || (it.isPassword && it.text?.length == index + 1)) }
             }
-            waitNode { it.viewIdResourceName == id && it.text?.toString() == value }
+            waitNode { it.viewIdResourceName == id && (it.text?.toString() == value || (it.isPassword && it.text?.length == value.length)) }
         }
         input("username", "new-synthetic-account")
         input("password", "Registration-synthetic-42!")
@@ -2104,6 +2117,36 @@ class AutofillFlowInstrumentedTest {
         tap(waitNode(scroll = true) { it.text?.toString() == context.getString(R.string.details) })
         tap(waitNode(scroll = true) { it.text?.toString() == context.getString(R.string.autofill_accessibility_fill) })
         expectStatus("user=OK password=OK")
+    }
+
+    @Test fun liveCardWithoutAccessibilityExplainsMissingFillChannel() = runBlocking {
+        assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+        val old = preferences.liveNotificationFill.first()
+        try {
+            preferences.setLiveNotificationFill(true)
+            val owner = dao.insertPasswordEntry(PasswordEntry(title = "Audit card", website = "", username = "", password = ""))
+            insertedIds += owner
+            val item = SecureItem(itemType = ItemType.BANK_CARD, title = "Visa",
+                itemData = Json.encodeToString(takagi.ru.monica.data.model.BankCardData(
+                    security.encryptData("4242424242424242"), "Test Person", "08", "2030", security.encryptData("123"))))
+            val snapshot = takagi.ru.monica.data.model.EmbeddedWalletContent.create(item)
+            PasswordDatabase.getDatabase(context).customFieldDao().insert(takagi.ru.monica.data.CustomField(
+                entryId = owner, title = takagi.ru.monica.data.model.EmbeddedWalletContent.fieldName(snapshot.kind),
+                value = security.encryptData(snapshot.encode()), isProtected = true))
+            open("wallet_card")
+            focusLiveField()
+            tapLiveOffer()
+            unlockActionPicker("Audit card · Visa")
+            clickLiveNode(waitNode { it.text?.toString() == "Audit card · Visa" })
+            // Same-type denial must explain the missing channel, never claim a card is incompatible with a card form.
+            waitNode { it.text?.toString() == context.getString(R.string.live_notification_setup_message) }
+            // Let only the dialog entrance animation settle for the visual artifact.
+            SystemClock.sleep(350)
+            issue153Screenshot("autofill-card-channel-334")
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.cancel) })
+            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.close) })
+            expectStatus("card=EMPTY cvv=EMPTY")
+        } finally { preferences.setLiveNotificationFill(old) }
     }
 
     private suspend fun withLiveFill(block: suspend () -> Unit) {

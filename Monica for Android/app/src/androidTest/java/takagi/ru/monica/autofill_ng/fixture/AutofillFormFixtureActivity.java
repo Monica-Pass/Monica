@@ -356,7 +356,7 @@ public class AutofillFormFixtureActivity extends Activity {
             String origin = getIntent().getStringExtra("webOrigin");
             // Older WebViews omit the autofill origin for loadDataWithBaseURL. Navigate the
             // ordinary login fixture to its HTTPS address and serve it entirely from this APK.
-            boolean localNavigation = (scenario.equals("web") || scenario.equals("identity_web")) && origin == null;
+            boolean localNavigation = origin == null;
             String pageUrl = ORIGIN + "/login";
             byte[] page = html.getBytes(StandardCharsets.UTF_8);
             webView.setWebViewClient(new android.webkit.WebViewClient() {

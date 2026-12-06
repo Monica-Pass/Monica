@@ -1132,6 +1132,8 @@ class EnhancedAutofillStructureParserV2(
                 outBuilders += ParsedItemBuilder(Accuracy.LOWEST, InternalHint.USERNAME, reason = "manual-focused-text")
             }
 
+            if (node.isReadOnlyOrDisabledAutofillTarget()) outBuilders.clear()
+
             // 搜索框识别与排除：搜索框不应作为登录凭据字段。否则在「页面存在密码框即整页按登录
             // 上下文处理」的策略下，聚焦搜索框也会弹出密码条目（Edge 访问 GitHub 时顶部搜索框误弹）。
             // 命中则清空凭据候选，使该节点不进入 ParsedStructure.items，从而不触发填充建议。

@@ -1,6 +1,6 @@
 package takagi.ru.monica.autofill_ng
 
-/** A repeated profile/card role starts another block when the page omitted section tokens. */
+/** Keep explicit card focus separate from mixed checkout fields; repeated roles delimit further blocks. */
 internal object AutofillRepeatedFieldScope {
     fun <T> select(fields: List<Pair<T, String>>, focused: T): Set<T>? {
         val focusHint = fields.firstOrNull { it.first == focused }?.second ?: return null
@@ -24,6 +24,8 @@ internal object AutofillRepeatedFieldScope {
             }
             groups.last().add(id)
         }
-        return if (groups.size > 1) groups.firstOrNull { focused in it } else null
+        // A single card block can share its HTML form with shipping and registration.
+        // Mixing those roles makes the picker classify card focus as a billing address.
+        return if (groups.size > 1 || focusCategory == 1) groups.firstOrNull { focused in it } else null
     }
 }
