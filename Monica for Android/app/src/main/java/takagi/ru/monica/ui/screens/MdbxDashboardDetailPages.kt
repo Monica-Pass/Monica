@@ -39,15 +39,18 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,6 +79,7 @@ private data class MdbxHealthCheckPresentation(
     val hasIssue: Boolean
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MdbxHealthDetailPage(
     database: LocalMdbxDatabase,
@@ -150,45 +154,43 @@ internal fun MdbxHealthDetailPage(
             }
             item {
                 if (issueCount > 0 && onStartAutomaticRepair != null) {
-                    FilledTonalButton(
-                        onClick = onStartAutomaticRepair,
+                    DatabaseManagementConnectedActionButton(
+                        label = if (repairInProgress) strings.get(R.string.mdbx_ui_health_preparing_repair) else strings.get(R.string.mdbx_ui_health_repair_action),
+                        icon = Icons.Default.Security,
+                        radii = DatabaseManagementCornerRadii.uniform(24.dp),
                         enabled = !repairInProgress,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                    ) {
-                        if (repairInProgress) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(19.dp))
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (repairInProgress) strings.get(R.string.mdbx_ui_health_preparing_repair) else strings.get(R.string.mdbx_ui_health_repair_action))
-                    }
+                        busy = repairInProgress,
+                        minHeight = 52.dp,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        onClick = onStartAutomaticRepair,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween)
                 ) {
-                    OutlinedButton(
+                    DatabaseManagementConnectedActionButton(
+                        label = strings.get(R.string.mdbx_ui_recheck),
+                        icon = Icons.Default.Sync,
+                        radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false, outer = 24.dp, inner = 8.dp),
+                        containerColor = databaseManagementCardSurfaceColor(),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         onClick = onRefreshDiagnostics,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(strings.get(R.string.mdbx_ui_recheck))
-                    }
-                    FilledTonalButton(
+                        modifier = Modifier.weight(1f),
+                    )
+                    DatabaseManagementConnectedActionButton(
+                        label = strings.get(R.string.mdbx_ui_maintenance),
+                        icon = Icons.Default.ReportProblem,
+                        radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = true, outer = 24.dp, inner = 8.dp),
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         onClick = onOpenMaintenance,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.ReportProblem, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(strings.get(R.string.mdbx_ui_maintenance))
-                    }
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
             if (guidance.isNotEmpty()) {
@@ -459,15 +461,51 @@ private fun MdbxVaultDiagnostics.healthCheckPresentations(strings: StringResolve
     return checks.sortedByDescending(MdbxHealthCheckPresentation::hasIssue)
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MdbxDetailHeroCard(icon: ImageVector, title: String, subtitle: String, warning: Boolean) {
     val accent = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        MdbxIconBadge(icon, accent, if (warning) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer)
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val badgeBg = if (warning) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+    }
+    MdbxCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (warning) {
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.28f)
+            } else {
+                databaseManagementCardSurfaceColor()
+            }
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MdbxIconBadge(
+                icon = icon,
+                tint = accent,
+                containerColor = badgeBg,
+                expressiveShape = if (warning) MaterialShapes.SoftBurst.toShape() else MaterialShapes.Cookie6Sided.toShape(),
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -688,12 +726,12 @@ private fun MdbxHealthGuidanceCard(
                     }
                 }
 
-                MonicaExpandableContent(expanded = detailsExpanded) {
+                DatabaseManagementAnimatedReveal(visible = detailsExpanded) {
                     Column(
                         modifier = Modifier.padding(top = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        HorizontalDivider()
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f))
                         Text(
                             strings.get(R.string.mdbx_ui_technical_details),
                             style = MaterialTheme.typography.labelLarge,
@@ -925,7 +963,13 @@ private fun MdbxHealthRepairProgressDialog(
 ) {
     AlertDialog(
         onDismissRequest = {},
-        icon = { CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp) },
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+        icon = {
+            DatabaseManagementExpressiveSpinner(
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(30.dp),
+            )
+        },
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {}

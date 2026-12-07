@@ -7,14 +7,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import takagi.ru.monica.R
@@ -94,15 +99,19 @@ internal fun LocalKeePassScreen(
                 }
             }
             else -> holder.SaveableStateProvider("manager") {
-                LocalKeePassManagementScreen(viewModel, onNavigateBack, onNavigateNativeEntry,
+                LocalKeePassManagementScreen(
+                    viewModel,
+                    onNavigateBack,
+                    onNavigateNativeEntry,
                     onCreateDatabase = { enteredGeneration = lockGeneration; error = null; page = "create" },
-                    onOpenDatabaseFile = { enteredGeneration = lockGeneration; uri = it; error = null; page = "open" })
+                    onOpenDatabaseFile = { enteredGeneration = lockGeneration; uri = it; error = null; page = "open" },
+                )
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun KeePassFormPage(
     title: String,
@@ -114,49 +123,147 @@ internal fun KeePassFormPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     CompositionLocalProvider(LocalFilledEntryForm provides true) {
         Scaffold(
-            modifier = Modifier.testTag("${testTagPrefix}_page"),
+            modifier = Modifier
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .testTag("${testTagPrefix}_page"),
+            containerColor = databaseManagementPageBackgroundColor(),
             topBar = {
-                DatabaseManagementTopAppBar(title = { Text(title) }, navigationIcon = {
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.go_back))
-                    }
-                })
+                DatabaseManagementTopAppBar(
+                    title = {
+                        Text(
+                            title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    navigationIcon = {
+                        DatabaseManagementTonalIconButton(
+                            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.go_back),
+                            onClick = onDismiss,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
             },
             bottomBar = { DatabaseManagementFormActionBar(testTagPrefix, actions) },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
-                .verticalScroll(rememberScrollState()).padding(16.dp).testTag("${testTagPrefix}_fields"),
-                verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("${testTagPrefix}_error")) }
-                content()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .imePadding(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 680.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .testTag("${testTagPrefix}_fields"),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    error?.let { message ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.Error,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.testTag("${testTagPrefix}_error"),
+                                )
+                            }
+                        }
+                    }
+                    content()
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun KeePassFormButtonGroup(
     firstLabel: String, secondLabel: String,
     firstClick: () -> Unit, secondClick: () -> Unit,
     enabled: Boolean = true, secondEnabled: Boolean = true,
 ) {
+    val colors = MaterialTheme.colorScheme
     val stacked = LocalDensity.current.fontScale > 1.25f
-    val firstShape = if (stacked) RoundedCornerShape(24.dp, 24.dp, 6.dp, 6.dp)
-        else RoundedCornerShape(24.dp, 6.dp, 6.dp, 24.dp)
-    val secondShape = if (stacked) RoundedCornerShape(6.dp, 6.dp, 24.dp, 24.dp)
-        else RoundedCornerShape(6.dp, 24.dp, 24.dp, 6.dp)
-    val first: @Composable (Modifier) -> Unit = { modifier ->
-        FilledTonalButton(firstClick, modifier.heightIn(min = 52.dp), enabled = enabled, shape = firstShape) { Text(firstLabel) }
-    }
-    val second: @Composable (Modifier) -> Unit = { modifier ->
-        FilledTonalButton(secondClick, modifier.heightIn(min = 52.dp), enabled = enabled && secondEnabled, shape = secondShape) { Text(secondLabel) }
-    }
-    if (stacked) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        first(Modifier.fillMaxWidth()); second(Modifier.fillMaxWidth())
-    } else Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        first(Modifier.weight(1f).fillMaxHeight()); second(Modifier.weight(1f).fillMaxHeight())
+    if (stacked) {
+        Column(verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            DatabaseManagementConnectedActionButton(
+                label = firstLabel,
+                icon = null,
+                radii = DatabaseManagementCornerRadii.vertical(first = true, last = false, outer = 20.dp, inner = 6.dp),
+                enabled = enabled,
+                minHeight = 50.dp,
+                containerColor = colors.secondaryContainer,
+                contentColor = colors.onSecondaryContainer,
+                onClick = firstClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            DatabaseManagementConnectedActionButton(
+                label = secondLabel,
+                icon = null,
+                radii = DatabaseManagementCornerRadii.vertical(first = false, last = true, outer = 20.dp, inner = 6.dp),
+                enabled = enabled && secondEnabled,
+                minHeight = 50.dp,
+                containerColor = colors.secondaryContainer,
+                contentColor = colors.onSecondaryContainer,
+                onClick = secondClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            DatabaseManagementConnectedActionButton(
+                label = firstLabel,
+                icon = null,
+                radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false, outer = 20.dp, inner = 6.dp),
+                enabled = enabled,
+                minHeight = 50.dp,
+                containerColor = colors.secondaryContainer,
+                contentColor = colors.onSecondaryContainer,
+                onClick = firstClick,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+            DatabaseManagementConnectedActionButton(
+                label = secondLabel,
+                icon = null,
+                radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = true, outer = 20.dp, inner = 6.dp),
+                enabled = enabled && secondEnabled,
+                minHeight = 50.dp,
+                containerColor = colors.secondaryContainer,
+                contentColor = colors.onSecondaryContainer,
+                onClick = secondClick,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+        }
     }
 }

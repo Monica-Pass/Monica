@@ -7,39 +7,30 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.text.Normalizer
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.data.MdbxEngineType
-import takagi.ru.monica.data.MdbxUnlockMethod
 import takagi.ru.monica.data.MdbxTigaMode
+import takagi.ru.monica.data.MdbxUnlockMethod
+import takagi.ru.monica.ui.components.LocalFilledEntryForm
 import takagi.ru.monica.utils.FileSourceEntry
 import takagi.ru.monica.utils.OneDriveAccountSession
 import takagi.ru.monica.utils.OneDriveAuthManager
@@ -47,9 +38,8 @@ import takagi.ru.monica.utils.OneDriveKeePassFileSource
 import takagi.ru.monica.utils.toOneDriveUserMessage
 import takagi.ru.monica.viewmodel.MdbxKeyFileSelection
 import takagi.ru.monica.viewmodel.MdbxViewModel
-import java.text.Normalizer
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MdbxOneDriveOpenScreen(
     viewModel: MdbxViewModel,
@@ -78,7 +68,6 @@ fun MdbxOneDriveOpenScreen(
     var keyFileError by remember { mutableStateOf<String?>(null) }
     var selectedEngine by remember { mutableStateOf(MdbxEngineType.RUST_MDBX2) }
     var submitted by remember { mutableStateOf(false) }
-
 
     val passwordRequired = unlockMethod == MdbxUnlockMethod.MASTER_PASSWORD ||
         unlockMethod == MdbxUnlockMethod.MASTER_PASSWORD_AND_KEY_FILE
@@ -132,7 +121,10 @@ fun MdbxOneDriveOpenScreen(
                     entries = listing.entries
                 },
                 onFailure = { error ->
-                    authError = error.toOneDriveUserMessage(AppLocaleStringResolver(context), strings.get(R.string.mdbx_ui_onedrive_folder_error))
+                    authError = error.toOneDriveUserMessage(
+                        AppLocaleStringResolver(context),
+                        strings.get(R.string.mdbx_ui_onedrive_folder_error)
+                    )
                 }
             )
             isLoadingEntries = false
@@ -174,26 +166,42 @@ fun MdbxOneDriveOpenScreen(
                     loadDirectory("")
                 }
                 .onFailure { error ->
-                    authError = error.toOneDriveUserMessage(AppLocaleStringResolver(context), strings.get(R.string.keepass_onedrive_sign_in_failed))
+                    authError = error.toOneDriveUserMessage(
+                        AppLocaleStringResolver(context),
+                        strings.get(R.string.keepass_onedrive_sign_in_failed)
+                    )
                 }
             isConnecting = false
         }
     }
 
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = databaseManagementPageBackgroundColor(),
         topBar = {
             MdbxTopAppBar(
-                title = { Text(stringResource(R.string.mdbx_connect_to_remote_vault), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                title = {
+                    Text(
+                        stringResource(R.string.mdbx_connect_to_remote_vault),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                }
+                    DatabaseManagementTonalIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        onClick = onNavigateBack,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                },
+                scrollBehavior = scrollBehavior,
             )
         },
         bottomBar = {
             MdbxFormActionBar {
-                // === Submit Button ===
                 val isFormValid = session != null &&
                     selectedFile != null &&
                     (!passwordRequired || (
@@ -205,7 +213,7 @@ fun MdbxOneDriveOpenScreen(
 
                 Button(
                     onClick = {
-                        val submit: () -> Unit = submit@ {
+                        val submit: () -> Unit = submit@{
                             val s = session ?: return@submit
                             val file = selectedFile ?: return@submit
                             submitted = true
@@ -224,131 +232,137 @@ fun MdbxOneDriveOpenScreen(
                         submit()
                     },
                     enabled = isFormValid,
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 ) {
                     if (operationState is MdbxViewModel.OperationState.Loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
+                        DatabaseManagementExpressiveSpinner(
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(20.dp),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.mdbx_creating_vault))
+                        Text(stringResource(R.string.mdbx_creating_vault), fontWeight = FontWeight.SemiBold)
                     } else {
-                        Text(stringResource(R.string.mdbx_connect_to_remote_vault))
+                        Text(stringResource(R.string.mdbx_connect_to_remote_vault), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
     ) { padding ->
-        Column(
+        CompositionLocalProvider(LocalFilledEntryForm provides true) {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .consumeWindowInsets(padding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .imePadding(),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            OneDriveLocationPanel(
-                session = session,
-                isConnecting = isConnecting,
-                accountActionLabel = if (session == null) {
-                    stringResource(R.string.keepass_onedrive_sign_in_action)
-                } else {
-                    stringResource(R.string.keepass_onedrive_switch_account)
-                },
-                connectionLabel = when {
-                    isConnecting -> stringResource(R.string.keepass_webdav_status_connecting)
-                    authError != null -> stringResource(R.string.keepass_webdav_status_failed)
-                    session != null -> stringResource(R.string.keepass_webdav_status_connected)
-                    else -> stringResource(R.string.keepass_webdav_status_not_connected)
-                },
-                connectionFailed = authError != null,
-                errorMessage = authError,
-                onAccountAction = ::signInOrSwitchAccount,
-                browserTitle = stringResource(R.string.mdbx_select_remote_file),
-                currentPath = currentPath,
-                isLoadingEntries = isLoadingEntries,
-                entries = entries,
-                emptyMessage = stringResource(R.string.mdbx_no_mdbx_files),
-                onNavigateUp = {
-                    loadDirectory(OneDriveKeePassFileSource.parentPathOf(currentPath, strings = AppLocaleStringResolver(context)))
-                    selectedFile = null
-                },
-                onRefresh = { loadDirectory(currentPath) },
-                entryEnabled = { entry ->
-                    entry.isDirectory || entry.name.endsWith(".mdbx", ignoreCase = true)
-                },
-                entrySelected = { entry -> selectedFile?.path == entry.path },
-                entryIcon = { entry -> if (entry.isDirectory) Icons.Default.Folder else Icons.Default.Key },
-                entrySupportingText = { entry -> entry.path.toOneDriveDisplayPath() },
-                onEntryClick = { entry ->
-                    if (entry.isDirectory) {
-                        loadDirectory(entry.path)
-                        selectedFile = null
-                    } else {
-                        selectedFile = entry
-                    }
-                }
-            )
-
-            // === Vault settings (only after file selected) ===
-            AnimatedVisibility(
-                visible = selectedFile != null,
-                enter = expandVertically() + fadeIn()
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 680.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    MdbxEngineTypeSection(
-                        selectedEngine = selectedEngine,
-                        onEngineChange = { selectedEngine = it },
-                        remote = true,
-                        allowLegacyImport = true
-                    )
+                OneDriveLocationPanel(
+                    session = session,
+                    isConnecting = isConnecting,
+                    accountActionLabel = if (session == null) {
+                        stringResource(R.string.keepass_onedrive_sign_in_action)
+                    } else {
+                        stringResource(R.string.keepass_onedrive_switch_account)
+                    },
+                    connectionLabel = when {
+                        isConnecting -> stringResource(R.string.keepass_webdav_status_connecting)
+                        authError != null -> stringResource(R.string.keepass_webdav_status_failed)
+                        session != null -> stringResource(R.string.keepass_webdav_status_connected)
+                        else -> stringResource(R.string.keepass_webdav_status_not_connected)
+                    },
+                    connectionFailed = authError != null,
+                    errorMessage = authError,
+                    onAccountAction = ::signInOrSwitchAccount,
+                    browserTitle = stringResource(R.string.mdbx_select_remote_file),
+                    currentPath = currentPath,
+                    isLoadingEntries = isLoadingEntries,
+                    entries = entries,
+                    emptyMessage = stringResource(R.string.mdbx_no_mdbx_files),
+                    onNavigateUp = {
+                        loadDirectory(
+                            OneDriveKeePassFileSource.parentPathOf(
+                                currentPath,
+                                strings = AppLocaleStringResolver(context)
+                            )
+                        )
+                        selectedFile = null
+                    },
+                    onRefresh = { loadDirectory(currentPath) },
+                    entryEnabled = { entry ->
+                        entry.isDirectory || entry.name.endsWith(".mdbx", ignoreCase = true)
+                    },
+                    entrySelected = { entry -> selectedFile?.path == entry.path },
+                    entryIcon = { entry -> if (entry.isDirectory) Icons.Default.Folder else Icons.Default.Key },
+                    entrySupportingText = { entry -> entry.path.toOneDriveDisplayPath() },
+                    onEntryClick = { entry ->
+                        if (entry.isDirectory) {
+                            loadDirectory(entry.path)
+                            selectedFile = null
+                        } else {
+                            selectedFile = entry
+                        }
+                    }
+                )
 
-                    MdbxCard(
+                // Vault unlock settings (only after file selected)
+                DatabaseManagementAnimatedReveal(visible = selectedFile != null) {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                stringResource(R.string.mdbx_unlock_existing_vault),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            MdbxPasswordFieldSection(
-                                masterPassword = masterPassword,
-                                onMasterPasswordChange = { masterPassword = it },
-                                confirmPassword = confirmPassword,
-                                onConfirmPasswordChange = { confirmPassword = it },
-                                passwordRequired = passwordRequired
-                            )
-                            MdbxUnlockMethodSection(
-                                unlockMethod = unlockMethod,
-                                onUnlockMethodChange = { unlockMethod = it },
-                                embedded = true
-                            )
-                            MdbxKeyFileSection(
-                                keyFile = keyFile,
-                                keyFileError = keyFileError,
-                                keyFileRequired = keyFileRequired,
-                                onPickKeyFile = { keyFilePickerLauncher.launch(arrayOf("*/*")) },
-                                onGenerateKeyFile = { keyFileCreateLauncher.launch("monica-mdbx.key") },
-                                embedded = true
-                            )
+                        MdbxEngineTypeSection(
+                            selectedEngine = selectedEngine,
+                            onEngineChange = { selectedEngine = it },
+                            remote = true,
+                            allowLegacyImport = true
+                        )
 
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            DatabaseManagementSectionHeader(title = stringResource(R.string.mdbx_unlock_existing_vault))
+                            MdbxCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    MdbxPasswordFieldSection(
+                                        masterPassword = masterPassword,
+                                        onMasterPasswordChange = { masterPassword = it },
+                                        confirmPassword = confirmPassword,
+                                        onConfirmPasswordChange = { confirmPassword = it },
+                                        passwordRequired = passwordRequired
+                                    )
+                                    MdbxUnlockMethodSection(
+                                        unlockMethod = unlockMethod,
+                                        onUnlockMethodChange = { unlockMethod = it },
+                                        embedded = true
+                                    )
+                                    MdbxKeyFileSection(
+                                        keyFile = keyFile,
+                                        keyFileError = keyFileError,
+                                        keyFileRequired = keyFileRequired,
+                                        onPickKeyFile = { keyFilePickerLauncher.launch(arrayOf("*/*")) },
+                                        onGenerateKeyFile = { keyFileCreateLauncher.launch("monica-mdbx.key") },
+                                        embedded = true
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            MdbxOperationFeedback(operationState)
+                MdbxOperationFeedback(operationState)
+            }
+        }
         }
     }
 }

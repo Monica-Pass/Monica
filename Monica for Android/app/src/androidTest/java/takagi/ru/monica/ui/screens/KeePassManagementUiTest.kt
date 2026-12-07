@@ -60,9 +60,10 @@ import takagi.ru.monica.utils.KeePassUriPermissionState
 import takagi.ru.monica.utils.KeePassKdbxService
 import takagi.ru.monica.viewmodel.LocalKeePassViewModel
 
-/** Real production components and local KDBX fixtures; cloud tests stop before sign-in or connection. */
+/** Production components with local KDBX and loopback WebDAV fixtures; no real cloud accounts. */
 @RunWith(AndroidJUnit4::class)
 class KeePassManagementUiTest {
+    @org.junit.Before fun awaitStablePortraitWindow() { compose.awaitVaultPortraitHost() }
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
@@ -108,7 +109,8 @@ class KeePassManagementUiTest {
             }
             val localized = ContextThemeWrapper(compose.activity, 0).apply { applyOverrideConfiguration(configuration) }
             val density = LocalDensity.current.density
-            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration,
+            CompositionLocalProvider(LocalContext provides localized,
+                androidx.compose.ui.platform.LocalResources provides localized.resources, LocalConfiguration provides configuration,
                 LocalDensity provides Density(density, fontScale.floatValue)) {
                 MonicaTheme(darkTheme = dark.value) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), Alignment.TopStart) {
@@ -132,21 +134,23 @@ class KeePassManagementUiTest {
         onCreateClick = { events += "create" }, onOpenClick = { events += "open" },
         onOpenDatabase = { events += "database:${it.id}" }, onResolveConflict = { events += "conflict:${it.id}" })
 
-    @Test fun longListKeepsActionsReachableAndAlignedAtTwelveDp() {
+    @Test fun longListKeepsRowsInsideViewportAndActionsReachable() {
         frameWidth.value = 412.dp
         show { Source() }
         val frame = compose.onNodeWithTag("keepass_test_frame").fetchSemanticsNode().boundsInRoot
         val first = compose.onNodeWithTag("keepass_database_1").fetchSemanticsNode().boundsInRoot
         val second = compose.onNodeWithTag("keepass_database_2").fetchSemanticsNode().boundsInRoot
-        assertEquals(12f * compose.density.density, first.left - frame.left, 1f)
-        assertEquals(12f * compose.density.density, frame.right - second.right, 1f)
-        assertEquals(first.left, compose.onNodeWithTag("keepass_open_database").fetchSemanticsNode().boundsInRoot.left, 1f)
-        assertEquals(second.right, compose.onNodeWithTag("keepass_create_database").fetchSemanticsNode().boundsInRoot.right, 1f)
-        val bounds = compose.onNodeWithTag("keepass_source_actions").fetchSemanticsNode().boundsInRoot
+        assertTrue("Database rows must not overlap", !first.overlaps(second))
+        listOf(first, second).forEach { bounds ->
+            assertTrue("Database content stays within the available width", bounds.left >= frame.left && bounds.right <= frame.right)
+        }
+        listOf("keepass_open_database", "keepass_create_database").forEach { tag ->
+            val bounds = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue("Actions stay within the available width", bounds.left >= frame.left && bounds.right <= frame.right)
+        }
         capture("tiles-light")
-        compose.onNodeWithTag("keepass_database_grid").performScrollToIndex(40)
+        compose.onNodeWithTag("keepass_database_grid").performScrollToNode(hasTestTag("keepass_database_40"))
         compose.onNodeWithTag("keepass_database_40").assertIsDisplayed().performClick()
-        assertEquals(bounds, compose.onNodeWithTag("keepass_source_actions").fetchSemanticsNode().boundsInRoot)
         compose.onNodeWithTag("keepass_open_database").assertIsDisplayed().performClick()
         compose.onNodeWithTag("keepass_create_database").assertIsDisplayed().performClick()
         assertEquals(listOf("database:40", "open", "create"), events)
@@ -181,32 +185,33 @@ class KeePassManagementUiTest {
         }
     }
 
-    @Test fun hubKeepsSourceCountsAndExistingGoogleDriveDiscoverable() {
+    @Test fun hubKeepsSupportedSourcesAndHidesUnsupportedGoogleDrive() {
         val items = databases.take(2) + listOf(
             databases[2].copy(sourceType = KeePassDatabaseSourceType.REMOTE_WEBDAV),
             databases[3].copy(sourceType = KeePassDatabaseSourceType.REMOTE_ONEDRIVE),
             databases[4].copy(sourceType = KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE))
         show(titleId = R.string.local_keepass_section_title) { KeePassManagementHub(items, googleDriveEnabled = false) { events += it.name } }
         capture("hub-light")
-        listOf(label(R.string.mdbx_ui_local_databases), "WebDAV", "OneDrive", "Google Drive").forEach {
+        listOf(label(R.string.mdbx_ui_local_databases), "WebDAV", "OneDrive").forEach {
             compose.onNode(hasText(it) and hasClickAction()).assertIsDisplayed().performClick()
         }
-        assertEquals(KeePassManagementSource.entries.map { it.name }, events)
+        assertEquals(listOf("LOCAL", "WEBDAV", "ONEDRIVE"), events)
+        compose.onNodeWithText("Google Drive").assertDoesNotExist()
     }
 
     @Test fun realManagerRoutesToLocalCreateAndBothCloudForms() {
         Fixture().use { fixture ->
             show(shell = false) { LocalKeePassScreen(fixture.model, {}, {}) }
-            compose.onNodeWithText(label(R.string.mdbx_ui_local_databases)).performClick()
+            compose.onNodeWithTag("keepass_filter_local").performClick()
             compose.onNodeWithTag("keepass_create_database").performClick()
             compose.onNodeWithTag("keepass_create_form_actions").assertIsDisplayed()
             capture("create-light", system = true)
             Espresso.pressBack()
             compose.onNodeWithTag("keepass_database_grid").assertDoesNotExist() // Empty source still keeps actions.
             compose.onNodeWithTag("keepass_open_database").assertIsDisplayed()
-            compose.onNodeWithContentDescription(label(R.string.go_back)).performClick()
+            compose.onNodeWithTag("keepass_filter_all").performClick()
             listOf("WebDAV" to "webdav", "OneDrive" to "onedrive").forEach { (title, tag) ->
-                compose.onNodeWithText(title).performClick()
+                compose.onNodeWithTag("keepass_filter_$tag").performClick()
                 listOf("keepass_open_database", "keepass_create_database").forEach { action ->
                     compose.onNodeWithTag(action).performClick()
                     compose.onNodeWithTag("keepass_${tag}_fields").assertIsDisplayed()
@@ -214,8 +219,29 @@ class KeePassManagementUiTest {
                     Espresso.pressBack()
                     compose.onNodeWithTag(action).assertIsDisplayed()
                 }
-                compose.onNodeWithContentDescription(label(R.string.go_back)).performClick()
+                compose.onNodeWithTag("keepass_filter_all").performClick()
             }
+        }
+    }
+
+    @Test fun dashboardRemovalRequiresConfirmationAndKeepsOriginalFile() {
+        Fixture().use { fixture ->
+            val stored = fixture.createDatabase()
+            val file = File(context.filesDir, stored.filePath)
+            val original = file.readBytes()
+            show(shell = false) { LocalKeePassScreen(fixture.model, {}, {}) }
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("keepass_database_${stored.id}").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasText(stored.name) and hasClickAction()).performClick()
+            compose.onNodeWithContentDescription(label(R.string.remove_database)).performScrollTo().performClick()
+            compose.onNodeWithText(label(R.string.confirm_remove)).assertIsDisplayed()
+            assertEquals(listOf(stored.id), runBlocking { fixture.dao.getAllDatabases().first().map { it.id } })
+            compose.onNodeWithText(label(R.string.cancel)).performClick()
+            assertArrayEquals(original, file.readBytes())
+            compose.onNodeWithContentDescription(label(R.string.remove_database)).performScrollTo().performClick()
+            compose.onNode(hasText(label(R.string.remove)) and hasAnyAncestor(isDialog())).performClick()
+            compose.waitUntil(10_000) { runBlocking { fixture.dao.getAllDatabases().first().isEmpty() } }
+            assertArrayEquals(original, file.readBytes())
+            capture("dashboard-after-remove", system = true)
         }
     }
 
@@ -235,11 +261,11 @@ class KeePassManagementUiTest {
                 }
                 LocalKeePassScreen(fixture.model, {}, {})
             }
-            compose.onNodeWithText(label(R.string.mdbx_ui_local_databases)).performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag("keepass_database_grid").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithTag("keepass_database_grid").performScrollToIndex(36)
-            compose.onNodeWithTag("keepass_database_36").performClick()
-            compose.onNodeWithTag("keepass_browse_database").performClick()
+            compose.onNodeWithTag("keepass_filter_local").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("keepass_hub").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("keepass_hub").performScrollToNode(hasTestTag("keepass_database_36"))
+            compose.onNode(hasText(databases[35].name) and hasClickAction()).performClick()
+            compose.onNodeWithTag("keepass_card_browse_36").performScrollTo().performClick()
             compose.waitUntil(10_000) { requestedDestination == "KEEPASS:36" && fixture.model.activeNativeManagerDatabaseId.value == 36L }
             compose.waitUntil(10_000) { compose.onAllNodesWithText("示例登录").fetchSemanticsNodes().isNotEmpty() }
             capture("native-browser", system = true)
@@ -323,6 +349,7 @@ class KeePassManagementUiTest {
         val insets = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)!!
         val keyboardTop = compose.activity.window.decorView.height - insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
         assertTrue(submit().fetchSemanticsNode().boundsInWindow.bottom <= keyboardTop + 1f)
+        submit().assertAboveVaultIme(compose.awaitVaultImeTop())
         capture("create-keyboard", system = true)
         submit().performClick()
         assertEquals("UI example:Synthetic123!:INTERNAL:ARGON2D", created)
@@ -412,16 +439,84 @@ class KeePassManagementUiTest {
             show(shell = false) { KeepassWebDavBrowserBottomSheet(fixture.model, onDismiss = {}) }
             val connect = compose.onNode(hasText(label(R.string.webdav_test_connection)) and
                 hasAnyAncestor(hasTestTag("keepass_webdav_form_actions")))
+            capture("webdav-before-input", system = true)
             connect.assertIsDisplayed().assertIsNotEnabled()
             compose.onNode(hasSetTextAction() and hasText(label(R.string.webdav_server_url)))
                 .performScrollTo().performClick().performTextReplacement("https://example.invalid/webdav")
+            capture("webdav-after-input", system = true)
             connect.assertIsDisplayed().assertIsEnabled()
             compose.waitUntil(5_000) { ViewCompat.getRootWindowInsets(compose.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true }
             val insets = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)!!
             val keyboardTop = compose.activity.window.decorView.height - insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             assertTrue(connect.fetchSemanticsNode().boundsInWindow.bottom <= keyboardTop + 1f)
+            connect.assertAboveVaultIme(compose.awaitVaultImeTop())
             capture("webdav-keyboard", system = true)
             Espresso.pressBack()
+        }
+    }
+
+    @Test fun webDavBrowserRetriesNavigatesAndCancelsWithoutRemoteWrites() {
+        val requests = java.util.concurrent.ConcurrentLinkedQueue<Pair<String?, String?>>()
+        val refuseConnection = java.util.concurrent.atomic.AtomicBoolean(true)
+        okhttp3.mockwebserver.MockWebServer().use { server ->
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): okhttp3.mockwebserver.MockResponse {
+                    requests += request.method to request.path
+                    if (refuseConnection.get()) return okhttp3.mockwebserver.MockResponse().setResponseCode(401)
+                    if (request.method == "HEAD") return okhttp3.mockwebserver.MockResponse().setResponseCode(200)
+                    if (request.method != "PROPFIND") return okhttp3.mockwebserver.MockResponse().setResponseCode(405)
+                    val directory = request.path.orEmpty().contains("Projects")
+                    fun resource(path: String, name: String, folder: Boolean) = """
+                        <d:response><d:href>$path</d:href><d:propstat><d:prop>
+                        <d:displayname>$name</d:displayname><d:resourcetype>${if (folder) "<d:collection/>" else ""}</d:resourcetype>
+                        <d:getcontentlength>0</d:getcontentlength><d:getetag>&quot;synthetic-1&quot;</d:getetag>
+                        </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                    """.trimIndent()
+                    val content = if (directory) resource("/Projects/", "Projects", true) +
+                        resource("/Projects/Example.kdbx", "Example.kdbx", false)
+                    else resource("/", "", true) + resource("/Projects/", "Projects", true) +
+                        resource("/ignored.txt", "ignored.txt", false)
+                    return okhttp3.mockwebserver.MockResponse().setResponseCode(207)
+                        .setHeader("Content-Type", "application/xml")
+                        .setBody("<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\">$content</d:multistatus>")
+                }
+            }
+            server.start()
+            Fixture().use { fixture ->
+                show(shell = false) { KeepassWebDavBrowserBottomSheet(fixture.model, onDismiss = {}) }
+                compose.onNode(hasSetTextAction() and hasText(label(R.string.webdav_server_url)))
+                    .performScrollTo().performTextReplacement(server.url("/").toString())
+                val connect = compose.onNode(hasClickAction() and hasText(label(R.string.webdav_test_connection)))
+                connect.performClick()
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithText(label(R.string.keepass_webdav_status_failed)).fetchSemanticsNodes().isNotEmpty()
+                }
+                connect.assertIsEnabled()
+                refuseConnection.set(false)
+                connect.performClick()
+                compose.waitUntil(10_000) { compose.onAllNodesWithText("Projects").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("ignored.txt").assertDoesNotExist()
+                compose.onNodeWithText("Projects").performScrollTo().performClick()
+                compose.waitUntil(10_000) { compose.onAllNodesWithText("Example.kdbx").fetchSemanticsNodes().isNotEmpty() }
+                capture("webdav-connected-folder", system = true)
+                compose.onNodeWithText("Example.kdbx").performScrollTo().performClick()
+                compose.onNode(hasSetTextAction() and hasText(label(R.string.database_name)))
+                    .assertTextContains("Example")
+                compose.onNode(hasText(label(R.string.cancel)) and hasAnyAncestor(isDialog() and
+                    hasAnyDescendant(hasSetTextAction() and hasText(label(R.string.database_name))))).performClick()
+                compose.onNodeWithContentDescription(label(R.string.keepass_webdav_go_parent)).performScrollTo().performClick()
+                compose.waitUntil(10_000) { compose.onAllNodesWithText("Projects").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithContentDescription(label(R.string.keepass_webdav_create_folder_action)).performScrollTo().performClick()
+                compose.onNode(hasText(label(R.string.keepass_webdav_create_folder_confirm)) and hasClickAction()
+                    and hasAnyAncestor(isDialog())).assertIsNotEnabled()
+                compose.onNode(hasSetTextAction() and hasText(label(R.string.folder_name_label)))
+                    .performTextReplacement("Cancelled folder")
+                compose.onNode(hasText(label(R.string.cancel)) and hasAnyAncestor(isDialog() and
+                    hasAnyDescendant(hasSetTextAction() and hasText(label(R.string.folder_name_label))))).performClick()
+                assertTrue("Directory navigation reached the synthetic remote", requests.any { it.first == "PROPFIND" && it.second.orEmpty().contains("Projects") })
+                assertTrue("Browsing and cancelling never write", requests.all { it.first in listOf("HEAD", "PROPFIND") })
+                assertTrue(runBlocking { fixture.dao.getAllDatabases().first().isEmpty() })
+            }
         }
     }
 

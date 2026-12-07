@@ -1,23 +1,21 @@
 package takagi.ru.monica.ui.screens
 
-import takagi.ru.monica.ui.haptic.switchClick
-
-import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
-
-import takagi.ru.monica.utils.AppLocaleStringResolver
-
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,13 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Key
@@ -43,8 +40,14 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,13 +56,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -68,7 +72,9 @@ import takagi.ru.monica.data.KeePassCipherAlgorithm
 import takagi.ru.monica.data.KeePassDatabaseCreationOptions
 import takagi.ru.monica.data.KeePassFormatVersion
 import takagi.ru.monica.data.KeePassKdfAlgorithm
+import takagi.ru.monica.ui.components.LocalFilledEntryForm
 import takagi.ru.monica.ui.components.OutlinedTextField
+import takagi.ru.monica.utils.AppLocaleStringResolver
 import takagi.ru.monica.utils.FileSourceEntry
 import takagi.ru.monica.utils.WebDavHelper
 import takagi.ru.monica.utils.WebDavKeePassFileSource
@@ -81,7 +87,11 @@ private enum class KeepassWebDavConnectionState {
     Failed
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 fun KeepassWebDavBrowserBottomSheet(
     viewModel: LocalKeePassViewModel,
@@ -91,6 +101,9 @@ fun KeepassWebDavBrowserBottomSheet(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val webDavHelper = remember { WebDavHelper(context) }
+    val colors = MaterialTheme.colorScheme
+    val motionEnabled = databaseManagementMotionEnabled()
+    val colorSpec = if (motionEnabled) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
 
     var serverUrl by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
@@ -105,14 +118,20 @@ fun KeepassWebDavBrowserBottomSheet(
     var showCreateFolderDialog by remember { mutableStateOf(false) }
     var showCreateDatabaseDialog by remember { mutableStateOf(false) }
     var connectionState by remember { mutableStateOf(KeepassWebDavConnectionState.NotConnected) }
+    var credentialsExpanded by remember { mutableStateOf(true) }
     var initialCreatePending by remember { mutableStateOf(startWithCreate) }
+
     LaunchedEffect(connectionState) {
-        if (initialCreatePending && connectionState == KeepassWebDavConnectionState.Connected) {
-            initialCreatePending = false
-            showCreateDatabaseDialog = true
+        if (connectionState == KeepassWebDavConnectionState.Connected) {
+            credentialsExpanded = false
+            if (initialCreatePending) {
+                initialCreatePending = false
+                showCreateDatabaseDialog = true
+            }
+        } else if (connectionState == KeepassWebDavConnectionState.Failed) {
+            credentialsExpanded = true
         }
     }
-
 
     LaunchedEffect(Unit) {
         webDavHelper.getCurrentConfig()?.let { config ->
@@ -147,320 +166,421 @@ fun KeepassWebDavBrowserBottomSheet(
         }
     }
 
-    val canConnect = serverUrl.isNotBlank()
-    val currentPathLabel = if (currentPath.isBlank()) stringResource(R.string.keepass_webdav_root_path) else "/$currentPath"
-
-    val connectionControls: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.cancel))
-            }
-            Button(
-                onClick = {
-                    connectionState = KeepassWebDavConnectionState.Connecting
-                    isConnecting = true
-                    browserError = null
-                    coroutineScope.launch {
-                        val result = viewModel.testWebDavConnection(serverUrl, username, webDavPassword)
-                        result.fold(
-                            onSuccess = {
-                                currentPath = ""
-                                loadDirectory("")
-                            },
-                            onFailure = { error ->
-                                isConnecting = false
-                                connectionState = KeepassWebDavConnectionState.Failed
-                                browserError = error.message ?: context.getString(R.string.keepass_webdav_connection_test_failed)
-                            }
-                        )
-                    }
+    fun testAndConnect() {
+        connectionState = KeepassWebDavConnectionState.Connecting
+        isConnecting = true
+        browserError = null
+        coroutineScope.launch {
+            val result = viewModel.testWebDavConnection(serverUrl, username, webDavPassword)
+            result.fold(
+                onSuccess = {
+                    currentPath = ""
+                    loadDirectory("")
                 },
-                enabled = canConnect && !isConnecting && !isLoadingEntries,
-                modifier = Modifier.weight(1f)
-            ) {
-                if (isConnecting) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(modifier = Modifier.width(8.dp))
+                onFailure = { error ->
+                    isConnecting = false
+                    connectionState = KeepassWebDavConnectionState.Failed
+                    browserError = error.message ?: context.getString(R.string.keepass_webdav_connection_test_failed)
                 }
-                Text(
-                    text = stringResource(R.string.webdav_test_connection),
-                    textAlign = TextAlign.Center
-                )
-            }
+            )
         }
     }
+
+    val canConnect = serverUrl.isNotBlank()
+    val isConnected = connectionState == KeepassWebDavConnectionState.Connected
+    val currentPathLabel = if (currentPath.isBlank()) stringResource(R.string.keepass_webdav_root_path) else "/$currentPath"
+    val credentialsMotion = rememberDatabaseManagementExpansionMotion(credentialsExpanded)
+
+    val statusText = when (connectionState) {
+        KeepassWebDavConnectionState.NotConnected -> stringResource(R.string.keepass_webdav_status_not_connected)
+        KeepassWebDavConnectionState.Connecting -> stringResource(R.string.keepass_webdav_status_connecting)
+        KeepassWebDavConnectionState.Connected -> stringResource(R.string.keepass_webdav_status_connected)
+        KeepassWebDavConnectionState.Failed -> stringResource(R.string.keepass_webdav_status_failed)
+    }
+
+    val headerPolygon = when (connectionState) {
+        KeepassWebDavConnectionState.NotConnected -> MaterialShapes.Cookie6Sided
+        KeepassWebDavConnectionState.Connecting -> MaterialShapes.Cookie7Sided
+        KeepassWebDavConnectionState.Connected -> MaterialShapes.Clover4Leaf
+        KeepassWebDavConnectionState.Failed -> MaterialShapes.SoftBurst
+    }
+    val headerBadgeBg = when (connectionState) {
+        KeepassWebDavConnectionState.Connected -> colors.primaryContainer
+        KeepassWebDavConnectionState.Failed -> colors.errorContainer
+        else -> colors.secondaryContainer
+    }
+    val headerBadgeFg = when (connectionState) {
+        KeepassWebDavConnectionState.Connected -> colors.onPrimaryContainer
+        KeepassWebDavConnectionState.Failed -> colors.onErrorContainer
+        else -> colors.onSecondaryContainer
+    }
+
+    val credentialsBorder by animateColorAsState(
+        targetValue = when {
+            connectionState == KeepassWebDavConnectionState.Failed -> colors.error.copy(alpha = 0.34f)
+            isConnected && !credentialsExpanded -> colors.primary.copy(alpha = 0.26f)
+            else -> colors.outlineVariant.copy(alpha = 0.20f)
+        },
+        animationSpec = colorSpec,
+        label = "kpWebDavCredsBorder",
+    )
 
     DatabaseManagementFormSheet(
         onDismiss = onDismiss,
         testTagPrefix = "keepass_webdav",
         actions = {
-            if (connectionState == KeepassWebDavConnectionState.Connected) {
+            if (isConnected) {
                 Button(
                     onClick = { showCreateDatabaseDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp),
                     enabled = !isLoadingEntries
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.keepass_webdav_create_action))
+                    Text(
+                        stringResource(R.string.keepass_webdav_create_action),
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             } else {
-                connectionControls()
-            }
-        }
-    ) {
-        Text(
-            stringResource(R.string.keepass_webdav_attach_title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
-
-        Text(
-            stringResource(R.string.keepass_webdav_browser_message),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        OutlinedTextField(
-            shape = DatabaseManagementFieldShape,
-            value = serverUrl,
-            onValueChange = { serverUrl = it },
-            label = { Text(stringResource(R.string.webdav_server_url)) },
-            placeholder = { Text("https://example.com/webdav") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            leadingIcon = { Icon(Icons.Default.Cloud, contentDescription = null) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
-        )
-
-        OutlinedTextField(
-            shape = DatabaseManagementFieldShape,
-            value = username,
-            onValueChange = { username = it },
-            label = { Text(stringResource(R.string.webdav_username_optional)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) }
-        )
-
-        OutlinedTextField(
-            shape = DatabaseManagementFieldShape,
-            value = webDavPassword,
-            onValueChange = { webDavPassword = it },
-            label = { Text(stringResource(R.string.webdav_password_optional)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-            visualTransformation = if (showWebDavPassword) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            trailingIcon = {
-                IconButton(onClick = { showWebDavPassword = !showWebDavPassword }) {
-                    Icon(
-                        if (showWebDavPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = null
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                ) {
+                    DatabaseManagementConnectedActionButton(
+                        label = stringResource(R.string.cancel),
+                        icon = Icons.Rounded.Close,
+                        radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false, outer = 28.dp, inner = 8.dp),
+                        minHeight = 54.dp,
+                        containerColor = colors.secondaryContainer,
+                        contentColor = colors.onSecondaryContainer,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(0.42f),
+                    )
+                    DatabaseManagementConnectedActionButton(
+                        label = stringResource(R.string.webdav_test_connection),
+                        icon = Icons.Rounded.Sync,
+                        radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = true, outer = 28.dp, inner = 8.dp),
+                        minHeight = 54.dp,
+                        enabled = canConnect && !isConnecting && !isLoadingEntries,
+                        busy = isConnecting,
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary,
+                        onClick = ::testAndConnect,
+                        modifier = Modifier.weight(0.58f),
                     )
                 }
             }
-        )
-
-        if (connectionState == KeepassWebDavConnectionState.Connected) {
-            connectionControls()
         }
-
-        Surface(
-            shape = DatabaseManagementPanelShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth()
+    ) {
+        // Expressive Sheet Header with morphing connection polygon medallion
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            DatabaseManagementStateMorphBadge(
+                icon = when (connectionState) {
+                    KeepassWebDavConnectionState.Connected -> Icons.Rounded.CloudDone
+                    KeepassWebDavConnectionState.Failed -> Icons.Default.Warning
+                    else -> Icons.Default.CloudSync
+                },
+                targetPolygon = headerPolygon,
+                containerColor = headerBadgeBg,
+                contentColor = headerBadgeFg,
+                busy = isConnecting,
+                size = 48.dp,
+                iconSize = 23.dp,
+            )
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
-                    stringResource(R.string.keepass_webdav_status_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    text = stringResource(R.string.keepass_webdav_attach_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    when (connectionState) {
-                        KeepassWebDavConnectionState.NotConnected -> stringResource(R.string.keepass_webdav_status_not_connected)
-                        KeepassWebDavConnectionState.Connecting -> stringResource(R.string.keepass_webdav_status_connecting)
-                        KeepassWebDavConnectionState.Connected -> stringResource(R.string.keepass_webdav_status_connected)
-                        KeepassWebDavConnectionState.Failed -> stringResource(R.string.keepass_webdav_status_failed)
-                    },
-                    color = when (connectionState) {
-                        KeepassWebDavConnectionState.Connected -> MaterialTheme.colorScheme.primary
-                        KeepassWebDavConnectionState.Failed -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-                Text(
-                    stringResource(R.string.keepass_webdav_user_summary, username.ifBlank { "-" }),
+                    text = stringResource(R.string.keepass_webdav_browser_message),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.onSurfaceVariant,
                 )
             }
         }
 
-        browserError?.takeIf { it.isNotBlank() }?.let { error ->
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = error,
-                    modifier = Modifier.padding(12.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-
-        AnimatedVisibility(visible = connectionState == KeepassWebDavConnectionState.Connected) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Surface(
-                    shape = DatabaseManagementPanelShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.fillMaxWidth()
+        // Collapsible M3E WebDAV Credentials & Connection Status Card
+        DatabaseManagementCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, credentialsBorder),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .databaseManagementClickable(
+                            shape = RoundedCornerShape(24.dp),
+                            enabled = isConnected,
+                            onClick = { credentialsExpanded = !credentialsExpanded },
+                        )
+                        .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.keepass_webdav_status_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            DatabaseManagementStatusPill(
+                                label = statusText,
+                                icon = when (connectionState) {
+                                    KeepassWebDavConnectionState.Connected -> Icons.Default.CheckCircle
+                                    KeepassWebDavConnectionState.Failed -> Icons.Default.Warning
+                                    else -> Icons.Default.Cloud
+                                },
+                                emphasized = isConnected,
+                                warning = connectionState == KeepassWebDavConnectionState.Failed,
+                                busy = isConnecting,
+                                subtle = connectionState == KeepassWebDavConnectionState.NotConnected,
+                            )
+                        }
                         Text(
-                            stringResource(R.string.keepass_webdav_current_path),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
+                            text = if (isConnected && serverUrl.isNotBlank()) {
+                                "${serverUrl.trim()} · ${stringResource(R.string.keepass_webdav_user_summary, username.ifBlank { "-" })}"
+                            } else {
+                                stringResource(R.string.keepass_webdav_user_summary, username.ifBlank { "-" })
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            currentPathLabel,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            fontWeight = FontWeight.Medium
+                    }
+                    if (isConnected) {
+                        DatabaseManagementTogglePill(
+                            expanded = credentialsExpanded,
+                            motion = credentialsMotion,
                         )
                     }
                 }
 
-                OutlinedButton(
-                    onClick = { loadDirectory(currentPath) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoadingEntries
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.refresh))
-                }
-
-                OutlinedButton(
-                    onClick = { showCreateFolderDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoadingEntries
-                ) {
-                    Icon(Icons.Default.CreateNewFolder, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.keepass_webdav_create_folder_action))
-                }
-
-
-
-                Surface(
-                    shape = DatabaseManagementPanelShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                DatabaseManagementExpandableBody(motion = credentialsMotion) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            stringResource(R.string.keepass_webdav_remote_files_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                        HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.24f))
+
+                        OutlinedTextField(
+                            saveTextState = false,
+                            shape = DatabaseManagementFieldShape,
+                            value = serverUrl,
+                            onValueChange = { serverUrl = it },
+                            label = { Text(stringResource(R.string.webdav_server_url)) },
+                            placeholder = { Text("https://example.com/webdav") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            leadingIcon = { Icon(Icons.Default.Cloud, contentDescription = null) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                         )
 
-                        if (currentPath.isNotBlank()) {
-                            Surface(
-                                onClick = { loadDirectory(WebDavKeePassFileSource.parentPathOf(currentPath, strings = AppLocaleStringResolver(context))) },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.ArrowUpward, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column {
-                                        Text(stringResource(R.string.keepass_webdav_go_parent))
-                                        Text(
-                                            stringResource(R.string.keepass_webdav_parent_hint),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                        OutlinedTextField(
+                            saveTextState = false,
+                            shape = DatabaseManagementFieldShape,
+                            value = username,
+                            onValueChange = { username = it },
+                            label = { Text(stringResource(R.string.webdav_username_optional)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) }
+                        )
+
+                        OutlinedTextField(
+                            saveTextState = false,
+                            shape = DatabaseManagementFieldShape,
+                            value = webDavPassword,
+                            onValueChange = { webDavPassword = it },
+                            label = { Text(stringResource(R.string.webdav_password_optional)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                            visualTransformation = if (showWebDavPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingIcon = {
+                                IconButton(onClick = { showWebDavPassword = !showWebDavPassword }) {
+                                    Icon(
+                                        if (showWebDavPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = null
+                                    )
                                 }
                             }
-                        }
+                        )
 
-                        if (isLoadingEntries) {
+                        if (isConnected) {
+                            DatabaseManagementConnectedActionButton(
+                                label = stringResource(R.string.webdav_test_connection),
+                                icon = Icons.Rounded.Sync,
+                                radii = DatabaseManagementCornerRadii.uniform(20.dp),
+                                enabled = canConnect && !isConnecting && !isLoadingEntries,
+                                busy = isConnecting,
+                                containerColor = colors.secondaryContainer,
+                                contentColor = colors.onSecondaryContainer,
+                                onClick = ::testAndConnect,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Smooth inline error reveal
+        DatabaseManagementAnimatedReveal(visible = !browserError.isNullOrBlank()) {
+            browserError?.takeIf { it.isNotBlank() }?.let { error ->
+                DatabaseManagementAlertBanner(
+                    title = stringResource(R.string.keepass_webdav_status_failed),
+                    supporting = error,
+                )
+            }
+        }
+
+        // Expressive Remote Directory Browser
+        DatabaseManagementAnimatedReveal(visible = isConnected) {
+            DatabaseManagementCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Path & Connected M3E Toolbar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        DatabaseManagementIconBadge(
+                            icon = Icons.Default.Folder,
+                            tint = colors.onSecondaryContainer,
+                            containerColor = colors.secondaryContainer,
+                            expressiveShape = MaterialShapes.Cookie6Sided.toShape(),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.keepass_webdav_remote_files_title),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.onSurfaceVariant,
+                            )
+                            Text(
+                                text = currentPathLabel,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            DatabaseManagementConnectedIconButton(
+                                icon = Icons.Default.ArrowUpward,
+                                contentDescription = stringResource(R.string.keepass_webdav_go_parent),
+                                radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false, outer = 20.dp, inner = 6.dp),
+                                enabled = currentPath.isNotBlank() && !isLoadingEntries,
+                                minHeight = 42.dp,
+                                onClick = {
+                                    loadDirectory(WebDavKeePassFileSource.parentPathOf(currentPath, strings = AppLocaleStringResolver(context)))
+                                },
+                                modifier = Modifier.width(42.dp),
+                            )
+                            DatabaseManagementConnectedIconButton(
+                                icon = Icons.Default.Refresh,
+                                contentDescription = stringResource(R.string.refresh),
+                                radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = false, outer = 20.dp, inner = 6.dp),
+                                enabled = !isLoadingEntries,
+                                minHeight = 42.dp,
+                                onClick = { loadDirectory(currentPath) },
+                                modifier = Modifier.width(42.dp),
+                            )
+                            DatabaseManagementConnectedIconButton(
+                                icon = Icons.Default.CreateNewFolder,
+                                contentDescription = stringResource(R.string.keepass_webdav_create_folder_action),
+                                radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = true, outer = 20.dp, inner = 6.dp),
+                                enabled = !isLoadingEntries,
+                                minHeight = 42.dp,
+                                containerColor = colors.secondaryContainer,
+                                contentColor = colors.onSecondaryContainer,
+                                onClick = { showCreateFolderDialog = true },
+                                modifier = Modifier.width(42.dp),
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.22f))
+
+                    when {
+                        isLoadingEntries -> {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 24.dp),
-                                contentAlignment = Alignment.Center
+                                contentAlignment = Alignment.Center,
                             ) {
-                                CircularProgressIndicator()
+                                DatabaseManagementExpressiveSpinner(
+                                    color = colors.primary,
+                                    modifier = Modifier.size(30.dp),
+                                )
                             }
-                        } else if (entries.isEmpty()) {
+                        }
+                        entries.isEmpty() -> {
                             Text(
                                 text = stringResource(R.string.keepass_webdav_browser_empty),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp)
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp),
                             )
-                        } else {
-                            entries.forEachIndexed { index, entry ->
-                                Surface(
-                                    onClick = {
-                                        if (entry.isDirectory) loadDirectory(entry.path) else selectedDatabaseEntry = entry
-                                    },
-                                    shape = settingsSectionItemShape(index, entries.size),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = if (entry.isDirectory) Icons.Default.Folder else Icons.Default.Key,
-                                            contentDescription = null,
-                                            tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(entry.name, fontWeight = FontWeight.Medium)
-                                            Text(
-                                                text = if (entry.isDirectory) stringResource(R.string.folder_generic) else entry.path,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        Icon(
-                                            imageVector = if (entry.isDirectory) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Default.Link,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                        }
+                        else -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(DatabaseManagementGroupSpacing)) {
+                                entries.forEachIndexed { index, entry ->
+                                    DatabaseManagementInnerMenuRow(
+                                        title = entry.name,
+                                        icon = if (entry.isDirectory) Icons.Default.Folder else Icons.Default.Key,
+                                        supporting = if (entry.isDirectory) stringResource(R.string.folder_generic) else entry.path,
+                                        first = index == 0,
+                                        last = index == entries.lastIndex,
+                                        accentIcon = entry.isDirectory,
+                                        showChevron = true,
+                                        onClick = {
+                                            if (entry.isDirectory) loadDirectory(entry.path) else selectedDatabaseEntry = entry
+                                        },
+                                    )
                                 }
-                                if (index != entries.lastIndex) Spacer(modifier = Modifier.height(DatabaseManagementGroupSpacing))
                             }
                         }
                     }
@@ -538,6 +658,7 @@ fun KeepassWebDavBrowserBottomSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CreateWebDavFolderDialog(
     onDismiss: () -> Unit,
@@ -547,22 +668,46 @@ private fun CreateWebDavFolderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        icon = {
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = MaterialShapes.Cookie6Sided.toShape(),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(24.dp))
+                }
+            }
+        },
         title = { Text(stringResource(R.string.keepass_webdav_create_folder_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.keepass_webdav_create_folder_message))
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = folderName,
-                    onValueChange = { folderName = it },
-                    label = { Text(stringResource(R.string.folder_name_label)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            CompositionLocalProvider(LocalFilledEntryForm provides true) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        stringResource(R.string.keepass_webdav_create_folder_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = folderName,
+                        onValueChange = { folderName = it },
+                        label = { Text(stringResource(R.string.folder_name_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         },
         confirmButton = {
-            Button(onClick = { onCreate(folderName.trim()) }, enabled = folderName.isNotBlank()) {
+            Button(
+                onClick = { onCreate(folderName.trim()) },
+                enabled = folderName.isNotBlank(),
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(R.string.keepass_webdav_create_folder_confirm))
             }
         },
@@ -572,6 +717,7 @@ private fun CreateWebDavFolderDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AttachExistingWebDavDatabaseDialog(
     entry: FileSourceEntry,
@@ -595,86 +741,107 @@ private fun AttachExistingWebDavDatabaseDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        icon = {
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = MaterialShapes.Cookie6Sided.toShape(),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(24.dp))
+                }
+            }
+        },
         title = { Text(stringResource(R.string.keepass_webdav_attach_title)) },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(entry.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text(stringResource(R.string.database_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = databasePassword,
-                    onValueChange = { databasePassword = it },
-                    label = { Text(stringResource(R.string.keepass_webdav_database_password)) },
-                    placeholder = { Text(stringResource(R.string.keepass_webdav_database_password_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = if (showDatabasePassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = keepassCredentialKeyboardOptions(),
-                    trailingIcon = {
-                        IconButton(onClick = { showDatabasePassword = !showDatabasePassword }) {
-                            Icon(
-                                if (showDatabasePassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = null
-                            )
+            CompositionLocalProvider(LocalFilledEntryForm provides true) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(entry.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = displayName,
+                        onValueChange = { displayName = it },
+                        label = { Text(stringResource(R.string.database_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = databasePassword,
+                        onValueChange = { databasePassword = it },
+                        label = { Text(stringResource(R.string.keepass_webdav_database_password)) },
+                        placeholder = { Text(stringResource(R.string.keepass_webdav_database_password_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = if (showDatabasePassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = keepassCredentialKeyboardOptions(),
+                        trailingIcon = {
+                            IconButton(onClick = { showDatabasePassword = !showDatabasePassword }) {
+                                Icon(
+                                    if (showDatabasePassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = null
+                                )
+                            }
                         }
-                    }
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = keyFileName,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.local_keepass_key_file_optional)) },
-                    placeholder = { Text(stringResource(R.string.local_keepass_key_file_tap_to_select)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) },
-                    trailingIcon = {
-                        IconButton(onClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) }) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = null)
-                        }
-                    }
-                )
-                if (keyFileUri != null) {
-                    Row(
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = keyFileName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.local_keepass_key_file_optional)) },
+                        placeholder = { Text(stringResource(R.string.local_keepass_key_file_tap_to_select)) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { keepKeyFileCopy = !keepKeyFileCopy },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = keepKeyFileCopy,
-                            onCheckedChange = { keepKeyFileCopy = it },
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.local_keepass_keep_key_file_copy))
-                            Text(
-                                stringResource(R.string.local_keepass_keep_key_file_copy_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) },
+                        trailingIcon = {
+                            IconButton(onClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) }) {
+                                Icon(Icons.Default.FolderOpen, contentDescription = null)
+                            }
+                        }
+                    )
+                    DatabaseManagementAnimatedReveal(visible = keyFileUri != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { keepKeyFileCopy = !keepKeyFileCopy }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = keepKeyFileCopy,
+                                onCheckedChange = { keepKeyFileCopy = it },
                             )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.local_keepass_keep_key_file_copy))
+                                Text(
+                                    stringResource(R.string.local_keepass_keep_key_file_copy_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(stringResource(R.string.description_optional)) },
+                        placeholder = { Text(stringResource(R.string.description_placeholder)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
                 }
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(stringResource(R.string.description_optional)) },
-                    placeholder = { Text(stringResource(R.string.description_placeholder)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
-                )
             }
         },
         confirmButton = {
@@ -688,6 +855,7 @@ private fun AttachExistingWebDavDatabaseDialog(
                         keyFileUri != null && keepKeyFileCopy,
                     )
                 },
+                shapes = ButtonDefaults.shapes(),
                 enabled = displayName.isNotBlank() && (databasePassword.isNotBlank() || keyFileUri != null)
             ) {
                 Text(stringResource(R.string.keepass_webdav_confirm_attach))
@@ -699,6 +867,7 @@ private fun AttachExistingWebDavDatabaseDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CreateWebDavDatabaseDialog(
     currentPath: String,
@@ -731,7 +900,6 @@ private fun CreateWebDavDatabaseDialog(
         mutableStateOf((defaultOptions.memoryBytes / 1024L / 1024L).toString())
     }
     var parallelism by remember { mutableStateOf(defaultOptions.parallelism.toString()) }
-    var showAdvancedCryptoOptions by remember { mutableStateOf(false) }
 
     fun setUseKeyFile(enabled: Boolean) {
         useKeyFile = enabled
@@ -795,154 +963,137 @@ private fun CreateWebDavDatabaseDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        icon = {
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = MaterialShapes.Clover4Leaf.toShape(),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(24.dp))
+                }
+            }
+        },
         title = { Text(stringResource(R.string.keepass_webdav_create_title)) },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    stringResource(
-                        R.string.keepass_webdav_create_target_path,
-                        if (currentPath.isBlank()) stringResource(R.string.keepass_webdav_root_path) else "/$currentPath"
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.keepass_webdav_create_name_label)) },
-                    placeholder = { Text(stringResource(R.string.keepass_webdav_create_name_placeholder)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.database_password)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = keepassCredentialKeyboardOptions(),
-                    trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(
-                                if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = null
-                            )
-                        }
-                    }
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = confirmPassword,
-                    onValueChange = { confirmPassword = it },
-                    label = { Text(stringResource(R.string.confirm_password)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = keepassCredentialKeyboardOptions(),
-                    isError = confirmPassword.isNotBlank() && confirmPassword != password
-                )
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    onClick = switchClick(useKeyFile, onCheckedChange = ::setUseKeyFile)
+            CompositionLocalProvider(LocalFilledEntryForm provides true) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Key, contentDescription = null)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.local_keepass_use_key_file))
-                            Text(
-                                stringResource(R.string.local_keepass_use_key_file_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(checked = useKeyFile, onCheckedChange = ::setUseKeyFile)
-                    }
-                }
-                AnimatedVisibility(visible = useKeyFile) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            shape = DatabaseManagementFieldShape,
-                            value = keyFileName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(stringResource(R.string.local_keepass_key_file)) },
-                            placeholder = { Text(stringResource(R.string.local_keepass_key_file_pick_or_generate)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) },
-                            trailingIcon = {
-                                Row {
-                                    IconButton(onClick = { createKeyFileLauncher.launch("monica.key") }) {
-                                        Icon(Icons.Default.Add, contentDescription = null)
-                                    }
-                                    IconButton(onClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) }) {
-                                        Icon(Icons.Default.FolderOpen, contentDescription = null)
-                                    }
-                                }
+                    Text(
+                        stringResource(
+                            R.string.keepass_webdav_create_target_path,
+                            if (currentPath.isBlank()) stringResource(R.string.keepass_webdav_root_path) else "/$currentPath"
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.keepass_webdav_create_name_label)) },
+                        placeholder = { Text(stringResource(R.string.keepass_webdav_create_name_placeholder)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text(stringResource(R.string.database_password)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = keepassCredentialKeyboardOptions(),
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = null
+                                )
                             }
-                        )
-                        if (keyFileUri != null) {
-                            Row(
+                        }
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = confirmPassword,
+                        onValueChange = { confirmPassword = it },
+                        label = { Text(stringResource(R.string.confirm_password)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = keepassCredentialKeyboardOptions(),
+                        isError = confirmPassword.isNotBlank() && confirmPassword != password
+                    )
+                    DatabaseManagementSwitchRow(
+                        title = stringResource(R.string.local_keepass_use_key_file),
+                        supporting = stringResource(R.string.local_keepass_use_key_file_desc),
+                        icon = Icons.Default.Key,
+                        checked = useKeyFile,
+                        onCheckedChange = ::setUseKeyFile,
+                        containerColor = databaseManagementInnerTileColor(),
+                    )
+                    DatabaseManagementAnimatedReveal(visible = useKeyFile) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                saveTextState = false,
+                                shape = DatabaseManagementFieldShape,
+                                value = keyFileName,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(stringResource(R.string.local_keepass_key_file)) },
+                                placeholder = { Text(stringResource(R.string.local_keepass_key_file_pick_or_generate)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { keepKeyFileCopy = !keepKeyFileCopy },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = keepKeyFileCopy,
-                                    onCheckedChange = { keepKeyFileCopy = it },
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.local_keepass_keep_key_file_copy))
-                                    Text(
-                                        stringResource(R.string.local_keepass_keep_key_file_copy_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) },
+                                trailingIcon = {
+                                    Row {
+                                        IconButton(onClick = { createKeyFileLauncher.launch("monica.key") }) {
+                                            Icon(Icons.Default.Add, contentDescription = null)
+                                        }
+                                        IconButton(onClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) }) {
+                                            Icon(Icons.Default.FolderOpen, contentDescription = null)
+                                        }
+                                    }
+                                }
+                            )
+                            DatabaseManagementAnimatedReveal(visible = keyFileUri != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { keepKeyFileCopy = !keepKeyFileCopy }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = keepKeyFileCopy,
+                                        onCheckedChange = { keepKeyFileCopy = it },
                                     )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.local_keepass_keep_key_file_copy))
+                                        Text(
+                                            stringResource(R.string.local_keepass_keep_key_file_copy_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    onClick = { showAdvancedCryptoOptions = !showAdvancedCryptoOptions }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    DatabaseManagementExpandableSection(
+                        title = stringResource(R.string.local_keepass_advanced_crypto_options),
+                        subtitle = "${keepassCipherLabel(cipherAlgorithm)} · ${keepassKdfLabel(kdfAlgorithm)}",
+                        icon = Icons.Default.Tune,
                     ) {
-                        Icon(Icons.Default.Tune, contentDescription = null)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            stringResource(R.string.local_keepass_advanced_crypto_options),
-                            modifier = Modifier.weight(1f),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Icon(
-                            imageVector = if (showAdvancedCryptoOptions) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = null
-                        )
-                    }
-                }
-                AnimatedVisibility(visible = showAdvancedCryptoOptions) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         KeepassWebDavOptionDropdown(
                             label = stringResource(R.string.local_keepass_kdbx_version),
                             selectedText = if (formatVersion == KeePassFormatVersion.KDBX3) {
@@ -984,6 +1135,7 @@ private fun CreateWebDavDatabaseDialog(
                             }
                         )
                         OutlinedTextField(
+                            saveTextState = false,
                             shape = DatabaseManagementFieldShape,
                             value = transformRounds,
                             onValueChange = { transformRounds = it.filter(Char::isDigit) },
@@ -992,9 +1144,10 @@ private fun CreateWebDavDatabaseDialog(
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
-                        AnimatedVisibility(visible = kdfAlgorithm != KeePassKdfAlgorithm.AES_KDF) {
+                        DatabaseManagementAnimatedReveal(visible = kdfAlgorithm != KeePassKdfAlgorithm.AES_KDF) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 OutlinedTextField(
+                                    saveTextState = false,
                                     shape = DatabaseManagementFieldShape,
                                     value = memoryMb,
                                     onValueChange = { memoryMb = it.filter(Char::isDigit) },
@@ -1004,6 +1157,7 @@ private fun CreateWebDavDatabaseDialog(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                 )
                                 OutlinedTextField(
+                                    saveTextState = false,
                                     shape = DatabaseManagementFieldShape,
                                     value = parallelism,
                                     onValueChange = { parallelism = it.filter(Char::isDigit) },
@@ -1015,16 +1169,17 @@ private fun CreateWebDavDatabaseDialog(
                             }
                         }
                     }
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(stringResource(R.string.description_optional)) },
+                        placeholder = { Text(stringResource(R.string.description_placeholder)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
                 }
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(stringResource(R.string.description_optional)) },
-                    placeholder = { Text(stringResource(R.string.description_placeholder)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
-                )
             }
         },
         confirmButton = {
@@ -1047,6 +1202,7 @@ private fun CreateWebDavDatabaseDialog(
                         useKeyFile && keepKeyFileCopy,
                     )
                 },
+                shapes = ButtonDefaults.shapes(),
                 enabled = name.isNotBlank() &&
                     ((password.isNotBlank() && password == confirmPassword) || (useKeyFile && keyFileUri != null)) &&
                     advancedOptionsValid
@@ -1072,6 +1228,7 @@ private fun <T> KeepassWebDavOptionDropdown(
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
         OutlinedTextField(
+            saveTextState = false,
             shape = DatabaseManagementFieldShape,
             value = selectedText,
             onValueChange = {},

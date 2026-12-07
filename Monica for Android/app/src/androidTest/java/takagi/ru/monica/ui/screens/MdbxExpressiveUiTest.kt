@@ -23,7 +23,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -49,7 +50,8 @@ import takagi.ru.monica.viewmodel.MdbxViewModel
 
 @RunWith(AndroidJUnit4::class)
 class MdbxExpressiveUiTest {
-    @get:Rule val compose = createComposeRule()
+    @org.junit.Before fun awaitStablePortraitWindow() { compose.awaitVaultPortraitHost() }
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val chinese = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
         setLocale(Locale.SIMPLIFIED_CHINESE)
@@ -84,6 +86,7 @@ class MdbxExpressiveUiTest {
             val density = LocalDensity.current.density
             CompositionLocalProvider(
                 LocalContext provides localized,
+                androidx.compose.ui.platform.LocalResources provides localized.resources,
                 LocalConfiguration provides configuration,
                 LocalDensity provides Density(density, fontScale)
             ) {
@@ -104,9 +107,9 @@ class MdbxExpressiveUiTest {
     }
 
     @Composable
-    private fun Overview(currentDiagnostics: MdbxVaultDiagnostics = diagnostics) {
+    private fun Overview(currentDiagnostics: MdbxVaultDiagnostics = diagnostics, currentDatabase: LocalMdbxDatabase = database) {
         MdbxVaultDetailPage(
-            database = database, isDefault = false, conflictCount = 2, diagnostics = currentDiagnostics,
+            database = currentDatabase, isDefault = false, conflictCount = 2, diagnostics = currentDiagnostics,
             onSync = { events += "sync" }, onShowConflicts = { events += "conflicts" },
             onShowHealth = { events += "health" }, onShowSnapshots = { events += "snapshots" },
             onShowCommitHistory = { events += "history" }, onShowAttachments = { events += "attachments" },
@@ -151,7 +154,8 @@ class MdbxExpressiveUiTest {
     @Test
     fun syncProgressAndErrorsRemainReadableWithLargeText() {
         val current = mutableStateOf(diagnostics.copy(lastSyncStatus = MdbxSyncStatus.SYNCING.name))
-        show(dark = true, fontScale = 1.5f) { Overview(current.value) }
+        show(dark = true, fontScale = 1.5f) { Overview(current.value,
+            database.copy(lastSyncStatus = current.value.lastSyncStatus, lastSyncError = current.value.lastSyncError)) }
         compose.onNodeWithText(label(R.string.mdbx_sync_status_label)).assertIsNotEnabled()
         compose.onNodeWithText(label(R.string.keepass_remote_sync_status_syncing)).assertIsDisplayed()
         capture("mdbx-overview-dark-large-text.png")
@@ -181,7 +185,7 @@ class MdbxExpressiveUiTest {
     }
 
     @Test
-    fun conflictsPreserveBothResolutionDirectionsAndResolvedAction() {
+    fun conflictsPreserveBothDirectionsWithConfirmationAndNoUnsafeResolvedShortcut() {
         val conflict = MdbxConflictSummary(
             conflictId = "conflict-42", objectType = "entry", objectId = "entry-42",
             baseCommitId = "base-42", localCommitId = "local-42", incomingCommitId = "remote-42",
@@ -199,13 +203,22 @@ class MdbxExpressiveUiTest {
         compose.onNodeWithText("title").assertDoesNotExist()
         capture("mdbx-conflict-details-light.png")
         clickLabel(R.string.mdbx_conflict_local_wins)
+        assertTrue(choices.isEmpty())
+        captureDialog("conflict-confirmation")
+        compose.onNodeWithText(label(R.string.cancel)).performClick()
+        assertTrue(choices.isEmpty())
+        clickLabel(R.string.mdbx_conflict_local_wins)
+        compose.onNodeWithText(label(R.string.mdbx_conflict_confirm_choice)).performClick()
+        assertEquals(listOf(MdbxConflictResolution.LOCAL_WINS), choices)
         clickLabel(R.string.mdbx_conflict_incoming_wins)
-        clickLabel(R.string.mdbx_conflict_mark_resolved)
+        assertEquals(listOf(MdbxConflictResolution.LOCAL_WINS), choices)
+        compose.onNodeWithText(label(R.string.mdbx_conflict_confirm_choice)).performClick()
+        compose.onNodeWithText(label(R.string.mdbx_conflict_mark_resolved)).assertDoesNotExist()
         clickLabel(R.string.mdbx_ui_technical_details)
         scrollToText("title")
         compose.onNodeWithText("title").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(MdbxConflictResolution.LOCAL_WINS,
-            MdbxConflictResolution.INCOMING_WINS, MdbxConflictResolution.MARK_RESOLVED), choices) }
+            MdbxConflictResolution.INCOMING_WINS), choices) }
     }
 
     private fun snapshot(integrityOk: Boolean = true) = MdbxSnapshotSummary(
@@ -274,7 +287,7 @@ class MdbxExpressiveUiTest {
     }
 
     @Test
-    fun structureSupportsExpansionAndScrollingWithLargeText() {
+    fun structureSupportsFolderNavigationAndScrollingWithLargeText() {
         val folder = MdbxStructureNode("folder", null, "账户与服务", MdbxStructureNodeType.FOLDER,
             "/账户与服务", MdbxStructureNodeStatus.UNCHANGED, 25, "25")
         val nodes = listOf(folder) + (1..25).map { index ->
@@ -285,14 +298,17 @@ class MdbxExpressiveUiTest {
         show(title = R.string.mdbx_ui_manager_snapshot_details, dark = true, fontScale = 1.5f) {
             SnapshotStructurePreviewPage(MdbxStructurePreview("snapshot-42", "备份", nodes, nodes, 25, 25), false)
         }
-        compose.onNodeWithText(label(R.string.mdbx_ui_action_created)).assertIsDisplayed()
+        compose.onNodeWithTag("mdbx-row-snapshot-folder").performClick()
+        compose.onNodeWithTag("mdbx-row-snapshot-entry-1").assertIsDisplayed().performClick()
+        captureDialog("snapshot-entry")
+        compose.onNode(hasText(label(R.string.mdbx_ui_action_created)) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.mdbx_native_snapshot_readonly)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.close)).performClick()
         capture("mdbx-structure-dark-large-text.png")
-        compose.onNodeWithText("账户与服务").performClick()
-        compose.onNodeWithText("服务 01").assertDoesNotExist()
-        compose.onNodeWithText("账户与服务").performClick()
-        val verticalScroll = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
-        // Exercise the user's vertical gesture through the horizontally scrollable tree.
-        // performScrollTo() targets the nearest (horizontal) scroll container here.
+        compose.onNode(hasText(label(R.string.root_directory)) and hasAnyAncestor(hasTestTag("mdbx-path-snapshot"))).performClick()
+        compose.onNodeWithTag("mdbx-row-snapshot-entry-1").assertDoesNotExist()
+        compose.onNodeWithTag("mdbx-row-snapshot-folder").performClick()
+        val verticalScroll = compose.onNodeWithTag("mdbx-list-snapshot")
         repeat(8) {
             if (runCatching { compose.onNodeWithText("服务 25").assertIsDisplayed() }.isFailure) {
                 verticalScroll.performTouchInput { swipeUp() }
@@ -468,11 +484,14 @@ class MdbxExpressiveUiTest {
             compose.waitForIdle()
             // Android renders Material ripples on the real render clock, not the Compose test clock.
             SystemClock.sleep(600)
-            val held = node.captureToImage().asAndroidBitmap()
+            val heldCapture = node.captureToImage().asAndroidBitmap()
+            // Expressive controls shrink on press; compare the same normalized surface.
+            assertTrue("$name: press scale stays within 0.90..1.02",
+                heldCapture.width.toFloat() / before.width in 0.90f..1.02f &&
+                    heldCapture.height.toFloat() / before.height in 0.90f..1.02f)
+            val held = Bitmap.createScaledBitmap(heldCapture, before.width, before.height, true)
             try {
                 capture(name)
-                assertEquals(before.width, held.width)
-                assertEquals(before.height, held.height)
                 val original = IntArray(before.width * before.height)
                 val pressed = IntArray(original.size)
                 before.getPixels(original, 0, before.width, 0, 0, before.width, before.height)
@@ -480,9 +499,11 @@ class MdbxExpressiveUiTest {
                 // Adjacent Settings rows now have 4dp corners. Sample only the outermost
                 // 0.5dp square, which is outside both those arcs and the 24dp outer arcs.
                 val corner = (0.5f * density).roundToInt().coerceAtLeast(1)
+                val baseSurfaceColor = original.asIterable().groupingBy { it }.eachCount().maxBy { it.value }.key
                 var changed = 0
                 var cornerDifference = 0
                 var brightening = 0
+                var surfaceSamples = 0
                 original.indices.forEach { index ->
                     val x = index % before.width
                     val y = index / before.width
@@ -495,20 +516,47 @@ class MdbxExpressiveUiTest {
                         (y < corner || y >= before.height - corner)) {
                         cornerDifference = maxOf(cornerDifference, difference)
                     }
-                    brightening = maxOf(brightening, red, green, blue)
+                    // Ignore glyph/shape edges that move with scaling and corner morphs.
+                    val radius = (3 * density).roundToInt()
+                    if (x in radius until before.width - radius && y in radius until before.height - radius) {
+                        val offsets = listOf(-radius, radius, -radius * before.width, radius * before.width)
+                        fun uniform(pixels: IntArray): Boolean = offsets.all { offset ->
+                            val a = pixels[index]; val b = pixels[index + offset]
+                            listOf(0, 8, 16).all { shift -> abs(((a shr shift) and 255) - ((b shr shift) and 255)) <= 3 }
+                        }
+                        if (original[index] == baseSurfaceColor && uniform(original) && uniform(pressed)) {
+                            surfaceSamples++
+                            brightening = maxOf(brightening, red, green, blue)
+                        }
+                    }
                 }
                 assertTrue("$name: feedback must leave rounded corners clear", cornerDifference <= 2)
-                assertTrue("$name: feedback must not flash a bright overlay", brightening <= 40)
+                assertTrue("$name: enough flat surface was sampled", surfaceSamples > original.size / 100)
+                assertTrue("$name: feedback must not flash a bright overlay ($brightening)", brightening <= 40)
                 assertTrue("$name: a held control must retain visible feedback ($changed/${original.size})",
                     changed > original.size / 100)
             } finally {
-                held.recycle()
+                if (held !== heldCapture) held.recycle()
+                heldCapture.recycle()
             }
         } finally {
             node.performTouchInput { cancel() }
             before.recycle()
             SystemClock.sleep(250)
         }
+    }
+
+    private fun captureDialog(name: String) {
+        compose.waitForIdle()
+        val roots = compose.onAllNodes(isRoot())
+        File(context.getExternalFilesDir(null), "$name-semantics.txt").writeText(
+            roots.fetchSemanticsNodes().indices.joinToString("\n") { roots[it].printToString() }
+        )
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        File(context.getExternalFilesDir(null), "$name.png").outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        bitmap.recycle()
     }
 
     private fun capture(name: String) {
