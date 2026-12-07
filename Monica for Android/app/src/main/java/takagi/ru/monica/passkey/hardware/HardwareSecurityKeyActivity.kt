@@ -29,6 +29,8 @@ import takagi.ru.monica.utils.SettingsManager
 import takagi.ru.monica.data.ThemeMode
 import takagi.ru.monica.passkey.PasskeyBrowserOrigin
 import takagi.ru.monica.ui.theme.MonicaTheme
+import takagi.ru.monica.ui.scale.ProvideMonicaInterfaceScale
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.utils.LocaleHelper
 import takagi.ru.monica.utils.StartupLanguageCache
 import takagi.ru.monica.utils.ScreenshotProtection
@@ -102,19 +104,27 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            MonicaTheme(darkTheme = darkTheme, oledPureBlackEnabled = settings.oledPureBlackEnabled,
-                colorScheme = settings.colorScheme,
-                customPrimaryColor = settings.customPrimaryColor, customSecondaryColor = settings.customSecondaryColor,
-                customTertiaryColor = settings.customTertiaryColor, customNeutralColor = settings.customNeutralColor,
-                customNeutralVariantColor = settings.customNeutralVariantColor) {
-                ScreenshotProtection(settings.screenshotProtectionEnabled)
-                BackHandler { cancelAndFinish() }
-                HardwareKeyScreen(state, ::cancelAndFinish, ::findUsb, ::disconnect,
-                    onPin = { state = state.copy(pin = it.take(128)) },
-                    onPinDialog = { show -> state = state.copy(pinDialog = show, currentPin = "", newPin = "", confirmPin = "", error = null) },
-                    onPinFields = { current, new, confirm -> state = state.copy(currentPin = current.take(128), newPin = new.take(128), confirmPin = confirm.take(128)) },
-                    onSavePin = ::savePin, onReadCredentials = ::readCredentials, onPerform = ::perform,
-                    onChooseAssertion = { assertion -> if (Build.VERSION.SDK_INT >= 34) returnCredential(state.request!!.assertionResponse(assertion), false) })
+            ProvideMonicaInterfaceScale(
+                scalePercent = settings.interfaceScalePercent,
+                displayPercent = settings.interfaceScaleDisplayPercent,
+                animationsEnabled = !settings.reduceAnimations,
+            ) {
+                CompositionLocalProvider(LocalExpansionAnimationsEnabled provides !settings.reduceAnimations) {
+                    MonicaTheme(darkTheme = darkTheme, animateThemeChanges = !settings.reduceAnimations, oledPureBlackEnabled = settings.oledPureBlackEnabled,
+                        colorScheme = settings.colorScheme,
+                        customPrimaryColor = settings.customPrimaryColor, customSecondaryColor = settings.customSecondaryColor,
+                        customTertiaryColor = settings.customTertiaryColor, customNeutralColor = settings.customNeutralColor,
+                        customNeutralVariantColor = settings.customNeutralVariantColor) {
+                        ScreenshotProtection(settings.screenshotProtectionEnabled)
+                        BackHandler { cancelAndFinish() }
+                        HardwareKeyScreen(state, ::cancelAndFinish, ::findUsb, ::disconnect,
+                            onPin = { state = state.copy(pin = it.take(128)) },
+                            onPinDialog = { show -> state = state.copy(pinDialog = show, currentPin = "", newPin = "", confirmPin = "", error = null) },
+                            onPinFields = { current, new, confirm -> state = state.copy(currentPin = current.take(128), newPin = new.take(128), confirmPin = confirm.take(128)) },
+                            onSavePin = ::savePin, onReadCredentials = ::readCredentials, onPerform = ::perform,
+                            onChooseAssertion = { assertion -> if (Build.VERSION.SDK_INT >= 34) returnCredential(state.request!!.assertionResponse(assertion), false) })
+                    }
+                }
             }
         }
     }

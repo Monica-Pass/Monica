@@ -251,10 +251,12 @@ class HardwareKeyUiTest {
         compose.onNodeWithText(localized.getString(R.string.hardware_key_set_pin)).performScrollTo().assertIsEnabled()
         compose.onNodeWithText(localized.getString(R.string.hardware_key_change_pin)).assertIsNotEnabled()
         compose.onNodeWithText(localized.getString(R.string.hardware_key_registration_help)).performScrollTo().assertIsDisplayed().performClick()
-        // Dialog owns an Android window: local page overrides do not change its host activity locale.
-        val dialogContext = compose.activity
+        // The dialog restores the page's localized resources and accessibility density.
+        val dialogContext = localized
         compose.waitUntil(5000) { compose.onAllNodesWithText(dialogContext.getString(R.string.hardware_key_instructions)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(dialogContext.getString(R.string.hardware_key_instructions)).assertExists()
+        assertEquals(fontScale, compose.onNodeWithText(dialogContext.getString(R.string.hardware_key_instructions))
+            .fetchSemanticsNode().layoutInfo.density.fontScale, 0.01f)
         compose.onNodeWithText(dialogContext.getString(R.string.hardware_key_no_import)).performScrollTo()
         compose.waitUntil(5000) { compose.onNodeWithText(dialogContext.getString(R.string.hardware_key_no_import)).isDisplayed() }
         val dialog = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: error("No dialog screenshot")

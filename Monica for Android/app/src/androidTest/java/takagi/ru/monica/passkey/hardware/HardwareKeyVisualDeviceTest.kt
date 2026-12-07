@@ -116,6 +116,20 @@ class HardwareKeyVisualDeviceTest {
             capture("hardware-334-trusted-browsers")
         }
     }
+    @Test fun landscapeManagementKeepsConnectionActionReachable() {
+        configure(Language.CHINESE, ThemeMode.LIGHT)
+        ActivityScenario.launch<HardwareSecurityKeyActivity>(Intent(context, HardwareSecurityKeyActivity::class.java)).use { scenario ->
+            ready(scenario, landscape = true)
+            var usb = ""; var back = ""
+            scenario.onActivity {
+                usb = it.getString(R.string.hardware_key_find_usb)
+                back = it.getString(R.string.hardware_key_back)
+            }
+            compose.onNodeWithText(usb).performScrollTo().assertIsDisplayed().assertIsEnabled()
+            compose.onNodeWithContentDescription(back).assertIsDisplayed().assertHasClickAction()
+            capture("hardware-334-redesign-landscape")
+        }
+    }
     @Suppress("UNCHECKED_CAST")
     private fun state(activity: HardwareSecurityKeyActivity) = HardwareSecurityKeyActivity::class.java.getDeclaredField("state\$delegate")
         .apply { isAccessible = true }.get(activity) as MutableState<HardwareKeyUiState>
