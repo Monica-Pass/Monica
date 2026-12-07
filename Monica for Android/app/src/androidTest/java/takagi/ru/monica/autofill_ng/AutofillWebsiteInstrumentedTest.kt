@@ -70,11 +70,11 @@ class AutofillWebsiteInstrumentedTest {
                 security.encryptData("4242424242424242"),"Jane Quinn Doe","08","2030",security.encryptData("123")))))
             val pages=listOf("basic.html","basic_cc.html","autocomplete-us-separate-fields.html","autocomplete-all.html",
                 "textarea_select.html","basic_cc_2.html","layout.html","layout_cc.html","two_forms.html",
-                "multiple_sections/section_autocomplete.html","multiple_sections/section_heuristics.html","billing_shipping.html","ai","ai-address","readonly")
+                "multiple_sections/section_autocomplete.html","multiple_sections/section_heuristics.html","billing_shipping.html","ai","ai-address","readonly","mixed-card")
             val selected=InstrumentationRegistry.getArguments().getString("auditPages")?.split(",") ?: pages
             for(page in selected) {
-                val card=page.contains("cc") || page=="ai" || page=="readonly"
-                val url=if(page.startsWith("ai")) "https://www.ai-autofill.com/form-test" else if(page=="readonly") "https://autofill-audit.example.test/readonly" else "https://luke-chang.github.io/autofill-demo/$page"
+                val card=page.contains("cc") || page=="ai" || page in setOf("readonly", "mixed-card")
+                val url=if(page.startsWith("ai")) "https://www.ai-autofill.com/form-test" else if(page in setOf("readonly", "mixed-card")) "https://autofill-audit.example.test/$page" else "https://luke-chang.github.io/autofill-demo/$page"
                 val result=JSONObject().put("case",page).put("url",url).put("role",if(card)"Card" else "Address")
                 try {
                     val intent=Intent().setClassName(instrumentation.context.packageName,
@@ -83,7 +83,7 @@ class AutofillWebsiteInstrumentedTest {
                         .putExtra("url",url).putExtra("selector",when(page) {
                             "ai" -> "#tf-card-number"
                             "ai-address" -> "#tf-address1"
-                            "readonly" -> "#number"
+                            "readonly", "mixed-card" -> "#number"
                             "multiple_sections/section_autocomplete.html" -> "#street-address-a"
                             else -> "input:not([type=submit])"
                         })
@@ -126,7 +126,8 @@ class AutofillWebsiteInstrumentedTest {
                         if(f.optString("type")=="password") assertEquals("Must not fill a password from a wallet", before.getJSONObject(i).optString("value"), f.optString("value"))
                         val outside = when(page) {
                             "readonly" -> f.optString("id") in setOf("disabled", "readonly", "hidden")
-                            "ai-address" -> f.optString("autocomplete").startsWith("cc-") || f.optString("type") in setOf("password", "hidden")
+                            "mixed-card" -> f.optString("id") in setOf("address", "disabled", "password", "hidden")
+                            "ai-address" -> f.optString("autocomplete").startsWith("billing ") || f.optString("autocomplete").startsWith("cc-") || f.optString("type") in setOf("password", "hidden")
                             "two_forms.html" -> i >= 4
                             "layout_cc.html" -> i >= 5
                             "multiple_sections/section_heuristics.html" -> i >= 7
@@ -136,8 +137,13 @@ class AutofillWebsiteInstrumentedTest {
                             else -> false
                         }
                         if(outside) assertEquals("Must not fill another section on $page index=$i",before.getJSONObject(i).optString("value"),f.optString("value"))
-                        val token=f.optString("autocomplete").substringAfterLast(' ')
-                        if(f.optString("value")!=before.getJSONObject(i).optString("value")) {
+                        val token = f.optString("autocomplete").substringAfterLast(' ').ifEmpty {
+                            if (page == "mixed-card") mapOf("cardholder" to "cc-name", "expiry_month" to "cc-exp-month",
+                                "expiry_year" to "cc-exp-year", "cvv" to "cc-csc")[f.optString("name")].orEmpty() else ""
+                        }
+                        if (!outside && !f.optBoolean("disabled") && !f.optBoolean("readOnly") &&
+                            f.optString("ariaReadonly") != "true" && f.optString("type") != "hidden" &&
+                            (token.startsWith("cc-") == card)) {
                             val expected=mapOf("name" to listOf("Jane Quinn Doe"), "given-name" to listOf("Jane"),
                                 "additional-name" to listOf("Quinn"), "family-name" to listOf("Doe"),
                                 "organization" to listOf("Example Test Labs"), "address-line1" to listOf("123 Test Street"),
@@ -149,7 +155,14 @@ class AutofillWebsiteInstrumentedTest {
                                 "cc-number" to listOf("4242424242424242"), "cc-csc" to listOf("123"),
                                 "cc-exp-month" to listOf("8", "08"), "cc-exp-year" to listOf("30", "2030"),
                                 "cc-exp" to listOf("08/30", "08/2030", "2030-08"))[token]
-                            if(expected!=null) assertTrue("Wrong value on $page $token: ${f.optString("value")}",f.optString("value") in expected)
+                            if (expected != null) {
+                                val options = f.optJSONArray("options")
+                                val available = options == null || (0 until options.length()).any { option ->
+                                    options.getJSONObject(option).optString("value") in expected
+                                }
+                                if (available) assertTrue("Missing or wrong value on $page $token: ${f.optString("value")}", f.optString("value") in expected)
+                                else assertEquals("Unavailable option must stay unchanged", before.getJSONObject(i).optString("value"), f.optString("value"))
+                            }
                         }
                     }
                     result.put("passed",true)

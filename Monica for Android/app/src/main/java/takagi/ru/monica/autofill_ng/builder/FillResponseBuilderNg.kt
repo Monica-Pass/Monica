@@ -219,13 +219,16 @@ class FillResponseBuilderNg(
                     specs = request.inlinePresentationSpecs,
                     index = index,
                     pendingIntent = authPendingIntent ?: return@create null,
-                    title = partition.autofillCipher.name,
-                    subtitle = partition.autofillCipher.subtitle,
+                    // IMEs may hide subtitles entirely. Keep the account/password discriminator
+                    // in the primary label so same-title credentials remain distinguishable.
+                    title = partition.autofillCipher.subtitle.ifBlank { partition.autofillCipher.name },
+                    subtitle = partition.autofillCipher.name.takeIf { it != partition.autofillCipher.subtitle },
                     icon = AutofillDatasetBuilder.InlinePresentationBuilder.createAppIcon(
                         context = context,
                         packageName = request.packageName
                     ),
-                    contentDescription = partition.autofillCipher.name
+                    contentDescription = listOf(partition.autofillCipher.name, partition.autofillCipher.subtitle)
+                        .filter { it.isNotBlank() }.distinct().joinToString(" · ")
                 )
             } else {
                 null

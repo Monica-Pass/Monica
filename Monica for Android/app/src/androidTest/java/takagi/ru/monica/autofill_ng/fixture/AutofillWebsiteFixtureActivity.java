@@ -21,7 +21,7 @@ public class AutofillWebsiteFixtureActivity extends Activity {
         super.onCreate(state);
         String url = getIntent().getStringExtra("url");
         if (url == null || !(url.startsWith("https://luke-chang.github.io/autofill-demo/") ||
-                url.equals("https://www.ai-autofill.com/form-test") || url.equals("https://autofill-audit.example.test/readonly"))) { finish(); return; }
+                url.equals("https://www.ai-autofill.com/form-test") || (url.equals("https://autofill-audit.example.test/readonly") || url.equals("https://autofill-audit.example.test/mixed-card")))) { finish(); return; }
         selector = getIntent().getStringExtra("selector");
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         status = new TextView(this); status.setText("Loading audit page"); status.setContentDescription("audit-status");
@@ -33,7 +33,7 @@ public class AutofillWebsiteFixtureActivity extends Activity {
         web = new WebView(this); web.getSettings().setJavaScriptEnabled(true);
         web.setWebViewClient(new WebViewClient() {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest request) {
-                if (!url.equals("https://autofill-audit.example.test/readonly")) return super.shouldInterceptRequest(view,request);
+                if (!url.startsWith("https://autofill-audit.example.test/")) return super.shouldInterceptRequest(view,request);
                 String html="<meta name='viewport' content='width=device-width,initial-scale=1'><form>"
                     +"<label>Card number<input id='number' autocomplete='cc-number'></label>"
                     +"<label>Name<input id='disabled' autocomplete='cc-name' disabled></label>"
@@ -41,6 +41,16 @@ public class AutofillWebsiteFixtureActivity extends Activity {
                     +"<label>Year<input id='year' autocomplete='cc-exp-year'></label>"
                     +"<label>Month<input id='aria' autocomplete='cc-exp-month' aria-readonly='true'></label>"
                     +"<input type='hidden' autocomplete='cc-number' id='hidden'></form>";
+                if (url.endsWith("/mixed-card")) html = "<meta name='viewport' content='width=device-width,initial-scale=1'><form>"
+                    +"<label>Card number<input id='number' autocomplete='cc-number'></label>"
+                    +"<label>Address<input id='address' autocomplete='address-line1'></label>"
+                    +"<label>Name on card<input name='cardholder'></label>"
+                    +"<label>Expiration month<input name='expiry_month'></label>"
+                    +"<label>Expiration year<input name='expiry_year'></label>"
+                    +"<label>CVV<input name='cvv'></label>"
+                    +"<input id='disabled' autocomplete='cc-name' disabled>"
+                    +"<input id='password' type='password' autocomplete='new-password'>"
+                    +"<input id='hidden' type='hidden' autocomplete='cc-number'></form>";
                 return new android.webkit.WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream(html.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
             }
             @Override public void onPageFinished(WebView view, String loaded) {
@@ -80,7 +90,7 @@ public class AutofillWebsiteFixtureActivity extends Activity {
         });
     }
     private void inspect() {
-        web.evaluateJavascript("JSON.stringify(Array.from(document.querySelectorAll('input,select,textarea')).map(e=>({id:e.id,name:e.name,type:e.type,autocomplete:e.autocomplete,value:e.value,checked:e.checked,readOnly:e.readOnly,disabled:e.disabled,ariaReadonly:e.getAttribute('aria-readonly')})))",
+        web.evaluateJavascript("JSON.stringify(Array.from(document.querySelectorAll('input,select,textarea')).map(e=>({id:e.id,name:e.name,type:e.type,autocomplete:e.autocomplete,value:e.value,checked:e.checked,readOnly:e.readOnly,disabled:e.disabled,ariaReadonly:e.getAttribute('aria-readonly'),options:e.options?Array.from(e.options).map(o=>({value:o.value,text:o.text})):null})))",
             value -> { try {
                 String decoded=new JSONArray("["+value+"]").getString(0);
                 status.setText("Audit fields inspected"); status.setContentDescription("audit-result:"+decoded);

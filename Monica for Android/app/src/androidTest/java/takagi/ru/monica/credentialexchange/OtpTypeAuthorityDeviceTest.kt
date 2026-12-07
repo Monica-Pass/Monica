@@ -43,8 +43,8 @@ class OtpTypeAuthorityDeviceTest {
         if (::f.isInitialized) f.close()
     }
 
-    @Test fun androidUriParserUsesSteamMarkerInsteadOfIssuer() {
-        for (issuer in listOf("Steam", "Steampunk")) {
+    @Test fun androidUriParserUsesExplicitTypeInsteadOfIssuer() {
+        for (issuer in listOf("Steam", "Steampunk", "Yandex", "MyYandexAccount")) {
             val uri = "otpauth://totp/$issuer:account?secret=$secret&issuer=$issuer&digits=8&period=60&algorithm=SHA256"
             val data = requireNotNull(TotpUriParser.parseUri(uri)).totpData
             assertEquals(OtpType.TOTP, data.otpType)
@@ -53,6 +53,8 @@ class OtpTypeAuthorityDeviceTest {
             assertEquals("SHA256", data.algorithm)
             assertEquals(OtpType.STEAM, TotpUriParser.parseUri("$uri&encoder=steam")!!.totpData.otpType)
         }
+        assertEquals(OtpType.YANDEX, TotpUriParser.parseUri(
+            "otpauth://yaotp/Example:account?secret=$secret&issuer=Example")!!.totpData.otpType)
         assertEquals(OtpType.HOTP, TotpUriParser.parseUri(
             "otpauth://hotp/Steam:account?secret=$secret&issuer=Steam&counter=7")!!.totpData.otpType)
     }

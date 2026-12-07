@@ -110,6 +110,19 @@ class TotpUriParserMigrationTest {
         )
     }
 
+    @Test
+    fun `single migration payload preserves all 31 entries without a ten item cap`() {
+        val messages = (1..31).map { index ->
+            otpMessage(secret = byteArrayOf(1, 2, index.toByte()), accountName = "synthetic-$index")
+        }
+        val result = TotpUriParser.parseScannedContent(migrationUri(*messages.toTypedArray()))
+        assertTrue(result is TotpScanParseResult.Multiple)
+        val items = (result as TotpScanParseResult.Multiple).items
+        assertEquals((1..31).map { "synthetic-$it" }, items.map { it.totpData.accountName })
+        assertEquals(31, items.map { it.totpData.secret }.distinct().size)
+        assertTrue(items.all { it.totpData.otpType == OtpType.TOTP })
+    }
+
     private fun assertMigrationItem(
         item: TotpParseResult,
         expectedLabel: String,

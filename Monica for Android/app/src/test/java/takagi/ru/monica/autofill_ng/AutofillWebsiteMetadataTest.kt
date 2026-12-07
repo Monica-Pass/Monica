@@ -155,4 +155,48 @@ class AutofillWebsiteMetadataTest {
         }
     }
 
+
+    @Test fun partiallyAnnotatedCardKeepsRecognizedCompanionFields() {
+        val number = node(html = mapOf("autocomplete" to "cc-number"), focused = true)
+        val companions = listOf("cardholder", "expiry_month", "expiry_year", "cvv")
+            .map { node(html = mapOf("name" to it)) }
+        val address = node(html = mapOf("autocomplete" to "address-line1"))
+        val form = node(html = mapOf("id" to "checkout"), htmlTag = "form",
+            children = (listOf(number, address) + companions).toTypedArray())
+        val result = parse(node(domain = "checkout.example.test", children = arrayOf(form)))
+        assertEquals((listOf(number) + companions).map { it.autofillId }.toSet(), result.items.map { it.id }.toSet())
+    }
+
+    @Test fun identityUnderHiddenAncestorIsNotAnAutomaticTarget() {
+        val name = node(hints = arrayOf("personName"), focused = true)
+        val parent = node(children = arrayOf(name))
+        ReflectionHelpers.setField(parent, "mFlags", View.GONE)
+        val result = parse(parent)
+        assertFalse(result.items.any { it.id == name.autofillId && it.isVisible })
+        assertFalse(IdentityAutofillPolicy.acceptsSingle(true, result.items))
+    }
+
+    @Test fun explicitExclusionOfDescendantsIsRespected() {
+        val name = node(hints = arrayOf("personName"), focused = true)
+        val parent = node(children = arrayOf(name))
+        ReflectionHelpers.setField(parent, "mImportantForAutofill", View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS)
+        val result = parser.parse(structure(parent), respectAutofillOff = true)
+        assertTrue(result.items.isEmpty())
+        assertTrue(parser.parse(structure(parent), respectAutofillOff = false).items.any { it.id == name.autofillId })
+        ReflectionHelpers.setField(parent, "mImportantForAutofill", View.IMPORTANT_FOR_AUTOFILL_YES_EXCLUDE_DESCENDANTS)
+        assertTrue(parser.parse(structure(parent), respectAutofillOff = true).items.isEmpty())
+    }
+
+
+    @Test fun heuristicPhoneAliasDoesNotSplitAnExplicitIdentityForm() {
+        val first = node(html = mapOf("autocomplete" to "given-name"))
+        val phone = node(html = mapOf("autocomplete" to "tel"))
+        val phoneAlias = node(html = mapOf("name" to "work_phone"))
+        val address = node(html = mapOf("autocomplete" to "address-line1"), focused = true)
+        val form = node(html = mapOf("id" to "mixed-profile"), htmlTag = "form",
+            children = arrayOf(first, phone, phoneAlias, address))
+        val result = parse(node(domain = "www.ai-autofill.com", children = arrayOf(form)))
+        assertTrue(result.items.any { it.id == first.autofillId && it.hint == FieldHint.PERSON_FIRST_NAME })
+        assertTrue(result.items.any { it.id == address.autofillId && it.hint == FieldHint.POSTAL_ADDRESS })
+    }
 }

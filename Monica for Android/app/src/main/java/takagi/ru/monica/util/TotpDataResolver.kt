@@ -258,12 +258,10 @@ object TotpDataResolver {
         val requestedDigits = queryParams["digits"]?.toIntOrNull() ?: DEFAULT_DIGITS
         val counter = queryParams["counter"]?.toLongOrNull() ?: 0L
         val encoder = queryParams["encoder"]?.lowercase().orEmpty()
-        val issuerLower = issuer.lowercase()
         val otpType = when {
             authority == "hotp" -> OtpType.HOTP
             authority == "yaotp" -> OtpType.YANDEX
             encoder == "steam" -> OtpType.STEAM
-            issuerLower.contains("yandex") -> OtpType.YANDEX
             else -> OtpType.TOTP
         }
 

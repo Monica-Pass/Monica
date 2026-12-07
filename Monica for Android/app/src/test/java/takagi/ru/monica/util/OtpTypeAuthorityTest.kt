@@ -35,8 +35,8 @@ class OtpTypeAuthorityTest {
         assertEquals("287082", TotpGenerator.generateOtp(parsed, currentSeconds = 59))
     }
 
-    @Test fun ordinaryUriWithSteamIssuerKeepsExplicitParameters() {
-        for (issuer in listOf("Steam", "Steampunk")) {
+    @Test fun ordinaryUriLabelsKeepExplicitParameters() {
+        for (issuer in listOf("Steam", "Steampunk", "Yandex", "MyYandexAccount")) {
             val parsed = requireNotNull(TotpDataResolver.fromAuthenticatorKey(
                 "otpauth://totp/$issuer:account?secret=$secret&issuer=$issuer&digits=8&period=60&algorithm=SHA256"))
             assertEquals(OtpType.TOTP, parsed.otpType)
@@ -70,7 +70,8 @@ class OtpTypeAuthorityTest {
 
     @Test fun explicitSteamMarkersRemainAuthoritative() {
         for (uri in listOf("steam://MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
-            "otpauth://totp/Example:account?secret=$secret&issuer=Example&encoder=steam")) {
+            "otpauth://totp/Example:account?secret=$secret&issuer=Example&encoder=steam",
+            "otpauth://totp/Yandex:account?secret=$secret&issuer=Yandex&encoder=steam")) {
             val data = requireNotNull(TotpDataResolver.fromAuthenticatorKey(uri))
             assertEquals(OtpType.STEAM, data.otpType)
             assertEquals(5, data.digits)
@@ -79,6 +80,11 @@ class OtpTypeAuthorityTest {
             assertEquals(5, code.length)
             assertTrue(code.all { it in "23456789BCDFGHJKMNPQRTVWXY" })
         }
+    }
+
+    @Test fun explicitYandexAuthorityIsPreserved() {
+        assertEquals(OtpType.YANDEX, TotpDataResolver.fromAuthenticatorKey(
+            "otpauth://yaotp/Example:account?secret=$secret&issuer=Example")!!.otpType)
     }
 
     @Test fun explicitHotpAndSteamRecordsAreNotReinterpreted() {

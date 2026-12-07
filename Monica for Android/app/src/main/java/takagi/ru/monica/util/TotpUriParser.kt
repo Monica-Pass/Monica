@@ -131,7 +131,7 @@ object TotpUriParser {
             }
 
             // 检测特殊服务提供商并设置相应的OTP类型
-            val otpType = detectOtpType(authority, finalIssuer, parsedUri)
+            val otpType = detectOtpType(authority, parsedUri)
 
             // 根据检测到的类型调整参数
             val finalDigits = when (otpType) {
@@ -163,20 +163,14 @@ object TotpUriParser {
 
     /**
      * 检测OTP类型
-     * 根据URI类型、issuer名称和特殊参数判断
+     * 仅根据URI类型和显式参数判断；名称不决定算法
      */
-    private fun detectOtpType(authority: String, issuer: String, uri: Uri): OtpType {
+    private fun detectOtpType(authority: String, uri: Uri): OtpType {
         if (authority == "hotp") {
             return OtpType.HOTP
         }
         if (authority == "yaotp") {
             return OtpType.YANDEX
-        }
-
-        // 检查issuer中是否包含特殊服务提供商名称
-        val issuerLower = issuer.lowercase()
-        when {
-            issuerLower.contains("yandex") -> return OtpType.YANDEX
         }
 
         // Steam requires an explicit encoder; issuer/account labels are not type markers.

@@ -8,9 +8,9 @@
 
 - **Bitwarden**：设置页改用 M3E 配色和分组，卡片展开时标题与内容平滑移动，添加按钮回到右下角。账号可设置仅本机使用的备注，各处选库入口统一显示。加强密文校验；普通登录项目有异常自定义字段时，可同步已验证的可读内容并提示，保留原密文与本地修改，暂停该项目上传，避免覆盖远端。特殊凭据保留完整数据，未知加密格式仍明确提示不支持（[PR #198](https://github.com/Monica-Pass/Monica/pull/198)）。
 
-- **自动填充**：选择页收紧筛选和密码列表，横屏时搜索、筛选与列表一起滚动。新增默认关闭的「身份填充增强」，支持明确标注的姓名、邮编与地址，以及中文省市下拉选项；同一表单新增字段后，再次选择 Monica 会优先推荐刚才的身份，模糊选项不自动猜测。排除只读和禁用字段，避免混合表单的地址与注册区域干扰银行卡填写；通道不可用时说明实际原因。
+- **自动填充**：选择页收紧筛选和密码列表，横屏时搜索、筛选与列表一起滚动。新增默认关闭的「身份填充增强」，支持明确标注的姓名、邮编与地址，以及中文省市下拉选项；同一表单新增字段后，再次选择 Monica 会优先推荐刚才的身份，模糊选项不自动猜测。排除只读、禁用及被父容器隐藏或明确排除的身份字段；补齐部分标注银行卡表单的配套字段，避免地址与注册区域干扰。内联候选优先显示账号与密码区分信息，通道不可用时说明实际原因。
 
-- **验证器**：修复账号、发行者或关联信息含有 `steam` 时，普通 TOTP 被误改为 Steam Guard、手动改回后又回退的问题。受影响项目可按原配置改回 TOTP 并保存（[#199](https://github.com/Monica-Pass/Monica/issues/199)）。
+- **验证器**：修复名称含 `steam` 或 `yandex` 时普通 TOTP 被误改算法，以及手动改回后又回退的问题；算法按保存类型或明确 URI 标记判断。受影响项目可按原配置改回 TOTP 并保存（[#199](https://github.com/Monica-Pass/Monica/issues/199)）。
 
 - **备份**：WebDAV 可直接使用服务器地址，或指定自己的子目录；修复特殊字符、IPv6 和目录大小写导致的路径问题，旧配置保留默认目录（[PR #197](https://github.com/Monica-Pass/Monica/pull/197)）。备份页面采用 M3E 分组与动效，适配手机、宽屏、大字号和从右到左的语言。
 
@@ -26,9 +26,9 @@
 
 - **Bitwarden**: M3E colors and grouped settings, smoothly moving card titles and contents, and Add back in the bottom corner. Local account remarks appear consistently in database pickers. Stronger ciphertext validation lets ordinary logins sync verified readable content when a custom field is unreadable, with a warning. Original ciphertext and local edits are retained, and affected uploads are paused to protect server data. Special credentials keep their complete data; unknown encryption formats remain explicitly unsupported ([PR #198](https://github.com/Monica-Pass/Monica/pull/198)).
 
-- **Autofill**: More compact filters and password rows; search, filters and entries scroll together in landscape. Optional identity enhancements, off by default, support explicitly marked name, postal and address fields and Chinese province/city options. When a form adds fields, selecting Monica again prioritizes the previous identity without guessing ambiguous choices. Read-only and disabled fields are excluded; mixed checkout forms keep card filling separate from address and registration fields, and unavailable channels show the actual reason.
+- **Autofill**: More compact filters and password rows; search, filters and entries scroll together in landscape. Optional identity enhancements, off by default, support explicitly marked name, postal and address fields and Chinese province/city options. When a form adds fields, selecting Monica again prioritizes the previous identity without guessing ambiguous choices. Read-only, disabled and ancestor-hidden or explicitly excluded identity fields are rejected. Partially annotated card forms retain recognized companion fields without mixing address or registration fields. Inline suggestions prioritize account/password labels; unavailable channels show the actual reason.
 
-- **Authenticator**: Fixed ordinary TOTP changing to Steam Guard because account, issuer or associated text contains `steam`, including reverting after a manual correction. Affected entries can be changed back to TOTP with their original settings and saved ([#199](https://github.com/Monica-Pass/Monica/issues/199)).
+- **Authenticator**: Fixed ordinary TOTP being reinterpreted from `steam` or `yandex` in labels, including reverting after a manual correction. Saved types and explicit URI markers determine the algorithm. Affected entries can be changed back to TOTP with their original settings and saved ([#199](https://github.com/Monica-Pass/Monica/issues/199)).
 
 - **Backup**: Use the WebDAV server URL directly or choose a custom subfolder. Fixed paths containing special characters, IPv6 addresses and case-sensitive folder names; existing configurations retain their default folder ([PR #197](https://github.com/Monica-Pass/Monica/pull/197)). M3E groups and motion adapt backup pages to phones, wide screens, large text and right-to-left languages.
 

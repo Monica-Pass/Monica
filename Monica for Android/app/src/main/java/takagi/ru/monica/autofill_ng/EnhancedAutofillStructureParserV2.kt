@@ -160,6 +160,7 @@ class EnhancedAutofillStructureParserV2(
     private data class FormCue(val webScope: Int?, val formId: Int?, val text: String)
 
     private data class ParseContext(
+        val respectAutofillOff: Boolean = true,
         var traversalIndex: Int = 0,
         var nodesWithAutofillId: Int = 0,
         var nodesWithoutAutofillId: Int = 0,
@@ -567,7 +568,7 @@ class EnhancedAutofillStructureParserV2(
     ): ParsedStructure {
         var applicationId: String? = structure.activityComponent?.packageName
         var rawStructure: RawParsedStructure? = null
-        val parseContext = ParseContext(allowFocusedUnknown = allowWeakTargets && !requireExplicitWeakLoginSignal, checkCancelled = checkCancelled)
+        val parseContext = ParseContext(respectAutofillOff = respectAutofillOff, allowFocusedUnknown = allowWeakTargets && !requireExplicitWeakLoginSignal, checkCancelled = checkCancelled)
 
         // The last window is the topmost one. Prefer its focused field over
         // a login form left behind a dialog; do not combine different windows.
@@ -618,11 +619,7 @@ class EnhancedAutofillStructureParserV2(
             return if (focusedToken != null) focusedToken.sameSection(token)
             else token == null || token.sameSection(null)
         }
-        val repeatedBlock = if (htmlFormScopesEnabled && selectedScopeId != null && focusedId != null) {
-            AutofillRepeatedFieldScope.select(scopeItems.filter { inSelectedForm(it.id) }
-                .distinctBy { it.id }.mapNotNull { item -> parseContext.htmlTokens[item.id]?.let { item.id to it.fillHint } }, focusedId)
-        } else null
-        fun inSelectedBlock(id: AutofillId) = inSelectedForm(id) && (repeatedBlock == null || id in repeatedBlock)
+        fun inSelectedBlock(id: AutofillId) = inSelectedForm(id)
         val scopeAutofillIds = rawStructure?.nodeIds.orEmpty()
             .filterTo(mutableSetOf()) { parseContext.nodeScopes[it] == selectedScopeId && inSelectedBlock(it) }
         val candidateItems = scopeItems.filter { inSelectedBlock(it.id) }
@@ -911,6 +908,19 @@ class EnhancedAutofillStructureParserV2(
                 "itemHints=[${items.joinToString { "${it.hint}:${it.accuracy.name}" }}]"
         )
 
+        // Scope the final resolved roles, including fields identified from names/labels.
+        // Scoping only HTML tokens drops valid companion fields on partially annotated forms.
+        if (htmlFormScopesEnabled && selectedScopeId != null && focusedId != null) {
+            val cardFocus = items.firstOrNull { it.id == focusedId }?.hint?.name?.startsWith("CREDIT_CARD_") == true
+            // Heuristic phone/name aliases can repeat inside one address. Keep the established
+            // explicit-token grouping for identities; only card focus needs companion completion.
+            val groupingItems = if (cardFocus) items else items.filter { it.semanticHint != null }
+            AutofillRepeatedFieldScope.select(groupingItems.map { it.id to (it.semanticHint ?: it.hint.name) }, focusedId)?.let { block ->
+                items.removeAll { it.id !in block }
+                scopeAutofillIds.retainAll(block)
+            }
+        }
+
         val form = AutofillFormPurposePolicy.analyze(
             items = items.sortedBy { it.traversalIndex },
             staticCues = if (formPurposeEnabled) parseContext.formCues.filter {
@@ -986,8 +996,16 @@ class EnhancedAutofillStructureParserV2(
         node: AssistStructure.ViewNode,
         parentWebViewNodeId: Int? = null,
         parentHtmlFormId: Int? = null,
+        parentVisible: Boolean = true,
+        parentAutofillExcluded: Boolean = false,
         context: ParseContext,
     ): RawParsedStructure {
+        val visible = parentVisible && node.visibility == View.VISIBLE
+        val importance = if (Build.VERSION.SDK_INT >= 28) node.importantForAutofill else View.IMPORTANT_FOR_AUTOFILL_AUTO
+        val excluded = context.respectAutofillOff && (parentAutofillExcluded ||
+            importance == View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS)
+        val excludesChildren = excluded || (context.respectAutofillOff &&
+            importance == View.IMPORTANT_FOR_AUTOFILL_YES_EXCLUDE_DESCENDANTS)
         var webView = false
         val rawWebDomain = node.webDomain
         val rawWebScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) node.webScheme else null
@@ -1030,7 +1048,7 @@ class EnhancedAutofillStructureParserV2(
             }
             parentWebViewNodeId
         }
-        var hasFocus = node.isFocused
+        var hasFocus = node.isFocused && visible
         var focusedWebViewNodeId = webViewNodeId.takeIf { hasFocus }
         var focusedAutofillId = node.autofillId.takeIf { hasFocus }
         var htmlFormId = parentHtmlFormId.takeIf { webViewNodeId == parentWebViewNodeId }
@@ -1041,7 +1059,7 @@ class EnhancedAutofillStructureParserV2(
         }
         val nodeIds = mutableSetOf<AutofillId>()
         node.autofillId?.let {
-            nodeIds += it
+            if (!excluded) nodeIds += it
             context.nodeScopes[it] = webViewNodeId
             if (htmlFormScopesEnabled && webViewNodeId != null) {
                 val explicitForm = if (isHtmlControl) {
@@ -1132,7 +1150,7 @@ class EnhancedAutofillStructureParserV2(
                 outBuilders += ParsedItemBuilder(Accuracy.LOWEST, InternalHint.USERNAME, reason = "manual-focused-text")
             }
 
-            if (node.isReadOnlyOrDisabledAutofillTarget()) outBuilders.clear()
+            if (excluded || node.isReadOnlyOrDisabledAutofillTarget()) outBuilders.clear()
 
             // 搜索框识别与排除：搜索框不应作为登录凭据字段。否则在「页面存在密码框即整页按登录
             // 上下文处理」的策略下，聚焦搜索框也会弹出密码条目（Edge 访问 GitHub 时顶部搜索框误弹）。
@@ -1151,7 +1169,7 @@ class EnhancedAutofillStructureParserV2(
                 outBuilders.clear()
             }
 
-            if (node.visibility == View.VISIBLE || shouldIncludeHiddenCredentialNode(outBuilders)) {
+            if (visible || shouldIncludeHiddenCredentialNode(outBuilders)) {
                 val nodeHasPasswordTerm = nodeHasPasswordTermMatch(node, hints, attributes)
                 val nodeHasLoginTerm = nodeHasLoginTermMatch(node, hints, attributes)
                 // 诊断：当节点被识别为 LOWEST 精度的 USERNAME（纯 text fallback 路径）时，
@@ -1189,8 +1207,8 @@ class EnhancedAutofillStructureParserV2(
                         ),
                         reason = builder.reason,
                         parentWebViewNodeId = webViewNodeId,
-                        isFocused = node.isFocused,
-                        isVisible = node.visibility == View.VISIBLE,
+                        isFocused = node.isFocused && visible,
+                        isVisible = visible,
                         traversalIndex = context.traversalIndex,
                         hasPasswordTerm = nodeHasPasswordTerm,
                         hasLoginTerm = nodeHasLoginTerm,
@@ -1204,6 +1222,8 @@ class EnhancedAutofillStructureParserV2(
                 node = node.getChildAt(i),
                 parentWebViewNodeId = webViewNodeId,
                 parentHtmlFormId = htmlFormId,
+                parentVisible = visible,
+                parentAutofillExcluded = excludesChildren,
                 context = context,
             )
             if (childStructure.webView) {

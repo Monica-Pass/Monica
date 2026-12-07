@@ -81,6 +81,12 @@ class CloudBackupUiTest {
         BackupFile("monica_20260915_${i}_permanent.enc.zip", "/backups/$i", 2_490_368, Date(1_789_477_800_000L))
     }
 
+    @org.junit.Before fun prepareSecureStorage() {
+        assertTrue(kotlinx.coroutines.runBlocking {
+            takagi.ru.monica.security.SecureStorageStartup.prepareForEntry(targetContext)
+        } is takagi.ru.monica.security.SecureStartupResult.Ready)
+    }
+
     private fun label(id: Int) = targetContext.createConfigurationContext(
         Configuration(targetContext.resources.configuration).apply {
             setLocale(this@CloudBackupUiTest.locale)

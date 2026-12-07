@@ -470,7 +470,13 @@ class AutofillFlowInstrumentedTest {
             }
             val label = labels(node)
             label.contains("group-work") && label.contains(number) &&
-                (!inline || node.window?.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD)
+                (!inline || ui.windows.any { window ->
+                    if (window.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD) false else {
+                        val keyboard = Rect().also(window::getBoundsInScreen)
+                        val bounds = Rect().also(node::getBoundsInScreen)
+                        !bounds.isEmpty && keyboard.contains(bounds) && node.packageName?.toString() != fixturePackage
+                    }
+                })
         }
         ui.takeScreenshot()?.let { bitmap ->
             val dir = java.io.File(context.filesDir, "group-system-tests").apply { mkdirs() }
@@ -480,7 +486,9 @@ class AutofillFlowInstrumentedTest {
             bitmap.recycle()
         }
         assertNoOtpNotificationFor(300)
-        if (manual) clickLiveNode(suggestion) else tap(suggestion)
+        // Inline content can be embedded by the system renderer with a null window.
+        // Activate its actual clickable parent; zero-width subtitle coordinates are not taps.
+        clickLiveNode(suggestion)
         if (manual) clickLiveNode(waitNode(scroll = true) { it.text?.toString() == context.getString(R.string.autofill) })
         expectStatus("user=OK password=OK")
         expectOtpNotification("Grouped autofill fixture")
