@@ -84,7 +84,7 @@
 - `./gradlew :app:updateLintBaselineDebug --offline`：通过。baseline 随上游 AGP 从 lint 8.7.3 更新到 9.3.1，共 3564 条既有问题；本主题改动文件没有新增 baseline 条目。
 - `./gradlew :app:lintDebug --offline`：通过。最终以单 worker、4 GiB 堆复跑通过；中途 daemon 异常消失与 3 GiB 堆耗尽均未计为通过，原始日志保留在本地。报告无新增 issue（757 errors、2807 warnings 由 baseline 过滤），`MissingQuantity` 为 0，`entry_mapping_*` 资源没有数量词警告。
 
-### 设备回归（2026-12-07）
+### 设备回归（2026-12-07/08）
 
 在 Android 15 / API 35 的 arm64 连接设备上，使用独立测试包 `takagi.ru.monica.autofilllandscapefd334.scrollfix` 和合成数据运行；原有 `takagi.ru.monica` 安装及其真实密码库未修改。测试包通过本地 Gradle init script 追加 application id suffix 构建，未修改仓库构建配置。
 
@@ -95,6 +95,8 @@
 | `MdbxListTransferTest` | 3/3 通过 |
 | `MultiPasswordMdbxPortabilityTest` 选定 4 例 | 4/4 通过 |
 | `MdbxPasswordEditorInstrumentedTest` 12 个方法逐一运行 | 11 例首次通过；1 例首次报 `MDBX editor session expired`，单独复测通过。整类串行调用曾出现进程崩溃；未将复测冒过记为修复。后续测试包已积累合成数据，fixture 的空库前置条件阻止再次整类运行。 |
+| `MdbxPasswordDetailPathTimingTest#ordinaryDetailWithoutGroup` | 1/1 通过；真实 `PasswordDetailScreen` 连续 5 次打开合成 MDBX 详情均未退回。 |
+| `MdbxMovedEntryDetailInstrumentedTest` | 1/1 通过；本地条目移动至 MDBX 后，真实详情页保持打开并显示目标用户名。 |
 
 设备回归发现并修复了以下问题：
 
@@ -104,7 +106,7 @@
 - 提交后的投影刷新新建未认证 `SecurityManager`，在真实设备上触发 `SecureStorageUnavailableException`；现在复用当前 repository 的已认证实例，`MdbxListTransferTest` 全部通过。
 - 为上述两项生产修复增加源码守护测试。最终将递归规范化收窄到本地 Room 来源后，复跑 `DatabaseManagerTransferTest` 14/14 与本地多层密文用例 1/1 通过。
 
-正常界面启动冒烟未完成：测试包手动启动时设备显示“安全存储暂不可用”，与仪器测试期间 Keystore 超时/认证状态一致；未清除或替换任何密钥，也未据此宣称完整设备回归通过。
+正常界面启动冒烟未完成：测试包手动启动时设备显示“安全存储暂不可用”，与仪器测试期间 Keystore 超时/认证状态一致；未清除或替换任何密钥，也未据此宣称完整设备回归通过。2026-12-08 在 XSpace 的新空隔离包中完成正常启动、合成主密码解锁和移动后 MDBX 条目详情打开；用户此前报告的“点密码无反应”未在该隔离实例复现，原测试包因主密码不可确认未重新验证。临时诊断日志与种子数据已从源码和本地证据清理，设备重连后需卸载 XSpace 临时包。
 
 ### 远端 CI
 
@@ -136,6 +138,7 @@
 
 - **完整设备回归未执行，维护者将自行手动冒烟**。本轮已在连接设备上运行选定仪器测试，但未完成正常界面全流程、覆盖升级、锁屏/后台/大字号/深浅主题人工冒烟，也未在真实用户密码库上验证。
 - **MDBX 原生路径仅部分行为级验证**。选定设备仪器测试已覆盖原生编辑器、同格式管理器传输、列表迁移、附件与未知字段保留；仍未覆盖全部真实故障注入、跨端往返和覆盖升级。
+- **MDBX 详情点击报告未在原测试包闭环**。新增移动后详情仪器测试通过，XSpace 真实 MainActivity 也可打开移动后条目；原测试包的主密码无法确认，且最终复测前设备断开，因此不将用户报告视为已修复或已否定。
 - 涉及 MDBX 的可移植传输已在连接设备上验证本地↔MDBX、MDBX↔MDBX、KeePass↔MDBX 的选定场景；未验证全部来源/目标组合、真实远端与完整设备流程。
 - 上游的仓库层现在拒绝把 MDBX 行直接重绑到其他库。MDBX 源条目移到 KeePass 或 Bitwarden 的既有路径在新基线上是否可用，未验证。
 - F-Droid 端同步未执行（独立仓库）。

@@ -121,3 +121,8 @@
 - **投影刷新认证会话缺陷**：真实设备上提交后刷新新建未认证 `SecurityManager`，触发 `SecureStorageUnavailableException`，导致目标投影缺失。`MdbxListTransfer.refresh` 改为复用 repository 当前已认证实例；`MdbxListTransferTest` 3/3 通过。
 - **设备回归结果**：`DatabaseManagerTransferTest` 14/14、`MdbxManagerSelectionTest` 4/4、`MdbxListTransferTest` 3/3、`MultiPasswordMdbxPortabilityTest` 选定 4/4 通过。`MdbxPasswordEditorInstrumentedTest` 12 个方法逐一运行时 11 例首次通过，1 例首次 session expired、单独复测通过；整类串行调用曾进程崩溃，未将复测冒过记为修复。正常界面冒烟受测试设备 Keystore 状态阻塞，完整设备回归与覆盖升级仍未执行。
 - **回归覆盖**：最终主题定向 JVM 回归为 37 个测试类、238 例，0 失败、0 跳过；新增投影刷新会话复用与可移植多层密文守护。
+
+### 第六轮详情点击复查（2026-12-08）
+
+- 用户报告 MDBX 列表点击密码无反应。普通 MDBX 详情与本地条目移动至 MDBX 后的真实 `PasswordDetailScreen` 仪器测试均通过；XSpace 空隔离包中通过 MainActivity 打开移动后条目也正常。原测试包主密码无法确认，最终复测前设备断开，故未在原实例闭环，也未修改生产点击或详情代码。
+- 新增 `MdbxMovedEntryDetailInstrumentedTest` 作为移动后详情回归守护；临时点击/手势诊断日志、种子测试和截图已清理。XSpace 临时包需在设备重连后卸载。
