@@ -382,6 +382,26 @@ class MdbxMoveSafetyRegressionGuardTest {
     }
 
     @Test
+    fun `post commit projection refresh reuses the authenticated security manager`() {
+        val listTransfer = projectFile(
+            "app/src/main/java/takagi/ru/monica/viewmodel/MdbxListTransfer.kt"
+        ).readText().replace("\r\n", "\n")
+        assertTrue("投影刷新必须复用当前请求的 SecurityManager", listTransfer.contains("repo.security, backgroundOnly = true"))
+        assertFalse("投影刷新不得新建未认证的 SecurityManager", listTransfer.contains("SecurityManager(app), backgroundOnly = true"))
+    }
+
+    @Test
+    fun `portable transfer normalizes nested local ciphertext before native import`() {
+        val portable = projectFile(
+            "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerPortable.kt"
+        ).readText().replace("\r\n", "\n")
+        assertTrue("迁移前必须递归解开本地多层密文", portable.contains("managerDecryptStoredSensitiveValue(repo, original.password)"))
+        assertTrue("递归解密仅适用于本地 Room 来源", portable.contains("val normalizeLocalSensitiveValues = source.database.kind == ImportDestinationKind.LOCAL"))
+        assertTrue("递归解密必须有上限", portable.contains("repeat(8)"))
+        assertTrue("无法解开的本地密文必须拒绝迁移", portable.contains("Local ciphertext nesting exceeds portable transfer limit"))
+    }
+
+    @Test
     fun `database manager keeps committed transfer result when projection refresh fails`() {
         val manager = projectFile(
             "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerRepository.kt"

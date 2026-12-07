@@ -1,6 +1,6 @@
 # 密码库条目字段映射注册中心（2026-11-28）
 
-分支 `refactor/entry-mapping-registry`。首次交付基于 `33a3bda2e`，随后合入上游 `e141bbd39`；2026-12-07 的最终回归基于合并后的代码与第二至第四轮修复。分歧矩阵的现状基线见 [entry-mapping-divergence-20261128.md](entry-mapping-divergence-20261128.md)（仅对 `33a3bda2e` 成立）；评审项与后续处理见仓库根目录 `docs/residual-review-findings/refactor-entry-mapping-registry.md`。
+分支 `refactor/entry-mapping-registry`。首次交付基于 `33a3bda2e`，随后合入上游 `e141bbd39`；2026-12-07 的最终回归基于合并后的代码、第二至第四轮修复以及连接设备上发现的第五轮修复。分歧矩阵的现状基线见 [entry-mapping-divergence-20261128.md](entry-mapping-divergence-20261128.md)（仅对 `33a3bda2e` 成立）；评审项与后续处理见仓库根目录 `docs/residual-review-findings/refactor-entry-mapping-registry.md`。
 
 ## 行为
 
@@ -17,6 +17,7 @@
   - 已归档的 MDBX 条目移到 Monica 分类时，在预检与确认后、传输前取消归档；失败或取消时按来源数据库刷新 MDBX 投影，并逐项恢复所有仍未移动来源的归档状态。移到 MDBX 的混合来源批次同样按来源恢复，非 MDBX 来源不会被误当作 MDBX 投影处理。
 - **复制汇总**。复制后存在提示类结局时显示应用内汇总提示。通知通道保持仅计数，不携带降级内容。Bitwarden 服务端附件降级已接入现有同步问题报告，只保存标识、标题、角色与目标。
 - **并发与取消**。确认门用 Mutex 串行化完整提示生命周期。前向重绑在一个 Room 事务内对归属/分类列做严格 compare-and-set；回滚改为逐行尽力恢复，缺失、已删除、并发冲突或写入失败只记录该行，其他幸存行继续恢复。回滚不完整时呈现专门文案，不再误报“原条目已完整保留”；验证阶段取消或报错时，不完整回滚作为 suppressed 附到主异常，结果面会遍历 suppressed/cause 找到该警告。移动漏斗与 UI 宽捕获优先重抛取消异常。原生提交后立即记录完成 id，后续发布或 journal 最终化失败不会把已移动条目重新归档；已存 receipt、no-op 与丢回包均核对原生 receipt。receipt 无法读取时按“状态不确定”呈现，不再宣称源保留；不确定 id 不参与归档恢复。直接删源与同库管理器移动复用持久化 journal。混合批量漏斗与补充传输不会把回滚不完整或状态不确定警告降成普通失败计数。
+- **可移植密文与投影会话**。本地 Room 来源迁移到 MDBX 前，密码、验证器与卡片敏感字段会递归解开多层本地密文并重新包装为单层，避免把安装绑定密文写入原生库；无法解开或超过嵌套上限时拒绝迁移。提交后的投影刷新复用当前请求已认证的 `SecurityManager`，不再新建未认证实例；刷新仍在 `NonCancellable` 中尽力执行，失败不覆盖原生结局。
 - **原生预检与计数**。MDBX/KeePass 同格式传输使用原生逐条捕获和原生绑定图预检，不经过会拒绝未知 MDBX 载荷键的 portable 解码；入向绑定检查覆盖 SSO 与 Passkey 引用。安全项目批量移动在同库写入或首个跨库传输前整批预检。同库 MDBX 分批改夹在原生提交与 Room 记账完成后才记录完成 id，取消不会把已移动条目误恢复为归档；同库-only 成功路径会刷新原生投影。跨库传输按来源删除提交里程碑计数，取消携带已完成数与 id；目标已验证且来源已删除后，最终化失败不改变移动结局。原生删源后的最终化失败也保留精确删源计数。提交后的投影重建失败只记录，不覆盖原生结果或阻断剩余批次；数据库管理器直连保留已完成 report，并在取消后按库尽力刷新。归档恢复逐项继续，比较原 ownership 与稳定 MDBX objectId，并排除已删源 id。
 - **多语言**。提示只引用语义名称与条目标识，不含字段值。新增文案覆盖 22 个资源目录，计数文案使用复数资源。
 
@@ -41,11 +42,11 @@
 
 ## 验证
 
-本轮完成了 JVM 单元测试、本地构建与 lint。**设备回归未执行，维护者将自行手动冒烟**，见“未验证范围”与“建议冒烟清单”。远端 CI 的手动触发被 GitHub 拒绝，尚未产生本轮 run，见“远端 CI”。
+本轮完成了 JVM 单元测试、本地构建、lint 和选定设备仪器测试。**完整设备回归未执行，维护者将自行手动冒烟**；已执行的设备范围、失败与修复见“设备回归”，正常界面冒烟受测试设备 Keystore 状态阻塞，未宣称完成真机验收。
 
 ### 主题定向 JVM 回归
 
-最终主题回归为 **36 个测试类、235 例，0 失败，0 跳过**。
+最终主题回归为 **37 个测试类、238 例，0 失败，0 跳过**。
 
 | 范围 | 主要测试类 | 钉住的内容 |
 |---|---|---|
@@ -58,7 +59,7 @@
 
 ### 本地构建与全量单测
 
-在 `Monica for Android/` 内执行，基线为上游 `e141bbd39`。
+在 `Monica for Android/` 内执行，基线为上游 `e141bbd39`。下列全量对照执行于第四轮结束时；第五轮设备修复后复跑了主题定向 37/238、Debug/测试包构建与 lint，未重跑全量单测。
 
 - `./gradlew :app:assembleDebug`：通过。
 - `./gradlew :app:testDebugUnitTest`（全量）：678 个测试类、3833 例，79 失败，10 跳过。
@@ -81,7 +82,29 @@
 ### Lint 与 baseline
 
 - `./gradlew :app:updateLintBaselineDebug --offline`：通过。baseline 随上游 AGP 从 lint 8.7.3 更新到 9.3.1，共 3564 条既有问题；本主题改动文件没有新增 baseline 条目。
-- `./gradlew :app:lintDebug --offline`：通过。最终报告仅 1 条 hint，0 error、0 warning；`MissingQuantity` 为 0，`entry_mapping_*` 资源没有数量词警告。
+- `./gradlew :app:lintDebug --offline`：通过。最终以单 worker、4 GiB 堆复跑通过；中途 daemon 异常消失与 3 GiB 堆耗尽均未计为通过，原始日志保留在本地。报告无新增 issue（757 errors、2807 warnings 由 baseline 过滤），`MissingQuantity` 为 0，`entry_mapping_*` 资源没有数量词警告。
+
+### 设备回归（2026-12-07）
+
+在 Android 15 / API 35 的 arm64 连接设备上，使用独立测试包 `takagi.ru.monica.autofilllandscapefd334.scrollfix` 和合成数据运行；原有 `takagi.ru.monica` 安装及其真实密码库未修改。测试包通过本地 Gradle init script 追加 application id suffix 构建，未修改仓库构建配置。
+
+| 范围 | 结果 |
+|---|---|
+| `DatabaseManagerTransferTest` | 14/14 通过 |
+| `MdbxManagerSelectionTest` | 4/4 通过 |
+| `MdbxListTransferTest` | 3/3 通过 |
+| `MultiPasswordMdbxPortabilityTest` 选定 4 例 | 4/4 通过 |
+| `MdbxPasswordEditorInstrumentedTest` 12 个方法逐一运行 | 11 例首次通过；1 例首次报 `MDBX editor session expired`，单独复测通过。整类串行调用曾出现进程崩溃；未将复测冒过记为修复。后续测试包已积累合成数据，fixture 的空库前置条件阻止再次整类运行。 |
+
+设备回归发现并修复了以下问题：
+
+- `DatabaseManagerTransferTest` 仍按旧的两参数 `onSourceCommitted` 签名编译失败；改为在 suspend `onProgress` 中模拟批次间源变更，避免在原生提交锁内使用 `runBlocking` 造成死锁。
+- 本地多层密文经可移植迁移到 MDBX 时只解一层，导致安装绑定密文进入原生载荷；迁移前现在递归解开密码、验证器和卡片敏感字段，重新包装为单层，并保留嵌套上限与失败拒绝。
+- 旧设备测试仍按移动前 Room id 查找目标行、并保留新写入的 `monica_password_encoding=plaintext-v1` 标记；已按上游新身份模型和旧载荷修复规则更新夹具。
+- 提交后的投影刷新新建未认证 `SecurityManager`，在真实设备上触发 `SecureStorageUnavailableException`；现在复用当前 repository 的已认证实例，`MdbxListTransferTest` 全部通过。
+- 为上述两项生产修复增加源码守护测试。最终将递归规范化收窄到本地 Room 来源后，复跑 `DatabaseManagerTransferTest` 14/14 与本地多层密文用例 1/1 通过。
+
+正常界面启动冒烟未完成：测试包手动启动时设备显示“安全存储暂不可用”，与仪器测试期间 Keystore 超时/认证状态一致；未清除或替换任何密钥，也未据此宣称完整设备回归通过。
 
 ### 远端 CI
 
@@ -111,9 +134,9 @@
 
 ## 未验证范围
 
-- **设备回归未执行，维护者将自行手动冒烟**。未在任何设备或模拟器上运行本分支，包括覆盖升级验证。
-- **MDBX 原生路径没有行为级验证**。`insertNativeMdbxPasswordCopies`、同库原生改夹与原生批量传输需要 MDBX 运行时；JVM 测试只钉住路由、参数、预检、绑定闭包、分批上限、取消计数与部分计数契约，字段是否随草稿正确写到原生库、原生事务在真实故障下的恢复行为未经运行验证。
-- 涉及 MDBX 的移动依赖上游的可移植传输。本主题补了只读预检、确认门、类型化提示与安全计数，但没有在设备或真实原生库上验证传输本身。
+- **完整设备回归未执行，维护者将自行手动冒烟**。本轮已在连接设备上运行选定仪器测试，但未完成正常界面全流程、覆盖升级、锁屏/后台/大字号/深浅主题人工冒烟，也未在真实用户密码库上验证。
+- **MDBX 原生路径仅部分行为级验证**。选定设备仪器测试已覆盖原生编辑器、同格式管理器传输、列表迁移、附件与未知字段保留；仍未覆盖全部真实故障注入、跨端往返和覆盖升级。
+- 涉及 MDBX 的可移植传输已在连接设备上验证本地↔MDBX、MDBX↔MDBX、KeePass↔MDBX 的选定场景；未验证全部来源/目标组合、真实远端与完整设备流程。
 - 上游的仓库层现在拒绝把 MDBX 行直接重绑到其他库。MDBX 源条目移到 KeePass 或 Bitwarden 的既有路径在新基线上是否可用，未验证。
 - F-Droid 端同步未执行（独立仓库）。
 - 文言文目录 `values-b+lzh/strings_entry_mapping.xml` 为重写稿，译文未经母语审校；其余新增翻译同样未经母语审校。
@@ -147,4 +170,5 @@
 
 - Android Preview Build 按指定手动触发时会把 `preview` 标签强移到当前提交，并在 `aiguozhi123456/Monica` 发布或更新一个 Development Preview 预发布。这是该工作流的既有副作用；本任务没有推送任何 `v*`/`V*` 标签，没有开 PR，也没有由本任务直接创建其他 Release。
 - 本地 `main` 已快进到上游 `e141bbd39`，但没有推送到 origin。是否同步由维护者决定。
+- 设备回归仅使用独立测试包与合成数据；未清除或覆盖原有 Monica 安装。测试包保留在设备上，维护者可在不需要时自行卸载。
 - F-Droid 独立仓库未同步。

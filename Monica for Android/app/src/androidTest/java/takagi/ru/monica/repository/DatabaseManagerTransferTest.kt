@@ -114,13 +114,14 @@ class DatabaseManagerTransferTest {
             val location = DatabaseManagerLocation(source)
             val rows = repo.browse(location).nodes.filter { it.type == MdbxStructureNodeType.ENTRY }
             val secondLogicalId = rows[1].id
-            val result = repo.transfer(location, DatabaseManagerLocation(ImportDestination.Local), rows.map { it.id }.toSet(), false) { done, _ ->
-                if (done == 1) {
-                    val projection = fixture.importedPasswords(source).single { it.replicaGroupId == secondLogicalId }
-                    val second = requireNotNull(fixture.passwords.getPasswordEntryById(projection.id))
-                    fixture.passwords.updatePasswordEntry(second.copy(username = "updated during transfer"))
-                }
-            }
+            val result = repo.transfer(location, DatabaseManagerLocation(ImportDestination.Local), rows.map { it.id }.toSet(), false,
+                onProgress = { done, _ ->
+                    if (done == 1) {
+                        val projection = fixture.importedPasswords(source).single { it.replicaGroupId == secondLogicalId }
+                        val second = requireNotNull(fixture.passwords.getPasswordEntryById(projection.id))
+                        fixture.passwords.updatePasswordEntry(second.copy(username = "updated during transfer"))
+                    }
+                })
             assertEquals(result.failures.toString(), 2, result.completed)
             assertEquals("updated during transfer", fixture.importedPasswords(ImportDestination.Local).single { it.title == rows[1].name }.username)
             assertTrue(repo.mdbx.nativeBrowser(source.databaseId).objects.isEmpty())

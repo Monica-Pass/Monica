@@ -66,26 +66,33 @@ class MultiPasswordMdbxPortabilityTest {
                     website = "https://example.invalid", passwordGroupId = "$prefix-group")) }
             val target = mdbx()
             model.movePasswordsToMdbxDatabaseAwait(ids, target.databaseId)
-            val before = db.passwordEntryDao().getAllPasswordEntriesSync().filter { it.id in ids }
+            val movedIds = db.passwordEntryDao().getAllPasswordEntriesSync()
+                .filter { it.mdbxDatabaseId == target.databaseId && it.title.startsWith(prefix) }
+                .map { it.id }
+            assertEquals(2, movedIds.size)
+            val before = db.passwordEntryDao().getAllPasswordEntriesSync().filter { it.id in movedIds }
             val edited = expected.map { "$it-edited" }
-            val done = CompletableDeferred<Long?>()
-            model.savePasswordsAcrossTargets(ids, before.first(), edited,
-                listOf(StorageTarget.Mdbx(target.databaseId)), onComplete = { done.complete(it) })
-            assertNotNull(withTimeout(30_000) { done.await() })
-            val native = mdbx.readStoredEntries(target.databaseId).filterNot { it.deleted }
-            assertEquals(2, native.size)
-            assertEquals(edited.toSet(), native.map { JSONObject(it.payloadJson).getString("password_plain") }.toSet())
-            val after = db.passwordEntryDao().getAllPasswordEntriesSync().filter { it.id in ids }
-            assertEquals(2, after.map { it.replicaGroupId }.distinct().size)
-            assertEquals(2, takagi.ru.monica.ui.screens.resolvePasswordDetailGroupPasswords(after.first(), after).size)
-            val expanded = edited + "third-synthetic-password"
-            val expandedDone = CompletableDeferred<Long?>()
-            model.savePasswordsAcrossTargets(ids, after.first(), expanded,
-                listOf(StorageTarget.Mdbx(target.databaseId)), onComplete = { expandedDone.complete(it) })
-            assertNotNull(withTimeout(30_000) { expandedDone.await() })
-            val expandedNative = mdbx.readStoredEntries(target.databaseId).filterNot { it.deleted }
-            assertEquals(3, expandedNative.size)
-            assertEquals(expanded.toSet(), expandedNative.map { JSONObject(it.payloadJson).getString("password_plain") }.toSet())
+            model.beginNativePasswordEditor().use {
+                movedIds.forEach { id -> model.getRawPasswordEntryById(id, forEdit = true) }
+                val done = CompletableDeferred<Long?>()
+                model.savePasswordsAcrossTargets(movedIds, before.first(), edited,
+                    listOf(StorageTarget.Mdbx(target.databaseId)), onComplete = { done.complete(it) })
+                assertNotNull(withTimeout(30_000) { done.await() })
+                val native = mdbx.readStoredEntries(target.databaseId).filterNot { it.deleted }
+                assertEquals(2, native.size)
+                assertEquals(edited.toSet(), native.map { JSONObject(it.payloadJson).getString("password_plain") }.toSet())
+                val after = db.passwordEntryDao().getAllPasswordEntriesSync().filter { it.id in movedIds }
+                assertEquals(2, after.map { it.replicaGroupId }.distinct().size)
+                assertEquals(2, takagi.ru.monica.ui.screens.resolvePasswordDetailGroupPasswords(after.first(), after).size)
+                val expanded = edited + "third-synthetic-password"
+                val expandedDone = CompletableDeferred<Long?>()
+                model.savePasswordsAcrossTargets(movedIds, after.first(), expanded,
+                    listOf(StorageTarget.Mdbx(target.databaseId)), onComplete = { expandedDone.complete(it) })
+                assertNotNull(withTimeout(30_000) { expandedDone.await() })
+                val expandedNative = mdbx.readStoredEntries(target.databaseId).filterNot { it.deleted }
+                assertEquals(3, expandedNative.size)
+                assertEquals(expanded.toSet(), expandedNative.map { JSONObject(it.payloadJson).getString("password_plain") }.toSet())
+            }
         }
     }
 
@@ -111,7 +118,9 @@ class MultiPasswordMdbxPortabilityTest {
             model.movePasswordsToMdbxDatabaseAwait(listOf(id), target.databaseId)
             val stored = mdbx.readStoredEntries(target.databaseId).single { !it.deleted }
             val legacy = buildJsonObject {
-                Json.parseToJsonElement(stored.payloadJson).jsonObject.forEach { (key, value) -> put(key, value) }
+                Json.parseToJsonElement(stored.payloadJson).jsonObject.forEach { (key, value) ->
+                    if (key != "monica_password_encoding") put(key, value)
+                }
                 put("password_plain", security.encryptData(expected[0]))
                 put("future_fields", Json.parseToJsonElement("""{"decimal":1.2345678901234567890123456789,"nested":[null,false,"keep"]}"""))
             }

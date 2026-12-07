@@ -112,3 +112,12 @@
 - **混合漏斗警告传播**：拆分批次、Monica 分类内联分支、KeePass `Result.failure`、分类文件夹传输与原生令牌补充传输都优先重抛回滚不完整或原生状态不确定警告；警告查找遍历 suppressed 与 cause，结果面使用专门的 22 语言文案，提示范围从“绑定”泛化为“原始条目状态”。
 - **投影刷新与归档恢复**：提交后的投影重建在 `NonCancellable` 中尽力执行，失败只记录、不覆盖原生移动结局，也不阻断剩余批次；数据库管理器直连保留已完成的 transfer report，取消后也展示部分结果，并按库尽力刷新。归档恢复逐项继续，缺失、已删除、并发改绑或写入失败分别记录，并按来源数据库汇总。恢复前比较原 KeePass/UUID、MDBX 数据库与稳定原生 objectId、Bitwarden ownership，非 MDBX 来源不会被误归档到已变更的库。已删源 id 不会重新归档；恢复不完整时呈现专门警告，取消路径将其作为 suppressed 保留。
 - **行为级回归**：新增原生提交后发布失败/取消、跨库里程碑去重与取消计数、归档恢复跳过失败行、投影刷新失败与取消安全、混合漏斗警告传播测试；补充 receipt/no-op、全量提交后继续批次、管理器 report 保留、非 MDBX ownership、稳定 MDBX objectId 与 suppressed/不确定警告守护。第四轮主题定向回归为 36 个测试类、235 例，0 失败、0 跳过。
+
+### 第五轮补充复查（2026-12-07，连接设备）
+
+- **设备测试编译遗漏**：`DatabaseManagerTransferTest` 仍使用旧的两参数 `onSourceCommitted` 回调，`assembleDebugAndroidTest` 失败。改为在 suspend `onProgress` 中修改来源；最初包在 `runBlocking` 里的改法会在原生提交锁内死锁，已保留失败日志并修正为锁外进度回调。
+- **可移植多层密文缺陷**：设备测试证明本地双重加密密码迁移到 MDBX 后仍含一层 `MDK|` 密文。`managerTransferPortable` 现在在写入前递归解开密码、验证器和卡片敏感字段，重新包装为单层；递归上限为 8，无法解开时拒绝迁移。该规范化仅用于本地 Room 来源，避免把 KeePass/MDBX/Bitwarden 的字面密文样文本误当本地多层密文。`MultiPasswordMdbxPortabilityTest.nestedLocalCiphertextMustNotEscapeIntoMdbx` 通过。
+- **旧设备测试假设修正**：移动后 Room 行 id 已改变，测试改为按目标库与标题查新行；旧载荷修复夹具移除新写入的 `monica_password_encoding=plaintext-v1` 标记，避免修复器按设计跳过。
+- **投影刷新认证会话缺陷**：真实设备上提交后刷新新建未认证 `SecurityManager`，触发 `SecureStorageUnavailableException`，导致目标投影缺失。`MdbxListTransfer.refresh` 改为复用 repository 当前已认证实例；`MdbxListTransferTest` 3/3 通过。
+- **设备回归结果**：`DatabaseManagerTransferTest` 14/14、`MdbxManagerSelectionTest` 4/4、`MdbxListTransferTest` 3/3、`MultiPasswordMdbxPortabilityTest` 选定 4/4 通过。`MdbxPasswordEditorInstrumentedTest` 12 个方法逐一运行时 11 例首次通过，1 例首次 session expired、单独复测通过；整类串行调用曾进程崩溃，未将复测冒过记为修复。正常界面冒烟受测试设备 Keystore 状态阻塞，完整设备回归与覆盖升级仍未执行。
+- **回归覆盖**：最终主题定向 JVM 回归为 37 个测试类、238 例，0 失败、0 跳过；新增投影刷新会话复用与可移植多层密文守护。

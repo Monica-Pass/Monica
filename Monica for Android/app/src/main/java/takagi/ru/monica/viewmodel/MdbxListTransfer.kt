@@ -13,7 +13,6 @@ import kotlinx.coroutines.withContext
 import takagi.ru.monica.credentialexchange.*
 import takagi.ru.monica.data.*
 import takagi.ru.monica.repository.*
-import takagi.ru.monica.security.SecurityManager
 
 internal class PasswordMovePartialSourcesException(
     val completed: Int,
@@ -245,7 +244,7 @@ internal class MdbxListTransfer(context: Context) {
             val vm = withContext(Dispatchers.Main) {
                 MdbxViewModel(app, repo.db.localMdbxDatabaseDao(), repo.db.mdbxRemoteSourceDao(), repo.db.passwordEntryDao(),
                     repo.db.secureItemDao(), repo.db.passkeyDao(), repo.db.attachmentDao(), repo.db.customFieldDao(),
-                    SecurityManager(app), backgroundOnly = true).also { store.put("projection", it) }
+                    repo.security, backgroundOnly = true).also { store.put("projection", it) }
             }
             vm.refreshManagerProjection(databaseId)
         } finally { withContext(NonCancellable + Dispatchers.Main) { store.clear() } }

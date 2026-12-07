@@ -578,9 +578,23 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
             PasswordRepository(repo.db.passwordEntryDao()), SecureItemRepository(repo.db.secureItemDao()), destinationFolder = targetFolder)
         writer.validate()
         val fields = password?.let { snapshot.fields[it.id].orEmpty() }.orEmpty()
-        val mappedPassword = password?.let { original -> original.copy(passwordGroupId = original.passwordGroupId?.let {
-            batch.passwordGroups.getOrPut(it) { UUID.randomUUID().toString() }
-        }) }
+        val normalizeLocalSensitiveValues = source.database.kind == ImportDestinationKind.LOCAL
+        val mappedPassword = password?.let { original ->
+            val mappedGroup = original.passwordGroupId?.let {
+                batch.passwordGroups.getOrPut(it) { UUID.randomUUID().toString() }
+            }
+            original.copy(
+                passwordGroupId = mappedGroup,
+                password = if (normalizeLocalSensitiveValues)
+                    repo.security.encryptData(managerDecryptStoredSensitiveValue(repo, original.password)) else original.password,
+                authenticatorKey = if (!normalizeLocalSensitiveValues || original.authenticatorKey.isBlank()) original.authenticatorKey else
+                    repo.security.encryptData(managerDecryptStoredSensitiveValue(repo, original.authenticatorKey)),
+                creditCardNumber = if (!normalizeLocalSensitiveValues || original.creditCardNumber.isBlank()) original.creditCardNumber else
+                    repo.security.encryptData(managerDecryptStoredSensitiveValue(repo, original.creditCardNumber)),
+                creditCardCVV = if (!normalizeLocalSensitiveValues || original.creditCardCVV.isBlank()) original.creditCardCVV else
+                    repo.security.encryptData(managerDecryptStoredSensitiveValue(repo, original.creditCardCVV)),
+            )
+        }
         val id = if (mappedPassword != null) writer.insertPassword(mappedPassword, fields) else writer.insertSecureItem(item!!)
         fields.forEachIndexed { order, field ->
             repo.db.customFieldDao().insert(CustomField(entryId = id, title = field.title, value = field.value,
@@ -712,6 +726,23 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
             }
         }
     } finally { attachmentBytes.forEach { it.second.fill(0) }; nativeCapture?.clear() }
+}
+
+private fun managerDecryptStoredSensitiveValue(repo: DatabaseManagerRepository, value: String): String {
+    if (value.isBlank()) return value
+    var current = value
+    repeat(8) {
+        val decoded = repo.security.decryptData(current)
+        if (decoded == current) {
+            check(!repo.security.looksLikeMonicaCiphertext(current)) { "Unresolved local ciphertext" }
+            return current
+        }
+        current = decoded
+    }
+    check(!repo.security.looksLikeMonicaCiphertext(current) && repo.security.decryptData(current) == current) {
+        "Local ciphertext nesting exceeds portable transfer limit"
+    }
+    return current
 }
 
 internal fun managerPasswordContent(value: PasswordEntry, plain: (String) -> String): PasswordEntry = value.copy(
