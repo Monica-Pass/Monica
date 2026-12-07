@@ -1,0 +1,208 @@
+package design.monica.details
+
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color as AndroidColor
+import android.os.Bundle
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import design.monica.details.chooser.ReviewChooserScreen
+import design.monica.details.designs.AtelierCapsuleScreen
+import design.monica.details.designs.FolioSheetScreen
+import design.monica.details.designs.ObsidianVaultScreen
+import design.monica.details.designs.PrismDeckScreen
+import design.monica.details.model.DesignVariant
+import design.monica.details.model.DetailFixtures
+import design.monica.details.model.ScenarioId
+import design.monica.details.theme.DesignPreviewTheme
+
+private const val CAPTURE_DENSITY_DPI = 480
+
+private data class LaunchConfig(
+    val directVariant: DesignVariant?,
+    val scenario: ScenarioId,
+    val dark: Boolean,
+    val fontScale: Float,
+    val rtl: Boolean,
+)
+
+class PreviewActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        val overrideConfig = Configuration(newBase.resources.configuration).apply {
+            densityDpi = CAPTURE_DENSITY_DPI
+        }
+        super.attachBaseContext(newBase.createConfigurationContext(overrideConfig))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val launch = parseLaunchConfig(intent)
+        applySystemBars(dark = launch.dark, isHeroDarkTop = launch.directVariant == DesignVariant.FOLIO_SHEET)
+        window.decorView.layoutDirection = if (launch.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+
+        setContent {
+            PreviewRoot(
+                initialConfig = launch,
+                onUpdateSystemBars = { isDark, forceDarkTopIcons ->
+                    applySystemBars(dark = isDark, isHeroDarkTop = forceDarkTopIcons)
+                },
+                onUpdateRtl = { isRtl ->
+                    window.decorView.layoutDirection =
+                        if (isRtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                },
+                onFinishDirect = { finish() },
+            )
+        }
+    }
+
+    private fun applySystemBars(dark: Boolean, isHeroDarkTop: Boolean) {
+        val statusStyle = if (dark || isHeroDarkTop) {
+            SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        }
+        val navStyle = if (dark) {
+            SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = statusStyle, navigationBarStyle = navStyle)
+    }
+
+    private fun parseLaunchConfig(intent: Intent?): LaunchConfig {
+        val variantExtra: DesignVariant? = if (intent?.hasExtra("variant") == true) {
+            val rawInt = intent.getIntExtra("variant", Int.MIN_VALUE)
+            val resolved = if (rawInt != Int.MIN_VALUE) {
+                rawInt
+            } else {
+                intent.getStringExtra("variant")?.trim()?.toIntOrNull()
+            }
+            resolved?.let(DesignVariant::fromIndex)
+        } else {
+            null
+        }
+
+        val scenario = ScenarioId.fromKey(intent?.getStringExtra("scenario"))
+        val dark = readBooleanExtra(intent, "dark", defaultValue = false)
+        val fontScale = readFloatExtra(intent, "fontScale", defaultValue = 1f).coerceIn(0.6f, 2.2f)
+        val rtl = readBooleanExtra(intent, "rtl", defaultValue = false)
+
+        return LaunchConfig(
+            directVariant = variantExtra,
+            scenario = scenario,
+            dark = dark,
+            fontScale = fontScale,
+            rtl = rtl,
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readBooleanExtra(intent: Intent?, key: String, defaultValue: Boolean): Boolean {
+        if (intent == null || !intent.hasExtra(key)) return defaultValue
+        val extras = intent.extras ?: return defaultValue
+        return when (val raw = extras.get(key)) {
+            is Boolean -> raw
+            is String -> raw.equals("true", ignoreCase = true) || raw == "1"
+            is Number -> raw.toInt() != 0
+            else -> defaultValue
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readFloatExtra(intent: Intent?, key: String, defaultValue: Float): Float {
+        if (intent == null || !intent.hasExtra(key)) return defaultValue
+        val extras = intent.extras ?: return defaultValue
+        return when (val raw = extras.get(key)) {
+            is Float -> raw
+            is Double -> raw.toFloat()
+            is Int -> raw.toFloat()
+            is String -> raw.trim().toFloatOrNull() ?: defaultValue
+            else -> defaultValue
+        }
+    }
+}
+
+@Composable
+private fun PreviewRoot(
+    initialConfig: LaunchConfig,
+    onUpdateSystemBars: (dark: Boolean, forceDarkTopIcons: Boolean) -> Unit,
+    onUpdateRtl: (rtl: Boolean) -> Unit,
+    onFinishDirect: () -> Unit,
+) {
+    var activeVariant by remember { mutableStateOf(initialConfig.directVariant) }
+    var activeScenario by remember { mutableStateOf(initialConfig.scenario) }
+    var darkTheme by remember { mutableStateOf(initialConfig.dark) }
+    var fontScale by remember { mutableFloatStateOf(initialConfig.fontScale) }
+    var rtl by remember { mutableStateOf(initialConfig.rtl) }
+
+    val baseDensity = LocalDensity.current
+    val effectiveDensity = remember(baseDensity.density, fontScale) {
+        Density(density = CAPTURE_DENSITY_DPI / 160f, fontScale = fontScale)
+    }
+    val effectiveDirection = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+    SideEffect {
+        onUpdateSystemBars(darkTheme, activeVariant == DesignVariant.FOLIO_SHEET)
+        onUpdateRtl(rtl)
+    }
+
+    CompositionLocalProvider(
+        LocalDensity provides effectiveDensity,
+        LocalLayoutDirection provides effectiveDirection,
+    ) {
+        val currentVariant = activeVariant
+        if (currentVariant != null) {
+            BackHandler(enabled = initialConfig.directVariant == null) {
+                activeVariant = null
+            }
+            val fixture = remember(activeScenario) { DetailFixtures.forScenario(activeScenario) }
+            DesignPreviewTheme(variant = currentVariant, darkTheme = darkTheme) {
+                val handleBack: () -> Unit = {
+                    if (initialConfig.directVariant == null) {
+                        activeVariant = null
+                    } else {
+                        onFinishDirect()
+                    }
+                }
+                when (currentVariant) {
+                    DesignVariant.ATELIER_CAPSULE -> AtelierCapsuleScreen(fixture = fixture, onBack = handleBack)
+                    DesignVariant.PRISM_DECK -> PrismDeckScreen(fixture = fixture, onBack = handleBack)
+                    DesignVariant.FOLIO_SHEET -> FolioSheetScreen(fixture = fixture, onBack = handleBack)
+                    DesignVariant.OBSIDIAN_VAULT -> ObsidianVaultScreen(fixture = fixture, onBack = handleBack)
+                }
+            }
+        } else {
+            DesignPreviewTheme(variant = DesignVariant.ATELIER_CAPSULE, darkTheme = darkTheme) {
+                ReviewChooserScreen(
+                    selectedScenario = activeScenario,
+                    onSelectScenario = { activeScenario = it },
+                    darkTheme = darkTheme,
+                    onToggleDark = { darkTheme = it },
+                    fontScale = fontScale,
+                    onSelectFontScale = { fontScale = it },
+                    rtl = rtl,
+                    onToggleRtl = { rtl = it },
+                    onOpenVariant = { activeVariant = it },
+                )
+            }
+        }
+    }
+}
