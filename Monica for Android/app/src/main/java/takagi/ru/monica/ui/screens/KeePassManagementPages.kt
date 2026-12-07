@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -485,7 +484,6 @@ private fun KeePassExpressiveEmptyCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = databaseManagementCardSurfaceColor(),
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.22f)),
     ) {
         Column(
             modifier = Modifier
@@ -593,14 +591,22 @@ private fun KeePassExpressiveVaultCard(
         creationOptions.cipherAlgorithm.toReadableLabel(),
     ).joinToString(" · ")
 
-    val borderTint by animateColorAsState(
-        targetValue = when {
-            hasWarning -> colors.error.copy(alpha = if (expanded) 0.42f else 0.28f)
-            database.isDefault -> colors.primary.copy(alpha = if (expanded) 0.34f else 0.20f)
-            else -> colors.outlineVariant.copy(alpha = if (expanded) 0.32f else 0.16f)
-        },
+    val cardBg by animateColorAsState(
+        targetValue = databaseManagementTintedCardSurfaceColor(
+            warning = hasWarning,
+            emphasized = database.isDefault,
+            expanded = expanded,
+        ),
         animationSpec = colorSpec,
-        label = "kpVaultCardBorder",
+        label = "kpVaultCardBg",
+    )
+    val innerTileBg by animateColorAsState(
+        targetValue = databaseManagementTintedInnerTileColor(
+            warning = hasWarning,
+            emphasized = database.isDefault,
+        ),
+        animationSpec = colorSpec,
+        label = "kpVaultInnerTileBg",
     )
 
     val headerInteractionSource = remember { MutableInteractionSource() }
@@ -640,11 +646,10 @@ private fun KeePassExpressiveVaultCard(
             .fillMaxWidth()
             .testTag("keepass_database_${database.id}")
             .clip(cardShape)
-            .indication(headerInteractionSource, ripple(color = colors.primary)),
+            .indication(headerInteractionSource, ripple(color = if (hasWarning) colors.error else colors.primary)),
         shape = cardShape,
-        color = databaseManagementCardSurfaceColor(),
+        color = cardBg,
         contentColor = colors.onSurface,
-        border = BorderStroke(1.dp, borderTint),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -782,58 +787,54 @@ private fun KeePassExpressiveVaultCard(
                         .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // Stage 0: Connected M3E Action Bar
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .databaseManagementStaggerEntrance(motion, stage = 0),
-                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        DatabaseManagementConnectedActionButton(
-                            label = stringResource(R.string.keepass_native_open_manager),
-                            icon = Icons.Rounded.AccountTree,
-                            radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false),
-                            onClick = onOpenNativeManager,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("keepass_card_browse_${database.id}"),
-                        )
+                    // Stage 0: Responsive Connected M3E Action Bar
+                    val syncNowLabel = stringResource(R.string.sync_now)
+                    val setDefaultLabel = stringResource(R.string.set_as_default)
+                    val removeDatabaseLabel = stringResource(R.string.remove_database)
+                    val secondaryActions = buildList {
                         if (isRemote) {
-                            DatabaseManagementConnectedIconButton(
-                                icon = Icons.Rounded.Sync,
-                                contentDescription = stringResource(R.string.sync_now),
-                                radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = false),
-                                containerColor = colors.secondaryContainer,
-                                contentColor = colors.onSecondaryContainer,
-                                enabled = !isSyncing,
-                                busy = isSyncing,
-                                onClick = onSyncRemote,
-                                modifier = Modifier.width(48.dp),
+                            add(
+                                DatabaseManagementVaultSecondaryAction(
+                                    icon = Icons.Rounded.Sync,
+                                    contentDescription = syncNowLabel,
+                                    containerColor = colors.secondaryContainer,
+                                    contentColor = colors.onSecondaryContainer,
+                                    enabled = !isSyncing,
+                                    busy = isSyncing,
+                                    onClick = onSyncRemote,
+                                )
                             )
                         }
                         if (!database.isDefault) {
-                            DatabaseManagementConnectedIconButton(
-                                icon = Icons.Outlined.StarOutline,
-                                contentDescription = stringResource(R.string.set_as_default),
-                                radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = false),
-                                containerColor = databaseManagementInnerTileColor(),
-                                contentColor = colors.primary,
-                                onClick = onSetDefault,
-                                modifier = Modifier.width(48.dp),
+                            add(
+                                DatabaseManagementVaultSecondaryAction(
+                                    icon = Icons.Outlined.StarOutline,
+                                    contentDescription = setDefaultLabel,
+                                    containerColor = innerTileBg,
+                                    contentColor = colors.primary,
+                                    onClick = onSetDefault,
+                                )
                             )
                         }
-                        DatabaseManagementConnectedIconButton(
-                            icon = Icons.Outlined.Delete,
-                            contentDescription = stringResource(R.string.remove_database),
-                            radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = true),
-                            containerColor = databaseManagementInnerTileColor(),
-                            contentColor = colors.error,
-                            rippleColor = colors.error,
-                            onClick = onRequestDelete,
-                            modifier = Modifier.width(48.dp),
+                        add(
+                            DatabaseManagementVaultSecondaryAction(
+                                icon = Icons.Outlined.Delete,
+                                contentDescription = removeDatabaseLabel,
+                                containerColor = innerTileBg,
+                                contentColor = colors.error,
+                                rippleColor = colors.error,
+                                onClick = onRequestDelete,
+                            )
                         )
                     }
+                    DatabaseManagementVaultActionBar(
+                        primaryLabel = stringResource(R.string.keepass_native_open_manager),
+                        primaryIcon = Icons.Rounded.AccountTree,
+                        onPrimaryClick = onOpenNativeManager,
+                        secondaryActions = secondaryActions,
+                        primaryModifier = Modifier.testTag("keepass_card_browse_${database.id}"),
+                        modifier = Modifier.databaseManagementStaggerEntrance(motion, stage = 0),
+                    )
 
                     // Stage 1: Inline Alert Banner (Conflict / Verification Failed / External Permission)
                     val hasAlert = isConflict || isVerificationFailed || needsPermissionRepair
@@ -877,6 +878,7 @@ private fun KeePassExpressiveVaultCard(
                             first = true,
                             last = !isRemote,
                             accentIcon = true,
+                            containerColor = innerTileBg,
                             onClick = onOpenDetail,
                             modifier = Modifier.testTag("keepass_card_details_${database.id}"),
                         )
@@ -890,6 +892,7 @@ private fun KeePassExpressiveVaultCard(
                                 enabled = !isSyncing,
                                 busy = isSyncing,
                                 destructive = isConflict,
+                                containerColor = innerTileBg,
                                 onClick = { if (isConflict) onResolveConflict() else onSyncRemote() },
                             )
                         }
@@ -1053,18 +1056,10 @@ private fun KeePassDatabaseTile(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().testTag("keepass_database_${database.id}"),
         colors = CardDefaults.cardColors(
-            containerColor = if (database.isDefault) {
-                colors.primaryContainer
-            } else {
-                databaseManagementCardSurfaceColor()
-            }
-        ),
-        border = BorderStroke(
-            width = 1.dp,
-            color = when {
-                warning -> colors.error.copy(alpha = 0.34f)
-                database.isDefault -> colors.primary.copy(alpha = 0.26f)
-                else -> colors.outlineVariant.copy(alpha = 0.22f)
+            containerColor = when {
+                warning -> databaseManagementTintedCardSurfaceColor(warning = true)
+                database.isDefault -> colors.primaryContainer
+                else -> databaseManagementCardSurfaceColor()
             }
         ),
     ) {
@@ -1075,8 +1070,8 @@ private fun KeePassDatabaseTile(
             status = if (remote && failed) "$status\n${keePassVerificationLabel(verificationState)}" else status,
             warning = warning,
             metrics = metrics,
-            titleColor = if (database.isDefault) colors.onPrimaryContainer else colors.onSurface,
-            statusColor = if (database.isDefault) colors.onPrimaryContainer.copy(alpha = 0.85f) else colors.onSurfaceVariant,
+            titleColor = if (database.isDefault && !warning) colors.onPrimaryContainer else colors.onSurface,
+            statusColor = if (database.isDefault && !warning) colors.onPrimaryContainer.copy(alpha = 0.85f) else colors.onSurfaceVariant,
             reserveActionSlot = reserveConflictActionSlot,
             actionLabel = stringResource(R.string.keepass_conflict_review),
             onAction = if (conflict) onResolveConflict else null,

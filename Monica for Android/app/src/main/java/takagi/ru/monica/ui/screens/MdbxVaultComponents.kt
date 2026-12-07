@@ -2,7 +2,6 @@ package takagi.ru.monica.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -160,10 +159,14 @@ internal fun MdbxUnlockMethodSection(
     val motionEnabled = databaseManagementMotionEnabled()
     val colors = MaterialTheme.colorScheme
     val colorSpec = if (motionEnabled) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
-    val borderColor by animateColorAsState(
-        targetValue = if (expanded) colors.primary.copy(alpha = 0.28f) else colors.outlineVariant.copy(alpha = 0.18f),
+    val containerBg by animateColorAsState(
+        targetValue = if (embedded) {
+            databaseManagementTintedInnerTileColor(emphasized = expanded)
+        } else {
+            databaseManagementTintedCardSurfaceColor(expanded = expanded)
+        },
         animationSpec = colorSpec,
-        label = "mdbxUnlockBorder",
+        label = "mdbxUnlockContainerBg",
     )
 
     val methods = buildList {
@@ -242,14 +245,10 @@ internal fun MdbxUnlockMethodSection(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)
                         .databaseManagementStaggerEntrance(motion, stage = 0),
                     verticalArrangement = Arrangement.spacedBy(DatabaseManagementGroupSpacing),
                 ) {
-                    HorizontalDivider(
-                        color = colors.outlineVariant.copy(alpha = 0.24f),
-                        modifier = Modifier.padding(bottom = 6.dp),
-                    )
                     methods.forEachIndexed { index, (method, icon, description) ->
                         val isSelected = unlockMethod == method
                         val optionShape = settingsSectionItemShape(index, methods.size)
@@ -329,13 +328,12 @@ internal fun MdbxUnlockMethodSection(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MdbxFieldShape,
-            color = databaseManagementInnerTileColor(),
-            border = BorderStroke(1.dp, borderColor),
+            color = containerBg,
         ) { Column(content = content) }
     } else {
         MdbxCard(
             modifier = Modifier.fillMaxWidth(),
-            border = BorderStroke(1.dp, borderColor),
+            colors = CardDefaults.cardColors(containerColor = containerBg),
             content = content
         )
     }
@@ -455,7 +453,6 @@ internal fun MdbxKeyFileSection(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MdbxFieldShape,
                 color = databaseManagementInnerTileColor(),
-                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.18f)),
             ) { Column(content = content) }
         } else {
             MdbxCard(modifier = Modifier.fillMaxWidth(), content = content)

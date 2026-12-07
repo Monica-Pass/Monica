@@ -174,6 +174,74 @@ internal fun databaseManagementInnerTileColor(): Color {
     }
 }
 
+/**
+ * Borderless Material 3 Expressive tonal surface ladder for cards that express
+ * warning/conflict, default/emphasized, and expanded states through surface fill
+ * rather than outer stroke borders.
+ */
+@Composable
+internal fun databaseManagementTintedCardSurfaceColor(
+    warning: Boolean = false,
+    emphasized: Boolean = false,
+    expanded: Boolean = false,
+): Color {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.surface.luminance() < 0.5f
+    val base = databaseManagementCardSurfaceColor()
+    return when {
+        warning -> lerp(
+            base,
+            scheme.errorContainer,
+            if (dark) {
+                if (expanded) 0.30f else 0.22f
+            } else {
+                if (expanded) 0.34f else 0.24f
+            },
+        )
+        emphasized -> lerp(
+            base,
+            scheme.primaryContainer,
+            if (dark) {
+                if (expanded) 0.26f else 0.18f
+            } else {
+                if (expanded) 0.24f else 0.16f
+            },
+        )
+        expanded -> if (dark) {
+            lerp(scheme.surfaceContainerLow, scheme.surfaceContainer, 0.85f)
+        } else {
+            lerp(base, scheme.primaryContainer, 0.08f)
+        }
+        else -> base
+    }
+}
+
+/**
+ * Matching nested tile surface for inner menu rows and secondary action buttons
+ * placed inside a tinted or neutral expressive management card.
+ */
+@Composable
+internal fun databaseManagementTintedInnerTileColor(
+    warning: Boolean = false,
+    emphasized: Boolean = false,
+): Color {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.surface.luminance() < 0.5f
+    return when {
+        warning -> if (dark) {
+            lerp(scheme.surfaceContainer, scheme.errorContainer, 0.40f)
+        } else {
+            lerp(scheme.surfaceContainerLowest, scheme.errorContainer, 0.48f)
+        }
+        emphasized -> if (dark) {
+            lerp(scheme.surfaceContainer, scheme.primaryContainer, 0.34f)
+        } else {
+            lerp(scheme.surfaceContainerLowest, scheme.primaryContainer, 0.36f)
+        }
+        else -> databaseManagementInnerTileColor()
+    }
+}
+
 @Immutable
 internal data class DatabaseManagementCornerRadii(
     val topStart: Dp,
@@ -954,6 +1022,7 @@ internal fun DatabaseManagementConnectedActionButton(
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     rippleColor: Color = MaterialTheme.colorScheme.primary,
+    maxLines: Int = 2,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -1027,7 +1096,7 @@ internal fun DatabaseManagementConnectedActionButton(
                 fontWeight = FontWeight.SemiBold,
                 color = animatedFg,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }

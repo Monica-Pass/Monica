@@ -2,19 +2,20 @@ package takagi.ru.monica.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,17 +50,17 @@ fun MdbxEngineTypeSection(
     val motionEnabled = databaseManagementMotionEnabled()
     val colors = MaterialTheme.colorScheme
     val colorSpec = if (motionEnabled) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
-    val borderColor by animateColorAsState(
-        targetValue = if (expanded) colors.primary.copy(alpha = 0.28f) else colors.outlineVariant.copy(alpha = 0.18f),
+    val cardBg by animateColorAsState(
+        targetValue = databaseManagementTintedCardSurfaceColor(expanded = expanded),
         animationSpec = colorSpec,
-        label = "mdbxEngineBorder",
+        label = "mdbxEngineCardBg",
     )
     val engineLabel = if (selectedEngine == MdbxEngineType.KOTLIN_MDBX1) "MDBX 1" else "MDBX 2"
     val summary = listOfNotNull(engineLabel, selectedTigaMode?.label).joinToString(" · ")
 
     MdbxCard(
         modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, borderColor),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -113,11 +114,10 @@ fun MdbxEngineTypeSection(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
                         .databaseManagementStaggerEntrance(motion, stage = 0),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.24f))
                     Text(
                         strings.get(R.string.mdbx_ui_database_engine),
                         style = MaterialTheme.typography.labelLarge,
@@ -176,7 +176,7 @@ fun MdbxEngineTypeSection(
                     )
 
                     if (selectedTigaMode != null && onTigaModeChange != null) {
-                        HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.24f))
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             stringResource(R.string.mdbx_tiga_section),
                             style = MaterialTheme.typography.labelLarge,

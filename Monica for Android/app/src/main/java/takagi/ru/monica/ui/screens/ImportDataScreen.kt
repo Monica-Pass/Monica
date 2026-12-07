@@ -23,7 +23,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -883,16 +882,6 @@ fun ImportDataScreen(
                         morphOnPolygonChange = true,
                         onClick = { choosingCsvFormat = false; showFormatChooser = true },
                     )
-                    if (effectiveImportType == "monica_zip" || effectiveImportType == "kdbx") {
-                        TransferTonalNoticeCard(
-                            text = stringResource(
-                                if (effectiveImportType == "kdbx") R.string.exchange_native_kdbx_notice
-                                else R.string.exchange_zip_target_notice
-                            ),
-                            icon = if (effectiveImportType == "kdbx") Icons.Default.Key else Icons.Default.Info,
-                            iconPolygon = if (effectiveImportType == "kdbx") MaterialShapes.Gem else MaterialShapes.Circle,
-                        )
-                    }
                 }
 
                 if (effectiveImportType == "steam") {
@@ -1098,11 +1087,6 @@ fun ImportDataScreen(
                             enabled = !isImporting,
                             shape = RoundedCornerShape(28.dp),
                             color = dropzoneColor,
-                            border = if (hasFile) {
-                                null
-                            } else {
-                                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-                            },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
@@ -1168,11 +1152,6 @@ fun ImportDataScreen(
                             }
                         }
 
-                        TransferTonalNoticeCard(
-                            text = stringResource(R.string.import_data_notice),
-                            icon = Icons.Default.Info,
-                            iconPolygon = MaterialShapes.Circle,
-                        )
                     }
                 }
             } // Files

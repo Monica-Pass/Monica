@@ -31,7 +31,7 @@ internal fun MdbxCard(
     modifier: Modifier = Modifier,
     shape: Shape = MdbxPanelShape,
     colors: CardColors = CardDefaults.cardColors(containerColor = databaseManagementCardSurfaceColor()),
-    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.16f)),
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit
 ) = DatabaseManagementCard(modifier, shape, colors, border, content)
 
@@ -42,7 +42,7 @@ internal fun MdbxCard(
     enabled: Boolean = true,
     shape: Shape = MdbxPanelShape,
     colors: CardColors = CardDefaults.cardColors(containerColor = databaseManagementCardSurfaceColor()),
-    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.16f)),
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit
 ) = DatabaseManagementCard(onClick, modifier, enabled, shape, colors, border, content)
 

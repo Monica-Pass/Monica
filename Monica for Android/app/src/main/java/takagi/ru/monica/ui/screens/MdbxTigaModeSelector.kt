@@ -12,7 +12,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -154,7 +153,6 @@ internal fun MdbxTigaModeSelector(
             .testTag("tiga_selector"),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, accent.copy(alpha = if (dark) 0.34f else 0.24f)),
     ) {
         Column(
             modifier = Modifier
@@ -244,21 +242,21 @@ internal fun MdbxTigaModeSelector(
                             )
                             val pillBg by animateColorAsState(
                                 targetValue = if (isSelected) {
-                                    accent.copy(alpha = if (dark) 0.24f else 0.16f)
+                                    accent
                                 } else {
-                                    MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.34f else 0.60f)
+                                    MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.42f else 0.72f)
                                 },
                                 animationSpec = if (reducedMotion) snap() else spring(),
                                 label = "tigaPillBg_${mode.name}",
                             )
-                            val pillBorder by animateColorAsState(
+                            val pillFg by animateColorAsState(
                                 targetValue = if (isSelected) {
-                                    accent.copy(alpha = if (dark) 0.48f else 0.36f)
+                                    tintBase
                                 } else {
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.16f)
+                                    MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                                 animationSpec = if (reducedMotion) snap() else spring(),
-                                label = "tigaPillBorder_${mode.name}",
+                                label = "tigaPillFg_${mode.name}",
                             )
                             Surface(
                                 modifier = Modifier
@@ -270,7 +268,7 @@ internal fun MdbxTigaModeSelector(
                                     },
                                 shape = pillShape,
                                 color = pillBg,
-                                border = BorderStroke(1.dp, pillBorder),
+                                contentColor = pillFg,
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -280,7 +278,7 @@ internal fun MdbxTigaModeSelector(
                                         .clickable(
                                             role = Role.RadioButton,
                                             interactionSource = pillInteraction,
-                                            indication = ripple(color = accent),
+                                            indication = ripple(color = if (isSelected) tintBase else accent),
                                             onClick = { select(mode) },
                                         )
                                         .testTag("tiga_mode_${mode.name}")
@@ -292,7 +290,7 @@ internal fun MdbxTigaModeSelector(
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                         textAlign = TextAlign.Center,
-                                        color = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = pillFg,
                                     )
                                 }
                             }

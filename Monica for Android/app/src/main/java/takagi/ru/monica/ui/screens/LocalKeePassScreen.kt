@@ -8,7 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -587,7 +586,6 @@ private fun OperationStatusBar(state: LocalKeePassViewModel.OperationState) {
     Surface(
         color = backgroundColor,
         shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.14f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -666,16 +664,15 @@ private fun StorageLocationOption(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = if (selected)
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.primaryContainer
         else
             databaseManagementCardSurfaceColor(),
-        border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-        ),
+        contentColor = if (selected)
+            MaterialTheme.colorScheme.onPrimaryContainer
+        else
+            MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -797,9 +794,11 @@ internal fun KeePassDatabaseDetailBottomSheet(
             DatabaseManagementCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (verificationFailed) colors.error.copy(alpha = 0.3f) else colors.outlineVariant.copy(alpha = 0.22f)
+                colors = CardDefaults.cardColors(
+                    containerColor = databaseManagementTintedCardSurfaceColor(
+                        warning = verificationFailed,
+                        emphasized = database.isDefault,
+                    ),
                 ),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -848,57 +847,63 @@ internal fun KeePassDatabaseDetailBottomSheet(
                         }
                     }
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = colors.outlineVariant.copy(alpha = 0.22f),
-                    )
-
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = databaseManagementTintedInnerTileColor(
+                            warning = verificationFailed,
+                            emphasized = database.isDefault,
+                        ),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            if (verificationState is LocalKeePassViewModel.VerificationState.Verifying) {
-                                DatabaseManagementExpressiveSpinner(
-                                    color = colors.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            } else {
-                                Icon(
-                                    if (verificationFailed) Icons.Default.Warning else Icons.Default.VerifiedUser,
-                                    contentDescription = null,
-                                    tint = if (verificationFailed) colors.error else colors.primary,
-                                    modifier = Modifier.size(20.dp),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                if (verificationState is LocalKeePassViewModel.VerificationState.Verifying) {
+                                    DatabaseManagementExpressiveSpinner(
+                                        color = colors.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                } else {
+                                    Icon(
+                                        if (verificationFailed) Icons.Default.Warning else Icons.Default.VerifiedUser,
+                                        contentDescription = null,
+                                        tint = if (verificationFailed) colors.error else colors.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                                Text(
+                                    keePassVerificationLabel(verificationState),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (verificationFailed) colors.error else colors.onSurface,
                                 )
                             }
-                            Text(
-                                keePassVerificationLabel(verificationState),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (verificationFailed) colors.error else colors.onSurface,
-                            )
-                        }
-                        if (verificationState is LocalKeePassViewModel.VerificationState.Verified) {
-                            Text(
-                                stringResource(R.string.local_keepass_decrypt_time_value, verificationState.decryptTimeMs),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                        if (verificationState is LocalKeePassViewModel.VerificationState.Failed) {
-                            Text(
-                                verificationState.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.error,
-                            )
-                            FilledTonalButton(
-                                onClick = { showVerifyDialog = true },
-                                shapes = ButtonDefaults.shapes(),
-                            ) {
-                                Text(stringResource(R.string.local_keepass_repair_credentials), fontWeight = FontWeight.SemiBold)
+                            if (verificationState is LocalKeePassViewModel.VerificationState.Verified) {
+                                Text(
+                                    stringResource(R.string.local_keepass_decrypt_time_value, verificationState.decryptTimeMs),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                            if (verificationState is LocalKeePassViewModel.VerificationState.Failed) {
+                                Text(
+                                    verificationState.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.error,
+                                )
+                                FilledTonalButton(
+                                    onClick = { showVerifyDialog = true },
+                                    shapes = ButtonDefaults.shapes(),
+                                ) {
+                                    Text(stringResource(R.string.local_keepass_repair_credentials), fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                     }

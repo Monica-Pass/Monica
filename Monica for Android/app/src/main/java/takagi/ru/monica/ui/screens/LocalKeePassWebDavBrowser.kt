@@ -5,7 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -215,14 +214,14 @@ fun KeepassWebDavBrowserBottomSheet(
         else -> colors.onSecondaryContainer
     }
 
-    val credentialsBorder by animateColorAsState(
-        targetValue = when {
-            connectionState == KeepassWebDavConnectionState.Failed -> colors.error.copy(alpha = 0.34f)
-            isConnected && !credentialsExpanded -> colors.primary.copy(alpha = 0.26f)
-            else -> colors.outlineVariant.copy(alpha = 0.20f)
-        },
+    val credentialsCardBg by animateColorAsState(
+        targetValue = databaseManagementTintedCardSurfaceColor(
+            warning = connectionState == KeepassWebDavConnectionState.Failed,
+            emphasized = isConnected && !credentialsExpanded,
+            expanded = credentialsExpanded,
+        ),
         animationSpec = colorSpec,
-        label = "kpWebDavCredsBorder",
+        label = "kpWebDavCredsBg",
     )
 
     DatabaseManagementFormSheet(
@@ -318,7 +317,7 @@ fun KeepassWebDavBrowserBottomSheet(
         DatabaseManagementCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, credentialsBorder),
+            colors = CardDefaults.cardColors(containerColor = credentialsCardBg),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -384,11 +383,9 @@ fun KeepassWebDavBrowserBottomSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.24f))
-
                         OutlinedTextField(
                             saveTextState = false,
                             shape = DatabaseManagementFieldShape,
@@ -540,8 +537,6 @@ fun KeepassWebDavBrowserBottomSheet(
                             )
                         }
                     }
-
-                    HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.22f))
 
                     when {
                         isLoadingEntries -> {

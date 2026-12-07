@@ -32,7 +32,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -1127,14 +1126,24 @@ private fun MdbxMigrationDialog(
                             strings.get(R.string.mdbx_ui_migration_source_preserved),
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        HorizontalDivider()
-                        MigrationSummaryLine(strings.get(R.string.folder_generic), preview.folderCount.toString())
-                        MigrationSummaryLine(strings.get(R.string.mdbx_ui_active_entries), preview.activeEntryCount.toString())
-                        MigrationSummaryLine(strings.get(R.string.mdbx_ui_deletion_records), preview.deletedEntryCount.toString())
-                        MigrationSummaryLine(
-                            strings.get(R.string.attachments),
-                            strings.get(R.string.mdbx_ui_attachment_count_and_size, preview.attachmentCount, formatBytes(preview.attachmentBytes))
-                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = databaseManagementInnerTileColor(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                MigrationSummaryLine(strings.get(R.string.folder_generic), preview.folderCount.toString())
+                                MigrationSummaryLine(strings.get(R.string.mdbx_ui_active_entries), preview.activeEntryCount.toString())
+                                MigrationSummaryLine(strings.get(R.string.mdbx_ui_deletion_records), preview.deletedEntryCount.toString())
+                                MigrationSummaryLine(
+                                    strings.get(R.string.attachments),
+                                    strings.get(R.string.mdbx_ui_attachment_count_and_size, preview.attachmentCount, formatBytes(preview.attachmentBytes))
+                                )
+                            }
+                        }
                         preview.warnings.forEach { warning ->
                             MigrationNoticeLine(
                                 icon = Icons.Default.Info,
@@ -1833,7 +1842,6 @@ private fun MdbxExpressiveEmptyCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = databaseManagementCardSurfaceColor(),
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.22f)),
     ) {
         Column(
             modifier = Modifier
@@ -1949,14 +1957,22 @@ private fun MdbxExpressiveVaultCard(
     val hasWarning = conflictCount > 0 || healthIssueCount > 0 || diagnostics?.isReadable == false ||
         status == MdbxSyncStatus.FAILED.name || status == MdbxSyncStatus.CONFLICT.name || !database.isUsable
 
-    val borderTint by animateColorAsState(
-        targetValue = when {
-            hasWarning -> colors.error.copy(alpha = if (expanded) 0.42f else 0.28f)
-            isDefault -> colors.primary.copy(alpha = if (expanded) 0.34f else 0.20f)
-            else -> colors.outlineVariant.copy(alpha = if (expanded) 0.32f else 0.16f)
-        },
+    val cardBg by animateColorAsState(
+        targetValue = databaseManagementTintedCardSurfaceColor(
+            warning = hasWarning,
+            emphasized = isDefault,
+            expanded = expanded,
+        ),
         animationSpec = colorSpec,
-        label = "mdbxVaultCardBorder",
+        label = "mdbxVaultCardBg",
+    )
+    val innerTileBg by animateColorAsState(
+        targetValue = databaseManagementTintedInnerTileColor(
+            warning = hasWarning,
+            emphasized = isDefault,
+        ),
+        animationSpec = colorSpec,
+        label = "mdbxVaultInnerTileBg",
     )
 
     val headerInteractionSource = remember { MutableInteractionSource() }
@@ -1997,11 +2013,10 @@ private fun MdbxExpressiveVaultCard(
             .fillMaxWidth()
             .testTag("mdbx_database_${database.id}")
             .clip(cardShape)
-            .indication(headerInteractionSource, ripple(color = colors.primary)),
+            .indication(headerInteractionSource, ripple(color = if (hasWarning) colors.error else colors.primary)),
         shape = cardShape,
-        color = databaseManagementCardSurfaceColor(),
+        color = cardBg,
         contentColor = colors.onSurface,
-        border = BorderStroke(1.dp, borderTint),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -2133,81 +2148,78 @@ private fun MdbxExpressiveVaultCard(
                         .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // Stage 0: Connected M3E Action Button Group
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .databaseManagementStaggerEntrance(motion, stage = 0),
-                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        when {
-                            !database.isUsable && onMigrate != null -> {
-                                DatabaseManagementConnectedActionButton(
-                                    label = strings.get(R.string.mdbx_legacy_upgrade_action),
-                                    icon = Icons.Default.SwapHoriz,
-                                    radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false),
-                                    onClick = onMigrate,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            supportsSync -> {
-                                DatabaseManagementConnectedActionButton(
-                                    label = strings.get(R.string.mdbx_sync_status_label),
-                                    icon = Icons.Rounded.Sync,
-                                    radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false),
-                                    enabled = !isSyncing,
-                                    busy = isSyncing,
-                                    onClick = onSync,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            else -> {
-                                DatabaseManagementConnectedActionButton(
-                                    label = strings.get(R.string.mdbx_ui_database_information),
-                                    icon = Icons.Rounded.Tune,
-                                    radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false),
-                                    onClick = onOpenDetails,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
+                    // Stage 0: Responsive Connected M3E Action Button Group
+                    val primaryLabel: String
+                    val primaryIcon: ImageVector
+                    val primaryEnabled: Boolean
+                    val primaryBusy: Boolean
+                    val primaryOnClick: () -> Unit
+                    when {
+                        !database.isUsable && onMigrate != null -> {
+                            primaryLabel = strings.get(R.string.mdbx_legacy_upgrade_action)
+                            primaryIcon = Icons.Default.SwapHoriz
+                            primaryEnabled = true
+                            primaryBusy = false
+                            primaryOnClick = onMigrate
                         }
-
+                        supportsSync -> {
+                            primaryLabel = strings.get(R.string.mdbx_sync_status_label)
+                            primaryIcon = Icons.Rounded.Sync
+                            primaryEnabled = !isSyncing
+                            primaryBusy = isSyncing
+                            primaryOnClick = onSync
+                        }
+                        else -> {
+                            primaryLabel = strings.get(R.string.mdbx_ui_database_information)
+                            primaryIcon = Icons.Rounded.Tune
+                            primaryEnabled = true
+                            primaryBusy = false
+                            primaryOnClick = onOpenDetails
+                        }
+                    }
+                    val secondaryActions = buildList {
                         if (database.isUsable && database.engineTypeEnum == MdbxEngineType.RUST_MDBX2) {
-                            DatabaseManagementConnectedIconButton(
-                                icon = Icons.Outlined.Folder,
-                                contentDescription = strings.get(R.string.mdbx_native_title),
-                                radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = false),
-                                containerColor = colors.secondaryContainer,
-                                contentColor = colors.onSecondaryContainer,
-                                onClick = onOpenNative,
-                                modifier = Modifier.width(48.dp),
+                            add(
+                                DatabaseManagementVaultSecondaryAction(
+                                    icon = Icons.Outlined.Folder,
+                                    contentDescription = strings.get(R.string.mdbx_native_title),
+                                    containerColor = colors.secondaryContainer,
+                                    contentColor = colors.onSecondaryContainer,
+                                    onClick = onOpenNative,
+                                )
                             )
                         }
-
                         if (database.isUsable && !isDefault) {
-                            DatabaseManagementConnectedIconButton(
-                                icon = Icons.Outlined.StarOutline,
-                                contentDescription = strings.get(R.string.mdbx_set_default),
-                                radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = false),
-                                containerColor = databaseManagementInnerTileColor(),
-                                contentColor = colors.primary,
-                                onClick = onSetDefault,
-                                modifier = Modifier.width(48.dp),
+                            add(
+                                DatabaseManagementVaultSecondaryAction(
+                                    icon = Icons.Outlined.StarOutline,
+                                    contentDescription = strings.get(R.string.mdbx_set_default),
+                                    containerColor = innerTileBg,
+                                    contentColor = colors.primary,
+                                    onClick = onSetDefault,
+                                )
                             )
                         }
-
-                        DatabaseManagementConnectedIconButton(
-                            icon = Icons.Outlined.Delete,
-                            contentDescription = strings.get(R.string.mdbx_delete),
-                            radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = true),
-                            containerColor = databaseManagementInnerTileColor(),
-                            contentColor = colors.error,
-                            rippleColor = colors.error,
-                            onClick = onDelete,
-                            modifier = Modifier.width(48.dp),
+                        add(
+                            DatabaseManagementVaultSecondaryAction(
+                                icon = Icons.Outlined.Delete,
+                                contentDescription = strings.get(R.string.mdbx_delete),
+                                containerColor = innerTileBg,
+                                contentColor = colors.error,
+                                rippleColor = colors.error,
+                                onClick = onDelete,
+                            )
                         )
                     }
+                    DatabaseManagementVaultActionBar(
+                        primaryLabel = primaryLabel,
+                        primaryIcon = primaryIcon,
+                        onPrimaryClick = primaryOnClick,
+                        secondaryActions = secondaryActions,
+                        primaryEnabled = primaryEnabled,
+                        primaryBusy = primaryBusy,
+                        modifier = Modifier.databaseManagementStaggerEntrance(motion, stage = 0),
+                    )
 
                     // Stage 1: Inline Alert Banners for Conflicts / Health / Legacy
                     val hasAlertBanner = conflictCount > 0 || healthIssueCount > 0 || !database.isUsable
@@ -2260,6 +2272,7 @@ private fun MdbxExpressiveVaultCard(
                             first = true,
                             last = !showQuickHistory,
                             accentIcon = true,
+                            containerColor = innerTileBg,
                             onClick = onOpenDetails,
                         )
                         if (supportsSnapshots) {
@@ -2269,6 +2282,7 @@ private fun MdbxExpressiveVaultCard(
                                 trailingBadge = diagnostics?.snapshotCount?.takeIf { it > 0 }?.toString(),
                                 first = false,
                                 last = !supportsHistory,
+                                containerColor = innerTileBg,
                                 onClick = onOpenSnapshots,
                             )
                         }
@@ -2279,6 +2293,7 @@ private fun MdbxExpressiveVaultCard(
                                 trailingBadge = diagnostics?.commitCount?.takeIf { it > 0 }?.toString(),
                                 first = false,
                                 last = true,
+                                containerColor = innerTileBg,
                                 onClick = onOpenCommitHistory,
                             )
                         }
@@ -2708,10 +2723,11 @@ private fun MdbxSyncOverview(
         MdbxCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = databaseManagementCardSurfaceColor()),
-            border = BorderStroke(
-                width = 1.dp,
-                color = if (syncProblem) colors.error.copy(alpha = 0.28f) else colors.outlineVariant.copy(alpha = 0.22f)
+            colors = CardDefaults.cardColors(
+                containerColor = databaseManagementTintedCardSurfaceColor(
+                    warning = syncProblem,
+                    emphasized = isDefault,
+                ),
             ),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -2726,7 +2742,7 @@ private fun MdbxSyncOverview(
                         icon = sourceIcon(database),
                         tint = if (syncProblem) colors.onErrorContainer else colors.onPrimaryContainer,
                         containerColor = if (syncProblem) colors.errorContainer else colors.primaryContainer.copy(alpha = 0.88f),
-                        expressiveShape = MaterialShapes.Cookie6Sided.toShape(),
+                        expressiveShape = if (syncProblem) MaterialShapes.SoftBurst.toShape() else MaterialShapes.Cookie6Sided.toShape(),
                     )
                     Column(
                         modifier = Modifier.weight(1f),
@@ -2763,80 +2779,86 @@ private fun MdbxSyncOverview(
                     }
                 }
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = colors.outlineVariant.copy(alpha = 0.22f),
-                )
-
-                BoxWithConstraints(
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = databaseManagementTintedInnerTileColor(
+                        warning = syncProblem,
+                        emphasized = isDefault,
+                    ),
                 ) {
-                    val stacked = maxWidth / LocalDensity.current.fontScale < 280.dp
-                    val statusContent: @Composable () -> Unit = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (syncing) {
-                                    DatabaseManagementExpressiveSpinner(
-                                        color = colors.primary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                } else {
-                                    Icon(
-                                        when {
-                                            syncProblem -> Icons.Default.Warning
-                                            database.isRemoteSource() -> Icons.Default.CloudSync
-                                            else -> Icons.Default.CheckCircle
-                                        },
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = if (syncProblem) colors.error else colors.primary
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        val stacked = maxWidth / LocalDensity.current.fontScale < 280.dp
+                        val statusContent: @Composable () -> Unit = {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (syncing) {
+                                        DatabaseManagementExpressiveSpinner(
+                                            color = colors.primary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    } else {
+                                        Icon(
+                                            when {
+                                                syncProblem -> Icons.Default.Warning
+                                                database.isRemoteSource() -> Icons.Default.CloudSync
+                                                else -> Icons.Default.CheckCircle
+                                            },
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                            tint = if (syncProblem) colors.error else colors.primary
+                                        )
+                                    }
+                                    Text(
+                                        strings.get(mdbxSyncStatusLabel(status)),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (syncProblem) colors.error else colors.onSurface
                                     )
                                 }
-                                Text(
-                                    strings.get(mdbxSyncStatusLabel(status)),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (syncProblem) colors.error else colors.onSurface
-                                )
-                            }
-                            database.lastSyncedAt?.let { time ->
-                                Text(
-                                    strings.get(R.string.sync_last_sync, formatMdbxHistoryTime(Instant.ofEpochMilli(time).toString())),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.onSurfaceVariant
-                                )
+                                database.lastSyncedAt?.let { time ->
+                                    Text(
+                                        strings.get(R.string.sync_last_sync, formatMdbxHistoryTime(Instant.ofEpochMilli(time).toString())),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
-                    }
-                    val syncAction: @Composable () -> Unit = {
-                        FilledTonalButton(
-                            onClick = onSync,
-                            enabled = !syncing,
-                            shapes = ButtonDefaults.shapes(),
-                            modifier = (if (stacked) Modifier.fillMaxWidth() else Modifier).heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(strings.get(R.string.mdbx_sync_status_label), fontWeight = FontWeight.SemiBold)
+                        val syncAction: @Composable () -> Unit = {
+                            FilledTonalButton(
+                                onClick = onSync,
+                                enabled = !syncing,
+                                shapes = ButtonDefaults.shapes(),
+                                modifier = (if (stacked) Modifier.fillMaxWidth() else Modifier).heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(strings.get(R.string.mdbx_sync_status_label), fontWeight = FontWeight.SemiBold)
+                            }
                         }
-                    }
-                    if (stacked) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            statusContent()
-                            if (allowSync) syncAction()
-                        }
-                    } else {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) { statusContent() }
-                            if (allowSync) syncAction()
+                        if (stacked) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                statusContent()
+                                if (allowSync) syncAction()
+                            }
+                        } else {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) { statusContent() }
+                                if (allowSync) syncAction()
+                            }
                         }
                     }
                 }
@@ -3317,6 +3339,7 @@ internal fun MdbxSnapshotPage(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MdbxCommitHistoryPage(
     state: MdbxViewModel.MdbxDeltaDialogState.Visible?,
@@ -3438,8 +3461,9 @@ internal fun MdbxCommitHistoryPage(
                     ?.takeIf { it.toHistoryPresentation(strings).canRevert }
                     ?.let { revertableDelta ->
                         item {
-                            OutlinedButton(
+                            FilledTonalButton(
                                 onClick = { pendingRevert = revertableDelta },
+                                shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
@@ -3673,6 +3697,7 @@ private fun MdbxDiagnosticSection(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EmptyMdbxState(
     onCreateClick: () -> Unit,
@@ -3715,24 +3740,26 @@ private fun EmptyMdbxState(
         Spacer(modifier = Modifier.height(28.dp))
         Row(
             modifier = Modifier.fillMaxWidth(0.88f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
         ) {
-            OutlinedButton(
+            DatabaseManagementConnectedActionButton(
+                label = strings.get(R.string.attachment_open),
+                icon = Icons.Default.Folder,
+                radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false, outer = 24.dp, inner = 8.dp),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 onClick = onOpenClick,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-            ) {
-                Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(strings.get(R.string.attachment_open))
-            }
-            Button(
+                modifier = Modifier.weight(1f),
+            )
+            DatabaseManagementConnectedActionButton(
+                label = stringResource(R.string.mdbx_create_new_vault_button),
+                icon = Icons.Default.Add,
+                radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = true, outer = 24.dp, inner = 8.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 onClick = onCreateClick,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.mdbx_create_new_vault_button))
-            }
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -3812,14 +3839,10 @@ private fun MdbxVaultTile(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth().testTag("mdbx_database_${database.id}"),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDefault) colors.secondaryContainer else databaseManagementCardSurfaceColor()
-        ),
-        border = BorderStroke(
-            width = 1.dp,
-            color = when {
-                warning -> colors.error.copy(alpha = 0.34f)
-                isDefault -> colors.primary.copy(alpha = 0.24f)
-                else -> colors.outlineVariant.copy(alpha = 0.22f)
+            containerColor = when {
+                warning -> databaseManagementTintedCardSurfaceColor(warning = true)
+                isDefault -> colors.secondaryContainer
+                else -> databaseManagementCardSurfaceColor()
             }
         ),
     ) {
@@ -3828,8 +3851,8 @@ private fun MdbxVaultTile(
             status = statusText,
             warning = warning,
             metrics = metrics,
-            titleColor = if (isDefault) colors.onSecondaryContainer else colors.onSurface,
-            statusColor = if (isDefault) colors.onSecondaryContainer.copy(alpha = 0.85f) else colors.onSurfaceVariant,
+            titleColor = if (isDefault && !warning) colors.onSecondaryContainer else colors.onSurface,
+            statusColor = if (isDefault && !warning) colors.onSecondaryContainer.copy(alpha = 0.85f) else colors.onSurfaceVariant,
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Surface(
@@ -4472,14 +4495,14 @@ private fun CommitTechnicalInfoCard(
     val motionEnabled = databaseManagementMotionEnabled()
     val colors = MaterialTheme.colorScheme
     val colorSpec = if (motionEnabled) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
-    val borderColor by animateColorAsState(
-        targetValue = if (expanded) colors.primary.copy(alpha = 0.28f) else colors.outlineVariant.copy(alpha = 0.18f),
+    val cardBg by animateColorAsState(
+        targetValue = databaseManagementTintedCardSurfaceColor(expanded = expanded),
         animationSpec = colorSpec,
-        label = "commitTechBorder",
+        label = "commitTechBg",
     )
     MdbxCard(
         modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, borderColor),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -4520,13 +4543,14 @@ private fun CommitTechnicalInfoCard(
                 )
             }
             DatabaseManagementExpandableBody(motion = motion) {
-                Column(
-                    modifier = Modifier.databaseManagementStaggerEntrance(motion, stage = 0),
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                        .databaseManagementStaggerEntrance(motion, stage = 0),
+                    shape = RoundedCornerShape(16.dp),
+                    color = databaseManagementInnerTileColor(),
                 ) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        color = colors.outlineVariant.copy(alpha = 0.24f),
-                    )
                     Column(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp)

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMerge
@@ -41,12 +42,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -112,8 +111,9 @@ internal fun MdbxHealthDetailPage(
             }
             item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
             item {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = onRefreshDiagnostics,
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.Sync, contentDescription = null)
@@ -232,8 +232,9 @@ internal fun MdbxHealthDetailPage(
             }
             if (issueCount > 0 && passedCheckCount > 0) {
                 item {
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = { showPassedChecks = !showPassedChecks },
+                        shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Icon(
@@ -262,6 +263,7 @@ internal fun MdbxHealthDetailPage(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MdbxAttachmentDetailPage(
     database: LocalMdbxDatabase,
@@ -303,8 +305,9 @@ internal fun MdbxAttachmentDetailPage(
                 )
             }
             item {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = onRefreshDiagnostics,
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.Sync, contentDescription = null)
@@ -727,30 +730,37 @@ private fun MdbxHealthGuidanceCard(
                 }
 
                 DatabaseManagementAnimatedReveal(visible = detailsExpanded) {
-                    Column(
-                        modifier = Modifier.padding(top = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = databaseManagementInnerTileColor(),
                     ) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f))
-                        Text(
-                            strings.get(R.string.mdbx_ui_technical_details),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        guidance.technicalDetails.take(6).forEach { detail ->
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
-                                detail,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                strings.get(R.string.mdbx_ui_technical_details),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
                             )
-                        }
-                        if (guidance.technicalDetails.size > 6) {
-                            Text(
-                                strings.get(R.string.mdbx_ui_more_diagnostics, guidance.technicalDetails.size - 6),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            guidance.technicalDetails.take(6).forEach { detail ->
+                                Text(
+                                    detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (guidance.technicalDetails.size > 6) {
+                                Text(
+                                    strings.get(R.string.mdbx_ui_more_diagnostics, guidance.technicalDetails.size - 6),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

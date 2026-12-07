@@ -8,7 +8,11 @@
 
 - **Bitwarden**：设置页改用 M3E 配色和分组，卡片展开时标题与内容平滑移动，添加按钮回到右下角。账号可设置仅本机使用的备注，各处选库入口统一显示。加强密文校验；普通登录项目有异常自定义字段时，可同步已验证的可读内容并提示，保留原密文与本地修改，暂停该项目上传，避免覆盖远端。特殊凭据保留完整数据，未知加密格式仍明确提示不支持（[PR #198](https://github.com/Monica-Pass/Monica/pull/198)）。
 
-- **密码库管理**：重新设计 MDBX 与 KeePass 管理、可展开库卡片及创建/打开页面，统一 WebDAV 连接、目录和弹窗组件，整理来源筛选、操作与状态，展开时标题、内容和容器连贯过渡，适配大字、横屏及减少动画。Tiga 档位切换更新呈现方式，保留原配色、变色效果与安全档位。
+- **密码库管理**：重新设计 MDBX 与 KeePass 管理、可展开库卡片及创建/打开页面，统一 WebDAV 连接、目录和弹窗组件，以无描边填充层级呈现卡片和选中状态，整理来源筛选、操作与状态，展开时标题、内容和容器连贯过渡，操作按钮按可用宽度等高排列或分行，完整显示主操作名称，适配大字、横屏及减少动画。Tiga 档位切换更新呈现方式，保留原配色、变色效果与安全档位。
+
+- **Monica Plus**：重新设计已激活和未激活入口卡片，采用 M3E 形状与主题色，适配深浅色、窄屏、大字号和从右到左布局。
+
+- **导入**：移除导入页常驻说明卡片与文件选择框描边。
 
 - **自动填充**：设置页重新整理系统入口、数据来源、填充与保存行为及屏蔽规则，支持平滑折叠和搜索定位；修正横屏保存范围弹层及拖拽把手反馈。选择页收紧筛选和密码列表，横屏时搜索、筛选与列表一起滚动。新增默认关闭的「身份填充增强」，支持明确标注的姓名、邮编与地址，以及中文省市下拉选项；同一表单新增字段后，再次选择 Monica 会优先推荐刚才的身份，模糊选项不自动猜测。排除只读、禁用及被父容器隐藏或明确排除的身份字段；补齐部分标注银行卡表单的配套字段，避免地址与注册区域干扰。内联候选优先显示账号与密码区分信息；通知回填缺少无障碍通道时，可返回表单切换到系统候选，并保留复制选项。
 
@@ -28,7 +32,11 @@
 
 - **Bitwarden**: M3E colors and grouped settings, smoothly moving card titles and contents, and Add back in the bottom corner. Local account remarks appear consistently in database pickers. Stronger ciphertext validation lets ordinary logins sync verified readable content when a custom field is unreadable, with a warning. Original ciphertext and local edits are retained, and affected uploads are paused to protect server data. Special credentials keep their complete data; unknown encryption formats remain explicitly unsupported ([PR #198](https://github.com/Monica-Pass/Monica/pull/198)).
 
-- **Database management**: Redesigned MDBX and KeePass management with expandable vault cards, source filters, create/open forms and matching WebDAV connection, directory and dialog controls, with clearer actions and status, coordinated expansion, and support for large text, landscape and reduced motion. Refreshed Tiga mode transitions retain the original colors and security modes.
+- **Database management**: Redesigned MDBX and KeePass management with expandable vault cards, source filters, create/open forms and matching WebDAV connection, directory and dialog controls, using filled surfaces instead of decorative outlines, with clearer actions and status, coordinated expansion, and adaptive equal-height or stacked actions with complete labels for large text, landscape and reduced motion. Refreshed Tiga mode transitions retain the original colors and security modes.
+
+- **Monica Plus**: Redesigned active and inactive entry cards with M3E shapes and theme colors, adapting to light/dark themes, narrow layouts, large text and RTL.
+
+- **Import**: Removed persistent explanatory notices and the file-picker outline.
 
 - **Autofill**: Regrouped settings for system setup, data sources, filling, saving and exclusions, with smooth section expansion and search navigation; fixed landscape save-scope actions and sheet-handle feedback. More compact filters and password rows; search, filters and entries scroll together in landscape. Optional identity enhancements, off by default, support explicitly marked name, postal and address fields and Chinese province/city options. When a form adds fields, selecting Monica again prioritizes the previous identity without guessing ambiguous choices. Read-only, disabled and ancestor-hidden or explicitly excluded identity fields are rejected. Partially annotated card forms retain recognized companion fields without mixing address or registration fields. Inline suggestions prioritize account/password labels. When notification fill lacks an accessibility channel, return to the form to use system suggestions, or copy individual fields.
 

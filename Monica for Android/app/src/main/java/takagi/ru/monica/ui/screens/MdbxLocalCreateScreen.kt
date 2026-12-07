@@ -232,10 +232,9 @@ fun MdbxLocalCreateScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f))
                                     FilledTonalButton(
                                         onClick = { directoryPickerLauncher.launch(null) },
                                         shapes = ButtonDefaults.shapes(),

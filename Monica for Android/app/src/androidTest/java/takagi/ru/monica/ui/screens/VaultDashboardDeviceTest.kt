@@ -41,11 +41,60 @@ class VaultDashboardDeviceTest {
         bitmap.recycle()
     }
 
+    private fun assertToolbarLayout(primaryMatcher: SemanticsMatcher, primaryLabel: String, secondaryLabels: List<String>) {
+        val primary = compose.onNode(primaryMatcher).performScrollTo().assertIsDisplayed()
+        compose.waitForIdle()
+        val primaryBounds = primary.fetchSemanticsNode().boundsInRoot
+        val secondaryBounds = secondaryLabels.map { description ->
+            compose.onNode(hasContentDescription(description) and hasClickAction())
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        val first = secondaryBounds.first()
+        secondaryBounds.forEach { bounds ->
+            assertEquals("Companion buttons must have equal heights", first.height, bounds.height, 1f)
+            assertEquals("Companion buttons must have equal widths", first.width, bounds.width, 1f)
+            assertEquals("Companion buttons must align vertically", first.top, bounds.top, 1f)
+        }
+        if (kotlin.math.abs(primaryBounds.center.y - first.center.y) <= 1f) {
+            assertEquals("Every button in the same toolbar row must have equal height", primaryBounds.height, first.height, 1f)
+        } else {
+            assertTrue("A stacked primary action must sit entirely above the icon row", primaryBounds.bottom <= first.top + 1f)
+        }
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNode(hasText(primaryLabel) and hasAnyAncestor(primaryMatcher), useUnmergedTree = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertTrue("Primary action must have a text layout", layouts.isNotEmpty())
+        // Centered Text can retain a wider paragraph than its measured node in Compose's
+        // layout cache. Check visible glyph spans and character coverage, not paragraph width.
+        fun complete(layout: androidx.compose.ui.text.TextLayoutResult): Boolean =
+            !layout.didOverflowHeight &&
+                layout.getLineEnd(layout.lineCount - 1, visibleEnd = true) == primaryLabel.length &&
+                (0 until layout.lineCount).all { line ->
+                    !layout.isLineEllipsized(line) &&
+                        layout.getLineRight(line) - layout.getLineLeft(line) <= layout.size.width + 1f
+                }
+        if (layouts.any { !complete(it) }) {
+            val name = "toolbar-overflow-${if (primaryLabel == label(R.string.keepass_native_open_manager)) "keepass" else "mdbx"}"
+            capture(name)
+            File(context.getExternalFilesDir(null), "$name.txt").writeText(
+                "primary=$primaryBounds companions=$secondaryBounds\n" + layouts.joinToString("\n") {
+                    "size=${it.size} constraints=${it.layoutInput.constraints} density=${it.layoutInput.density} style=${it.layoutInput.style} lines=${it.lineCount} widthOverflow=${it.didOverflowWidth} heightOverflow=${it.didOverflowHeight} line0=${it.getLineLeft(0)}..${it.getLineRight(0)} top=${it.getLineTop(0)} bottom=${it.getLineBottom(0)} ellipsis=${it.isLineEllipsized(0)}"
+                })
+        }
+        assertTrue("Primary action must remain complete, without clipping or ellipsis", layouts.all(::complete))
+    }
+
     @Composable private fun Theme(content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalDensity provides Density(LocalDensity.current.density, if (large.value) 1.5f else 1f),
             LocalLayoutDirection provides if (large.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
-        ) { MonicaTheme(darkTheme = large.value, content = content) }
+        ) {
+            MonicaTheme(darkTheme = large.value) {
+                Surface(modifier = Modifier.fillMaxSize(), color = databaseManagementPageBackgroundColor()) {
+                    content()
+                }
+            }
+        }
     }
 
     @Test fun keepassDashboardFiltersLegacyMetadataAndRoutesExpandedActions() {
@@ -71,6 +120,8 @@ class VaultDashboardDeviceTest {
         compose.onNode(hasText(local.name) and hasClickAction()).performClick()
         compose.onNodeWithTag("keepass_card_browse_1").performScrollTo().performClick()
         compose.onNodeWithTag("keepass_card_details_1").performScrollTo().performClick()
+        assertToolbarLayout(hasTestTag("keepass_card_browse_1"), label(R.string.keepass_native_open_manager),
+            listOf(label(R.string.remove_database)))
         capture("keepass-expanded")
         compose.onNodeWithTag("keepass_hub").performScrollToNode(hasTestTag("keepass_filter_webdav"))
         compose.onNodeWithTag("keepass_filter_webdav").performClick()
@@ -83,6 +134,8 @@ class VaultDashboardDeviceTest {
         assertFalse(events.any { it.startsWith("sync:") })
         compose.runOnIdle { large.value = true }
         compose.onNodeWithTag("keepass_card_browse_2").performScrollTo().assertIsDisplayed()
+        assertToolbarLayout(hasTestTag("keepass_card_browse_2"), label(R.string.keepass_native_open_manager),
+            listOf(label(R.string.sync_now), label(R.string.set_as_default), label(R.string.remove_database)))
         capture("keepass-dark-rtl-large")
     }
 
@@ -107,9 +160,13 @@ class VaultDashboardDeviceTest {
         compose.onAllNodes(hasText(label(R.string.mdbx_ui_database_information)) and hasClickAction()).onLast().performScrollTo().performClick()
         compose.onNodeWithContentDescription(label(R.string.mdbx_delete)).performScrollTo().performClick()
         assertEquals(listOf("native", "details", "delete"), events)
+        assertToolbarLayout(hasContentDescription(label(R.string.mdbx_sync_status_label)) and hasClickAction(),
+            label(R.string.mdbx_sync_status_label), listOf(label(R.string.mdbx_native_title), label(R.string.mdbx_delete)))
         capture("mdbx-expanded")
         compose.runOnIdle { large.value = true }
         compose.onNodeWithContentDescription(label(R.string.mdbx_delete)).performScrollTo().assertIsDisplayed()
+        assertToolbarLayout(hasContentDescription(label(R.string.mdbx_sync_status_label)) and hasClickAction(),
+            label(R.string.mdbx_sync_status_label), listOf(label(R.string.mdbx_native_title), label(R.string.mdbx_delete)))
         capture("mdbx-dark-rtl-large")
     }
 }

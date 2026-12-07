@@ -2,7 +2,6 @@ package takagi.ru.monica.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -34,9 +33,9 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -89,23 +88,29 @@ internal fun OneDriveLocationPanel(
     onEntryClick: (FileSourceEntry) -> Unit,
     footer: @Composable ColumnScope.() -> Unit = {}
 ) {
-    val colors = MaterialTheme.colorScheme
     val motion = databaseManagementMotionEnabled()
     val colorSpec = if (motion) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            connectionFailed -> colors.error.copy(alpha = 0.34f)
-            session != null -> colors.primary.copy(alpha = 0.24f)
-            else -> colors.outlineVariant.copy(alpha = 0.18f)
-        },
+    val cardBg by animateColorAsState(
+        targetValue = databaseManagementTintedCardSurfaceColor(
+            warning = connectionFailed,
+            emphasized = session != null,
+        ),
         animationSpec = colorSpec,
-        label = "oneDrivePanelBorder",
+        label = "oneDrivePanelBg",
+    )
+    val innerTileBg by animateColorAsState(
+        targetValue = databaseManagementTintedInnerTileColor(
+            warning = connectionFailed,
+            emphasized = session != null,
+        ),
+        animationSpec = colorSpec,
+        label = "oneDriveInnerTileBg",
     )
 
     DatabaseManagementCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, borderColor),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -131,8 +136,6 @@ internal fun OneDriveLocationPanel(
 
             DatabaseManagementAnimatedReveal(visible = session != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.24f))
-
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                         val compact = maxWidth < 360.dp
                         if (compact) {
@@ -181,7 +184,8 @@ internal fun OneDriveLocationPanel(
                         entrySelected = entrySelected,
                         entryIcon = entryIcon,
                         entrySupportingText = entrySupportingText,
-                        onEntryClick = onEntryClick
+                        onEntryClick = onEntryClick,
+                        tileContainerColor = innerTileBg,
                     )
 
                     footer()
@@ -463,7 +467,8 @@ private fun OneDriveEntryList(
     entrySelected: (FileSourceEntry) -> Boolean,
     entryIcon: (FileSourceEntry) -> ImageVector,
     entrySupportingText: @Composable (FileSourceEntry) -> String?,
-    onEntryClick: (FileSourceEntry) -> Unit
+    onEntryClick: (FileSourceEntry) -> Unit,
+    tileContainerColor: Color = databaseManagementInnerTileColor(),
 ) {
     val colors = MaterialTheme.colorScheme
     when {
@@ -479,7 +484,7 @@ private fun OneDriveEntryList(
         entries.isEmpty() -> Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            color = databaseManagementInnerTileColor(),
+            color = tileContainerColor,
         ) {
             Text(
                 text = emptyMessage,
@@ -522,7 +527,7 @@ private fun OneDriveEntryList(
                     color = if (selected) {
                         colors.primaryContainer.copy(alpha = 0.72f)
                     } else {
-                        databaseManagementInnerTileColor()
+                        tileContainerColor
                     },
                 ) {
                     Row(

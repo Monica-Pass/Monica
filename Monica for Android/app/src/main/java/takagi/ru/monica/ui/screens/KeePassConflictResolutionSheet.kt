@@ -19,13 +19,15 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Merge
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -85,7 +87,7 @@ internal fun KeePassConflictBanner(onReview: () -> Unit, modifier: Modifier = Mo
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun KeePassConflictResolutionSheet(
     state: KeePassConflictResolutionState,
@@ -151,7 +153,15 @@ internal fun KeePassConflictResolutionSheet(
                         Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(error, modifier = Modifier.testTag("keepass-conflict-error"))
-                                OutlinedButton(onClick = onRefresh, modifier = Modifier.testTag("keepass-conflict-refresh")) {
+                                FilledTonalButton(
+                                    onClick = onRefresh,
+                                    shapes = ButtonDefaults.shapes(),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.error,
+                                        contentColor = MaterialTheme.colorScheme.onError,
+                                    ),
+                                    modifier = Modifier.testTag("keepass-conflict-refresh"),
+                                ) {
                                     Text(stringResource(R.string.keepass_conflict_refresh))
                                 }
                             }
@@ -198,14 +208,16 @@ internal fun KeePassConflictResolutionSheet(
                                 }
                                 MonicaExpandableContent(otherOptionsExpanded) {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(
+                                        FilledTonalButton(
                                             onClick = { replacement = KeePassConflictDecision.KEEP_LOCAL },
                                             enabled = !state.resolving,
+                                            shapes = ButtonDefaults.shapes(),
                                             modifier = Modifier.fillMaxWidth()
                                         ) { Text(stringResource(R.string.keepass_conflict_keep_local)) }
-                                        OutlinedButton(
+                                        FilledTonalButton(
                                             onClick = { replacement = KeePassConflictDecision.USE_REMOTE },
                                             enabled = !state.resolving,
+                                            shapes = ButtonDefaults.shapes(),
                                             modifier = Modifier.fillMaxWidth()
                                         ) { Text(stringResource(R.string.keepass_conflict_use_remote)) }
                                     }

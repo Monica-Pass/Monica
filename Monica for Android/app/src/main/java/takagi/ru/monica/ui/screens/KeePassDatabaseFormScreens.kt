@@ -9,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -312,10 +311,9 @@ internal fun CreateKeePassDatabaseScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.24f))
                             OutlinedTextField(
                                 saveTextState = false,
                                 value = keyFileName,
@@ -622,19 +620,10 @@ private fun StorageCard(
         animationSpec = colorSpec,
         label = "kpStorageCardBg",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) colors.primary.copy(alpha = 0.5f) else colors.outlineVariant.copy(alpha = 0.2f),
-        animationSpec = colorSpec,
-        label = "kpStorageCardBorder",
-    )
 
     Surface(
         shape = shape,
         color = bg,
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = borderColor,
-        ),
         modifier = modifier
             .heightIn(min = 92.dp)
             .graphicsLayer {
@@ -657,8 +646,8 @@ private fun StorageCard(
             DatabaseManagementStateMorphBadge(
                 icon = icon,
                 targetPolygon = if (selected) MaterialShapes.Cookie6Sided else MaterialShapes.Circle,
-                containerColor = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceContainerHigh.copy(alpha = 0.65f),
-                contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                containerColor = if (selected) colors.primary else colors.surfaceContainerHigh.copy(alpha = 0.72f),
+                contentColor = if (selected) colors.onPrimary else colors.onSurfaceVariant,
                 size = 38.dp,
                 iconSize = 20.dp,
             )
@@ -759,8 +748,7 @@ internal fun OpenKeePassDatabaseScreen(
         // Selected File Hero Banner
         DatabaseManagementCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = colors.secondaryContainer.copy(alpha = 0.72f)),
-            border = BorderStroke(1.dp, colors.secondary.copy(alpha = 0.22f)),
+            colors = CardDefaults.cardColors(containerColor = colors.secondaryContainer),
         ) {
             Row(
                 modifier = Modifier

@@ -38,7 +38,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
@@ -68,7 +70,7 @@ internal fun DatabaseManagementCard(
     modifier: Modifier = Modifier,
     shape: Shape = DatabaseManagementPanelShape,
     colors: CardColors = CardDefaults.cardColors(containerColor = databaseManagementCardSurfaceColor()),
-    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.16f)),
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(modifier = modifier, shape = shape, colors = colors, border = border, content = content)
@@ -81,7 +83,7 @@ internal fun DatabaseManagementCard(
     enabled: Boolean = true,
     shape: Shape = DatabaseManagementPanelShape,
     colors: CardColors = CardDefaults.cardColors(containerColor = databaseManagementCardSurfaceColor()),
-    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.16f)),
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val parentRipple = LocalRippleConfiguration.current
@@ -276,7 +278,6 @@ internal fun DatabaseManagementHubSummaryCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = databaseManagementCardSurfaceColor(),
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.22f)),
     ) {
         Row(
             modifier = Modifier
@@ -513,6 +514,7 @@ internal fun DatabaseManagementInnerMenuRow(
     accentIcon: Boolean = false,
     showChevron: Boolean = true,
     busy: Boolean = false,
+    containerColor: Color = databaseManagementInnerTileColor(),
 ) {
     val colors = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
@@ -552,7 +554,7 @@ internal fun DatabaseManagementInnerMenuRow(
                 onClick = onClick,
             ),
         shape = shape,
-        color = databaseManagementInnerTileColor(),
+        color = containerColor,
     ) {
         Row(
             modifier = Modifier
@@ -889,23 +891,14 @@ internal fun <T> DatabaseManagementSourceFilterBar(
                 label = "dbMgmtFilterScale_$index",
             )
             val bg by animateColorAsState(
-                targetValue = if (isSelected) colors.primaryContainer else databaseManagementCardSurfaceColor(),
+                targetValue = if (isSelected) colors.primary else databaseManagementCardSurfaceColor(),
                 animationSpec = colorSpec,
                 label = "dbMgmtFilterBg_$index",
             )
             val fg by animateColorAsState(
-                targetValue = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                targetValue = if (isSelected) colors.onPrimary else colors.onSurfaceVariant,
                 animationSpec = colorSpec,
                 label = "dbMgmtFilterFg_$index",
-            )
-            val borderTint by animateColorAsState(
-                targetValue = if (isSelected) {
-                    colors.primary.copy(alpha = 0.30f)
-                } else {
-                    colors.outlineVariant.copy(alpha = 0.20f)
-                },
-                animationSpec = colorSpec,
-                label = "dbMgmtFilterBorder_$index",
             )
 
             Surface(
@@ -921,13 +914,12 @@ internal fun <T> DatabaseManagementSourceFilterBar(
                     .clickable(
                         role = Role.Tab,
                         interactionSource = interactionSource,
-                        indication = ripple(color = colors.primary),
+                        indication = ripple(color = if (isSelected) colors.onPrimary else colors.primary),
                         onClick = { onSelect(option.value) },
                     ),
                 shape = shape,
                 color = bg,
                 contentColor = fg,
-                border = BorderStroke(1.dp, borderTint),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
@@ -951,7 +943,7 @@ internal fun <T> DatabaseManagementSourceFilterBar(
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = if (isSelected) {
-                                colors.primary.copy(alpha = 0.18f)
+                                colors.onPrimary.copy(alpha = 0.22f)
                             } else {
                                 colors.surfaceContainerHighest.copy(alpha = 0.72f)
                             },
@@ -1097,6 +1089,185 @@ internal fun DatabaseManagementSourceActionSheet(
     }
 }
 
+internal data class DatabaseManagementVaultSecondaryAction(
+    val icon: ImageVector,
+    val contentDescription: String,
+    val onClick: () -> Unit,
+    val containerColor: Color,
+    val contentColor: Color,
+    val rippleColor: Color = Color.Unspecified,
+    val enabled: Boolean = true,
+    val busy: Boolean = false,
+    val modifier: Modifier = Modifier,
+)
+
+/**
+ * Responsive Material 3 Expressive connected toolbar for expanded vault cards:
+ * - Renders a single connected horizontal bar when the full primary label fits on one line
+ *   alongside the companion icon buttons, locking every control in the row to the exact same height.
+ * - Transitions to a cohesive two-tier connected M3E cluster when narrow width, large text, RTL,
+ *   or multiple companion buttons would otherwise wrap or truncate the primary label: full-width
+ *   primary action above an evenly distributed, equal-height companion icon row.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun DatabaseManagementVaultActionBar(
+    primaryLabel: String,
+    primaryIcon: ImageVector?,
+    onPrimaryClick: () -> Unit,
+    secondaryActions: List<DatabaseManagementVaultSecondaryAction>,
+    modifier: Modifier = Modifier,
+    primaryEnabled: Boolean = true,
+    primaryBusy: Boolean = false,
+    primaryContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    primaryContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    primaryRippleColor: Color = MaterialTheme.colorScheme.primary,
+    primaryModifier: Modifier = Modifier,
+) {
+    val defaultRipple = MaterialTheme.colorScheme.primary
+    val spacing = ButtonGroupDefaults.ConnectedSpaceBetween
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    val measuredPrimary = remember(textMeasurer, primaryLabel, labelStyle) {
+        textMeasurer.measure(
+            text = AnnotatedString(primaryLabel),
+            style = labelStyle,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+    val singleLineTextWidth = with(density) { measuredPrimary.size.width.toDp() }
+    val singleLineTextHeight = with(density) { measuredPrimary.size.height.toDp() }
+    val singleRowHeight = maxOf(48.dp, maxOf(19.dp, singleLineTextHeight) + 22.dp)
+    val iconButtonWidth = singleRowHeight
+    val primaryHorizontalChrome = 28.dp + (if (primaryIcon != null || primaryBusy) 27.dp else 0.dp) + 8.dp
+    val primarySingleLineWidth = singleLineTextWidth + primaryHorizontalChrome
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        if (secondaryActions.isEmpty()) {
+            DatabaseManagementConnectedActionButton(
+                label = primaryLabel,
+                icon = primaryIcon,
+                radii = DatabaseManagementCornerRadii.uniform(24.dp),
+                onClick = onPrimaryClick,
+                enabled = primaryEnabled,
+                busy = primaryBusy,
+                minHeight = 48.dp,
+                maxLines = Int.MAX_VALUE,
+                containerColor = primaryContainerColor,
+                contentColor = primaryContentColor,
+                rippleColor = primaryRippleColor,
+                modifier = primaryModifier.fillMaxWidth(),
+            )
+        } else {
+            val secondaryRowMinWidth = (iconButtonWidth * secondaryActions.size) + (spacing * secondaryActions.size)
+            val fitsSingleRow = primarySingleLineWidth + secondaryRowMinWidth <= maxWidth
+
+            if (fitsSingleRow) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DatabaseManagementConnectedActionButton(
+                        label = primaryLabel,
+                        icon = primaryIcon,
+                        radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false),
+                        onClick = onPrimaryClick,
+                        enabled = primaryEnabled,
+                        busy = primaryBusy,
+                        minHeight = singleRowHeight,
+                        maxLines = 1,
+                        containerColor = primaryContainerColor,
+                        contentColor = primaryContentColor,
+                        rippleColor = primaryRippleColor,
+                        modifier = primaryModifier
+                            .weight(1f)
+                            .height(singleRowHeight),
+                    )
+                    secondaryActions.forEachIndexed { index, action ->
+                        DatabaseManagementConnectedIconButton(
+                            icon = action.icon,
+                            contentDescription = action.contentDescription,
+                            radii = DatabaseManagementCornerRadii.horizontalConnected(
+                                first = false,
+                                last = index == secondaryActions.lastIndex,
+                            ),
+                            onClick = action.onClick,
+                            enabled = action.enabled,
+                            busy = action.busy,
+                            minHeight = singleRowHeight,
+                            containerColor = action.containerColor,
+                            contentColor = action.contentColor,
+                            rippleColor = action.rippleColor.takeOrElse { defaultRipple },
+                            modifier = action.modifier
+                                .width(iconButtonWidth)
+                                .height(singleRowHeight),
+                        )
+                    }
+                }
+            } else {
+                val secondaryRowHeight = 48.dp
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(spacing),
+                ) {
+                    DatabaseManagementConnectedActionButton(
+                        label = primaryLabel,
+                        icon = primaryIcon,
+                        radii = DatabaseManagementCornerRadii.vertical(
+                            first = true,
+                            last = false,
+                            outer = 24.dp,
+                            inner = 8.dp,
+                        ),
+                        onClick = onPrimaryClick,
+                        enabled = primaryEnabled,
+                        busy = primaryBusy,
+                        minHeight = 48.dp,
+                        maxLines = Int.MAX_VALUE,
+                        containerColor = primaryContainerColor,
+                        contentColor = primaryContentColor,
+                        rippleColor = primaryRippleColor,
+                        modifier = primaryModifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        secondaryActions.forEachIndexed { index, action ->
+                            Box(modifier = Modifier.weight(1f)) {
+                                DatabaseManagementConnectedIconButton(
+                                    icon = action.icon,
+                                    contentDescription = action.contentDescription,
+                                    radii = DatabaseManagementCornerRadii(
+                                        topStart = 8.dp,
+                                        topEnd = 8.dp,
+                                        bottomStart = if (index == 0) 24.dp else 8.dp,
+                                        bottomEnd = if (index == secondaryActions.lastIndex) 24.dp else 8.dp,
+                                    ),
+                                    onClick = action.onClick,
+                                    enabled = action.enabled,
+                                    busy = action.busy,
+                                    minHeight = secondaryRowHeight,
+                                    containerColor = action.containerColor,
+                                    contentColor = action.contentColor,
+                                    rippleColor = action.rippleColor.takeOrElse { defaultRipple },
+                                    modifier = action.modifier
+                                        .fillMaxWidth()
+                                        .height(secondaryRowHeight),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** A connected M3E pair stays outside the scrolling database list, including its empty state. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -1115,10 +1286,6 @@ internal fun DatabaseManagementCreateOpenActions(
         color = databaseManagementPageBackgroundColor(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = colors.outlineVariant.copy(alpha = 0.22f),
-            )
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1203,10 +1370,6 @@ internal fun DatabaseManagementFormActionBar(
 ) {
     Surface(color = databaseManagementPageBackgroundColor()) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f),
-            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1293,22 +1456,17 @@ internal fun DatabaseManagementExpandableSection(
         pressed = pressed,
         pressedRadius = 18.dp,
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (expanded) {
-            colors.primary.copy(alpha = 0.28f)
-        } else {
-            colors.outlineVariant.copy(alpha = 0.18f)
-        },
+    val cardBg by animateColorAsState(
+        targetValue = databaseManagementTintedCardSurfaceColor(expanded = expanded),
         animationSpec = colorSpec,
-        label = "dbMgmtExpandBorder",
+        label = "dbMgmtExpandBg",
     )
 
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = cardShape,
-        color = databaseManagementCardSurfaceColor(),
+        color = cardBg,
         contentColor = colors.onSurface,
-        border = BorderStroke(1.dp, borderColor),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -1371,10 +1529,6 @@ internal fun DatabaseManagementExpandableSection(
                         .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    HorizontalDivider(
-                        color = colors.outlineVariant.copy(alpha = 0.28f),
-                        modifier = Modifier.padding(bottom = 2.dp),
-                    )
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
