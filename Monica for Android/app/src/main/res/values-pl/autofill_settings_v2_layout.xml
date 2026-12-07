@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_section_sources">Źródła danych</string>
+    <string name="autofill_section_exclusions">Wykluczenia i blokady</string>
+    <string name="autofill_status_compatibility_count">Uwagi: %1$d</string>
+    <string name="autofill_status_notices_title">Uwagi dotyczące zgodności</string>
+    <string name="autofill_status_recommendations_title">Zalecane kroki</string>
+    <string name="autofill_section_expand">Rozwiń %1$s</string>
+    <string name="autofill_section_collapse">Zwiń %1$s</string>
+    <string name="autofill_active_count">Wł. %1$d/%2$d</string>
+</resources>

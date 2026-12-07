@@ -1,0 +1,668 @@
+{
+  "status": "verified",
+  "scope": "Autofill settings layout and sheet handle feedback only. MDBX/KDBX redesign explicitly deferred by user.",
+  "design": {
+    "requestedCliModel": "default",
+    "session": "b523d32f-8ae9-40a7-b0ec-7d5aa02b7764",
+    "completed": true,
+    "seconds": 869.001,
+    "initModel": "claude-opus-5",
+    "lastMessageModel": "gemini-4-neon-cc-format",
+    "usageModelKeys": [
+      "claude-opus-5"
+    ],
+    "note": "Provider reports multiple model aliases; evidence establishes Claude Code CLI invocation with default, not independent backend model identity."
+  },
+  "baseline": {
+    "oldLayout": true,
+    "methods": 26,
+    "batches": [
+      {
+        "test": "takagi.ru.monica.ui.screens.AutofillSettingsBehaviorDeviceTest",
+        "log": "fd-device-AutofillSettingsBehaviorDeviceTest-1796628371210728900.txt",
+        "count": 6
+      },
+      {
+        "test": "takagi.ru.monica.ui.screens.AutofillSettingsM3eTest",
+        "log": "fd-device-AutofillSettingsM3eTest-1796628549804054500.txt",
+        "count": 9
+      },
+      {
+        "test": "takagi.ru.monica.ui.screens.AutofillSaveScopeUiTest",
+        "log": "fd-device-AutofillSaveScopeUiTest-1796628557267317600.txt",
+        "count": 4
+      },
+      {
+        "test": "takagi.ru.monica.ui.screens.AutofillMdbxScopeUiTest",
+        "log": "fd-device-AutofillMdbxScopeUiTest-1796628562368351000.txt",
+        "count": 3
+      },
+      {
+        "test": "takagi.ru.monica.autofill_ng.AutofillRetentionSettingsUiTest",
+        "log": "fd-device-AutofillRetentionSettingsUiTest-1796628567558276100.txt",
+        "count": 1
+      },
+      {
+        "test": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#hiddenConditionalSettingLocatesItsParentWithoutEnablingIt",
+        "log": "fd-device-SettingsSearchInstrumentedTest-hiddenConditionalSettingLocatesItsParentWithoutEnablingIt-1796629233571145100.txt",
+        "count": 1
+      },
+      {
+        "test": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData",
+        "log": "fd-device-SettingsSearchInstrumentedTest-everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData-1796629257645862600.txt",
+        "count": 1
+      },
+      {
+        "test": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls",
+        "log": "fd-device-SettingsSearchInstrumentedTest-localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls-1796629262313470000.txt",
+        "count": 1
+      }
+    ]
+  },
+  "editions": {
+    "main": {
+      "buildSeconds": 145.60261479998007,
+      "buildLog": "main-build-1796632590697654400.log",
+      "jvmTests": [
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillPasswordSuggestionSettingRegressionGuardTest",
+          "tests": 2,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillSaveScopeTest",
+          "tests": 3,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillScopePreferencesTest",
+          "tests": 4,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "name": "takagi.ru.monica.data.InterfaceScaleTest",
+          "tests": 5,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "name": "takagi.ru.monica.ui.screens.SettingsSearchIndexTest",
+          "tests": 5,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        }
+      ],
+      "deviceTests": 32,
+      "batches": [
+        {
+          "test": "takagi.ru.monica.ui.screens.AutofillSettingsBehaviorDeviceTest",
+          "seconds": 55.2705809000181,
+          "runner": [
+            "OK (10 tests)"
+          ],
+          "log": "main-device-AutofillSettingsBehaviorDeviceTest-1796632888004152100.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.AutofillSettingsM3eTest",
+          "seconds": 30.750345000007655,
+          "runner": [
+            "OK (9 tests)"
+          ],
+          "log": "main-device-AutofillSettingsM3eTest-1796632918836247200.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.AutofillSaveScopeUiTest",
+          "seconds": 10.194076200015843,
+          "runner": [
+            "OK (4 tests)"
+          ],
+          "log": "main-device-AutofillSaveScopeUiTest-1796632929164212900.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.AutofillMdbxScopeUiTest",
+          "seconds": 6.646817500004545,
+          "runner": [
+            "OK (3 tests)"
+          ],
+          "log": "main-device-AutofillMdbxScopeUiTest-1796632935909645700.txt"
+        },
+        {
+          "test": "takagi.ru.monica.autofill_ng.AutofillRetentionSettingsUiTest",
+          "seconds": 7.697297100035939,
+          "runner": [
+            "OK (1 test)"
+          ],
+          "log": "main-device-AutofillRetentionSettingsUiTest-1796632943725219500.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.components.SheetHandleAppearanceTest",
+          "seconds": 8.695673700014595,
+          "runner": [
+            "OK (2 tests)"
+          ],
+          "log": "main-device-SheetHandleAppearanceTest-1796632769931249600.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#hiddenConditionalSettingLocatesItsParentWithoutEnablingIt",
+          "seconds": 7.338585400022566,
+          "runner": [
+            "OK (1 test)"
+          ],
+          "log": "main-device-SettingsSearchInstrumentedTest-hiddenConditionalSettingLocatesItsParentWithoutEnablingIt-1796632951176108800.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData",
+          "seconds": 25.062638300005347,
+          "runner": [
+            "OK (1 test)"
+          ],
+          "log": "main-device-SettingsSearchInstrumentedTest-everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData-1796632976348506300.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls",
+          "seconds": 5.088322399999015,
+          "runner": [
+            "OK (1 test)"
+          ],
+          "log": "main-device-SettingsSearchInstrumentedTest-localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls-1796632981522571400.txt"
+        }
+      ],
+      "sourceHashes": {
+        "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillRetentionSettingsUiTest.kt": "0198bf75129e457d1527d1ae33e2bff3461bbc035e7c3527d66294b92253a909",
+        "app/src/androidTest/java/takagi/ru/monica/ui/components/SheetHandleAppearanceTest.kt": "49b1e89e5449c70ba3b42082e16de7835803ab2fdd22ce5772309363edc7fe22",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillMdbxScopeUiTest.kt": "94b115deea1212a9370fa0b4047342f702568f13fb446b772638945a769d03b9",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillSaveScopeUiTest.kt": "148a88cb2fb52ecfa484a37687440588e46767a0e7901da003158dbb6c2fb4bc",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillSettingsBehaviorDeviceTest.kt": "c572ab6e2a8a4442c6eb1b69f890eb1a05cf905c42516029772f47f2c1be130a",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillSettingsM3eTest.kt": "4555fd129d56319305cd68c0ba043bd1025d5e4cfa930b96422081cf94db15c0",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt": "276e5172ed03f533c1e3313f7b4cce95c37fc47b4f849d53b70e3fbc03f77692",
+        "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPreferences.kt": "30f5c870990444bba7557669135a4a21018e0a7125caf61f2eff813607cdac59",
+        "app/src/main/java/takagi/ru/monica/ui/components/AutofillStatusCard.kt": "d966fc23ad1c36c4d48a6cc4a7777672379d7fe520dec8f2e6d8ce8d1ce6bf52",
+        "app/src/main/java/takagi/ru/monica/ui/components/BottomSheetStability.kt": "580514758938eec75aff0bf16e35bcc963c59314e31e9d7cde04cf590274671f",
+        "app/src/main/java/takagi/ru/monica/ui/components/SettingsPanel.kt": "05581c47d96cbb979cfe729ea4e7d7ed9420436b5e11c03636743c888a281495",
+        "app/src/main/java/takagi/ru/monica/ui/scale/InterfaceScaleProvider.kt": "3b3679cd80654b37de5a8daedb34b73f664293595e1e42b70dd3897732e4227b",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillBlockedFieldsScreen.kt": "d6d9abfc54cec3637d2bb26ca7d013de55ad68236a629520278493e3ad4dea3f",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillProtectionScreen.kt": "ca9d4d5f3dba443dce1af8b8b553625805f71579fff91d453ff5dfb3c2a50eb3",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSaveBlockedTargetsScreen.kt": "646c5fd1b3042c1accc49a809bd406f1d1bbef42e7fcd80794063a6585ff2752",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSaveScopeSetting.kt": "be1eeff1d5527ab2214ec2d2aede5aefdd40ead821b1a35c3773dfdf7fcfdd70",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsChoiceSheet.kt": "b0d0bae127ebe27c6e980db268fc7b57807dab821ff16ba8bfcfa0b69cb4ef16",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsScreen.kt": "197e44b33f2bbc58e9d6b3b7e4f1c42d6b65877734a80528748ba757bc3d6ef8",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsV2Components.kt": "e2374c4f297fcbf3fa16bab39eaf92451f49717cb212fea9088c84eac3e31cf8",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsV2Screen.kt": "0f3cd927390647aaf5fa0e0d5a1c67b33562c8c26d6001b8194740985e37d59f",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSourceSettings.kt": "dc4966f65c02e47dc483b0a2889dd18229047f5ee38364829f91091e7527d850",
+        "app/src/main/java/takagi/ru/monica/ui/screens/DefaultPasswordManagerSheet.kt": "dfa586929728b2fa55c2138b03fbd580c3fde2f7ffa752703c67af2209bfbbc4",
+        "app/src/main/java/takagi/ru/monica/ui/screens/Setting.kt": "e0de1b4d5d3622d6e32c82934316b8ceb2658277a83909f64af54bac5da0842e",
+        "app/src/main/java/takagi/ru/monica/ui/screens/SettingsSearchNavigation.kt": "eafc7f4d109508ec167371b4466b80d7ef087a52b02ce91dce87493c16c7c026",
+        "app/src/main/res/values-ar/autofill_settings_v2_layout.xml": "c380421fcc86ce48dc9e2233152fd3d411485ff8acf7fd4197286083361a61d4",
+        "app/src/main/res/values-b+lzh/autofill_settings_v2_layout.xml": "3a8cad1748f6e88d0d45a479a92bf251816585bdd9aab28b82ac57a89d48d163",
+        "app/src/main/res/values-b+zh+Hant+TW/autofill_settings_v2_layout.xml": "6e425d7824dcc1f6baf48b497899544f806e13bf2cf94770eef979183810a8e6",
+        "app/src/main/res/values-b+zh+Hant/autofill_settings_v2_layout.xml": "6e425d7824dcc1f6baf48b497899544f806e13bf2cf94770eef979183810a8e6",
+        "app/src/main/res/values-de/autofill_settings_v2_layout.xml": "0148049d46af02d908b125e0369fc04a504960f4ab09c9f5c1d533dbad67ed30",
+        "app/src/main/res/values-es/autofill_settings_v2_layout.xml": "4cdd8f3a718a20b5f752b12c2ef1b091010f1522d04f0d40fbd5a5a1c2f71e0a",
+        "app/src/main/res/values-fr/autofill_settings_v2_layout.xml": "9fa4a2539d282163485fd014858e37924fdc36cca22cb74386a80abeafccb5b0",
+        "app/src/main/res/values-in/autofill_settings_v2_layout.xml": "7166f36c53e5ecc1de10791ee5be577ffe5fb8f11de1748ef1ae4aa2c1c001b2",
+        "app/src/main/res/values-it/autofill_settings_v2_layout.xml": "651eb6b19be05452dc1754d4cdb6da49f007f1e52e37e14049c77965080a811d",
+        "app/src/main/res/values-ja/autofill_settings_v2_layout.xml": "20f23aa381e50dcf29fe07295e1257f7237964384e0fa0ecff3b7d21ab9ec6c0",
+        "app/src/main/res/values-ko/autofill_settings_v2_layout.xml": "8b20b57f2badcdee6e803e023443d4ace64be3ff98efb9a694c1e62fb3187102",
+        "app/src/main/res/values-pl/autofill_settings_v2_layout.xml": "9a3a87f46c5ae613d5d74309d18bd88991dd243a761abc34cedd124b820e064c",
+        "app/src/main/res/values-pt-rBR/autofill_settings_v2_layout.xml": "fc979e63e9d96bd69749837a526175a4152c226c33288ffb2d2029e4ea6ff227",
+        "app/src/main/res/values-pt/autofill_settings_v2_layout.xml": "1e3cdd65646a770e70f9a2c55a3c1c5dc93a0293556ccb74b1ed3fc9e923348c",
+        "app/src/main/res/values-ru/autofill_settings_v2_layout.xml": "c69773642450e98f5ab51236c6df9b1b4bb8e649c5faa3135bd61a26e8427f7a",
+        "app/src/main/res/values-tr/autofill_settings_v2_layout.xml": "2a3a9492ac5afb56ddf3f160f479d3027ee694e6c70458ff88725ff1b70c03fd",
+        "app/src/main/res/values-vi/autofill_settings_v2_layout.xml": "ae436efe18cb51e676467d5811170802a338879e8d0e67c9e57b1b42d69c2a84",
+        "app/src/main/res/values-zh-rCN/autofill_settings_v2_layout.xml": "c3c0ec51c38992d125f5630a33ef956c7b4348ca3c2d5b5d4e69da6ae10d818a",
+        "app/src/main/res/values-zh-rNY/autofill_settings_v2_layout.xml": "c3c0ec51c38992d125f5630a33ef956c7b4348ca3c2d5b5d4e69da6ae10d818a",
+        "app/src/main/res/values-zh-rXB/autofill_settings_v2_layout.xml": "c3c0ec51c38992d125f5630a33ef956c7b4348ca3c2d5b5d4e69da6ae10d818a",
+        "app/src/main/res/values-zh/autofill_settings_v2_layout.xml": "c3c0ec51c38992d125f5630a33ef956c7b4348ca3c2d5b5d4e69da6ae10d818a",
+        "app/src/main/res/values/autofill_settings_v2_layout.xml": "6655ba40c620ef2dafaca2b6d338d0727c3101003e087c315d49ea2a64dc6acc"
+      },
+      "apks": {
+        "D:\\MonicaEvidence\\20261207-autofill-settings-redesign\\main\\app\\Monica-Android-x86_64-1.0.334-26120712-99.APK": "f6da1c4e7e8e2454283c5765d210a8945c7d70b80f2fe59a6c434d0c32256b9b",
+        "D:\\MonicaEvidence\\20261207-autofill-settings-redesign\\main\\test\\app-debug-androidTest.apk": "ab1ec9cd584e04047d2b6c692e0a67c97322827d8960adbe6515a48174d1e77e"
+      }
+    },
+    "fd": {
+      "buildSeconds": 154.56014140002662,
+      "buildLog": "fd-build-1796632736481524500.log",
+      "jvmTests": [
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillPasswordSuggestionSettingRegressionGuardTest",
+          "tests": 2,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillSaveScopeTest",
+          "tests": 3,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "name": "takagi.ru.monica.autofill_ng.AutofillScopePreferencesTest",
+          "tests": 4,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "name": "takagi.ru.monica.data.InterfaceScaleTest",
+          "tests": 5,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        {
+          "name": "takagi.ru.monica.ui.screens.SettingsSearchIndexTest",
+          "tests": 5,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        }
+      ],
+      "deviceTests": 32,
+      "batches": [
+        {
+          "test": "takagi.ru.monica.ui.screens.AutofillSettingsBehaviorDeviceTest",
+          "seconds": 45.125340899976436,
+          "runner": [
+            "OK (10 tests)"
+          ],
+          "log": "fd-device-AutofillSettingsBehaviorDeviceTest-1796633074393422200.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.AutofillSettingsM3eTest",
+          "seconds": 26.898339900013525,
+          "runner": [
+            "OK (9 tests)"
+          ],
+          "log": "fd-device-AutofillSettingsM3eTest-1796633101358102300.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.AutofillSaveScopeUiTest",
+          "seconds": 7.3511462999740615,
+          "runner": [
+            "OK (4 tests)"
+          ],
+          "log": "fd-device-AutofillSaveScopeUiTest-1796633108785307200.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.AutofillMdbxScopeUiTest",
+          "seconds": 4.916936399997212,
+          "runner": [
+            "OK (3 tests)"
+          ],
+          "log": "fd-device-AutofillMdbxScopeUiTest-1796633113776870100.txt"
+        },
+        {
+          "test": "takagi.ru.monica.autofill_ng.AutofillRetentionSettingsUiTest",
+          "seconds": 5.262404499982949,
+          "runner": [
+            "OK (1 test)"
+          ],
+          "log": "fd-device-AutofillRetentionSettingsUiTest-1796633119120765100.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.components.SheetHandleAppearanceTest",
+          "seconds": 5.246183200040832,
+          "runner": [
+            "OK (2 tests)"
+          ],
+          "log": "fd-device-SheetHandleAppearanceTest-1796633124426682400.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#hiddenConditionalSettingLocatesItsParentWithoutEnablingIt",
+          "seconds": 6.79158489999827,
+          "runner": [
+            "OK (1 test)"
+          ],
+          "log": "fd-device-SettingsSearchInstrumentedTest-hiddenConditionalSettingLocatesItsParentWithoutEnablingIt-1796633131286988700.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData",
+          "seconds": 23.38948780001374,
+          "runner": [
+            "OK (1 test)"
+          ],
+          "log": "fd-device-SettingsSearchInstrumentedTest-everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData-1796633154754951600.txt"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls",
+          "seconds": 4.339571799966507,
+          "runner": [
+            "OK (1 test)"
+          ],
+          "log": "fd-device-SettingsSearchInstrumentedTest-localizedCatalogContainsUniqueConcreteItemsAndEmptySearchHasNoControls-1796633159186209400.txt"
+        }
+      ],
+      "sourceHashes": {
+        "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillRetentionSettingsUiTest.kt": "0198bf75129e457d1527d1ae33e2bff3461bbc035e7c3527d66294b92253a909",
+        "app/src/androidTest/java/takagi/ru/monica/ui/components/SheetHandleAppearanceTest.kt": "49b1e89e5449c70ba3b42082e16de7835803ab2fdd22ce5772309363edc7fe22",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillMdbxScopeUiTest.kt": "94b115deea1212a9370fa0b4047342f702568f13fb446b772638945a769d03b9",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillSaveScopeUiTest.kt": "148a88cb2fb52ecfa484a37687440588e46767a0e7901da003158dbb6c2fb4bc",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillSettingsBehaviorDeviceTest.kt": "c572ab6e2a8a4442c6eb1b69f890eb1a05cf905c42516029772f47f2c1be130a",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillSettingsM3eTest.kt": "4555fd129d56319305cd68c0ba043bd1025d5e4cfa930b96422081cf94db15c0",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt": "c722eddc26af384828bf1b6e57526924fbe5240294fe2fc3bb3e7f365bff8868",
+        "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPreferences.kt": "30f5c870990444bba7557669135a4a21018e0a7125caf61f2eff813607cdac59",
+        "app/src/main/java/takagi/ru/monica/ui/components/AutofillStatusCard.kt": "d966fc23ad1c36c4d48a6cc4a7777672379d7fe520dec8f2e6d8ce8d1ce6bf52",
+        "app/src/main/java/takagi/ru/monica/ui/components/BottomSheetStability.kt": "580514758938eec75aff0bf16e35bcc963c59314e31e9d7cde04cf590274671f",
+        "app/src/main/java/takagi/ru/monica/ui/components/SettingsPanel.kt": "05581c47d96cbb979cfe729ea4e7d7ed9420436b5e11c03636743c888a281495",
+        "app/src/main/java/takagi/ru/monica/ui/scale/InterfaceScaleProvider.kt": "3b3679cd80654b37de5a8daedb34b73f664293595e1e42b70dd3897732e4227b",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillBlockedFieldsScreen.kt": "d6d9abfc54cec3637d2bb26ca7d013de55ad68236a629520278493e3ad4dea3f",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillProtectionScreen.kt": "ca9d4d5f3dba443dce1af8b8b553625805f71579fff91d453ff5dfb3c2a50eb3",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSaveBlockedTargetsScreen.kt": "646c5fd1b3042c1accc49a809bd406f1d1bbef42e7fcd80794063a6585ff2752",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSaveScopeSetting.kt": "be1eeff1d5527ab2214ec2d2aede5aefdd40ead821b1a35c3773dfdf7fcfdd70",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsChoiceSheet.kt": "b0d0bae127ebe27c6e980db268fc7b57807dab821ff16ba8bfcfa0b69cb4ef16",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsScreen.kt": "197e44b33f2bbc58e9d6b3b7e4f1c42d6b65877734a80528748ba757bc3d6ef8",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsV2Components.kt": "e2374c4f297fcbf3fa16bab39eaf92451f49717cb212fea9088c84eac3e31cf8",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsV2Screen.kt": "0f3cd927390647aaf5fa0e0d5a1c67b33562c8c26d6001b8194740985e37d59f",
+        "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSourceSettings.kt": "dc4966f65c02e47dc483b0a2889dd18229047f5ee38364829f91091e7527d850",
+        "app/src/main/java/takagi/ru/monica/ui/screens/DefaultPasswordManagerSheet.kt": "dfa586929728b2fa55c2138b03fbd580c3fde2f7ffa752703c67af2209bfbbc4",
+        "app/src/main/java/takagi/ru/monica/ui/screens/Setting.kt": "e8e26d1224829cf992c60284f9c47042c4e871de764c577ddaa82b26bac29920",
+        "app/src/main/java/takagi/ru/monica/ui/screens/SettingsSearchNavigation.kt": "5ffba916556f5140573bcbda400376480b712550aa39ebfb5a57dfd9c7440328",
+        "app/src/main/res/values-ar/autofill_settings_v2_layout.xml": "c380421fcc86ce48dc9e2233152fd3d411485ff8acf7fd4197286083361a61d4",
+        "app/src/main/res/values-b+lzh/autofill_settings_v2_layout.xml": "3a8cad1748f6e88d0d45a479a92bf251816585bdd9aab28b82ac57a89d48d163",
+        "app/src/main/res/values-b+zh+Hant+TW/autofill_settings_v2_layout.xml": "6e425d7824dcc1f6baf48b497899544f806e13bf2cf94770eef979183810a8e6",
+        "app/src/main/res/values-b+zh+Hant/autofill_settings_v2_layout.xml": "6e425d7824dcc1f6baf48b497899544f806e13bf2cf94770eef979183810a8e6",
+        "app/src/main/res/values-de/autofill_settings_v2_layout.xml": "0148049d46af02d908b125e0369fc04a504960f4ab09c9f5c1d533dbad67ed30",
+        "app/src/main/res/values-es/autofill_settings_v2_layout.xml": "4cdd8f3a718a20b5f752b12c2ef1b091010f1522d04f0d40fbd5a5a1c2f71e0a",
+        "app/src/main/res/values-fr/autofill_settings_v2_layout.xml": "9fa4a2539d282163485fd014858e37924fdc36cca22cb74386a80abeafccb5b0",
+        "app/src/main/res/values-in/autofill_settings_v2_layout.xml": "7166f36c53e5ecc1de10791ee5be577ffe5fb8f11de1748ef1ae4aa2c1c001b2",
+        "app/src/main/res/values-it/autofill_settings_v2_layout.xml": "651eb6b19be05452dc1754d4cdb6da49f007f1e52e37e14049c77965080a811d",
+        "app/src/main/res/values-ja/autofill_settings_v2_layout.xml": "20f23aa381e50dcf29fe07295e1257f7237964384e0fa0ecff3b7d21ab9ec6c0",
+        "app/src/main/res/values-ko/autofill_settings_v2_layout.xml": "8b20b57f2badcdee6e803e023443d4ace64be3ff98efb9a694c1e62fb3187102",
+        "app/src/main/res/values-pl/autofill_settings_v2_layout.xml": "9a3a87f46c5ae613d5d74309d18bd88991dd243a761abc34cedd124b820e064c",
+        "app/src/main/res/values-pt-rBR/autofill_settings_v2_layout.xml": "fc979e63e9d96bd69749837a526175a4152c226c33288ffb2d2029e4ea6ff227",
+        "app/src/main/res/values-pt/autofill_settings_v2_layout.xml": "1e3cdd65646a770e70f9a2c55a3c1c5dc93a0293556ccb74b1ed3fc9e923348c",
+        "app/src/main/res/values-ru/autofill_settings_v2_layout.xml": "c69773642450e98f5ab51236c6df9b1b4bb8e649c5faa3135bd61a26e8427f7a",
+        "app/src/main/res/values-tr/autofill_settings_v2_layout.xml": "2a3a9492ac5afb56ddf3f160f479d3027ee694e6c70458ff88725ff1b70c03fd",
+        "app/src/main/res/values-vi/autofill_settings_v2_layout.xml": "ae436efe18cb51e676467d5811170802a338879e8d0e67c9e57b1b42d69c2a84",
+        "app/src/main/res/values-zh-rCN/autofill_settings_v2_layout.xml": "c3c0ec51c38992d125f5630a33ef956c7b4348ca3c2d5b5d4e69da6ae10d818a",
+        "app/src/main/res/values-zh-rNY/autofill_settings_v2_layout.xml": "c3c0ec51c38992d125f5630a33ef956c7b4348ca3c2d5b5d4e69da6ae10d818a",
+        "app/src/main/res/values-zh-rXB/autofill_settings_v2_layout.xml": "c3c0ec51c38992d125f5630a33ef956c7b4348ca3c2d5b5d4e69da6ae10d818a",
+        "app/src/main/res/values-zh/autofill_settings_v2_layout.xml": "c3c0ec51c38992d125f5630a33ef956c7b4348ca3c2d5b5d4e69da6ae10d818a",
+        "app/src/main/res/values/autofill_settings_v2_layout.xml": "6655ba40c620ef2dafaca2b6d338d0727c3101003e087c315d49ea2a64dc6acc"
+      },
+      "apks": {
+        "D:\\MonicaEvidence\\20261207-autofill-settings-redesign\\fd\\app\\Monica-Android-x86_64-1.0.334.apk": "a5871e72c3562e4d4b179874c3ab3895b354c747e83fb2e5581fed278ca70920",
+        "D:\\MonicaEvidence\\20261207-autofill-settings-redesign\\fd\\test\\app-debug-androidTest.apk": "896cb8cc27ea6d5ab85e4aa8443c2b6c3ee3bb7fc4fd85313bd58f0703320787"
+      }
+    }
+  },
+  "failedDeviceBatches": [
+    {
+      "edition": "main",
+      "test": "takagi.ru.monica.ui.screens.AutofillSettingsBehaviorDeviceTest",
+      "log": "main-device-AutofillSettingsBehaviorDeviceTest-1796630963987357800.txt"
+    },
+    {
+      "edition": "main",
+      "test": "takagi.ru.monica.ui.screens.AutofillSaveScopeUiTest",
+      "log": "main-device-AutofillSaveScopeUiTest-1796631145666516100.txt"
+    },
+    {
+      "edition": "main",
+      "test": "takagi.ru.monica.ui.screens.AutofillSettingsBehaviorDeviceTest",
+      "log": "main-device-AutofillSettingsBehaviorDeviceTest-1796631628396904900.txt"
+    },
+    {
+      "edition": "main",
+      "test": "takagi.ru.monica.ui.screens.AutofillSaveScopeUiTest",
+      "log": "main-device-AutofillSaveScopeUiTest-1796631772623224900.txt"
+    }
+  ],
+  "comparison": [
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillRetentionSettingsUiTest.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/components/SheetHandleAppearanceTest.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillMdbxScopeUiTest.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillSaveScopeUiTest.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillSettingsBehaviorDeviceTest.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillSettingsM3eTest.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt",
+      "comparison": "F-Droid OneDrive exclusion"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPreferences.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/components/AutofillStatusCard.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/components/BottomSheetStability.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/components/SettingsPanel.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/scale/InterfaceScaleProvider.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AutofillBlockedFieldsScreen.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AutofillProtectionScreen.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSaveBlockedTargetsScreen.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSaveScopeSetting.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsChoiceSheet.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsScreen.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsV2Components.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsV2Screen.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSourceSettings.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/DefaultPasswordManagerSheet.kt",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/Setting.kt",
+      "comparison": "F-Droid OneDrive exclusion"
+    },
+    {
+      "path": "app/src/main/java/takagi/ru/monica/ui/screens/SettingsSearchNavigation.kt",
+      "comparison": "newline-only"
+    },
+    {
+      "path": "app/src/main/res/values-ar/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-b+lzh/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant+TW/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-b+zh+Hant/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-de/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-es/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-fr/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-in/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-it/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-ja/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-ko/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-pl/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-pt-rBR/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-pt/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-ru/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-tr/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-vi/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rCN/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rNY/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-zh-rXB/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values-zh/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    },
+    {
+      "path": "app/src/main/res/values/autofill_settings_v2_layout.xml",
+      "comparison": "identical"
+    }
+  ],
+  "metadata": {
+    "fdroidVersion": "1.0.334",
+    "code": 42,
+    "metadataPassed": true,
+    "scriptTestsPassed": 6,
+    "notes": "check-fdroid-release.py and unittest discover scripts/test_fdroid_release.py passed after release note update"
+  },
+  "cleanup": {
+    "restored": true,
+    "removedPackages": [
+      {
+        "package": "takagi.ru.monica.identitymain334.m3e.test",
+        "user": 0,
+        "result": "Success"
+      },
+      {
+        "package": "takagi.ru.monica.identitymain334.m3e",
+        "user": 0,
+        "result": "Success"
+      },
+      {
+        "package": "takagi.ru.monica.identityfd334.m3e.test",
+        "user": 0,
+        "result": "Success"
+      },
+      {
+        "package": "takagi.ru.monica.identityfd334.m3e",
+        "user": 0,
+        "result": "Success"
+      }
+    ],
+    "preexistingUsersPreserved": true,
+    "emulatorsLeftRunning": true
+  },
+  "storage": {
+    "status": "verified and cleaned; awaiting main-branch commits and pushes",
+    "evidenceRoot": "D:\\MonicaEvidence\\20261207-autofill-settings-redesign",
+    "freeBytes": {
+      "C": 58491404288,
+      "D": 39651422208
+    },
+    "reclaimedBytes": 220298068,
+    "retained": "One verified app/test APK pair per edition on D. Reused Gradle build directories/shared caches and all recent source, failure and recovery evidence retained. Hardware task APKs superseded and reclaimed after hash and exclusive-file checks; no repository copies.",
+    "legacyTaskDirectoryGiB": 19.03,
+    "legacyRetentionReason": "Recent or unknown source/recovery evidence protected; no new verified garbage",
+    "taskBytes": 1505297,
+    "evidenceBytesExcludingReusedBuilds": 249896042,
+    "retainedBuildBytesAtMigration": 0,
+    "reviewScreens": {
+      "root": "D:/MonicaEvidence/20261207-autofill-settings-redesign/review-screens",
+      "count": 22,
+      "reviewed": "Both final contact sheets, including Chinese portrait/landscape, Arabic dark large text, and handle crop."
+    }
+  },
+  "limits": [
+    "API 35 x86_64 MuMu and isolated Debug package IDs; no physical/OEM or R8 acceptance.",
+    "Production settings composables in ComponentActivity, real preference persistence and synthetic vault metadata.",
+    "Notification grant/denial callbacks simulated by ActivityResultRegistry; system navigation Intents intercepted, not end-to-end OS permission dialogs.",
+    "Measured Compose animation frames and reduced-motion endpoints; no device FPS guarantee or full autofill-engine retest."
+  ]
+}

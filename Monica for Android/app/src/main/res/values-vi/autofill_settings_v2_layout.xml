@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_section_sources">Nguồn dữ liệu</string>
+    <string name="autofill_section_exclusions">Loại trừ và danh sách chặn</string>
+    <string name="autofill_status_compatibility_count">%1$d lưu ý</string>
+    <string name="autofill_status_notices_title">Lưu ý tương thích</string>
+    <string name="autofill_status_recommendations_title">Bước đề xuất</string>
+    <string name="autofill_section_expand">Mở rộng %1$s</string>
+    <string name="autofill_section_collapse">Thu gọn %1$s</string>
+    <string name="autofill_active_count">Bật %1$d/%2$d</string>
+</resources>

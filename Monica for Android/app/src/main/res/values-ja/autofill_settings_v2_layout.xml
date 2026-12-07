@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_section_sources">データソース</string>
+    <string name="autofill_section_exclusions">除外とブロックリスト</string>
+    <string name="autofill_status_compatibility_count">%1$d 件の注意</string>
+    <string name="autofill_status_notices_title">互換性に関する注意</string>
+    <string name="autofill_status_recommendations_title">推奨される手順</string>
+    <string name="autofill_section_expand">%1$s を展開</string>
+    <string name="autofill_section_collapse">%1$s を折りたたむ</string>
+    <string name="autofill_active_count">%1$d/%2$d 有効</string>
+</resources>

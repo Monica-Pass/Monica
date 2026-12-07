@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_section_sources">Источники данных</string>
+    <string name="autofill_section_exclusions">Исключения и блокировки</string>
+    <string name="autofill_status_compatibility_count">Замечаний: %1$d</string>
+    <string name="autofill_status_notices_title">Замечания о совместимости</string>
+    <string name="autofill_status_recommendations_title">Рекомендуемые шаги</string>
+    <string name="autofill_section_expand">Развернуть: %1$s</string>
+    <string name="autofill_section_collapse">Свернуть: %1$s</string>
+    <string name="autofill_active_count">Вкл. %1$d/%2$d</string>
+</resources>

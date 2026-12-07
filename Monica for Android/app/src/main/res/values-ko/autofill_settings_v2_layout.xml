@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_section_sources">데이터 소스</string>
+    <string name="autofill_section_exclusions">제외 및 차단 목록</string>
+    <string name="autofill_status_compatibility_count">안내 %1$d건</string>
+    <string name="autofill_status_notices_title">호환성 안내</string>
+    <string name="autofill_status_recommendations_title">권장 조치</string>
+    <string name="autofill_section_expand">%1$s 펼치기</string>
+    <string name="autofill_section_collapse">%1$s 접기</string>
+    <string name="autofill_active_count">%1$d/%2$d 켜짐</string>
+</resources>
