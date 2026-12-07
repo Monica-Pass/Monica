@@ -3043,6 +3043,12 @@ private fun AutofillPickerContent(
             detectedTypeLabel = detectedAutofillTypeLabel,
             unavailableMessage = unavailableMessage,
             onEnableAccessibility = if (needsAccessibility) ({ showAccessibilitySetup = true }) else null,
+            // A notification is not a framework authentication callback. Return to the
+            // original form without retaining selected values or enabling another service.
+            onReturnToForm = if (liveNotificationMode && compatibleType) ({
+                structuredCopyDialog = null
+                onClose()
+            }) else null,
             onCopy = { action ->
                 structuredCopyDialog = null
                 val item = when (dialogState) {
@@ -3984,6 +3990,7 @@ private fun StructuredAutofillCopyDialog(
     detectedTypeLabel: String,
     unavailableMessage: String?,
     onEnableAccessibility: (() -> Unit)?,
+    onReturnToForm: (() -> Unit)?,
     onCopy: (StructuredCopyAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -4041,6 +4048,19 @@ private fun StructuredAutofillCopyDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (onReturnToForm != null) {
+                    Text(
+                        text = stringResource(R.string.live_notification_system_fill_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FilledTonalButton(
+                        onClick = onReturnToForm,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.live_notification_return_to_form))
+                    }
+                }
                 OutlinedButton(
                     enabled = onEnableAccessibility != null,
                     onClick = { onEnableAccessibility?.invoke() },

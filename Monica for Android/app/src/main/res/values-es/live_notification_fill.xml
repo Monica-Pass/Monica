@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">Autorrelleno disponible</string>
     <string name="live_notification_action">Toca para ver las opciones</string>
     <string name="live_notification_setup_message">Para rellenar desde una notificación, activa Monica en los ajustes de accesibilidad. Vuelve al campo original y toca una notificación nueva. El autorrelleno del teclado no requiere este servicio.</string>
+    <string name="live_notification_return_to_form">Volver al formulario</string>
+    <string name="live_notification_system_fill_hint">Selecciona otro campo y elige Monica en las sugerencias de autocompletado del sistema.</string>
 </resources>

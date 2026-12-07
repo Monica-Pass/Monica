@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">自動入力できます</string>
     <string name="live_notification_action">タップして入力候補を表示</string>
     <string name="live_notification_setup_message">通知から入力するには、ユーザー補助設定で Monica を有効にしてください。その後、元の入力欄に戻り、新しい通知をタップしてください。キーボードの自動入力にはこの権限は不要です。</string>
+    <string name="live_notification_return_to_form">フォームに戻る</string>
+    <string name="live_notification_system_fill_hint">別の入力欄を選択し、システムの自動入力候補から Monica を選んでください。</string>
 </resources>

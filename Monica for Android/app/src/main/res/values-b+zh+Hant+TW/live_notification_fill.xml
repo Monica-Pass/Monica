@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">此處可以自動填入</string>
     <string name="live_notification_action">輕觸以查看填入選項</string>
     <string name="live_notification_setup_message">透過通知填入需要啟用 Monica 無障礙服務。啟用後請回到原輸入欄位，點按新通知。鍵盤中的系統自動填入不需要此權限。</string>
+    <string name="live_notification_return_to_form">返回表單</string>
+    <string name="live_notification_system_fill_hint">點選另一個輸入欄位，再從系統自動填入候選中選擇 Monica。</string>
 </resources>

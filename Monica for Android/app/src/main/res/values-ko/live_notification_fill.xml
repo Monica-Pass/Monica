@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">자동 완성 가능</string>
     <string name="live_notification_action">탭하여 입력 옵션 보기</string>
     <string name="live_notification_setup_message">알림에서 입력하려면 접근성 설정에서 Monica를 켜세요. 그런 다음 원래 입력란으로 돌아가 새 알림을 누르세요. 키보드 자동 완성에는 이 권한이 필요하지 않습니다.</string>
+    <string name="live_notification_return_to_form">양식으로 돌아가기</string>
+    <string name="live_notification_system_fill_hint">다른 입력란을 선택한 다음 시스템 자동 완성 제안에서 Monica를 선택하세요.</string>
 </resources>

@@ -389,6 +389,74 @@ class AutofillFlowInstrumentedTest {
             "card=OK cvv=OK", live = true)
     } }
 
+    @Test fun chromeCardUsesFrameworkWithoutAccessibility() = runBlocking {
+        chromeCardFill(live = false)
+    }
+
+    @Test fun chromeCardUsesLiveNotificationWithAccessibility() = runBlocking {
+        chromeCardFill(live = true)
+    }
+
+    @Test fun chromeNotificationReturnsToFrameworkWithoutAccessibility() = runBlocking {
+        chromeCardFill(live = false, returnToSystem = true)
+    }
+
+    private suspend fun chromeCardFill(live: Boolean, returnToSystem: Boolean = false) {
+        check(InstrumentationRegistry.getArguments().getString("ownedChrome") == "true") {
+            "Chrome must be a task-owned installation with no existing user data"
+        }
+        if (live) awaitAccessibility() else assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+        val old = preferences.liveNotificationFill.first()
+        preferences.setLiveNotificationFill(live || returnToSystem)
+        val owner = dao.insertPasswordEntry(PasswordEntry(title = "Chrome audit card", website = "", username = "", password = ""))
+        insertedIds += owner
+        val item = SecureItem(itemType = ItemType.BANK_CARD, title = "Visa",
+            itemData = Json.encodeToString(takagi.ru.monica.data.model.BankCardData(
+                security.encryptData("4242424242424242"), "Test Person", "08", "2030", security.encryptData("123"))))
+        val snapshot = takagi.ru.monica.data.model.EmbeddedWalletContent.create(item)
+        PasswordDatabase.getDatabase(context).customFieldDao().insert(takagi.ru.monica.data.CustomField(
+            entryId = owner, title = takagi.ru.monica.data.model.EmbeddedWalletContent.fieldName(snapshot.kind),
+            value = security.encryptData(snapshot.encode()), isProtected = true))
+        try {
+            takagi.ru.monica.autofill_ng.fixture.ChromePaymentFixture().use { page ->
+                selectIme("$fixturePackage/takagi.ru.monica.autofill_ng.fixture.AutofillFixtureInputMethodService")
+                context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(page.url))
+                    .setPackage("com.android.chrome").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                tapChromeFixtureField(page.cardPoint)
+                if (live || returnToSystem) tapLiveOffer() else selectSystemIdentitySuggestion()
+                unlockActionPicker("Chrome audit card · Visa")
+                clickLiveNode(waitNode { it.text?.toString() == "Chrome audit card · Visa" })
+                if (returnToSystem) {
+                    clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.live_notification_return_to_form) })
+                    assertEquals(0, page.filledMask.get())
+                    assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+                    tapChromeFixtureField(page.expiryPoint)
+                    selectSystemIdentitySuggestion()
+                    unlockIdentityPicker()
+                    clickLiveNode(waitNode { it.text?.toString() == "Chrome audit card · Visa" })
+                }
+                kotlinx.coroutines.withTimeout(8_000) { while (page.filledMask.get() != 15) delay(50) }
+                assertEquals(0, page.submissions.get())
+                if (!live) assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+                issue153Screenshot(if (live) "chrome-live-card" else "chrome-framework-card")
+            }
+        } finally { preferences.setLiveNotificationFill(old) }
+    }
+
+    private suspend fun tapChromeFixtureField(
+        point: java.util.concurrent.atomic.AtomicReference<takagi.ru.monica.autofill_ng.fixture.ChromePaymentFixture.FieldPoint?>,
+    ) {
+        val measured = kotlinx.coroutines.withTimeout(8_000) {
+            while (point.get() == null) delay(50)
+            requireNotNull(point.get())
+        }
+        val root = waitNode { it.packageName?.toString() == "com.android.chrome" &&
+            it.className?.toString() == "android.widget.FrameLayout" }
+        val bounds = Rect().also(root::getBoundsInScreen)
+        assertEquals("Fixture viewport must match Chrome window", bounds.width().toFloat(), measured.viewportWidth, 2f)
+        tapAt(bounds.left + measured.x, bounds.bottom - measured.yFromBottom)
+    }
+
     @Test fun systemPickerFillsEmbeddedDocumentIntoNativeForm() = runBlocking {
         embeddedWalletForm("wallet_document", takagi.ru.monica.data.SecureItem(
             itemType = takagi.ru.monica.data.ItemType.DOCUMENT, title = "Passport",
@@ -2128,6 +2196,14 @@ class AutofillFlowInstrumentedTest {
     }
 
     @Test fun liveCardWithoutAccessibilityExplainsMissingFillChannel() = runBlocking {
+        cardNotificationWithoutAccessibility(returnToSystem = false)
+    }
+
+    @Test fun liveCardWithoutAccessibilityReturnsToFrameworkFill() = runBlocking {
+        cardNotificationWithoutAccessibility(returnToSystem = true)
+    }
+
+    private suspend fun cardNotificationWithoutAccessibility(returnToSystem: Boolean) {
         assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
         val old = preferences.liveNotificationFill.first()
         try {
@@ -2151,9 +2227,23 @@ class AutofillFlowInstrumentedTest {
             // Let only the dialog entrance animation settle for the visual artifact.
             SystemClock.sleep(350)
             issue153Screenshot("autofill-card-channel-334")
-            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.cancel) })
-            clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.close) })
-            expectStatus("card=EMPTY cvv=EMPTY")
+            if (returnToSystem) {
+                clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.live_notification_return_to_form) })
+                expectStatus("card=EMPTY cvv=EMPTY")
+                assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+                // Returning does not create a new focus event on the already focused
+                // card number. Follow the UI guidance by selecting the other field.
+                clickLiveNode(waitNode { it.contentDescription?.toString() == "fixture-field-1" })
+                selectSystemIdentitySuggestion()
+                unlockIdentityPicker()
+                clickLiveNode(waitNode { it.text?.toString() == "Audit card · Visa" })
+                expectStatus("card=OK cvv=OK")
+                assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+            } else {
+                clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.cancel) })
+                clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.close) })
+                expectStatus("card=EMPTY cvv=EMPTY")
+            }
         } finally { preferences.setLiveNotificationFill(old) }
     }
 
@@ -2756,10 +2846,14 @@ class AutofillFlowInstrumentedTest {
 
     private fun tap(node: AccessibilityNodeInfo) {
         val rect = Rect().also(node::getBoundsInScreen)
+        tapAt(rect.exactCenterX(), rect.exactCenterY())
+    }
+
+    private fun tapAt(x: Float, y: Float) {
         val downTime = SystemClock.uptimeMillis()
         listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP).forEach { action ->
             if (action == MotionEvent.ACTION_UP) SystemClock.sleep(60)
-            val event = MotionEvent.obtain(downTime,SystemClock.uptimeMillis(),action,rect.exactCenterX(),rect.exactCenterY(),0)
+            val event = MotionEvent.obtain(downTime,SystemClock.uptimeMillis(),action,x,y,0)
             event.source = InputDevice.SOURCE_TOUCHSCREEN
             // Do not block after DOWN: a busy renderer can turn a synchronous
             // injection into an accidental long press before UP is dispatched.

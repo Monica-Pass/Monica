@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">Autofill available</string>
     <string name="live_notification_action">Tap to show fill options</string>
     <string name="live_notification_setup_message">To fill from a notification, enable Monica in accessibility settings. Then return to the original field and tap a new notification. Keyboard autofill does not require accessibility.</string>
+    <string name="live_notification_return_to_form">Return to form</string>
+    <string name="live_notification_system_fill_hint">Select another input, then choose Monica from the system autofill suggestions.</string>
 </resources>

@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">Có thể tự động điền</string>
     <string name="live_notification_action">Nhấn để xem các tùy chọn</string>
     <string name="live_notification_setup_message">Để điền từ thông báo, hãy bật Monica trong cài đặt hỗ trợ tiếp cận. Sau đó quay lại ô ban đầu và nhấn thông báo mới. Tự động điền từ bàn phím không cần dịch vụ này.</string>
+    <string name="live_notification_return_to_form">Quay lại biểu mẫu</string>
+    <string name="live_notification_system_fill_hint">Chọn một ô nhập khác, rồi chọn Monica trong các gợi ý tự động điền của hệ thống.</string>
 </resources>

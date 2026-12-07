@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">Dostępne autouzupełnianie</string>
     <string name="live_notification_action">Dotknij, aby zobaczyć opcje</string>
     <string name="live_notification_setup_message">Aby wypełniać z powiadomień, włącz Monica w ustawieniach ułatwień dostępu. Następnie wróć do pierwotnego pola i dotknij nowego powiadomienia. Autouzupełnianie z klawiatury nie wymaga tej usługi.</string>
+    <string name="live_notification_return_to_form">Wróć do formularza</string>
+    <string name="live_notification_system_fill_hint">Wybierz inne pole, a następnie Monica z systemowych sugestii autouzupełniania.</string>
 </resources>

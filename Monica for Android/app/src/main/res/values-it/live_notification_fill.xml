@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">Compilazione automatica disponibile</string>
     <string name="live_notification_action">Tocca per vedere le opzioni</string>
     <string name="live_notification_setup_message">Per compilare da una notifica, abilita Monica nelle impostazioni di accessibilità. Torna al campo originale e tocca una nuova notifica. La compilazione automatica dalla tastiera non richiede questo servizio.</string>
+    <string name="live_notification_return_to_form">Torna al modulo</string>
+    <string name="live_notification_system_fill_hint">Seleziona un altro campo, poi scegli Monica dai suggerimenti di compilazione automatica del sistema.</string>
 </resources>

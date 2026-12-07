@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">此处可以自动填充</string>
     <string name="live_notification_action">点按查看填充选项</string>
     <string name="live_notification_setup_message">通过通知填写需要开启 Monica 无障碍服务。开启后请回到原输入框，点击新通知。键盘中的系统自动填充无需此权限。</string>
+    <string name="live_notification_return_to_form">返回表单</string>
+    <string name="live_notification_system_fill_hint">点选另一个输入框，再从系统自动填充候选中选择 Monica。</string>
 </resources>

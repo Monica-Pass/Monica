@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">Autofill verfügbar</string>
     <string name="live_notification_action">Tippen, um die Ausfülloptionen anzuzeigen</string>
     <string name="live_notification_setup_message">Aktiviere Monica in den Bedienungshilfen, um über eine Benachrichtigung auszufüllen. Kehre dann zum ursprünglichen Feld zurück und tippe auf eine neue Benachrichtigung. Autofill über die Tastatur benötigt diesen Dienst nicht.</string>
+    <string name="live_notification_return_to_form">Zurück zum Formular</string>
+    <string name="live_notification_system_fill_hint">Wähle ein anderes Eingabefeld und dann Monica aus den Autofill-Vorschlägen des Systems.</string>
 </resources>
