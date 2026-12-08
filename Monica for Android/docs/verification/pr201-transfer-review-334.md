@@ -2,6 +2,8 @@
 
 Review date: 2026-12-08. Scope: [PR #201](https://github.com/Monica-Pass/Monica/pull/201), originally `c7bef40fc5fd09d303a6fde490329be7891820f9`, integrated with main `9e3d202a05a0743351d335208eb375d53e1f5690`. This review covers storage behavior, cancellation, source deletion, field preservation and build compatibility. It does not redesign the UI or implement new Bitwarden encryption formats.
 
+This is the initial review-stage receipt. Subsequent WebDAV sender/receiver verification, the final resource-read correction, lint findings and F-Droid synchronization are recorded in the [merge and F-Droid follow-up](pr201-merge-fdroid-334.md). Statements below about those checks being pending describe this earlier stage, not the final follow-up.
+
 ## Changes required before merging
 
 1. **Approval was reused beyond what the user accepted.** The global satisfied flag skipped later reports. Approval now covers the entry ID, field role and target format already shown. A new affected entry or role requires another decision; rejection or cancellation prevents later source deletion, including an empty later report.

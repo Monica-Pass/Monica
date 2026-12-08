@@ -1,0 +1,17 @@
+takagi.ru.monica.repository.DatabaseManagerTransferTest:..............
+
+takagi.ru.monica.repository.MdbxManagerSelectionTest:....
+
+takagi.ru.monica.viewmodel.MdbxListTransferTest:...
+
+takagi.ru.monica.ui.MdbxMovedEntryDetailInstrumentedTest:.
+
+takagi.ru.monica.credentialexchange.MultiPasswordMdbxPortabilityTest:....
+
+
+
+Time: 27.441
+
+
+
+OK (26 tests)
