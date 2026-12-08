@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Password
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TextFields
@@ -79,6 +80,7 @@ fun ReviewChooserScreen(
     onToggleReduceMotion: (Boolean) -> Unit,
     secretLength: Int,
     onSelectSecretLength: (Int) -> Unit,
+    onOpenCodeSheet: () -> Unit,
     onOpenMoveConfirm: () -> Unit,
     onOpenSettingsDesign: (plusActivated: Boolean) -> Unit,
     onOpenDatabaseExpansion: (DatabaseExpansionKind) -> Unit,
@@ -216,6 +218,76 @@ fun ReviewChooserScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // QR / Code 128 bottom sheet preview
+            item("code_sheet_title") {
+                Text(
+                    text = "二维码 / 条形码查看弹窗（Material 3 Expressive）",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            item("code_sheet_entry") {
+                val codeScheme = colorSchemeFor(DesignVariant.ATELIER_CAPSULE, darkTheme)
+                Surface(
+                    onClick = onOpenCodeSheet,
+                    shape = RoundedCornerShape(24.dp),
+                    color = codeScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("chooser_code_sheet"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Surface(
+                            shape = MaterialShapes.Clover4Leaf.toShape(),
+                            color = codeScheme.primaryContainer,
+                            contentColor = codeScheme.onPrimaryContainer,
+                            modifier = Modifier.size(52.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.QrCode2,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "密码详情二维码与条形码弹窗",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = codeScheme.onSurface,
+                            )
+                            Text(
+                                text = "底部锚定平滑伸缩 · 真实 ZXing 矩阵 · 4 类场景",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = codeScheme.primary,
+                            )
+                            Text(
+                                text = "无嵌套纸面与 M3E 连通切换，QR 正方形与 Code 128 横条单驱动平滑过渡，保留掩码值菜单与保存回调。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = codeScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = codeScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

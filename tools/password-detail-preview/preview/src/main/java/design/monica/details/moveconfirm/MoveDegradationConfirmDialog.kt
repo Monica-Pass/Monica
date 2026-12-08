@@ -4,12 +4,16 @@ import android.animation.ValueAnimator
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -84,6 +89,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -268,10 +274,14 @@ fun MoveDegradationConfirmDialog(
 
     BasicAlertDialog(
         onDismissRequest = { commitDismiss(MoveConfirmDismissReason.DISMISS_REQUEST) },
+        // Keep the Android window fixed while Compose resizes and recenters the card in one frame.
+        // A wrap-content window otherwise recenters independently of the detail height animation.
+        modifier = Modifier.fillMaxSize(),
         properties = DialogProperties(
             dismissOnBackPress = true,
             dismissOnClickOutside = true,
             usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
         ),
     ) {
         // BasicAlertDialog hosts a separate Android window; reapply captured host density
@@ -280,10 +290,19 @@ fun MoveDegradationConfirmDialog(
             LocalDensity provides capturedDensity,
             LocalLayoutDirection provides capturedLayoutDirection,
         ) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(safeDrawingPadding).clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { commitDismiss(MoveConfirmDismissReason.DISMISS_REQUEST) },
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
             Surface(
                 modifier = Modifier
                     .width(dialogWidth)
                     .heightIn(max = dialogMaxHeight)
+                    .pointerInput(Unit) { detectTapGestures { /* keep inside taps inside */ } }
                     .graphicsLayer {
                         alpha = entranceAlpha.value
                         scaleX = entranceScale.value
@@ -472,6 +491,7 @@ fun MoveDegradationConfirmDialog(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -689,7 +709,14 @@ private fun UnifiedMultiSummaryPanel(
     visibility.targetState = expanded
     val transition = updateTransition(visibility, label = "moveConfirmDetailsTransition")
 
-    val heightSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    // Same spatial spring as BitwardenVaultMotion; effects springs are too quick for layout.
+    val heightSpec = remember {
+        spring<Float>(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 410f,
+            visibilityThreshold = 0.001f,
+        )
+    }
     val fadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val chevronSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
 
