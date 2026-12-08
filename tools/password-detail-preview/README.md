@@ -14,6 +14,10 @@
 
 [原版详情与转移确认的接入说明](DESIGN-HANDOFF.md)记录了需要保留的范围。
 
+## 密码 / TOTP 触点菜单（`mode=field-menu`）
+
+在同一版原生详情上点密码或 TOTP，比对随触点定位、M3E 进场、原生涟漪与触觉反馈的共用菜单。[使用与接入说明](FIELD-MENU.md)。
+
 ## 新建 KeePass 页面过渡动效（`mode=create-motion` + `motionVariant=0|1`）
 
 除上述密码详情页 4 套原稿与 3 套星匣精修外，本工程另提供独立的新建 KeePass 数据库页面进入 / 返回动效评审模式（复现路径：`KeePass 数据库列表 -> 右下 + -> 存储位置底部面板 -> 本地「新建」 -> 创建 KeePass 数据库`），包含可复用的标量阶段动效壳 `KeePassCreateMotionHost` 与两套 M3E 对比方案：

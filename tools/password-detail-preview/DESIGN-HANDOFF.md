@@ -4,7 +4,7 @@
 
 | 设计 | 主会话接入范围 |
 | --- | --- |
-| 原版密码详情 | 保留 `PasswordDetailScreen.kt`、`DetailCardComponents.kt` 和原有操作栏，只移植密码行的展开/收起。星匣其余布局、交互和 TOTP 稿仅作历史参考。 |
+| 原版密码详情 | 保留 `PasswordDetailScreen.kt`、`DetailCardComponents.kt` 和原有操作栏，移植密码行的展开/收起；[密码 / TOTP 触点菜单](FIELD-MENU.md)作为同一详情的独立方案。星匣其余布局、交互和 TOTP 稿仅作历史参考。 |
 | 新建 KeePass | 采用 [升幕展页](CREATE-MOTION.md)，用现有正式列表、来源面板、表单、验证和提交路径。横轴深移为历史备选。 |
 | 跨库转移 | [移动和复制的独立确认](MOVE-CONFIRM.md)共用受影响内容摘要、明细展开及「保留为兼容数据」开关。复制在创建副本前确认，来源始终保留。 |
 | 查看二维码/条形码 | [独立弹窗](CODE-SHEET.md)继续接入评审，沿用真实可解码码图及格式切换，和星匣稿无依赖。 |

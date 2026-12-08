@@ -42,6 +42,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -49,6 +50,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +75,14 @@ import design.monica.details.components.PreviewActionStrip
 import design.monica.details.components.PreviewActionStripItem
 import design.monica.details.components.atelierMotionEnabled
 import design.monica.details.components.rememberAtelierSecretMotion
+import design.monica.details.fieldmenu.DemoInlineTotpCard
+import design.monica.details.fieldmenu.DemoMenuKind
+import design.monica.details.fieldmenu.DemoMenuOverlay
+import design.monica.details.fieldmenu.FieldMenuDemoOverlay
+import design.monica.details.fieldmenu.FieldMenuDemoState
+import design.monica.details.fieldmenu.TouchFieldMenu
+import design.monica.details.fieldmenu.demoMenuGroups
+import design.monica.details.fieldmenu.touchFieldMenuTrigger
 
 private const val PREVIEW_SITE_TITLE = "github.com"
 private const val PREVIEW_SITE_URL = "https://github.com"
@@ -101,10 +111,34 @@ fun OriginalDetailMotionScreen(
     multiAccount: Boolean = false,
     reduceMotion: Boolean = false,
     onBack: () -> Unit,
+    fieldMenuPreview: Boolean = false,
+    fieldMenuHaptics: Boolean = true,
 ) {
     val resolvedLength = secretLength.coerceIn(1, MAX_SYNTHETIC_SECRET_LENGTH)
     val motionEnabled = atelierMotionEnabled(reduceMotion)
     var isFavorite by remember { mutableStateOf(false) }
+    val fieldMenus = remember(fieldMenuPreview, fieldMenuHaptics) {
+        if (fieldMenuPreview) FieldMenuDemoState(fieldMenuHaptics) else null
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, fieldMenus) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) fieldMenus?.clear()
+        }
+        if (fieldMenus != null) lifecycle.addObserver(observer)
+        onDispose {
+            if (fieldMenus != null) lifecycle.removeObserver(observer)
+        }
+    }
+    fieldMenus?.let { state ->
+        val feedback = state.feedback
+        LaunchedEffect(feedback) {
+            if (feedback != null) {
+                state.snackbar.showSnackbar("预览选择：${feedback.label}")
+                if (state.feedback == feedback) state.feedback = null
+            }
+        }
+    }
 
     val accounts = remember(resolvedLength, multiAccount) {
         buildList {
@@ -134,6 +168,11 @@ fun OriginalDetailMotionScreen(
             .fillMaxSize()
             .semantics { testTagsAsResourceId = true },
         containerColor = MaterialTheme.colorScheme.surface,
+        snackbarHost = {
+            if (fieldMenus != null) {
+                SnackbarHost(fieldMenus.snackbar, Modifier.testTag("field_menu_preview_feedback"))
+            }
+        },
         topBar = {
             TopAppBar(
                 title = { Text(PREVIEW_SITE_TITLE) },
@@ -204,6 +243,9 @@ fun OriginalDetailMotionScreen(
                     OriginalCredentialGroupSection(
                         account = account,
                         motionEnabled = motionEnabled,
+                        fieldMenus = fieldMenus,
+                        reduceMotion = reduceMotion,
+                        showTotp = fieldMenus != null && account.index == accounts.lastIndex,
                     )
                 }
             }
@@ -225,6 +267,7 @@ fun OriginalDetailMotionScreen(
             }
         }
     }
+    if (fieldMenus != null) FieldMenuDemoOverlay(fieldMenus, reduceMotion)
 }
 
 @Composable
@@ -282,16 +325,22 @@ private fun OriginalHeaderSection(
 private fun OriginalCredentialGroupSection(
     account: OriginalAccountFixture,
     motionEnabled: Boolean,
+    fieldMenus: FieldMenuDemoState?,
+    reduceMotion: Boolean,
+    showTotp: Boolean,
 ) {
     val index = account.index
     var revealed by remember(index, account.password) { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, account) {
+    DisposableEffect(lifecycle, account, fieldMenus) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) revealed = false
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            fieldMenus?.dropOwner(index)
+        }
     }
     val stateKey = "original_secret_${index}_${account.password.length}"
     val motion = rememberAtelierSecretMotion(
@@ -300,13 +349,15 @@ private fun OriginalCredentialGroupSection(
         stateKey = stateKey,
     )
     val strength = rememberStrengthDisplay(account.password)
+    val count = if (showTotp) 3 else 2
 
     OriginalDetailSectionLayout(title = account.sectionTitle) {
         OriginalDetailGroupItem(
             index = 0,
-            count = 2,
+            count = count,
             compact = true,
             modifier = Modifier.testTag("original_account_$index"),
+            interaction = fieldTrigger(fieldMenus, index, DemoMenuKind.USERNAME),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -349,9 +400,10 @@ private fun OriginalCredentialGroupSection(
 
         OriginalDetailGroupItem(
             index = 1,
-            count = 2,
+            count = count,
             compact = true,
             modifier = Modifier.testTag("original_password_$index"),
+            interaction = fieldTrigger(fieldMenus, index, DemoMenuKind.PASSWORD),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
@@ -453,8 +505,54 @@ private fun OriginalCredentialGroupSection(
                 }
             }
         }
+        if (showTotp && fieldMenus != null) {
+            OriginalDetailGroupItem(
+                index = 2,
+                count = count,
+                compact = true,
+                modifier = Modifier.testTag("field_menu_totp"),
+                interaction = fieldTrigger(fieldMenus, index, DemoMenuKind.TOTP),
+            ) {
+                DemoInlineTotpCard(index, fieldMenus)
+            }
+        }
+    }
+    if (fieldMenus != null) {
+        val menu = fieldMenus.request?.takeIf { it.owner == index }
+        if (menu != null) {
+            TouchFieldMenu(
+                anchor = menu.anchor,
+                title = menu.kind.title,
+                groups = demoMenuGroups(menu.kind, revealed),
+                reduceMotion = reduceMotion,
+                onDismiss = { fieldMenus.close(menu) },
+                onAction = { item ->
+                    when (item.id) {
+                        "visibility" -> revealed = !revealed
+                        "large", "qr" -> {
+                            val username = menu.kind == DemoMenuKind.USERNAME
+                            fieldMenus.overlay = DemoMenuOverlay(
+                                if (username) "用户名" else "密码",
+                                if (username) account.username else account.password,
+                                codeSheet = item.id == "qr",
+                            )
+                        }
+                        else -> fieldMenus.feedback = item
+                    }
+                },
+            )
+        }
     }
 }
+
+@Composable
+private fun fieldTrigger(state: FieldMenuDemoState?, owner: Int, kind: DemoMenuKind): Modifier =
+    if (state == null) Modifier else Modifier.touchFieldMenuTrigger(
+        label = kind.title,
+        hapticsEnabled = state.hapticsEnabled,
+        allowLongPress = kind == DemoMenuKind.TOTP,
+        onOpen = { state.open(owner, kind, it) },
+    )
 
 @Composable
 private fun OriginalWebsiteSection(
@@ -626,6 +724,7 @@ private fun OriginalDetailGroupItem(
     count: Int,
     compact: Boolean,
     modifier: Modifier = Modifier,
+    interaction: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
@@ -634,7 +733,7 @@ private fun OriginalDetailGroupItem(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
-            modifier = Modifier.padding(
+            modifier = interaction.padding(
                 horizontal = 16.dp,
                 vertical = if (compact) 10.dp else 16.dp,
             ),

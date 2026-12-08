@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Shield
@@ -72,6 +73,7 @@ import design.monica.details.vaultmotion.VaultFormKind
 @Composable
 fun ReviewChooserScreen(
     onOpenOriginalDetail: () -> Unit,
+    onOpenFieldMenu: () -> Unit,
     onOpenVaultForm: (VaultFormKind) -> Unit,
     selectedScenario: ScenarioId,
     onSelectScenario: (ScenarioId) -> Unit,
@@ -133,6 +135,26 @@ fun ReviewChooserScreen(
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("原版详情 · 密码展开动效", style = MaterialTheme.typography.titleMedium)
                         Text("保留原版布局，仅让密码显隐平滑展开与收起。", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            item("field_menu") {
+                Surface(
+                    onClick = onOpenFieldMenu,
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth().testTag("open_field_menu_demo"),
+                ) {
+                    Row(
+                        Modifier.padding(18.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = null)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("密码 / TOTP · 触点菜单", style = MaterialTheme.typography.titleMedium)
+                            Text("点密码或验证码，比较共用菜单的触摸反馈与进场动效。", style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
             }

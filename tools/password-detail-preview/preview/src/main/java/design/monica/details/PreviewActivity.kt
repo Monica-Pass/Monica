@@ -66,6 +66,8 @@ private const val CAPTURE_DENSITY_DPI = 480
 
 private data class LaunchConfig(
     val directOriginalDetail: Boolean,
+    val directFieldMenu: Boolean,
+    val fieldMenuHaptics: Boolean,
     val directVaultFormOptions: VaultFormMotionOptions?,
     val directCodeSheetOptions: CodeSheetPreviewOptions?,
     val directMoveConfirmOptions: MoveConfirmPreviewOptions?,
@@ -141,6 +143,7 @@ class PreviewActivity : ComponentActivity() {
 
     private fun parseLaunchConfig(intent: Intent?): LaunchConfig {
         val mode = intent?.getStringExtra("mode")?.trim()
+        val directFieldMenu = mode.equals("field-menu", ignoreCase = true)
         val reduceMotion = readBooleanExtra(intent, "reduceMotion", defaultValue = false)
         val directVaultFormOptions = if (mode.equals("vault-form-motion", ignoreCase = true)) {
             VaultFormMotionOptions(
@@ -284,7 +287,9 @@ class PreviewActivity : ComponentActivity() {
         val revealSecret = readBooleanExtra(intent, "revealSecret", defaultValue = false)
 
         return LaunchConfig(
-            directOriginalDetail = mode.equals("original-detail-motion", ignoreCase = true),
+            directOriginalDetail = directFieldMenu || mode.equals("original-detail-motion", ignoreCase = true),
+            directFieldMenu = directFieldMenu,
+            fieldMenuHaptics = readBooleanExtra(intent, "haptics", defaultValue = true),
             directVaultFormOptions = directVaultFormOptions,
             directCodeSheetOptions = directCodeSheetOptions,
             directMoveConfirmOptions = directMoveConfirmOptions,
@@ -354,6 +359,7 @@ private fun PreviewRoot(
     onFinishDirect: () -> Unit,
 ) {
     var activeOriginalDetail by remember { mutableStateOf(initialConfig.directOriginalDetail) }
+    var fieldMenuPreview by remember { mutableStateOf(initialConfig.directFieldMenu) }
     var activeVaultFormOptions by remember { mutableStateOf(initialConfig.directVaultFormOptions) }
     var activeCodeSheetOptions by remember { mutableStateOf(initialConfig.directCodeSheetOptions) }
     var activeMoveConfirmOptions by remember { mutableStateOf(initialConfig.directMoveConfirmOptions) }
@@ -407,10 +413,12 @@ private fun PreviewRoot(
             BackHandler { goBack() }
             OriginalDetailPreviewTheme(darkTheme) {
                 OriginalDetailMotionScreen(
-                    secretLength = if (secretLength > 0) secretLength else 96,
+                    secretLength = if (secretLength > 0) secretLength else if (fieldMenuPreview) 32 else 96,
                     multiAccount = activeScenario == ScenarioId.MULTI,
                     reduceMotion = reduceMotion,
                     onBack = goBack,
+                    fieldMenuPreview = fieldMenuPreview,
+                    fieldMenuHaptics = initialConfig.fieldMenuHaptics,
                 )
             }
         } else if (currentVaultFormOptions != null) {
@@ -554,7 +562,14 @@ private fun PreviewRoot(
         } else {
             DesignPreviewTheme(variant = DesignVariant.ATELIER_CAPSULE, darkTheme = darkTheme) {
                 ReviewChooserScreen(
-                    onOpenOriginalDetail = { activeOriginalDetail = true },
+                    onOpenOriginalDetail = {
+                        fieldMenuPreview = false
+                        activeOriginalDetail = true
+                    },
+                    onOpenFieldMenu = {
+                        fieldMenuPreview = true
+                        activeOriginalDetail = true
+                    },
                     onOpenVaultForm = { kind ->
                         activeVaultFormOptions = VaultFormMotionOptions(formKind = kind, reduceMotion = reduceMotion)
                     },
