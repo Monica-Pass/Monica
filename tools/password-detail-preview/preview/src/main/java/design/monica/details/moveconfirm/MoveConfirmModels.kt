@@ -88,6 +88,31 @@ data class MoveConfirmSummary(
             detailLines.all { it.entryTitle == singleEntryTitleRaw }
 }
 
+enum class MoveConfirmOperation(
+    val key: String,
+    val labelZh: String,
+    val labelEn: String,
+) {
+    MOVE(
+        key = "move",
+        labelZh = "移动",
+        labelEn = "Move",
+    ),
+    COPY(
+        key = "copy",
+        labelZh = "复制",
+        labelEn = "Copy",
+    ),
+    ;
+
+    companion object {
+        fun fromKey(raw: String?): MoveConfirmOperation = when (raw?.trim()?.lowercase()) {
+            "copy", "copy-confirm", "copy_confirm" -> COPY
+            else -> MOVE
+        }
+    }
+}
+
 enum class MoveConfirmDismissReason {
     CANCEL_BUTTON,
     DISMISS_REQUEST,
@@ -171,6 +196,7 @@ data class MoveConfirmPreviewOptions(
     val autoOpen: Boolean = true,
     val language: MoveConfirmLanguage = MoveConfirmLanguage.ZH,
     val reduceMotion: Boolean = false,
+    val operation: MoveConfirmOperation = MoveConfirmOperation.MOVE,
 ) {
     fun isMotionEnabled(): Boolean = !reduceMotion && ValueAnimator.areAnimatorsEnabled()
 }
@@ -199,6 +225,7 @@ object MoveConfirmTestTags {
     fun detailLine(index: Int): String = "move_confirm_detail_$index"
     fun scenarioChip(key: String): String = "move_confirm_scenario_$key"
     fun langChip(key: String): String = "move_confirm_lang_$key"
+    fun operationChip(key: String): String = "move_confirm_op_$key"
 }
 
 @Immutable
@@ -224,109 +251,156 @@ data class MoveConfirmStrings(
     val roleLabel: (MoveConfirmRole) -> String,
 ) {
     companion object {
-        fun forLanguage(language: MoveConfirmLanguage): MoveConfirmStrings = when (language) {
-            MoveConfirmLanguage.ZH -> zh()
-            MoveConfirmLanguage.EN -> en()
+        fun forLanguage(
+            language: MoveConfirmLanguage,
+            operation: MoveConfirmOperation = MoveConfirmOperation.MOVE,
+        ): MoveConfirmStrings = when (language) {
+            MoveConfirmLanguage.ZH -> zh(operation)
+            MoveConfirmLanguage.EN -> en(operation)
         }
 
-        fun zh(): MoveConfirmStrings = MoveConfirmStrings(
-            title = "选择保留方式",
-            singleLeadMessage = "以下内容需要兼容保存。",
-            multiLeadMessage = { count -> "$count 个条目需要兼容保存。" },
-            roleItemCount = { count -> "$count 项" },
-            showDetails = { total -> "查看受影响明细 · $total 项" },
-            hideDetails = { total -> "收起明细 · $total 项" },
-            expandedStateDescription = "已展开",
-            collapsedStateDescription = "已收起",
-            overflowNotice = { shown, remaining ->
-                "已显示 $shown 项，另有 $remaining 项明细未显示"
-            },
-            untitledEntry = "未命名条目",
-            preserveTitle = "保留为兼容数据",
-            preserveSubtitle = "供 Monica 还原，其他客户端可能无法识别",
-            preserveConsequence = "移动后将删除来源中的原条目。",
-            discardConsequence = "以上内容不会进入目标库，且会删除来源中的原条目。",
-            cancel = "取消",
-            cancelContentDescription = "取消并保留原条目",
-            confirmPreserve = "保留并移动",
-            confirmDiscard = "仍要移动",
-            roleLabel = { role ->
-                when (role) {
-                    MoveConfirmRole.PASSWORD_HISTORY -> "密码历史"
-                    MoveConfirmRole.CUSTOM_ICON -> "自定义图标"
-                    MoveConfirmRole.ATTACHMENT -> "附件"
-                    MoveConfirmRole.CUSTOM_FIELD -> "自定义字段"
-                    MoveConfirmRole.CONTENT_EXTENSIONS -> "扩展内容"
-                    MoveConfirmRole.SSH_KEY -> "SSH 密钥"
-                    MoveConfirmRole.WIFI_METADATA -> "Wi-Fi 设置"
-                    MoveConfirmRole.SSO_PROVIDER -> "单点登录服务"
-                    MoveConfirmRole.PASSKEY_BINDING -> "Passkey 绑定"
-                    MoveConfirmRole.FAVORITE -> "收藏标记"
-                    MoveConfirmRole.SORT_ORDER -> "排列顺序"
-                    MoveConfirmRole.ARCHIVED -> "归档状态"
-                    MoveConfirmRole.CATEGORY -> "分类"
-                    MoveConfirmRole.ENTRY_UUID -> "条目唯一标识"
-                    MoveConfirmRole.LINK_REFS -> "条目链接"
-                    MoveConfirmRole.BOUND_RELATIONS -> "关联条目"
-                    MoveConfirmRole.OTHER -> "其他附加内容"
-                }
-            },
-        )
+        fun zh(operation: MoveConfirmOperation = MoveConfirmOperation.MOVE): MoveConfirmStrings {
+            val isCopy = operation == MoveConfirmOperation.COPY
+            return MoveConfirmStrings(
+                title = if (isCopy) "复制前确认" else "选择保留方式",
+                singleLeadMessage = if (isCopy) {
+                    "复制到目标库时，以下内容需要兼容保存。"
+                } else {
+                    "以下内容需要兼容保存。"
+                },
+                multiLeadMessage = { count ->
+                    if (isCopy) {
+                        "$count 个条目复制到目标库时需要兼容保存。"
+                    } else {
+                        "$count 个条目需要兼容保存。"
+                    }
+                },
+                roleItemCount = { count -> "$count 项" },
+                showDetails = { total -> "查看受影响明细 · $total 项" },
+                hideDetails = { total -> "收起明细 · $total 项" },
+                expandedStateDescription = "已展开",
+                collapsedStateDescription = "已收起",
+                overflowNotice = { shown, remaining ->
+                    "已显示 $shown 项，另有 $remaining 项明细未显示"
+                },
+                untitledEntry = "未命名条目",
+                preserveTitle = "保留为兼容数据",
+                preserveSubtitle = "供 Monica 还原，其他客户端可能无法识别",
+                preserveConsequence = if (isCopy) {
+                    "无论哪种选择，来源中的原条目均会保留。"
+                } else {
+                    "移动后将删除来源中的原条目。"
+                },
+                discardConsequence = if (isCopy) {
+                    "以上受影响内容不会写入目标副本；来源中的原条目仍会保留。"
+                } else {
+                    "以上内容不会进入目标库，且会删除来源中的原条目。"
+                },
+                cancel = "取消",
+                cancelContentDescription = if (isCopy) "取消复制" else "取消并保留原条目",
+                confirmPreserve = if (isCopy) "保留并复制" else "保留并移动",
+                confirmDiscard = if (isCopy) "仍要复制" else "仍要移动",
+                roleLabel = { role ->
+                    when (role) {
+                        MoveConfirmRole.PASSWORD_HISTORY -> "密码历史"
+                        MoveConfirmRole.CUSTOM_ICON -> "自定义图标"
+                        MoveConfirmRole.ATTACHMENT -> "附件"
+                        MoveConfirmRole.CUSTOM_FIELD -> "自定义字段"
+                        MoveConfirmRole.CONTENT_EXTENSIONS -> "扩展内容"
+                        MoveConfirmRole.SSH_KEY -> "SSH 密钥"
+                        MoveConfirmRole.WIFI_METADATA -> "Wi-Fi 设置"
+                        MoveConfirmRole.SSO_PROVIDER -> "单点登录服务"
+                        MoveConfirmRole.PASSKEY_BINDING -> "Passkey 绑定"
+                        MoveConfirmRole.FAVORITE -> "收藏标记"
+                        MoveConfirmRole.SORT_ORDER -> "排列顺序"
+                        MoveConfirmRole.ARCHIVED -> "归档状态"
+                        MoveConfirmRole.CATEGORY -> "分类"
+                        MoveConfirmRole.ENTRY_UUID -> "条目唯一标识"
+                        MoveConfirmRole.LINK_REFS -> "条目链接"
+                        MoveConfirmRole.BOUND_RELATIONS -> "关联条目"
+                        MoveConfirmRole.OTHER -> "其他附加内容"
+                    }
+                },
+            )
+        }
 
-        fun en(): MoveConfirmStrings = MoveConfirmStrings(
-            title = "Choose what to keep",
-            singleLeadMessage = "These details need conversion to move.",
-            multiLeadMessage = { count ->
-                if (count == 1) {
-                    "1 entry has details that need conversion."
+        fun en(operation: MoveConfirmOperation = MoveConfirmOperation.MOVE): MoveConfirmStrings {
+            val isCopy = operation == MoveConfirmOperation.COPY
+            return MoveConfirmStrings(
+                title = if (isCopy) "Confirm copy" else "Choose what to keep",
+                singleLeadMessage = if (isCopy) {
+                    "These details need conversion to copy."
                 } else {
-                    "$count entries have details that need conversion."
-                }
-            },
-            roleItemCount = { count -> if (count == 1) "1 item" else "$count items" },
-            showDetails = { total -> "View details ($total)" },
-            hideDetails = { total -> "Hide details ($total)" },
-            expandedStateDescription = "Expanded",
-            collapsedStateDescription = "Collapsed",
-            overflowNotice = { shown, remaining ->
-                val suffix = if (remaining == 1) {
-                    "1 more item not shown"
+                    "These details need conversion to move."
+                },
+                multiLeadMessage = { count ->
+                    if (isCopy) {
+                        if (count == 1) {
+                            "1 entry has details that need conversion to copy."
+                        } else {
+                            "$count entries have details that need conversion to copy."
+                        }
+                    } else {
+                        if (count == 1) {
+                            "1 entry has details that need conversion."
+                        } else {
+                            "$count entries have details that need conversion."
+                        }
+                    }
+                },
+                roleItemCount = { count -> if (count == 1) "1 item" else "$count items" },
+                showDetails = { total -> "View details ($total)" },
+                hideDetails = { total -> "Hide details ($total)" },
+                expandedStateDescription = "Expanded",
+                collapsedStateDescription = "Collapsed",
+                overflowNotice = { shown, remaining ->
+                    val suffix = if (remaining == 1) {
+                        "1 more item not shown"
+                    } else {
+                        "$remaining more items not shown"
+                    }
+                    "Showing $shown · $suffix"
+                },
+                untitledEntry = "Untitled entry",
+                preserveTitle = "Keep as compatible data",
+                preserveSubtitle = "Monica can restore it; other clients may not recognize it.",
+                preserveConsequence = if (isCopy) {
+                    "Originals in the source vault are kept either way."
                 } else {
-                    "$remaining more items not shown"
-                }
-                "Showing $shown · $suffix"
-            },
-            untitledEntry = "Untitled entry",
-            preserveTitle = "Keep as compatible data",
-            preserveSubtitle = "Monica can restore it; other clients may not recognize it.",
-            preserveConsequence = "Originals in the source vault will be deleted after moving.",
-            discardConsequence = "This content won’t be saved, and originals in the source vault will be deleted.",
-            cancel = "Cancel",
-            cancelContentDescription = "Cancel and keep originals",
-            confirmPreserve = "Keep & move",
-            confirmDiscard = "Move anyway",
-            roleLabel = { role ->
-                when (role) {
-                    MoveConfirmRole.PASSWORD_HISTORY -> "Password history"
-                    MoveConfirmRole.CUSTOM_ICON -> "Custom icon"
-                    MoveConfirmRole.ATTACHMENT -> "Attachments"
-                    MoveConfirmRole.CUSTOM_FIELD -> "Custom fields"
-                    MoveConfirmRole.CONTENT_EXTENSIONS -> "Extended content"
-                    MoveConfirmRole.SSH_KEY -> "SSH key"
-                    MoveConfirmRole.WIFI_METADATA -> "Wi-Fi settings"
-                    MoveConfirmRole.SSO_PROVIDER -> "SSO provider"
-                    MoveConfirmRole.PASSKEY_BINDING -> "Passkey bindings"
-                    MoveConfirmRole.FAVORITE -> "Favorite"
-                    MoveConfirmRole.SORT_ORDER -> "Sort order"
-                    MoveConfirmRole.ARCHIVED -> "Archived state"
-                    MoveConfirmRole.CATEGORY -> "Category"
-                    MoveConfirmRole.ENTRY_UUID -> "Entry identifier"
-                    MoveConfirmRole.LINK_REFS -> "Entry links"
-                    MoveConfirmRole.BOUND_RELATIONS -> "Linked items"
-                    MoveConfirmRole.OTHER -> "Additional content"
-                }
-            },
-        )
+                    "Originals in the source vault will be deleted after moving."
+                },
+                discardConsequence = if (isCopy) {
+                    "The affected content above won’t be written to the target copy; originals in the source vault are kept."
+                } else {
+                    "This content won’t be saved, and originals in the source vault will be deleted."
+                },
+                cancel = "Cancel",
+                cancelContentDescription = if (isCopy) "Cancel copy" else "Cancel and keep originals",
+                confirmPreserve = if (isCopy) "Keep & copy" else "Keep & move",
+                confirmDiscard = if (isCopy) "Copy anyway" else "Move anyway",
+                roleLabel = { role ->
+                    when (role) {
+                        MoveConfirmRole.PASSWORD_HISTORY -> "Password history"
+                        MoveConfirmRole.CUSTOM_ICON -> "Custom icon"
+                        MoveConfirmRole.ATTACHMENT -> "Attachments"
+                        MoveConfirmRole.CUSTOM_FIELD -> "Custom fields"
+                        MoveConfirmRole.CONTENT_EXTENSIONS -> "Extended content"
+                        MoveConfirmRole.SSH_KEY -> "SSH key"
+                        MoveConfirmRole.WIFI_METADATA -> "Wi-Fi settings"
+                        MoveConfirmRole.SSO_PROVIDER -> "SSO provider"
+                        MoveConfirmRole.PASSKEY_BINDING -> "Passkey bindings"
+                        MoveConfirmRole.FAVORITE -> "Favorite"
+                        MoveConfirmRole.SORT_ORDER -> "Sort order"
+                        MoveConfirmRole.ARCHIVED -> "Archived state"
+                        MoveConfirmRole.CATEGORY -> "Category"
+                        MoveConfirmRole.ENTRY_UUID -> "Entry identifier"
+                        MoveConfirmRole.LINK_REFS -> "Entry links"
+                        MoveConfirmRole.BOUND_RELATIONS -> "Linked items"
+                        MoveConfirmRole.OTHER -> "Additional content"
+                    }
+                },
+            )
+        }
     }
 }
 

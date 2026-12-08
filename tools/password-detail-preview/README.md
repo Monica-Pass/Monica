@@ -2,26 +2,32 @@
 
 本工程为独立于生产主工程的 Android Compose（Material 3 Expressive）密码详情页视觉方案评审工具，仅使用虚构只读数据（`example.com` / `acme.example` / 模拟密钥与令牌），不接入真实数据库、认证、同步服务或系统剪贴板。
 
-本目录是单独的 Gradle 根工程，未被 `Monica for Android/settings.gradle` 引用，也没有修改正式应用导航或业务逻辑。本轮仅供详情页样式预览：编辑、归档、删除仅保留正式版 `ActionStrip` 入口外观并绑定空预览回调（不打开快速编辑弹窗、不执行真实编辑/归档/删除，也不伪造完成提示）；收藏可切换虚构本地状态，复制仅触发本地提示胶囊而不读写系统剪贴板；验证码、强度、同步状态和时间均为虚构示例，二维码是视觉占位，不能用于真实扫码配网。Compose 的原生绘图只用于页面图形，不使用 M3E Canvas 或设计草图。
+本目录是单独的 Gradle 根工程，未被 `Monica for Android/settings.gradle` 引用，没有接入正式应用导航或业务逻辑。收藏可切换虚构本地状态；编辑、归档、删除等仅保留预览入口，不写入数据库。早期详情稿中的二维码为占位；独立的 [二维码 / 条形码弹窗](CODE-SHEET.md) 使用可解码的合成码图，两者是独立方案。
 
 从本目录使用现有 Wrapper 构建：`../../Monica\ for\ Android/gradlew -p . :preview:assembleDebug`。Windows PowerShell 使用 `& '../../Monica for Android/gradlew.bat' -p . :preview:assembleDebug`。需要 Android SDK 37、JDK 17 和项目声明的 Gradle/Compose 依赖。可传 `-PpreviewBuildRoot=D:/MonicaEvidence/password-detail-preview/build` 将构建产物直接写到 D 盘。
 
 ---
 
+## 原版详情 · 密码展开（`mode=original-detail-motion`）
+
+已决定沿用原版详情布局，星匣整套设计停止接入。这里单独演示密码卡片展开与收起：固定单行掩码、长密码随卡片长高、再次隐藏立即撤下明文，眼睛按钮留在原位。可选 `scenario=multi` 与 `secretLength`，也支持深浅主题、字号、RTL 和减少动画。独立码图预览仍由 `mode=code-sheet` 打开。
+
+[原版详情与转移确认的接入说明](DESIGN-HANDOFF.md)记录了需要保留的范围。
+
 ## 新建 KeePass 页面过渡动效（`mode=create-motion` + `motionVariant=0|1`）
 
 除上述密码详情页 4 套原稿与 3 套星匣精修外，本工程另提供独立的新建 KeePass 数据库页面进入 / 返回动效评审模式（复现路径：`KeePass 数据库列表 -> 右下 + -> 存储位置底部面板 -> 本地「新建」 -> 创建 KeePass 数据库`），包含可复用的标量阶段动效壳 `KeePassCreateMotionHost` 与两套 M3E 对比方案：
 
-- `motionVariant=0`：**升幕展页 · Rising Sheet Morph** — 承接底部来源面板纵向动势升起并舒展顶角（`28dp -> 0dp`），列表退入景深；返回时第 0 帧卸载表单，空白同色层反向回落。
-- `motionVariant=1`：**横轴深移 · Directional Shared Axis** — 沿水平层级轴（自动镜像 RTL）从尾侧滑入并舒展前缘圆角（`24dp -> 0dp`），列表视差退后并清退前景防叠影；返回时第 0 帧卸载表单，空白同色层向尾侧退场。
+- `motionVariant=0`：**已选／默认 · 升幕展页 · Rising Sheet Morph** — 承接底部来源面板纵向动势升起并舒展顶角（`28dp -> 0dp`），列表退入景深；返回时第 0 帧卸载表单，空白同色层反向回落。
+- `motionVariant=1`：历史备选 **横轴深移 · Directional Shared Axis** — 沿水平层级轴（自动镜像 RTL）从尾侧滑入并舒展前缘圆角（`24dp -> 0dp`），列表视差退后并清退前景防叠影；返回时第 0 帧卸载表单，空白同色层向尾侧退场。
 - 支持 `--es mode create-motion --ei motionVariant 0|1 --es motionStart manager|sheet`，并共用 `dark`、`fontScale`、`rtl`、`reduceMotion`。底部「创建」按钮保持不可提交状态，不模拟成功，无真实数据库/联网/文件选择/剪贴板操作。
 - 详细参数、状态机、安全边界、`testTag` 列表与 `adb` 启动命令见 [`CREATE-MOTION.md`](CREATE-MOTION.md)。
 
 ---
 
-## 星匣精修变体（`variant=0` + `refinement=0..2`）
+## 星匣精修变体（历史稿，`variant=0` + `refinement=0..2`）
 
-基于已选定的「星匣 · Atelier Capsule」视觉方向，提供 3 套精修变体对比；未传 `refinement` 时保持原始星匣稿（`variant=0`），其余三套原方向（`variant=1..3`）保持历史参考。
+以下是「星匣 · Atelier Capsule」原有 3 套精修变体，仅供历史参考；已决定不接入星匣布局和其余交互。未传 `refinement` 时查看星匣原稿（`variant=0`），其余三套原方向（`variant=1..3`）也仅供历史参考。
 
 三套精修严格遵循正式版详情页基础信息流与交互边界，共享以下统一规范：
 

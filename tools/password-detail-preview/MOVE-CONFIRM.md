@@ -1,4 +1,4 @@
-# Monica 跨库移动前确认弹窗设计（兼容保存提案 · 独立 Compose 预览）
+# Monica 跨库移动 / 复制前确认（独立 Compose 预览）
 
 本目录 `design.monica.details.moveconfirm` 为跨库移动前确认弹窗的独立 Material 3 Expressive 原生 Compose 预览，**尚未接入正式应用**。
 
@@ -48,9 +48,9 @@
 
 ## 启动参数与稳定 `testTagsAsResourceId`
 
-通过 `PreviewActivity` 直接启动（或从 Chooser `chooser_move_confirm` 进入）：
+通过 `PreviewActivity` 直接启动（或从 Chooser 分别进入移动、复制的预览）：
 
-- `mode`: `move-confirm`（兼容 `move_confirm`）
+- `mode`: `move-confirm`（移动）或 `copy-confirm`（复制）
 - `moveScenario`: `single` | `multi` | `overflow` | `long` | `many`（默认 `multi`）
 - `expanded`: `Boolean`（多条场景默认 `false`；单条场景直显标题与类型，无折叠区）
 - `preserveCompat`: `Boolean`（可选，默认 `true`，用于直接预览开启/关闭兼容保存状态）
@@ -69,7 +69,7 @@ adb shell am start -n design.monica.details.preview20261208/design.monica.detail
 
 - 核心标签：`move_confirm_dialog`、`move_confirm_scroll`、`move_confirm_expand`（多条/溢出场景）、`move_confirm_preserve`、`move_confirm_cancel`、`move_confirm_proceed`、`move_confirm_reopen`、`move_confirm_result`
 - 内容与状态标签：`move_confirm_title`、`move_confirm_message`、`move_confirm_single_title`、`move_confirm_role_<roleKey>`、`move_confirm_role_count_<roleKey>`、`move_confirm_details`、`move_confirm_detail_<index>`、`move_confirm_overflow`、`move_confirm_consequence`
-- 宿主与入口标签：`move_confirm_host`、`move_confirm_scenario_<key>`、`move_confirm_lang_<key>`、`move_confirm_simulate_lock`、`chooser_move_confirm`
+- 宿主与入口标签：`move_confirm_host`、`move_confirm_scenario_<key>`、`move_confirm_lang_<key>`、`move_confirm_simulate_lock`、`chooser_move_confirm`、`chooser_copy_confirm`。弹窗内部两种操作共用相同标签。
 
 ## 后续接入位置与已核对的限制
 
@@ -87,4 +87,8 @@ adb shell am start -n design.monica.details.preview20261208/design.monica.detail
 
 深浅色连续展开/收起录像已检查中间帧，补测点外部、返回、点内部、2倍字体、320dp/RTL与减少动画，共6组通过。默认显示、回调与兼容保留提案的业务定位不变。
 
-复制当前按目标映射已有通道写入，不会把本次报告为不支持的内容自动改存进通用兼容包。兼容保留开关仍为尚待业务实现的提案；复制未来可以复用此选择，但来源始终保留，本次未新增复制弹窗或兼容写入。
+## 复制前确认的独立入口
+
+复制与移动共用操作前确认、受影响明细、兼容保留开关和关闭行为。复制弹窗使用复制图标与单独文案：开关开启为「保留并复制」，关闭为「仍要复制」。两种选择均明确来源条目保留；关闭时，显示哪些内容不会写入目标副本。预览反馈只记录用户选择。
+
+正式复制目前按目标映射已有通道写入。接入时要在创建副本前展示已核对的计划和影响；来源始终保留，也不得把复制通过移动的删除流程实现。**移动和复制的「保留为兼容数据」都要接入真实的目标保存能力**；本工程目前只验证开关和两个决定回调。详见 [接入交接](DESIGN-HANDOFF.md)。

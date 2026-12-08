@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
@@ -93,6 +94,7 @@ fun MoveConfirmPreviewHost(
     options: MoveConfirmPreviewOptions = MoveConfirmPreviewOptions(),
     onBack: () -> Unit,
 ) {
+    var operation by rememberSaveable(options.operation) { mutableStateOf(options.operation) }
     var scenario by rememberSaveable(options.scenario) { mutableStateOf(options.scenario) }
     var language by rememberSaveable(options.language) { mutableStateOf(options.language) }
     var expandedOverride by rememberSaveable(options.initialExpanded) {
@@ -105,14 +107,22 @@ fun MoveConfirmPreviewHost(
     var promptEpoch by rememberSaveable(options.autoOpen) {
         mutableIntStateOf(if (options.autoOpen) 1 else 0)
     }
-    var lastOutcome by rememberSaveable { mutableStateOf(MoveConfirmPreviewOutcome.WAITING) }
+    var lastOutcome by rememberSaveable(options.operation) {
+        mutableStateOf(MoveConfirmPreviewOutcome.WAITING)
+    }
+    var lastOutcomeOperation by rememberSaveable(options.operation) {
+        mutableStateOf(options.operation)
+    }
     var pendingLockSimulation by remember { mutableStateOf(false) }
 
     val summary = remember(scenario, language) {
         MoveConfirmFixtures.forScenario(scenario = scenario, language = language)
     }
-    val dialogStrings = remember(language) { MoveConfirmStrings.forLanguage(language) }
+    val dialogStrings = remember(language, operation) {
+        MoveConfirmStrings.forLanguage(language = language, operation = operation)
+    }
     val zh = language == MoveConfirmLanguage.ZH
+    val isCopy = operation == MoveConfirmOperation.COPY
     val colorScheme = MaterialTheme.colorScheme
 
     LaunchedEffect(pendingLockSimulation, promptEpoch) {
@@ -135,7 +145,12 @@ fun MoveConfirmPreviewHost(
                 title = {
                     Column {
                         Text(
-                            text = if (zh) "跨库移动确认预览" else "Move Confirmation Preview",
+                            text = when {
+                                isCopy && zh -> "跨库复制确认预览"
+                                isCopy -> "Copy Confirmation Preview"
+                                zh -> "跨库移动确认预览"
+                                else -> "Move Confirmation Preview"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
@@ -208,10 +223,11 @@ fun MoveConfirmPreviewHost(
                             style = MaterialTheme.typography.titleSmall,
                         )
                         Text(
-                            text = if (zh) {
-                                "现有后端尚未支持通用兼容字段写入；「保留并移动」仅触发独立提案回调，不等同于现有丢弃确认（onConfirm=true）。"
-                            } else {
-                                "Backend does not yet implement generic compatible-field storage. “Keep & move” fires a separate proposal callback and is never treated as the existing discard confirm."
+                            text = when {
+                                isCopy && zh -> "现有后端尚未支持通用兼容字段写入；「保留并复制」仅触发独立提案回调，来源条目始终保留，本预览不会真实写入任何目标副本。"
+                                isCopy -> "Backend does not yet implement generic compatible-field storage. “Keep & copy” fires a separate proposal callback. Originals are always kept, and this preview never writes a target copy."
+                                zh -> "现有后端尚未支持通用兼容字段写入；「保留并移动」仅触发独立提案回调，不等同于现有丢弃确认（onConfirm=true）。"
+                                else -> "Backend does not yet implement generic compatible-field storage. “Keep & move” fires a separate proposal callback and is never treated as the existing discard confirm."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onTertiaryContainer.copy(alpha = 0.86f),
@@ -223,6 +239,7 @@ fun MoveConfirmPreviewHost(
             // Host-only callback readout
             OutcomeBannerCard(
                 outcome = lastOutcome,
+                operation = lastOutcomeOperation,
                 zh = zh,
             )
 
@@ -241,14 +258,22 @@ fun MoveConfirmPreviewHost(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Surface(
-                            shape = MaterialShapes.Clover4Leaf.toShape(),
+                            shape = if (isCopy) {
+                                MaterialShapes.Cookie6Sided.toShape()
+                            } else {
+                                MaterialShapes.Clover4Leaf.toShape()
+                            },
                             color = colorScheme.primaryContainer,
                             contentColor = colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(42.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Rounded.DriveFileMove,
+                                    imageVector = if (isCopy) {
+                                        Icons.Rounded.ContentCopy
+                                    } else {
+                                        Icons.Rounded.DriveFileMove
+                                    },
                                     contentDescription = null,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -290,7 +315,12 @@ fun MoveConfirmPreviewHost(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (zh) "重新查看确认弹窗" else "Reopen confirmation dialog",
+                            text = when {
+                                isCopy && zh -> "重新查看复制确认弹窗"
+                                isCopy -> "Reopen copy confirmation dialog"
+                                zh -> "重新查看确认弹窗"
+                                else -> "Reopen confirmation dialog"
+                            },
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
@@ -325,7 +355,7 @@ fun MoveConfirmPreviewHost(
                 }
             }
 
-            // Scenario switcher
+            // Operation & scenario switcher
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = colorScheme.surfaceContainerLow,
@@ -335,6 +365,45 @@ fun MoveConfirmPreviewHost(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    Text(
+                        text = if (zh) "操作类型" else "Operation",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colorScheme.onSurface,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MoveConfirmOperation.entries.forEach { item ->
+                            FilterChip(
+                                selected = operation == item,
+                                onClick = {
+                                    operation = item
+                                    lastOutcomeOperation = item
+                                    lastOutcome = MoveConfirmPreviewOutcome.WAITING
+                                    expandedOverride = null
+                                    preserveDefault = options.initialPreserveCompatible
+                                    pendingLockSimulation = false
+                                    promptEpoch += 1
+                                    dialogVisible = true
+                                },
+                                label = { Text(if (zh) item.labelZh else item.labelEn) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (item == MoveConfirmOperation.COPY) {
+                                            Icons.Rounded.ContentCopy
+                                        } else {
+                                            Icons.Rounded.DriveFileMove
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                modifier = Modifier.testTag(MoveConfirmTestTags.operationChip(item.key)),
+                            )
+                        }
+                    }
+
                     Text(
                         text = if (zh) "切换测试场景" else "Preview scenarios",
                         style = MaterialTheme.typography.titleSmall,
@@ -422,19 +491,22 @@ fun MoveConfirmPreviewHost(
 
     if (dialogVisible) {
         MoveDegradationConfirmDialog(
-            promptKey = "${scenario.key}_${language.key}_$promptEpoch",
+            promptKey = "${operation.key}_${scenario.key}_${language.key}_$promptEpoch",
             summary = summary,
+            operation = operation,
             strings = dialogStrings,
             initialExpanded = expandedOverride,
             initialPreserveCompatible = preserveDefault,
             reduceMotion = options.reduceMotion,
             onConfirmPreserveProposal = {
                 pendingLockSimulation = false
+                lastOutcomeOperation = operation
                 lastOutcome = MoveConfirmPreviewOutcome.PREVIEW_PRESERVE_COMPAT_PROPOSAL
                 dialogVisible = false
             },
             onConfirmDiscard = {
                 pendingLockSimulation = false
+                lastOutcomeOperation = operation
                 lastOutcome = MoveConfirmPreviewOutcome.PREVIEW_DISCARD_PROCEED
                 dialogVisible = false
             },
@@ -443,6 +515,7 @@ fun MoveConfirmPreviewHost(
                 dialogVisible = false
             },
             onDismissWithReason = { reason ->
+                lastOutcomeOperation = operation
                 lastOutcome = when (reason) {
                     MoveConfirmDismissReason.CANCEL_BUTTON ->
                         MoveConfirmPreviewOutcome.PREVIEW_CANCEL_BUTTON
@@ -459,74 +532,83 @@ fun MoveConfirmPreviewHost(
 @Composable
 private fun OutcomeBannerCard(
     outcome: MoveConfirmPreviewOutcome,
+    operation: MoveConfirmOperation,
     zh: Boolean,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val isCopy = operation == MoveConfirmOperation.COPY
     val visual = when (outcome) {
         MoveConfirmPreviewOutcome.WAITING -> OutcomeVisual(
             containerColor = colorScheme.surfaceContainer,
             contentColor = colorScheme.onSurface,
             icon = Icons.Rounded.Info,
             headline = if (zh) "等待操作反馈" else "Awaiting preview action",
-            detail = if (zh) {
-                "仅设计演示回调，不会执行真实移动、删除、兼容编码或 Gate 授权。"
-            } else {
-                "Design preview only — no real move, deletion, compat encoding, or Gate authorization."
+            detail = when {
+                isCopy && zh -> "仅设计提案演示回调，不会执行真实复制、写入目标副本、兼容编码或 Gate 授权；来源条目始终保留。"
+                isCopy -> "Design proposal preview only — no real copy, target write, compat encoding, or Gate authorization; source originals always remain untouched."
+                zh -> "仅设计演示回调，不会执行真实移动、删除、兼容编码或 Gate 授权。"
+                else -> "Design preview only — no real move, deletion, compat encoding, or Gate authorization."
             },
         )
 
         MoveConfirmPreviewOutcome.PREVIEW_PRESERVE_COMPAT_PROPOSAL -> OutcomeVisual(
             containerColor = colorScheme.primaryContainer,
             contentColor = colorScheme.onPrimaryContainer,
-            icon = Icons.Rounded.DriveFileMove,
-            headline = if (zh) {
-                "提案演示回调：选择「保留并移动」（待业务实现）"
-            } else {
-                "Proposal preview callback: “Keep & move” (pending backend)"
+            icon = if (isCopy) Icons.Rounded.ContentCopy else Icons.Rounded.DriveFileMove,
+            headline = when {
+                isCopy && zh -> "提案演示回调：选择「保留并复制」（待业务实现）"
+                isCopy -> "Proposal preview callback: “Keep & copy” (pending backend)"
+                zh -> "提案演示回调：选择「保留并移动」（待业务实现）"
+                else -> "Proposal preview callback: “Keep & move” (pending backend)"
             },
-            detail = if (zh) {
-                "已走独立兼容保留提案回调，不等同于现有丢弃确认（onConfirm=true）；未写入兼容数据，也未移动或删除条目。"
-            } else {
-                "Fired separate compatible-preserve proposal callback — not the legacy discard confirm. No data was written, moved, or deleted."
+            detail = when {
+                isCopy && zh -> "仅设计提案演示回调，不等同于现有舍弃确认（onConfirm=true）；未向目标库写入任何副本或兼容数据，来源条目保持不变。"
+                isCopy -> "Design proposal preview callback only — not the discard confirm. No copy or compatible data was written to the target vault, and source originals are untouched."
+                zh -> "已走独立兼容保留提案回调，不等同于现有丢弃确认（onConfirm=true）；未写入兼容数据，也未移动或删除条目。"
+                else -> "Fired separate compatible-preserve proposal callback — not the legacy discard confirm. No data was written, moved, or deleted."
             },
         )
 
         MoveConfirmPreviewOutcome.PREVIEW_DISCARD_PROCEED -> OutcomeVisual(
-            containerColor = colorScheme.errorContainer,
-            contentColor = colorScheme.onErrorContainer,
+            containerColor = if (isCopy) colorScheme.tertiaryContainer else colorScheme.errorContainer,
+            contentColor = if (isCopy) colorScheme.onTertiaryContainer else colorScheme.onErrorContainer,
             icon = Icons.Rounded.WarningAmber,
-            headline = if (zh) {
-                "设计演示动作：选择舍弃并触发「仍要移动」"
-            } else {
-                "Preview callback: “Move anyway” (discard unsupported)"
+            headline = when {
+                isCopy && zh -> "设计提案演示回调：选择跳过不支持内容并触发「仍要复制」"
+                isCopy -> "Design proposal callback: “Copy anyway” (omit unsupported)"
+                zh -> "设计演示动作：选择舍弃并触发「仍要移动」"
+                else -> "Preview callback: “Move anyway” (discard unsupported)"
             },
-            detail = if (zh) {
-                "仅记录舍弃确认演示回调，未移动任何条目，也未删除来源。"
-            } else {
-                "Recorded discard-proceed preview callback only. No entries were moved or deleted."
+            detail = when {
+                isCopy && zh -> "仅记录设计提案预览回调，未向目标库写入任何副本，来源条目保持不变。"
+                isCopy -> "Recorded design proposal preview callback only — no target copy was written, and source originals remain unchanged."
+                zh -> "仅记录舍弃确认演示回调，未移动任何条目，也未删除来源。"
+                else -> "Recorded discard-proceed preview callback only. No entries were moved or deleted."
             },
         )
 
         MoveConfirmPreviewOutcome.PREVIEW_CANCEL_BUTTON -> OutcomeVisual(
             containerColor = colorScheme.secondaryContainer,
             contentColor = colorScheme.onSecondaryContainer,
-            icon = Icons.Rounded.CheckCircle,
-            headline = if (zh) {
-                "设计演示动作：点击「取消」（保留原条目）"
-            } else {
-                "Preview callback: “Cancel” (keep originals)"
+            icon = if (isCopy) Icons.Rounded.Info else Icons.Rounded.CheckCircle,
+            headline = when {
+                isCopy && zh -> "设计演示动作：点击「取消」（未开始复制）"
+                isCopy -> "Preview callback: “Cancel” (copy not started)"
+                zh -> "设计演示动作：点击「取消」（保留原条目）"
+                else -> "Preview callback: “Cancel” (keep originals)"
             },
-            detail = if (zh) {
-                "已关闭弹窗并回调取消，未改动任何数据库。"
-            } else {
-                "Dialog closed and cancel callback fired; no vault state changed."
+            detail = when {
+                isCopy && zh -> "已关闭弹窗并回调取消，未向目标库写入副本，也未改动来源条目。"
+                isCopy -> "Dialog closed and cancel callback fired; no copy was written and no vault state changed."
+                zh -> "已关闭弹窗并回调取消，未改动任何数据库。"
+                else -> "Dialog closed and cancel callback fired; no vault state changed."
             },
         )
 
         MoveConfirmPreviewOutcome.PREVIEW_DISMISS_REQUEST -> OutcomeVisual(
             containerColor = colorScheme.secondaryContainer,
             contentColor = colorScheme.onSecondaryContainer,
-            icon = Icons.Rounded.CheckCircle,
+            icon = if (isCopy) Icons.Rounded.Info else Icons.Rounded.CheckCircle,
             headline = if (zh) {
                 "设计演示动作：通过返回或点击外部取消"
             } else {

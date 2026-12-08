@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Password
@@ -59,6 +60,7 @@ import design.monica.details.model.AtelierRefinement
 import design.monica.details.model.DesignVariant
 import design.monica.details.model.ScenarioId
 import design.monica.details.motion.CreateMotionVariant
+import design.monica.details.moveconfirm.MoveConfirmOperation
 import design.monica.details.theme.colorSchemeFor
 import design.monica.details.vaultmotion.VaultFormKind
 
@@ -69,6 +71,7 @@ import design.monica.details.vaultmotion.VaultFormKind
 )
 @Composable
 fun ReviewChooserScreen(
+    onOpenOriginalDetail: () -> Unit,
     onOpenVaultForm: (VaultFormKind) -> Unit,
     selectedScenario: ScenarioId,
     onSelectScenario: (ScenarioId) -> Unit,
@@ -83,7 +86,7 @@ fun ReviewChooserScreen(
     secretLength: Int,
     onSelectSecretLength: (Int) -> Unit,
     onOpenCodeSheet: () -> Unit,
-    onOpenMoveConfirm: () -> Unit,
+    onOpenTransferConfirm: (MoveConfirmOperation) -> Unit,
     onOpenSettingsDesign: (plusActivated: Boolean) -> Unit,
     onOpenDatabaseExpansion: (DatabaseExpansionKind) -> Unit,
     onOpenCreateMotion: (CreateMotionVariant) -> Unit,
@@ -120,6 +123,19 @@ fun ReviewChooserScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            item("original_detail_motion") {
+                Surface(
+                    onClick = onOpenOriginalDetail,
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth().testTag("open_original_detail_motion"),
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("原版详情 · 密码展开动效", style = MaterialTheme.typography.titleMedium)
+                        Text("保留原版布局，仅让密码显隐平滑展开与收起。", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
             items(VaultFormKind.entries, key = { "vault-form-${it.key}" }) { kind ->
                 Surface(
                     onClick = { onOpenVaultForm(kind) },
@@ -307,25 +323,26 @@ fun ReviewChooserScreen(
                 }
             }
 
-            // Cross-vault move degradation confirmation dialog preview
+            // Cross-vault transfer confirmation reviews
             item("move_confirm_title") {
                 Text(
-                    text = "跨库移动前确认弹窗（Material 3 Expressive）",
+                    text = "跨库移动与复制 · 操作前确认",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
 
-            item("move_confirm_entry") {
+            items(MoveConfirmOperation.entries, key = { "transfer_confirm_${it.name}" }) { operation ->
+                val isCopy = operation == MoveConfirmOperation.COPY
                 val moveScheme = colorSchemeFor(DesignVariant.ATELIER_CAPSULE, darkTheme)
                 Surface(
-                    onClick = onOpenMoveConfirm,
+                    onClick = { onOpenTransferConfirm(operation) },
                     shape = RoundedCornerShape(24.dp),
                     color = moveScheme.surfaceContainer,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("chooser_move_confirm"),
+                        .testTag(if (isCopy) "chooser_copy_confirm" else "chooser_move_confirm"),
                 ) {
                     Row(
                         modifier = Modifier
@@ -342,7 +359,7 @@ fun ReviewChooserScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Rounded.SwapHoriz,
+                                    imageVector = if (isCopy) Icons.Rounded.ContentCopy else Icons.Rounded.SwapHoriz,
                                     contentDescription = null,
                                     modifier = Modifier.size(24.dp),
                                 )
@@ -353,17 +370,21 @@ fun ReviewChooserScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = "部分内容不原生支持 · 兼容保存提案",
+                                text = if (isCopy) "复制前确认" else "移动前确认",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = moveScheme.onSurface,
                             )
                             Text(
-                                text = "兼容保存设计提案（待业务实现）· 5 类场景 · 单滚动区",
+                                text = "保留为兼容数据（设计提案）",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = moveScheme.primary,
                             )
                             Text(
-                                text = "去嵌套精简排版，支持「保留为兼容数据」开关切换与独立提案回调，单条直显标题与类型，适配深浅色、大字号、窄屏与 RTL。",
+                                text = if (isCopy) {
+                                    "来源条目始终保留；确认前可查看哪些内容需要兼容保存。"
+                                } else {
+                                    "确认前可查看受影响内容，并选择是否保留为兼容数据。"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = moveScheme.onSurfaceVariant,
                             )
@@ -579,10 +600,10 @@ fun ReviewChooserScreen(
                 }
             }
 
-            // Create KeePass database page transition variants (2 options)
+            // Selected KeePass transition and the archived alternative.
             item("create_motion_title") {
                 Text(
-                    text = "新建 KeePass 页面过渡动效（2 套方案对比）",
+                    text = "新建 KeePass 页面过渡 · 已选升幕展页",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -591,6 +612,7 @@ fun ReviewChooserScreen(
 
             items(CreateMotionVariant.entries, key = { "create_motion_${it.index}" }) { motionVariant ->
                 val motionScheme = colorSchemeFor(DesignVariant.ATELIER_CAPSULE, darkTheme)
+                val isSelected = motionVariant == CreateMotionVariant.selected
                 val badgeShape = when (motionVariant) {
                     CreateMotionVariant.RISING_SHEET -> MaterialShapes.Clover4Leaf.toShape()
                     CreateMotionVariant.SHARED_AXIS -> MaterialShapes.Cookie6Sided.toShape()
@@ -598,9 +620,9 @@ fun ReviewChooserScreen(
                 Surface(
                     onClick = { onOpenCreateMotion(motionVariant) },
                     shape = RoundedCornerShape(24.dp),
-                    color = motionScheme.surfaceContainerLow,
-                    border = BorderStroke(1.2.dp, motionScheme.primary.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth(),
+                    color = if (isSelected) motionScheme.surfaceContainer else motionScheme.surfaceContainerLow,
+                    border = if (isSelected) BorderStroke(1.2.dp, motionScheme.primary.copy(alpha = 0.35f)) else null,
+                    modifier = Modifier.fillMaxWidth().testTag("chooser_create_motion_${motionVariant.index}"),
                 ) {
                     Row(
                         modifier = Modifier
@@ -628,7 +650,7 @@ fun ReviewChooserScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = "${motionVariant.nameZh} · ${motionVariant.nameEn}",
+                                text = "${motionVariant.nameZh} · ${if (isSelected) "已选" else "历史备选"}",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = motionScheme.onSurface,
                             )
@@ -655,7 +677,7 @@ fun ReviewChooserScreen(
             // Three Atelier Capsule refinements
             item("refinements_title") {
                 Text(
-                    text = "星匣精修变体（3 套对比 · 当前场景「${selectedScenario.shortLabelZh}」）",
+                    text = "历史稿 · 星匣已取消，不接入（3 套留档）",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -729,7 +751,7 @@ fun ReviewChooserScreen(
             // Original four design variant cards
             item("variants_title") {
                 Text(
-                    text = "原始四套视觉方向（点击进入当前「${selectedScenario.shortLabelZh}」详情）",
+                    text = "历史整体稿 · 当前采用原版详情布局",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Fingerprint
@@ -103,6 +104,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -113,13 +115,14 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Material 3 Expressive confirmation dialog for cross-vault moves involving content
+ * Material 3 Expressive confirmation dialog for cross-vault moves and copies involving content
  * not natively supported by the destination format.
  *
  * Design & boundary guarantees:
+ * - Single shared state machine for both [MoveConfirmOperation.MOVE] and [MoveConfirmOperation.COPY].
  * - Separate callbacks for the new compatible-preservation proposal ([onConfirmPreserveProposal])
- *   and the discard-and-move path ([onConfirmDiscard]); never maps compatible preservation to
- *   the legacy discard confirmation.
+ *   and the discard/omit-unsupported path ([onConfirmDiscard]); never maps compatible preservation
+ *   to the legacy discard confirmation.
  * - Clean tonal hierarchy without card-in-card nesting; compact single-entry mode displays
  *   entry title + content types once with no redundant expand row.
  * - Single vertical scroll area (`move_confirm_scroll`), smooth single-driver expansion
@@ -138,7 +141,8 @@ import kotlin.math.roundToInt
 fun MoveDegradationConfirmDialog(
     promptKey: Any,
     summary: MoveConfirmSummary,
-    strings: MoveConfirmStrings = MoveConfirmStrings.zh(),
+    operation: MoveConfirmOperation = MoveConfirmOperation.MOVE,
+    strings: MoveConfirmStrings = MoveConfirmStrings.zh(operation),
     initialExpanded: Boolean? = null,
     initialPreserveCompatible: Boolean = true,
     reduceMotion: Boolean = false,
@@ -250,24 +254,30 @@ fun MoveDegradationConfirmDialog(
     val consequenceScrollsWithBody =
         usableHeightDp < 460.dp || (usableHeightDp < 560.dp && fontScale >= 1.5f)
 
+    val isCopy = operation == MoveConfirmOperation.COPY
     val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val discardBadgeBg = if (isCopy) colorScheme.tertiaryContainer else colorScheme.errorContainer
+    val discardBadgeFg = if (isCopy) colorScheme.onTertiaryContainer else colorScheme.onErrorContainer
+    val discardConfirmBg = if (isCopy) colorScheme.tertiary else colorScheme.error
+    val discardConfirmFg = if (isCopy) colorScheme.onTertiary else colorScheme.onError
+
     val badgeBgColor by animateColorAsState(
-        targetValue = if (preserveCompatible) colorScheme.primaryContainer else colorScheme.errorContainer,
+        targetValue = if (preserveCompatible) colorScheme.primaryContainer else discardBadgeBg,
         animationSpec = if (motionEnabled) colorSpec else snap(),
         label = "moveConfirmBadgeBg",
     )
     val badgeFgColor by animateColorAsState(
-        targetValue = if (preserveCompatible) colorScheme.onPrimaryContainer else colorScheme.onErrorContainer,
+        targetValue = if (preserveCompatible) colorScheme.onPrimaryContainer else discardBadgeFg,
         animationSpec = if (motionEnabled) colorSpec else snap(),
         label = "moveConfirmBadgeFg",
     )
     val confirmBgColor by animateColorAsState(
-        targetValue = if (preserveCompatible) colorScheme.primary else colorScheme.error,
+        targetValue = if (preserveCompatible) colorScheme.primary else discardConfirmBg,
         animationSpec = if (motionEnabled) colorSpec else snap(),
         label = "moveConfirmProceedBg",
     )
     val confirmFgColor by animateColorAsState(
-        targetValue = if (preserveCompatible) colorScheme.onPrimary else colorScheme.onError,
+        targetValue = if (preserveCompatible) colorScheme.onPrimary else discardConfirmFg,
         animationSpec = if (motionEnabled) colorSpec else snap(),
         label = "moveConfirmProceedFg",
     )
@@ -336,6 +346,7 @@ fun MoveDegradationConfirmDialog(
                             } else {
                                 strings.multiLeadMessage(summary.degradedEntryCount)
                             },
+                            operation = operation,
                             preserveCompatible = preserveCompatible,
                             badgeBgColor = badgeBgColor,
                             badgeFgColor = badgeFgColor,
@@ -384,6 +395,7 @@ fun MoveDegradationConfirmDialog(
                         if (consequenceScrollsWithBody) {
                             Spacer(modifier = Modifier.height(12.dp))
                             ConsequenceNotice(
+                                operation = operation,
                                 preserveCompatible = preserveCompatible,
                                 text = if (preserveCompatible) {
                                     strings.preserveConsequence
@@ -424,6 +436,7 @@ fun MoveDegradationConfirmDialog(
                     ) {
                         if (!consequenceScrollsWithBody) {
                             ConsequenceNotice(
+                                operation = operation,
                                 preserveCompatible = preserveCompatible,
                                 text = if (preserveCompatible) {
                                     strings.preserveConsequence
@@ -502,26 +515,34 @@ fun MoveDegradationConfirmDialog(
 private fun DialogHeader(
     title: String,
     leadMessage: String,
+    operation: MoveConfirmOperation,
     preserveCompatible: Boolean,
     badgeBgColor: Color,
     badgeFgColor: Color,
     stacked: Boolean,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val isCopy = operation == MoveConfirmOperation.COPY
+    val badgeShape = if (isCopy) {
+        MaterialShapes.Cookie6Sided.toShape()
+    } else {
+        MaterialShapes.Clover4Leaf.toShape()
+    }
+    val badgeIcon = when {
+        isCopy -> Icons.Rounded.ContentCopy
+        preserveCompatible -> Icons.Rounded.DriveFileMove
+        else -> Icons.Rounded.WarningAmber
+    }
     val badge: @Composable () -> Unit = {
         Surface(
-            shape = MaterialShapes.Clover4Leaf.toShape(),
+            shape = badgeShape,
             color = badgeBgColor,
             contentColor = badgeFgColor,
             modifier = Modifier.size(40.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = if (preserveCompatible) {
-                        Icons.Rounded.DriveFileMove
-                    } else {
-                        Icons.Rounded.WarningAmber
-                    },
+                    imageVector = badgeIcon,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )
@@ -548,7 +569,7 @@ private fun DialogHeader(
             )
             Text(
                 text = leadMessage,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.ContentOrLtr),
                 color = colorScheme.onSurfaceVariant,
                 softWrap = true,
                 maxLines = Int.MAX_VALUE,
@@ -671,6 +692,7 @@ private fun SingleEntryCompactPanel(
                                     Text(
                                         text = strings.roleItemCount(item.count),
                                         style = MaterialTheme.typography.labelSmall.copy(
+                                            textDirection = TextDirection.ContentOrLtr,
                                             fontFeatureSettings = "tnum",
                                         ),
                                         color = colorScheme.onSurfaceVariant,
@@ -807,7 +829,7 @@ private fun UnifiedMultiSummaryPanel(
                         } else {
                             strings.showDetails(summary.totalDetailCount)
                         },
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.ContentOrLtr),
                         color = colorScheme.primary,
                         softWrap = true,
                         maxLines = Int.MAX_VALUE,
@@ -885,7 +907,7 @@ private fun UnifiedMultiSummaryPanel(
                                             summary.detailLines.size,
                                             summary.overflowCount,
                                         ),
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr),
                                         color = colorScheme.onSurfaceVariant,
                                         softWrap = true,
                                         maxLines = Int.MAX_VALUE,
@@ -944,7 +966,10 @@ private fun CompactRoleRow(
                 )
                 Text(
                     text = countText,
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFeatureSettings = "tnum",
+                        textDirection = TextDirection.ContentOrLtr,
+                    ),
                     color = colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag(MoveConfirmTestTags.roleCount(roleCount.role.key)),
                 )
@@ -962,7 +987,10 @@ private fun CompactRoleRow(
             )
             Text(
                 text = countText,
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFeatureSettings = "tnum",
+                    textDirection = TextDirection.ContentOrLtr,
+                ),
                 color = colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag(MoveConfirmTestTags.roleCount(roleCount.role.key)),
             )
@@ -988,7 +1016,7 @@ private fun DetailLineRow(
     ) {
         Text(
             text = displayTitle,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.ContentOrLtr),
             fontWeight = FontWeight.Medium,
             color = colorScheme.onSurface,
             softWrap = true,
@@ -1121,11 +1149,30 @@ private fun PreserveCompatibleToggle(
 
 @Composable
 private fun ConsequenceNotice(
+    operation: MoveConfirmOperation,
     preserveCompatible: Boolean,
     text: String,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val isCopy = operation == MoveConfirmOperation.COPY
+    val leadingIcon: ImageVector? = when {
+        !preserveCompatible -> Icons.Rounded.WarningAmber
+        isCopy -> Icons.Rounded.Info
+        else -> null
+    }
+    val accentColor = when {
+        !preserveCompatible && isCopy -> colorScheme.tertiary
+        !preserveCompatible -> colorScheme.error
+        isCopy -> colorScheme.primary
+        else -> colorScheme.onSurfaceVariant
+    }
+    val textColor = when {
+        !preserveCompatible && isCopy -> colorScheme.tertiary
+        !preserveCompatible -> colorScheme.error
+        else -> colorScheme.onSurfaceVariant
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1134,11 +1181,11 @@ private fun ConsequenceNotice(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (!preserveCompatible) {
+        if (leadingIcon != null) {
             Icon(
-                imageVector = Icons.Rounded.WarningAmber,
+                imageVector = leadingIcon,
                 contentDescription = null,
-                tint = colorScheme.error,
+                tint = accentColor,
                 modifier = Modifier
                     .padding(top = 1.dp)
                     .size(16.dp),
@@ -1146,9 +1193,9 @@ private fun ConsequenceNotice(
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr),
             fontWeight = if (preserveCompatible) FontWeight.Normal else FontWeight.Medium,
-            color = if (preserveCompatible) colorScheme.onSurfaceVariant else colorScheme.error,
+            color = textColor,
             softWrap = true,
             maxLines = Int.MAX_VALUE,
             overflow = TextOverflow.Clip,

@@ -48,6 +48,7 @@ import design.monica.details.motion.CreateMotionStart
 import design.monica.details.motion.CreateMotionVariant
 import design.monica.details.motion.KeePassCreateMotionFlowScreen
 import design.monica.details.moveconfirm.MoveConfirmLanguage
+import design.monica.details.moveconfirm.MoveConfirmOperation
 import design.monica.details.moveconfirm.MoveConfirmPreviewHost
 import design.monica.details.moveconfirm.MoveConfirmPreviewOptions
 import design.monica.details.moveconfirm.MoveConfirmScenario
@@ -58,10 +59,13 @@ import design.monica.details.theme.DesignPreviewTheme
 import design.monica.details.vaultmotion.VaultFormKind
 import design.monica.details.vaultmotion.VaultFormMotionOptions
 import design.monica.details.vaultmotion.VaultFormMotionScreen
+import design.monica.details.original.OriginalDetailMotionScreen
+import design.monica.details.theme.OriginalDetailPreviewTheme
 
 private const val CAPTURE_DENSITY_DPI = 480
 
 private data class LaunchConfig(
+    val directOriginalDetail: Boolean,
     val directVaultFormOptions: VaultFormMotionOptions?,
     val directCodeSheetOptions: CodeSheetPreviewOptions?,
     val directMoveConfirmOptions: MoveConfirmPreviewOptions?,
@@ -96,7 +100,8 @@ class PreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val launch = parseLaunchConfig(intent)
-        val isHeroDarkTop = launch.directCodeSheetOptions == null &&
+        val isHeroDarkTop = !launch.directOriginalDetail &&
+            launch.directCodeSheetOptions == null &&
             launch.directMoveConfirmOptions == null &&
             launch.directSettingsOptions == null &&
             launch.directDatabaseExpansionKind == null &&
@@ -166,11 +171,12 @@ class PreviewActivity : ComponentActivity() {
             null
         }
 
-        val isMoveConfirmMode = directCodeSheetOptions == null && (
-            mode.equals("move-confirm", ignoreCase = true) ||
-                mode.equals("move_confirm", ignoreCase = true)
-            )
-        val directMoveConfirmOptions = if (isMoveConfirmMode) {
+        val transferOperation = when (mode?.lowercase()) {
+            "move-confirm", "move_confirm" -> MoveConfirmOperation.MOVE
+            "copy-confirm", "copy_confirm" -> MoveConfirmOperation.COPY
+            else -> null
+        }
+        val directMoveConfirmOptions = if (transferOperation != null) {
             val moveScenario = MoveConfirmScenario.fromKey(intent?.getStringExtra("moveScenario"))
             val expanded = if (intent?.hasExtra("expanded") == true) {
                 readBooleanExtra(intent, "expanded", defaultValue = false)
@@ -181,6 +187,7 @@ class PreviewActivity : ComponentActivity() {
             val autoOpen = readBooleanExtra(intent, "autoOpen", defaultValue = true)
             val language = MoveConfirmLanguage.fromKey(intent?.getStringExtra("lang"))
             MoveConfirmPreviewOptions(
+                operation = transferOperation,
                 scenario = moveScenario,
                 initialExpanded = expanded,
                 initialPreserveCompatible = preserveCompat,
@@ -245,7 +252,7 @@ class PreviewActivity : ComponentActivity() {
             directMoveConfirmOptions != null -> null
             directSettingsOptions != null -> null
             directDatabaseExpansionKind != null -> null
-            isCreateMotionMode -> parsedMotionVariant ?: CreateMotionVariant.RISING_SHEET
+            isCreateMotionMode -> parsedMotionVariant ?: CreateMotionVariant.selected
             parsedMotionVariant != null -> parsedMotionVariant
             else -> null
         }
@@ -277,6 +284,7 @@ class PreviewActivity : ComponentActivity() {
         val revealSecret = readBooleanExtra(intent, "revealSecret", defaultValue = false)
 
         return LaunchConfig(
+            directOriginalDetail = mode.equals("original-detail-motion", ignoreCase = true),
             directVaultFormOptions = directVaultFormOptions,
             directCodeSheetOptions = directCodeSheetOptions,
             directMoveConfirmOptions = directMoveConfirmOptions,
@@ -345,6 +353,7 @@ private fun PreviewRoot(
     onUpdateRtl: (rtl: Boolean) -> Unit,
     onFinishDirect: () -> Unit,
 ) {
+    var activeOriginalDetail by remember { mutableStateOf(initialConfig.directOriginalDetail) }
     var activeVaultFormOptions by remember { mutableStateOf(initialConfig.directVaultFormOptions) }
     var activeCodeSheetOptions by remember { mutableStateOf(initialConfig.directCodeSheetOptions) }
     var activeMoveConfirmOptions by remember { mutableStateOf(initialConfig.directMoveConfirmOptions) }
@@ -369,7 +378,8 @@ private fun PreviewRoot(
     SideEffect {
         onUpdateSystemBars(
             darkTheme,
-            activeCodeSheetOptions == null &&
+            !activeOriginalDetail &&
+                activeCodeSheetOptions == null &&
                 activeMoveConfirmOptions == null &&
                 activeSettingsOptions == null &&
                 activeDatabaseExpansionKind == null &&
@@ -390,7 +400,20 @@ private fun PreviewRoot(
         val currentMotionVariant = activeMotionVariant
         val currentVariant = activeVariant
         val currentVaultFormOptions = activeVaultFormOptions
-        if (currentVaultFormOptions != null) {
+        if (activeOriginalDetail) {
+            val goBack: () -> Unit = {
+                if (initialConfig.directOriginalDetail) onFinishDirect() else activeOriginalDetail = false
+            }
+            BackHandler { goBack() }
+            OriginalDetailPreviewTheme(darkTheme) {
+                OriginalDetailMotionScreen(
+                    secretLength = if (secretLength > 0) secretLength else 96,
+                    multiAccount = activeScenario == ScenarioId.MULTI,
+                    reduceMotion = reduceMotion,
+                    onBack = goBack,
+                )
+            }
+        } else if (currentVaultFormOptions != null) {
             val goBack: () -> Unit = {
                 if (initialConfig.directVaultFormOptions == null) activeVaultFormOptions = null
                 else onFinishDirect()
@@ -531,6 +554,7 @@ private fun PreviewRoot(
         } else {
             DesignPreviewTheme(variant = DesignVariant.ATELIER_CAPSULE, darkTheme = darkTheme) {
                 ReviewChooserScreen(
+                    onOpenOriginalDetail = { activeOriginalDetail = true },
                     onOpenVaultForm = { kind ->
                         activeVaultFormOptions = VaultFormMotionOptions(formKind = kind, reduceMotion = reduceMotion)
                     },
@@ -557,7 +581,7 @@ private fun PreviewRoot(
                             reduceMotion = reduceMotion,
                         )
                     },
-                    onOpenMoveConfirm = {
+                    onOpenTransferConfirm = { operation ->
                         activeCodeSheetOptions = null
                         activeSettingsOptions = null
                         activeDatabaseExpansionKind = null
@@ -565,6 +589,7 @@ private fun PreviewRoot(
                         activeVariant = null
                         activeRefinement = null
                         activeMoveConfirmOptions = MoveConfirmPreviewOptions(
+                            operation = operation,
                             reduceMotion = reduceMotion,
                         )
                     },

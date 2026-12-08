@@ -24,8 +24,10 @@ enum class CreateMotionVariant(
     ;
 
     companion object {
+        val selected: CreateMotionVariant = RISING_SHEET
+
         fun fromIndex(index: Int): CreateMotionVariant =
-            entries.firstOrNull { it.index == index } ?: RISING_SHEET
+            entries.firstOrNull { it.index == index } ?: selected
     }
 }
 
@@ -46,7 +48,7 @@ enum class CreateMotionPage {
 }
 
 data class CreateMotionOptions(
-    val variant: CreateMotionVariant = CreateMotionVariant.RISING_SHEET,
+    val variant: CreateMotionVariant = CreateMotionVariant.selected,
     val start: CreateMotionStart = CreateMotionStart.MANAGER,
     val reduceMotion: Boolean = false,
 )
