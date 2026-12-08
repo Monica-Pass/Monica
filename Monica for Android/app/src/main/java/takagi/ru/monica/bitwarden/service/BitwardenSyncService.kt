@@ -621,15 +621,14 @@ class BitwardenSyncService(
                 BitwardenDiagLogger.append("Bitwarden format rejections: " +
                     formatRejections.entries.joinToString(",") { "${it.key.name}=${it.value}" })
             }
-            if (failedPersonalCiphers > 0 || failedOtherRecords > 0) {
-                val failure = SyncResult.Error(strings.get(R.string.bitwarden_sync_incomplete_items, failedPersonalCiphers + failedOrganizationCiphers + failedOtherRecords))
-                BitwardenSyncForensicsLogger.finishSession(context, forensicsSession, failure)
-                return failure
-            }
-            if (failedOrganizationCiphers > 0) {
-                val failure = SyncResult.Error(strings.get(R.string.bitwarden_organization_sync_incomplete, failedOrganizationCiphers))
-                BitwardenSyncForensicsLogger.finishSession(context, forensicsSession, failure)
-                return failure
+            if (failedPersonalCiphers > 0 || failedOtherRecords > 0 || failedOrganizationCiphers > 0) {
+                // 单条解密/校验失败只跳过该条，整轮同步仍算成功：
+                // 失败明细已经写入 issues，本地旧数据保留，服务器条目也不会被删除。
+                // 这样 updateIdentityAndSyncStatus 能执行，userId 不会永远为空。
+                android.util.Log.w(
+                    TAG,
+                    "Sync skipped ${failedPersonalCiphers + failedOrganizationCiphers + failedOtherRecords} item(s); local data retained"
+                )
             }
             val successResult = SyncResult.Success(
                 foldersAdded = foldersAdded,
@@ -1445,13 +1444,15 @@ class BitwardenSyncService(
             )
         }
 
+        // 上传请求已经通过 profile 解析出 accountId；本地 accept 必须用同一个值，
+        // 否则 vault.userId 为空时会在服务器接受 PUT 之后抛 Missing source account identity。
+        val accountId = BitwardenCipherUploadProtocol.userId(vault, vaultApi, accessToken)
         val updateRequest = BitwardenCipherOwnership.preserve(passwordEntryToCipherUpdateRequest(
             entry = entry,
             symmetricKey = symmetricKey,
             mergedFields = mergedFields
         ), baselineCipher).let {
-            BitwardenCipherUploadProtocol.update(it,
-                BitwardenCipherUploadProtocol.userId(vault, vaultApi, accessToken), symmetricKey, baselineCipher.login)
+            BitwardenCipherUploadProtocol.update(it, accountId, symmetricKey, baselineCipher.login)
         }
         val historyPlan = if (entry.bitwardenCipherType == 1 && !entry.loginType.equals("ssh_key", true))
             passwordHistoryStore.prepare(entry, baselineCipher, updateRequest, symmetricKey) else null
@@ -1569,7 +1570,7 @@ class BitwardenSyncService(
                     // A newer local edit is based on the upload just acknowledged. Keep it pending.
                     passwordEntryDao.update(latest.copy(bitwardenRevisionDate = updatedCipher.revisionDate, bitwardenLocalModified = true))
                 }
-                cipherSourceStore.accept(vault, updatedCipher, passwordEntryDao.getPasswordEntryById(entry.id)?.bitwardenRevisionDate)
+                cipherSourceStore.accept(vault.copy(userId = accountId), updatedCipher, passwordEntryDao.getPasswordEntryById(entry.id)?.bitwardenRevisionDate)
             }
             passwordCustomFieldSyncState.markInitialized(vault.id, cipherId)
 
@@ -2001,6 +2002,8 @@ class BitwardenSyncService(
                 it.type == 1 && it.deletedDate == null && it.id.isNotBlank() && it.organizationId.isNullOrBlank() &&
                     BitwardenCipherDocument.canProject(it)
             }
+            val accountId = vault.userId
+                ?: BitwardenCipherUploadProtocol.userId(vault, apiManager.getVaultApi(vault), accessToken)
             var reconciled = 0
             for (entry in pendingEntries) {
                 requireActive(vault, symmetricKey)
@@ -2044,7 +2047,7 @@ class BitwardenSyncService(
                         replacePasswordCustomFields(current.id, merge.fields + desiredRule)
                         val historyPending = passwordHistoryStore.reconcileRebound(current.id, matched, key, historySession)
                         passwordEntryDao.update(rebound.copy(bitwardenLocalModified = merge.needsUpload || rulesPending || historyPending))
-                        cipherSourceStore.accept(vault, matched, matched.revisionDate)
+                        cipherSourceStore.accept(vault.copy(userId = accountId), matched, matched.revisionDate)
                         requireActive(vault, symmetricKey)
                     }
                 }
