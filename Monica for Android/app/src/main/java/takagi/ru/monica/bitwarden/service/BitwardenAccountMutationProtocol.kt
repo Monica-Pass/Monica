@@ -192,12 +192,12 @@ internal class BitwardenAccountMutationProtocol(
         val oldMaster = derive(currentPassword, snapshot.salt, snapshot.kdf)
         val oldStretched = BitwardenCrypto.stretchMasterKey(oldMaster)
         var unwrapped: ByteArray? = null
-        val expected = existingUserKey.encKey + existingUserKey.macKey
         var newMaster: ByteArray? = null
         var newStretched: SymmetricCryptoKey? = null
         try {
             unwrapped = BitwardenCrypto.decrypt(snapshot.wrappedUserKey, oldStretched)
-            require(unwrapped.size == 64 && MessageDigest.isEqual(unwrapped, expected)) { "Account key verification failed" }
+            val decoded = takagi.ru.monica.bitwarden.crypto.BitwardenKeyCodec.decode(unwrapped)
+            try { require(decoded == existingUserKey) { "Account key verification failed" } } finally { decoded.clear() }
             val proof = BitwardenCrypto.deriveMasterPasswordHash(oldMaster, currentPassword)
             val rewrap = kind == BitwardenAccountMutationKind.PASSWORD || kind == BitwardenAccountMutationKind.KDF
             val nextWrapper: String
@@ -207,7 +207,7 @@ internal class BitwardenAccountMutationProtocol(
                 newStretched = BitwardenCrypto.stretchMasterKey(newMaster)
                 nextWrapper = BitwardenCrypto.encrypt(unwrapped, newStretched)
                 val checkBytes = BitwardenCrypto.decrypt(nextWrapper, newStretched)
-                try { require(MessageDigest.isEqual(checkBytes, expected)) { "Account key verification failed" } }
+                try { require(MessageDigest.isEqual(checkBytes, unwrapped)) { "Account key verification failed" } }
                 finally { checkBytes.fill(0) }
                 nextProof = BitwardenCrypto.deriveMasterPasswordHash(newMaster, nextPassword)
             } else {
@@ -254,7 +254,7 @@ internal class BitwardenAccountMutationProtocol(
             )
             return BitwardenAccountMutationPrepared(record, BitwardenAccountMutationRequest(snapshot.binding, method, path, body))
         } finally {
-            oldMaster.fill(0); oldStretched.clear(); unwrapped?.fill(0); expected.fill(0)
+            oldMaster.fill(0); oldStretched.clear(); unwrapped?.fill(0)
             newMaster?.fill(0); newStretched?.clear()
         }
     }
@@ -284,8 +284,7 @@ internal class BitwardenAccountMutationProtocol(
         record.binding.environmentFingerprint == freshBinding.environmentFingerprint &&
         record.binding.transportRevision == freshBinding.transportRevision &&
         record.binding.transportSecretRef == freshBinding.transportSecretRef &&
-        MessageDigest.isEqual(recoveredUserKey.encKey, preservedUserKey.encKey) &&
-        MessageDigest.isEqual(recoveredUserKey.macKey, preservedUserKey.macKey)
+        recoveredUserKey == preservedUserKey
 
     private fun validateKdf(kdf: BitwardenAccountMutationKdf, newChoice: Boolean) {
         when (kdf.type) {

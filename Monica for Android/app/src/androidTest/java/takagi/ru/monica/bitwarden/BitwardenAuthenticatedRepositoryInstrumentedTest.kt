@@ -245,8 +245,26 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
         }
     }
 
-    internal suspend fun withFixture(block: suspend (Fixture) -> Unit) = withContext(Dispatchers.IO) {
-        val fixture = Fixture()
+    @Test fun modernAccountKeysSurviveLoginStoredRestoreAndPasswordUnlock(): Unit = runBlocking {
+        for (algorithm in listOf(-70000L, -70010L)) withFixture(algorithm) { f ->
+            val original = f.loginSuccessfully()
+            f.assertUserKey(original.id)
+            // A fresh Repository exercises the real encrypted durable columns, without a cached key.
+            val fresh = BitwardenRepository(context)
+            assertTrue(fresh.tryRestoreUnlockState(original.id))
+            val restored = requireNotNull(fresh.getCachedSymmetricKey(original.id))
+            try {
+                assertEquals(algorithm, restored.algorithm)
+                assertEquals("Synthetic API result", BitwardenCrypto.decryptToString(f.encryptedCipherName, restored))
+            } finally { restored.clear(); fresh.forceLock(original.id) }
+            f.repository.forceLock(original.id)
+            assertTrue(f.repository.unlock(original.id, PASSWORD) is BitwardenRepository.UnlockResult.Success)
+            f.assertUserKey(original.id)
+        }
+    }
+
+    internal suspend fun withFixture(algorithm: Long = 2L, block: suspend (Fixture) -> Unit) = withContext(Dispatchers.IO) {
+        val fixture = Fixture(algorithm)
         var failure: Throwable? = null
         try { fixture.initialize(); block(fixture) }
         catch (error: Throwable) { failure = error; throw error }
@@ -264,7 +282,7 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
         fun awaitEntered() = assertTrue("Refresh never reached the owned TLS server", entered.await(25, TimeUnit.SECONDS))
     }
 
-    internal inner class Fixture {
+    internal inner class Fixture(algorithm: Long = 2L) {
         val repository = BitwardenRepository(context)
         private val database = PasswordDatabase.getDatabase(context)
         private val dao = database.bitwardenVaultDao()
@@ -280,7 +298,8 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
         private val protectedReferences = CopyOnWriteArrayList<String>()
         private val userId = UUID.randomUUID().toString()
         private val email = "authenticated-repository-$userId@example.invalid"
-        private val userKey = SymmetricCryptoKey(ByteArray(32) { 37 }, ByteArray(32) { 73 })
+        private val userKey = if (algorithm == 2L) SymmetricCryptoKey(ByteArray(32) { 37 }, ByteArray(32) { 73 })
+            else SymmetricCryptoKey(ByteArray(32) { 37 }, byteArrayOf(), algorithm, ByteArray(16) { 19 }, setOf(3L, 4L))
         private val initialAccessToken = "synthetic-access-$userId-1"
         private val rotatedAccessToken = "synthetic-access-$userId-2"
         val initialRefreshToken = "synthetic-refresh-$userId-1"
@@ -331,7 +350,7 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
             val stretched = BitwardenCrypto.stretchMasterKey(master)
             try {
                 passwordHash = BitwardenCrypto.deriveMasterPasswordHash(master, PASSWORD)
-                val bytes = userKey.encKey + userKey.macKey
+                val bytes = userKey.toEncoded()
                 try { wrappedUserKey = BitwardenCrypto.encrypt(bytes, stretched) } finally { bytes.fill(0) }
                 encryptedCipherName = BitwardenCrypto.encryptString("Synthetic API result", userKey)
             } finally { master.fill(0); stretched.clear() }
@@ -463,7 +482,7 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
 
         fun assertUserKey(vaultId: Long) {
             val key = requireNotNull(repository.getCachedSymmetricKey(vaultId))
-            try { assertArrayEquals(userKey.encKey, key.encKey); assertArrayEquals(userKey.macKey, key.macKey) }
+            try { assertEquals(userKey, key) }
             finally { key.clear() }
         }
 

@@ -73,12 +73,10 @@ internal class BitwardenEditorAuthorization(
         var mac: ByteArray? = null
         try {
             mac = decode(requireNotNull(vault.encryptedMacKey))
-            check(enc.size == 32 && mac.size == 32 && isVaultCurrent(vaultId)) { "Bitwarden keys unavailable" }
-            return SymmetricCryptoKey(enc, mac)
-        } catch (error: Throwable) {
-            enc.fill(0); mac?.fill(0)
-            throw error
-        }
+            check(isVaultCurrent(vaultId)) { "Bitwarden keys unavailable" }
+            return takagi.ru.monica.bitwarden.crypto.BitwardenKeyCodec.requireGeneralPurpose(
+                takagi.ru.monica.bitwarden.crypto.BitwardenKeyCodec.fromStorageParts(enc, mac))
+        } finally { enc.fill(0); mac?.fill(0) }
     }
 
     override fun close() { active = false; grants.clear() }

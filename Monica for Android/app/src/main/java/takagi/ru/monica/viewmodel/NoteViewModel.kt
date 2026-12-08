@@ -104,6 +104,7 @@ class NoteViewModel internal constructor(
     private val imageManager = context?.let { ImageManager(it.applicationContext) }
     private val attachmentFacade = context?.let { AttachmentContainer.facade(it) }
 
+    private val transferContext = context?.applicationContext
     private val bitwardenRepository = context?.let { BitwardenRepository.getInstance(it.applicationContext) }
 
     private fun requestBitwardenMutationSync(vaultId: Long?) {
@@ -919,6 +920,7 @@ class NoteViewModel internal constructor(
         item: SecureItem,
         categoryId: Long?
     ): Long? {
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(transferContext, item)
         if (item.itemType != ItemType.NOTE || item.hasOwnershipConflict()) return null
         val localCopy = item.asMonicaLocalCopy(categoryId).copy(
             createdAt = Date(),
@@ -1240,6 +1242,7 @@ class NoteViewModel internal constructor(
         forcePendingWhenKeepingCipher: Boolean,
         abortOnQueueFailure: Boolean
     ) = SecureItemBitwardenTransitionResolver.resolve(
+        context = transferContext,
         tag = TAG,
         existingItem = existingItem,
         targetVaultId = targetVaultId,

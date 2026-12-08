@@ -55,6 +55,7 @@ internal class PasskeyMdbxTransfer(private val context: Context) {
             }
             if (intent == null) {
                 val source = requireNotNull(db.passkeyDao().getPasskeyByRecordId(recordId)) { "Passkey source is unavailable" }
+                takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, source)
                 require(source.boundPasswordId == null && source.syncStatus != "REFERENCE") {
                     "Transfer the complete bound entry; a reference alone cannot be transferred"
                 }

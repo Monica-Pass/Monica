@@ -178,6 +178,36 @@ internal fun PasswordListAggregateUiState.resolveBatchAggregateSelection(
     )
 }
 
+/** Also used by the password-only batch before folder creation and direct native writes. */
+internal suspend fun requirePortableBitwardenBatchSources(
+    context: Context,
+    action: UnifiedMoveAction,
+    target: UnifiedMoveCategoryTarget,
+    selectedEntries: List<PasswordEntry>,
+    aggregateSelection: PasswordBatchAggregateSelection,
+    passwordTargetOverrides: Map<Long, UnifiedMoveCategoryTarget> = emptyMap()
+) {
+    fun vaultFor(value: UnifiedMoveCategoryTarget): Long? = when (value) {
+        is UnifiedMoveCategoryTarget.BitwardenVaultTarget -> value.vaultId
+        is UnifiedMoveCategoryTarget.BitwardenFolderTarget -> value.vaultId
+        else -> null
+    }
+    // Check every selected source before any target writes, including branches which create
+    // notes or OTPs directly from their Room projections.
+    selectedEntries.forEach { entry ->
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, entry,
+            vaultFor(passwordTargetOverrides[entry.id] ?: target), copy = action == UnifiedMoveAction.COPY)
+    }
+    (aggregateSelection.notes + aggregateSelection.totpItems + aggregateSelection.bankCards +
+        aggregateSelection.documents + aggregateSelection.billingAddresses).forEach { item ->
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, item,
+            vaultFor(target), copy = action == UnifiedMoveAction.COPY)
+    }
+    aggregateSelection.passkeys.forEach { passkey ->
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, passkey, vaultFor(target), copy = action == UnifiedMoveAction.COPY)
+    }
+}
+
 internal suspend fun executeMixedPasswordBatchMove(
     context: Context,
     action: UnifiedMoveAction,
@@ -196,6 +226,7 @@ internal suspend fun executeMixedPasswordBatchMove(
     sourceDeleteGate: PasswordMoveSourceDeleteGate? = null,
     onCopyDegradations: (MappingDegradationReport) -> Unit = {}
 ): MixedPasswordBatchMoveResult {
+    requirePortableBitwardenBatchSources(context, action, target, selectedEntries, aggregateSelection, passwordTargetOverrides)
     if (
         passwordTargetOverrides.isNotEmpty() &&
         target !is UnifiedMoveCategoryTarget.MdbxDatabaseTarget &&

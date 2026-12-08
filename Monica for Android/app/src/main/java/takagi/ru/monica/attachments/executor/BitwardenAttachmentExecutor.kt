@@ -142,7 +142,7 @@ class BitwardenAttachmentExecutor(
                     if (previous != null) return@withContext recoverUpload(previous.operationId, ctx)
                 }
                 val wrappingKey = ctx.wrappingKeyProvider?.invoke()
-                    ?: SymmetricCryptoKey(ctx.wrappingKey.encKey.copyOf(), ctx.wrappingKey.macKey.copyOf())
+                    ?: ctx.wrappingKey.copyOwned()
                 val (attachmentKey, fileKeyEnc, encryptedFileName) = try {
                     ctx.requireCurrent()
                     val name = BitwardenAttachmentCrypto.encryptStringForAttachment(fileName, wrappingKey)
@@ -361,7 +361,7 @@ class BitwardenAttachmentExecutor(
                 )
                     ?: throw AttachmentError.NetworkError(freshInfoResponse?.code(), metadataFailure)
                 val effectiveKey = wrappingKeyProvider?.invoke()
-                    ?: SymmetricCryptoKey(wrappingKey.encKey.copyOf(), wrappingKey.macKey.copyOf())
+                    ?: wrappingKey.copyOwned()
                 val attachmentKey = try {
                     requireCurrent()
                     try {
@@ -656,7 +656,7 @@ class BitwardenAttachmentExecutor(
     ): Attachment {
         ctx.requireCurrent()
         val wrapping = ctx.wrappingKeyProvider?.invoke()
-            ?: SymmetricCryptoKey(ctx.wrappingKey.encKey.copyOf(), ctx.wrappingKey.macKey.copyOf())
+            ?: ctx.wrappingKey.copyOwned()
         val attachmentKey = try { BitwardenAttachmentCrypto.unwrapAttachmentKey(record.requestKey, wrapping) }
             finally { wrapping.clear() }
         var stagedPath: String? = null

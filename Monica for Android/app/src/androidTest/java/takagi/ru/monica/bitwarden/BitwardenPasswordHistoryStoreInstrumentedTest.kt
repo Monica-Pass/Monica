@@ -102,6 +102,29 @@ class BitwardenPasswordHistoryStoreInstrumentedTest {
         }
     }
 
+    @Test fun freshProjectionPreservesDuplicateIdsAndLateDeleteAcrossAcknowledgment(): Unit = runBlocking {
+        fixture {
+            source = source.copy(passwordHistory = JsonArray(listOf(wire("same"), wire("same"), wire("other"))))
+            assertTrue(store.refresh(id, source, key))
+            val ids = histories().map { it.id }.toSet()
+            source = source.copy(revisionDate = "2026-11-04T02:00:00Z",
+                passwordHistory = JsonArray(listOf(wire("same"), wire("same"), wire("other"))))
+            db.passwordEntryDao().update(entry().copy(bitwardenRevisionDate = source.revisionDate))
+            assertTrue(store.refresh(id, source, key))
+            assertEquals(ids, histories().map { it.id }.toSet())
+            val plan = store.prepare(entry(), source, request("A"), key)
+            val deleted = histories().first { security.decryptData(it.password) == "same" }.id
+            assertTrue(store.deleteHistory(deleted))
+            val response = response(plan.prepared.request, "2026-11-04T03:00:00Z").copy(
+                passwordHistory = JsonArray(listOf(wire("same"), wire("same"), wire("other"))))
+            store.acknowledge(plan, response, key)
+            assertEquals(ids - deleted, histories().map { it.id }.toSet())
+            db.passwordEntryDao().update(entry().copy(bitwardenRevisionDate = response.revisionDate))
+            val retry = store.prepare(entry(), response, request("A"), key)
+            assertEquals(listOf("same", "other"), BitwardenPasswordHistory.decode(retry.prepared.request.passwordHistory, key).map { it.password })
+        }
+    }
+
     @Test fun exactDuplicateDeleteAndClearRemainDirtyUntilAcknowledged(): Unit = runBlocking {
         fixture {
             val repeated = wire("same")

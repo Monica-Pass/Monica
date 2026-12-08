@@ -42,25 +42,25 @@ object BitwardenAttachmentCrypto {
 
     /** An absent key is legitimate for old attachments encrypted directly with the cipher key. */
     fun unwrapAttachmentKey(fileKeyEnc: String?, wrappingKey: SymmetricCryptoKey): SymmetricCryptoKey {
-        if (fileKeyEnc.isNullOrBlank()) return wrappingKey.copyOwned()
+        if (fileKeyEnc.isNullOrBlank()) {
+            require(wrappingKey.isLegacy) { "Unsupported direct streaming attachment key" }
+            return wrappingKey.copyOwned()
+        }
         val parsed = BitwardenCrypto.parseCipherString(fileKeyEnc)
         // A 64-byte wrapping key includes a MAC key. Do not accept a stripped-MAC downgrade.
-        if (parsed.type != TYPE_AES_CBC_HMAC) throw UnsupportedFormatException(parsed.type)
-        val raw = BitwardenCrypto.decrypt(parsed, wrappingKey)
-        return try {
-            if (raw.size != 64) throw GeneralSecurityException("Invalid Bitwarden attachment key length")
-            SymmetricCryptoKey(raw.copyOfRange(0, 32), raw.copyOfRange(32, 64))
-        } finally {
-            raw.fill(0)
-        }
+        if (parsed.type !in setOf(TYPE_AES_CBC_HMAC, BitwardenCrypto.CIPHER_TYPE_COSE)) throw UnsupportedFormatException(parsed.type)
+        val key = BitwardenCrypto.decryptSymmetricKey(fileKeyEnc, wrappingKey)
+        if (!key.isLegacy) { key.clear(); throw GeneralSecurityException("Unsupported streaming attachment key type") }
+        return key
     }
 
     fun generateAndWrapAttachmentKey(wrappingKey: SymmetricCryptoKey): Pair<SymmetricCryptoKey, String> {
         val raw = ByteArray(64).also(rng::nextBytes)
         return try {
             // Wrap before allocating the returned key, so a failed wrap leaves no extra key copy.
-            val encrypted = BitwardenCrypto.encrypt(raw, wrappingKey)
-            SymmetricCryptoKey(raw.copyOfRange(0, 32), raw.copyOfRange(32, 64)) to encrypted
+            val key = SymmetricCryptoKey(raw.copyOfRange(0, 32), raw.copyOfRange(32, 64))
+            try { key to BitwardenCrypto.wrapSymmetricKey(key, wrappingKey) }
+            catch (error: Exception) { key.clear(); throw error }
         } finally {
             raw.fill(0)
         }
@@ -220,14 +220,15 @@ object BitwardenAttachmentCrypto {
 
     private fun cipher(mode: Int, key: SymmetricCryptoKey, iv: ByteArray): Cipher =
         Cipher.getInstance("AES/CBC/PKCS5Padding").apply {
+            require(key.isLegacy) { "Unsupported streaming attachment key type" }
             init(mode, SecretKeySpec(key.encKey, "AES"), IvParameterSpec(iv))
         }
 
     private fun mac(key: SymmetricCryptoKey): Mac = Mac.getInstance("HmacSHA256").apply {
+        require(key.isLegacy) { "Unsupported streaming attachment key type" }
         init(SecretKeySpec(key.macKey, "HmacSHA256"))
     }
 
-    private fun SymmetricCryptoKey.copyOwned() = SymmetricCryptoKey(encKey.copyOf(), macKey.copyOf())
     private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 
     data class StreamResult(val plainSizeBytes: Long, val plainSha256Hex: String)

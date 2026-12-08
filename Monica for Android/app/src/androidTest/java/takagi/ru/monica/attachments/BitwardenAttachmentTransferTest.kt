@@ -145,6 +145,13 @@ class BitwardenAttachmentTransferTest {
     }
 
     private suspend fun scenario(block: suspend Fixture.() -> Unit) {
+        val cache = SecurityManager::class.java.getDeclaredField("processCachedMdk").apply { isAccessible = true }
+        val previous = cache.get(null)
+        val unlocked = takagi.ru.monica.security.SessionManager.isUnlocked.value
+        val synthetic = ByteArray(32) { 43 }
+        cache.set(null, synthetic)
+        takagi.ru.monica.security.SessionManager.markUnlocked()
+        try {
         MockWebServer().use { server ->
             val fixture = Fixture(server)
             try {
@@ -153,6 +160,10 @@ class BitwardenAttachmentTransferTest {
             } finally {
                 fixture.cleanup()
             }
+        }
+        } finally {
+            cache.set(null, previous); synthetic.fill(0)
+            if (!unlocked) takagi.ru.monica.security.SessionManager.markLocked()
         }
     }
 
@@ -163,6 +174,14 @@ class BitwardenAttachmentTransferTest {
         var vaultId = 0L
         private val ownerIds = mutableSetOf<Long>()
         private var model: PasswordViewModel? = null
+        private val bwRepository by lazy { takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context) }
+        private val revision = "2026-12-08T00:00:00Z"
+        @Suppress("UNCHECKED_CAST")
+        private fun keyCache() = bwRepository.javaClass.getDeclaredField("symmetricKeyCache").apply { isAccessible = true }
+            .get(bwRepository) as MutableMap<Long, SymmetricCryptoKey>
+        @Suppress("UNCHECKED_CAST")
+        private fun tokenCache() = bwRepository.javaClass.getDeclaredField("accessTokenCache").apply { isAccessible = true }
+            .get(bwRepository) as MutableMap<Long, String>
         private val vaultKey = key(1)
         private val itemKey = key(65)
         private val fileKey = key(129)
@@ -180,9 +199,12 @@ class BitwardenAttachmentTransferTest {
         suspend fun initialize() {
             val endpoint = server.url("/").toString()
             vaultId = database.bitwardenVaultDao().insert(BitwardenVault(
-                email = "$prefix@example.invalid", accountKey = prefix,
+                email = "$prefix@example.invalid", canonicalEmail = "$prefix@example.invalid", userId = prefix, accountKey = prefix, isLocked = false,
                 serverUrl = endpoint, identityUrl = endpoint, apiUrl = endpoint
             ))
+            keyCache()[vaultId] = vaultKey
+            tokenCache()[vaultId] = "synthetic-attachment-token"
+            check(bwRepository.isVaultUnlocked(vaultId))
             server.dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     val path = request.path.orEmpty()
@@ -208,10 +230,25 @@ class BitwardenAttachmentTransferTest {
             val row = PasswordEntry(
                 title = "$prefix-${if (remote) "source" else "target"}", website = "https://example.invalid",
                 username = "synthetic-account", password = SecurityManager(context).encryptData("synthetic-password"),
-                bitwardenVaultId = vaultId.takeIf { remote }, bitwardenCipherId = cipherId.takeIf { remote }
+                bitwardenVaultId = vaultId.takeIf { remote }, bitwardenCipherId = cipherId.takeIf { remote },
+                bitwardenRevisionDate = revision.takeIf { remote }
             )
             val id = database.passwordEntryDao().insertPasswordEntry(row)
             ownerIds += id
+            if (remote) {
+                val source = kotlinx.serialization.json.buildJsonObject {
+                    put("id", kotlinx.serialization.json.JsonPrimitive(cipherId))
+                    put("type", kotlinx.serialization.json.JsonPrimitive(1))
+                    put("revisionDate", kotlinx.serialization.json.JsonPrimitive(revision))
+                    put("name", kotlinx.serialization.json.JsonPrimitive(BitwardenCrypto.encryptString(row.title, vaultKey)))
+                    put("login", kotlinx.serialization.json.buildJsonObject {
+                        put("password", kotlinx.serialization.json.JsonPrimitive(BitwardenCrypto.encryptString("synthetic-password", vaultKey)))
+                    })
+                }
+                takagi.ru.monica.bitwarden.service.BitwardenCipherSourceStore(context).accept(
+                    requireNotNull(database.bitwardenVaultDao().getVaultById(vaultId)),
+                    takagi.ru.monica.bitwarden.service.BitwardenCipherDocument.decode(source), revision)
+            }
             return row.copy(id = id)
         }
 
@@ -248,6 +285,8 @@ class BitwardenAttachmentTransferTest {
                 database.bitwardenSyncRawEntryRecordDao().deleteByVault(vaultId)
                 database.openHelper.writableDatabase.execSQL("DELETE FROM bitwarden_vaults WHERE id = ?", arrayOf(vaultId))
             }
+            keyCache().remove(vaultId)
+            tokenCache().remove(vaultId)
             vaultKey.clear()
             itemKey.clear()
             fileKey.clear()

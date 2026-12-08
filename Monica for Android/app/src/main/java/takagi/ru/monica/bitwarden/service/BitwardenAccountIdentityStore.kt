@@ -45,10 +45,8 @@ internal class BitwardenAccountIdentityStore(
 
     fun publicKey(vault: BitwardenVault, key: SymmetricCryptoKey): ByteArray? = runCatching {
         val sealed = read(storageKey(vault.id)) ?: return null
-        require(sealed.length <= 16384 && sealed.startsWith("2."))
-        val bytes = BitwardenCrypto.decrypt(sealed, key)
-        val material = try { json.decodeFromString<Material>(bytes.toString(Charsets.UTF_8)) }
-            finally { bytes.fill(0) }
+        require(sealed.length <= 16384)
+        val material = json.decodeFromString<Material>(BitwardenCrypto.decryptToString(sealed, key))
         require(material.account == account(vault) && material.userId == vault.userId && material.stamp == vault.revisionDate)
         Base64.getDecoder().decode(material.publicKey)
     }.getOrNull()

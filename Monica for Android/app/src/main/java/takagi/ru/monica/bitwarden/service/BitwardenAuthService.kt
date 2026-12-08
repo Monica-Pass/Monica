@@ -303,7 +303,7 @@ class BitwardenAuthService(
                     Exception("No encryption key in response")
                 )
                 
-                val symmetricKey = BitwardenCrypto.decryptSymmetricKey(encryptedKey, stretchedKey)
+                val symmetricKey = BitwardenCrypto.decryptUserKey(encryptedKey, stretchedKey)
                 logDiag(
                     flow = "primary",
                     attemptId = attemptId,
@@ -469,7 +469,7 @@ class BitwardenAuthService(
                             val retryEncryptedKey = retryBody.key ?: return@withContext Result.failure(
                                 Exception("No encryption key in retry response")
                             )
-                            val retrySymmetricKey = BitwardenCrypto.decryptSymmetricKey(
+                            val retrySymmetricKey = BitwardenCrypto.decryptUserKey(
                                 retryEncryptedKey,
                                 stretchedKey
                             )
@@ -670,7 +670,7 @@ class BitwardenAuthService(
                     Exception("No encryption key in response")
                 )
                 
-                val symmetricKey = BitwardenCrypto.decryptSymmetricKey(
+                val symmetricKey = BitwardenCrypto.decryptUserKey(
                     encryptedKey, 
                     twoFactorState.tempStretchedKey
                 )
@@ -782,7 +782,7 @@ class BitwardenAuthService(
                     Exception("No encryption key in response")
                 )
 
-                val symmetricKey = BitwardenCrypto.decryptSymmetricKey(
+                val symmetricKey = BitwardenCrypto.decryptUserKey(
                     encryptedKey,
                     twoFactorState.tempStretchedKey
                 )

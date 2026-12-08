@@ -30,7 +30,7 @@ internal object BitwardenJsonSourceExporter {
             var ownedKey: SymmetricCryptoKey? = null
             try {
                 val key = BitwardenCipherKeyResolver.resolveCipherKey(cipher, vaultKey, "JsonExport").also { ownedKey = it }
-                val source = normalize(BitwardenCipherDocument.canonicalForExport(requireNotNull(cipher.sourceDocument)), standard + transport)
+                val source = normalize(BitwardenCipherDocument.canonicalForExport(takagi.ru.monica.bitwarden.service.BitwardenSealedCipher.exportDocument(cipher, key)), standard + transport)
                 title = source.string("name")?.let { BitwardenCrypto.decryptToString(it, key) }
                 source.keys.filter { it !in standard && it !in transport }.forEach { issue(it.take(100), BitwardenJsonIssue.Reason.UNKNOWN_FIELD) }
                 if (source["archivedDate"].present()) issue("archivedDate", BitwardenJsonIssue.Reason.ARCHIVED)

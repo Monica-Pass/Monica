@@ -1,0 +1,19 @@
+takagi.ru.monica.credentialexchange.LocalBitwardenMoveIssue189Test:........
+
+takagi.ru.monica.repository.DatabaseManagerTransferTest:..............
+
+takagi.ru.monica.repository.Pr201TransferSafetyTest:.....
+
+takagi.ru.monica.repository.BitwardenFolderTransferInstrumentedTest:...
+
+takagi.ru.monica.bitwarden.export.BitwardenJsonTransferInstrumentedTest:...........
+
+takagi.ru.monica.ui.screens.OpenSourceLicensesScreenTest:.....
+
+
+
+Time: 44.51
+
+
+
+OK (46 tests)

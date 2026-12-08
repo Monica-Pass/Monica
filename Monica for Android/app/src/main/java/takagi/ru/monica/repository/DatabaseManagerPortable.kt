@@ -39,6 +39,14 @@ internal suspend fun managerLocalRevision(repo: DatabaseManagerRepository): Stri
 
 internal suspend fun managerPreflightPortable(repo: DatabaseManagerRepository, source: DatabaseManagerLocation, row: MdbxStructureNode) {
     when (source.database.kind) {
+        ImportDestinationKind.BITWARDEN -> {
+            val id = row.id.substringAfter(':').toLongOrNull() ?: error("Unsupported Bitwarden source")
+            when {
+                row.id.startsWith("password:") -> takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(repo.context, requireNotNull(repo.db.passwordEntryDao().getPasswordEntryById(id)))
+                row.id.startsWith("item:") -> takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(repo.context, requireNotNull(repo.db.secureItemDao().getItemById(id)))
+                else -> error("Unsupported Bitwarden transfer source")
+            }
+        }
         ImportDestinationKind.MDBX -> {
             val value = repo.mdbx.managerCapture(source.database.databaseId, row.id)
             try {

@@ -83,6 +83,7 @@ class BankCardViewModel internal constructor(
         val groupUuid: String?
     )
 
+    private val transferContext = context?.applicationContext
     private val bitwardenRepository = context?.let { BitwardenRepository.getInstance(it.applicationContext) }
     private val cardFaceAttachmentManager = CardFaceAttachmentManager(repository, attachmentFacade, bitwardenRepository)
 
@@ -480,6 +481,7 @@ class BankCardViewModel internal constructor(
             )
             var pendingSourceDelete: (suspend () -> Result<Unit>)? = null
             val transition = SecureItemBitwardenTransitionResolver.resolve(
+        context = transferContext,
                 tag = "BankCardViewModel",
                 existingItem = existingItem,
                 targetVaultId = bitwardenVaultId,
@@ -598,6 +600,7 @@ class BankCardViewModel internal constructor(
             )
             var pendingSourceDelete: (suspend () -> Result<Unit>)? = null
             val transition = SecureItemBitwardenTransitionResolver.resolve(
+        context = transferContext,
                 tag = "BankCardViewModel",
                 existingItem = existingItem,
                 targetVaultId = bitwardenVaultId,
@@ -781,6 +784,7 @@ class BankCardViewModel internal constructor(
     }
 
     suspend fun copyCardToStorage(item: SecureItem, target: StorageTarget): Long? {
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(transferContext, item)
         if (target is StorageTarget.MonicaLocal) return copyCardToMonicaLocal(item, target.categoryId)
         if (item.itemType != ItemType.BANK_CARD || item.hasOwnershipConflict()) return null
         val data = parseCardData(item.itemData) ?: return null
@@ -828,6 +832,7 @@ class BankCardViewModel internal constructor(
         item: SecureItem,
         categoryId: Long?
     ): Long? {
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(transferContext, item)
         if (item.itemType != ItemType.BANK_CARD || item.hasOwnershipConflict()) return null
         val localCopy = item.asMonicaLocalCopy(categoryId).copy(
             createdAt = Date(),

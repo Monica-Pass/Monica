@@ -1,0 +1,257 @@
+{
+  "version": "1.0.334",
+  "status": "verified-unreleased",
+  "device": "MuMu API35 x86_64, synthetic isolated application IDs",
+  "sharedPaths": {
+    "paths": 53,
+    "byteIdentical": 51,
+    "editionSpecific": [
+      "app/build.gradle",
+      "app/src/main/assets/licenses/catalog.json"
+    ]
+  },
+  "editions": {
+    "main": {
+      "jvm": {
+        "tests": 498,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "deviceMethods": 102,
+      "deviceRuns": [
+        {
+          "passed": true,
+          "seconds": 37.65068650001194,
+          "classes": "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest,takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#modernAccountKeysSurviveLoginStoredRestoreAndPasswordUnlock,takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest,takagi.ru.monica.attachments.BitwardenAttachmentTransferTest",
+          "logSha256": "cd88b006014bb59749cdd4c6777471347154597ddf1a7ccc007515ba228d7594"
+        },
+        {
+          "passed": true,
+          "seconds": 47.68417389993556,
+          "classes": "takagi.ru.monica.credentialexchange.LocalBitwardenMoveIssue189Test,takagi.ru.monica.repository.DatabaseManagerTransferTest,takagi.ru.monica.repository.Pr201TransferSafetyTest,takagi.ru.monica.repository.BitwardenFolderTransferInstrumentedTest,takagi.ru.monica.bitwarden.export.BitwardenJsonTransferInstrumentedTest,takagi.ru.monica.ui.screens.OpenSourceLicensesScreenTest",
+          "logSha256": "5dfaf788bd1032598416275c37dd6054abad1b61003bfb69d9b53356d37745b4"
+        }
+      ],
+      "release": {
+        "buildSeconds": 614.7785459000152,
+        "apkSha256": "a77b024c5e192ce1f169a2580c0ff2e9379e966276ec52113e7a9a0cc36a1fe3",
+        "certificateSha256": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+        "mappingSha256": "30ffa62f90edf46d505926fb4d7b01f121d70e2e694cae7abd7ec368d48d1eb5",
+        "abi": [
+          "x86_64"
+        ],
+        "minified": true,
+        "sameUidAndFirstInstall": true,
+        "clearedOrUninstalledBetween": false,
+        "oldPasswordAndRecord": true,
+        "newWrite": true,
+        "oldEncryptedBackupRestore": true,
+        "coldProcess": {
+          "beforePid": "49693",
+          "afterPid": "50959",
+          "oldAndEditedSecrets": true,
+          "newRecord": true
+        },
+        "xmlEvidenceSha256": {
+          "main-upgraded-revealed": "08f1a1f5a87e7dc3cb46020540e07280c614bdb306b23e1265e92a5e5f439f8e",
+          "main-edited-revealed": "890afdd17855dec475948b3d0e532aa654945d9cf84b1188e256deb2ffd2e5cd",
+          "main-new-revealed": "3c2b6e3d7fa0e4c88ccbd3635f5c3db3b6055e79bff7f04afa3f174dec2d85b1",
+          "main-import-result": "9291c3f8affe28a504dc67846be89926b63ea9fd9fb03318bac1991cc3302511",
+          "main-cold1-old-revealed": "8a63417d7338d2fc73e7a11f8a9b796a80775a0addce65bfd59db24ca7ec5a1e",
+          "main-cold1-new-revealed": "0ea23da325133d42388523ca4f47943d276003a07235948e27183822b3bdde9e"
+        }
+      },
+      "interop": {
+        "officialDocuments": 8,
+        "officialSealed": 2,
+        "officialPrimitiveVectors": 2,
+        "kotlinWriterSamples": 3,
+        "passed": true,
+        "readerSha256": "7dcd2ce0e6a57756a02628f11310d628f144f22054001a14e31e9284f0c47c96",
+        "vectorsSha256": "684d64e8d0537ea6194789c8280ed4d74ea226661b3c4195fe89ea58e587d8b1",
+        "writerOutputSha256": "52f1d75f5a8478696249c5d46c23847ffad1771ec5c94b8d57ced86053c270a5"
+      },
+      "sourceHashes": {
+        "app/build.gradle": "1f29ee105dd00fe8b26eca64beaee8b2f9b1431361383945af07417369d12fca",
+        "app/src/main/java/takagi/ru/monica/attachments/crypto/BitwardenAttachmentCrypto.kt": "b9bea426875a58cb52a31d7e7318a860671c55d4e3fb790e9997b92a146fa379",
+        "app/src/main/java/takagi/ru/monica/attachments/executor/BitwardenAttachmentExecutor.kt": "ddc17dcf628c1263ecf57b7b40d421656b3cc50851911da53cddf465687f5de3",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenAccountFingerprint.kt": "6d6272a58c0ff5340e09baa6a47f0ff882f6c2edd4af5719c90f81aa0be3e8eb",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenCbor.kt": "253e9e4ae0e8c6bc4f4d8619031a03bcac8b86bee84313f3c050eb1d528dd8f6",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenCose.kt": "eba3071417014f871bc9e1d29943758a349d24b71e7ac095da47cc79d5baf522",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenCrypto.kt": "1b207cff52372c3bb99dbad73c759ab05ca81758a17e90d1a04fa10d4284eade",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenKeyCodec.kt": "3d26b0f4dc0c5d6dd3292994f55d7e28ea08cdb1fc2c0c4f739d48c4172a77f2",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenOrganizationKeys.kt": "7d66759f44ce50c9e70f254f696a2288850207c8241caab33732583392963775",
+        "app/src/main/java/takagi/ru/monica/bitwarden/export/BitwardenJsonSourceExporter.kt": "f7b95b1c1a5435f2579586bbcb75b32c5090424984a3f9ab2718eb6896973943",
+        "app/src/main/java/takagi/ru/monica/bitwarden/repository/BitwardenRepository.kt": "8f985e95e7e94717b94c88f022f8e12f937589be16573bf14f9508e212454500",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenAccountIdentityStore.kt": "9ea06086ac3f65d88c1161d1383a0d1e7c3b306adac3709d7977937bc39b41ad",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenAccountMutationProtocol.kt": "ef186a3d310ca8e58e2a8a2db3e9dce50798c3d5653735eaf4e256727debb364",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenAttachmentKeyResolver.kt": "824bc7cc07c236182c90ef957ef176f2aa23eab977945d6baa02e31c2d989f28",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenAuthService.kt": "22394798898c92046482b25d1787a50596ee4ae1b15e06457fc6f4cedecbcb0c",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCipherDocument.kt": "7ff5c1cc30557178e4fa83cc426eb458e853663c29655c6e742ec17a6ba1c1c8",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCipherKeyResolver.kt": "66e7b48788584591dcb314416919887dda8e31425b83979a3a4cec096a2eed31",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenEditorAuthorization.kt": "cd44c72bb90c20c1ae8b0187eec3757d56a97420cd3c6b3f9f97283dc65462df",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenFolderCopyDocument.kt": "c88c303e452343449736e2ed4b1fd4052da520f2b4b44a35a396f004c0ea2f6c",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordHistoryStore.kt": "a32121cab2ee3dfc88c65f4b238ffa91b41ffcd5f4dc014371e0c0a92181c4a1",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSealedCipher.kt": "eedec14a174147705d37df3525c4d8fb578e797592ffeb04a29ebb6cbb1bc028",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncService.kt": "baa48df17e6f8b6907dd9b3cc5200da0e9c6020cdc6668fa67f5899e3a91eb2b",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncSnapshotPreviewParser.kt": "82a237c2f4ef0894cbad67ea24046b73149cf7ead5c3e2b302d50dcb7e8cb472",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/CipherSyncProcessor.kt": "fea258f341ba48acba505486f3a8e64755e64bff1cdc147e943d69a79a57a5c1",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/CipherUploadProcessor.kt": "0e57af5396f34a3328bdecc29987ab232b33aa3d03784971bb2b48c7d0b48cb9",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/PasskeyCipherUpdate.kt": "f64f67e119803a6f0c3f89991eeaea47fcaff290b94b43a79a00fade40d4ef8c",
+        "app/src/test/java/takagi/ru/monica/bitwarden/BitwardenModernCryptoTest.kt": "57e375f225ce6a4c1c744791596fb969cdf96ab0672e3882c33424f1ada228c4",
+        "app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenSealedCipherTest.kt": "d2cc354eeccf2b4a560a0a30cab9bbc5e350db4b42a9613cec2f1967cac33865",
+        "app/src/test/resources/bitwarden-modern/official-vectors.json": "684d64e8d0537ea6194789c8280ed4d74ea226661b3c4195fe89ea58e587d8b1",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCustomFieldRecovery.kt": "772b868158b19da115e1e25820223a56ba28e1aa7a97289f1435cce8332639ae",
+        "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenCipherDocumentInstrumentedTest.kt": "cdd34a23bcfc0197fcfbaba7728a3610b092c9ddaca7f573582d007f22e3dac3",
+        "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt": "85cefa862847b523bdd050f7210b87ae192a8dd71a703b0363d6db9386090745",
+        "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveSupport.kt": "179b5c188349223daa7d9a87bf34418d164b98e222f7b438f72e622a0a5c219a",
+        "app/src/main/java/takagi/ru/monica/bitwarden/SecureItemBitwardenTransitionResolver.kt": "83aba96203875d5e190927dabf91f3b6bab76281086d634e82c1039e368c42a9",
+        "app/src/main/java/takagi/ru/monica/viewmodel/BankCardViewModel.kt": "6d9668a1e58712fddead40a0fc4c5db3142275bb540ed96c5f24de3890b55275",
+        "app/src/main/java/takagi/ru/monica/viewmodel/DocumentViewModel.kt": "09347be067e7b4a468a12383e15364c52f358a3d3f6a581330f34d4970489178",
+        "app/src/main/java/takagi/ru/monica/viewmodel/NoteViewModel.kt": "ebf325dbc837523236f52ede8321bc075f911fdf27491666e3e727cf3402a878",
+        "app/src/main/java/takagi/ru/monica/viewmodel/TotpViewModel.kt": "e959d621ab5142ea2437bd39165c3cf953e964581944431db8318253fad998f3",
+        "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerPortable.kt": "a9178d6db1441dbd6530756b80b6f2248a4733feacbfed21af19c12939a97459",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenTransferGuard.kt": "3811676a8303907379a8ca9461534251f83c980fc354b4da05cbc65a381de8e3",
+        "app/src/main/java/takagi/ru/monica/transfer/DatabaseExportSnapshot.kt": "d643d29d341079c41610d7b2816e743f26949436d6e05bf500b9ca3949f65e47",
+        "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveMixedSupport.kt": "6839b7f8677a417f96cb7a404c76ef423bbf1b4071f9865659177595cdbcf22a",
+        "app/src/test/resources/bitwarden-modern/verify_interop.py": "7dcd2ce0e6a57756a02628f11310d628f144f22054001a14e31e9284f0c47c96",
+        "app/src/main/java/takagi/ru/monica/viewmodel/PasskeyViewModel.kt": "93aa5009e33cc230c9252fb8762fb4e766e8677bfac1e9c97a36be560ae6e6e5",
+        "app/src/main/java/takagi/ru/monica/repository/PasskeyMdbxTransfer.kt": "f4251f068e471738f7fcf50c06693a3df293fa7a207b9f2c3fdfb9820e18c723",
+        "app/src/main/java/takagi/ru/monica/viewmodel/BillingAddressViewModel.kt": "694f842382e464e51db4e72809ef8ec6fde3318f2f1a0c33ac2252c25faa93f7",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordHistory.kt": "c1a943d99e5708b5ab594e372b0c1d72e23a0ffadde8d81088d66a19f5e9f4ee",
+        "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenAuthenticatedRepositoryInstrumentedTest.kt": "c637c450bb31f60afa1b0064a37a06132a74ad49d6a92aa5645fb219d1391231",
+        "app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordHistoryTest.kt": "f2feed93fa04d62753833942f64fcf9c4862364266c7d9c0317254c0f6372d0d",
+        "app/src/androidTest/java/takagi/ru/monica/attachments/BitwardenAttachmentTransferTest.kt": "a200d8e0a5f487da47996f739717d7c4413ebb93dc0e0eed384dc60ac93605c5",
+        "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenPasswordHistoryStoreInstrumentedTest.kt": "28186e52e566bc10d21db363555fc3eb611f371db085581bcb32b2d8db6f0e62",
+        "app/src/test/java/takagi/ru/monica/bitwarden/service/PasskeyCipherUpdateTest.kt": "28283a99684f9ba8d0b9c989cfe2694a76c4948983238546f121e6685b77607b",
+        "app/src/main/assets/licenses/catalog.json": "1784a149781bdb874200252376885fdb9ac675e0efd5419e58c709c6d894c70d"
+      }
+    },
+    "fd": {
+      "jvm": {
+        "tests": 498,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "deviceMethods": 102,
+      "deviceRuns": [
+        {
+          "passed": true,
+          "seconds": 36.16454049991444,
+          "classes": "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest,takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#modernAccountKeysSurviveLoginStoredRestoreAndPasswordUnlock,takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest,takagi.ru.monica.attachments.BitwardenAttachmentTransferTest",
+          "logSha256": "b3eaea5e789d6c4f5b0cd383273be786d0117176f45cc90e9471b9b0e9b589de"
+        },
+        {
+          "passed": true,
+          "seconds": 45.14683560002595,
+          "classes": "takagi.ru.monica.credentialexchange.LocalBitwardenMoveIssue189Test,takagi.ru.monica.repository.DatabaseManagerTransferTest,takagi.ru.monica.repository.Pr201TransferSafetyTest,takagi.ru.monica.repository.BitwardenFolderTransferInstrumentedTest,takagi.ru.monica.bitwarden.export.BitwardenJsonTransferInstrumentedTest,takagi.ru.monica.ui.screens.OpenSourceLicensesScreenTest",
+          "logSha256": "c24669aa3487fe80e6e43db7865a6997a5f2cf2e13c6e971c7a2ef0433c49bef"
+        }
+      ],
+      "release": {
+        "buildSeconds": 600.9207670999458,
+        "apkSha256": "348e110bf685f52592cc7e5078fdae68f7d4d8a2a038b469702b17fbe481301f",
+        "certificateSha256": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+        "mappingSha256": "edfd5cdbef091cb32f70c4ac3dff326fcb677f1f1199e02ad1114224daf88109",
+        "abi": [
+          "x86_64"
+        ],
+        "minified": true,
+        "sameUidAndFirstInstall": true,
+        "clearedOrUninstalledBetween": false,
+        "oldPasswordAndRecord": true,
+        "newWrite": true,
+        "oldEncryptedBackupRestore": true,
+        "coldProcess": {
+          "beforePid": "51502",
+          "afterPid": "52699",
+          "oldAndEditedSecrets": true,
+          "newRecord": true
+        },
+        "xmlEvidenceSha256": {
+          "fd-upgraded-revealed": "2cb7733a1193770cd4b672f64089bacebfa949fb6bc0e02a9b6c324d78c99968",
+          "fd-edited-revealed": "14a09ac1fabe2b2b50cd15d2191834e9d2e46533a22f3125d88a682c803f7d2e",
+          "fd-new-revealed": "62ab8e26bc27c391b29027d6aecfd07ba4319241b28c5dbc02f536318798efe9",
+          "fd-import-result": "4f126efbcd6c2eb8218bb3de51ac3a9b8b5b77a101c96db4e1ab6b7de5224a59",
+          "fd-cold1-old-revealed": "4cd23eb47ac4456341bbcb3b1aebc09f21af64773d3fb544fc3e4c428db2ca64",
+          "fd-cold1-new-revealed": "cf16f968de02a8486f64627d92b2d2c1bf35317d61761c9af101e4990fe48b69"
+        }
+      },
+      "interop": {
+        "officialDocuments": 8,
+        "officialSealed": 2,
+        "officialPrimitiveVectors": 2,
+        "kotlinWriterSamples": 3,
+        "passed": true,
+        "readerSha256": "7dcd2ce0e6a57756a02628f11310d628f144f22054001a14e31e9284f0c47c96",
+        "vectorsSha256": "684d64e8d0537ea6194789c8280ed4d74ea226661b3c4195fe89ea58e587d8b1",
+        "writerOutputSha256": "c0024c2b4dbc5ddd78c15341f5f50ea4a03439faf993b4ee26e88281aaf77f98"
+      },
+      "sourceHashes": {
+        "app/build.gradle": "fc5c80b0d02126d843fff97f9dff4b887cebd560b9e7e18adb202b377b482eba",
+        "app/src/main/java/takagi/ru/monica/attachments/crypto/BitwardenAttachmentCrypto.kt": "b9bea426875a58cb52a31d7e7318a860671c55d4e3fb790e9997b92a146fa379",
+        "app/src/main/java/takagi/ru/monica/attachments/executor/BitwardenAttachmentExecutor.kt": "ddc17dcf628c1263ecf57b7b40d421656b3cc50851911da53cddf465687f5de3",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenAccountFingerprint.kt": "6d6272a58c0ff5340e09baa6a47f0ff882f6c2edd4af5719c90f81aa0be3e8eb",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenCbor.kt": "253e9e4ae0e8c6bc4f4d8619031a03bcac8b86bee84313f3c050eb1d528dd8f6",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenCose.kt": "eba3071417014f871bc9e1d29943758a349d24b71e7ac095da47cc79d5baf522",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenCrypto.kt": "1b207cff52372c3bb99dbad73c759ab05ca81758a17e90d1a04fa10d4284eade",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenKeyCodec.kt": "3d26b0f4dc0c5d6dd3292994f55d7e28ea08cdb1fc2c0c4f739d48c4172a77f2",
+        "app/src/main/java/takagi/ru/monica/bitwarden/crypto/BitwardenOrganizationKeys.kt": "7d66759f44ce50c9e70f254f696a2288850207c8241caab33732583392963775",
+        "app/src/main/java/takagi/ru/monica/bitwarden/export/BitwardenJsonSourceExporter.kt": "f7b95b1c1a5435f2579586bbcb75b32c5090424984a3f9ab2718eb6896973943",
+        "app/src/main/java/takagi/ru/monica/bitwarden/repository/BitwardenRepository.kt": "8f985e95e7e94717b94c88f022f8e12f937589be16573bf14f9508e212454500",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenAccountIdentityStore.kt": "9ea06086ac3f65d88c1161d1383a0d1e7c3b306adac3709d7977937bc39b41ad",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenAccountMutationProtocol.kt": "ef186a3d310ca8e58e2a8a2db3e9dce50798c3d5653735eaf4e256727debb364",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenAttachmentKeyResolver.kt": "824bc7cc07c236182c90ef957ef176f2aa23eab977945d6baa02e31c2d989f28",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenAuthService.kt": "22394798898c92046482b25d1787a50596ee4ae1b15e06457fc6f4cedecbcb0c",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCipherDocument.kt": "7ff5c1cc30557178e4fa83cc426eb458e853663c29655c6e742ec17a6ba1c1c8",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCipherKeyResolver.kt": "66e7b48788584591dcb314416919887dda8e31425b83979a3a4cec096a2eed31",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenEditorAuthorization.kt": "cd44c72bb90c20c1ae8b0187eec3757d56a97420cd3c6b3f9f97283dc65462df",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenFolderCopyDocument.kt": "c88c303e452343449736e2ed4b1fd4052da520f2b4b44a35a396f004c0ea2f6c",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordHistoryStore.kt": "a32121cab2ee3dfc88c65f4b238ffa91b41ffcd5f4dc014371e0c0a92181c4a1",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSealedCipher.kt": "eedec14a174147705d37df3525c4d8fb578e797592ffeb04a29ebb6cbb1bc028",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncService.kt": "baa48df17e6f8b6907dd9b3cc5200da0e9c6020cdc6668fa67f5899e3a91eb2b",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncSnapshotPreviewParser.kt": "82a237c2f4ef0894cbad67ea24046b73149cf7ead5c3e2b302d50dcb7e8cb472",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/CipherSyncProcessor.kt": "fea258f341ba48acba505486f3a8e64755e64bff1cdc147e943d69a79a57a5c1",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/CipherUploadProcessor.kt": "0e57af5396f34a3328bdecc29987ab232b33aa3d03784971bb2b48c7d0b48cb9",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/PasskeyCipherUpdate.kt": "f64f67e119803a6f0c3f89991eeaea47fcaff290b94b43a79a00fade40d4ef8c",
+        "app/src/test/java/takagi/ru/monica/bitwarden/BitwardenModernCryptoTest.kt": "57e375f225ce6a4c1c744791596fb969cdf96ab0672e3882c33424f1ada228c4",
+        "app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenSealedCipherTest.kt": "d2cc354eeccf2b4a560a0a30cab9bbc5e350db4b42a9613cec2f1967cac33865",
+        "app/src/test/resources/bitwarden-modern/official-vectors.json": "684d64e8d0537ea6194789c8280ed4d74ea226661b3c4195fe89ea58e587d8b1",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenCustomFieldRecovery.kt": "772b868158b19da115e1e25820223a56ba28e1aa7a97289f1435cce8332639ae",
+        "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenCipherDocumentInstrumentedTest.kt": "cdd34a23bcfc0197fcfbaba7728a3610b092c9ddaca7f573582d007f22e3dac3",
+        "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt": "85cefa862847b523bdd050f7210b87ae192a8dd71a703b0363d6db9386090745",
+        "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveSupport.kt": "179b5c188349223daa7d9a87bf34418d164b98e222f7b438f72e622a0a5c219a",
+        "app/src/main/java/takagi/ru/monica/bitwarden/SecureItemBitwardenTransitionResolver.kt": "83aba96203875d5e190927dabf91f3b6bab76281086d634e82c1039e368c42a9",
+        "app/src/main/java/takagi/ru/monica/viewmodel/BankCardViewModel.kt": "6d9668a1e58712fddead40a0fc4c5db3142275bb540ed96c5f24de3890b55275",
+        "app/src/main/java/takagi/ru/monica/viewmodel/DocumentViewModel.kt": "09347be067e7b4a468a12383e15364c52f358a3d3f6a581330f34d4970489178",
+        "app/src/main/java/takagi/ru/monica/viewmodel/NoteViewModel.kt": "ebf325dbc837523236f52ede8321bc075f911fdf27491666e3e727cf3402a878",
+        "app/src/main/java/takagi/ru/monica/viewmodel/TotpViewModel.kt": "e959d621ab5142ea2437bd39165c3cf953e964581944431db8318253fad998f3",
+        "app/src/main/java/takagi/ru/monica/repository/DatabaseManagerPortable.kt": "a9178d6db1441dbd6530756b80b6f2248a4733feacbfed21af19c12939a97459",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenTransferGuard.kt": "3811676a8303907379a8ca9461534251f83c980fc354b4da05cbc65a381de8e3",
+        "app/src/main/java/takagi/ru/monica/transfer/DatabaseExportSnapshot.kt": "d643d29d341079c41610d7b2816e743f26949436d6e05bf500b9ca3949f65e47",
+        "app/src/main/java/takagi/ru/monica/ui/password/PasswordBatchMoveMixedSupport.kt": "6839b7f8677a417f96cb7a404c76ef423bbf1b4071f9865659177595cdbcf22a",
+        "app/src/test/resources/bitwarden-modern/verify_interop.py": "7dcd2ce0e6a57756a02628f11310d628f144f22054001a14e31e9284f0c47c96",
+        "app/src/main/java/takagi/ru/monica/viewmodel/PasskeyViewModel.kt": "93aa5009e33cc230c9252fb8762fb4e766e8677bfac1e9c97a36be560ae6e6e5",
+        "app/src/main/java/takagi/ru/monica/repository/PasskeyMdbxTransfer.kt": "f4251f068e471738f7fcf50c06693a3df293fa7a207b9f2c3fdfb9820e18c723",
+        "app/src/main/java/takagi/ru/monica/viewmodel/BillingAddressViewModel.kt": "694f842382e464e51db4e72809ef8ec6fde3318f2f1a0c33ac2252c25faa93f7",
+        "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordHistory.kt": "c1a943d99e5708b5ab594e372b0c1d72e23a0ffadde8d81088d66a19f5e9f4ee",
+        "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenAuthenticatedRepositoryInstrumentedTest.kt": "c637c450bb31f60afa1b0064a37a06132a74ad49d6a92aa5645fb219d1391231",
+        "app/src/test/java/takagi/ru/monica/bitwarden/service/BitwardenPasswordHistoryTest.kt": "f2feed93fa04d62753833942f64fcf9c4862364266c7d9c0317254c0f6372d0d",
+        "app/src/androidTest/java/takagi/ru/monica/attachments/BitwardenAttachmentTransferTest.kt": "a200d8e0a5f487da47996f739717d7c4413ebb93dc0e0eed384dc60ac93605c5",
+        "app/src/androidTest/java/takagi/ru/monica/bitwarden/BitwardenPasswordHistoryStoreInstrumentedTest.kt": "28186e52e566bc10d21db363555fc3eb611f371db085581bcb32b2d8db6f0e62",
+        "app/src/test/java/takagi/ru/monica/bitwarden/service/PasskeyCipherUpdateTest.kt": "28283a99684f9ba8d0b9c989cfe2694a76c4948983238546f121e6685b77607b",
+        "app/src/main/assets/licenses/catalog.json": "17e19bd0c06b32afe51a5a6173805f1c6cf23b0d146d953d3eccdfa8c6d8ec75"
+      }
+    }
+  },
+  "limits": [
+    "No official live account or official-client round trip",
+    "No signed security-state/account migration or automatic conversion",
+    "Sealed application types 1-5 only",
+    "Sealed projection-based copies and cross-vault moves refused",
+    "Decrypt-only modern general keys cannot use encrypted projection",
+    "Release upgrade UI uses synthetic local records; modern protocols exercised by Debug device/JVM and independent reader"
+  ]
+}

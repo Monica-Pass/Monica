@@ -8,6 +8,7 @@ internal fun folderCopyDocumentIsSafe(document: JsonObject, sourceId: String? = 
     fun absent(value: JsonElement?) = value == null || value == JsonNull || value is JsonArray && value.isEmpty()
     (sourceId == null || (document.field("id") as? JsonPrimitive)?.contentOrNull == sourceId) &&
         (sourceFolderId == null || (document.field("folderId") as? JsonPrimitive)?.contentOrNull == sourceFolderId) &&
+        !BitwardenSealedCipher.isSealedData(document.field("data")) &&
         absent(document.field("attachments")) &&
         absent((document.field("login") as? JsonObject)?.field("fido2Credentials")) &&
         (document.field("organizationId") == null || document.field("organizationId") == JsonNull) &&

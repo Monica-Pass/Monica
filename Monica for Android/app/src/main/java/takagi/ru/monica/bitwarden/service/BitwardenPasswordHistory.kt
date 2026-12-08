@@ -29,6 +29,21 @@ internal object BitwardenPasswordHistory {
     data class PreparedRecord(val localId: Long?, val wire: JsonElement)
     data class Prepared(val request: CipherUpdateRequest, val records: List<PreparedRecord>)
 
+    /** Sealed documents produce fresh field ciphertext on each projection. Match authenticated
+     * contents and all metadata, retaining duplicate occurrences separately at the call site. */
+    fun sameWire(left: JsonElement?, right: JsonElement?, key: SymmetricCryptoKey): Boolean {
+        if (left == right) return true
+        if (left !is JsonObject || right !is JsonObject) return false
+        fun comparable(value: JsonObject): JsonObject {
+            val names = value.keys.filter { it.equals("password", ignoreCase = true) }
+            require(names.size <= 1) { "Ambiguous password history field" }
+            val name = names.singleOrNull() ?: return value
+            val encrypted = uniqueString(value, name) ?: return value
+            return JsonObject(value + (name to JsonPrimitive(BitwardenCrypto.decryptToString(encrypted, key))))
+        }
+        return comparable(left) == comparable(right)
+    }
+
     /** Unknown record shapes survive in the wire state. Recognized secrets must decrypt strictly. */
     fun decode(raw: JsonElement?, key: SymmetricCryptoKey): List<Record> {
         if (raw == null || raw is JsonNull) return emptyList()

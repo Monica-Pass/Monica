@@ -14,8 +14,8 @@ import org.bouncycastle.asn1.pkcs.RSAPrivateKey
 /** Bitwarden's account fingerprint: HKDF-Expand-SHA256(SPKI, user ID), EFF long words. */
 internal object BitwardenAccountFingerprint {
     fun publicKeyFromEncryptedPrivateKey(envelope: String, key: BitwardenCrypto.SymmetricCryptoKey): ByteArray {
-        require(envelope.length in 3..32768 && envelope.startsWith("2."))
-        val bytes = BitwardenCrypto.decrypt(envelope, key)
+        require(envelope.length in 3..32768)
+        val bytes = BitwardenCrypto.decryptPrivateKey(envelope, key)
         try {
             // Android providers need not expose RSAPrivateCrtKey even for valid
             // PKCS8. Read the existing public components from its RSA structure.

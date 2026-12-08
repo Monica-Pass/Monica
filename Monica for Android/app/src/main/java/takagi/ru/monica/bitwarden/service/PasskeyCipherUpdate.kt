@@ -26,10 +26,12 @@ internal object PasskeyCipherUpdate {
         require(item.publicKeyAlgorithm == PasskeyEntry.ALGORITHM_ES256) { "Unsupported Bitwarden passkey algorithm" }
         val revision = original.text("revisionDate")?.takeIf(String::isNotBlank)
             ?: error("Passkey source revision is missing")
-        val key = BitwardenCipherKeyResolver.resolveCipherKey(
-            takagi.ru.monica.bitwarden.api.CipherApiResponse(id = cipherId,
-                organizationId = organizationId, key = original.text("key")), vaultKey, "PasskeyUpdate", organizationKeys)
+        val source = BitwardenCipherDocument.decode(original)
+        val key = BitwardenCipherKeyResolver.resolveCipherKey(source, vaultKey, "PasskeyUpdate", organizationKeys)
         try {
+            if (BitwardenSealedCipher.isSealed(source)) return BitwardenSealedCipher.updateProjected(original, key) { projection ->
+                build(projection, item, cipherId, vaultKey, folderChange, organizationKeys)
+            }
             fun decrypt(value: String?): String = value?.takeIf(String::isNotEmpty)?.let {
                 BitwardenCrypto.decryptToString(it, key)
             }.orEmpty()

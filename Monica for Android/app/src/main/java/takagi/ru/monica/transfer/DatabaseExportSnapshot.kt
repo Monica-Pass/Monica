@@ -110,6 +110,13 @@ internal class DatabaseExportSnapshotLoader(context: Context) {
         }
         var passwords = roomPasswords
         var items = roomItems
+        if (source.bitwardenId != null) {
+            // Portable snapshots contain projections, not opaque sealed content. Never present
+            // a partial snapshot as a complete cross-vault copy or export.
+            passwords.forEach { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, it) }
+            items.forEach { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, it) }
+            roomKeys.forEach { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, it) }
+        }
         var keys = roomKeys
         val attachments = mutableListOf<ExportAttachment>()
         val tokens = mutableListOf<NativeTokenBackup>()

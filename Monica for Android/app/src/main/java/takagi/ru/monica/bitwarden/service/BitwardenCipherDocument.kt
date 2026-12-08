@@ -63,7 +63,7 @@ internal object BitwardenCipherDocument {
             else -> emptySet()
         }
         val required = when (section) {
-            "cipher" -> setOf("type", "name", "favorite", "reprompt")
+            "cipher" -> setOf("type", "favorite", "reprompt") + if (BitwardenSealedCipher.isSealedData(left["data"])) emptySet() else setOf("name")
             "fields", "secureNote" -> setOf("type")
             "attachments" -> setOf("id")
             else -> emptySet()
@@ -120,16 +120,21 @@ internal object BitwardenCipherDocument {
         return json.decodeFromJsonElement<SyncResponse>(JsonObject(document - "ciphers")).copy(ciphers = decoded)
     }
 
-    /** New/partial formats never enter the legacy projection or ordinary editor. */
+    fun project(cipher: CipherApiResponse, key: SymmetricCryptoKey): CipherApiResponse = BitwardenSealedCipher.project(cipher, key)
+
+    /** Supported full formats only; partial and unknown formats retain their original source. */
     fun canProject(cipher: CipherApiResponse): Boolean = projectionRejection(cipher) == null
 
     /** Fixed structural codes only: no field values, record identifiers or exception text. */
     internal enum class ProjectionRejection {
-        TYPE, NAME, LEGACY_SHAPE, LEGACY_MIRROR, PARTIAL, KEY_ID, TYPE_SECTION
+        TYPE, NAME, LEGACY_SHAPE, LEGACY_MIRROR, PARTIAL, KEY_ID, TYPE_SECTION, SEALED
     }
 
     internal fun projectionRejection(cipher: CipherApiResponse): ProjectionRejection? {
         if (cipher.type !in 1..5) return ProjectionRejection.TYPE
+        if (BitwardenSealedCipher.isSealed(cipher)) {
+            return if (runCatching { BitwardenSealedCipher.validateShape(cipher) }.isSuccess) null else ProjectionRejection.SEALED
+        }
         if (cipher.name.isNullOrBlank()) return ProjectionRejection.NAME
         if (present(cipher.data)) {
             if (parseLegacyData(cipher.data, cipher.type) == null) return ProjectionRejection.LEGACY_SHAPE
@@ -153,6 +158,8 @@ internal object BitwardenCipherDocument {
     fun update(source: JsonObject, request: CipherUpdateRequest, key: SymmetricCryptoKey? = null, archiveIntent: JsonElement? = null, historyIntent: JsonElement? = null, passwordRevisionDateIntent: String? = null): JsonObject {
         val original = canonical(source)
         val cipher = decode(source)
+        if (BitwardenSealedCipher.isSealed(cipher)) return BitwardenSealedCipher.update(source, request,
+            requireNotNull(key) { "Sealed cipher update requires its key" }, archiveIntent, historyIntent, passwordRevisionDateIntent)
         require(canProject(cipher)) { "Cipher format is not editable by this client" }
         require(BitwardenCipherRevisionGuard.matches(request.lastKnownRevisionDate, cipher.revisionDate)) { "Cipher baseline changed" }
         if (key != null) BitwardenCustomFieldRecovery.requireReadableForUpdate(cipher.fields, key)

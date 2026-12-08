@@ -420,5 +420,17 @@
     "texts": [
       "licenses/ImageToolbox-Apache-2.0.txt"
     ]
+  },
+  {
+    "id": "com.google.crypto.tink:tink-android",
+    "name": "Tink",
+    "version": "1.8.0",
+    "author": "Google",
+    "description": "Cryptographic library; XChaCha20-Poly1305 for Bitwarden Type 7 records.",
+    "url": "https://github.com/tink-crypto/tink",
+    "license": "Apache-2.0",
+    "texts": [
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
   }
 ]

@@ -101,9 +101,8 @@ class BitwardenSyncService(
         if (local != null) return local
         return try {
             BitwardenCipherKeyResolver.withCipherKey(cipher, key, TAG, organizationKeys) { effectiveKey ->
-                val name = cipher.name ?: return@withCipherKey null
-                if (takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.parseCipherString(name).type != 2) null
-                else takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.decryptToString(name, effectiveKey)
+                val name = BitwardenCipherDocument.project(cipher, effectiveKey).name ?: return@withCipherKey null
+                takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.decryptToString(name, effectiveKey)
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (_: Exception) { null }
@@ -1429,7 +1428,7 @@ class BitwardenSyncService(
             }
             val key = BitwardenCipherKeyResolver.resolveRemoteCipherKey(api, accessToken, baseline, symmetricKey)
             try {
-                updateRemoteCipherWithKey(vault, entry, cipherId, accessToken, key, baseline, symmetricKey)
+                updateRemoteCipherWithKey(vault, entry, cipherId, accessToken, key, BitwardenCipherDocument.project(baseline, key), symmetricKey)
             } finally { key.clear() }
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
@@ -1566,7 +1565,8 @@ class BitwardenSyncService(
                 requireActive(vault, sessionKey)
                 val latest = passwordEntryDao.getPasswordEntryById(entry.id)
                 val historyUnchanged = historyPlan == null || passwordHistoryStore.isCurrent(historyPlan)
-                if (historyPlan != null) passwordHistoryStore.acknowledge(historyPlan, updatedCipher, symmetricKey)
+                if (historyPlan != null) passwordHistoryStore.acknowledge(historyPlan,
+                    BitwardenCipherDocument.project(updatedCipher, symmetricKey), symmetricKey)
                 if (latest == entry && historyUnchanged) {
                     passwordEntryDao.update(entry.copy(
                         bitwardenRevisionDate = updatedCipher.revisionDate,
@@ -2022,7 +2022,7 @@ class BitwardenSyncService(
                     try {
                         BitwardenCipherOwnership.requireWritable(cipher, cipher.id)
                         BitwardenCipherKeyResolver.withCipherKey(cipher, symmetricKey, TAG) { key ->
-                            pendingEntryMatchesRemoteCipher(current, cipher, key)
+                            pendingEntryMatchesRemoteCipher(current, BitwardenCipherDocument.project(cipher, key), key)
                         }
                     } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                     catch (_: Exception) { false }
@@ -2031,6 +2031,7 @@ class BitwardenSyncService(
                 val matched = matches.single()
                 val historySession = passwordHistoryStore.captureSession(vault.id)
                 BitwardenCipherKeyResolver.withCipherKey(matched, symmetricKey, TAG) { key ->
+                    val matched = BitwardenCipherDocument.project(matched, key)
                     database.withTransaction {
                         requireActive(vault, symmetricKey)
                         check(passwordEntryDao.getPasswordEntryById(current.id) == current) { "Pending entry changed" }

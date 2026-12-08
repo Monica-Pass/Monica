@@ -20,10 +20,7 @@ internal class BitwardenOrganizationKeys private constructor(
             val organizations = profile.organizations.filter { !it.key.isNullOrBlank() }
             if (organizations.isEmpty()) return BitwardenOrganizationKeys(emptyMap())
             val encryptedPrivateKey = profile.privateKey ?: error("Organization private key unavailable")
-            require(BitwardenCrypto.parseCipherString(encryptedPrivateKey).type == 2) {
-                "Organization private key must be authenticated"
-            }
-            val privateBytes = BitwardenCrypto.decrypt(encryptedPrivateKey, userKey)
+            val privateBytes = BitwardenCrypto.decryptPrivateKey(encryptedPrivateKey, userKey)
             val keys = mutableMapOf<String, SymmetricCryptoKey>()
             try {
                 val privateKey = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(privateBytes))
@@ -64,8 +61,7 @@ internal class BitwardenOrganizationKeys private constructor(
                 }
             } finally { encrypted.fill(0) }
             return try {
-                require(decrypted.size == 64) { "Invalid organization key size" }
-                SymmetricCryptoKey(decrypted.copyOfRange(0, 32), decrypted.copyOfRange(32, 64))
+                BitwardenKeyCodec.requireGeneralPurpose(BitwardenKeyCodec.decode(decrypted))
             } finally { decrypted.fill(0) }
         }
     }

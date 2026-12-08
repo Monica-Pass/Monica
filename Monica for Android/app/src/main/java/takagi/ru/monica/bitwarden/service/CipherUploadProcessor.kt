@@ -286,7 +286,7 @@ class CipherUploadProcessor(
             }
             val key = BitwardenCipherKeyResolver.resolveRemoteCipherKey(api, accessToken, baseline, symmetricKey)
             try {
-                updateSecureItemWithKey(vault, item, cipherId, accessToken, key, symmetricKey, baseline)
+                updateSecureItemWithKey(vault, item, cipherId, accessToken, key, symmetricKey, BitwardenCipherDocument.project(baseline, key))
             } finally { key.clear() }
         } catch (error: CancellationException) { throw error }
         catch (error: Exception) {

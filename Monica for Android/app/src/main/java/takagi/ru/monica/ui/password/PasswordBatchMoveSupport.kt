@@ -513,7 +513,7 @@ internal suspend fun executePasswordBatchCopy(
     copyPasswordToMonicaLocal: suspend (PasswordEntry, Long?) -> Long?,
     addCopiedEntry: suspend (source: PasswordEntry, copiedEntry: PasswordEntry) -> Long?,
     addMdbxCopiedEntriesBatch: suspend (List<PasswordEntry>) -> List<Long>,
-    buildCopiedEntryForTarget: (PasswordEntry, UnifiedMoveCategoryTarget) -> PasswordEntry,
+    buildCopiedEntryForTarget: suspend (PasswordEntry, UnifiedMoveCategoryTarget) -> PasswordEntry,
     rollbackCopiedEntry: suspend (Long) -> Unit,
     onProgress: ((Int, Int) -> Unit)? = null,
     degradationCollector: (suspend (List<PasswordEntry>) -> MappingDegradationReport)? = null
@@ -879,8 +879,9 @@ internal fun PasswordBatchMoveSheet(
                     ).show()
                     onSelectionCleared()
                 }
-                val passwordTargetOverrides = if (preserveSourceCategories) {
-                    try {
+                val passwordTargetOverrides = try {
+                    requirePortableBitwardenBatchSources(context, effectiveAction, target, selectedEntries, aggregateSelection)
+                    if (preserveSourceCategories) {
                         resolvePasswordBatchPreservedCategoryTargets(
                             entries = selectedEntries,
                             selectedTarget = target,
@@ -889,27 +890,27 @@ internal fun PasswordBatchMoveSheet(
                             localKeePassViewModel = localKeePassViewModel,
                             passwordViewModel = viewModel
                         )
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        PasswordBatchTransferNotificationHelper.showCompleted(
-                            context = context,
-                            notificationId = notificationId,
-                            action = effectiveAction,
-                            successCount = 0,
-                            failedCount = totalCount
-                        )
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.webdav_operation_failed, error.message ?: ""),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        transferProgress = null
-                        PasswordBatchTransferProgressTracker.clear()
-                        return@launch
+                    } else {
+                        emptyMap()
                     }
-                } else {
-                    emptyMap()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    PasswordBatchTransferNotificationHelper.showCompleted(
+                        context = context,
+                        notificationId = notificationId,
+                        action = effectiveAction,
+                        successCount = 0,
+                        failedCount = totalCount
+                    )
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.webdav_operation_failed, error.message ?: ""),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    transferProgress = null
+                    PasswordBatchTransferProgressTracker.clear()
+                    return@launch
                 }
                 // Attachment_Aware_Move_Dialog preflight（Requirement 8）：
                 // 目标是 Bitwarden Vault/Folder + 该 vault 是免费账户 + 选中集合里有带附件条目

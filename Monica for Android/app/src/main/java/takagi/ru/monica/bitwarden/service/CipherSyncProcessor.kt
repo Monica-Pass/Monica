@@ -239,6 +239,7 @@ class CipherSyncProcessor(
         }
         val historySession = if (cipher.type == 1) passwordHistoryStore.captureSession(vault.id) else null
         return BitwardenCipherKeyResolver.withCipherKey(cipher, symmetricKey, TAG, organizationKeys) { effectiveKey ->
+            val cipher = BitwardenCipherDocument.project(cipher, effectiveKey)
             val fieldRecovery = if (cipher.type == 1) {
                 BitwardenCustomFieldRecovery.inspect(cipher.fields, effectiveKey)
             } else null

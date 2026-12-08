@@ -61,6 +61,7 @@ import takagi.ru.monica.bitwarden.api.FolderUpdateRequest
 import takagi.ru.monica.bitwarden.BitwardenRestoreQueueOutcome
 import takagi.ru.monica.bitwarden.BitwardenVaultIdentity
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
+import takagi.ru.monica.bitwarden.crypto.BitwardenKeyCodec
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
 import takagi.ru.monica.bitwarden.crypto.BitwardenKdfMemoryException
 import takagi.ru.monica.bitwarden.mapper.BitwardenSendMapper
@@ -1049,13 +1050,11 @@ class BitwardenRepository(
 
     private fun verifyPreservedAccountKey(original: BitwardenVault, received: SymmetricCryptoKey) {
         if (original.encryptedEncKey == null && original.encryptedMacKey == null) return
-        val enc = Base64.decode(decryptFromStorage(requireNotNull(original.encryptedEncKey)), Base64.NO_WRAP)
-        val mac = Base64.decode(decryptFromStorage(requireNotNull(original.encryptedMacKey)), Base64.NO_WRAP)
-        try {
-            check(java.security.MessageDigest.isEqual(enc, received.encKey) && java.security.MessageDigest.isEqual(mac, received.macKey)) {
-                "Account key changed; preserve the existing local account"
-            }
-        } finally { enc.fill(0); mac.fill(0) }
+        val preserved = BitwardenKeyCodec.fromStorageBase64(
+            decryptFromStorage(requireNotNull(original.encryptedEncKey)),
+            decryptFromStorage(requireNotNull(original.encryptedMacKey)))
+        try { check(preserved == received) { "Account key changed; preserve the existing local account" } }
+        finally { preserved.clear() }
     }
 
     private fun verifyAccountMutationRecovery(original: BitwardenVault, environment: BitwardenEnvironment,
@@ -1066,9 +1065,9 @@ class BitwardenRepository(
         }
         checkCandidateIdentity(original, profile)
         check(profile.id == record.binding.userId && !profile.securityStamp.isNullOrBlank())
-        val preserved = SymmetricCryptoKey(
-            Base64.decode(decryptFromStorage(requireNotNull(original.encryptedEncKey)), Base64.NO_WRAP),
-            Base64.decode(decryptFromStorage(requireNotNull(original.encryptedMacKey)), Base64.NO_WRAP))
+        val preserved = BitwardenKeyCodec.fromStorageBase64(
+            decryptFromStorage(requireNotNull(original.encryptedEncKey)),
+            decryptFromStorage(requireNotNull(original.encryptedMacKey)))
         try {
             check(BitwardenAccountMutationProtocol().recoveryKeyMatches(record,
                 accountMutationBinding(original.copy(userId = profile.id), environment), result.symmetricKey, preserved))
@@ -1083,10 +1082,8 @@ class BitwardenRepository(
             }
             check(BitwardenAccountMutationKdf(result.kdfType, result.kdfIterations,
                 result.kdfMemory, result.kdfParallelism) == expectedKdf)
-            val bytes = BitwardenCrypto.decrypt(wrapper, result.stretchedKey)
-            val expected = preserved.encKey + preserved.macKey
-            try { check(java.security.MessageDigest.isEqual(bytes, expected)) }
-            finally { bytes.fill(0); expected.fill(0) }
+            val recovered = BitwardenCrypto.decryptSymmetricKey(wrapper, result.stretchedKey)
+            try { check(recovered == preserved) } finally { recovered.clear() }
             return record
         } finally { preserved.clear() }
     }
@@ -1143,10 +1140,7 @@ class BitwardenRepository(
     fun getCachedSymmetricKey(vaultId: Long): SymmetricCryptoKey? {
         if (!isVaultUnlocked(vaultId)) return null
         val key = symmetricKeyCache[vaultId] ?: return null
-        return SymmetricCryptoKey(
-            encKey = key.encKey.copyOf(),
-            macKey = key.macKey.copyOf()
-        )
+        return key.copyOwned()
     }
 
     /**
@@ -1180,10 +1174,7 @@ class BitwardenRepository(
                     httpClient = httpClient,
                     accessToken = accessToken,
                     cipherId = cipherId,
-                    wrappingKey = SymmetricCryptoKey(
-                        encKey = wrappingKey.encKey.copyOf(),
-                        macKey = wrappingKey.macKey.copyOf()
-                    ),
+                    wrappingKey = wrappingKey.copyOwned(),
                     isOnline = isOnline,
                     wrappingKeyProvider = {
                         withContext(Dispatchers.IO) {
@@ -1250,10 +1241,7 @@ class BitwardenRepository(
                     httpClient = apiManager.getOkHttpClient(vault),
                     accessToken = accessToken,
                     cipherId = cipherId,
-                    wrappingKey = SymmetricCryptoKey(
-                        encKey = effectiveKey.encKey.copyOf(),
-                        macKey = effectiveKey.macKey.copyOf()
-                    ),
+                    wrappingKey = effectiveKey.copyOwned(),
                     isOnline = true,
                     clientForUrl = { raw -> requireCurrent(); apiManager.getTransferClient(vault, raw) },
                     requireCurrent = requireCurrent,
@@ -1651,7 +1639,7 @@ class BitwardenRepository(
             encryptedAccessToken = encryptForStorage(result.accessToken),
             encryptedRefreshToken = result.refreshToken?.let(::encryptForStorage), accessTokenExpiresAt = expiresAt,
             encryptedMasterKey = encryptForStorage(Base64.encodeToString(result.masterKey, Base64.NO_WRAP)),
-            encryptedEncKey = encryptForStorage(Base64.encodeToString(result.symmetricKey.encKey, Base64.NO_WRAP)),
+            encryptedEncKey = encryptForStorage(BitwardenKeyCodec.storageEncryptionBase64(result.symmetricKey)),
             encryptedMacKey = encryptForStorage(Base64.encodeToString(result.symmetricKey.macKey, Base64.NO_WRAP)),
             kdfType = result.kdfType, kdfIterations = result.kdfIterations, kdfMemory = result.kdfMemory, kdfParallelism = result.kdfParallelism,
             revisionDate = null, isLocked = false, isConnected = true,
@@ -1755,9 +1743,7 @@ class BitwardenRepository(
                 if (storedEncKey != null && storedMacKey != null) {
                     try {
                         val resumeCreates = shouldResumeLocalCreates(vault)
-                        val encKeyBytes = Base64.decode(storedEncKey, Base64.NO_WRAP)
-                        val macKeyBytes = Base64.decode(storedMacKey, Base64.NO_WRAP)
-                        val symmetricKey = SymmetricCryptoKey(encKeyBytes, macKeyBytes)
+                        val symmetricKey = BitwardenKeyCodec.fromStorageBase64(storedEncKey, storedMacKey)
                         
                         val token = vault.encryptedAccessToken?.let(::decryptFromStorage)
                         if (!publishRecoveredVault(vault, symmetricKey, token, unlockAppGeneration, unlockEpoch)) {
@@ -3459,7 +3445,7 @@ class BitwardenRepository(
         val storedEncKey = vault.encryptedEncKey?.let(::decryptFromStorage) ?: return false
         val storedMacKey = vault.encryptedMacKey?.let(::decryptFromStorage) ?: return false
         val resumeCreates = shouldResumeLocalCreates(vault)
-        val symmetricKey = SymmetricCryptoKey(Base64.decode(storedEncKey, Base64.NO_WRAP), Base64.decode(storedMacKey, Base64.NO_WRAP))
+        val symmetricKey = BitwardenKeyCodec.fromStorageBase64(storedEncKey, storedMacKey)
         return publishRecoveredVault(vault, symmetricKey, vault.encryptedAccessToken?.let(::decryptFromStorage), appGeneration, epoch)
             .also { restored -> if (restored && resumeCreates) requestLocalMutationSync(vault.id) }
     }

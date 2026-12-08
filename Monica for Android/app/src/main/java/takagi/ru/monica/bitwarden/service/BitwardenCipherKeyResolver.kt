@@ -49,10 +49,9 @@ internal object BitwardenCipherKeyResolver {
             }
         }
         val encryptedKey = cipher.key?.takeIf(String::isNotBlank)
-        if (encryptedKey == null) return SymmetricCryptoKey(parent.encKey.copyOf(), parent.macKey.copyOf())
+        if (encryptedKey == null) return parent.copyOwned()
         return BitwardenCipherFieldValidator.at("key") {
-            require(BitwardenCrypto.parseCipherString(encryptedKey).type == 2) { "Item key must be authenticated" }
-            BitwardenCrypto.decryptSymmetricKey(encryptedKey, parent)
+            takagi.ru.monica.bitwarden.crypto.BitwardenKeyCodec.requireGeneralPurpose(BitwardenCrypto.decryptSymmetricKey(encryptedKey, parent))
         }
     }
 
@@ -62,13 +61,7 @@ internal object BitwardenCipherKeyResolver {
 
     /** Official SDK: leading 16 bytes of the RFC 9679 COSE symmetric-key thumbprint. */
     internal fun legacyWrappingKeyId(key: SymmetricCryptoKey): String {
-        require(key.encKey.size == 32 && key.macKey.size == 32)
-        val hash = java.security.MessageDigest.getInstance("SHA-256")
-        // Deterministic CBOR map {1: 4, -1: bytes(64)}; update without making another key copy.
-        hash.update(byteArrayOf(0xa2.toByte(), 1, 4, 0x20, 0x58, 0x40))
-        hash.update(key.encKey)
-        hash.update(key.macKey)
-        val bytes = hash.digest()
-        return try { bytes.take(16).joinToString("") { "%02x".format(it) } } finally { bytes.fill(0) }
+        val bytes = takagi.ru.monica.bitwarden.crypto.BitwardenKeyCodec.identifier(key)
+        return try { bytes.joinToString("") { "%02x".format(it) } } finally { bytes.fill(0) }
     }
 }

@@ -1,0 +1,15 @@
+takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest:............................
+
+takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest:.
+
+takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest:......................
+
+takagi.ru.monica.attachments.BitwardenAttachmentTransferTest:.....
+
+
+
+Time: 32.104
+
+
+
+OK (56 tests)

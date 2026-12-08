@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **Bitwarden 新格式兼容**：支持 Type 7 的 XChaCha20-Poly1305、XAES-256-GCM 及第 1 版整条加密记录的读取与保留原格式编辑（登录、笔记、银行卡、身份、SSH 密钥）；保留未知数据和原密文，旧 Type 2 路径继续使用。修复随机重新加密后密码历史的匹配与删除确认。尚不执行账号安全状态升级或自动转换密码库；新版整条记录的跨库复制、迁移在不能完整保留数据时会拒绝，来源保留，同账号文件夹移动继续可用。
+
 - **KeePass WebDAV**：修改服务器地址、账号或密码后，立即清除旧连接、目录和待确认操作，重新连接从根目录开始；旧请求的迟到结果及旧按钮回调不能恢复旧状态，也不会把旧路径发到新连接。
 
 - **物理安全密钥**：连接、PIN 与凭据管理改用更紧凑的 M3E 分组，展开时标题与内容平滑移动；页面与弹窗统一跟随应用界面缩放及防截图设置。修复部分 USB 密钥无法识别的问题；新增可信浏览器管理，按已安装的签名确认授权，撤销后立即生效，签名变化需重新确认（[PR #200](https://github.com/Monica-Pass/Monica/pull/200)）。
@@ -34,6 +36,8 @@
 - **移动数据保护**（[PR #201](https://github.com/Monica-Pass/Monica/pull/201)）：确认只覆盖已显示的条目、内容类型和目标格式，新出现的降级需要另行确认；取消后中止后续删除。KeePass 跨库操作拒绝无法保留的原生引用，移动前检查字段、历史、自动输入及分组中的引用；复制后来源修订变化或锁定时保留原数据。标准 OTP 缺少 Monica 专用绑定 JSON 不再阻断无关条目移动；损坏的已有绑定信息仍阻止操作。
 
 ## English
+
+- **Bitwarden modern formats**: Read Type 7 XChaCha20-Poly1305 and XAES-256-GCM and version-1 sealed login, note, card, identity and SSH records; edits preserve the original format, unknown data and retained ciphertext. Legacy Type 2 remains supported. Password history matching and deletion acknowledgments survive randomized re-encryption. Account security-state upgrades and automatic vault conversion are not enabled. Cross-vault copies/moves of sealed records are refused when complete preservation is unavailable; sources remain intact and same-account folder moves remain available.
 
 - **KeePass WebDAV**: Changing the server URL, username or password clears the previous connection, directory and pending confirmations. Reconnecting starts at the root; late responses and stale actions cannot restore old state or send an old path through the new connection.
 

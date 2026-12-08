@@ -161,9 +161,9 @@ internal class BitwardenPasswordHistoryStore(
         val remote = BitwardenPasswordHistory.decode(response.passwordHistory, key)
         if (unchanged) {
             val preferred = Payload(initialized = true, rows = plan.prepared.records.map { Row(it.localId, it.wire) })
-            replace(entry, null, remote, response.revisionDate, 0L, 0L, preferred, canEdit = canEdit(response))
+            replace(entry, null, remote, response.revisionDate, 0L, 0L, preferred, canEdit = canEdit(response), key = key)
         } else {
-            val sent = plan.prepared.records.filter { it.localId != null && it.wire in remote.map { r -> r.wire } }.associateBy { it.localId }
+            val sent = returnedMapping(plan.prepared.records, remote, key)
             val desired = history.getHistoryByEntryIdSync(entry.id).asReversed().map { row -> Row(row.id, sent[row.id]?.wire) }
             // A clear/delete during POST is a deliberate complete desired list, including empty.
             val next = Payload(initialized = true, clearRemote = true, rows = desired, permissionsVerified = true, canEdit = canEdit(response))
@@ -211,7 +211,7 @@ internal class BitwardenPasswordHistoryStore(
         val needsUpload = !BitwardenCipherDocument.confirmsPasswordHistory(prepared.request.passwordHistory, source.passwordHistory)
         replace(entry, null, BitwardenPasswordHistory.decode(prepared.request.passwordHistory, key),
             source.revisionDate, if (needsUpload) 1L else 0L, 0L,
-            preferred = Payload(rows = prepared.records.map { Row(it.localId, it.wire) }), canEdit = canEdit(source))
+            preferred = Payload(rows = prepared.records.map { Row(it.localId, it.wire) }), canEdit = canEdit(source), key = key)
         needsUpload
     }
 
@@ -319,7 +319,7 @@ internal class BitwardenPasswordHistoryStore(
             if (entry.bitwardenLocalModified || state?.let { it.localVersion != it.ackVersion } == true) return@authorizedTransaction false
             if (state != null && state.serverRevision == source.revisionDate && read(state).initialized) return@authorizedTransaction true
             replace(entry, state, remote, source.revisionDate,
-                version = state?.localVersion ?: 0L, ack = state?.ackVersion ?: 0L, canEdit = canEdit(source))
+                version = state?.localVersion ?: 0L, ack = state?.ackVersion ?: 0L, canEdit = canEdit(source), key = key)
             true
         }
     }
@@ -437,13 +437,12 @@ internal class BitwardenPasswordHistoryStore(
                 rows = plan.prepared.records.map { Row(it.localId, it.wire) })
             replace(entry, state,
                 decoded, response.revisionDate, plan.version, plan.version,
-                preferred = mapping, canEdit = canEdit(response))
+                preferred = mapping, canEdit = canEdit(response), key = key)
         } else {
             // New local clear/delete/password transitions keep their desired list. Bind only IDs
             // that still exist to sent ciphertext, so an acknowledgement cannot resurrect a row.
             val payload = requireNotNull(state).let(::read)
-            val returnedWires = decoded.map { it.wire }.toSet()
-            val sentById = plan.prepared.records.filter { it.localId != null && it.wire in returnedWires }.associateBy { it.localId }
+            val sentById = returnedMapping(plan.prepared.records, decoded, key)
             val next = payload.copy(initialized = true, rows = payload.rows.map { row ->
                 if (row.localId == null) row else sentById[row.localId]?.let { Row(row.localId, it.wire) } ?: row
             })
@@ -451,14 +450,23 @@ internal class BitwardenPasswordHistoryStore(
         }
     }
 
+    private fun returnedMapping(sent: List<BitwardenPasswordHistory.PreparedRecord>,
+        received: List<BitwardenPasswordHistory.Record>, key: SymmetricCryptoKey): Map<Long?, BitwardenPasswordHistory.PreparedRecord> {
+        val remaining = received.toMutableList()
+        return sent.mapNotNull { row ->
+            val index = remaining.indexOfFirst { BitwardenPasswordHistory.sameWire(row.wire, it.wire, key) }
+            if (index < 0) null else row.copy(wire = remaining.removeAt(index).wire).takeIf { it.localId != null }
+        }.associateBy { it.localId }
+    }
+
     private suspend fun replace(entry: PasswordEntry, state: BitwardenPasswordHistoryState?,
         remote: List<BitwardenPasswordHistory.Record>, revision: String, version: Long, ack: Long,
-        preferred: Payload? = null, canEdit: Boolean) {
+        preferred: Payload? = null, canEdit: Boolean, key: SymmetricCryptoKey) {
         val old = preferred ?: state?.let(::read) ?: Payload()
-        val available = old.rows.toMutableList()
+        val available = (old.rows + if (preferred != null) state?.let(::read)?.rows.orEmpty() else emptyList()).toMutableList()
         val retained = mutableSetOf<Long>()
         val rows = remote.map { record ->
-            val oldIndex = available.indexOfFirst { it.wire == record.wire && it.localId != null && it.localId !in retained }
+            val oldIndex = available.indexOfFirst { it.localId != null && it.localId !in retained && BitwardenPasswordHistory.sameWire(it.wire, record.wire, key) }
             val candidate = if (oldIndex >= 0) available.removeAt(oldIndex).localId?.let { history.getById(it) } else null
             val id = if (record.password != null && record.password.isNotEmpty() && record.lastUsedDate != null) {
                 val at = Date.from(Instant.parse(record.lastUsedDate))
@@ -553,6 +561,7 @@ internal class BitwardenPasswordHistoryStore(
                     ?: requireNotNull(BitwardenRepository.getInstance(context).getCachedSymmetricKey(session.vaultId))
                 try {
                     BitwardenCipherKeyResolver.withCipherKey(baseline, key, "BitwardenPasswordHistory") { effective ->
+                        val baseline = BitwardenCipherDocument.project(baseline, effective)
                         requireBinding(entry, baseline)
                         val remote = BitwardenPasswordHistory.decode(baseline.passwordHistory, effective)
                         val local = seed(entry.id)
@@ -560,7 +569,7 @@ internal class BitwardenPasswordHistoryStore(
                         if (entry.bitwardenLocalModified || local.rows.isNotEmpty()) {
                             val next = local.copy(permissionsVerified = true, canEdit = canEdit(baseline))
                             dirty(entry, null, next)
-                        } else replace(entry, null, remote, baseline.revisionDate, 0L, 0L, canEdit = canEdit(baseline))
+                        } else replace(entry, null, remote, baseline.revisionDate, 0L, 0L, canEdit = canEdit(baseline), key = effective)
                     }
                 } finally { key.clear() }
                 state = states.get(entry.id)

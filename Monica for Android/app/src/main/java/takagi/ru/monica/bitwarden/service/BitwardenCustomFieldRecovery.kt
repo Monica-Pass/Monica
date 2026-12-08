@@ -68,6 +68,13 @@ internal object BitwardenCustomFieldRecovery {
         val separator = value.indexOf('.')
         // Keep compatibility with historical plaintext extension metadata.
         if (separator <= 0 || !value.substring(0, separator).all(Char::isDigit)) return value
+        if (value.substring(0, separator) == "7") {
+            // Typed COSE must authenticate its content type as text. An unsupported or corrupt
+            // envelope cannot become a successful partial download with missing metadata.
+            return try { BitwardenCrypto.decryptToString(value, key) }
+            catch (error: CancellationException) { throw error }
+            catch (_: Exception) { throw IllegalArgumentException("Unsupported or unreadable Bitwarden field encryption format") }
+        }
         // A new/unauthenticated format is not a damaged optional field. Do not turn a
         // client compatibility gap into a successful partial download.
         require(value.substring(0, separator) == "2") { "Unsupported Bitwarden field encryption format" }

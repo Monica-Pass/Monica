@@ -18,6 +18,16 @@ class BitwardenPasswordHistoryTest {
     private val key = SymmetricCryptoKey(ByteArray(32) { (it + 1).toByte() }, ByteArray(32) { (it + 33).toByte() })
     private val before = "2026-11-04T00:00:00Z"
     private val now = Instant.parse("2026-11-04T01:00:00Z")
+    @Test fun randomizedProjectionHistoryMatchesOnlyCompleteAuthenticatedContent() {
+        val first = wire("same")
+        val second = wire("same")
+        assertNotEquals(first, second)
+        assertTrue(BitwardenPasswordHistory.sameWire(first, second, key))
+        assertFalse(BitwardenPasswordHistory.sameWire(first, wire("different"), key))
+        assertFalse(BitwardenPasswordHistory.sameWire(first, JsonObject(second + ("future" to JsonPrimitive(1))), key))
+        assertFalse(BitwardenPasswordHistory.sameWire(first, wire("same", now.toString()), key))
+    }
+
     @After fun clearKey() { key.clear() }
     private fun enc(value: String) = BitwardenCrypto.encryptString(value, key)
     private fun wire(value: String, date: String = before, upper: Boolean = false) = buildJsonObject {

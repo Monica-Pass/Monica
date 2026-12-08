@@ -2085,6 +2085,7 @@ class TotpViewModel internal constructor(
         item: SecureItem,
         categoryId: Long?
     ): Long? {
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(applicationContext, item)
         if (item.itemType != ItemType.TOTP || item.hasOwnershipConflict()) return null
         val totpData = parseStoredTotpData(item) ?: return null
         val detachedTotpData = totpData.copy(
@@ -2292,6 +2293,7 @@ class TotpViewModel internal constructor(
         forcePendingWhenKeepingCipher: Boolean,
         abortOnQueueFailure: Boolean
     ) = SecureItemBitwardenTransitionResolver.resolve(
+        context = applicationContext,
         tag = "TotpViewModel",
         existingItem = existingItem,
         targetVaultId = targetVaultId,

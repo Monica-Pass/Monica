@@ -18,8 +18,17 @@ object SecureItemBitwardenTransitionResolver {
         targetFolderId: String?,
         forcePendingWhenKeepingCipher: Boolean,
         abortOnQueueFailure: Boolean,
+        context: android.content.Context? = null,
         queueDelete: suspend (vaultId: Long, cipherId: String, entryId: Long) -> Result<Unit>?
     ): SecureItemBitwardenTransition? {
+        if (context != null && existingItem != null) {
+            try { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, existingItem, targetVaultId, copy = false) }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) {
+                Log.w(tag, "Source format cannot be preserved by this transfer")
+                return null
+            }
+        }
         val previousVaultId = existingItem?.bitwardenVaultId
         val previousCipherId = existingItem?.bitwardenCipherId
         val hasExistingCipher = previousVaultId != null && !previousCipherId.isNullOrBlank()

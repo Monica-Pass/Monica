@@ -29,3 +29,5 @@ Additional bundled text sources:
 - [Microsoft Authentication Library](https://github.com/AzureAD/microsoft-authentication-library-for-android/blob/master/LICENSE) (ordinary edition only)
 
 The layout references ImageToolbox's LibrariesInfoContent and LibrariesContainer: a large title, grouped rounded cards, version and license badges, and a separate text view. This screen is implemented with Monica's existing Compose/Material components; no AboutLibraries runtime or copied upstream UI source was added.
+
+Tink Android 1.8.0 is now an explicit dependency for Bitwarden XChaCha20-Poly1305. Its cached published source header credits Google LLC (2021), Apache-2.0. The curated catalog references the existing complete Apache-2.0 legal text. [Tink 1.8.0 source](https://github.com/google/tink/tree/v1.8.0).

@@ -406,6 +406,8 @@ dependencies {
     
     // BouncyCastle for Argon2 (Bitwarden KDF support)
     implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
+    // Already used by AndroidX Security; declared directly for the reviewed XChaCha20 primitive.
+    implementation 'com.google.crypto.tink:tink-android:1.8.0'
     implementation 'org.bouncycastle:bcpg-jdk18on:1.78.1'
     // Native Argon2 backend for Bitwarden Argon2id KDF. This keeps high-memory
     // KDF work off the Android JVM heap.

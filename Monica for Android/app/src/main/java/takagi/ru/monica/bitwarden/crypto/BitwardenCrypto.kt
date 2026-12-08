@@ -32,6 +32,7 @@ object BitwardenCrypto {
 
     const val CIPHER_TYPE_AES_CBC = 0
     const val CIPHER_TYPE_AES_CBC_HMAC = 2
+    const val CIPHER_TYPE_COSE = 7
 
     private const val AES_KEY_SIZE = 32
     private const val MAC_KEY_SIZE = 32
@@ -41,27 +42,46 @@ object BitwardenCrypto {
 
     data class SymmetricCryptoKey(
         val encKey: ByteArray,
-        val macKey: ByteArray
+        val macKey: ByteArray,
+        val algorithm: Long = 2L,
+        val keyId: ByteArray = byteArrayOf(),
+        val operations: Set<Long> = setOf(3L, 4L, 5L, 6L)
     ) {
         init {
             require(encKey.size == AES_KEY_SIZE) { "encKey must be 32 bytes" }
-            require(macKey.size == MAC_KEY_SIZE) { "macKey must be 32 bytes" }
+            require(if (algorithm == 2L) macKey.size == MAC_KEY_SIZE && keyId.isEmpty()
+                else macKey.isEmpty() && keyId.size == 16 && algorithm in setOf(BitwardenCose.XCHACHA, BitwardenCose.XAES, BitwardenCose.AES_GCM)) { "Invalid typed symmetric key" }
+            require(operations.isNotEmpty() && operations.all { it in 3L..6L }) { "Unsupported key operation" }
         }
+
+        val isLegacy: Boolean get() = algorithm == 2L
+
+        fun copyOwned() = SymmetricCryptoKey(encKey.copyOf(), macKey.copyOf(), algorithm, keyId.copyOf(), operations.toSet())
+
+        /** Official padded key encoding, including algorithm, key ID and operations for COSE keys. */
+        fun toEncoded(): ByteArray = BitwardenKeyCodec.encode(this)
+
+        override fun toString(): String = "SymmetricCryptoKey(algorithm=$algorithm, redacted)"
 
         fun clear() {
             encKey.fill(0)
             macKey.fill(0)
+            keyId.fill(0)
         }
 
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is SymmetricCryptoKey) return false
-            return encKey.contentEquals(other.encKey) && macKey.contentEquals(other.macKey)
+            return algorithm == other.algorithm && operations == other.operations &&
+                MessageDigest.isEqual(keyId, other.keyId) && MessageDigest.isEqual(encKey, other.encKey) && MessageDigest.isEqual(macKey, other.macKey)
         }
 
         override fun hashCode(): Int {
             var result = encKey.contentHashCode()
             result = 31 * result + macKey.contentHashCode()
+            result = 31 * result + algorithm.hashCode()
+            result = 31 * result + keyId.contentHashCode()
+            result = 31 * result + operations.hashCode()
             return result
         }
     }
@@ -470,6 +490,10 @@ object BitwardenCrypto {
                     mac = decodeBase64Part(parts[2], "mac", type)
                 )
             }
+            CIPHER_TYPE_COSE -> {
+                require(parts.size == 1) { "COSE requires one payload" }
+                ParsedCipherString(type, byteArrayOf(), decodeBase64Part(parts[0], "cose", type), null)
+            }
             else -> throw IllegalArgumentException("Unsupported cipher type: $type")
         }
     }
@@ -499,8 +523,28 @@ object BitwardenCrypto {
         return decrypt(parseCipherString(cipherString), key)
     }
 
+    fun decryptPrivateKey(cipherString: String, key: SymmetricCryptoKey): ByteArray {
+        val parsed = parseCipherString(cipherString)
+        if (parsed.type != CIPHER_TYPE_COSE) return decrypt(parsed, key)
+        val opened = BitwardenCose.open(parsed.data, key)
+        if (opened.contentType != BitwardenCose.PKCS8) {
+            opened.bytes.fill(0)
+            error("Expected authenticated private key content")
+        }
+        return opened.bytes
+    }
+
     fun decryptToString(cipherString: String, key: SymmetricCryptoKey): String {
-        val decrypted = decrypt(cipherString, key)
+        val parsed = parseCipherString(cipherString)
+        val decrypted = if (parsed.type == CIPHER_TYPE_COSE) {
+            BitwardenCose.open(parsed.data, key).let { opened ->
+                if (opened.contentType != BitwardenCose.TEXT) {
+                    opened.bytes.fill(0)
+                    error("Expected authenticated text content")
+                }
+                opened.bytes
+            }
+        } else decrypt(parsed, key)
         return try {
             StandardCharsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPORT)
@@ -512,9 +556,10 @@ object BitwardenCrypto {
     }
 
     fun decrypt(parsed: ParsedCipherString, key: SymmetricCryptoKey): ByteArray {
+        if (parsed.type == CIPHER_TYPE_COSE) return BitwardenCose.open(parsed.data, key).bytes
         // This key type always contains both halves of an authenticated type-2 key.
         // Accepting type 0 here would let a caller strip the MAC from valid ciphertext.
-        require(parsed.type == CIPHER_TYPE_AES_CBC_HMAC && parsed.mac?.size == MAC_KEY_SIZE) {
+        require(key.isLegacy && parsed.type == CIPHER_TYPE_AES_CBC_HMAC && parsed.mac?.size == MAC_KEY_SIZE) {
             "Authenticated Bitwarden ciphertext required for this key type"
         }
         require(parsed.iv.size == IV_SIZE && parsed.data.isNotEmpty() && parsed.data.size % IV_SIZE == 0) {
@@ -544,21 +589,26 @@ object BitwardenCrypto {
         encryptedKey: String,
         masterKey: SymmetricCryptoKey
     ): SymmetricCryptoKey {
-        val decrypted = decrypt(encryptedKey, masterKey)
+        val parsed = parseCipherString(encryptedKey)
+        val opened = if (parsed.type == CIPHER_TYPE_COSE) BitwardenCose.open(parsed.data, masterKey) else null
+        val decrypted = opened?.bytes ?: decrypt(parsed, masterKey)
         return try {
-            require(decrypted.size == 64) {
-                "Decrypted key should be 64 bytes, got ${decrypted.size}"
+            when (opened?.contentType) {
+                // Legacy serialization also admits an explicitly padded typed key (>64 bytes).
+                null, BitwardenCose.LEGACY_KEY -> BitwardenKeyCodec.decode(decrypted)
+                BitwardenCose.COSE_KEY -> BitwardenKeyCodec.decodeCose(decrypted)
+                else -> error("Expected authenticated key content")
             }
-            SymmetricCryptoKey(
-                encKey = decrypted.copyOfRange(0, AES_KEY_SIZE),
-                macKey = decrypted.copyOfRange(AES_KEY_SIZE, AES_KEY_SIZE + MAC_KEY_SIZE)
-            )
         } finally {
             decrypted.fill(0)
         }
     }
 
+    fun decryptUserKey(encryptedKey: String, masterKey: SymmetricCryptoKey): SymmetricCryptoKey =
+        BitwardenKeyCodec.requireGeneralPurpose(decryptSymmetricKey(encryptedKey, masterKey))
+
     fun encrypt(plaintext: ByteArray, key: SymmetricCryptoKey): String {
+        if (!key.isLegacy) return encodeCose(plaintext, key, BitwardenCose.OCTETS)
         val iv = ByteArray(IV_SIZE)
         SecureRandom().nextBytes(iv)
 
@@ -586,10 +636,23 @@ object BitwardenCrypto {
     fun encryptString(plaintext: String, key: SymmetricCryptoKey): String {
         val plaintextBytes = plaintext.toByteArray(StandardCharsets.UTF_8)
         return try {
-            encrypt(plaintextBytes, key)
+            if (key.isLegacy) encrypt(plaintextBytes, key) else encodeCose(plaintextBytes, key, BitwardenCose.TEXT)
         } finally {
             plaintextBytes.fill(0)
         }
+    }
+
+    fun wrapSymmetricKey(keyToWrap: SymmetricCryptoKey, wrappingKey: SymmetricCryptoKey): String {
+        val raw = if (wrappingKey.isLegacy || keyToWrap.isLegacy) keyToWrap.toEncoded() else BitwardenKeyCodec.encodeCose(keyToWrap)
+        return try {
+            if (wrappingKey.isLegacy) encrypt(raw, wrappingKey)
+            else encodeCose(raw, wrappingKey, if (keyToWrap.isLegacy) BitwardenCose.LEGACY_KEY else BitwardenCose.COSE_KEY)
+        } finally { raw.fill(0) }
+    }
+
+    private fun encodeCose(plaintext: ByteArray, key: SymmetricCryptoKey, contentType: Any): String {
+        val encoded = BitwardenCose.seal(plaintext, key, contentType)
+        return try { "7." + Base64.encodeToString(encoded, Base64.NO_WRAP) } finally { encoded.fill(0) }
     }
 
     private fun computeMac(iv: ByteArray, data: ByteArray, macKey: ByteArray): ByteArray {

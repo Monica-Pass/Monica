@@ -35,7 +35,7 @@ internal object BitwardenAttachmentKeyResolver {
         return try {
             if (encryptedKey != null) {
                 val parsed = BitwardenCrypto.parseCipherString(encryptedKey)
-                if (parsed.type != 2) throw AttachmentError.UnsupportedEncryption(parsed.type)
+                if (parsed.type !in setOf(2, 7)) throw AttachmentError.UnsupportedEncryption(parsed.type)
             }
             BitwardenCipherKeyResolver.resolveCipherKey(cipher, vaultKey, "Attachment", organizationKeys)
         } catch (error: CancellationException) {

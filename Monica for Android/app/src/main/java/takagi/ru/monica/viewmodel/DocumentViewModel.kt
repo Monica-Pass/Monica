@@ -78,6 +78,7 @@ class DocumentViewModel internal constructor(
         val groupUuid: String?
     )
 
+    private val transferContext = context?.applicationContext
     private val bitwardenRepository = context?.let { BitwardenRepository.getInstance(it.applicationContext) }
     private val cardFaceAttachmentManager = CardFaceAttachmentManager(
         repository = repository,
@@ -491,6 +492,7 @@ class DocumentViewModel internal constructor(
             )
             var pendingSourceDelete: (suspend () -> Result<Unit>)? = null
             val transition = SecureItemBitwardenTransitionResolver.resolve(
+        context = transferContext,
                 tag = "DocumentViewModel",
                 existingItem = existingItem,
                 targetVaultId = bitwardenVaultId,
@@ -601,6 +603,7 @@ class DocumentViewModel internal constructor(
             )
             var pendingSourceDelete: (suspend () -> Result<Unit>)? = null
             val transition = SecureItemBitwardenTransitionResolver.resolve(
+        context = transferContext,
                 tag = "DocumentViewModel",
                 existingItem = existingItem,
                 targetVaultId = bitwardenVaultId,
@@ -784,6 +787,7 @@ class DocumentViewModel internal constructor(
     }
 
     suspend fun copyDocumentToStorage(item: SecureItem, target: StorageTarget): Long? {
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(transferContext, item)
         if (target is StorageTarget.MonicaLocal) return copyDocumentToMonicaLocal(item, target.categoryId)
         if (item.itemType != ItemType.DOCUMENT || item.hasOwnershipConflict()) return null
         val data = parseDocumentData(item.itemData) ?: return null
@@ -831,6 +835,7 @@ class DocumentViewModel internal constructor(
         item: SecureItem,
         categoryId: Long?
     ): Long? {
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(transferContext, item)
         if (item.itemType != ItemType.DOCUMENT || item.hasOwnershipConflict()) return null
         val localCopy = item.asMonicaLocalCopy(categoryId).copy(
             createdAt = Date(),

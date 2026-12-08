@@ -31,7 +31,7 @@ class BitwardenSyncSnapshotPreviewParser {
         if (payload.isNullOrBlank()) return null
 
         val cipher = runCatching {
-            json.decodeFromString<CipherApiResponse>(payload.trim())
+            BitwardenCipherDocument.decode(BitwardenWireJson.parseObject(payload.trim()))
         }.getOrElse {
             symmetricKey?.clear()
             return BitwardenSyncSnapshotPreview(
@@ -55,6 +55,7 @@ class BitwardenSyncSnapshotPreviewParser {
         }
 
         return try {
+            val cipher = if (effectiveKey != null) BitwardenCipherDocument.project(cipher, effectiveKey) else cipher
             when (cipher.type) {
                 1 -> parseLoginCipher(cipher, effectiveKey)
                 2 -> parseSecureNoteCipher(cipher, effectiveKey)

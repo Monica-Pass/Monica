@@ -2880,6 +2880,7 @@ class PasswordViewModel internal constructor(
         writeTarget: VaultWriteTarget,
         flowTag: String,
     ) {
+        if (writeTarget != BitwardenTarget) sources.forEach { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, it) }
         val confirmed = collectPasswordMoveMappingDegradationReport(sources, writeTarget)
             .let { report -> sourceDeleteGate.confirmSourceDeletionOrAbort(report) }
         if (!confirmed) {
@@ -3405,6 +3406,7 @@ class PasswordViewModel internal constructor(
         buildUpdatedEntry: (PasswordEntry) -> PasswordEntry
     ) {
         val entries = repository.getPasswordsByIds(ids)
+        entries.forEach { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, it) }
         entries.forEach { entry ->
             val updatedEntry = buildUpdatedEntry(entry)
             if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(entry.id)) {
@@ -3482,6 +3484,7 @@ class PasswordViewModel internal constructor(
         if (ids.isEmpty()) return
         val entries = repository.getPasswordsByIds(ids)
         // U7/R8 确认点：原库直移 callee 删源内嵌，确认必须先于该分支。
+        entries.forEach { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, it, vaultId, copy = false) }
         confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, entries, BitwardenTarget, "Bitwarden move")
         val native = entries.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it.id) }
         if (native.isNotEmpty()) {
@@ -3820,6 +3823,7 @@ class PasswordViewModel internal constructor(
         categoryId: Long?
     ): Long? {
         requireTransferableOriginalReferences(entry)
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, entry)
         val newId = createPasswordEntryInternal(
             entry = buildMonicaLocalCopy(entry, categoryId),
 
@@ -3902,8 +3906,9 @@ class PasswordViewModel internal constructor(
         }
     }
 
-    internal fun buildEncryptedPasswordCopy(source: PasswordEntry, target: takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget): PasswordEntry {
+    internal suspend fun buildEncryptedPasswordCopy(source: PasswordEntry, target: takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget): PasswordEntry {
         requireTransferableOriginalReferences(source)
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, source)
         val copied = takagi.ru.monica.ui.buildCopiedEntryForTarget(source, target)
         return if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(source.id))
             copied.copy(password = securityManager.encryptData(source.password)) else copied
@@ -3987,7 +3992,9 @@ class PasswordViewModel internal constructor(
         entry: PasswordEntry,
         categoryId: Long?
     ): Result<Long> {
-        val newId = copyPasswordToMonicaLocal(entry, categoryId)
+        val newId = try { copyPasswordToMonicaLocal(entry, categoryId) }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) { return Result.failure(error) }
             ?: return Result.failure(IllegalStateException(strings.get(R.string.entry_message_local_copy_failed)))
 
         val facade = appContext?.let(AttachmentContainer::facade)
@@ -5607,6 +5614,11 @@ class PasswordViewModel internal constructor(
                             return@save PasswordSaveAcrossTargetsResult(null, emptyList())
                         }
 
+                        originalIds.mapNotNull { getRawPasswordEntryById(it) }.forEach { source ->
+                            distinctTargets.forEach { target ->
+                                takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, source, (target as? StorageTarget.Bitwarden)?.vaultId, copy = false)
+                            }
+                        }
                         val currentEntry = originalIds.firstOrNull()?.let { getRawPasswordEntryById(it) }
                         val replicaGroupId = currentEntry?.replicaGroupId
                             ?.takeIf { it.isNotBlank() }
@@ -5961,6 +5973,9 @@ class PasswordViewModel internal constructor(
             check(destinations.isNotEmpty() && canWriteKeePassTargets(destinations))
             val original = originalIds.map { requireNotNull(getRawPasswordEntryById(it)) }
             check(original.none { it.isDeleted || it.hasOwnershipConflict() })
+            original.forEach { source -> destinations.forEach { target ->
+                takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, source, (target as? StorageTarget.Bitwarden)?.vaultId, copy = false)
+            } }
             val projectId = original.firstOrNull()?.explicitPasswordGroupId()
                 ?: commonEntry.explicitPasswordGroupId() ?: UUID.randomUUID().toString()
             val replicaId = original.firstOrNull()?.replicaGroupId ?: projectId
