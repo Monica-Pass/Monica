@@ -24,23 +24,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Visibility
@@ -57,10 +53,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,7 +90,6 @@ import kotlinx.coroutines.delay
 sealed interface DetailSheet {
     data object None : DetailSheet
     data object MoreActions : DetailSheet
-    data object EditPreview : DetailSheet
     data object WifiQr : DetailSheet
     data class HistoryDetail(val revision: HistoryRevisionFixture) : DetailSheet
 }
@@ -368,130 +361,35 @@ fun DetailModalSheetHost(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     )
                     SheetActionRow(
-                        icon = Icons.Rounded.Edit,
-                        title = "编辑条目",
-                        subtitle = "修改凭据、字段与备注",
-                        onClick = { state.activeSheet = DetailSheet.EditPreview },
-                    )
-                    SheetActionRow(
-                        icon = Icons.AutoMirrored.Rounded.Send,
-                        title = "创建安全发送 (Send)",
-                        subtitle = "生成阅后即焚加密链接",
+                        icon = if (state.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        title = if (state.isFavorite) "取消收藏" else "收藏",
+                        subtitle = "",
+                        tint = if (state.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         onClick = {
+                            state.toggleFavorite()
                             state.activeSheet = DetailSheet.None
-                            state.notify("已准备安全发送草稿")
-                        },
-                    )
-                    if (fixture.wifiDetail != null) {
-                        SheetActionRow(
-                            icon = Icons.Rounded.QrCode2,
-                            title = "出示 Wi-Fi 二维码",
-                            subtitle = "扫码快捷接入 ${fixture.wifiDetail.ssid}",
-                            onClick = { state.activeSheet = DetailSheet.WifiQr },
-                        )
-                    }
-                    SheetActionRow(
-                        icon = Icons.Rounded.Share,
-                        title = "复制凭据摘要",
-                        subtitle = "标题与账号信息",
-                        onClick = {
-                            state.activeSheet = DetailSheet.None
-                            state.notify("已复制凭据摘要")
                         },
                     )
                     SheetActionRow(
-                        icon = Icons.Rounded.Archive,
-                        title = "归档条目",
-                        subtitle = "从默认列表隐藏，保留全部历史",
-                        onClick = {
-                            state.activeSheet = DetailSheet.None
-                            state.notify("已移入归档")
-                        },
+                        icon = Icons.Filled.Edit,
+                        title = "编辑",
+                        subtitle = "",
+                        onClick = { state.activeSheet = DetailSheet.None },
+                    )
+                    SheetActionRow(
+                        icon = Icons.Default.Archive,
+                        title = "归档",
+                        subtitle = "",
+                        onClick = { state.activeSheet = DetailSheet.None },
                     )
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
                     SheetActionRow(
-                        icon = Icons.Rounded.DeleteOutline,
-                        title = "移至回收站",
-                        subtitle = "30 天内可恢复",
+                        icon = Icons.Filled.Delete,
+                        title = "删除",
+                        subtitle = "",
                         tint = MaterialTheme.colorScheme.error,
-                        onClick = {
-                            state.activeSheet = DetailSheet.None
-                            state.notify("已移至回收站（预览模式未实际删除）")
-                        },
+                        onClick = { state.activeSheet = DetailSheet.None },
                     )
-                }
-            }
-        }
-
-        DetailSheet.EditPreview -> {
-            var draftTitle by remember(state.editedTitle) { mutableStateOf(state.editedTitle) }
-            var draftNotes by remember(state.editedNotes) { mutableStateOf(state.editedNotes) }
-            ModalBottomSheet(
-                onDismissRequest = { state.activeSheet = DetailSheet.None },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "快速编辑",
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        IconButton(onClick = { state.activeSheet = DetailSheet.None }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "关闭")
-                        }
-                    }
-                    OutlinedTextField(
-                        value = draftTitle,
-                        onValueChange = { draftTitle = it },
-                        label = { Text("条目标题") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                    )
-                    OutlinedTextField(
-                        value = draftNotes,
-                        onValueChange = { draftNotes = it },
-                        label = { Text("备注") },
-                        minLines = 3,
-                        maxLines = 5,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        TextButton(
-                            onClick = { state.activeSheet = DetailSheet.None },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text("取消")
-                        }
-                        Button(
-                            onClick = {
-                                if (draftTitle.isNotBlank()) state.editedTitle = draftTitle.trim()
-                                state.editedNotes = draftNotes
-                                state.activeSheet = DetailSheet.None
-                                state.notify("已更新本地预览内容")
-                            },
-                            modifier = Modifier.weight(1.4f),
-                        ) {
-                            Icon(Icons.Rounded.Check, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("保存更改")
-                        }
-                    }
                 }
             }
         }
@@ -711,7 +609,7 @@ private fun SheetActionRow(
     ) {
         ListItem(
             headlineContent = { Text(title, color = tint) },
-            supportingContent = { Text(subtitle) },
+            supportingContent = if (subtitle.isNotEmpty()) ({ Text(subtitle) }) else null,
             leadingContent = { Icon(icon, null, tint = tint) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )

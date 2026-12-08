@@ -501,7 +501,7 @@ fun FolioSheetScreen(
 
         // Classic Expressive Extended FAB on Bottom-End
         ExtendedFloatingActionButton(
-            onClick = { state.activeSheet = DetailSheet.EditPreview },
+            onClick = {},
             icon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
             text = { Text("编辑") },
             containerColor = MaterialTheme.colorScheme.primaryContainer,

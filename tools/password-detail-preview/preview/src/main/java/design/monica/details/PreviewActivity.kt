@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,22 +26,31 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import design.monica.details.chooser.ReviewChooserScreen
 import design.monica.details.designs.AtelierCapsuleScreen
+import design.monica.details.designs.AtelierRefinedScreen
 import design.monica.details.designs.FolioSheetScreen
 import design.monica.details.designs.ObsidianVaultScreen
 import design.monica.details.designs.PrismDeckScreen
+import design.monica.details.model.AtelierPreviewOptions
+import design.monica.details.model.AtelierRefinement
 import design.monica.details.model.DesignVariant
 import design.monica.details.model.DetailFixtures
 import design.monica.details.model.ScenarioId
+import design.monica.details.model.withSecretLengthOverride
 import design.monica.details.theme.DesignPreviewTheme
 
 private const val CAPTURE_DENSITY_DPI = 480
 
 private data class LaunchConfig(
     val directVariant: DesignVariant?,
+    val directRefinement: AtelierRefinement?,
     val scenario: ScenarioId,
     val dark: Boolean,
     val fontScale: Float,
     val rtl: Boolean,
+    val secretLength: Int,
+    val countdownStart: Int,
+    val reduceMotion: Boolean,
+    val revealSecret: Boolean,
 )
 
 class PreviewActivity : ComponentActivity() {
@@ -88,30 +98,47 @@ class PreviewActivity : ComponentActivity() {
     }
 
     private fun parseLaunchConfig(intent: Intent?): LaunchConfig {
-        val variantExtra: DesignVariant? = if (intent?.hasExtra("variant") == true) {
-            val rawInt = intent.getIntExtra("variant", Int.MIN_VALUE)
-            val resolved = if (rawInt != Int.MIN_VALUE) {
-                rawInt
-            } else {
-                intent.getStringExtra("variant")?.trim()?.toIntOrNull()
-            }
-            resolved?.let(DesignVariant::fromIndex)
-        } else {
-            null
-        }
+        val parsedVariant: DesignVariant? = readIntExtraOrNull(intent, "variant")
+            ?.let(DesignVariant::fromIndex)
+        val parsedRefinement: AtelierRefinement? = readIntExtraOrNull(intent, "refinement")
+            ?.let(AtelierRefinement::fromIndex)
+        val effectiveDirectVariant = parsedVariant
+            ?: if (parsedRefinement != null) DesignVariant.ATELIER_CAPSULE else null
 
         val scenario = ScenarioId.fromKey(intent?.getStringExtra("scenario"))
         val dark = readBooleanExtra(intent, "dark", defaultValue = false)
         val fontScale = readFloatExtra(intent, "fontScale", defaultValue = 1f).coerceIn(0.6f, 2.2f)
         val rtl = readBooleanExtra(intent, "rtl", defaultValue = false)
+        val secretLength = (readIntExtraOrNull(intent, "secretLength") ?: 0).coerceIn(0, 512)
+        val countdownStart = (readIntExtraOrNull(intent, "countdownStart")
+            ?: AtelierPreviewOptions.DEFAULT_COUNTDOWN_START).coerceIn(1, 30)
+        val reduceMotion = readBooleanExtra(intent, "reduceMotion", defaultValue = false)
+        val revealSecret = readBooleanExtra(intent, "revealSecret", defaultValue = false)
 
         return LaunchConfig(
-            directVariant = variantExtra,
+            directVariant = effectiveDirectVariant,
+            directRefinement = if (effectiveDirectVariant == DesignVariant.ATELIER_CAPSULE) parsedRefinement else null,
             scenario = scenario,
             dark = dark,
             fontScale = fontScale,
             rtl = rtl,
+            secretLength = secretLength,
+            countdownStart = countdownStart,
+            reduceMotion = reduceMotion,
+            revealSecret = revealSecret,
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readIntExtraOrNull(intent: Intent?, key: String): Int? {
+        if (intent == null || !intent.hasExtra(key)) return null
+        val extras = intent.extras ?: return null
+        return when (val raw = extras.get(key)) {
+            is Int -> raw
+            is Number -> raw.toInt()
+            is String -> raw.trim().toIntOrNull()
+            else -> null
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -148,10 +175,12 @@ private fun PreviewRoot(
     onFinishDirect: () -> Unit,
 ) {
     var activeVariant by remember { mutableStateOf(initialConfig.directVariant) }
+    var activeRefinement by remember { mutableStateOf(initialConfig.directRefinement) }
     var activeScenario by remember { mutableStateOf(initialConfig.scenario) }
     var darkTheme by remember { mutableStateOf(initialConfig.dark) }
     var fontScale by remember { mutableFloatStateOf(initialConfig.fontScale) }
     var rtl by remember { mutableStateOf(initialConfig.rtl) }
+    var secretLength by remember { mutableIntStateOf(initialConfig.secretLength) }
 
     val baseDensity = LocalDensity.current
     val effectiveDensity = remember(baseDensity.density, fontScale) {
@@ -172,18 +201,40 @@ private fun PreviewRoot(
         if (currentVariant != null) {
             BackHandler(enabled = initialConfig.directVariant == null) {
                 activeVariant = null
+                activeRefinement = null
             }
-            val fixture = remember(activeScenario) { DetailFixtures.forScenario(activeScenario) }
+            val fixture = remember(activeScenario, secretLength) {
+                DetailFixtures.forScenario(activeScenario).withSecretLengthOverride(secretLength)
+            }
             DesignPreviewTheme(variant = currentVariant, darkTheme = darkTheme) {
                 val handleBack: () -> Unit = {
                     if (initialConfig.directVariant == null) {
                         activeVariant = null
+                        activeRefinement = null
                     } else {
                         onFinishDirect()
                     }
                 }
                 when (currentVariant) {
-                    DesignVariant.ATELIER_CAPSULE -> AtelierCapsuleScreen(fixture = fixture, onBack = handleBack)
+                    DesignVariant.ATELIER_CAPSULE -> {
+                        val refinement = activeRefinement
+                        if (refinement != null) {
+                            AtelierRefinedScreen(
+                                fixture = fixture,
+                                refinement = refinement,
+                                options = AtelierPreviewOptions(
+                                    refinement = refinement,
+                                    secretLength = secretLength,
+                                    countdownStart = initialConfig.countdownStart,
+                                    reduceMotion = initialConfig.reduceMotion,
+                                    revealSecret = initialConfig.revealSecret,
+                                ),
+                                onBack = handleBack,
+                            )
+                        } else {
+                            AtelierCapsuleScreen(fixture = fixture, onBack = handleBack)
+                        }
+                    }
                     DesignVariant.PRISM_DECK -> PrismDeckScreen(fixture = fixture, onBack = handleBack)
                     DesignVariant.FOLIO_SHEET -> FolioSheetScreen(fixture = fixture, onBack = handleBack)
                     DesignVariant.OBSIDIAN_VAULT -> ObsidianVaultScreen(fixture = fixture, onBack = handleBack)
@@ -200,7 +251,16 @@ private fun PreviewRoot(
                     onSelectFontScale = { fontScale = it },
                     rtl = rtl,
                     onToggleRtl = { rtl = it },
-                    onOpenVariant = { activeVariant = it },
+                    secretLength = secretLength,
+                    onSelectSecretLength = { secretLength = it },
+                    onOpenVariant = { variant ->
+                        activeRefinement = null
+                        activeVariant = variant
+                    },
+                    onOpenAtelierRefinement = { refinement ->
+                        activeRefinement = refinement
+                        activeVariant = DesignVariant.ATELIER_CAPSULE
+                    },
                 )
             }
         }
