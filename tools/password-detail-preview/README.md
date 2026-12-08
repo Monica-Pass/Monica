@@ -129,3 +129,7 @@ adb shell am start -n design.monica.details.preview20261208/design.monica.detail
 adb shell am start -n design.monica.details.preview20261208/design.monica.details.PreviewActivity \
   --ei variant 0 --es scenario keepass --ez dark false --ef fontScale 1.0 --ez rtl false
 ```
+
+## 新建表单与 Tiga 动效补充
+
+最新独立预览新增 `mode=vault-form-motion`、`formKind=keepass|mdbx`：KeePass 高级加密选项与 MDBX 解锁方式平滑展开，以及 Tiga 连续滑动、整卡配色、跨档触觉与星光闪烁。见 [设计说明](VAULT-FORM-MOTION.md) 和 [验证记录](VERIFICATION-VAULT-FORM-MOTION.md)。本地原生录像评审页为 http://127.0.0.1:8793/index.html，仍未接入正式软件。

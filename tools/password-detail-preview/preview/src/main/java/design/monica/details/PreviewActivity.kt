@@ -55,10 +55,14 @@ import design.monica.details.settings.SettingsDesignPreviewScreen
 import design.monica.details.settings.SettingsPreviewCallbacks
 import design.monica.details.settings.SettingsPreviewOptions
 import design.monica.details.theme.DesignPreviewTheme
+import design.monica.details.vaultmotion.VaultFormKind
+import design.monica.details.vaultmotion.VaultFormMotionOptions
+import design.monica.details.vaultmotion.VaultFormMotionScreen
 
 private const val CAPTURE_DENSITY_DPI = 480
 
 private data class LaunchConfig(
+    val directVaultFormOptions: VaultFormMotionOptions?,
     val directCodeSheetOptions: CodeSheetPreviewOptions?,
     val directMoveConfirmOptions: MoveConfirmPreviewOptions?,
     val directSettingsOptions: SettingsPreviewOptions?,
@@ -133,6 +137,18 @@ class PreviewActivity : ComponentActivity() {
     private fun parseLaunchConfig(intent: Intent?): LaunchConfig {
         val mode = intent?.getStringExtra("mode")?.trim()
         val reduceMotion = readBooleanExtra(intent, "reduceMotion", defaultValue = false)
+        val directVaultFormOptions = if (mode.equals("vault-form-motion", ignoreCase = true)) {
+            VaultFormMotionOptions(
+                formKind = VaultFormKind.fromKey(intent?.getStringExtra("formKind")),
+                reduceMotion = reduceMotion,
+                hapticsEnabled = readBooleanExtra(intent, "haptics", true),
+                initialExpanded = readBooleanExtra(intent, "expanded", false),
+                focusSection = readBooleanExtra(intent, "focusSection", false),
+                animationScale = readFloatExtra(intent, "animationScale", 1f).let {
+                    if (it.isFinite()) it.coerceIn(0.5f, 5f) else 1f
+                },
+            )
+        } else null
 
         val isCodeSheetMode = mode.equals("code-sheet", ignoreCase = true) ||
             mode.equals("code_sheet", ignoreCase = true)
@@ -261,6 +277,7 @@ class PreviewActivity : ComponentActivity() {
         val revealSecret = readBooleanExtra(intent, "revealSecret", defaultValue = false)
 
         return LaunchConfig(
+            directVaultFormOptions = directVaultFormOptions,
             directCodeSheetOptions = directCodeSheetOptions,
             directMoveConfirmOptions = directMoveConfirmOptions,
             directSettingsOptions = directSettingsOptions,
@@ -328,6 +345,7 @@ private fun PreviewRoot(
     onUpdateRtl: (rtl: Boolean) -> Unit,
     onFinishDirect: () -> Unit,
 ) {
+    var activeVaultFormOptions by remember { mutableStateOf(initialConfig.directVaultFormOptions) }
     var activeCodeSheetOptions by remember { mutableStateOf(initialConfig.directCodeSheetOptions) }
     var activeMoveConfirmOptions by remember { mutableStateOf(initialConfig.directMoveConfirmOptions) }
     var activeSettingsOptions by remember { mutableStateOf(initialConfig.directSettingsOptions) }
@@ -371,7 +389,20 @@ private fun PreviewRoot(
         val currentExpansionKind = activeDatabaseExpansionKind
         val currentMotionVariant = activeMotionVariant
         val currentVariant = activeVariant
-        if (currentCodeSheetOptions != null) {
+        val currentVaultFormOptions = activeVaultFormOptions
+        if (currentVaultFormOptions != null) {
+            val goBack: () -> Unit = {
+                if (initialConfig.directVaultFormOptions == null) activeVaultFormOptions = null
+                else onFinishDirect()
+            }
+            BackHandler { goBack() }
+            DesignPreviewTheme(variant = DesignVariant.ATELIER_CAPSULE, darkTheme = darkTheme) {
+                VaultFormMotionScreen(
+                    options = currentVaultFormOptions.copy(reduceMotion = reduceMotion),
+                    onBack = goBack,
+                )
+            }
+        } else if (currentCodeSheetOptions != null) {
             BackHandler(enabled = initialConfig.directCodeSheetOptions == null) {
                 activeCodeSheetOptions = null
             }
@@ -500,6 +531,9 @@ private fun PreviewRoot(
         } else {
             DesignPreviewTheme(variant = DesignVariant.ATELIER_CAPSULE, darkTheme = darkTheme) {
                 ReviewChooserScreen(
+                    onOpenVaultForm = { kind ->
+                        activeVaultFormOptions = VaultFormMotionOptions(formKind = kind, reduceMotion = reduceMotion)
+                    },
                     selectedScenario = activeScenario,
                     onSelectScenario = { activeScenario = it },
                     darkTheme = darkTheme,

@@ -60,6 +60,7 @@ import design.monica.details.model.DesignVariant
 import design.monica.details.model.ScenarioId
 import design.monica.details.motion.CreateMotionVariant
 import design.monica.details.theme.colorSchemeFor
+import design.monica.details.vaultmotion.VaultFormKind
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -68,6 +69,7 @@ import design.monica.details.theme.colorSchemeFor
 )
 @Composable
 fun ReviewChooserScreen(
+    onOpenVaultForm: (VaultFormKind) -> Unit,
     selectedScenario: ScenarioId,
     onSelectScenario: (ScenarioId) -> Unit,
     darkTheme: Boolean,
@@ -118,6 +120,19 @@ fun ReviewChooserScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            items(VaultFormKind.entries, key = { "vault-form-${it.key}" }) { kind ->
+                Surface(
+                    onClick = { onOpenVaultForm(kind) },
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth().testTag("open_vault_form_${kind.key}"),
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(kind.chooserTitleZh, style = MaterialTheme.typography.titleMedium)
+                        Text(kind.chooserTaglineZh, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
             // Scenario selector
             item("scenarios") {
                 Surface(

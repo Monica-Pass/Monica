@@ -114,6 +114,9 @@ internal class DatabaseCardExpansionClock(
             targetExpanded
         }
 
+    val isMoving: Boolean
+        get() = enabled && !visibility.isIdle
+
     fun progressStateDescription(): String =
         String.format(Locale.US, "%.3f", spatialProgress())
 }
