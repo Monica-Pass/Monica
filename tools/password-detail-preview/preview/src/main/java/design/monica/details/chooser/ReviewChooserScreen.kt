@@ -79,6 +79,7 @@ fun ReviewChooserScreen(
     onToggleReduceMotion: (Boolean) -> Unit,
     secretLength: Int,
     onSelectSecretLength: (Int) -> Unit,
+    onOpenMoveConfirm: () -> Unit,
     onOpenSettingsDesign: (plusActivated: Boolean) -> Unit,
     onOpenDatabaseExpansion: (DatabaseExpansionKind) -> Unit,
     onOpenCreateMotion: (CreateMotionVariant) -> Unit,
@@ -215,6 +216,76 @@ fun ReviewChooserScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // Cross-vault move degradation confirmation dialog preview
+            item("move_confirm_title") {
+                Text(
+                    text = "跨库移动前确认弹窗（Material 3 Expressive）",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            item("move_confirm_entry") {
+                val moveScheme = colorSchemeFor(DesignVariant.ATELIER_CAPSULE, darkTheme)
+                Surface(
+                    onClick = onOpenMoveConfirm,
+                    shape = RoundedCornerShape(24.dp),
+                    color = moveScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("chooser_move_confirm"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Surface(
+                            shape = MaterialShapes.Clover4Leaf.toShape(),
+                            color = moveScheme.primaryContainer,
+                            contentColor = moveScheme.onPrimaryContainer,
+                            modifier = Modifier.size(52.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapHoriz,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "部分内容不原生支持 · 兼容保存提案",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = moveScheme.onSurface,
+                            )
+                            Text(
+                                text = "兼容保存设计提案（待业务实现）· 5 类场景 · 单滚动区",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = moveScheme.primary,
+                            )
+                            Text(
+                                text = "去嵌套精简排版，支持「保留为兼容数据」开关切换与独立提案回调，单条直显标题与类型，适配深浅色、大字号、窄屏与 RTL。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = moveScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = moveScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

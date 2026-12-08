@@ -43,6 +43,10 @@ import design.monica.details.motion.CreateMotionOptions
 import design.monica.details.motion.CreateMotionStart
 import design.monica.details.motion.CreateMotionVariant
 import design.monica.details.motion.KeePassCreateMotionFlowScreen
+import design.monica.details.moveconfirm.MoveConfirmLanguage
+import design.monica.details.moveconfirm.MoveConfirmPreviewHost
+import design.monica.details.moveconfirm.MoveConfirmPreviewOptions
+import design.monica.details.moveconfirm.MoveConfirmScenario
 import design.monica.details.settings.SettingsDesignPreviewScreen
 import design.monica.details.settings.SettingsPreviewCallbacks
 import design.monica.details.settings.SettingsPreviewOptions
@@ -51,6 +55,7 @@ import design.monica.details.theme.DesignPreviewTheme
 private const val CAPTURE_DENSITY_DPI = 480
 
 private data class LaunchConfig(
+    val directMoveConfirmOptions: MoveConfirmPreviewOptions?,
     val directSettingsOptions: SettingsPreviewOptions?,
     val directDatabaseExpansionKind: DatabaseExpansionKind?,
     val animationScale: Float,
@@ -82,7 +87,8 @@ class PreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val launch = parseLaunchConfig(intent)
-        val isHeroDarkTop = launch.directSettingsOptions == null &&
+        val isHeroDarkTop = launch.directMoveConfirmOptions == null &&
+            launch.directSettingsOptions == null &&
             launch.directDatabaseExpansionKind == null &&
             launch.directMotionVariant == null &&
             launch.directVariant == DesignVariant.FOLIO_SHEET
@@ -122,8 +128,34 @@ class PreviewActivity : ComponentActivity() {
         val mode = intent?.getStringExtra("mode")?.trim()
         val reduceMotion = readBooleanExtra(intent, "reduceMotion", defaultValue = false)
 
-        val isSettingsDesignMode = mode.equals("settings-design", ignoreCase = true) ||
-            mode.equals("settings_design", ignoreCase = true)
+        val isMoveConfirmMode = mode.equals("move-confirm", ignoreCase = true) ||
+            mode.equals("move_confirm", ignoreCase = true)
+        val directMoveConfirmOptions = if (isMoveConfirmMode) {
+            val moveScenario = MoveConfirmScenario.fromKey(intent?.getStringExtra("moveScenario"))
+            val expanded = if (intent?.hasExtra("expanded") == true) {
+                readBooleanExtra(intent, "expanded", defaultValue = false)
+            } else {
+                null
+            }
+            val preserveCompat = readBooleanExtra(intent, "preserveCompat", defaultValue = true)
+            val autoOpen = readBooleanExtra(intent, "autoOpen", defaultValue = true)
+            val language = MoveConfirmLanguage.fromKey(intent?.getStringExtra("lang"))
+            MoveConfirmPreviewOptions(
+                scenario = moveScenario,
+                initialExpanded = expanded,
+                initialPreserveCompatible = preserveCompat,
+                autoOpen = autoOpen,
+                language = language,
+                reduceMotion = reduceMotion,
+            )
+        } else {
+            null
+        }
+
+        val isSettingsDesignMode = directMoveConfirmOptions == null && (
+            mode.equals("settings-design", ignoreCase = true) ||
+                mode.equals("settings_design", ignoreCase = true)
+            )
         val directSettingsOptions = if (isSettingsDesignMode) {
             val plusActivated = readBooleanExtra(intent, "plusActivated", defaultValue = false)
             val query = intent?.getStringExtra("query").orEmpty()
@@ -144,10 +176,11 @@ class PreviewActivity : ComponentActivity() {
             null
         }
 
-        val isDatabaseExpansionMode = directSettingsOptions == null && (
-            mode.equals("database-expansion", ignoreCase = true) ||
-                mode.equals("database_expansion", ignoreCase = true)
-            )
+        val isDatabaseExpansionMode = directMoveConfirmOptions == null &&
+            directSettingsOptions == null && (
+                mode.equals("database-expansion", ignoreCase = true) ||
+                    mode.equals("database_expansion", ignoreCase = true)
+                )
         val directDatabaseExpansionKind = if (isDatabaseExpansionMode) {
             DatabaseExpansionKind.fromKey(intent?.getStringExtra("databaseKind"))
         } else {
@@ -166,6 +199,7 @@ class PreviewActivity : ComponentActivity() {
         val isCreateMotionMode = mode.equals("create-motion", ignoreCase = true) ||
             mode.equals("create_motion", ignoreCase = true)
         val effectiveDirectMotionVariant = when {
+            directMoveConfirmOptions != null -> null
             directSettingsOptions != null -> null
             directDatabaseExpansionKind != null -> null
             isCreateMotionMode -> parsedMotionVariant ?: CreateMotionVariant.RISING_SHEET
@@ -179,6 +213,7 @@ class PreviewActivity : ComponentActivity() {
         val parsedRefinement: AtelierRefinement? = readIntExtraOrNull(intent, "refinement")
             ?.let(AtelierRefinement::fromIndex)
         val effectiveDirectVariant = if (
+            directMoveConfirmOptions != null ||
             directSettingsOptions != null ||
             directDatabaseExpansionKind != null ||
             effectiveDirectMotionVariant != null
@@ -198,6 +233,7 @@ class PreviewActivity : ComponentActivity() {
         val revealSecret = readBooleanExtra(intent, "revealSecret", defaultValue = false)
 
         return LaunchConfig(
+            directMoveConfirmOptions = directMoveConfirmOptions,
             directSettingsOptions = directSettingsOptions,
             directDatabaseExpansionKind = directDatabaseExpansionKind,
             animationScale = animationScale,
@@ -263,6 +299,7 @@ private fun PreviewRoot(
     onUpdateRtl: (rtl: Boolean) -> Unit,
     onFinishDirect: () -> Unit,
 ) {
+    var activeMoveConfirmOptions by remember { mutableStateOf(initialConfig.directMoveConfirmOptions) }
     var activeSettingsOptions by remember { mutableStateOf(initialConfig.directSettingsOptions) }
     var activeDatabaseExpansionKind by remember { mutableStateOf(initialConfig.directDatabaseExpansionKind) }
     var activeMotionVariant by remember { mutableStateOf(initialConfig.directMotionVariant) }
@@ -284,7 +321,8 @@ private fun PreviewRoot(
     SideEffect {
         onUpdateSystemBars(
             darkTheme,
-            activeSettingsOptions == null &&
+            activeMoveConfirmOptions == null &&
+                activeSettingsOptions == null &&
                 activeDatabaseExpansionKind == null &&
                 activeMotionVariant == null &&
                 activeVariant == DesignVariant.FOLIO_SHEET,
@@ -296,11 +334,28 @@ private fun PreviewRoot(
         LocalDensity provides effectiveDensity,
         LocalLayoutDirection provides effectiveDirection,
     ) {
+        val currentMoveConfirmOptions = activeMoveConfirmOptions
         val currentSettingsOptions = activeSettingsOptions
         val currentExpansionKind = activeDatabaseExpansionKind
         val currentMotionVariant = activeMotionVariant
         val currentVariant = activeVariant
-        if (currentSettingsOptions != null) {
+        if (currentMoveConfirmOptions != null) {
+            BackHandler(enabled = initialConfig.directMoveConfirmOptions == null) {
+                activeMoveConfirmOptions = null
+            }
+            DesignPreviewTheme(variant = DesignVariant.ATELIER_CAPSULE, darkTheme = darkTheme) {
+                MoveConfirmPreviewHost(
+                    options = currentMoveConfirmOptions.copy(reduceMotion = reduceMotion),
+                    onBack = {
+                        if (initialConfig.directMoveConfirmOptions == null) {
+                            activeMoveConfirmOptions = null
+                        } else {
+                            onFinishDirect()
+                        }
+                    },
+                )
+            }
+        } else if (currentSettingsOptions != null) {
             BackHandler(enabled = initialConfig.directSettingsOptions == null) {
                 activeSettingsOptions = null
             }
@@ -409,7 +464,18 @@ private fun PreviewRoot(
                     onToggleReduceMotion = { reduceMotion = it },
                     secretLength = secretLength,
                     onSelectSecretLength = { secretLength = it },
+                    onOpenMoveConfirm = {
+                        activeSettingsOptions = null
+                        activeDatabaseExpansionKind = null
+                        activeMotionVariant = null
+                        activeVariant = null
+                        activeRefinement = null
+                        activeMoveConfirmOptions = MoveConfirmPreviewOptions(
+                            reduceMotion = reduceMotion,
+                        )
+                    },
                     onOpenSettingsDesign = { plusActivated ->
+                        activeMoveConfirmOptions = null
                         activeDatabaseExpansionKind = null
                         activeMotionVariant = null
                         activeVariant = null
@@ -420,6 +486,7 @@ private fun PreviewRoot(
                         )
                     },
                     onOpenDatabaseExpansion = { kind ->
+                        activeMoveConfirmOptions = null
                         activeSettingsOptions = null
                         activeMotionVariant = null
                         activeVariant = null
@@ -427,6 +494,7 @@ private fun PreviewRoot(
                         activeDatabaseExpansionKind = kind
                     },
                     onOpenCreateMotion = { motionVariant ->
+                        activeMoveConfirmOptions = null
                         activeSettingsOptions = null
                         activeDatabaseExpansionKind = null
                         activeVariant = null
@@ -434,6 +502,7 @@ private fun PreviewRoot(
                         activeMotionVariant = motionVariant
                     },
                     onOpenVariant = { variant ->
+                        activeMoveConfirmOptions = null
                         activeSettingsOptions = null
                         activeDatabaseExpansionKind = null
                         activeMotionVariant = null
@@ -441,6 +510,7 @@ private fun PreviewRoot(
                         activeVariant = variant
                     },
                     onOpenAtelierRefinement = { refinement ->
+                        activeMoveConfirmOptions = null
                         activeSettingsOptions = null
                         activeDatabaseExpansionKind = null
                         activeMotionVariant = null
