@@ -3,6 +3,11 @@ package takagi.ru.monica.ui.components
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.QrCode
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.AppSettings
@@ -25,6 +31,7 @@ import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.ui.cardwallet.CardFaceArtwork
 import takagi.ru.monica.ui.cardwallet.CardFaceImageProcessor
 import takagi.ru.monica.ui.cardwallet.bankCardFacePreviewData
+import takagi.ru.monica.ui.icons.MonicaIcons
 import takagi.ru.monica.utils.ClipboardUtils
 
 /** A view of the existing payment fields; no second wallet item is created. */
@@ -88,53 +95,128 @@ fun PasswordAuthenticatorCard(
         SecureItem(id = entry.id, itemType = ItemType.TOTP,
             title = data.issuer.ifBlank { entry.title }, itemData = "")
     }
+    var menuAnchor by remember(entry.id, data) { mutableStateOf<IntOffset?>(null) }
     var menuOpen by remember(entry.id, data) { mutableStateOf(false) }
     var qrContent by remember(entry.id, data) { mutableStateOf<Pair<String, String>?>(null) }
+
+    SecretLifecycleLockGuard(
+        active = qrContent != null,
+        sessionKey = entry.id,
+        onClear = { qrContent = null },
+    )
+
+    fun openMenuAt(anchor: IntOffset?) {
+        menuAnchor = anchor
+        menuOpen = true
+    }
+
     fun copyCode(next: Boolean) {
         val code = passwordAuthenticatorActionCode(data, settings.totpTimeOffset, next)
         ClipboardUtils.copyToClipboard(context, code, context.getString(R.string.verification_code), sensitive = true)
         Toast.makeText(context, context.getString(R.string.copied,
             context.getString(R.string.verification_code)), Toast.LENGTH_SHORT).show()
-        menuOpen = false
     }
+
     Box {
         TotpCodeCard(
-            item = displayItem, parsedTotpData = data,
-            appSettings = settings.copy(validatorUnifiedProgressBar = takagi.ru.monica.data.UnifiedProgressBarMode.DISABLED,
-                iconCardsEnabled = settings.iconCardsEnabled && !connected),
+            item = displayItem,
+            parsedTotpData = data,
+            appSettings = settings.copy(
+                validatorUnifiedProgressBar = takagi.ru.monica.data.UnifiedProgressBarMode.DISABLED,
+                iconCardsEnabled = settings.iconCardsEnabled && !connected,
+            ),
             modifier = Modifier.fillMaxWidth().testTag("password_authenticator_card"),
-            cardVerticalPadding = 16.dp, showContentDetails = true, showIdentity = !connected, onEdit = onEdit,
-            cardShape = entryGroupShape(if (connected) 1 else 0,
-                (if (connected) 2 else 1) + if (hasFollowingContent) 1 else 0),
-            onCardClick = { menuOpen = true }, onLongClick = { menuOpen = true },
-            onActionMenu = { menuOpen = true }, onCopyCode = { menuOpen = true },
+            cardVerticalPadding = 16.dp,
+            showContentDetails = true,
+            showIdentity = !connected,
+            onEdit = onEdit,
+            cardShape = entryGroupShape(
+                if (connected) 1 else 0,
+                (if (connected) 2 else 1) + if (hasFollowingContent) 1 else 0,
+            ),
+            onCardClick = { openMenuAt(null) },
+            onLongClick = { openMenuAt(null) },
+            onActionMenu = { openMenuAt(null) },
+            onActionMenuAt = { anchor -> openMenuAt(anchor) },
+            onCopyCode = { openMenuAt(null) },
         )
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.auth_detail_copy_current)) },
-                modifier = Modifier.testTag("auth_copy_current"), onClick = { copyCode(false) })
-            if (data.otpType != takagi.ru.monica.data.model.OtpType.HOTP) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.auth_detail_copy_next)) },
-                    modifier = Modifier.testTag("auth_copy_next"), onClick = { copyCode(true) })
+
+        if (menuOpen) {
+            val copyCurrentLabel = stringResource(R.string.auth_detail_copy_current)
+            val copyNextLabel = stringResource(R.string.auth_detail_copy_next)
+            val migrateQrLabel = stringResource(R.string.auth_detail_qr_migrate)
+            val currentQrLabel = stringResource(R.string.auth_detail_qr_current)
+            val editLabel = stringResource(R.string.edit)
+
+            val copyGroup = buildList {
+                add(
+                    FieldMenuAction(
+                        id = "copy_current",
+                        label = copyCurrentLabel,
+                        icon = MonicaIcons.Action.copy,
+                        testTag = "auth_copy_current",
+                        onClick = { copyCode(false) },
+                    ),
+                )
+                if (data.otpType != takagi.ru.monica.data.model.OtpType.HOTP) {
+                    add(
+                        FieldMenuAction(
+                            id = "copy_next",
+                            label = copyNextLabel,
+                            icon = Icons.Rounded.SkipNext,
+                            testTag = "auth_copy_next",
+                            onClick = { copyCode(true) },
+                        ),
+                    )
+                }
             }
-            DropdownMenuItem(text = { Text(stringResource(R.string.auth_detail_qr_migrate)) },
-                modifier = Modifier.testTag("auth_qr_migrate"), onClick = {
+
+            val qrGroup = listOf(
+                FieldMenuAction(
+                    id = "qr_migrate",
+                    label = migrateQrLabel,
+                    icon = Icons.Rounded.QrCode2,
+                    testTag = "auth_qr_migrate",
+                    onClick = {
+                        qrContent = migrateQrLabel to
+                            takagi.ru.monica.util.TotpUriParser.generateUri(
+                                listOf(data.issuer.ifBlank { entry.title }, data.accountName)
+                                    .filter { it.isNotBlank() }.joinToString(":"),
+                                data,
+                                includePin = true,
+                            )
+                    },
+                ),
+                FieldMenuAction(
+                    id = "qr_current",
+                    label = currentQrLabel,
+                    icon = Icons.Rounded.QrCode,
+                    testTag = "auth_qr_current",
+                    onClick = {
+                        qrContent = currentQrLabel to
+                            passwordAuthenticatorActionCode(data, settings.totpTimeOffset, false)
+                    },
+                ),
+            )
+
+            val manageGroup = listOf(
+                FieldMenuAction(
+                    id = "edit",
+                    label = editLabel,
+                    icon = Icons.Rounded.Edit,
+                    onClick = onEdit,
+                ),
+            )
+
+            TouchFieldMenu(
+                anchor = menuAnchor,
+                title = displayItem.title.ifBlank { stringResource(R.string.verification_code) },
+                groups = listOf(copyGroup, qrGroup, manageGroup),
+                onDismiss = {
                     menuOpen = false
-                    qrContent = context.getString(R.string.auth_detail_qr_migrate) to
-                        takagi.ru.monica.util.TotpUriParser.generateUri(
-                            listOf(data.issuer.ifBlank { entry.title }, data.accountName)
-                                .filter { it.isNotBlank() }.joinToString(":"), data, includePin = true)
-                })
-            DropdownMenuItem(text = { Text(stringResource(R.string.auth_detail_qr_current)) },
-                modifier = Modifier.testTag("auth_qr_current"), onClick = {
-                    menuOpen = false
-                    qrContent = context.getString(R.string.auth_detail_qr_current) to
-                        passwordAuthenticatorActionCode(data, settings.totpTimeOffset, false)
-                })
-            DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, onClick = {
-                menuOpen = false
-                onEdit()
-            })
+                    menuAnchor = null
+                },
+            )
         }
     }
     qrContent?.let { (title, content) ->

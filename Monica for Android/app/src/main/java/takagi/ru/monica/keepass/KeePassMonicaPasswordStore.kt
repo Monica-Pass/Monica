@@ -493,7 +493,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val identity = synchronized(this) { identities[id] }
         if (!unlocked || identity == null || get(id) == null) emptyList() else {
             data[identity.databaseId]?.browser?.entriesByIdentity?.get(identity)?.singleOrNull()?.history.orEmpty()
-                .sortedWith(compareByDescending<KeePassNativeHistoryVersion> { it.times?.lastModificationTime }
+                .sortedWith(compareByDescending<KeePassNativeHistoryVersion> { KeePassTransferredHistory.millis(it.nativeEntry) }
                     .thenByDescending { it.index })
                 .map { version ->
                     val historyId = auxiliaryId(identity, "history:${version.index}:${version.times?.lastModificationTime}")
@@ -502,7 +502,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                     PasswordHistoryEntry(
                     id = historyId, entryId = id,
                     password = version.fields.firstOrNull { it.name == "Password" }?.displayValue.orEmpty(),
-                    lastUsedAt = Date(version.times?.lastModificationTime?.toEpochMilli() ?: 0L),
+                    lastUsedAt = Date(KeePassTransferredHistory.millis(version.nativeEntry) ?: 0L),
                 ) }.filter { it.password.isNotEmpty() }
         }
     }

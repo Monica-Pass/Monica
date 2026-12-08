@@ -110,7 +110,10 @@ class VaultManagementMotionDeviceTest {
         val mode = mutableStateOf(MdbxTigaMode.MULTI)
         compose.setContent {
             MonicaTheme(darkTheme = dark.value) {
-                CompositionLocalProvider(LocalReduceAnimations provides true) {
+                CompositionLocalProvider(
+                    LocalReduceAnimations provides true,
+                    LocalExpansionAnimationsEnabled provides false,
+                ) {
                     MdbxTigaModeSelector(mode.value, { mode.value = it })
                 }
             }

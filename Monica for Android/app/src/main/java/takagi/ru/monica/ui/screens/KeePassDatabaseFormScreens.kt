@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -230,7 +231,14 @@ internal fun CreateKeePassDatabaseScreen(
         }
     ) {
         // Section 1: Database identity & master password
-        DatabaseManagementCard(modifier = Modifier.fillMaxWidth()) {
+        val createMotion = LocalKeePassCreateMotionScope.current
+        DatabaseManagementCard(
+            modifier = with(createMotion) {
+                Modifier
+                    .fillMaxWidth()
+                    .keePassCreateSectionEntrance(stage = 1)
+            },
+        ) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -294,7 +302,10 @@ internal fun CreateKeePassDatabaseScreen(
         }
 
         // Section 2: Security options & Key file
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            modifier = with(createMotion) { Modifier.keePassCreateSectionEntrance(stage = 2) },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             DatabaseManagementSectionHeader(title = stringResource(R.string.local_keepass_security_options))
             DatabaseManagementCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -377,6 +388,9 @@ internal fun CreateKeePassDatabaseScreen(
             title = stringResource(R.string.local_keepass_advanced_crypto_options),
             subtitle = cryptoSummary,
             icon = Icons.Default.Tune,
+            modifier = with(createMotion) { Modifier.keePassCreateSectionEntrance(stage = 3) },
+            toggleModifier = Modifier.testTag("keepass_create_advanced_toggle"),
+            bodyModifier = Modifier.testTag("keepass_create_advanced_body"),
         ) {
             KeepassOptionDropdown(
                 label = stringResource(R.string.local_keepass_kdbx_version),
@@ -448,7 +462,10 @@ internal fun CreateKeePassDatabaseScreen(
         }
 
         // Section 4: Storage Location
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            modifier = with(createMotion) { Modifier.keePassCreateSectionEntrance(stage = 4) },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             DatabaseManagementSectionHeader(title = stringResource(R.string.storage_location))
             DatabaseManagementCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -746,8 +763,13 @@ internal fun OpenKeePassDatabaseScreen(
         }
     ) {
         // Selected File Hero Banner
+        val createMotion = LocalKeePassCreateMotionScope.current
         DatabaseManagementCard(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = with(createMotion) {
+                Modifier
+                    .fillMaxWidth()
+                    .keePassCreateSectionEntrance(stage = 1)
+            },
             colors = CardDefaults.cardColors(containerColor = colors.secondaryContainer),
         ) {
             Row(
@@ -779,7 +801,13 @@ internal fun OpenKeePassDatabaseScreen(
         }
 
         // Credentials Card
-        DatabaseManagementCard(modifier = Modifier.fillMaxWidth()) {
+        DatabaseManagementCard(
+            modifier = with(createMotion) {
+                Modifier
+                    .fillMaxWidth()
+                    .keePassCreateSectionEntrance(stage = 2)
+            },
+        ) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -829,7 +857,10 @@ internal fun OpenKeePassDatabaseScreen(
         }
 
         // Key File Card
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            modifier = with(createMotion) { Modifier.keePassCreateSectionEntrance(stage = 3) },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             DatabaseManagementSectionHeader(title = stringResource(R.string.local_keepass_key_file_optional))
             DatabaseManagementCard(modifier = Modifier.fillMaxWidth()) {
                 Column(

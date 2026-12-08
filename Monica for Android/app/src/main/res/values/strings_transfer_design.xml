@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">Confirm copy</string>
+    <string name="transfer_design_move_title">Choose what to keep</string>
+    <string name="transfer_design_affected">Affected entries: %1$d</string>
+    <string name="transfer_design_preserve">Keep as compatible data</string>
+    <string name="transfer_design_supported">Monica can restore these details. Other apps may not recognize them.</string>
+    <string name="transfer_design_unavailable">This destination cannot safely preserve these details.</string>
+    <string name="transfer_design_copy_kept">The original entries will remain in the source vault.</string>
+    <string name="transfer_design_move_verified">The originals will be removed only after the destination has been verified.</string>
+    <string name="transfer_design_copy_omission">These details will be omitted from the copy. The originals will remain.</string>
+    <string name="transfer_design_move_loss">These details will be omitted and the originals removed.</string>
+    <string name="transfer_design_preserve_copy">Keep and copy</string>
+    <string name="transfer_design_preserve_move">Keep and move</string>
+    <string name="transfer_design_omit_copy">Copy anyway</string>
+    <string name="transfer_design_omit_move">Move anyway</string>
+</resources>

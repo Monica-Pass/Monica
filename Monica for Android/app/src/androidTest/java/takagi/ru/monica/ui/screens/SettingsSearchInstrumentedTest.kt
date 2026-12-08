@@ -27,9 +27,11 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasAnyAncestor
@@ -38,6 +40,7 @@ import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -85,6 +88,7 @@ class SettingsSearchInstrumentedTest {
             onResetPassword = { destructiveCalls++ },
             onSecurityQuestions = { destructiveCalls++ },
             onNavigateToMasterPasswordLocking = {},
+            onSecurityAnalysis = { nav.navigate(Screen.SecurityAnalysis.route) },
             onNavigateToDeveloperSettings = { nav.navigate(Screen.DeveloperSettings.route) },
             onNavigateToOpenSourceLicenses = { nav.navigate(Screen.OpenSourceLicenses.route) },
             onClearAllData = { _, _, _, _, _, _ -> destructiveCalls++ },
@@ -109,6 +113,7 @@ class SettingsSearchInstrumentedTest {
                 LocalConfiguration provides configuration,
                 LocalDensity provides Density(density, if (large) 1.5f else 1f),
                 LocalSettingsSearchNavigation provides navigation,
+                takagi.ru.monica.ui.LocalReduceAnimations provides true, // MainActivity disables shared transitions.
             ) {
                 MonicaTheme(darkTheme = dark) {
                     Box(Modifier.width(if (large) 320.dp else 390.dp).fillMaxHeight()) {
@@ -144,6 +149,7 @@ class SettingsSearchInstrumentedTest {
                             composable(Screen.PasswordListCustomization.route) { PasswordListCustomizationScreen(model, { nav.popBackStack() }) }
                             composable(Screen.PasswordCardAdjustment.route) { PasswordCardAdjustmentScreen(model, { nav.popBackStack() }) }
                             composable(Screen.AuthenticatorCardAdjustment.route) { AuthenticatorCardAdjustmentScreen(model, { nav.popBackStack() }) }
+                            composable(Screen.SecurityAnalysis.route) { Box(Modifier.testTag("security_analysis_destination")) }
                         }
                     }
                 }
@@ -151,8 +157,18 @@ class SettingsSearchInstrumentedTest {
         }
     }
 
+    private fun openSearch() {
+        if (compose.onAllNodesWithTag("settings_search_input").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("settings_search_fab").assertIsDisplayed().performClick()
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag("settings_search_input").fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+    }
+
     private fun query(text: String) {
-        compose.onNodeWithTag("settings_search_input").performScrollTo().performTextReplacement(text)
+        openSearch()
+        compose.onNodeWithTag("settings_search_input").performTextReplacement(text)
     }
 
     private fun hasToggleableState() = SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)
@@ -460,9 +476,10 @@ class SettingsSearchInstrumentedTest {
         val zh = context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(Locale.SIMPLIFIED_CHINESE) })
         val entries = settingsSearchEntries(zh)
         val plusEntries = settingsSearchEntries(zh, isPlusActivated = true)
-        val plusOnlyIds = setOf("validator_vibration", "copy_next_code_when_expiring")
+        val plusOnlyIds = setOf("security_analysis", "validator_vibration", "copy_next_code_when_expiring")
         val baseIds = entries.map { it.id }.toSet()
         assertTrue(baseIds.intersect(plusOnlyIds).isEmpty())
+        assertTrue("password_detail_security_analysis_title" in baseIds)
         assertEquals(baseIds + plusOnlyIds, plusEntries.map { it.id }.toSet())
         listOf(entries, plusEntries).forEach { catalog ->
             assertEquals(catalog.size, catalog.distinctBy { it.id }.size)
@@ -477,6 +494,7 @@ class SettingsSearchInstrumentedTest {
         assertEquals(Screen.Settings.route, entries.single { it.id == "developer_settings" }.route)
         show()
         query("不可能存在的设置项")
+        compose.onNodeWithTag("settings_search_results_empty").assertIsDisplayed()
         compose.onAllNodes(hasToggleableState()).assertCountEquals(0)
         capture("settings-search-empty.png")
     }
@@ -486,9 +504,11 @@ class SettingsSearchInstrumentedTest {
         query("键盘 隐藏")
         compose.onNodeWithTag("settings_search_close").assertIsDisplayed()
         compose.runOnIdle { backDispatcher.onBackPressed() }
-        compose.onNodeWithTag("settings_search_input")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
-            .assertIsNotFocused()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("settings_search_fab").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings_search_fab").assertIsDisplayed()
+        compose.onNodeWithTag("settings_search_input").assertDoesNotExist()
         compose.onNodeWithTag("settings_search_results").assertDoesNotExist()
         compose.onNodeWithTag("settings_search_close").assertDoesNotExist()
         assertEquals("search-test", nav.currentDestination?.route)
@@ -500,18 +520,47 @@ class SettingsSearchInstrumentedTest {
 
     @Test fun emptyFocusedSearchAndWhitespaceCanBeClosedWithoutLeavingSettings() {
         show(showTopBar = false)
-        compose.onNodeWithTag("settings_search_input").performScrollTo().performClick()
+        openSearch()
         compose.onNodeWithTag("settings_search_close").assertIsDisplayed()
+        compose.onAllNodes(hasToggleableState()).assertCountEquals(0)
         compose.runOnIdle { backDispatcher.onBackPressed() }
-        compose.onNodeWithTag("settings_search_input").assertIsNotFocused()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("settings_search_fab").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings_search_fab").assertIsDisplayed()
         compose.onNodeWithTag("settings_search_close").assertDoesNotExist()
         query("   ")
         compose.onNodeWithTag("settings_search_close").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("settings_search_fab").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings_search_fab").assertIsDisplayed()
+        openSearch()
         compose.onNodeWithTag("settings_search_input")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
-            .assertIsNotFocused()
         assertEquals("search-test", nav.currentDestination?.route)
         assertEquals(0, parentBackCalls)
+    }
+
+    @Test fun bottomSearchExpandsThroughAnIntermediateWidthInTheProductionHostPolicy() {
+        show(showTopBar = false)
+        val fab = compose.onNodeWithTag("settings_search_fab").assertIsDisplayed()
+        val folded = fab.fetchSemanticsNode().boundsInRoot.width
+        compose.mainClock.autoAdvance = false
+        try {
+            fab.performClick()
+            compose.mainClock.advanceTimeBy(64)
+            val expanding = compose.onNodeWithTag("settings_search_bar")
+            val mid = expanding.fetchSemanticsNode().boundsInRoot.width
+            compose.mainClock.advanceTimeBy(800)
+            val open = expanding.fetchSemanticsNode().boundsInRoot.width
+            assertTrue("Search widths: $folded → $mid → $open", folded < mid && mid < open)
+            compose.onNodeWithTag("settings_search_close").assertIsDisplayed().performClick()
+            compose.mainClock.advanceTimeBy(800)
+            compose.onNodeWithTag("settings_search_fab").assertIsDisplayed()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     @Test fun searchBackArrowRemainsReachableInDarkNarrowLargeText() {
@@ -519,11 +568,79 @@ class SettingsSearchInstrumentedTest {
         query("ＧＲＯＫ bot")
         capture("settings-search-back-dark-large.png")
         compose.onNodeWithTag("settings_search_close").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("settings_search_input")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
-            .assertIsNotFocused()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("settings_search_fab").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings_search_fab").assertIsDisplayed()
+        compose.onNodeWithTag("settings_search_input").assertDoesNotExist()
         compose.onNodeWithTag("settings_search_results").assertDoesNotExist()
         assertEquals(0, parentBackCalls)
+    }
+
+    @Test fun ordinaryUserShowsPlusHeroAndGatesPaidSecurityOverviewAcrossEntries() {
+        val beforePlus = runBlocking { manager.settingsFlow.first() }.isPlusActivated
+        try {
+            runBlocking { manager.updatePlusActivated(false) }
+            show(showTopBar = true, plus = false)
+            compose.waitUntil(5_000) { !model.settings.value.isPlusActivated }
+            compose.onNodeWithTag("settings_plus_card").assertIsDisplayed()
+            compose.onNodeWithTag("settings_analysis_card").assertDoesNotExist()
+            compose.onNodeWithTag("settings_toolbar_security_analysis").assertDoesNotExist()
+            query("安全分析")
+            compose.onNodeWithTag("settings_search_result_security_analysis").assertDoesNotExist()
+            compose.onNodeWithTag("settings_search_result_password_detail_security_analysis_title").assertIsDisplayed()
+            query("主密码")
+            compose.onNodeWithTag("settings_search_result_master_password_and_locking").assertIsDisplayed()
+        } finally {
+            runBlocking { manager.updatePlusActivated(beforePlus) }
+        }
+    }
+
+    @Test fun plusUserSwapsHeroToSecurityAnalysisAndAllowsSearchNavigation() {
+        val beforePlus = runBlocking { manager.settingsFlow.first() }.isPlusActivated
+        try {
+            runBlocking { manager.updatePlusActivated(true) }
+            show(showTopBar = true, plus = true)
+            compose.waitUntil(5_000) { model.settings.value.isPlusActivated }
+            compose.onNodeWithTag("settings_analysis_card").assertIsDisplayed()
+            compose.onNodeWithTag("settings_plus_card").assertDoesNotExist()
+            compose.onNodeWithTag("settings_toolbar_security_analysis").assertIsDisplayed()
+            query("安全分析")
+            compose.onNodeWithTag("settings_search_result_security_analysis").assertIsDisplayed().performClick()
+            compose.waitUntil(10_000) { nav.currentDestination?.route == Screen.SecurityAnalysis.route }
+            compose.onNodeWithTag("security_analysis_destination").assertExists()
+            compose.runOnIdle { nav.popBackStack() }
+            compose.onNodeWithTag("settings_search_input").assertTextContains("安全分析")
+        } finally {
+            runBlocking { manager.updatePlusActivated(beforePlus) }
+        }
+    }
+
+    @Test fun compactResultsOmitSummaryAndRedundantPrefixAndScrimDismissesSearch() {
+        val zh = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+            setLocale(Locale.SIMPLIFIED_CHINESE)
+        })
+        show(showTopBar = false)
+        openSearch()
+        compose.onNodeWithTag("settings_search_scrim").assertIsDisplayed()
+        compose.onAllNodes(hasToggleableState()).assertCountEquals(0)
+        compose.onNodeWithTag("settings_search_scrim").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("settings_search_fab").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings_search_fab").assertIsDisplayed()
+
+        val summaryQuery = zh.getString(R.string.clear_all_data_subtitle)
+        query(summaryQuery)
+        compose.onNodeWithTag("settings_search_result_clear_all_data").assertIsDisplayed()
+        compose.onNode(
+            hasText(summaryQuery) and hasAnyAncestor(hasTestTag("settings_search_results"))
+        ).assertDoesNotExist()
+        compose.onNode(
+            hasText("${zh.getString(R.string.settings_title)} › ${zh.getString(R.string.data_management)}") and
+                hasAnyAncestor(hasTestTag("settings_search_results"))
+        ).assertDoesNotExist()
+        compose.onAllNodes(hasToggleableState()).assertCountEquals(0)
     }
 
     @Test fun everyIndexedSpecificSettingHasOneVisibleTargetOnItsRealPage() {

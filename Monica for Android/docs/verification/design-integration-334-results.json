@@ -1,0 +1,204 @@
+{
+  "scope": "Seven selected production Android UI designs; dedicated synthetic fixtures only. Not whole-version acceptance.",
+  "device": {
+    "emulator": "MuMu",
+    "api": 35,
+    "abi": "x86_64"
+  },
+  "source": {
+    "paths": 78,
+    "unchangedBetweenVariants": 72,
+    "editionSpecificFiles": [
+      "SettingsSearchInstrumentedTest.kt",
+      "KeePassManagementPages.kt",
+      "MdbxManagerScreen.kt",
+      "Setting.kt",
+      "SettingsSearchResults.kt",
+      "LocalKeePassScreen.kt"
+    ],
+    "resourceFolders": 22,
+    "checkedResourceValuesPerEdition": 308,
+    "baseHeads": {
+      "main": "9dce2f5885a0de1489eeca28936f10ddb9bed349",
+      "fd": "3658556c85348fca7a3b70d0beaec0445de019f8"
+    }
+  },
+  "editions": {
+    "main": {
+      "debugAndMinifiedReleaseAndJvmBuildSeconds": 507.65,
+      "jvmMethodsByClass": {
+        "takagi.ru.monica.ui.components.PasswordFieldBarcodeTest": 6,
+        "takagi.ru.monica.ui.components.TouchFieldMenuPlacementTest": 4,
+        "takagi.ru.monica.ui.password.MappingDegradationSummaryTest": 7,
+        "takagi.ru.monica.ui.password.MoveGateRollbackTest": 27,
+        "takagi.ru.monica.ui.screens.SettingsSearchIndexTest": 9,
+        "takagi.ru.monica.ui.settings.SettingsSecurityPullCardGuardTest": 4
+      },
+      "jvmTotal": 57,
+      "deviceMethodsByClass": {
+        "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest": 5,
+        "takagi.ru.monica.ui.PasswordQrBarcodeSheetTest": 3,
+        "takagi.ru.monica.ui.screens.VaultGroups237MotionTest": 9,
+        "takagi.ru.monica.ui.screens.MdbxTigaSliderTest": 13,
+        "takagi.ru.monica.ui.screens.VaultManagementMotionDeviceTest": 4,
+        "takagi.ru.monica.ui.ReviewedTransferDialogTest": 4,
+        "takagi.ru.monica.repository.ReviewedKeePassHistoryTransferTest": 3,
+        "takagi.ru.monica.repository.Pr201CopyFieldsTest": 6,
+        "takagi.ru.monica.repository.Pr201TransferSafetyTest": 5,
+        "takagi.ru.monica.ui.screens.DatabaseFormPagesTest": 7,
+        "takagi.ru.monica.ui.screens.KeePassManagementUiTest": 2,
+        "takagi.ru.monica.ui.screens.MdbxExpressiveUiTest": 1,
+        "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest": 10
+      },
+      "deviceMethods": 72,
+      "deviceRunSeconds": 82.15,
+      "debugAndTestApks": {
+        "takagi.ru.monica.pr201review": "402e36a97cff6fd28821291ed0c154ccdf230c3fc4ee963f414106aff2781c34",
+        "takagi.ru.monica.pr201review.test": "ca13b6f34b3b54ae2a5fbe0047c64fedfbc610bfd2abfa3e04a4a32825ae8250"
+      },
+      "releaseUpgrade": {
+        "oldApkSha": "e3a41ba04e5344ef89607de822971bd27ef1b710d291492986da91ec05322647",
+        "newApkSha": "d519c59b0f45fd0555ba7bd1334f4238df3d3baab13c0d271033aeeee93da13c",
+        "signer": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+        "abis": [
+          "x86_64"
+        ],
+        "oldIdentity": {
+          "versionName": "1.0.334-26120812-93",
+          "primaryCpuAbi": "x86_64"
+        },
+        "newIdentity": {
+          "versionName": "1.0.334-26120912-94",
+          "primaryCpuAbi": "x86_64"
+        },
+        "mappingSha": "e90e5e9a34a8e2e3d3e724dd6c1ffc98514b930eede3500b4460d893dc6fd12a",
+        "steps": [
+          "old version created local password",
+          "signed minified in-place upgrade",
+          "old password unlock read reveal and hide",
+          "new version saved local password",
+          "old encrypted backup restored",
+          "cold process verified original new and restored password"
+        ],
+        "coldPids": [
+          "21122",
+          "21926"
+        ]
+      },
+      "liveKeyboard": {
+        "visible": true,
+        "focused": "true",
+        "closedBottom": 1895,
+        "inputBottom": 1643
+      },
+      "fixtureRemoved": true,
+      "independentScreenshotDecode": {
+        "qr-sheet": {
+          "format": "QR Code",
+          "screenshotSha256": "f732e81cb799ec6e83bcf550682dd84cb3fc8cbc31e3ed3a4958478458629f13",
+          "exactSyntheticPayloadIncludingSpaces": true
+        },
+        "barcode-sheet": {
+          "format": "Code 128",
+          "screenshotSha256": "949cd9d6b4766012c47ccb4fb49be2f37e4d7ef122d69ceca0f91100f05feff0",
+          "exactSyntheticPayloadIncludingSpaces": true
+        }
+      },
+      "settingsAfterColdUnlock": {
+        "width": 960,
+        "height": 400,
+        "fontScale": "1.5",
+        "fabVisible": true,
+        "fieldAbsent": true
+      }
+    },
+    "fd": {
+      "debugAndMinifiedReleaseAndJvmBuildSeconds": 426.03,
+      "jvmMethodsByClass": {
+        "takagi.ru.monica.ui.components.PasswordFieldBarcodeTest": 6,
+        "takagi.ru.monica.ui.components.TouchFieldMenuPlacementTest": 4,
+        "takagi.ru.monica.ui.password.MappingDegradationSummaryTest": 7,
+        "takagi.ru.monica.ui.password.MoveGateRollbackTest": 27,
+        "takagi.ru.monica.ui.screens.SettingsSearchIndexTest": 9,
+        "takagi.ru.monica.ui.settings.SettingsSecurityPullCardGuardTest": 4
+      },
+      "jvmTotal": 57,
+      "deviceMethodsByClass": {
+        "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest": 5,
+        "takagi.ru.monica.ui.PasswordQrBarcodeSheetTest": 3,
+        "takagi.ru.monica.ui.screens.VaultGroups237MotionTest": 9,
+        "takagi.ru.monica.ui.screens.MdbxTigaSliderTest": 13,
+        "takagi.ru.monica.ui.screens.VaultManagementMotionDeviceTest": 4,
+        "takagi.ru.monica.ui.ReviewedTransferDialogTest": 4,
+        "takagi.ru.monica.repository.ReviewedKeePassHistoryTransferTest": 3,
+        "takagi.ru.monica.repository.Pr201CopyFieldsTest": 6,
+        "takagi.ru.monica.repository.Pr201TransferSafetyTest": 5,
+        "takagi.ru.monica.ui.screens.DatabaseFormPagesTest": 7,
+        "takagi.ru.monica.ui.screens.KeePassManagementUiTest": 2,
+        "takagi.ru.monica.ui.screens.MdbxExpressiveUiTest": 1,
+        "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest": 10
+      },
+      "deviceMethods": 72,
+      "deviceRunSeconds": 73.47,
+      "debugAndTestApks": {
+        "takagi.ru.monica.modernformatfd": "ad1eeb447f036f885c1e329a051870b1d5927e6775cdf6d6b6adb9079b94305d",
+        "takagi.ru.monica.modernformatfd.test": "90268ca2c187f0f2a8ab05a144dacc4f4457edb706e5562c0fc1a9bb58a40a49"
+      },
+      "releaseUpgrade": {
+        "oldApkSha": "57a2e413d116abf676bf7b312e4790e3f132c0e0a0b214e5746241b6e9de9847",
+        "newApkSha": "2c38657b1a81adc1c7577b35e6f5fc9d9ebc49f856bd59f6f1d658735ed85e95",
+        "signer": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+        "abis": [
+          "x86_64"
+        ],
+        "oldIdentity": {
+          "versionName": "1.0.334",
+          "primaryCpuAbi": "x86_64"
+        },
+        "newIdentity": {
+          "versionName": "1.0.334",
+          "primaryCpuAbi": "x86_64"
+        },
+        "mappingSha": "607c202e51dc59cbf48194710eca7bddd1614fccc9ac3504559525ba503f395f",
+        "steps": [
+          "old version created local password",
+          "signed minified in-place upgrade",
+          "old password unlock read reveal and hide",
+          "new version saved local password",
+          "old encrypted backup restored",
+          "cold process verified original new and restored password"
+        ],
+        "coldPids": [
+          "25710",
+          "26452"
+        ]
+      },
+      "liveKeyboard": {
+        "visible": true,
+        "focused": "true",
+        "closedBottom": 1895,
+        "inputBottom": 1643
+      },
+      "fixtureRemoved": true,
+      "independentScreenshotDecode": {
+        "qr-sheet": {
+          "format": "QR Code",
+          "screenshotSha256": "eac555371467b50907074a14d16bb938bcaf2738d969bcd36c56afbfccc3e937",
+          "exactSyntheticPayloadIncludingSpaces": true
+        },
+        "barcode-sheet": {
+          "format": "Code 128",
+          "screenshotSha256": "7502c14f95c1464af121d83c1b57407a87d0e35cf9c3e93f87c691cde73801bf",
+          "exactSyntheticPayloadIncludingSpaces": true
+        }
+      },
+      "settingsAfterColdUnlock": {
+        "width": 960,
+        "height": 400,
+        "fontScale": "1.5",
+        "fabVisible": true,
+        "fieldAbsent": true
+      }
+    }
+  }
+}

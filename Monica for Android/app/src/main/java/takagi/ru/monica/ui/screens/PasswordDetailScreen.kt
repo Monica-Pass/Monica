@@ -291,6 +291,11 @@ fun PasswordDetailScreen(
     val historyFlow = remember(viewModel, passwordId) { viewModel.getPasswordHistoryFlow(passwordId) }
     val passwordHistory by historyFlow.collectAsState(initial = emptyList())
     val passwordHistoryVisibility = remember { mutableStateMapOf<Long, Boolean>() }
+    takagi.ru.monica.ui.components.SecretLifecycleLockGuard(
+        active = passwordHistoryVisibility.values.any { it },
+        sessionKey = passwordId,
+        onClear = { passwordHistoryVisibility.clear() },
+    )
     LaunchedEffect(passwordHistory.map { it.id }) {
         val retained = passwordHistory.map { it.id }.toSet()
         passwordHistoryVisibility.keys.toList().filterNot { it in retained }.forEach { passwordHistoryVisibility.remove(it) }
@@ -1515,6 +1520,7 @@ internal fun PasswordHistorySection(
                         }
 
                         HistoryPasswordValue(
+                            stateKey = item.id,
                             value = item.password,
                             visible = visibilityState[item.id] == true,
                             onToggleVisibility = {
@@ -1532,12 +1538,18 @@ internal fun PasswordHistorySection(
 
 @Composable
 private fun HistoryPasswordValue(
+    stateKey: Any,
     value: String,
     visible: Boolean,
     onToggleVisibility: () -> Unit,
     context: Context
 ) {
     val hasReadableValue = value.isNotEmpty()
+    val revealMotion = if (hasReadableValue) {
+        takagi.ru.monica.ui.components.rememberSecretRevealMotion(expanded = visible, stateKey = stateKey)
+    } else {
+        null
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -1551,22 +1563,29 @@ private fun HistoryPasswordValue(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Top
         ) {
-            if (hasReadableValue) {
-                Text(
-                    text = if (visible) value else "••••••••",
-                    maxLines = if (visible) Int.MAX_VALUE else 1,
-                    style = if (visible) {
-                        MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
-                        )
-                    } else {
-                        MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                            letterSpacing = 3.sp
+            if (hasReadableValue && revealMotion != null) {
+                takagi.ru.monica.ui.components.ExpandableSecretSlot(
+                    revealed = visible,
+                    motion = revealMotion,
+                    stateKey = stateKey,
+                    modifier = Modifier.weight(1f).padding(top = 12.dp),
+                    collapsedContent = {
+                        takagi.ru.monica.ui.components.SingleLineSecretMaskText(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.bodyLarge,
                         )
                     },
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
+                    expandedContent = {
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
                 )
             } else {
                 Text(
@@ -2696,6 +2715,11 @@ internal fun PasswordItemRow(
     readFailure: PasswordReadFailure = PasswordReadFailure.UNKNOWN,
 ) {
     var visible by remember(entry.id, displayPassword, unavailableSource) { mutableStateOf(false) }
+    takagi.ru.monica.ui.components.SecretLifecycleLockGuard(
+        active = visible,
+        sessionKey = entry.id,
+        onClear = { visible = false },
+    )
     val actionMenuState = rememberPasswordFieldActionMenuState()
     val isUnavailable = unavailableSource != null
     val recoverableBitwardenSource = (unavailableSource as? PasswordSource.Bitwarden)
@@ -2736,7 +2760,7 @@ internal fun PasswordItemRow(
             PasswordField(
                 label = if (showIndex) stringResource(R.string.password) + " $index" else stringResource(R.string.password),
                 value = displayPassword, visible = visible, onToggleVisibility = { visible = !visible },
-                context = context, onCreateSend = onCreateSend,
+                context = context, onCreateSend = onCreateSend, stateKey = entry.id,
             )
             }
         } else if (unavailableSource != null) {

@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">Confirmar cópia</string>
+    <string name="transfer_design_move_title">Escolher o que preservar</string>
+    <string name="transfer_design_affected">Entradas afetadas: %1$d</string>
+    <string name="transfer_design_preserve">Preservar como dados compatíveis</string>
+    <string name="transfer_design_supported">A Monica pode restaurar estes dados. Outras aplicações poderão não os reconhecer.</string>
+    <string name="transfer_design_unavailable">Este destino não pode preservar estes dados em segurança.</string>
+    <string name="transfer_design_copy_kept">As entradas originais permanecerão no cofre de origem.</string>
+    <string name="transfer_design_move_verified">Os originais só serão removidos após a verificação do destino.</string>
+    <string name="transfer_design_copy_omission">Estes dados serão omitidos da cópia. Os originais serão mantidos.</string>
+    <string name="transfer_design_move_loss">Estes dados serão omitidos e os originais removidos.</string>
+    <string name="transfer_design_preserve_copy">Preservar e copiar</string>
+    <string name="transfer_design_preserve_move">Preservar e mover</string>
+    <string name="transfer_design_omit_copy">Copiar mesmo assim</string>
+    <string name="transfer_design_omit_move">Mover mesmo assim</string>
+</resources>

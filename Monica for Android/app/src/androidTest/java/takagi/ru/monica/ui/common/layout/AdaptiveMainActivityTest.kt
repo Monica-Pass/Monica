@@ -122,10 +122,12 @@ class AdaptiveMainActivityTest {
             size(720, 960)
             screen("medium-window")
             compose.onAllNodesWithContentDescription("设置", useUnmergedTree = true).onLast().performClick()
-            waitFor(hasTestTag("settings_search_input"))
+            waitFor(hasTestTag("settings_search_fab"))
             screen("settings-medium")
             size(1200, 900)
             screen("settings-4x3")
+            compose.onNodeWithTag("settings_search_fab").performClick()
+            waitFor(hasTestTag("settings_search_input"))
             compose.onNodeWithTag("settings_search_input").performTextInput("HyperOS")
             Espresso.closeSoftKeyboard()
             scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
@@ -160,7 +162,8 @@ class AdaptiveMainActivityTest {
             waitFor(hasText("Adaptive fixture 已保存"))
             screen("list-short-large-text-light")
             compose.onAllNodesWithContentDescription("设置", useUnmergedTree = true).onLast().performClick()
-            waitFor(hasTestTag("settings_search_input"))
+            waitFor(hasTestTag("settings_search_fab"))
+            compose.onNodeWithTag("settings_search_input").assertDoesNotExist()
             screen("settings-short-large-text-light")
         } finally {
             scenario?.close()

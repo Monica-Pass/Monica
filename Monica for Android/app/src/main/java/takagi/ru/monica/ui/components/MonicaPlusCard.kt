@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import takagi.ru.monica.R
-import takagi.ru.monica.ui.LocalReduceAnimations
 
 /**
  * Monica Plus入口卡片
@@ -69,7 +68,7 @@ fun MonicaPlusCard(
     val colors = MaterialTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val reduceAnimations = LocalReduceAnimations.current
+    val reduceAnimations = !localExpressiveMotionEnabled()
     val compactLayout = LocalDensity.current.fontScale >= 1.35f
 
     val interactionSource = remember { MutableInteractionSource() }

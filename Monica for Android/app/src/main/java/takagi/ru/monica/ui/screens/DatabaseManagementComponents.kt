@@ -1,9 +1,13 @@
 package takagi.ru.monica.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,11 +34,15 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +52,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.components.LocalFilledEntryForm
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
@@ -112,9 +121,11 @@ internal fun DatabaseManagementTopAppBar(
     navigationIcon: @Composable () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
     TopAppBar(
+        modifier = modifier,
         title = {
             ProvideTextStyle(
                 MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
@@ -1008,81 +1019,284 @@ internal fun DatabaseManagementSourceActionSheet(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
             )
             sources.forEachIndexed { index, source ->
-                DatabaseManagementCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            DatabaseManagementIconBadge(
-                                icon = source.icon,
-                                tint = source.iconContentColor,
-                                containerColor = source.iconContainerColor,
-                                expressiveShape = when (index % 3) {
-                                    0 -> MaterialShapes.Clover4Leaf.toShape()
-                                    1 -> MaterialShapes.Cookie6Sided.toShape()
-                                    else -> MaterialShapes.Cookie7Sided.toShape()
-                                },
-                            )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = source.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = source.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                DatabaseManagementSourceActionCard(
+                    index = index,
+                    source = source,
+                    enabled = true,
+                    onDismiss = onDismiss,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * In-tree Material 3 Expressive storage-location bottom sheet overlay that lives in the same
+ * composition tree as [KeePassCreateMotionHost], enabling a seamless rising-sheet handoff with
+ * zero Dialog teardown flash when launching Create Database directly from the sheet.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun DatabaseManagementSourceActionSheetOverlay(
+    visible: Boolean,
+    interactive: Boolean,
+    title: String,
+    sources: List<DatabaseManagementSourceActionItem>,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val motionEnabled = databaseManagementMotionEnabled()
+    val progress = remember { Animatable(if (visible) 1f else 0f) }
+
+    LaunchedEffect(visible, motionEnabled) {
+        val target = if (visible) 1f else 0f
+        if (!motionEnabled) {
+            progress.snapTo(target)
+        } else if (progress.value != target) {
+            progress.animateTo(
+                targetValue = target,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = if (visible) 420f else 520f,
+                    visibilityThreshold = 0.001f,
+                ),
+            )
+        }
+    }
+
+    val readProgress: () -> Float = {
+        if (!motionEnabled) {
+            if (visible) 1f else 0f
+        } else {
+            progress.value.coerceIn(0f, 1f)
+        }
+    }
+
+    val isMounted by remember(motionEnabled, visible) {
+        derivedStateOf { visible || (motionEnabled && progress.value > 0.001f) }
+    }
+    val isInFlight by remember(motionEnabled, visible) {
+        derivedStateOf {
+            if (!motionEnabled) {
+                false
+            } else {
+                val p = progress.value
+                if (visible) p < 0.999f else p > 0.001f
+            }
+        }
+    }
+    HighRefreshDuringMotion(active = isInFlight, enabled = motionEnabled)
+
+    if (!isMounted) return
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("keepass_source_sheet_overlay")
+            .then(
+                if (interactive) {
+                    Modifier
+                } else {
+                    Modifier
+                        .clearAndSetSemantics {}
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    event.changes.forEach { it.consume() }
+                                }
                             }
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                        ) {
-                            DatabaseManagementConnectedActionButton(
-                                label = stringResource(R.string.attachment_open),
-                                icon = Icons.Rounded.FolderOpen,
-                                radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false),
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                onClick = {
-                                    onDismiss()
-                                    source.onOpen()
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("${source.testTagPrefix}_sheet_open"),
-                            )
-                            DatabaseManagementConnectedActionButton(
-                                label = stringResource(R.string.create_new),
-                                icon = Icons.Rounded.Add,
-                                radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = true),
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                onClick = {
-                                    onDismiss()
-                                    source.onCreate()
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("${source.testTagPrefix}_sheet_create"),
-                            )
-                        }
+                }
+            ),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = 0.34f * readProgress() }
+                .background(Color.Black)
+                .then(
+                    if (interactive) {
+                        Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismiss,
+                        )
+                    } else {
+                        Modifier
                     }
+                ),
+        )
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 640.dp)
+                .graphicsLayer {
+                    val p = readProgress()
+                    translationY = size.height * (1f - p)
+                    alpha = dbMgmtSmoothstep(0.0f, 0.25f, p)
+                },
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = databaseManagementPageBackgroundColor(),
+            shadowElevation = 10.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BottomSheetDefaults.DragHandle()
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+                sources.forEachIndexed { index, source ->
+                    DatabaseManagementSourceActionCard(
+                        index = index,
+                        source = source,
+                        enabled = interactive,
+                        onDismiss = onDismiss,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun DatabaseManagementSourceActionCard(
+    index: Int,
+    source: DatabaseManagementSourceActionItem,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val stackButtons = LocalDensity.current.fontScale > 1.35f
+    DatabaseManagementCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DatabaseManagementIconBadge(
+                    icon = source.icon,
+                    tint = source.iconContentColor,
+                    containerColor = source.iconContainerColor,
+                    expressiveShape = when (index % 3) {
+                        0 -> MaterialShapes.Clover4Leaf.toShape()
+                        1 -> MaterialShapes.Cookie6Sided.toShape()
+                        else -> MaterialShapes.Cookie7Sided.toShape()
+                    },
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = source.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = source.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (stackButtons) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(DatabaseManagementGroupSpacing),
+                ) {
+                    DatabaseManagementConnectedActionButton(
+                        label = stringResource(R.string.attachment_open),
+                        icon = Icons.Rounded.FolderOpen,
+                        radii = DatabaseManagementCornerRadii.vertical(first = true, last = false, outer = 22.dp, inner = 8.dp),
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        enabled = enabled,
+                        onClick = {
+                            onDismiss()
+                            source.onOpen()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("${source.testTagPrefix}_sheet_open"),
+                    )
+                    DatabaseManagementConnectedActionButton(
+                        label = stringResource(R.string.create_new),
+                        icon = Icons.Rounded.Add,
+                        radii = DatabaseManagementCornerRadii.vertical(first = false, last = true, outer = 22.dp, inner = 8.dp),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        enabled = enabled,
+                        onClick = {
+                            onDismiss()
+                            source.onCreate()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("${source.testTagPrefix}_sheet_create"),
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                ) {
+                    DatabaseManagementConnectedActionButton(
+                        label = stringResource(R.string.attachment_open),
+                        icon = Icons.Rounded.FolderOpen,
+                        radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false),
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        enabled = enabled,
+                        onClick = {
+                            onDismiss()
+                            source.onOpen()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("${source.testTagPrefix}_sheet_open"),
+                    )
+                    DatabaseManagementConnectedActionButton(
+                        label = stringResource(R.string.create_new),
+                        icon = Icons.Rounded.Add,
+                        radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = true),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        enabled = enabled,
+                        onClick = {
+                            onDismiss()
+                            source.onCreate()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("${source.testTagPrefix}_sheet_create"),
+                    )
                 }
             }
         }
@@ -1366,9 +1580,13 @@ internal fun DatabaseManagementCreateOpenActions(
 @Composable
 internal fun DatabaseManagementFormActionBar(
     testTagPrefix: String = "database",
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(color = databaseManagementPageBackgroundColor()) {
+    Surface(
+        modifier = modifier,
+        color = databaseManagementPageBackgroundColor(),
+    ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
@@ -1422,7 +1640,7 @@ internal fun DatabaseManagementFormSheet(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     content = content
                 )
-                DatabaseManagementFormActionBar(testTagPrefix, actions)
+                DatabaseManagementFormActionBar(testTagPrefix = testTagPrefix, content = actions)
             }
         }
     }
@@ -1442,12 +1660,15 @@ internal fun DatabaseManagementExpandableSection(
     subtitle: String? = null,
     icon: ImageVector = Icons.Default.Info,
     initiallyExpanded: Boolean = false,
+    toggleModifier: Modifier = Modifier,
+    bodyModifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val motion = rememberDatabaseManagementExpansionMotion(expanded)
     val motionEnabled = databaseManagementMotionEnabled()
     val colors = MaterialTheme.colorScheme
+    val focusManager = LocalFocusManager.current
     val colorSpec = if (motionEnabled) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -1461,6 +1682,9 @@ internal fun DatabaseManagementExpandableSection(
         animationSpec = colorSpec,
         label = "dbMgmtExpandBg",
     )
+    val toggleLabel = stringResource(
+        if (expanded) R.string.mdbx_ui_collapse_details else R.string.mdbx_ui_show_details
+    )
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -1470,14 +1694,21 @@ internal fun DatabaseManagementExpandableSection(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier
+                modifier = toggleModifier
                     .fillMaxWidth()
                     .clip(cardShape)
+                    .semantics {
+                        this[VaultMotionProgress] = motion.spatialProgress()
+                    }
                     .clickable(
                         role = Role.Button,
                         interactionSource = interactionSource,
                         indication = ripple(color = colors.primary),
-                        onClick = { expanded = !expanded },
+                        onClickLabel = toggleLabel,
+                        onClick = {
+                            if (expanded) focusManager.clearFocus(force = false)
+                            expanded = !expanded
+                        },
                     )
                     .heightIn(min = 72.dp)
                     .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
@@ -1517,12 +1748,14 @@ internal fun DatabaseManagementExpandableSection(
                 DatabaseManagementTogglePill(
                     expanded = expanded,
                     motion = motion,
-                    contentDescription = stringResource(
-                        if (expanded) R.string.mdbx_ui_collapse_details else R.string.mdbx_ui_show_details
-                    ),
+                    contentDescription = toggleLabel,
                 )
             }
-            DatabaseManagementExpandableBody(motion = motion) {
+            DatabaseManagementExpandableBody(
+                motion = motion,
+                interactive = expanded,
+                modifier = bodyModifier,
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

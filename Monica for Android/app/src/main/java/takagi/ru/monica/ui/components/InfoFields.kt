@@ -37,9 +37,18 @@ fun PasswordField(
     onToggleVisibility: () -> Unit,
     context: Context,
     onCreateSend: ((title: String, text: String) -> Unit)? = null,
-    maskedValue: String = "••••••••",
+    maskedValue: String = FIXED_SINGLE_LINE_MASK,
+    stateKey: Any = label,
 ) {
-    DetailField(label = label, value = value, displayValue = if (visible) value else maskedValue,
-        context = context, protected = true, visible = visible, onToggleVisibility = onToggleVisibility,
-        onCreateSend = onCreateSend)
+    DetailField(
+        label = label,
+        value = value,
+        displayValue = if (visible) value else maskedValue,
+        context = context,
+        protected = true,
+        visible = visible,
+        onToggleVisibility = onToggleVisibility,
+        onCreateSend = onCreateSend,
+        stateKey = stateKey,
+    )
 }

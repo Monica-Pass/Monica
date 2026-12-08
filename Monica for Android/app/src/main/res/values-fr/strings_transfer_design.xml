@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">Confirmer la copie</string>
+    <string name="transfer_design_move_title">Choisir les données à conserver</string>
+    <string name="transfer_design_affected">Entrées concernées : %1$d</string>
+    <string name="transfer_design_preserve">Conserver sous forme compatible</string>
+    <string name="transfer_design_supported">Monica peut restaurer ces données. D’autres applications pourraient ne pas les reconnaître.</string>
+    <string name="transfer_design_unavailable">Cette destination ne peut pas conserver ces données de manière sûre.</string>
+    <string name="transfer_design_copy_kept">Les originaux resteront dans le coffre source.</string>
+    <string name="transfer_design_move_verified">Les originaux ne seront supprimés qu’après vérification de la destination.</string>
+    <string name="transfer_design_copy_omission">Ces données seront absentes de la copie. Les originaux seront conservés.</string>
+    <string name="transfer_design_move_loss">Ces données seront omises et les originaux supprimés.</string>
+    <string name="transfer_design_preserve_copy">Conserver et copier</string>
+    <string name="transfer_design_preserve_move">Conserver et déplacer</string>
+    <string name="transfer_design_omit_copy">Copier quand même</string>
+    <string name="transfer_design_omit_move">Déplacer quand même</string>
+</resources>

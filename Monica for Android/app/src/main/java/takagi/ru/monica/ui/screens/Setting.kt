@@ -23,6 +23,9 @@ enum class Setting(
     val legacyOnly: Boolean = false,
     val relatedText: List<Int> = emptyList(),
 ) {
+    SECURITY_ANALYSIS(R.string.security_analysis, Screen.SecurityAnalysis.route,
+        listOf(R.string.settings_title, R.string.security), summaryRes = R.string.security_analysis_description, focusTitleRes = 0,
+        keywords = "安全分析 密码强度 重复密码 弱密码 泄露 2FA security analysis audit breach", plusOnly = true),
     SCREENSHOT_PROTECTION(R.string.screenshot_protection, Screen.Settings.route,
         listOf(R.string.settings_title, R.string.security), keywords = "截图 录屏 screenshot screen capture"),
     TRASH_BIN(R.string.trash_bin, Screen.Settings.route,

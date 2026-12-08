@@ -4094,6 +4094,63 @@ class KeePassKdbxService(
         ) ?: throw IllegalArgumentException("KeePass target group not found: $resolvedPath")
     }
 
+    /** A single write for the reviewed batch; verify the bytes reopened from the target, before
+     * the caller may remove a source. Never opens an unselected/locked target or uploads to a mirror. */
+    internal suspend fun writeReviewedLocalHistory(
+        databaseId: Long,
+        expectedRevision: String,
+        groupUuid: UUID,
+        entries: List<Pair<PasswordEntry, List<Pair<String, Long>>>>,
+        checkActive: () -> Unit,
+        finishVerified: suspend () -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        withDatabaseMutationLocks(listOf(databaseId)) {
+            checkActive()
+            val loaded = checkNotNull(getCachedLoadedDatabase(databaseId)) { "Unlock the destination first" }
+            check(!loaded.database.isRemoteSource() &&
+                loaded.database.resolvedActiveStorageLocation() == KeePassStorageLocation.INTERNAL)
+            accessPolicy.requireWritable(databaseId)
+            check(loaded.sourceRevision.sha256 == expectedRevision)
+            val payloads = entries.map { (draft, rows) ->
+                // KeePass stores times to whole seconds. Normalize before comparing the full entry
+                // after reopen, and retain each original millisecond timestamp in its protected row.
+                val created = java.time.Instant.ofEpochSecond(Math.floorDiv(draft.createdAt.time, 1000L))
+                val changed = java.time.Instant.ofEpochSecond(Math.floorDiv(draft.updatedAt.time, 1000L))
+                val base = buildEntry(draft, draft.password, emptyList()).copy(
+                    times = app.keemobile.kotpass.models.TimeData(created, changed, changed, changed, null)
+                )
+                val entry = base.copy(history = rows.map { (password, millis) ->
+                    takagi.ru.monica.keepass.KeePassTransferredHistory.version(base, password, millis)
+                })
+                KeePassNativeEntryTransferPayload(entry, groupUuid, emptyMap(), emptyMap())
+            }
+            var updated = loaded.keePassDatabase
+            for (payload in payloads) {
+                check(findEntryByUuid(updated.content.group, payload.entry.uuid) == null)
+                updated = KeePassLosslessTransfer.insertEntry(updated, groupUuid, payload)
+            }
+            checkActive()
+            writeDatabase(loaded.database, loaded.credentials, updated, loaded.sourceEtag,
+                loaded.sourceLastModified, loaded.sourceRevision, checkWriteAuthorization = checkActive,
+                verifySourceBeforeWrite = true)
+            val reopened = openDatabaseStreamSource(loaded.database).use { source ->
+                decodeDatabase(source.openStream(), loaded.credentials, source.header,
+                    sourceName = loaded.database.resolvedActiveFilePath())
+            }
+            val persisted = collectEntryContexts(reopened).first.groupBy { it.entry.uuid }
+            for (payload in payloads) {
+                val target = persisted[payload.entry.uuid]?.singleOrNull()
+                check(target != null && target.groupUuid == groupUuid &&
+                    KeePassLosslessTransfer.entriesEquivalent(payload.entry, target.entry)) {
+                    "Destination password and history could not be verified; originals were retained"
+                }
+            }
+            checkActive()
+            dao.updateEntryCount(databaseId, countEntries(reopened.content.group))
+            finishVerified()
+        }
+    }
+
     private suspend fun verifyNativeEntryPersisted(
         loaded: LoadedDatabase,
         targetGroupUuid: UUID,

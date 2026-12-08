@@ -59,7 +59,7 @@ internal fun fieldLabel(key: String) = when (key) {
     "content" -> R.string.content_block_content
     else -> R.string.notes
 }
-private fun secretField(key: String) = key in setOf("key", "token", "privateKey", "privateKeyOpenSsh", "content")
+internal fun secretField(key: String) = key in setOf("key", "token", "privateKey", "privateKeyOpenSsh", "content")
 
 @Composable
 fun PasswordContentBlockCard(stored: PasswordContentBlocks.Stored, actions: EntryContentActions? = null,
@@ -129,8 +129,12 @@ internal fun java.io.InputStream.readBytesLimited(limit: Int): ByteArray {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PasswordContentBlockDetail(stored: PasswordContentBlocks.Stored, onDismiss: () -> Unit) {
-    val context = LocalContext.current
     val block = stored.block
+    if (block != null && block.kind == Kind.QR_CODE) {
+        PasswordQrCodeDetailSheet(stored = stored, block = block, onDismiss = onDismiss)
+        return
+    }
+    val context = LocalContext.current
     var exportValue by remember(stored.token) { mutableStateOf("") }
     var error by remember(stored.token) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -149,7 +153,6 @@ fun PasswordContentBlockDetail(stored: PasswordContentBlocks.Stored, onDismiss: 
                 style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(12.dp))
             if (block == null) Text(stringResource(R.string.content_block_preserved), Modifier.padding(12.dp))
             block?.let {
-                if (it.kind == Kind.QR_CODE) PasswordQrBarcodePreview(it)
                 val displayKeys = PasswordContentBlocks.editableKeys(it.kind).filter { key -> it.value(key).isNotEmpty() }
                 displayKeys.forEachIndexed { index, key ->
                     var revealed by remember(stored.token, key) { mutableStateOf(false) }

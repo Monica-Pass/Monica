@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">コピーの確認</string>
+    <string name="transfer_design_move_title">保持する内容を選択</string>
+    <string name="transfer_design_affected">対象の項目：%1$d 件</string>
+    <string name="transfer_design_preserve">互換データとして保持</string>
+    <string name="transfer_design_supported">Monica で復元できます。他のアプリでは認識されない場合があります。</string>
+    <string name="transfer_design_unavailable">この保存先ではこれらの内容を安全に保持できません。</string>
+    <string name="transfer_design_copy_kept">元の項目は元の保管庫に残ります。</string>
+    <string name="transfer_design_move_verified">保存先の検証後にのみ元の項目を削除します。</string>
+    <string name="transfer_design_copy_omission">これらの内容はコピーに含まれません。元の項目は残ります。</string>
+    <string name="transfer_design_move_loss">これらの内容は保存されず、元の項目は削除されます。</string>
+    <string name="transfer_design_preserve_copy">保持してコピー</string>
+    <string name="transfer_design_preserve_move">保持して移動</string>
+    <string name="transfer_design_omit_copy">そのままコピー</string>
+    <string name="transfer_design_omit_move">そのまま移動</string>
+</resources>

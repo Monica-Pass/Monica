@@ -644,11 +644,18 @@ private fun CustomFieldDetailRow(
     var valueVisible by remember(field.entryId, field.id, field.value, field.isProtected) {
         mutableStateOf(!field.isProtected)
     }
+    if (field.isProtected) {
+        SecretLifecycleLockGuard(
+            active = valueVisible,
+            sessionKey = "${field.entryId}:${field.id}",
+            onClear = { valueVisible = false },
+        )
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val label = field.title.ifBlank { stringResource(R.string.custom_field_new_field) }
     DetailField(
         label = label, value = field.value, context = context,
-        displayValue = if (valueVisible) field.value else "••••••••",
+        displayValue = if (valueVisible) field.value else FIXED_SINGLE_LINE_MASK,
         protected = field.isProtected, visible = valueVisible,
         onToggleVisibility = { valueVisible = !valueVisible },
         onCreateSend = onCreateSend,
@@ -659,6 +666,7 @@ private fun CustomFieldDetailRow(
         },
         showDescription = stringResource(R.string.custom_field_show_content),
         hideDescription = stringResource(R.string.custom_field_hide_content),
+        stateKey = "${field.entryId}:${field.id}",
     )
 }
 

@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">Kopyalamayı onayla</string>
+    <string name="transfer_design_move_title">Nelerin korunacağını seç</string>
+    <string name="transfer_design_affected">Etkilenen kayıt: %1$d</string>
+    <string name="transfer_design_preserve">Uyumlu veri olarak sakla</string>
+    <string name="transfer_design_supported">Monica bu verileri geri yükleyebilir. Diğer uygulamalar bunları tanımayabilir.</string>
+    <string name="transfer_design_unavailable">Bu hedef bu verileri güvenle saklayamaz.</string>
+    <string name="transfer_design_copy_kept">Özgün kayıtlar kaynak kasada kalır.</string>
+    <string name="transfer_design_move_verified">Özgün kayıtlar ancak hedef doğrulandıktan sonra kaldırılır.</string>
+    <string name="transfer_design_copy_omission">Bu veriler kopyaya eklenmez. Özgün kayıtlar korunur.</string>
+    <string name="transfer_design_move_loss">Bu veriler atlanır ve özgün kayıtlar kaldırılır.</string>
+    <string name="transfer_design_preserve_copy">Koru ve kopyala</string>
+    <string name="transfer_design_preserve_move">Koru ve taşı</string>
+    <string name="transfer_design_omit_copy">Yine de kopyala</string>
+    <string name="transfer_design_omit_move">Yine de taşı</string>
+</resources>

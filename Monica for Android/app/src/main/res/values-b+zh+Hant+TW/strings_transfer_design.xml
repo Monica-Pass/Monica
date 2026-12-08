@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">複製前確認</string>
+    <string name="transfer_design_move_title">選擇保留方式</string>
+    <string name="transfer_design_affected">受影響項目：%1$d</string>
+    <string name="transfer_design_preserve">保留為相容資料</string>
+    <string name="transfer_design_supported">Monica 可以還原這些內容，其他應用程式可能無法辨識。</string>
+    <string name="transfer_design_unavailable">目前的目標無法安全保留這些內容。</string>
+    <string name="transfer_design_copy_kept">原項目仍保留在來源資料庫中。</string>
+    <string name="transfer_design_move_verified">驗證目標資料庫後才會移除原項目。</string>
+    <string name="transfer_design_copy_omission">受影響的內容不會納入副本，原項目仍會保留。</string>
+    <string name="transfer_design_move_loss">受影響的內容不會儲存，原項目也會移除。</string>
+    <string name="transfer_design_preserve_copy">保留並複製</string>
+    <string name="transfer_design_preserve_move">保留並移動</string>
+    <string name="transfer_design_omit_copy">仍要複製</string>
+    <string name="transfer_design_omit_move">仍要移動</string>
+</resources>

@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">تأكيد النسخ</string>
+    <string name="transfer_design_move_title">اختر ما تريد الاحتفاظ به</string>
+    <string name="transfer_design_affected">عدد السجلات المتأثرة: %1$d</string>
+    <string name="transfer_design_preserve">الاحتفاظ كبيانات متوافقة</string>
+    <string name="transfer_design_supported">يمكن لتطبيق Monica استعادة هذه البيانات. قد لا تتعرف عليها التطبيقات الأخرى.</string>
+    <string name="transfer_design_unavailable">لا تستطيع هذه الوجهة الاحتفاظ بهذه البيانات بأمان.</string>
+    <string name="transfer_design_copy_kept">ستبقى السجلات الأصلية في خزنة المصدر.</string>
+    <string name="transfer_design_move_verified">لن تُزال السجلات الأصلية إلا بعد التحقق من الوجهة.</string>
+    <string name="transfer_design_copy_omission">لن تُدرج هذه البيانات في النسخة. ستبقى السجلات الأصلية.</string>
+    <string name="transfer_design_move_loss">ستُستبعد هذه البيانات وتُزال السجلات الأصلية.</string>
+    <string name="transfer_design_preserve_copy">الاحتفاظ والنسخ</string>
+    <string name="transfer_design_preserve_move">الاحتفاظ والنقل</string>
+    <string name="transfer_design_omit_copy">النسخ على أي حال</string>
+    <string name="transfer_design_omit_move">النقل على أي حال</string>
+</resources>

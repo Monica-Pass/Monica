@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">Подтвердить копирование</string>
+    <string name="transfer_design_move_title">Выберите, что сохранить</string>
+    <string name="transfer_design_affected">Затронуто записей: %1$d</string>
+    <string name="transfer_design_preserve">Сохранить как совместимые данные</string>
+    <string name="transfer_design_supported">Monica сможет восстановить эти данные. Другие приложения могут их не распознать.</string>
+    <string name="transfer_design_unavailable">В этом хранилище нельзя безопасно сохранить эти данные.</string>
+    <string name="transfer_design_copy_kept">Исходные записи останутся в прежнем хранилище.</string>
+    <string name="transfer_design_move_verified">Исходные записи будут удалены только после проверки целевого хранилища.</string>
+    <string name="transfer_design_copy_omission">Эти данные не войдут в копию. Исходные записи сохранятся.</string>
+    <string name="transfer_design_move_loss">Эти данные не будут сохранены, а исходные записи будут удалены.</string>
+    <string name="transfer_design_preserve_copy">Сохранить и скопировать</string>
+    <string name="transfer_design_preserve_move">Сохранить и переместить</string>
+    <string name="transfer_design_omit_copy">Всё равно скопировать</string>
+    <string name="transfer_design_omit_move">Всё равно переместить</string>
+</resources>

@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">Xác nhận sao chép</string>
+    <string name="transfer_design_move_title">Chọn nội dung cần giữ</string>
+    <string name="transfer_design_affected">Số mục bị ảnh hưởng: %1$d</string>
+    <string name="transfer_design_preserve">Giữ dưới dạng dữ liệu tương thích</string>
+    <string name="transfer_design_supported">Monica có thể khôi phục dữ liệu này. Ứng dụng khác có thể không nhận dạng được.</string>
+    <string name="transfer_design_unavailable">Đích này không thể lưu giữ dữ liệu này an toàn.</string>
+    <string name="transfer_design_copy_kept">Các mục gốc sẽ vẫn ở trong kho nguồn.</string>
+    <string name="transfer_design_move_verified">Chỉ xóa các mục gốc sau khi xác minh kho đích.</string>
+    <string name="transfer_design_copy_omission">Bản sao sẽ bỏ qua dữ liệu này. Các mục gốc vẫn được giữ.</string>
+    <string name="transfer_design_move_loss">Dữ liệu này sẽ bị bỏ qua và các mục gốc sẽ bị xóa.</string>
+    <string name="transfer_design_preserve_copy">Giữ và sao chép</string>
+    <string name="transfer_design_preserve_move">Giữ và di chuyển</string>
+    <string name="transfer_design_omit_copy">Vẫn sao chép</string>
+    <string name="transfer_design_omit_move">Vẫn di chuyển</string>
+</resources>

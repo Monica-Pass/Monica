@@ -74,7 +74,10 @@ internal fun LocalKeePassManagementScreen(
     viewModel: LocalKeePassViewModel,
     onNavigateBack: () -> Unit,
     onNavigateNativeEntry: (KeePassNativeResolvedRoute) -> Unit,
-    onCreateDatabase: () -> Unit,
+    isFormOpen: Boolean = false,
+    launchedFromSheet: Boolean = false,
+    sheetResetToken: Long = 0L,
+    onCreateDatabase: (fromSheet: Boolean) -> Unit,
     onOpenDatabaseFile: (Uri) -> Unit,
 ) {
     val context = LocalContext.current
@@ -217,15 +220,19 @@ internal fun LocalKeePassManagementScreen(
         viewModel.pruneVerificationStates(allDatabases.map { it.id })
     }
 
-    fun openSource(source: KeePassManagementSource, create: Boolean) {
+    fun openSource(source: KeePassManagementSource, create: Boolean, fromSheet: Boolean = false) {
         createInCloud = create
         when (source) {
-            KeePassManagementSource.LOCAL -> if (create) onCreateDatabase()
+            KeePassManagementSource.LOCAL -> if (create) onCreateDatabase(fromSheet)
             else filePickerLauncher.launch(arrayOf("*/*"))
             KeePassManagementSource.WEBDAV -> showWebDavAttachSheet = true
             KeePassManagementSource.ONEDRIVE -> showOneDriveAttachSheet = true
         }
     }
+
+    val sheetVisuallyOpen = showAddSourceSheet || (isFormOpen && launchedFromSheet)
+    val sheetInteractive = !isFormOpen && showAddSourceSheet
+    BackHandler(enabled = sheetInteractive) { showAddSourceSheet = false }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var lastStatusState by remember { mutableStateOf<LocalKeePassViewModel.OperationState>(LocalKeePassViewModel.OperationState.Idle) }
@@ -239,145 +246,149 @@ internal fun LocalKeePassManagementScreen(
         supportedDatabases.any { it.isRemoteSource() && it.lastSyncStatus == KeePassSyncStatus.SYNCING }
     }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = databaseManagementPageBackgroundColor(),
-        floatingActionButton = {
-            if (selectedSource == null) {
-                DatabaseManagementExpressiveFab(
-                    icon = Icons.Rounded.Add,
-                    contentDescription = stringResource(R.string.add),
-                    onClick = { showAddSourceSheet = true },
-                    modifier = Modifier.testTag("keepass_add_vault_fab"),
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            containerColor = databaseManagementPageBackgroundColor(),
+            floatingActionButton = {
+                if (selectedSource == null) {
+                    DatabaseManagementExpressiveFab(
+                        icon = Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.add),
+                        onClick = { showAddSourceSheet = true },
+                        modifier = Modifier.testTag("keepass_add_vault_fab"),
+                    )
+                }
+            },
+            topBar = {
+                DatabaseManagementTopAppBar(
+                    title = {
+                        Text(
+                            stringResource(R.string.local_keepass_section_title),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    navigationIcon = {
+                        DatabaseManagementTonalIconButton(
+                            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.go_back),
+                            onClick = onNavigateBack,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    },
+                    actions = {
+                        if (hasRemoteDatabases) {
+                            val colors = MaterialTheme.colorScheme
+                            DatabaseManagementTonalIconButton(
+                                icon = Icons.Rounded.Sync,
+                                contentDescription = stringResource(R.string.sync_now),
+                                busy = isAnyRemoteSyncing,
+                                containerColor = if (isAnyRemoteSyncing) colors.primaryContainer else databaseManagementCardSurfaceColor(),
+                                contentColor = if (isAnyRemoteSyncing) colors.onPrimaryContainer else colors.onSurface,
+                                onClick = {
+                                    supportedDatabases.filter {
+                                        it.isRemoteSource() && it.lastSyncStatus != KeePassSyncStatus.SYNCING
+                                    }.forEach { viewModel.syncRemoteDatabase(it.id) }
+                                },
+                                modifier = Modifier.padding(end = 6.dp),
+                            )
+                        }
+                    },
+                    scrollBehavior = scrollBehavior,
                 )
             }
-        },
-        topBar = {
-            DatabaseManagementTopAppBar(
-                title = {
-                    Text(
-                        stringResource(R.string.local_keepass_section_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    DatabaseManagementTonalIconButton(
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.go_back),
-                        onClick = onNavigateBack,
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
-                },
-                actions = {
-                    if (hasRemoteDatabases) {
-                        val colors = MaterialTheme.colorScheme
-                        DatabaseManagementTonalIconButton(
-                            icon = Icons.Rounded.Sync,
-                            contentDescription = stringResource(R.string.sync_now),
-                            busy = isAnyRemoteSyncing,
-                            containerColor = if (isAnyRemoteSyncing) colors.primaryContainer else databaseManagementCardSurfaceColor(),
-                            contentColor = if (isAnyRemoteSyncing) colors.onPrimaryContainer else colors.onSurface,
-                            onClick = {
-                                supportedDatabases.filter {
-                                    it.isRemoteSource() && it.lastSyncStatus != KeePassSyncStatus.SYNCING
-                                }.forEach { viewModel.syncRemoteDatabase(it.id) }
-                            },
-                            modifier = Modifier.padding(end = 6.dp),
-                        )
+        ) { padding ->
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+            ) {
+                DatabaseManagementAnimatedReveal(visible = operationState != LocalKeePassViewModel.OperationState.Idle) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        OperationStatusBar(lastStatusState)
                     }
-                },
-                scrollBehavior = scrollBehavior,
-            )
-        }
-    ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding)
-        ) {
-            DatabaseManagementAnimatedReveal(visible = operationState != LocalKeePassViewModel.OperationState.Idle) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    OperationStatusBar(lastStatusState)
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    KeePassExpressiveManagementDashboard(
+                        allDatabases = supportedDatabases,
+                        selectedSource = selectedSource,
+                        onSelectSource = { selectedSource = it },
+                        verificationStates = verificationStates,
+                        uriPermissionStates = uriPermissionStates,
+                        permissionResolver = viewModel::uriPermissionState,
+                        onReorder = viewModel::reorderDatabaseDisplay,
+                        onOpenNativeManager = { db ->
+                            DatabaseManagerNavigation.open(
+                                takagi.ru.monica.credentialexchange.ImportDestination(
+                                    takagi.ru.monica.credentialexchange.ImportDestinationKind.KEEPASS,
+                                    db.id
+                                )
+                            )
+                        },
+                        onOpenDatabaseDetail = ::openDatabaseDetail,
+                        onSyncRemote = { viewModel.syncRemoteDatabase(it.id) },
+                        onResolveConflict = { viewModel.conflictResolution.open(it.id, it.name) },
+                        onRepairPermission = { db ->
+                            permissionRepairDatabaseId = db.id
+                            permissionRepairLauncher.launch(arrayOf("application/x-keepass", "application/octet-stream", "*/*"))
+                        },
+                        onSetDefault = { viewModel.setAsDefault(it.id) },
+                        onRequestDelete = { databasePendingDelete = it },
+                        onCreateForSource = { openSource(it, create = true, fromSheet = false) },
+                        onOpenForSource = { openSource(it, create = false, fromSheet = false) },
+                        onOpenAddSheet = { showAddSourceSheet = true },
+                        listState = listState,
+                    )
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                KeePassExpressiveManagementDashboard(
-                    allDatabases = supportedDatabases,
-                    selectedSource = selectedSource,
-                    onSelectSource = { selectedSource = it },
-                    verificationStates = verificationStates,
-                    uriPermissionStates = uriPermissionStates,
-                    permissionResolver = viewModel::uriPermissionState,
-                    onReorder = viewModel::reorderDatabaseDisplay,
-                    onOpenNativeManager = { db ->
-                        DatabaseManagerNavigation.open(
-                            takagi.ru.monica.credentialexchange.ImportDestination(
-                                takagi.ru.monica.credentialexchange.ImportDestinationKind.KEEPASS,
-                                db.id
-                            )
-                        )
-                    },
-                    onOpenDatabaseDetail = ::openDatabaseDetail,
-                    onSyncRemote = { viewModel.syncRemoteDatabase(it.id) },
-                    onResolveConflict = { viewModel.conflictResolution.open(it.id, it.name) },
-                    onRepairPermission = { db ->
-                        permissionRepairDatabaseId = db.id
-                        permissionRepairLauncher.launch(arrayOf("application/x-keepass", "application/octet-stream", "*/*"))
-                    },
-                    onSetDefault = { viewModel.setAsDefault(it.id) },
-                    onRequestDelete = { databasePendingDelete = it },
-                    onCreateForSource = { openSource(it, create = true) },
-                    onOpenForSource = { openSource(it, create = false) },
-                    onOpenAddSheet = { showAddSourceSheet = true },
-                    listState = listState,
-                )
-            }
         }
-    }
 
-    if (showAddSourceSheet) {
         val colors = MaterialTheme.colorScheme
         val localCount = supportedDatabases.count { KeePassManagementSource.LOCAL.contains(it) }
         val webDavCount = supportedDatabases.count { KeePassManagementSource.WEBDAV.contains(it) }
         val oneDriveCount = supportedDatabases.count { KeePassManagementSource.ONEDRIVE.contains(it) }
-        DatabaseManagementSourceActionSheet(
-            title = stringResource(R.string.storage_location),
-            sources = listOf(
-                DatabaseManagementSourceActionItem(
-                    title = stringResource(R.string.mdbx_ui_local_databases),
-                    subtitle = stringResource(R.string.mdbx_ui_database_count, localCount),
-                    icon = Icons.Default.Storage,
-                    iconContainerColor = colors.primaryContainer,
-                    iconContentColor = colors.onPrimaryContainer,
-                    onOpen = { openSource(KeePassManagementSource.LOCAL, create = false) },
-                    onCreate = { openSource(KeePassManagementSource.LOCAL, create = true) },
-                    testTagPrefix = "keepass_local",
+        key(sheetResetToken) {
+            DatabaseManagementSourceActionSheetOverlay(
+                visible = sheetVisuallyOpen,
+                interactive = sheetInteractive,
+                title = stringResource(R.string.storage_location),
+                sources = listOf(
+                    DatabaseManagementSourceActionItem(
+                        title = stringResource(R.string.mdbx_ui_local_databases),
+                        subtitle = stringResource(R.string.mdbx_ui_database_count, localCount),
+                        icon = Icons.Default.Storage,
+                        iconContainerColor = colors.primaryContainer,
+                        iconContentColor = colors.onPrimaryContainer,
+                        onOpen = { openSource(KeePassManagementSource.LOCAL, create = false, fromSheet = false) },
+                        onCreate = { openSource(KeePassManagementSource.LOCAL, create = true, fromSheet = true) },
+                        testTagPrefix = "keepass_local",
+                    ),
+                    DatabaseManagementSourceActionItem(
+                        title = "WebDAV",
+                        subtitle = stringResource(R.string.mdbx_ui_database_count, webDavCount),
+                        icon = Icons.Default.CloudSync,
+                        iconContainerColor = colors.secondaryContainer,
+                        iconContentColor = colors.onSecondaryContainer,
+                        onOpen = { openSource(KeePassManagementSource.WEBDAV, create = false, fromSheet = false) },
+                        onCreate = { openSource(KeePassManagementSource.WEBDAV, create = true, fromSheet = false) },
+                        testTagPrefix = "keepass_webdav",
+                    ),
+                    DatabaseManagementSourceActionItem(
+                        title = "OneDrive",
+                        subtitle = stringResource(R.string.mdbx_ui_database_count, oneDriveCount),
+                        icon = Icons.Default.Cloud,
+                        iconContainerColor = colors.tertiaryContainer,
+                        iconContentColor = colors.onTertiaryContainer,
+                        onOpen = { openSource(KeePassManagementSource.ONEDRIVE, create = false, fromSheet = false) },
+                        onCreate = { openSource(KeePassManagementSource.ONEDRIVE, create = true, fromSheet = false) },
+                        testTagPrefix = "keepass_onedrive",
+                    ),
                 ),
-                DatabaseManagementSourceActionItem(
-                    title = "WebDAV",
-                    subtitle = stringResource(R.string.mdbx_ui_database_count, webDavCount),
-                    icon = Icons.Default.CloudSync,
-                    iconContainerColor = colors.secondaryContainer,
-                    iconContentColor = colors.onSecondaryContainer,
-                    onOpen = { openSource(KeePassManagementSource.WEBDAV, create = false) },
-                    onCreate = { openSource(KeePassManagementSource.WEBDAV, create = true) },
-                    testTagPrefix = "keepass_webdav",
-                ),
-                DatabaseManagementSourceActionItem(
-                    title = "OneDrive",
-                    subtitle = stringResource(R.string.mdbx_ui_database_count, oneDriveCount),
-                    icon = Icons.Default.Cloud,
-                    iconContainerColor = colors.tertiaryContainer,
-                    iconContentColor = colors.onTertiaryContainer,
-                    onOpen = { openSource(KeePassManagementSource.ONEDRIVE, create = false) },
-                    onCreate = { openSource(KeePassManagementSource.ONEDRIVE, create = true) },
-                    testTagPrefix = "keepass_onedrive",
-                ),
-            ),
-            onDismiss = { showAddSourceSheet = false },
-        )
+                onDismiss = { showAddSourceSheet = false },
+            )
+        }
     }
 
     databasePendingDelete?.let { db ->

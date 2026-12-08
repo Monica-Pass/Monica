@@ -15,7 +15,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -25,9 +27,7 @@ import kotlinx.coroutines.Job
 import takagi.ru.monica.R
 import takagi.ru.monica.keepass.KeePassNativeResolvedRoute
 import takagi.ru.monica.security.SessionManager
-import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.components.LocalFilledEntryForm
-import takagi.ru.monica.ui.navigation.MonicaPageContent
 import takagi.ru.monica.viewmodel.LocalKeePassViewModel
 
 /** Only the scalar page phase participates in transitions. Credentials stay in the form. */
@@ -38,6 +38,10 @@ internal fun LocalKeePassScreen(
     onNavigateNativeEntry: (KeePassNativeResolvedRoute) -> Unit,
 ) {
     var page by remember { mutableStateOf("manager") }
+    var formSessionId by remember { mutableLongStateOf(0L) }
+    var launchedFromSheet by remember { mutableStateOf(false) }
+    var sheetResetToken by remember { mutableLongStateOf(0L) }
+    var lockedDismiss by remember { mutableStateOf(false) }
     var uri by remember { mutableStateOf<Uri?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -46,69 +50,111 @@ internal fun LocalKeePassScreen(
     val lockGeneration by SessionManager.lockGeneration.collectAsState()
     var enteredGeneration by remember { mutableLongStateOf(lockGeneration) }
     val holder = rememberSaveableStateHolder()
-    fun close() {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    fun openForm(target: String, fromSheet: Boolean, selectedUri: Uri? = null) {
+        lockedDismiss = false
+        enteredGeneration = lockGeneration
+        launchedFromSheet = fromSheet
+        uri = selectedUri
+        error = null
+        formSessionId++
+        page = target
+    }
+
+    fun close(immediateLock: Boolean = false) {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
         request++
         job?.cancel()
         job = null
         busy = false
         error = null
         uri = null
+        lockedDismiss = immediateLock
+        launchedFromSheet = false
+        sheetResetToken++
         page = "manager"
     }
+
     DisposableEffect(Unit) { onDispose { request++; job?.cancel() } }
-    LaunchedEffect(lockGeneration) { if (lockGeneration != enteredGeneration) close() }
+    LaunchedEffect(lockGeneration) {
+        if (lockGeneration != enteredGeneration) {
+            close(immediateLock = true)
+        }
+    }
     BackHandler(page != "manager") { close() }
-    MonicaPageContent(pageKey = page, animate = !LocalReduceAnimations.current) {
-        // Remove sensitive form content in the same composition that observes a lock.
-        if (lockGeneration != enteredGeneration && page != "manager") return@MonicaPageContent
-        when (page) {
-            "create" -> CreateKeePassDatabaseScreen(
-                onDismiss = ::close,
-                busy = busy,
-                error = error,
-                onGenerateKeyFile = { target, finished ->
-                    val token = ++request
-                    job = viewModel.generateKeyFile(target) { success ->
-                        if (token == request) {
-                            if (!success) error = (viewModel.operationState.value as? LocalKeePassViewModel.OperationState.Error)?.message
-                            finished(success)
+
+    val isFormPage = page != "manager"
+    val forceImmediateDismiss = lockedDismiss || (lockGeneration != enteredGeneration && isFormPage)
+
+    KeePassCreateMotionHost(
+        isFormPage = isFormPage,
+        formSessionId = formSessionId,
+        forceImmediateDismiss = forceImmediateDismiss,
+        launchedFromSheet = launchedFromSheet,
+        managerContent = {
+            holder.SaveableStateProvider("manager") {
+                LocalKeePassManagementScreen(
+                    viewModel = viewModel,
+                    onNavigateBack = onNavigateBack,
+                    onNavigateNativeEntry = onNavigateNativeEntry,
+                    isFormOpen = isFormPage && !forceImmediateDismiss,
+                    launchedFromSheet = launchedFromSheet,
+                    sheetResetToken = sheetResetToken,
+                    onCreateDatabase = { fromSheet ->
+                        openForm(target = "create", fromSheet = fromSheet)
+                    },
+                    onOpenDatabaseFile = { selected ->
+                        openForm(target = "open", fromSheet = false, selectedUri = selected)
+                    },
+                )
+            }
+        },
+        formContent = {
+            // Remove sensitive form content in the same composition that observes a lock.
+            if (lockGeneration != enteredGeneration) return@KeePassCreateMotionHost
+            when (page) {
+                "create" -> CreateKeePassDatabaseScreen(
+                    onDismiss = { close() },
+                    busy = busy,
+                    error = error,
+                    onGenerateKeyFile = { target, finished ->
+                        val token = ++request
+                        job = viewModel.generateKeyFile(target) { success ->
+                            if (token == request) {
+                                if (!success) error = (viewModel.operationState.value as? LocalKeePassViewModel.OperationState.Error)?.message
+                                finished(success)
+                            }
                         }
-                    }
-                },
-                onCreate = { name, password, location, directory, key, options, copy ->
-                    busy = true; error = null
-                    val token = ++request
-                    job = viewModel.createDatabase(name, password, location, directory, key, options, keepKeyFileCopy = copy) { success ->
-                        if (token == request) {
-                            busy = false
-                            if (success) close() else error = (viewModel.operationState.value as? LocalKeePassViewModel.OperationState.Error)?.message
+                    },
+                    onCreate = { name, password, location, directory, key, options, copy ->
+                        busy = true; error = null
+                        val token = ++request
+                        job = viewModel.createDatabase(name, password, location, directory, key, options, keepKeyFileCopy = copy) { success ->
+                            if (token == request) {
+                                busy = false
+                                if (success) close() else error = (viewModel.operationState.value as? LocalKeePassViewModel.OperationState.Error)?.message
+                            }
                         }
-                    }
-                },
-            )
-            "open" -> uri?.let { selected ->
-                OpenKeePassDatabaseScreen(selected, ::close, busy, error) { name, password, key, copy ->
-                    busy = true; error = null
-                    val token = ++request
-                    job = viewModel.importExternalDatabase(name, selected, password, key, keepKeyFileCopy = copy) { success ->
-                        if (token == request) {
-                            busy = false
-                            if (success) close() else error = (viewModel.operationState.value as? LocalKeePassViewModel.OperationState.Error)?.message
+                    },
+                )
+                "open" -> uri?.let { selected ->
+                    OpenKeePassDatabaseScreen(selected, { close() }, busy, error) { name, password, key, copy ->
+                        busy = true; error = null
+                        val token = ++request
+                        job = viewModel.importExternalDatabase(name, selected, password, key, keepKeyFileCopy = copy) { success ->
+                            if (token == request) {
+                                busy = false
+                                if (success) close() else error = (viewModel.operationState.value as? LocalKeePassViewModel.OperationState.Error)?.message
+                            }
                         }
                     }
                 }
             }
-            else -> holder.SaveableStateProvider("manager") {
-                LocalKeePassManagementScreen(
-                    viewModel,
-                    onNavigateBack,
-                    onNavigateNativeEntry,
-                    onCreateDatabase = { enteredGeneration = lockGeneration; error = null; page = "create" },
-                    onOpenDatabaseFile = { enteredGeneration = lockGeneration; uri = it; error = null; page = "open" },
-                )
-            }
-        }
-    }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -124,6 +170,7 @@ internal fun KeePassFormPage(
 ) {
     BackHandler(onBack = onDismiss)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val createMotion = LocalKeePassCreateMotionScope.current
     CompositionLocalProvider(LocalFilledEntryForm provides true) {
         Scaffold(
             modifier = Modifier
@@ -148,9 +195,16 @@ internal fun KeePassFormPage(
                         )
                     },
                     scrollBehavior = scrollBehavior,
+                    modifier = with(createMotion) { Modifier.keePassCreateSectionEntrance(stage = 0) },
                 )
             },
-            bottomBar = { DatabaseManagementFormActionBar(testTagPrefix, actions) },
+            bottomBar = {
+                DatabaseManagementFormActionBar(
+                    testTagPrefix = testTagPrefix,
+                    modifier = with(createMotion) { Modifier.keePassCreateSectionEntrance(stage = 2) },
+                    content = actions,
+                )
+            },
         ) { padding ->
             Box(
                 modifier = Modifier

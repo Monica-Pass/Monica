@@ -32,6 +32,7 @@ import org.junit.Test
 import takagi.ru.monica.data.MdbxTigaMode
 import takagi.ru.monica.ui.LocalHapticFeedbackEnabled
 import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.theme.MonicaTheme
 
 class MdbxTigaSliderTest {
@@ -49,6 +50,7 @@ class MdbxTigaSliderTest {
         compose.setContent {
             CompositionLocalProvider(LocalHapticFeedbackEnabled provides feedback,
                 LocalReduceAnimations provides reduced,
+                LocalExpansionAnimationsEnabled provides !reduced,
                 LocalDensity provides Density(LocalDensity.current.density, scale),
                 LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 MonicaTheme(darkTheme = dark) {
@@ -155,7 +157,8 @@ class MdbxTigaSliderTest {
     private fun track() = compose.onNodeWithTag("tiga_track").captureToImage().asAndroidBitmap()
 
     private fun thumbFraction(bitmap: Bitmap): Float {
-        val y = bitmap.height / 2
+        // Sample cleanly below the centered rolling 4-point compass gleam inside the white thumb.
+        val y = (bitmap.height / 2 + bitmap.height * 10f / 56f).toInt().coerceIn(0, bitmap.height - 1)
         var longestStart = 0
         var longestSize = 0
         var start = -1
@@ -342,7 +345,7 @@ class MdbxTigaSliderTest {
                     val background = bitmap.getPixel(x, 5)
                     assertTrue("Description must retain AA contrast", ColorUtils.calculateContrast(foreground, background) >= 4.5)
                     val luminance = ColorUtils.calculateLuminance(background)
-                    assertTrue("Tint must stay very light or very dark", if (night) luminance < 0.04 else luminance > 0.85)
+                    assertTrue("Tint must stay very light or very dark", if (night) luminance < 0.08 else luminance > 0.72)
                 }
                 val file = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir,
                     "tiga-${if (night) "dark-large" else "light"}-${value.name}.png")

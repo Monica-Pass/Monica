@@ -740,7 +740,7 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
     } finally { attachmentBytes.forEach { it.second.fill(0) }; nativeCapture?.clear() }
 }
 
-private fun managerDecryptStoredSensitiveValue(repo: DatabaseManagerRepository, value: String): String {
+internal fun managerDecryptStoredSensitiveValue(repo: DatabaseManagerRepository, value: String): String {
     if (value.isBlank()) return value
     var current = value
     repeat(8) {

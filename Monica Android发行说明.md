@@ -4,6 +4,10 @@
 
 ## 中文
 
+- **密码详情、设置和建库界面**：保留原版详情布局，长密码平滑展开，收起立即隐藏；密码和验证码共用触点菜单。二维码与条形码可在同一面板切换。设置搜索从右下角展开并跟随键盘，未激活 Plus 时保留激活卡。新建 KeePass 使用升幕过渡，数据库卡片、高级选项、解锁方式和 Tiga 档位随操作连续变化。
+
+- **跨库移动和复制**：在写入前查看影响明细，分别选择保留或省略。独立的本地密码记录移入或复制到可写的内部 KeePass 时，可保留密码历史；Monica 读回核对后才处理移动来源。其他不支持的组合不会启用保留选项，复制始终保留来源。
+
 - **Bitwarden 同步确认与部分失败**：上传请求与本地确认复用已验证的账号身份，覆盖登录、笔记、银行卡和身份条目；身份在上传前独立保存，单条不可读时仍下载其他可读条目；上传或下载未完成时保留上次成功时间。待创建的登录记录如回读不完整、匹配不唯一或仍有进行中的写入回执，会保留待办，不再发送创建请求。服务器返回不同账号时需要重新登录（[PR #202](https://github.com/Monica-Pass/Monica/pull/202)）。
 
 - **Bitwarden 新格式兼容**：支持 Type 7 的 XChaCha20-Poly1305、XAES-256-GCM 及第 1 版整条加密记录的读取与保留原格式编辑（登录、笔记、银行卡、身份、SSH 密钥）；保留未知数据和原密文，旧 Type 2 路径继续使用。修复随机重新加密后密码历史的匹配与删除确认。尚不执行账号安全状态升级或自动转换密码库；新版整条记录的跨库复制、迁移在不能完整保留数据时会拒绝，来源保留，同账号文件夹移动继续可用。
@@ -38,6 +42,10 @@
 - **移动数据保护**（[PR #201](https://github.com/Monica-Pass/Monica/pull/201)）：确认只覆盖已显示的条目、内容类型和目标格式，新出现的降级需要另行确认；取消后中止后续删除。KeePass 跨库操作拒绝无法保留的原生引用，移动前检查字段、历史、自动输入及分组中的引用；复制后来源修订变化或锁定时保留原数据。标准 OTP 缺少 Monica 专用绑定 JSON 不再阻断无关条目移动；损坏的已有绑定信息仍阻止操作。
 
 ## English
+
+- **Details, settings and vault creation:** Long passwords expand in the original detail layout and disappear immediately when hidden. Passwords and verification codes use a shared touch menu. Switch between QR and barcode in one sheet. Settings search opens from the bottom corner and follows the keyboard. KeePass creation rises into view; vault cards, advanced options, unlock methods and Tiga modes animate as you interact.
+
+- **Cross-vault moves and copies:** Review affected data before writing, with separate choices to keep or omit it. Independent local password records can carry their history to a writable internal KeePass file. Monica reads it back before retiring a moved source. Unsupported destinations cannot offer preservation; copies always leave the original intact.
 
 - **Bitwarden acknowledgment and partial failures**: Upload requests and local acknowledgments reuse a validated account identity for logins, notes, cards and identities. Identity is saved before uploads, independently of full-sync success. Readable items still sync when another item cannot be read. Failed uploads or incomplete downloads preserve the previous success time. Pending login creates with incomplete or ambiguous readback, or an explicit write still in progress, remain queued without another POST. A different account in the server profile requires signing in again ([PR #202](https://github.com/Monica-Pass/Monica/pull/202)).
 

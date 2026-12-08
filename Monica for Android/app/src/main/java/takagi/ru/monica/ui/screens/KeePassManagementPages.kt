@@ -264,7 +264,16 @@ internal fun KeePassExpressiveManagementDashboard(
             }
         } else {
             items(orderedDatabases, key = { it.id }) { database ->
-                ReorderableItem(reorderState, key = database.id, enabled = !savingOrder) { dragging ->
+                ReorderableItem(
+                    reorderState,
+                    key = database.id,
+                    enabled = !savingOrder,
+                    animateItemModifier = if (reorderState.isAnyItemDragging && motionEnabled) {
+                        Modifier.animateItem()
+                    } else {
+                        Modifier
+                    },
+                ) { dragging ->
                     val elevation by animateDpAsState(
                         targetValue = if (dragging) 10.dp else 0.dp,
                         animationSpec = if (motionEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
@@ -700,6 +709,7 @@ private fun KeePassExpressiveVaultCard(
                     DatabaseManagementTogglePill(
                         expanded = expanded,
                         motion = motion,
+                        modifier = Modifier.testTag("keepass_database_toggle_${database.id}"),
                         onClick = { expanded = !expanded },
                     )
                 }
@@ -780,7 +790,11 @@ private fun KeePassExpressiveVaultCard(
             }
 
             // Expanded expressive body
-            DatabaseManagementExpandableBody(motion = motion) {
+            DatabaseManagementExpandableBody(
+                motion = motion,
+                interactive = expanded,
+                modifier = Modifier.testTag("keepass_database_body_${database.id}"),
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

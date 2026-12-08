@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">Kopieren bestätigen</string>
+    <string name="transfer_design_move_title">Zu erhaltende Daten auswählen</string>
+    <string name="transfer_design_affected">Betroffene Einträge: %1$d</string>
+    <string name="transfer_design_preserve">Als kompatible Daten behalten</string>
+    <string name="transfer_design_supported">Monica kann diese Daten wiederherstellen. Andere Apps erkennen sie möglicherweise nicht.</string>
+    <string name="transfer_design_unavailable">Dieses Ziel kann diese Daten nicht sicher erhalten.</string>
+    <string name="transfer_design_copy_kept">Die Originale bleiben im Quelltresor.</string>
+    <string name="transfer_design_move_verified">Die Originale werden erst nach Prüfung des Ziels entfernt.</string>
+    <string name="transfer_design_copy_omission">Diese Daten fehlen in der Kopie. Die Originale bleiben erhalten.</string>
+    <string name="transfer_design_move_loss">Diese Daten werden ausgelassen und die Originale entfernt.</string>
+    <string name="transfer_design_preserve_copy">Behalten und kopieren</string>
+    <string name="transfer_design_preserve_move">Behalten und verschieben</string>
+    <string name="transfer_design_omit_copy">Trotzdem kopieren</string>
+    <string name="transfer_design_omit_move">Trotzdem verschieben</string>
+</resources>

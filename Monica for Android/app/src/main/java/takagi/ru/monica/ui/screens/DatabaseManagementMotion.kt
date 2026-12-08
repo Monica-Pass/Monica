@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationEndReason
@@ -50,6 +51,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.material3.toPath
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -79,6 +81,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
@@ -94,6 +98,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,6 +113,9 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
@@ -116,18 +124,58 @@ import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.scale.LocalInterfaceScaleMoving
 
-private const val ManagementSpatialStiffness = 410f
-private const val ManagementExpressiveStiffness = 420f
-private const val ManagementExpressiveDamping = 0.78f
-private const val ManagementVisibilityThreshold = 0.001f
+internal const val ManagementSpatialStiffness = 410f
+internal const val ManagementExpressiveStiffness = 420f
+internal const val ManagementExpressiveDamping = 0.78f
+internal const val ManagementVisibilityThreshold = 0.001f
 
 internal val DatabaseManagementGroupOuterRadius = 24.dp
 internal val DatabaseManagementGroupInnerRadius = 6.dp
 internal val DatabaseManagementPressedRadius = 14.dp
 
 @Composable
+internal fun rememberSystemAnimatorsEnabled(): Boolean {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var enabled by remember { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
+                enabled = ValueAnimator.areAnimatorsEnabled()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    return enabled
+}
+
+@Composable
+internal fun rememberDatabaseManagementForeground(): Boolean {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var foreground by remember(lifecycle) {
+        mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, _ ->
+            foreground = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    return foreground
+}
+
+/**
+ * Local spring permission for vault management cards, forms, and selectors.
+ * Intentionally decoupled from [LocalReduceAnimations] (which `MainActivity` fixes to `true`
+ * as a global shared-transition / lookahead guard), while strictly honoring the user's
+ * in-app reduced-motion preference, OS animator scale, and live DPI-scale drag lock.
+ */
+@Composable
 internal fun databaseManagementMotionEnabled(): Boolean =
-    LocalExpansionAnimationsEnabled.current && !LocalReduceAnimations.current && !LocalInterfaceScaleMoving.current
+    LocalExpansionAnimationsEnabled.current &&
+        !LocalInterfaceScaleMoving.current &&
+        rememberSystemAnimatorsEnabled()
 
 /**
  * Page-level Material 3 Expressive backdrop color matching Bitwarden settings:
@@ -337,7 +385,7 @@ internal fun Modifier.animateDatabaseContentSize(
         stiffness = ManagementSpatialStiffness,
     ),
 ): Modifier {
-    val motion = databaseManagementMotionEnabled()
+    val motion = databaseManagementMotionEnabled() && !LocalReduceAnimations.current
     if (!motion) return this
     return this
         .then(if (clipped) Modifier.clipToBounds() else Modifier)
@@ -459,10 +507,13 @@ private class DatabaseSizeAnimationNode(
  * with a softly cushioned expressive spring (polygon morphing, medallion rotation, chevron turn)
  * on one [MutableTransitionState] so interruptions reverse cleanly from live position and velocity.
  */
+// A numeric frame sample for instrumentation; accessibility reads the control's action label.
+internal val VaultMotionProgress = SemanticsPropertyKey<Float>("VaultMotionProgress")
+
 @Stable
 internal class DatabaseManagementExpansionMotion(
-    private val enabled: Boolean,
-    private val targetExpanded: Boolean,
+    internal val enabled: Boolean,
+    internal val targetExpanded: Boolean,
     private val spatialState: State<Float>,
     private val expressiveState: State<Float>,
     private val visibility: MutableTransitionState<Boolean>,
@@ -475,6 +526,10 @@ internal class DatabaseManagementExpansionMotion(
 
     val retainsBody: Boolean
         get() = if (enabled) visibility.currentState || visibility.targetState || !visibility.isIdle else targetExpanded
+
+    val isMoving: Boolean
+        get() = enabled && !visibility.isIdle
+
 }
 
 @Composable
@@ -544,16 +599,24 @@ internal fun Modifier.databaseManagementHeaderMotion(
     return graphicsLayer {
         val remaining = 1f - motion.spatialProgress()
         val shrink = when {
-            title && editorial -> 0.12f
+            title && editorial -> 0.14f
             title -> 0.05f
-            else -> (0.025f + 0.007f * depth).coerceAtMost(0.05f)
+            else -> (0.03f + 0.008f * depth).coerceAtMost(0.055f)
         }
         val scale = 1f - shrink * remaining
         scaleX = scale
         scaleY = scale
         transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0f)
-        val xShiftDp = if (title && editorial) 4.dp else if (title) 2.5.dp else 1.5.dp
-        val yShiftDp = if (title && editorial) 5.dp else if (title) 2.dp else (2.5f + 1.0f * depth).dp
+        val xShiftDp = when {
+            title && editorial -> 4.dp
+            title -> 2.5.dp
+            else -> (2.5f - 0.4f * depth).coerceAtLeast(1f).dp
+        }
+        val yShiftDp = when {
+            title && editorial -> 6.dp
+            title -> 2.dp
+            else -> (3.5f + 1.2f * depth).dp
+        }
         translationX = dirSign * xShiftDp.toPx() * remaining
         translationY = yShiftDp.toPx() * remaining
     }
@@ -567,7 +630,7 @@ internal fun Modifier.databaseManagementStaggerEntrance(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     return graphicsLayer {
         val p = motion.spatialProgress()
-        val start = (0.07f + stage * 0.09f).coerceAtMost(0.42f)
+        val start = (0.08f + stage * 0.09f).coerceAtMost(0.42f)
         val end = (0.72f + stage * 0.11f).coerceAtMost(0.98f)
         val eased = dbMgmtSmoothstep(start, end, p)
         alpha = eased
@@ -583,20 +646,40 @@ internal fun Modifier.databaseManagementStaggerEntrance(
 /**
  * Single measured height reveal sharing the header's critically damped spatial spring so the
  * container, header, inner content, and following items in scroll containers glide in exact lockstep.
+ *
+ * When [interactive] is `false` (during collapse), pointer events and accessibility actions inside
+ * the collapsing body are blocked immediately while the body smoothly finishes closing.
  */
 @Composable
 internal fun DatabaseManagementExpandableBody(
     motion: DatabaseManagementExpansionMotion,
     modifier: Modifier = Modifier,
+    interactive: Boolean = motion.targetExpanded,
+    fadeContent: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     if (!motion.retainsBody) return
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val bodyModifier = if (interactive) {
+        Modifier.fillMaxWidth()
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {}
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        event.changes.forEach { it.consume() }
+                    }
+                }
+            }
+    }
     Layout(
         modifier = modifier
             .fillMaxWidth()
             .clipToBounds(),
-        content = { Box(Modifier.fillMaxWidth()) { content() } },
+        content = { Box(bodyModifier) { content() } },
     ) { measurables, constraints ->
         val body = measurables.single().measure(
             constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity),
@@ -608,9 +691,11 @@ internal fun DatabaseManagementExpandableBody(
                 val scale = 0.97f + 0.03f * p
                 scaleX = scale
                 scaleY = scale
-                alpha = dbMgmtSmoothstep(0.02f, 0.65f, p)
+                if (fadeContent) {
+                    alpha = dbMgmtSmoothstep(0.02f, 0.65f, p)
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                }
                 transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0f)
-                compositingStrategy = CompositingStrategy.ModulateAlpha
             }
         }
     }
@@ -630,6 +715,8 @@ internal fun DatabaseManagementAnimatedReveal(
     DatabaseManagementExpandableBody(
         motion = motion,
         modifier = modifier,
+        interactive = visible,
+        fadeContent = true,
         content = content,
     )
 }
@@ -853,7 +940,10 @@ internal fun DatabaseManagementTogglePill(
                 onClickLabel = description,
                 onClick = onClick,
             )
-            .semantics { this.contentDescription = description }
+            .semantics {
+                this.contentDescription = description
+                this[VaultMotionProgress] = motion.spatialProgress()
+            }
     } else {
         modifier
             .size(36.dp)

@@ -1,129 +1,212 @@
 package takagi.ru.monica.ui.components
 
-import android.graphics.Bitmap
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.data.model.PasswordContentBlocks
 import takagi.ru.monica.data.model.PasswordQrTemplate
+import takagi.ru.monica.ui.icons.MonicaIcons
+import takagi.ru.monica.utils.ClipboardUtils
 
-/** Display-only: format selection and resolved secrets never enter the saved content envelope. */
+/**
+ * Expressive bottom-anchored QR / Code 128 sheet for QR content blocks.
+ * Display-only: format selection, resolved secrets, and bitmaps never enter saved state or storage.
+ */
 @Composable
-internal fun PasswordQrBarcodePreview(block: PasswordContentBlocks.Block) {
+internal fun PasswordQrCodeDetailSheet(
+    stored: PasswordContentBlocks.Stored,
+    block: PasswordContentBlocks.Block,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     val readValues by rememberUpdatedState(LocalQrTemplateActions.current?.read)
-    var value by remember(block.raw) { mutableStateOf<String?>(null) }
-    var resolutionError by remember(block.raw) { mutableStateOf<String?>(null) }
-    var format by rememberSaveable(block.id) { mutableStateOf(FieldBarcodeFormat.QR_CODE) }
-    val density = LocalDensity.current
-    var widthPx by remember { mutableIntStateOf(0) }
-    val availableWidth = with(density) {
-        (widthPx - 2 * BarcodePreviewCardPadding.roundToPx() -
-            2 * BarcodePreviewPaperPadding.roundToPx()).coerceAtLeast(0)
-    }
-    var rendered by remember(value, format, availableWidth) { mutableStateOf(FieldBarcodeRender(loading = true)) }
-    LaunchedEffect(block.raw) {
+    var resolvedValue by remember(stored.token, block.raw) { mutableStateOf<String?>(null) }
+    var resolutionError by remember(stored.token, block.raw) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(stored.token, block.raw) {
+        resolvedValue = null
+        resolutionError = null
         try {
-            val values = if (PasswordQrTemplate.isTemplate(block)) requireNotNull(readValues).invoke()
-                else PasswordQrTemplate.Values(emptyMap())
-            value = withContext(Dispatchers.Default) { PasswordQrTemplate.resolve(block, values) }
+            val values = if (PasswordQrTemplate.isTemplate(block)) {
+                requireNotNull(readValues).invoke()
+            } else {
+                PasswordQrTemplate.Values(emptyMap())
+            }
+            resolvedValue = withContext(Dispatchers.Default) { PasswordQrTemplate.resolve(block, values) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (cause: Exception) {
-            resolutionError = if (cause is PasswordQrTemplate.Invalid)
+            resolutionError = if (cause is PasswordQrTemplate.Invalid) {
                 context.getString(R.string.qr_template_field_error, cause.field)
-            else context.getString(R.string.qr_template_error)
-        }
-    }
-    LaunchedEffect(value, format, availableWidth) {
-        val content = value ?: return@LaunchedEffect
-        if (availableWidth > 0) rendered = withContext(Dispatchers.Default) {
-            encodeFieldBarcode(content, format, availableWidth)
-        }
-    }
-
-    val scope = rememberCoroutineScope()
-    var exportBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    var saveError by remember { mutableStateOf(false) }
-    // The system picker also works on Android 8/9 without broad storage permissions.
-    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
-        val snapshot = exportBitmap
-        exportBitmap = null
-        if (uri != null) scope.launch {
-            saving = true
-            try {
-                withContext(Dispatchers.IO) {
-                    requireNotNull(snapshot)
-                    requireNotNull(context.contentResolver.openOutputStream(uri)).use {
-                        check(snapshot.compress(Bitmap.CompressFormat.PNG, 100, it))
-                    }
-                }
-                Toast.makeText(context, R.string.common_account_saved, Toast.LENGTH_SHORT).show()
-            } catch (cancelled: CancellationException) { throw cancelled
-            } catch (_: Exception) { saveError = true
-            } finally { saving = false }
-        }
-    }
-
-    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            FieldBarcodeFormat.entries.forEachIndexed { index, option ->
-                SegmentedButton(selected = format == option, onClick = { format = option },
-                    shape = SegmentedButtonDefaults.itemShape(index, FieldBarcodeFormat.entries.size),
-                    modifier = Modifier.testTag("qr_content_format_${option.name}")) {
-                    Text(stringResource(option.labelRes))
-                }
+            } else {
+                context.getString(R.string.qr_template_error)
             }
         }
-        val bitmap = rendered.bitmap
-        val imageModifier = if (format == FieldBarcodeFormat.QR_CODE)
-            Modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f)
-        else Modifier.fillMaxWidth().height(with(density) {
-            ((bitmap?.height ?: 360) + 2 * BarcodePreviewPaperPadding.roundToPx()).toDp()
-        })
-        BarcodePreviewCard(bitmap = bitmap,
-            contentDescription = stringResource(format.labelRes), imageModifier = imageModifier,
-            modifier = Modifier.testTag("qr_content_preview").onSizeChanged { widthPx = it.width }) {
-            val error = resolutionError
-            if (error == null && rendered.loading) {
-                Box(imageModifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            } else Text(error ?: stringResource(when {
-                rendered.needsWiderScreen -> R.string.field_barcode_linear_too_wide
-                format == FieldBarcodeFormat.CODE_128 -> R.string.field_barcode_linear_failed
-                else -> R.string.content_block_qr_error
-            }), modifier = Modifier.padding(16.dp).testTag("qr_content_error"),
-                color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-        }
-        FilledTonalButton(onClick = {
-            exportBitmap = bitmap
-            saveError = false
-            exporter.launch(if (format == FieldBarcodeFormat.QR_CODE) "Monica_QR.png" else "Monica_Barcode.png")
-        }, enabled = bitmap != null && !saving, modifier = Modifier.align(Alignment.End).testTag("qr_content_save_image")) {
-            Icon(Icons.Default.SaveAlt, null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.save))
-        }
-        if (saveError) Text(stringResource(R.string.content_block_save_error), color = MaterialTheme.colorScheme.error)
     }
+
+    val title = block.title.ifBlank { stringResource(block.kind.labelRes()) }
+    val displayKeys = remember(block.raw) {
+        PasswordContentBlocks.editableKeys(block.kind).filter { key -> block.value(key).isNotEmpty() }
+    }
+    val revealedFields = remember(stored.token) { mutableStateMapOf<String, Boolean>() }
+    var activeFieldMenu by remember(stored.token) { mutableStateOf<Pair<String, IntOffset?>?>(null) }
+
+    CodeViewerBottomSheet(
+        sessionKey = stored.token to block.raw,
+        title = title,
+        value = resolvedValue,
+        resolutionError = resolutionError,
+        onDismiss = {
+            revealedFields.clear()
+            activeFieldMenu = null
+            onDismiss()
+        },
+        sheetTestTag = "content_block_detail_sheet",
+        qrErrorRes = R.string.content_block_qr_error,
+        persistFormatEnumOnly = false,
+        showSaveAction = true,
+        onPauseHideSecrets = {
+            revealedFields.clear()
+            activeFieldMenu = null
+        },
+        extraContent = if (displayKeys.isNotEmpty()) {
+            { tonalPanelColor ->
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    displayKeys.forEachIndexed { index, key ->
+                        val rawValue = block.value(key)
+                        val label = stringResource(fieldLabel(key))
+                        val isSecret = secretField(key)
+                        val revealed = revealedFields[key] == true
+                        val shape = entryGroupShape(index, displayKeys.size)
+                        val revealMotion = if (isSecret) {
+                            rememberSecretRevealMotion(expanded = revealed, stateKey = "${stored.token}:$key")
+                        } else {
+                            null
+                        }
+
+                        Surface(
+                            color = tonalPanelColor,
+                            shape = shape,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(shape)
+                                .touchFieldMenuTrigger(
+                                    label = label,
+                                    onOpen = { anchor -> activeFieldMenu = key to anchor },
+                                )
+                                .testTag("block_detail_$key"),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                if (isSecret && revealMotion != null) {
+                                    ExpandableSecretSlot(
+                                        revealed = revealed,
+                                        motion = revealMotion,
+                                        stateKey = "${stored.token}:$key",
+                                        collapsedContent = {
+                                            SingleLineSecretMaskText(
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        },
+                                        expandedContent = {
+                                            Text(
+                                                text = rawValue,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontFamily = FontFamily.Monospace,
+                                                    textDirection = TextDirection.Ltr,
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        },
+                                    )
+                                } else {
+                                    Text(
+                                        text = rawValue,
+                                        maxLines = if (revealed) Int.MAX_VALUE else 4,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                activeFieldMenu?.let { (key, anchor) ->
+                    val rawValue = block.value(key)
+                    val label = stringResource(fieldLabel(key))
+                    val revealed = revealedFields[key] == true
+                    val copyLabel = stringResource(R.string.copy)
+                    val toggleLabel = stringResource(if (revealed) R.string.hide_password else R.string.show_password)
+
+                    TouchFieldMenu(
+                        anchor = anchor,
+                        title = label,
+                        groups = listOf(
+                            listOf(
+                                FieldMenuAction(
+                                    id = "copy",
+                                    label = copyLabel,
+                                    icon = MonicaIcons.Action.copy,
+                                    onClick = {
+                                        ClipboardUtils.copyToClipboard(context, rawValue, label, sensitive = true)
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.copied, label),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    },
+                                ),
+                            ),
+                            listOf(
+                                FieldMenuAction(
+                                    id = "toggle_visibility",
+                                    label = toggleLabel,
+                                    icon = if (revealed) {
+                                        MonicaIcons.Security.visibilityOff
+                                    } else {
+                                        MonicaIcons.Security.visibility
+                                    },
+                                    onClick = { revealedFields[key] = !revealed },
+                                ),
+                            ),
+                        ),
+                        onDismiss = { activeFieldMenu = null },
+                    )
+                }
+            }
+        } else {
+            null
+        },
+    )
 }

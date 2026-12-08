@@ -2,8 +2,12 @@ package takagi.ru.monica.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -22,6 +26,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.*
@@ -31,8 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -158,7 +166,21 @@ internal fun MdbxUnlockMethodSection(
     val motion = rememberDatabaseManagementExpansionMotion(expanded)
     val motionEnabled = databaseManagementMotionEnabled()
     val colors = MaterialTheme.colorScheme
+    val focusManager = LocalFocusManager.current
     val colorSpec = if (motionEnabled) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
+    val headerInteractionSource = remember { MutableInteractionSource() }
+    val headerPressed by headerInteractionSource.collectIsPressedAsState()
+    val containerShape = rememberDatabaseManagementInteractiveShape(
+        radii = DatabaseManagementCornerRadii.uniform(
+            when {
+                embedded -> 16.dp
+                expanded -> 28.dp
+                else -> 24.dp
+            }
+        ),
+        pressed = headerPressed,
+        pressedRadius = if (embedded) 12.dp else 18.dp,
+    )
     val containerBg by animateColorAsState(
         targetValue = if (embedded) {
             databaseManagementTintedInnerTileColor(emphasized = expanded)
@@ -190,14 +212,37 @@ internal fun MdbxUnlockMethodSection(
         MdbxUnlockMethod.DEVICE_KEY to strings.get(R.string.mdbx_ui_unlock_device_key)
     )
     val selected = methods.firstOrNull { it.first == unlockMethod } ?: methods.first()
-    val headerShape = if (embedded) MdbxFieldShape else MdbxPanelShape
+    val toggleLabel = if (expanded) {
+        strings.get(R.string.mdbx_ui_collapse_unlock_methods)
+    } else {
+        strings.get(R.string.mdbx_ui_expand_unlock_methods)
+    }
 
-    val content: @Composable ColumnScope.() -> Unit = {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = containerShape,
+        color = containerBg,
+        contentColor = colors.onSurface,
+    ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .mdbxClickable(shape = headerShape) { expanded = !expanded }
+                    .testTag("mdbx_unlock_method_toggle")
+                    .clip(containerShape)
+                    .semantics {
+                        this[VaultMotionProgress] = motion.spatialProgress()
+                    }
+                    .clickable(
+                        role = Role.Button,
+                        interactionSource = headerInteractionSource,
+                        indication = ripple(color = colors.primary),
+                        onClickLabel = toggleLabel,
+                        onClick = {
+                            if (expanded) focusManager.clearFocus(force = false)
+                            expanded = !expanded
+                        },
+                    )
                     .heightIn(min = 68.dp)
                     .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -234,27 +279,42 @@ internal fun MdbxUnlockMethodSection(
                 DatabaseManagementTogglePill(
                     expanded = expanded,
                     motion = motion,
-                    contentDescription = if (expanded) {
-                        strings.get(R.string.mdbx_ui_collapse_unlock_methods)
-                    } else {
-                        strings.get(R.string.mdbx_ui_expand_unlock_methods)
-                    },
+                    contentDescription = toggleLabel,
                 )
             }
-            DatabaseManagementExpandableBody(motion = motion) {
+            DatabaseManagementExpandableBody(
+                motion = motion,
+                interactive = expanded,
+                modifier = Modifier.testTag("mdbx_unlock_method_body"),
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)
-                        .databaseManagementStaggerEntrance(motion, stage = 0),
+                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(DatabaseManagementGroupSpacing),
                 ) {
                     methods.forEachIndexed { index, (method, icon, description) ->
                         val isSelected = unlockMethod == method
-                        val optionShape = settingsSectionItemShape(index, methods.size)
+                        val optionInteraction = remember(method) { MutableInteractionSource() }
+                        val optionPressed by optionInteraction.collectIsPressedAsState()
+                        val optionRadii = if (isSelected) {
+                            DatabaseManagementCornerRadii.uniform(16.dp)
+                        } else {
+                            DatabaseManagementCornerRadii.vertical(
+                                first = index == 0,
+                                last = index == methods.lastIndex,
+                                outer = 16.dp,
+                                inner = 6.dp,
+                            )
+                        }
+                        val optionShape = rememberDatabaseManagementInteractiveShape(
+                            radii = optionRadii,
+                            pressed = optionPressed,
+                            pressedRadius = 11.dp,
+                        )
                         val optionBg by animateColorAsState(
                             targetValue = if (isSelected) {
-                                colors.secondaryContainer
+                                colors.primaryContainer
                             } else if (embedded) {
                                 databaseManagementCardSurfaceColor()
                             } else {
@@ -263,8 +323,24 @@ internal fun MdbxUnlockMethodSection(
                             animationSpec = colorSpec,
                             label = "mdbxUnlockOptionBg_${method.name}",
                         )
+                        val optionTitleColor by animateColorAsState(
+                            targetValue = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
+                            animationSpec = colorSpec,
+                            label = "mdbxUnlockOptionTitle_${method.name}",
+                        )
+                        val optionDescColor by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                colors.onPrimaryContainer.copy(alpha = 0.85f)
+                            } else {
+                                colors.onSurfaceVariant
+                            },
+                            animationSpec = colorSpec,
+                            label = "mdbxUnlockOptionDesc_${method.name}",
+                        )
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .databaseManagementStaggerEntrance(motion, stage = index),
                             shape = optionShape,
                             color = optionBg,
                         ) {
@@ -274,7 +350,7 @@ internal fun MdbxUnlockMethodSection(
                                     .clip(optionShape)
                                     .selectable(
                                         selected = isSelected,
-                                        interactionSource = null,
+                                        interactionSource = optionInteraction,
                                         indication = ripple(color = colors.primary),
                                         role = Role.RadioButton,
                                         onClick = {
@@ -282,6 +358,7 @@ internal fun MdbxUnlockMethodSection(
                                             expanded = false
                                         }
                                     )
+                                    .testTag("mdbx_unlock_option_${method.name}")
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -289,7 +366,7 @@ internal fun MdbxUnlockMethodSection(
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
-                                    tint = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                                    tint = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Column(
@@ -300,42 +377,36 @@ internal fun MdbxUnlockMethodSection(
                                         text = titles[method].orEmpty(),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (isSelected) colors.onSecondaryContainer else colors.onSurface,
+                                        color = optionTitleColor,
                                     )
                                     Text(
                                         text = description,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (isSelected) {
-                                            colors.onSecondaryContainer.copy(alpha = 0.85f)
-                                        } else {
-                                            colors.onSurfaceVariant
-                                        },
+                                        color = optionDescColor,
                                     )
                                 }
-                                RadioButton(
-                                    selected = isSelected,
-                                    onClick = null,
-                                )
+                                if (isSelected) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = colors.primary,
+                                        contentColor = colors.onPrimary,
+                                        modifier = Modifier.size(22.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
-
-    if (embedded) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MdbxFieldShape,
-            color = containerBg,
-        ) { Column(content = content) }
-    } else {
-        MdbxCard(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = containerBg),
-            content = content
-        )
     }
 }
 

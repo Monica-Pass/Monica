@@ -879,8 +879,9 @@ internal fun PasswordBatchMoveSheet(
                     ).show()
                     onSelectionCleared()
                 }
-                val passwordTargetOverrides = try {
-                    requirePortableBitwardenBatchSources(context, effectiveAction, target, selectedEntries, aggregateSelection)
+                // Resolving a missing category can create a folder in the destination. Defer it
+                // until both the mapping review and any separate attachment prompt are accepted.
+                suspend fun resolveApprovedFolders(): Map<Long, UnifiedMoveCategoryTarget> =
                     if (preserveSourceCategories) {
                         resolvePasswordBatchPreservedCategoryTargets(
                             entries = selectedEntries,
@@ -893,7 +894,26 @@ internal fun PasswordBatchMoveSheet(
                     } else {
                         emptyMap()
                     }
+                try {
+                    requirePortableBitwardenBatchSources(context, effectiveAction, target, selectedEntries, aggregateSelection)
+                    // Category overrides remain in this same vault. The history writer currently
+                    // needs an existing, fixed target; it cannot create a reviewed folder tree.
+                    val fixedHistoryTarget = !preserveSourceCategories || selectedEntries.all { it.categoryId == null }
+                    if (reviewPasswordTransferBeforeWrite(context, viewModel, sourceDeleteGate, target, emptyMap(),
+                            selectedEntries, effectiveAction, passwordOnly = !hasMixedSelection && fixedHistoryTarget)) {
+                        onProgressUpdate(totalCount, totalCount)
+                        PasswordBatchTransferNotificationHelper.showCompleted(context, notificationId, effectiveAction, totalCount, 0)
+                        PasswordBatchTransferProgressTracker.complete(effectiveAction, targetLabel, totalCount)
+                        Toast.makeText(context, formatBatchResultToast(context, totalCount, 0), Toast.LENGTH_SHORT).show()
+                        transferProgress = null
+                        return@launch
+                    }
+                } catch (error: PasswordMoveAbortedSourcesPreservedException) {
+                    abortMoveWithSourcesPreserved()
+                    return@launch
                 } catch (error: CancellationException) {
+                    PasswordBatchTransferProgressTracker.clear()
+                    PasswordBatchTransferNotificationHelper.cancel(context, notificationId)
                     throw error
                 } catch (error: Exception) {
                     PasswordBatchTransferNotificationHelper.showCompleted(
@@ -966,6 +986,7 @@ internal fun PasswordBatchMoveSheet(
                                 return@launch
                             }
                             try {
+                                val passwordTargetOverrides = resolveApprovedFolders()
                                 val targetFolderId = when (target) {
                                     is UnifiedMoveCategoryTarget.BitwardenFolderTarget -> target.folderId
                                     else -> ""
@@ -1056,6 +1077,7 @@ internal fun PasswordBatchMoveSheet(
                     }
                 }
                 try {
+                    val passwordTargetOverrides = resolveApprovedFolders()
                     val targetBitwardenVault = bitwardenMoveTargetVaultId?.let { vaultId ->
                         bitwardenVaults.firstOrNull { it.id == vaultId }
                             ?: error("Bitwarden target vault is missing")
@@ -1093,6 +1115,7 @@ internal fun PasswordBatchMoveSheet(
                             passwordTargetOverrides = passwordTargetOverrides,
                             onProgress = onProgressUpdate,
                             sourceDeleteGate = sourceDeleteGate,
+                            alreadyReviewed = true,
                             onCopyDegradations = { report ->
                                 showPasswordBatchCopyDegradationToast(context, report)
                             },

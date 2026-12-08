@@ -10,7 +10,10 @@ import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import takagi.ru.monica.ui.common.layout.readableWidth
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,6 +31,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -35,24 +39,34 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
+import kotlinx.coroutines.flow.first
 import takagi.ru.monica.BuildConfig
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 import takagi.ru.monica.ui.components.MonicaExpandableContent
 import takagi.ru.monica.ui.components.BottomNavConfigRow
 import takagi.ru.monica.ui.components.MonicaExpansionChevron
@@ -114,7 +128,11 @@ internal fun settingsSectionItemShape(index: Int, totalItems: Int): RoundedCorne
 private fun visibleSettingsIndex(vararg precedingItems: Boolean): Int =
     precedingItems.count { it }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalSharedTransitionApi::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -175,8 +193,13 @@ fun SettingsScreen(
     var previewFeaturesExpanded by remember { mutableStateOf(false) }
     var developerPasswordInput by remember { mutableStateOf("") }
     var developerPasswordError by remember { mutableStateOf(false) }
+    var settingsSearchOpen by rememberSaveable { mutableStateOf(false) }
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
-    var settingsSearchFocused by remember { mutableStateOf(false) }
+    var requestKeyboardOnOpen by remember { mutableStateOf(false) }
+    var searchOpenEpoch by remember { mutableIntStateOf(0) }
+    val resultsListState = rememberLazyListState()
+    val searchFocusRequester = remember { FocusRequester() }
+    val blurState = rememberSettingsBackdropBlurState()
 
     val startUpdateCheck: () -> Unit = { updateController?.checkManually() }
 
@@ -312,15 +335,54 @@ fun SettingsScreen(
     val languageSubtitle = getLanguageDisplayName(settings.language, context)
 
     val searchNavigation = LocalSettingsSearchNavigation.current
-    val searchFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    val searchKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val isSettingsSearchActive = settingsSearchFocused || settingsSearchQuery.isNotEmpty()
-    val closeSettingsSearch: () -> Unit = {
-        settingsSearchQuery = ""
-        searchFocusManager.clearFocus()
-        searchKeyboard?.hide()
+    val searchFocusManager = LocalFocusManager.current
+    val searchKeyboard = LocalSoftwareKeyboardController.current
+    val motionEnabled = localExpressiveMotionEnabled() && !settings.reduceAnimations
+    val expandProgress by animateFloatAsState(
+        targetValue = if (settingsSearchOpen) 1f else 0f,
+        animationSpec = if (motionEnabled) {
+            spring(
+                dampingRatio = 1f,
+                stiffness = 460f,
+                visibilityThreshold = 0.001f,
+            )
+        } else {
+            snap()
+        },
+        label = "settingsSearchExpand",
+    )
+    val openSettingsSearch: () -> Unit = {
+        if (!settingsSearchOpen) {
+            settingsSearchQuery = ""
+        }
+        requestKeyboardOnOpen = true
+        settingsSearchOpen = true
+        searchOpenEpoch += 1
     }
-    BackHandler(enabled = isSettingsSearchActive, onBack = closeSettingsSearch)
+    val closeSettingsSearch: () -> Unit = {
+        requestKeyboardOnOpen = false
+        searchFocusManager.clearFocus(force = true)
+        searchKeyboard?.hide()
+        settingsSearchOpen = false
+    }
+    BackHandler(enabled = settingsSearchOpen, onBack = closeSettingsSearch)
+
+    LaunchedEffect(settingsSearchOpen, searchOpenEpoch, requestKeyboardOnOpen) {
+        if (settingsSearchOpen && requestKeyboardOnOpen) {
+            snapshotFlow { expandProgress > 0.25f }.first { it }
+            withFrameNanos { }
+            searchFocusRequester.requestFocus()
+            searchKeyboard?.show()
+        }
+    }
+
+    LaunchedEffect(settingsSearchOpen) {
+        if (!settingsSearchOpen) {
+            snapshotFlow { expandProgress <= 0.001f }.first { it }
+            settingsSearchQuery = ""
+        }
+    }
+
     val searchLocale = LocalConfiguration.current.locales.toLanguageTags()
     val searchEntries = remember(context, searchLocale, settings.isPlusActivated) {
         settingsSearchEntries(context, settings.isPlusActivated)
@@ -328,8 +390,11 @@ fun SettingsScreen(
     val searchResults = remember(settingsSearchQuery, searchEntries) {
         searchSettings(searchEntries, settingsSearchQuery)
     }
+    val groupedSearchResults = remember(searchResults) {
+        groupSettingsSearchResults(searchResults)
+    }
     val showMonicaPlusCard = !settings.isPlusActivated
-    val showSecurityAnalysisCard = settingsSearchQuery.isBlank()
+    val showSecurityAnalysisCard = settings.isPlusActivated
     val showMasterPasswordLockingItem = true
     val showScreenshotProtectionItem = true
     val showPermissionManagementItem = true
@@ -364,16 +429,61 @@ fun SettingsScreen(
         with(density) { SecurityAnalysisPullMaxDistance.toPx() }
     }
     val securityPullState = rememberPullToActionState(
-        enabled = settingsSearchQuery.isBlank(),
+        enabled = settings.isPlusActivated && !settingsSearchOpen,
         triggerDistance = securityPullTriggerDistance,
         maxDragDistance = securityPullMaxDistance,
         onTriggered = onSecurityAnalysis,
         canStartPull = { scrollState.value == 0 }
     )
 
+    var hostBottomInsetPx by remember { mutableFloatStateOf(0f) }
+    val rawImeBottomPx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        WindowInsets.imeAnimationTarget.getBottom(density).toFloat()
+    } else {
+        WindowInsets.ime.getBottom(density).toFloat()
+    }
+    LaunchedEffect(rawImeBottomPx) {
+        if (rawImeBottomPx > 0f) requestKeyboardOnOpen = false
+    }
+    val systemNavBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
+    val remainingSystemNavBottomPx = (systemNavBottomPx - hostBottomInsetPx).coerceAtLeast(0f)
+    val remainingImeBottomPx = (rawImeBottomPx - hostBottomInsetPx).coerceAtLeast(0f)
+    val collapsedDockBottomPx = remainingSystemNavBottomPx + with(density) { 16.dp.toPx() }
+    val dockTargetPx = when {
+        !settingsSearchOpen -> collapsedDockBottomPx
+        requestKeyboardOnOpen && rawImeBottomPx == 0f -> collapsedDockBottomPx
+        else -> maxOf(remainingImeBottomPx, remainingSystemNavBottomPx) + with(density) { 12.dp.toPx() }
+    }
+    val currentDockBottomPx by animateFloatAsState(
+        targetValue = dockTargetPx,
+        animationSpec = if (motionEnabled) {
+            spring(
+                dampingRatio = 1f,
+                stiffness = if (settingsSearchOpen) 100f else 460f,
+                visibilityThreshold = 0.5f,
+            )
+        } else {
+            snap()
+        },
+        label = "settingsSearchDockPosition",
+    )
+    val currentDockBottomDp = with(density) { currentDockBottomPx.toDp() }
+    val homeBottomSpacerDp = with(density) {
+        (remainingSystemNavBottomPx + 96.dp.toPx()).toDp()
+    }
+    val resultsBottomContentPadding = currentDockBottomDp + 84.dp
+    val showResultsLayer = settingsSearchQuery.isNotBlank() && (settingsSearchOpen || expandProgress > 0.01f)
+    val resultsAlpha = if (settingsSearchQuery.isNotBlank()) expandProgress.coerceIn(0f, 1f) else 0f
+    val blurInvalidationRead: () -> Int = {
+        val homeTick = scrollState.value
+        val resultsTick = resultsListState.firstVisibleItemIndex * 100_000 + resultsListState.firstVisibleItemScrollOffset
+        val queryTick = settingsSearchQuery.hashCode() * 31 + (expandProgress * 1000f).toInt()
+        homeTick xor resultsTick xor queryTick
+    }
+
     Scaffold(
         contentWindowInsets = if (showTopBar) {
-            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
         } else {
             WindowInsets(0, 0, 0, 0)
         },
@@ -393,11 +503,11 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(onClick = {
-                            if (isSettingsSearchActive) closeSettingsSearch() else onNavigateBack()
+                            if (settingsSearchOpen) closeSettingsSearch() else onNavigateBack()
                         }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = context.getString(R.string.back))
                         }
-                        
+
                         Text(
                             text = context.getString(R.string.settings_title),
                             style = MaterialTheme.typography.titleLarge,
@@ -405,14 +515,19 @@ fun SettingsScreen(
                                 .weight(1f)
                                 .padding(start = 8.dp)
                         )
-                        
-                        // 安全分析图标
-                        IconButton(onClick = onSecurityAnalysis) {
-                            Icon(
-                                Icons.Default.Shield,
-                                contentDescription = context.getString(R.string.security_analysis),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+
+                        // 安全分析图标（仅 Plus 激活态且非搜索态显示）
+                        if (settings.isPlusActivated && !settingsSearchOpen) {
+                            IconButton(
+                                onClick = onSecurityAnalysis,
+                                modifier = Modifier.testTag("settings_toolbar_security_analysis")
+                            ) {
+                                Icon(
+                                    Icons.Default.Shield,
+                                    contentDescription = context.getString(R.string.security_analysis),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }
@@ -421,62 +536,67 @@ fun SettingsScreen(
             {}
         }
     ) { paddingValues ->
-        Column(
+        val topInset = paddingValues.calculateTopPadding()
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .readableWidth()
-                .nestedScroll(securityPullState.nestedScrollConnection)
-                .verticalScroll(scrollState)
-        ) {
-            // Top padding spacer for edge-to-edge scrolling
-            Spacer(modifier = Modifier.height(paddingValues.calculateTopPadding()))
-
-            if (showSecurityAnalysisCard) {
-                SecurityAnalysisPullCard(
-                    pullOffset = securityPullState.currentOffset,
-                    triggerDistance = securityPullTriggerDistance,
-                    isArmed = securityPullState.isArmed,
-                    onOpen = onSecurityAnalysis,
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .then(getSharedModifier("security_analysis_card"))
-                )
-            }
-
-            SettingsSearchField(
-                query = settingsSearchQuery,
-                onQueryChange = { settingsSearchQuery = it },
-                active = isSettingsSearchActive,
-                onClose = closeSettingsSearch,
-                modifier = Modifier.onFocusChanged { settingsSearchFocused = it.isFocused }
-            )
-
-            if (settingsSearchQuery.isNotBlank()) {
-                SettingsSearchResults(searchResults) { result ->
-                    searchFocusManager.clearFocus()
-                    searchKeyboard?.hide()
-                    checkNotNull(searchNavigation) { "Settings search requires navigation" }.open(result)
+                .onGloballyPositioned { coords ->
+                    val root = coords.findRootCoordinates()
+                    val measured = (root.size.height - coords.boundsInRoot().bottom).coerceAtLeast(0f)
+                    if (kotlin.math.abs(measured - hostBottomInsetPx) > 0.5f) {
+                        hostBottomInsetPx = measured
+                    }
                 }
-            } else {
-            batchDeleteProgress?.let { progress ->
-                PasswordBatchDeleteProgressCard(progress = progress)
-            }
+        ) {
+            // Layer 1: Scrollable settings home & search results recorded into offscreen GraphicsLayer for API 31+ blur.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .recordSettingsBackdropForBlur(blurState)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .readableWidth()
+                        .nestedScroll(securityPullState.nestedScrollConnection)
+                        .verticalScroll(scrollState, enabled = !settingsSearchOpen)
+                        .then(if (settingsSearchOpen) Modifier.clearAndSetSemantics { } else Modifier)
+                ) {
+                    // Top padding spacer for edge-to-edge scrolling
+                    Spacer(modifier = Modifier.height(topInset + 4.dp))
 
-            batchTransferProgress?.let { progress ->
-                PasswordBatchTransferProgressCard(progress = progress)
-            }
+                    // Single top hero slot: exclusively Security Analysis (Plus active) OR Monica Plus card (Plus inactive).
+                    if (showSecurityAnalysisCard) {
+                        SecurityAnalysisPullCard(
+                            pullOffset = securityPullState.currentOffset,
+                            triggerDistance = securityPullTriggerDistance,
+                            isArmed = securityPullState.isArmed,
+                            onOpen = onSecurityAnalysis,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .testTag("settings_analysis_card")
+                                .then(getSharedModifier("security_analysis_card"))
+                        )
+                    } else if (showMonicaPlusCard) {
+                        takagi.ru.monica.ui.components.MonicaPlusCard(
+                            isPlusActivated = settings.isPlusActivated,
+                            onClick = {
+                                android.util.Log.d("SettingsScreen", "Monica Plus card clicked")
+                                onNavigateToMonicaPlus()
+                            },
+                            modifier = Modifier
+                                .testTag("settings_plus_card")
+                                .then(getSharedModifier("monica_plus_card"))
+                        )
+                    }
 
-            // Monica Plus card is moved to Extensions page after activation.
-            if (showMonicaPlusCard) {
-                takagi.ru.monica.ui.components.MonicaPlusCard(
-                    isPlusActivated = settings.isPlusActivated,
-                    onClick = {
-                        android.util.Log.d("SettingsScreen", "Monica Plus card clicked")
-                        onNavigateToMonicaPlus()
-                    },
-                    modifier = getSharedModifier("monica_plus_card")
-                )
-            }
+                    batchDeleteProgress?.let { progress ->
+                        PasswordBatchDeleteProgressCard(progress = progress)
+                    }
+
+                    batchTransferProgress?.let { progress ->
+                        PasswordBatchTransferProgressCard(progress = progress)
+                    }
 
             if (showSecuritySection) {
                 SettingsSection(title = securityTitle) {
@@ -823,12 +943,66 @@ fun SettingsScreen(
                 }
             }
 
-            } // Regular settings are hidden while search results are displayed.
+                    Spacer(modifier = Modifier.height(homeBottomSpacerDp))
+                }
 
-            Spacer(modifier = Modifier.height(32.dp))
-            
-            // Bottom padding spacer for edge-to-edge scrolling
-            Spacer(modifier = Modifier.height(paddingValues.calculateBottomPadding()))
+                // Gentle focus scrim when search dock is open with empty query; tapping dismisses search.
+                if (settingsSearchOpen && settingsSearchQuery.isBlank()) {
+                    val scrimInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.08f * expandProgress))
+                            .testTag("settings_search_scrim")
+                            .clickable(
+                                interactionSource = scrimInteraction,
+                                indication = null,
+                                onClick = closeSettingsSearch,
+                            ),
+                    )
+                }
+
+                // Compact search results overlay (recorded into blurState so results blur behind the dock).
+                if (showResultsLayer) {
+                    SettingsSearchResultsOverlay(
+                        query = settingsSearchQuery,
+                        groupedSections = groupedSearchResults,
+                        listState = resultsListState,
+                        topContentPadding = topInset,
+                        bottomContentPadding = resultsBottomContentPadding,
+                        onSelectResult = select@{ result ->
+                            if (!settingsSearchOpen) return@select
+                            if (result.setting == Setting.SECURITY_ANALYSIS && !settings.isPlusActivated) {
+                                return@select
+                            }
+                            searchFocusManager.clearFocus(force = true)
+                            searchKeyboard?.hide()
+                            checkNotNull(searchNavigation) { "Settings search requires navigation" }.open(result)
+                        },
+                        modifier = Modifier
+                            .graphicsLayer { alpha = resultsAlpha }
+                            .then(if (!settingsSearchOpen) Modifier.clearAndSetSemantics { } else Modifier),
+                    )
+                }
+            }
+
+            // Layer 2: Floating Search FAB <-> Gaussian-Blurred Bottom Search Dock.
+            SettingsFloatingSearchDock(
+                searchOpen = settingsSearchOpen,
+                expandProgress = expandProgress,
+                query = settingsSearchQuery,
+                blurState = blurState,
+                focusRequester = searchFocusRequester,
+                drawInvalidationRead = blurInvalidationRead,
+                onOpenSearch = openSettingsSearch,
+                onQueryChange = { settingsSearchQuery = it },
+                onCloseSearch = closeSettingsSearch,
+                onSubmitSearch = { searchKeyboard?.hide() },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .readableWidth()
+                    .padding(bottom = currentDockBottomDp),
+            )
         }
     }
     

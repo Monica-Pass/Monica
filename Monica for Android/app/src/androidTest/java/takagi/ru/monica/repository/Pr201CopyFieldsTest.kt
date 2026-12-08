@@ -54,6 +54,7 @@ class Pr201CopyFieldsTest {
                 password = f.security.encryptData("synthetic previous"), lastUsedAt = java.util.Date(1700000000000L)))
             val history = repository.getPasswordHistoryByEntryIdSync(sourceId).single()
             val destination = if (keepass) f.keepass() else if (!local) f.bitwarden() else null
+            if (keepass) DatabaseManagerRepository(f.context).keepass.openNativeBrowser(requireNotNull(destination).databaseId).getOrThrow()
             if (native) {
                 val id = requireNotNull(destination).databaseId
                 requireNotNull(vm.monicaKeePassStore).refresh(id)
@@ -64,9 +65,22 @@ class Pr201CopyFieldsTest {
                 local -> UnifiedMoveCategoryTarget.Uncategorized
                 else -> UnifiedMoveCategoryTarget.BitwardenVaultTarget(requireNotNull(destination).databaseId)
             }
+            var mappingReviews = 0
+            val gate = takagi.ru.monica.ui.password.PasswordMoveSourceDeleteGate(reviewDecision = { report, copy, canPreserve ->
+                assertTrue(copy)
+                assertTrue(keepass)
+                assertFalse(canPreserve) // Custom fields use the original writer; history is explicitly omitted.
+                assertTrue(report.degradations.any { it.entryId == sourceId &&
+                    it.role == takagi.ru.monica.domain.entrymapping.EntryFieldRole.PASSWORD_HISTORY })
+                assertTrue(f.keepassEntries(requireNotNull(destination).databaseId).isEmpty())
+                mappingReviews++
+                takagi.ru.monica.ui.password.MappingTransferDecision.OMIT
+            }) { error("Copy must never request a source deletion") }
             val result = executeMixedPasswordBatchMove(f.context, UnifiedMoveAction.COPY, target,
                 listOf(source), PasswordBatchAggregateSelection(), emptyList(), emptyList(), keepassVm,
-                f.security, vm, PasswordBatchMoveViewModels(), BitwardenRepository.getInstance(f.context))
+                f.security, vm, PasswordBatchMoveViewModels(), BitwardenRepository.getInstance(f.context),
+                sourceDeleteGate = gate)
+            assertEquals(if (keepass) 1 else 0, mappingReviews)
             if (duplicateFields) {
                 assertEquals(result.toString(), 0, result.successCount)
                 assertEquals(1, result.failedCount)

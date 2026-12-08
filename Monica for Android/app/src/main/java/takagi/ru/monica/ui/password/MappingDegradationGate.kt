@@ -7,6 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,6 +26,7 @@ import takagi.ru.monica.domain.entrymapping.VaultWriteTarget
 import takagi.ru.monica.keepass.KeePassMonicaPasswordStore
 import takagi.ru.monica.repository.MdbxNativeCommitStateUnknownException
 import takagi.ru.monica.repository.PasswordMoveBindingRestoreResult
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.collectEntryMappingDegradationReport
 import takagi.ru.monica.viewmodel.PasswordViewModel
 
@@ -80,9 +86,13 @@ private fun findInThrowableChain(
 }
 
 /** 门挂起提示（沿 `AttachmentAwareMovePrompt` 的 CompletableDeferred<Boolean> 模式）。 */
+enum class MappingTransferDecision { CANCEL, OMIT, PRESERVE }
+
 data class MappingDegradationGatePrompt(
     val summary: MappingDegradationSummary,
-    val response: CompletableDeferred<Boolean>,
+    val isCopy: Boolean,
+    val canPreserve: Boolean,
+    val response: CompletableDeferred<MappingTransferDecision>,
 )
 
 /**
@@ -90,7 +100,7 @@ data class MappingDegradationGatePrompt(
  * 执行流经 [awaitSourceDeleteConfirmation] 挂起。任何 dismissal 路由（返回键、
  * 点遮罩、取消按钮、宿主因自动锁定离开组合）一律 complete(false) = 中止。
  */
-class MappingDegradationGate {
+class MappingDegradationGate(private val lockGeneration: StateFlow<Long> = SessionManager.lockGeneration) {
     private val promptMutex = Mutex()
 
     var prompt by mutableStateOf<MappingDegradationGatePrompt?>(null)
@@ -99,14 +109,36 @@ class MappingDegradationGate {
     /** 降级为空 → 不弹确认直达（返回 true）；否则挂起等待用户决策。 */
     suspend fun awaitSourceDeleteConfirmation(report: MappingDegradationReport): Boolean {
         if (report.isEmpty) return true
+        return review(report, isCopy = false, canPreserve = false) == MappingTransferDecision.OMIT
+    }
+
+    internal suspend fun review(report: MappingDegradationReport, isCopy: Boolean, canPreserve: Boolean): MappingTransferDecision {
+        require(!report.isEmpty)
+        val generation = lockGeneration.value
         return promptMutex.withLock {
-            val response = CompletableDeferred<Boolean>()
+            if (generation != lockGeneration.value) return@withLock MappingTransferDecision.CANCEL
+            val response = CompletableDeferred<MappingTransferDecision>()
             prompt = MappingDegradationGatePrompt(
                 summary = buildMappingDegradationSummary(report),
+                isCopy = isCopy,
+                canPreserve = canPreserve,
                 response = response,
             )
             try {
-                response.await()
+                // A lock can stop Compose frames before the dialog's onDispose is called.
+                coroutineScope {
+                    val revocation = launch(start = CoroutineStart.UNDISPATCHED) {
+                        lockGeneration.first { it != generation }
+                        response.complete(MappingTransferDecision.CANCEL)
+                    }
+                    try {
+                        val decision = response.await()
+                        check(decision != MappingTransferDecision.PRESERVE || canPreserve)
+                        if (generation == lockGeneration.value) decision else MappingTransferDecision.CANCEL
+                    } finally {
+                        revocation.cancel()
+                    }
+                }
             } finally {
                 prompt = null
             }
@@ -116,11 +148,29 @@ class MappingDegradationGate {
 
 /** Reuse approval only for the exact entry/role/format scope already presented. */
 class PasswordMoveSourceDeleteGate(
+    private val reviewDecision: (suspend (MappingDegradationReport, Boolean, Boolean) -> MappingTransferDecision)? = null,
     private val confirmDecision: suspend (MappingDegradationReport) -> Boolean,
 ) {
     private val mutex = Mutex()
     private val approved = mutableSetOf<Triple<Long, EntryFieldRole, VaultWriteTarget>>()
     private var aborted = false
+
+    internal suspend fun reviewBeforeWrite(report: MappingDegradationReport, isCopy: Boolean, canPreserve: Boolean): MappingTransferDecision {
+        require(!report.isEmpty)
+        return mutex.withLock {
+            if (aborted) return@withLock MappingTransferDecision.CANCEL
+            val result = reviewDecision?.invoke(report, isCopy, canPreserve)
+                ?: if (confirmDecision(report)) MappingTransferDecision.OMIT else MappingTransferDecision.CANCEL
+            when (result) {
+                MappingTransferDecision.CANCEL -> aborted = true
+                MappingTransferDecision.OMIT -> if (!isCopy) report.degradations.forEach {
+                    approved += Triple(it.entryId, it.role, it.target)
+                }
+                MappingTransferDecision.PRESERVE -> check(canPreserve)
+            }
+            result
+        }
+    }
 
     suspend fun confirm(report: MappingDegradationReport): Boolean = mutex.withLock {
         if (aborted) return@withLock false
@@ -200,7 +250,7 @@ suspend fun collectPasswordMappingDegradationReport(
 
 /** 执行流持有的删源确认门与组合宿主门状态的桥接（宿主侧统一经此构造）。 */
 fun MappingDegradationGate.asSourceDeleteGate(): PasswordMoveSourceDeleteGate =
-    PasswordMoveSourceDeleteGate { report -> awaitSourceDeleteConfirmation(report) }
+    PasswordMoveSourceDeleteGate(reviewDecision = ::review) { report -> awaitSourceDeleteConfirmation(report) }
 
 /** 降级确认门对话框宿主：三处宿主（Sheet/ListContent/VaultV2Pane）统一渲染。 */
 @Composable
@@ -210,8 +260,8 @@ fun MappingDegradationGateHost(gate: MappingDegradationGate) {
         // 组合时的 DisposableEffect 兜底同一条取消/回滚路径（R8）。
         MappingDegradationConfirmDialog(
             prompt = gatePrompt,
-            onConfirm = { gatePrompt.response.complete(true) },
-            onDismiss = { gatePrompt.response.complete(false) },
+            onConfirm = { decision -> gatePrompt.response.complete(decision) },
+            onDismiss = { gatePrompt.response.complete(MappingTransferDecision.CANCEL) },
         )
     }
 }

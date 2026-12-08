@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">复制前确认</string>
+    <string name="transfer_design_move_title">选择保留方式</string>
+    <string name="transfer_design_affected">受影响条目：%1$d</string>
+    <string name="transfer_design_preserve">保留为兼容数据</string>
+    <string name="transfer_design_supported">Monica 可以还原这些内容，其他应用可能无法识别。</string>
+    <string name="transfer_design_unavailable">当前目标无法安全保留这些内容。</string>
+    <string name="transfer_design_copy_kept">原条目仍保留在来源库中。</string>
+    <string name="transfer_design_move_verified">核验目标库后才会移除原条目。</string>
+    <string name="transfer_design_copy_omission">受影响的内容不会进入副本，原条目仍然保留。</string>
+    <string name="transfer_design_move_loss">受影响的内容不会保存，原条目也会移除。</string>
+    <string name="transfer_design_preserve_copy">保留并复制</string>
+    <string name="transfer_design_preserve_move">保留并移动</string>
+    <string name="transfer_design_omit_copy">仍要复制</string>
+    <string name="transfer_design_omit_move">仍要移动</string>
+</resources>

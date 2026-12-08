@@ -1,7 +1,18 @@
 package takagi.ru.monica.ui.screens
 
+import androidx.annotation.StringRes
+import takagi.ru.monica.R
 import java.text.Normalizer
 import java.util.Locale
+
+internal enum class SettingsSearchCategory(@get:StringRes val titleRes: Int) {
+    SECURITY(R.string.security),
+    DATA_MANAGEMENT(R.string.data_management),
+    APPEARANCE(R.string.theme),
+    ABOUT(R.string.about),
+    DEVELOPER(R.string.developer_settings),
+    TOP_ENTRY(R.string.settings_title),
+}
 
 internal data class SettingsSearchEntry(
     val id: String,
@@ -11,9 +22,17 @@ internal data class SettingsSearchEntry(
     val route: String,
     val focusTitleRes: Int = 0,
     val keywords: String = "",
+    val setting: Setting? = null,
+    val category: SettingsSearchCategory = SettingsSearchCategory.TOP_ENTRY,
+    val shortLocation: String = "",
 )
 
-private fun normalizeSettingsQuery(value: String): String =
+internal data class GroupedSettingsSearchResults(
+    val category: SettingsSearchCategory,
+    val items: List<SettingsSearchEntry>,
+)
+
+internal fun normalizeSettingsQuery(value: String): String =
     Normalizer.normalize(value, Normalizer.Form.NFKC).lowercase(Locale.ROOT).trim()
 
 internal fun searchSettings(entries: List<SettingsSearchEntry>, query: String): List<SettingsSearchEntry> {
@@ -38,4 +57,15 @@ internal fun searchSettings(entries: List<SettingsSearchEntry>, query: String): 
         }
         entry to rank
     }.sortedBy { it.second }.map { it.first }.distinctBy { it.id }
+}
+
+internal fun groupSettingsSearchResults(
+    results: List<SettingsSearchEntry>,
+): List<GroupedSettingsSearchResults> {
+    if (results.isEmpty()) return emptyList()
+    val byCategory = results.groupBy { it.category }
+    return SettingsSearchCategory.entries.mapNotNull { category ->
+        val items = byCategory[category]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        GroupedSettingsSearchResults(category = category, items = items)
+    }
 }

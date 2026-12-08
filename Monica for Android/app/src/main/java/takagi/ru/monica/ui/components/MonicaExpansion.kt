@@ -29,6 +29,12 @@ import takagi.ru.monica.ui.scale.LocalInterfaceScaleMoving
  */
 val LocalExpansionAnimationsEnabled = staticCompositionLocalOf { true }
 
+/** Local motion is independent of MainActivity's shared-transition/lookahead safeguard. */
+@Composable
+internal fun localExpressiveMotionEnabled(): Boolean =
+    LocalExpansionAnimationsEnabled.current && !LocalInterfaceScaleMoving.current &&
+        android.animation.ValueAnimator.areAnimatorsEnabled()
+
 /**
  * Reveals a section below a fixed header, keeping the outgoing content until collapse finishes.
  * Put the body's padding/spacing inside [content] so it contracts with the body. The containing

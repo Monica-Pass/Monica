@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">Potwierdź kopiowanie</string>
+    <string name="transfer_design_move_title">Wybierz dane do zachowania</string>
+    <string name="transfer_design_affected">Liczba wpisów: %1$d</string>
+    <string name="transfer_design_preserve">Zachowaj jako zgodne dane</string>
+    <string name="transfer_design_supported">Monica może przywrócić te dane. Inne aplikacje mogą ich nie rozpoznać.</string>
+    <string name="transfer_design_unavailable">W tym miejscu nie można bezpiecznie zachować tych danych.</string>
+    <string name="transfer_design_copy_kept">Oryginały pozostaną w sejfie źródłowym.</string>
+    <string name="transfer_design_move_verified">Oryginały zostaną usunięte dopiero po sprawdzeniu miejsca docelowego.</string>
+    <string name="transfer_design_copy_omission">Kopia nie będzie zawierać tych danych. Oryginały pozostaną.</string>
+    <string name="transfer_design_move_loss">Te dane zostaną pominięte, a oryginały usunięte.</string>
+    <string name="transfer_design_preserve_copy">Zachowaj i kopiuj</string>
+    <string name="transfer_design_preserve_move">Zachowaj i przenieś</string>
+    <string name="transfer_design_omit_copy">Kopiuj mimo to</string>
+    <string name="transfer_design_omit_move">Przenieś mimo to</string>
+</resources>

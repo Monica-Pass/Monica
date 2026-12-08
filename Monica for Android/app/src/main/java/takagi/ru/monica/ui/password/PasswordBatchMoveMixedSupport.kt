@@ -224,9 +224,19 @@ internal suspend fun executeMixedPasswordBatchMove(
     passwordTargetOverrides: Map<Long, UnifiedMoveCategoryTarget> = emptyMap(),
     onProgress: ((Int, Int) -> Unit)? = null,
     sourceDeleteGate: PasswordMoveSourceDeleteGate? = null,
+    alreadyReviewed: Boolean = false,
     onCopyDegradations: (MappingDegradationReport) -> Unit = {}
 ): MixedPasswordBatchMoveResult {
     requirePortableBitwardenBatchSources(context, action, target, selectedEntries, aggregateSelection, passwordTargetOverrides)
+    val reviewAction = if (shouldForceSupplementaryKeePassCopy(action, aggregateSelection.hasKeePassOwned, target))
+        UnifiedMoveAction.COPY else resolvePasswordBatchMoveAction(action, selectedEntries, target).effectiveAction
+    if (!alreadyReviewed && reviewPasswordTransferBeforeWrite(context, viewModel, sourceDeleteGate, target,
+            passwordTargetOverrides, selectedEntries, reviewAction, passwordOnly = !aggregateSelection.hasItems)) {
+        onProgress?.invoke(selectedEntries.size, selectedEntries.size)
+        return MixedPasswordBatchMoveResult(selectedEntries.size, 0, 0, emptyList(),
+            sourceDeletedCount = if (reviewAction == UnifiedMoveAction.MOVE) selectedEntries.size else 0,
+            sourceRetainedCount = if (reviewAction == UnifiedMoveAction.COPY) selectedEntries.size else 0)
+    }
     if (
         passwordTargetOverrides.isNotEmpty() &&
         target !is UnifiedMoveCategoryTarget.MdbxDatabaseTarget &&
@@ -315,6 +325,7 @@ internal suspend fun executeMixedPasswordBatchMove(
                     },
                     // 单决策门复用：各部分流内删源点不再重复弹门。
                     sourceDeleteGate = sourceDeleteGate,
+                    alreadyReviewed = true,
                     onCopyDegradations = onCopyDegradations,
                 )
             } catch (error: PasswordMoveRollbackIncompleteException) {

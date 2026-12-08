@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">Konfirmasi penyalinan</string>
+    <string name="transfer_design_move_title">Pilih data yang disimpan</string>
+    <string name="transfer_design_affected">Entri yang terpengaruh: %1$d</string>
+    <string name="transfer_design_preserve">Simpan sebagai data kompatibel</string>
+    <string name="transfer_design_supported">Monica dapat memulihkan data ini. Aplikasi lain mungkin tidak mengenalinya.</string>
+    <string name="transfer_design_unavailable">Tujuan ini tidak dapat menyimpan data ini dengan aman.</string>
+    <string name="transfer_design_copy_kept">Entri asli tetap berada di brankas sumber.</string>
+    <string name="transfer_design_move_verified">Entri asli baru dihapus setelah tujuan diverifikasi.</string>
+    <string name="transfer_design_copy_omission">Data ini tidak disertakan dalam salinan. Entri asli tetap disimpan.</string>
+    <string name="transfer_design_move_loss">Data ini dilewati dan entri asli dihapus.</string>
+    <string name="transfer_design_preserve_copy">Simpan dan salin</string>
+    <string name="transfer_design_preserve_move">Simpan dan pindahkan</string>
+    <string name="transfer_design_omit_copy">Tetap salin</string>
+    <string name="transfer_design_omit_move">Tetap pindahkan</string>
+</resources>

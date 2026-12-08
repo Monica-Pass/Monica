@@ -52,20 +52,28 @@ class SettingsSecurityPullCardGuardTest {
     }
 
     @Test
-    fun settingsPlacesPullCardBeforeSearchAndUsesTopBoundary() {
+    fun settingsGatesSecurityAnalysisHeroToolbarPullAndUsesFloatingSearchDock() {
         val source = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/screens/SettingsScreen.kt"
         ).readText()
         val cardIndex = source.indexOf("SecurityAnalysisPullCard(")
-        val searchIndex = source.indexOf("SettingsSearchField(")
+        val plusIndex = source.indexOf("MonicaPlusCard(")
+        val dockIndex = source.indexOf("SettingsFloatingSearchDock(")
 
         assertTrue(cardIndex >= 0)
-        assertTrue(searchIndex > cardIndex)
+        assertTrue(plusIndex > cardIndex)
+        assertTrue(dockIndex > plusIndex)
+        assertFalse(source.contains("SettingsSearchField("))
+        assertTrue(source.contains("val showMonicaPlusCard = !settings.isPlusActivated"))
+        assertTrue(source.contains("val showSecurityAnalysisCard = settings.isPlusActivated"))
+        assertTrue(source.contains("if (settings.isPlusActivated && !settingsSearchOpen)"))
         assertTrue(source.contains(".nestedScroll(securityPullState.nestedScrollConnection)"))
         assertTrue(source.contains("canStartPull = { scrollState.value == 0 }"))
-        assertTrue(source.contains("enabled = settingsSearchQuery.isBlank()"))
+        assertTrue(source.contains("enabled = settings.isPlusActivated && !settingsSearchOpen"))
         assertTrue(source.contains("onTriggered = onSecurityAnalysis"))
         assertTrue(source.contains("onOpen = onSecurityAnalysis"))
+        assertTrue(source.contains("if (settingsSearchOpen) Modifier.clearAndSetSemantics { } else Modifier"))
+        assertTrue(source.contains("WindowInsets.imeAnimationTarget"))
         assertFalse(source.contains("// 安全分析入口卡片 - 置顶显示"))
     }
 

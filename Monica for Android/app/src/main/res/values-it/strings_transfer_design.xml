@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">Conferma copia</string>
+    <string name="transfer_design_move_title">Scegli cosa conservare</string>
+    <string name="transfer_design_affected">Voci interessate: %1$d</string>
+    <string name="transfer_design_preserve">Conserva come dati compatibili</string>
+    <string name="transfer_design_supported">Monica può ripristinare questi dati. Altre app potrebbero non riconoscerli.</string>
+    <string name="transfer_design_unavailable">Questa destinazione non può conservare questi dati in modo sicuro.</string>
+    <string name="transfer_design_copy_kept">Le voci originali resteranno nella cassaforte di origine.</string>
+    <string name="transfer_design_move_verified">Gli originali saranno rimossi solo dopo la verifica della destinazione.</string>
+    <string name="transfer_design_copy_omission">Questi dati saranno esclusi dalla copia. Gli originali resteranno.</string>
+    <string name="transfer_design_move_loss">Questi dati saranno esclusi e gli originali rimossi.</string>
+    <string name="transfer_design_preserve_copy">Conserva e copia</string>
+    <string name="transfer_design_preserve_move">Conserva e sposta</string>
+    <string name="transfer_design_omit_copy">Copia comunque</string>
+    <string name="transfer_design_omit_move">Sposta comunque</string>
+</resources>

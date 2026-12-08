@@ -1,0 +1,16 @@
+<resources>
+    <string name="transfer_design_copy_title">複製前請定</string>
+    <string name="transfer_design_move_title">擇所留者</string>
+    <string name="transfer_design_affected">所涉條目：%1$d</string>
+    <string name="transfer_design_preserve">以相容資料存之</string>
+    <string name="transfer_design_supported">Monica 能復原之，他程式或不識。</string>
+    <string name="transfer_design_unavailable">目的庫未能安存此等內容。</string>
+    <string name="transfer_design_copy_kept">原條目仍存於來源庫。</string>
+    <string name="transfer_design_move_verified">驗明目的庫後，方移去原條目。</string>
+    <string name="transfer_design_copy_omission">副本略此等內容，原條目猶存。</string>
+    <string name="transfer_design_move_loss">此等內容將略，原條目亦將移去。</string>
+    <string name="transfer_design_preserve_copy">保留並複製</string>
+    <string name="transfer_design_preserve_move">保留並移動</string>
+    <string name="transfer_design_omit_copy">仍複製</string>
+    <string name="transfer_design_omit_move">仍移動</string>
+</resources>

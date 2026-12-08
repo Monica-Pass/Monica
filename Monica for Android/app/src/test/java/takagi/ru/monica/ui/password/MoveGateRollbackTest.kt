@@ -5,6 +5,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -96,14 +98,14 @@ class MoveGateRollbackTest {
 
     @Test
     fun `empty degradation skips the dialog entirely`() = runBlocking {
-        val gate = MappingDegradationGate()
+        val gate = MappingDegradationGate(MutableStateFlow(0L))
         assertTrue(gate.awaitSourceDeleteConfirmation(emptyReport))
         assertNull("空降级不得挂起确认门", gate.prompt)
     }
 
     @Test
     fun `non-empty degradation suspends until the user resolves the prompt`() = runBlocking {
-        val gate = MappingDegradationGate()
+        val gate = MappingDegradationGate(MutableStateFlow(0L))
         coroutineScope {
             var resolved = false
             val job = launch {
@@ -113,7 +115,7 @@ class MoveGateRollbackTest {
             // 确认回调触发前：提示未决，流程不得继续（删源不发生）。
             assertFalse(resolved)
             assertEquals(1, gate.prompt!!.summary.degradedEntryCount)
-            gate.prompt!!.response.complete(true)
+            gate.prompt!!.response.complete(MappingTransferDecision.OMIT)
             job.join()
             assertTrue(resolved)
             assertNull("决策后提示必须清空", gate.prompt)
@@ -123,7 +125,7 @@ class MoveGateRollbackTest {
     @Test
     fun `concurrent non-empty reports cannot overwrite the active prompt`() = runBlocking {
         coroutineScope {
-            val gate = MappingDegradationGate()
+            val gate = MappingDegradationGate(MutableStateFlow(0L))
             var firstConfirmed = false
             var secondConfirmed = false
             val first = launch {
@@ -138,12 +140,12 @@ class MoveGateRollbackTest {
             }
             assertSame("第二个报告不得覆盖首个提示", firstPrompt, gate.prompt)
 
-            firstPrompt.response.complete(true)
+            firstPrompt.response.complete(MappingTransferDecision.OMIT)
             first.join()
             withPolling { gate.prompt != null && gate.prompt !== firstPrompt }
             val secondPrompt = requireNotNull(gate.prompt)
             assertEquals("entry-two", secondPrompt.summary.entryLines.single().entryTitle)
-            secondPrompt.response.complete(true)
+            secondPrompt.response.complete(MappingTransferDecision.OMIT)
             second.join()
 
             assertTrue(firstConfirmed)
@@ -157,15 +159,29 @@ class MoveGateRollbackTest {
         // onDismissRequest 与取消按钮都走 onDismiss = complete(false) 同一入口 ——
         // 断言结果一致：中止 + 提示清空。
         coroutineScope {
-            val gate = MappingDegradationGate()
+            val gate = MappingDegradationGate(MutableStateFlow(0L))
             var confirmed: Boolean? = null
             val job = launch { confirmed = gate.awaitSourceDeleteConfirmation(degradeReport) }
             withPolling { gate.prompt != null }
-            gate.prompt!!.response.complete(false)
+            gate.prompt!!.response.complete(MappingTransferDecision.CANCEL)
             job.join()
             assertEquals(false, confirmed)
             assertNull(gate.prompt)
         }
+    }
+
+    @Test
+    fun `lock cancels an active and a queued review even without a Compose frame`() = runBlocking {
+        val generation = MutableStateFlow(7L)
+        val gate = MappingDegradationGate(generation)
+        val first = async(start = CoroutineStart.UNDISPATCHED) { gate.review(degradeReport, true, true) }
+        val prompt = requireNotNull(gate.prompt)
+        val queued = async(start = CoroutineStart.UNDISPATCHED) { gate.review(secondDegradeReport, false, false) }
+        generation.value++
+        assertEquals(MappingTransferDecision.CANCEL, first.await())
+        assertEquals(MappingTransferDecision.CANCEL, queued.await())
+        assertFalse(prompt.response.complete(MappingTransferDecision.PRESERVE))
+        assertNull(gate.prompt)
     }
 
     @Test
