@@ -1,0 +1,52 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">Vor dem Löschen der Originale bestätigen</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="one">%1$d Eintrag enthält Semantiken, für die der Ziel-Tresor keinen Kanal bereitstellt. Das Original wird erst nach Ihrer Bestätigung gelöscht.</item>
+        <item quantity="other">%1$d Einträge enthalten Semantiken, für die der Ziel-Tresor keinen Kanal bereitstellt. Die Originale werden erst nach Ihrer Bestätigung gelöscht.</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">Betroffene Einträge anzeigen</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="one">%1$d weiterer Eintrag</item>
+        <item quantity="other">%1$d weitere Einträge</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">Trotzdem verschieben</string>
+    <string name="entry_mapping_degradation_dialog_cancel">Abbrechen und Originale behalten</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="one">Kopiert. %1$d Eintrag enthält Semantiken, für die der Ziel-Tresor keinen Kanal bereitstellt.</item>
+        <item quantity="other">Kopiert. %1$d Einträge enthalten Semantiken, für die der Ziel-Tresor keinen Kanal bereitstellt.</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">Verschieben abgebrochen — die ursprünglichen Einträge wurden beibehalten.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Verschieben abgebrochen, aber einige ursprüngliche Eintragszustände konnten nicht wiederhergestellt werden. Laden Sie die Einträge neu und prüfen Sie sie, bevor Sie es erneut versuchen.</string>
+    <string name="entry_mapping_move_source_delete_failed">Verschieben abgeschlossen, aber das Löschen der Originale schlug fehl — Originale bleiben neben den Kopien erhalten.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="one">Teilweise verschoben: gelöschte Quellobjekte: %1$d von %2$d; behalten: %3$d.</item>
+        <item quantity="other">Teilweise verschoben: gelöschte Quellobjekte: %1$d von %2$d; behalten: %3$d.</item>
+    </plurals>
+    <string name="entry_mapping_role_title">Titel</string>
+    <string name="entry_mapping_role_username">Benutzername</string>
+    <string name="entry_mapping_role_password">Passwort</string>
+    <string name="entry_mapping_role_url">Webadresse</string>
+    <string name="entry_mapping_role_notes">Notizen</string>
+    <string name="entry_mapping_role_totp">Authenticator (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">Benutzerdefinierte Felder</string>
+    <string name="entry_mapping_role_content_extensions">Erweiterte Inhalte</string>
+    <string name="entry_mapping_role_attachment">Anhänge</string>
+    <string name="entry_mapping_role_password_history">Passwort-Verlauf</string>
+    <string name="entry_mapping_role_ssh_key">SSH-Schlüssel</string>
+    <string name="entry_mapping_role_wifi">WLAN-Einstellungen</string>
+    <string name="entry_mapping_role_sso">SSO-Anbieter</string>
+    <string name="entry_mapping_role_passkey">Passkey-Bindungen</string>
+    <string name="entry_mapping_role_icon">Eigenes Symbol</string>
+    <string name="entry_mapping_role_favorite">Favorit</string>
+    <string name="entry_mapping_role_sort_order">Sortierung</string>
+    <string name="entry_mapping_role_archived">Archivierungsstatus</string>
+    <string name="entry_mapping_role_category">Kategorie</string>
+    <string name="entry_mapping_role_entry_uuid">Eintrags-ID (UUID)</string>
+    <string name="entry_mapping_role_link_refs">Eintrags-Links</string>
+    <string name="entry_mapping_role_bound_relations">Verknüpfte Elemente</string>
+</resources>

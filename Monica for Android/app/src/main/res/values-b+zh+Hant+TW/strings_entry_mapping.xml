@@ -1,0 +1,48 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">刪除原始條目之前請先確認</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="other">%1$d 個條目攜帶目標庫沒有對應通道的語義。確認後才會刪除原始條目。</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">檢視受影響條目</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="other">另有 %1$d 個條目</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">仍要移動</string>
+    <string name="entry_mapping_degradation_dialog_cancel">取消並保留原始條目</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="other">已複製。%1$d 個條目攜帶目標庫沒有對應通道的語義。</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">已取消移動——原始條目已保留。</string>
+    <string name="entry_mapping_move_rollback_incomplete">已取消移動，但部分原始條目狀態無法還原。請重新載入並檢視條目後再重試。</string>
+    <string name="entry_mapping_move_source_delete_failed">移動已完成，但刪除原始條目失敗——原始條目與副本均已保留。</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="other">部分移動：已刪除 %2$d 個來源項目中的 %1$d 個；保留 %3$d 個。</item>
+    </plurals>
+    <string name="entry_mapping_role_title">標題</string>
+    <string name="entry_mapping_role_username">使用者名稱</string>
+    <string name="entry_mapping_role_password">密碼</string>
+    <string name="entry_mapping_role_url">網址</string>
+    <string name="entry_mapping_role_notes">備註</string>
+    <string name="entry_mapping_role_totp">驗證器（TOTP）</string>
+    <string name="entry_mapping_role_custom_field">自訂欄位</string>
+    <string name="entry_mapping_role_content_extensions">擴充內容</string>
+    <string name="entry_mapping_role_attachment">附件</string>
+    <string name="entry_mapping_role_password_history">密碼歷史</string>
+    <string name="entry_mapping_role_ssh_key">SSH 金鑰</string>
+    <string name="entry_mapping_role_wifi">Wi-Fi 設定</string>
+    <string name="entry_mapping_role_sso">SSO 提供方</string>
+    <string name="entry_mapping_role_passkey">Passkey 綁定</string>
+    <string name="entry_mapping_role_icon">自訂圖示</string>
+    <string name="entry_mapping_role_favorite">收藏</string>
+    <string name="entry_mapping_role_sort_order">排序值</string>
+    <string name="entry_mapping_role_archived">封存狀態</string>
+    <string name="entry_mapping_role_category">分類</string>
+    <string name="entry_mapping_role_entry_uuid">條目識別碼（UUID）</string>
+    <string name="entry_mapping_role_link_refs">條目連結</string>
+    <string name="entry_mapping_role_bound_relations">關聯條目</string>
+</resources>

@@ -57,6 +57,7 @@ class BitwardenSyncService(
     private val sessionIsActive: ((Long, SymmetricCryptoKey) -> Boolean)? = null,
     private val transportIsActive: ((BitwardenVault) -> Boolean)? = null,
     private val publication: (suspend (BitwardenVault, SymmetricCryptoKey, suspend () -> Unit) -> Unit)? = null,
+    degradationSink: BitwardenMappingDegradationSink? = null,
 ) {
     
     companion object {
@@ -81,7 +82,13 @@ class BitwardenSyncService(
     
     // 多类型 Cipher 同步处理器
     private val cipherSyncProcessor = CipherSyncProcessor(context)
-    private val cipherUploadProcessor = CipherUploadProcessor(context, apiManager, sessionIsActive, transportIsActive)
+    private val cipherUploadProcessor = CipherUploadProcessor(
+        context,
+        apiManager,
+        sessionIsActive,
+        transportIsActive,
+        degradationSink,
+    )
     private val cipherSourceStore = BitwardenCipherSourceStore(context)
     private val passwordHistoryStore by lazy { BitwardenPasswordHistoryStore(context) }
 
@@ -813,11 +820,16 @@ class BitwardenSyncService(
                     ?: "",
                 country = customFields["monica_country"] ?: customFields["country"] ?: "",
                 passkeyBindings = customFields["monica_passkey_bindings"].orEmpty(),
+                // KTD-7 读回补键：新增写通道 WIFI / SSO 的既有读函数补键（R2 边界内）。
+                wifiMetadata = customFields["monica_wifi_data"] ?: "",
+                ssoProvider = customFields["monica_sso_provider"] ?: "",
                 sshKeyData = sshKeyData,
                 loginType = when {
                     takagi.ru.monica.data.model.ApiKeyEntryFields.isApiKey(customFields) -> takagi.ru.monica.data.model.ApiKeyEntryFields.TYPE
                     takagi.ru.monica.data.model.GpgEntryFields.isGpg(customFields) -> "GPG_KEY"
                     isSteamMaFileEntry -> LOGIN_TYPE_STEAM_MAFILE
+                    // monica_login_type 是 Monica 写出侧的权威记录；SSO 值只出自非 SSH 分支。
+                    customFields["monica_login_type"] == "SSO" -> "SSO"
                     sshKeyData.isNotBlank() -> LOGIN_TYPE_SSH_KEY
                     else -> "PASSWORD"
                 },
@@ -2146,12 +2158,6 @@ class BitwardenSyncService(
         BitwardenDiagLogger.append(summary)
     }
 
-    private data class PasswordPlainUploadField(
-        val name: String,
-        val value: String,
-        val type: Int = BitwardenPasswordCustomFieldAdapter.TYPE_TEXT
-    )
-
     private suspend fun buildEncryptedPasswordCustomFields(
         entry: PasswordEntry,
         symmetricKey: SymmetricCryptoKey,
@@ -2180,68 +2186,6 @@ class BitwardenSyncService(
                 type = field.type
             )
         }.ifEmpty { null }
-    }
-
-    private fun buildPasswordSystemFields(entry: PasswordEntry): List<PasswordPlainUploadField> {
-        val fields = mutableListOf<PasswordPlainUploadField>()
-
-        fun addField(
-            name: String,
-            value: String,
-            type: Int = BitwardenPasswordCustomFieldAdapter.TYPE_TEXT
-        ) {
-            if (value.isNotBlank()) {
-                fields += PasswordPlainUploadField(name = name, value = value, type = type)
-            }
-        }
-
-        if (entry.loginType.equals(LOGIN_TYPE_SSH_KEY, ignoreCase = true)) {
-            SshKeyDataCodec.decode(entry.sshKeyData)?.let { ssh ->
-                addField("monica_ssh_algorithm", ssh.algorithm)
-                addField("monica_ssh_key_size", ssh.keySize.takeIf { it > 0 }?.toString().orEmpty())
-                addField("monica_ssh_public_key", ssh.publicKeyOpenSsh)
-                addField(
-                    "monica_ssh_private_key",
-                    ssh.privateKeyOpenSsh,
-                    BitwardenPasswordCustomFieldAdapter.TYPE_HIDDEN
-                )
-                addField("monica_ssh_fingerprint", ssh.fingerprintSha256)
-                addField("monica_ssh_comment", ssh.comment)
-                addField("monica_ssh_format", ssh.format)
-            }
-            addField("monica_login_type", LOGIN_TYPE_SSH_KEY)
-            return fields
-        }
-
-        addField("monica_app_package", entry.appPackageName)
-        addField("appPackageName", entry.appPackageName)
-        addField("monica_app_name", entry.appName)
-        addField("appName", entry.appName)
-        addField("monica_email", entry.email)
-        addField("email", entry.email)
-        addField("monica_phone", entry.phone)
-        addField("phone", entry.phone)
-        addField("monica_address_line", entry.addressLine)
-        addField("monica_city", entry.city)
-        addField("monica_state", entry.state)
-        addField("monica_zip_code", entry.zipCode)
-        addField("monica_country", entry.country)
-        addField("monica_passkey_bindings", entry.passkeyBindings)
-        SshKeyDataCodec.decode(entry.sshKeyData)?.let { ssh ->
-            addField("monica_ssh_algorithm", ssh.algorithm)
-            addField("monica_ssh_key_size", ssh.keySize.takeIf { it > 0 }?.toString().orEmpty())
-            addField("monica_ssh_public_key", ssh.publicKeyOpenSsh)
-            addField("monica_ssh_private_key", ssh.privateKeyOpenSsh)
-            addField("monica_ssh_fingerprint", ssh.fingerprintSha256)
-            addField("monica_ssh_comment", ssh.comment)
-            addField("monica_ssh_format", ssh.format)
-        }
-
-        val legacyAddress = listOf(entry.addressLine, entry.city, entry.state, entry.zipCode, entry.country)
-            .filter { it.isNotBlank() }
-            .joinToString(", ")
-        addField("address", legacyAddress)
-        return fields
     }
 
     private suspend fun loadPasswordCustomFields(entryId: Long): List<MonicaPlainCustomField> {

@@ -1,0 +1,400 @@
+{
+  "pr": "https://github.com/Monica-Pass/Monica/pull/201",
+  "version": "1.0.334",
+  "fdroidVersionCode": 42,
+  "sharedFiles": 135,
+  "sharedFilesByteIdentical": true,
+  "sourceFreeze": {
+    "main": {
+      "count": 7239,
+      "allUnchanged": true,
+      "manifestSha256": "889634d996470d7e4daa558a003a30d984a4e06dba6833761b4e0e6fbef23b8b"
+    },
+    "fd": {
+      "count": 7252,
+      "allUnchanged": true,
+      "manifestSha256": "ed13cdce9eea8b202d0a04f4f4dd9d8f59e3e7548d77a1e8ceedf69466439e39"
+    }
+  },
+  "ordinaryFollowup": {
+    "debugBuild": {
+      "exit": 0,
+      "seconds": 111.10610439995071,
+      "tasks": [
+        ":app:packageDebug",
+        ":app:packageDebugAndroidTest",
+        ":app:testDebugUnitTest",
+        "--tests",
+        "takagi.ru.monica.domain.entrymapping.*",
+        "--tests",
+        "*PasswordMoveApprovalScopeTest",
+        "--tests",
+        "*KeePassTransferReferencesTest",
+        "--tests",
+        "*MoveGateRollbackTest",
+        "--tests",
+        "*MappingDegradation*Test",
+        "--tests",
+        "*PasswordBatchDispatchGuardTest",
+        "--tests",
+        "*MdbxMoveSafetyRegressionGuardTest",
+        "--tests",
+        "*PasswordMaterializationPhaseGuardTest",
+        "--tests",
+        "*PasswordMoveBindingTransactionTest",
+        "--tests",
+        "*DatabaseManagerTransferPreflightTest",
+        "--tests",
+        "*MdbxPasswordPayloadBuilderTest",
+        "--tests",
+        "*MdbxPayloadWriterParityTest",
+        "--tests",
+        "*MdbxPasswordEditorPayloadTest",
+        "--tests",
+        "*MdbxListTransferProgressTest",
+        "--tests",
+        "*MdbxMoveArchiveRecoveryTest",
+        "--tests",
+        "*MdbxProjectionRefreshTest",
+        "--tests",
+        "*BitwardenPasswordSystemFieldsMappingTest",
+        "--tests",
+        "*BitwardenPasswordCustomFieldAdapterTest",
+        "--tests",
+        "*BitwardenCipherReadBackMappingTest",
+        "--tests",
+        "*BitwardenCipherProtocolTest",
+        "--tests",
+        "*BitwardenSyncIssuesTest",
+        "--tests",
+        "*EntryWriterBoundaryTest"
+      ],
+      "memoryBefore": {
+        "available": 8419786752,
+        "commitFree": 13486374912
+      },
+      "sourcesUnchanged": true,
+      "freeBytesBefore": {
+        "C": 57506738176,
+        "D": 30054932480
+      },
+      "freeBytesAfter": {
+        "C": 57509568512,
+        "D": 30029799424
+      }
+    },
+    "jvm": {
+      "tests": 252,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "classes": 37
+    },
+    "managerDevice": {
+      "tests": 14,
+      "runnerSeconds": 14.868,
+      "log": "pr201-merge-fdroid-334-main-post-lint-manager.txt",
+      "sha256": "b83535ee3d9f8d21b07597f1a39b1b40c7bf045efaeb2aa258a97f980fc05c00"
+    },
+    "priorEvidence": "pr201-transfer-review-334.md: 49 device methods and actual minified Release upgrade before the final two resource-read corrections. Subsequent two independent WebDAV methods also passed before that correction; backend code unchanged."
+  },
+  "fdroid": {
+    "build": {
+      "exit": 1,
+      "seconds": 3044.0893016000045,
+      "tasks": [
+        ":app:packageDebug",
+        ":app:packageDebugAndroidTest",
+        ":app:testDebugUnitTest",
+        "--tests",
+        "takagi.ru.monica.domain.entrymapping.*",
+        "--tests",
+        "*PasswordMoveApprovalScopeTest",
+        "--tests",
+        "*KeePassTransferReferencesTest",
+        "--tests",
+        "*MoveGateRollbackTest",
+        "--tests",
+        "*MappingDegradation*Test",
+        "--tests",
+        "*PasswordBatchDispatchGuardTest",
+        "--tests",
+        "*MdbxMoveSafetyRegressionGuardTest",
+        "--tests",
+        "*PasswordMaterializationPhaseGuardTest",
+        "--tests",
+        "*PasswordMoveBindingTransactionTest",
+        "--tests",
+        "*DatabaseManagerTransferPreflightTest",
+        "--tests",
+        "*MdbxPasswordPayloadBuilderTest",
+        "--tests",
+        "*MdbxPayloadWriterParityTest",
+        "--tests",
+        "*MdbxPasswordEditorPayloadTest",
+        "--tests",
+        "*MdbxListTransferProgressTest",
+        "--tests",
+        "*MdbxMoveArchiveRecoveryTest",
+        "--tests",
+        "*MdbxProjectionRefreshTest",
+        "--tests",
+        "*BitwardenPasswordSystemFieldsMappingTest",
+        "--tests",
+        "*BitwardenPasswordCustomFieldAdapterTest",
+        "--tests",
+        "*BitwardenCipherReadBackMappingTest",
+        "--tests",
+        "*BitwardenCipherProtocolTest",
+        "--tests",
+        "*BitwardenSyncIssuesTest",
+        "--tests",
+        "*EntryWriterBoundaryTest",
+        ":app:assembleRelease",
+        ":app:lintDebug"
+      ],
+      "memoryBefore": {
+        "available": 7790997504,
+        "commitFree": 12807786496
+      },
+      "sourcesUnchanged": true,
+      "freeBytesBefore": {
+        "C": 57509568512,
+        "D": 30029799424
+      },
+      "freeBytesAfter": {
+        "C": 57407148032,
+        "D": 29565472768
+      }
+    },
+    "jvm": {
+      "tests": 252,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "classes": 37
+    },
+    "deviceDistinctPassed": 51,
+    "releaseUpgrade": {
+      "package": "takagi.ru.monica.folderbackupreleasefd20261126",
+      "old": {
+        "appId": "10103",
+        "versionCode": "39 minSdk=26 targetSdk=34",
+        "versionName": "1.0.332",
+        "firstInstallTime": "2026-12-08 16:18:48",
+        "lastUpdateTime": "2026-12-08 16:18:48"
+      },
+      "new": {
+        "appId": "10103",
+        "versionCode": "42 minSdk=26 targetSdk=34",
+        "versionName": "1.0.334",
+        "firstInstallTime": "2026-12-08 16:18:48",
+        "lastUpdateTime": "2026-12-08 17:15:36"
+      },
+      "certificateSha256": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+      "debuggable": false,
+      "apkSha256": "ee4c6060a4544161efeb2c8b6ddea83cc94bf1fe54293cee31290346cac5f968",
+      "apkBytes": 40280973,
+      "mappingSha256": "cc7a5363fda70dd119b16b7339bb21bf36a9e9127233a4874277b568d7753070",
+      "mappingBytes": 384935225,
+      "install": "Performing Streamed Install\r\nSuccess: streamed 40280973 bytes\r\nSuccess",
+      "oldPid": "28298",
+      "passed": true,
+      "mode": "Actual minified Release upgrade from 332/code39 to 334/code42; install-r without uninstall/clear",
+      "api": 35,
+      "abi": "x86_64",
+      "emulator": "MuMu",
+      "oldMasterUnlock": true,
+      "oldRecordReadable": true,
+      "editedRecordReadable": true,
+      "backup": {
+        "bytes": 808,
+        "sha256": "335a1641c09a3c14302cbe00f85d44f71f56a31514538b8094b14663044281cd",
+        "imported": 1,
+        "skipped": 0,
+        "failed": 0
+      },
+      "restoredPasswordsReadableAfterColdRestart": true,
+      "newRecordCreatedInColdProcess": true,
+      "newRecordSavedAndReopened": true,
+      "secondColdReadsRestoredEditedAndNewPasswords": true,
+      "coldProcesses": [
+        {
+          "before": "32813",
+          "after": "33647"
+        },
+        {
+          "before": "33647",
+          "after": "34288"
+        }
+      ],
+      "grouping": "Import restores the old password alongside the edited password under the edited title using existing account grouping.",
+      "automationNote": "First new-item automation backed out of the unsaved form after an unnecessary Back key. Repeated with observed focus/field state and no extra Back; no code change. Prior XML retained.",
+      "xmlEvidence": {
+        "fd-upgraded-revealed": "792f15ae1a65115a33268d00d488d10b7714e6c93931845939f9d16070eaf707",
+        "fd-edited-revealed": "791ddf8d166f348728fb8cf078257f7483aeebf9edb08cdb03811bb8642ba941",
+        "fd-import-result": "2941ea0b811fd49d7622934001914e07c35dbe87ec50db247a57f51c9cdee0bd",
+        "fd-first-cold-restored-revealed": "e5077c0496d170a5693bb76ec98663a73db724baf8b029651a660dab2c3721c6",
+        "fd-new-revealed": "22fd0a49b9ba2c08de1744fc44e3f975b8c58d30f2680df37fc483c660e91cb5",
+        "fd-second-cold-new-revealed": "22fd0a49b9ba2c08de1744fc44e3f975b8c58d30f2680df37fc483c660e91cb5",
+        "fd-second-cold-restored-revealed": "e5077c0496d170a5693bb76ec98663a73db724baf8b029651a660dab2c3721c6"
+      }
+    }
+  },
+  "runs": {
+    "main-post-lint-manager": {
+      "tests": 14,
+      "runnerSeconds": 14.868,
+      "log": "pr201-merge-fdroid-334-main-post-lint-manager.txt",
+      "sha256": "b83535ee3d9f8d21b07597f1a39b1b40c7bf045efaeb2aa258a97f980fc05c00"
+    },
+    "fd-focused": {
+      "tests": 11,
+      "runnerSeconds": 3.044,
+      "log": "pr201-merge-fdroid-334-fd-focused.txt",
+      "sha256": "c7b85fb86e41a940d6a19070a1e32b9b6c3666e542c4616391eb8cd3cefe02c3"
+    },
+    "fd-transfer-regressions": {
+      "tests": 26,
+      "runnerSeconds": 27.441,
+      "log": "pr201-merge-fdroid-334-fd-transfer-regressions.txt",
+      "sha256": "22546bad000d03dbea3683ce994432bb8453effb92370843e3c89d8119f6f969"
+    },
+    "fd-editor": {
+      "tests": 12,
+      "runnerSeconds": 10.555,
+      "log": "pr201-merge-fdroid-334-fd-editor.txt",
+      "sha256": "82776beb30a9d5c153c493bb375a739e38d482f2ce7178b791f0910bd7658daf"
+    },
+    "main-webdav-publishExplicitPasswordsThroughWebDavFromFirstSandbox": {
+      "tests": 1,
+      "runnerSeconds": 2.631,
+      "log": "pr201-merge-fdroid-334-main-webdav-publishExplicitPasswordsThroughWebDavFromFirstSandbox.txt",
+      "sha256": "24b5baf0f5ba4a7be4658823f6a6d972b82cd9e6ad4b5fea9f7a272750c86b19"
+    },
+    "main-webdav-receiveExplicitPasswordsThroughWebDavInIndependentSandbox": {
+      "tests": 1,
+      "runnerSeconds": 2.324,
+      "log": "pr201-merge-fdroid-334-main-webdav-receiveExplicitPasswordsThroughWebDavInIndependentSandbox.txt",
+      "sha256": "87d5a1df3333180574297fb6fa12d3ef669e8fbab604aebbb63fca69f18fd4f0"
+    },
+    "fd-webdav-publishExplicitPasswordsThroughWebDavFromFirstSandbox": {
+      "tests": 1,
+      "runnerSeconds": 2.65,
+      "log": "pr201-merge-fdroid-334-fd-webdav-publishExplicitPasswordsThroughWebDavFromFirstSandbox.txt",
+      "sha256": "c32aed7bb0e7300cdf011f0818ff0ff54aa6ef6c26c0f5c1da0aff08f965f97f"
+    },
+    "fd-webdav-receiveExplicitPasswordsThroughWebDavInIndependentSandbox": {
+      "tests": 1,
+      "runnerSeconds": 2.206,
+      "log": "pr201-merge-fdroid-334-fd-webdav-receiveExplicitPasswordsThroughWebDavInIndependentSandbox.txt",
+      "sha256": "8ee69bee71b45bfafcf5a812c579171187f0b9b6bb89630d3d10311a7cb49c92"
+    }
+  },
+  "artifacts": [
+    {
+      "variant": "main",
+      "kind": "debug",
+      "name": "Monica-Android-x86_64-1.0.334-26120812-91.APK",
+      "bytes": 103644159,
+      "sha256": "2f4460fd25f4461c0507d86ce33f478a738acc78ebe0bcf4b15903b010b1f993"
+    },
+    {
+      "variant": "main",
+      "kind": "androidTest/debug",
+      "name": "app-debug-androidTest.apk",
+      "bytes": 15610313,
+      "sha256": "e9159fe2cb065f545767e9cad06039c940dd64abc0d1282c22e8cc60dbebda3a"
+    },
+    {
+      "variant": "main",
+      "kind": "release",
+      "name": "Monica-Android-x86_64-1.0.334-26120812-91.APK",
+      "bytes": 42756547,
+      "sha256": "caa1d623979e18f13d2ca0f2e643569221e861db9acd620bcb3d3f51b8fb0bc0"
+    },
+    {
+      "variant": "fd",
+      "kind": "debug",
+      "name": "Monica-Android-x86_64-1.0.334.apk",
+      "bytes": 90958149,
+      "sha256": "6efdedfea9954a5c81110740aad7d4f67514e0f2436595984d56a9de58c6c222"
+    },
+    {
+      "variant": "fd",
+      "kind": "androidTest/debug",
+      "name": "app-debug-androidTest.apk",
+      "bytes": 13852326,
+      "sha256": "0b2532d039d368762d01915918d546b76d54c12935c2af57c20ed75d72bb0025"
+    },
+    {
+      "variant": "fd",
+      "kind": "release",
+      "name": "Monica-Android-x86_64-1.0.334.apk",
+      "bytes": 40280973,
+      "sha256": "ee4c6060a4544161efeb2c8b6ddea83cc94bf1fe54293cee31290346cac5f968"
+    }
+  ],
+  "lint": {
+    "main": {
+      "Hint": 2,
+      "Warning": 2018,
+      "Error": 654
+    },
+    "fd": {
+      "Hint": 2,
+      "Warning": 2044,
+      "Error": 650,
+      "Fatal": 2
+    }
+  },
+  "lintTriage": {
+    "ordinaryInitialLint": {
+      "errors": 654,
+      "warnings": 2018,
+      "seconds": 1348.0345470000175,
+      "exit": 1,
+      "baselineModified": false
+    },
+    "sourceComparison": {
+      "unchangedOrSameExactStatement": 650,
+      "existingCallsOnChangedLines": [
+        {
+          "path": "app/src/main/java/takagi/ru/monica/viewmodel/MdbxListTransfer.kt",
+          "id": "RestrictedApi",
+          "evidence": "store.put(\"projection\", it) already in main; the changed argument reuses authenticated repo.security."
+        },
+        {
+          "path": "app/src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt",
+          "id": "LocalContextGetResourceValueCall",
+          "evidence": "Same context.getString(R.string.webdav_operation_failed, error.message.orEmpty()) already in main; new typed failure branches wrap it."
+        }
+      ],
+      "newCallsFixed": {
+        "path": "app/src/main/java/takagi/ru/monica/ui/screens/DatabaseManagerScreen.kt",
+        "count": 2,
+        "change": "Read rollback-incomplete text using stringResource in composition and capture the text in transfer callbacks."
+      },
+      "newWarningsOnChangedLines": 0
+    },
+    "limit": "Source-level comparison with main; main itself was not freshly linted. Existing lint failures remain and no baseline suppression added.",
+    "fdFinal": {
+      "errors": 650,
+      "fatal": 2,
+      "warnings": 2044,
+      "newErrorStatements": 0,
+      "fixedRollbackResourceReadErrorsAbsent": true,
+      "combinedBuildExit": 1,
+      "combinedBuildSeconds": 3044.0893016000045,
+      "failureTask": ":app:lintDebug"
+    }
+  },
+  "limits": [
+    "Synthetic MuMu API35/x86_64 and local loopback WebDAV only; no real cloud/account or user database.",
+    "Actual minified Release upgrade uses isolated package IDs and Android debug test certificate, not production signing.",
+    "Ordinary Release upgrade preceded the final two Compose resource-read corrections; Debug build/JVM/14 manager device methods repeated afterward.",
+    "Whole-project lint remains failing; original baselines preserved and no suppressions added.",
+    "No physical OEM/ARM/power-failure or arbitrary native plugin coverage. Cross-vault operations are not atomic.",
+    "No release/tag/APK delivery."
+  ]
+}

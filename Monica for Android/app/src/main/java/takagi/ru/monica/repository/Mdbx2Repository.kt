@@ -1,7 +1,6 @@
 package takagi.ru.monica.repository
 import kotlinx.serialization.json.*
 
-import takagi.ru.monica.data.explicitPasswordGroupId
 import takagi.ru.monica.data.ApiTokenPayload
 import takagi.ru.monica.data.ApiTokenMetadata
 import takagi.ru.monica.data.NativeApiToken
@@ -19,6 +18,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import uniffi.mdbx_ffi.MdbxAttachmentBatchCommand
@@ -30,6 +30,7 @@ import takagi.ru.monica.attachments.model.Attachment
 import takagi.ru.monica.attachments.storage.AttachmentKeyVault
 import takagi.ru.monica.attachments.storage.AttachmentStorage
 import takagi.ru.monica.data.CustomFieldDao
+import takagi.ru.monica.data.CustomFieldDraft
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.LocalMdbxDatabase
 import takagi.ru.monica.data.LocalMdbxDatabaseDao
@@ -150,7 +151,35 @@ class Mdbx2Repository(
     private val passwordDetails by lazy { MdbxPasswordDetailReader(appContext, PasswordDatabase.getDatabase(appContext), securityManager) }
     override suspend fun readPasswordDetail(entry: PasswordEntry) = passwordDetails.load(entry)
     override suspend fun readPasswordDetailGroup(primary: PasswordDetailSnapshot) = passwordDetails.group(primary)
-    override suspend fun saveNativePasswords(entries: List<PasswordEntry>) = passwordActions.save(entries)
+    override suspend fun saveNativePasswords(
+        entries: List<PasswordEntry>,
+        newEntryFields: ((PasswordEntry) -> List<CustomFieldDraft>)?,
+    ) = passwordActions.save(entries, newEntryFields)
+
+    override suspend fun moveNativePasswordsToFolder(
+        entries: List<PasswordEntry>,
+        folderId: String?,
+        onCommitted: () -> Unit,
+    ) {
+        if (entries.isEmpty()) return
+        requireNativeMdbxEditorWriteWithinLimit(entries.size, 0)
+        val databaseId = requireNotNull(entries.first().mdbxDatabaseId)
+        require(entries.all { it.mdbxDatabaseId == databaseId })
+        val browser = nativeBrowser(databaseId)
+        val values = entries.map { entry ->
+            val reference = requireNotNull(MdbxNativeReference.decode(entry.mdbxNativeRef)) {
+                "Reload the MDBX entry before moving it"
+            }
+            val summary = browser.objects.getValue(reference.objectId)
+            check(reference.databaseId == databaseId && reference.revision == summary.revision &&
+                reference.collectionId == summary.collectionId && reference.type == summary.type) {
+                "MDBX entry changed; reload before moving"
+            }
+            summary
+        }
+        managerBatch.move(databaseId, values, folderId, onCommitted)
+    }
+
     private val passkeyEditor by lazy { MdbxNativePasskeyEditor(appContext, PasswordDatabase.getDatabase(appContext), securityManager) }
     override suspend fun loadNativePasskey(passkey: PasskeyEntry, request: (() -> Boolean)?) = passkeyEditor.load(passkey, request)
     override suspend fun saveNativePasskeys(passkeys: List<PasskeyEntry>, delete: Boolean, request: (() -> Boolean)?) = passkeyEditor.save(passkeys, delete, request)
@@ -1120,24 +1149,24 @@ class Mdbx2Repository(
         }
     }
 
-    internal suspend fun managerMove(databaseId: Long, value: MdbxNativeObjectSummary, folder: String?) {
-        sessions.withUserMutatingVault(databaseId) { _, vault ->
-            moveMdbxManagerObject(vault, value, folder)
-            markPendingUpload(databaseId)
-        }
+    internal suspend fun managerMove(databaseId: Long, value: MdbxNativeObjectSummary, folder: String?,
+        onSourceCommitted: () -> Unit = {}) {
+        managerBatch.move(databaseId, listOf(value), folder, onSourceCommitted)
     }
 
-    internal suspend fun managerDeleteVerifiedSource(databaseId: Long, value: MdbxManagerObject) {
-        sessions.withUserMutatingVault(databaseId) { _, vault ->
-            val revision = vault.getVaultRevision()
+    internal suspend fun managerDeleteVerifiedSource(databaseId: Long, value: MdbxManagerObject,
+        onSourceCommitted: () -> Unit = {}) {
+        val hash = MdbxOperationJournal.digest(value.summary.toString() + value.payload)
+        journaledMdbxWrite(appContext, securityManager, sessions, databaseId, "manager-delete",
+            value.summary.id, hash, onCommitted = onSourceCommitted) { vault, _ ->
             check(takagi.ru.monica.security.SessionManager.isUnlocked.value) { "The vault is locked; both copies were retained." }
             check(vault.getObjectSummary(value.summary.id)?.nativeBrowserSummary() == value.summary) {
                 "The source changed while copying. Both copies were retained."
             }
             verifyMdbxManagerObject(vault, value.summary.id, value, value.summary.collectionId)
-            vault.commitNativeOperation(revision, "manager-move-source", listOf(
-                MdbxWriteCommand.DeleteEntry(value.summary.id, value.summary.collectionId)))
-            markPendingUpload(databaseId)
+            MdbxNativeMutationPlan(listOf(
+                MdbxWriteCommand.DeleteEntry(value.summary.id, value.summary.collectionId),
+            ))
         }
     }
 
@@ -2850,34 +2879,18 @@ class Mdbx2Repository(
         } else false
         val plaintext = if (normalizedImport || nativePlaintext) once
             else decryptSensitiveValue(entry.password, "password", entry.id)
-        val payload = JSONObject()
-            .put("kind", "password")
-            .put("monica_entry_id", entryId)
-            .put("room_id", entry.id)
-            .put("password_group_id", entry.explicitPasswordGroupId())
-            .put("website", entry.website)
-            .put("username", entry.username)
-            .put("app_package_name", entry.appPackageName)
-            .put("app_name", entry.appName)
-            .put("password_plain", plaintext)
-            .put("monica_password_encoding", "plaintext-v1")
-            .put("notes", entry.notes)
-            .put("sort_order", entry.sortOrder)
-            .put("is_favorite",entry.isFavorite).put("created_at",entry.createdAt.time)
-            .put("category_id", entry.categoryId)
-            .put("mdbx_folder_id", entry.mdbxFolderId)
-            .put("bound_note_room_id", entry.boundNoteId)
-            .put("bound_note_entry_id", resolveBoundNoteEntryId(entry))
-            .put("login_type", entry.loginType)
-            .put("ssh_key_data", entry.sshKeyData)
-            .put("authenticator_key", decryptSensitiveValue(entry.authenticatorKey, "authenticator_key", entry.id))
-            .put("passkey_bindings", entry.passkeyBindings)
-            .put("custom_fields", passwordCustomFieldsPayload(entry.id))
-            .put("bitwarden_mode", entry.bitwardenVaultId != null)
-            .put("keepass_mode", entry.keepassDatabaseId != null)
-        MdbxPasswordContentFields.writeTo(payload, entry) { value ->
-            decryptSensitiveValue(value, "payment", entry.id)
-        }
+        // Shared payload builder (U4/KTD-3): converged superset key set. This writer adds the
+        // monica_password_encoding contract key itself, after resolving plaintext per the existing
+        // contract above — the builder never emits the marker (legacy writer must not either).
+        val payload = MdbxPasswordPayloadBuilder.build(
+            entry = entry,
+            passwordPlain = plaintext,
+            authenticatorKeyPlain = decryptSensitiveValue(entry.authenticatorKey, "authenticator_key", entry.id),
+            decryptSensitiveContent = { value -> decryptSensitiveValue(value, "payment", entry.id) },
+            boundNoteEntryId = resolveBoundNoteEntryId(entry),
+            customFieldRows = customFieldDao?.getFieldsByEntryIdSync(entry.id).orEmpty()
+        )
+        payload.put("monica_password_encoding", "plaintext-v1")
         return EntryMutation(
             databaseId = databaseId,
             folderId = entry.mdbxFolderId,
@@ -2954,22 +2967,6 @@ class Mdbx2Repository(
             deleted = false
         )
     }
-
-    private suspend fun passwordCustomFieldsPayload(entryId: Long): JSONArray =
-        JSONArray().also { array ->
-            customFieldDao?.getFieldsByEntryIdSync(entryId).orEmpty()
-                .filter { it.title.isNotBlank() }
-                .sortedWith(compareBy({ it.sortOrder }, { it.id }))
-                .forEach { field ->
-                    array.put(
-                        JSONObject()
-                            .put("title", field.title)
-                            .put("value", field.value)
-                            .put("is_protected", field.isProtected)
-                            .put("sort_order", field.sortOrder)
-                    )
-                }
-        }
 
     private fun decryptSensitiveValue(value: String, fieldName: String, roomId: Long): String {
         if (value.isBlank()) return value

@@ -1,0 +1,48 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">元エントリを削除する前に確認</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="other">%1$d 件のエントリには、移動先のボールトに対応チャネルのないセマンティクスがあります。確認後にのみ元エントリを削除します。</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">影響を受けるエントリを表示</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="other">他 %1$d 件</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">それでも移動する</string>
+    <string name="entry_mapping_degradation_dialog_cancel">キャンセルして元エントリを保持</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="other">コピーしました。%1$d 件のエントリには、移動先のボールトに対応チャネルのないセマンティクスがあります。</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">移動をキャンセルしました — 元エントリは保持されています。</string>
+    <string name="entry_mapping_move_rollback_incomplete">移動をキャンセルしましたが、元のエントリの状態の一部を復元できませんでした。再読み込みしてエントリを確認してから、もう一度お試しください。</string>
+    <string name="entry_mapping_move_source_delete_failed">移動は完了しましたが、元エントリの削除に失敗しました — 元エントリはコピーとともに保持されています。</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="other">一部移動：元の%2$d件のうち%1$d件を削除し、%3$d件を保持しました。</item>
+    </plurals>
+    <string name="entry_mapping_role_title">タイトル</string>
+    <string name="entry_mapping_role_username">ユーザー名</string>
+    <string name="entry_mapping_role_password">パスワード</string>
+    <string name="entry_mapping_role_url">ウェブアドレス</string>
+    <string name="entry_mapping_role_notes">メモ</string>
+    <string name="entry_mapping_role_totp">認証アプリ (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">カスタムフィールド</string>
+    <string name="entry_mapping_role_content_extensions">拡張コンテンツ</string>
+    <string name="entry_mapping_role_attachment">添付ファイル</string>
+    <string name="entry_mapping_role_password_history">パスワード履歴</string>
+    <string name="entry_mapping_role_ssh_key">SSH キー</string>
+    <string name="entry_mapping_role_wifi">Wi-Fi 設定</string>
+    <string name="entry_mapping_role_sso">SSO プロバイダー</string>
+    <string name="entry_mapping_role_passkey">Passkey バインディング</string>
+    <string name="entry_mapping_role_icon">カスタムアイコン</string>
+    <string name="entry_mapping_role_favorite">お気に入り</string>
+    <string name="entry_mapping_role_sort_order">並び順</string>
+    <string name="entry_mapping_role_archived">アーカイブ状態</string>
+    <string name="entry_mapping_role_category">カテゴリ</string>
+    <string name="entry_mapping_role_entry_uuid">エントリ識別子 (UUID)</string>
+    <string name="entry_mapping_role_link_refs">エントリ リンク</string>
+    <string name="entry_mapping_role_bound_relations">リンクされた項目</string>
+</resources>

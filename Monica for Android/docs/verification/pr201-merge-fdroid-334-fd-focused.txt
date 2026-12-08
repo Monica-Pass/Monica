@@ -1,0 +1,11 @@
+takagi.ru.monica.repository.Pr201CopyFieldsTest:......
+
+takagi.ru.monica.repository.Pr201TransferSafetyTest:.....
+
+
+
+Time: 3.044
+
+
+
+OK (11 tests)

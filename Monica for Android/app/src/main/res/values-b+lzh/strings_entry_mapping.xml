@@ -1,0 +1,53 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">删原条目前，请先确认</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="one">%1$d 条所载之义，目标库无道可纳。君允之后，方删原条。</item>
+        <item quantity="other">%1$d 条所载之义，目标库无道可纳。君允之后，方删原条。</item>
+        <item quantity="many">%1$d 条所载之义，目标库无道可纳。君允之后，方删原条。</item>
+    </plurals>
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">视所涉条目</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="one">另有 %1$d 条</item>
+        <item quantity="other">另有 %1$d 条</item>
+        <item quantity="many">另有 %1$d 条</item>
+    </plurals>
+    <string name="entry_mapping_degradation_dialog_confirm">仍移之</string>
+    <string name="entry_mapping_degradation_dialog_cancel">罢，且留原条</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="one">已摹。%1$d 条所载之义，目标库无道可纳。</item>
+        <item quantity="other">已摹。%1$d 条所载之义，目标库无道可纳。</item>
+        <item quantity="many">已摹。%1$d 条所载之义，目标库无道可纳。</item>
+    </plurals>
+    <string name="entry_mapping_move_aborted_sources_preserved">已罢移——原条皆留。</string>
+    <string name="entry_mapping_move_rollback_incomplete">移事虽罢，然诸条旧态未尽复。请重载而察诸条，再试移之。</string>
+    <string name="entry_mapping_move_source_delete_failed">移事已成，然删原条未成——原条与摹本皆留。</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="one">移事未毕：已删源条 %1$d，凡 %2$d；存 %3$d。</item>
+        <item quantity="other">移事未毕：已删源条 %1$d，凡 %2$d；存 %3$d。</item>
+        <item quantity="many">移事未毕：已删源条 %1$d，凡 %2$d；存 %3$d。</item>
+    </plurals>
+    <string name="entry_mapping_role_title">题名</string>
+    <string name="entry_mapping_role_username">名</string>
+    <string name="entry_mapping_role_password">密钥</string>
+    <string name="entry_mapping_role_url">网站</string>
+    <string name="entry_mapping_role_notes">附记</string>
+    <string name="entry_mapping_role_totp">验码器（TOTP）</string>
+    <string name="entry_mapping_role_custom_field">自定之栏</string>
+    <string name="entry_mapping_role_content_extensions">扩展之内容</string>
+    <string name="entry_mapping_role_attachment">附件</string>
+    <string name="entry_mapping_role_password_history">密钥旧录</string>
+    <string name="entry_mapping_role_ssh_key">SSH 密钥</string>
+    <string name="entry_mapping_role_wifi">Wi-Fi 设置</string>
+    <string name="entry_mapping_role_sso">SSO 名籍之方</string>
+    <string name="entry_mapping_role_passkey">所联通行之钥</string>
+    <string name="entry_mapping_role_icon">自定图标</string>
+    <string name="entry_mapping_role_favorite">珍藏</string>
+    <string name="entry_mapping_role_sort_order">排序值</string>
+    <string name="entry_mapping_role_archived">归档状态</string>
+    <string name="entry_mapping_role_category">分类</string>
+    <string name="entry_mapping_role_entry_uuid">条目标识（UUID）</string>
+    <string name="entry_mapping_role_link_refs">条目链接</string>
+    <string name="entry_mapping_role_bound_relations">所联之项</string>
+</resources>

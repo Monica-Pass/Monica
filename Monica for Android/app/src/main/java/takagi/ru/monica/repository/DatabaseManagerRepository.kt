@@ -4,6 +4,7 @@ import takagi.ru.monica.bitwarden.BitwardenVaultLabels
 import android.content.Context
 import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
@@ -16,6 +17,7 @@ import takagi.ru.monica.data.*
 import takagi.ru.monica.keepass.*
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.transfer.DatabaseExportSnapshotLoader
 import takagi.ru.monica.utils.KeePassKdbxService
 import java.util.UUID
 
@@ -155,44 +157,153 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
         Unit
     }
 
+    /**
+     * Read-only safety gate for both list moves and the database manager. The selected
+     * closure is resolved once so a blocker anywhere rejects the whole operation before
+     * confirmation or the first destination write.
+     */
+    internal suspend fun preflightTransfer(source: DatabaseManagerLocation, target: DatabaseManagerLocation,
+        selected: Set<String>, copy: Boolean, expectedRevision: String? = null,
+        folderBySelectedId: Map<String, String?>? = null): DatabaseManagerReport =
+        withContext(Dispatchers.IO) {
+            val failures = mutableListOf<DatabaseManagerFailure>()
+            try {
+                check(SessionManager.isUnlocked.value)
+                val snapshot = browse(source)
+                check(expectedRevision == null || expectedRevision == snapshot.revision) {
+                    "The source changed. Refresh and select again."
+                }
+                val destination = browse(target)
+                val resolvedFolders = folderBySelectedId?.values?.distinct()
+                    ?.associateWith { destination.resolveLocalFolderId(it) }
+                val resolvedTarget = target.copy(folderId = if (folderBySelectedId == null) {
+                    destination.resolveLocalFolderId(target.folderId)
+                } else null)
+                val foldersToValidate = resolvedFolders?.values ?: listOf(resolvedTarget.folderId)
+                foldersToValidate.forEach { folderId ->
+                    check(folderId == null || folderId in destination.index.folders) { "Destination folder missing" }
+                }
+                val roots = databaseManagerSelectionRoots(snapshot.nodes, selected)
+                if (folderBySelectedId != null) {
+                    check(roots.all { folderBySelectedId.containsKey(it.id) }) { "Destination folder selection is incomplete" }
+                }
+                if (roots.isEmpty()) return@withContext DatabaseManagerReport(0, emptyList())
+                if (source.database == target.database && !copy) {
+                    return@withContext DatabaseManagerReport(0, emptyList())
+                }
+
+                val nodes = roots.flatMap { databaseManagerDescendants(snapshot.nodes, it) }
+                val leaves = nodes.filter { it.type == MdbxStructureNodeType.ENTRY }
+                if (source.database.kind == ImportDestinationKind.KEEPASS && source.database != target.database) {
+                    takagi.ru.monica.keepass.KeePassTransferReferences.requireTransfer(
+                        keepass.openNativeBrowser(source.database.databaseId).getOrThrow(),
+                        leaves.map { UUID.fromString(it.id) }.toSet(), !copy,
+                        nodes.filter { it.type == MdbxStructureNodeType.FOLDER }.map { UUID.fromString(it.id) }.toSet())
+                }
+                val nativeSameFormat = source.database.kind == target.database.kind &&
+                    source.database.kind in setOf(ImportDestinationKind.MDBX, ImportDestinationKind.KEEPASS)
+                if (nativeSameFormat) {
+                    leaves.forEach { managerPreflightNativeTransfer(this@DatabaseManagerRepository, source, resolvedTarget, it) }
+                    managerPreflightNativeTransferBindings(this@DatabaseManagerRepository, source, nodes)
+                } else {
+                    leaves.forEach { managerPreflightPortable(this@DatabaseManagerRepository, source, it) }
+                    val portableSnapshot = DatabaseExportSnapshotLoader(this@DatabaseManagerRepository.context)
+                        .load(source.database, BackupPreferences())
+                    managerPreflightTransferBindings(this@DatabaseManagerRepository, source, resolvedTarget,
+                        nodes, portableSnapshot, copy)
+                }
+                DatabaseManagerReport(0, emptyList())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                failures += DatabaseManagerFailure("Transfer",
+                    generateSequence<Throwable>(error) { it.cause }.take(5).mapNotNull { it.message }
+                        .distinct().joinToString("\n").ifBlank { error.javaClass.simpleName },
+                    sourceRetainedAfterCopy = false)
+                DatabaseManagerReport(0, failures)
+            }
+        }
+
     suspend fun transfer(source: DatabaseManagerLocation, target: DatabaseManagerLocation, selected: Set<String>, copy: Boolean,
         expectedRevision: String? = null,
-        onProgress: suspend (Int, Int) -> Unit = { _, _ -> }): DatabaseManagerReport = transferMutex.withLock {
+        onProgress: suspend (Int, Int) -> Unit = { _, _ -> },
+        folderBySelectedId: Map<String, String?>? = null,
+        onSourceCommitted: (String) -> Unit = {}): DatabaseManagerReport = transferMutex.withLock {
         withContext(Dispatchers.IO) {
             check(SessionManager.isUnlocked.value)
+            // Confirmation can suspend while another writer changes the source. Repeat the
+            // complete read-only gate after acquiring the same mutex used by all transfers.
+            val preflight = preflightTransfer(source, target, selected, copy, expectedRevision, folderBySelectedId)
+            if (preflight.failures.isNotEmpty()) return@withContext preflight
             val snapshot = browse(source)
             check(expectedRevision == null || expectedRevision == snapshot.revision) { "The source changed. Refresh and select again." }
             val destination = browse(target)
-            val resolvedTarget = target.copy(folderId = destination.resolveLocalFolderId(target.folderId))
-            check(resolvedTarget.folderId == null || resolvedTarget.folderId in destination.index.folders) { "Destination folder missing" }
+            val resolvedFolders = folderBySelectedId?.values?.distinct()
+                ?.associateWith { destination.resolveLocalFolderId(it) }
+            val resolvedTarget = target.copy(folderId = if (folderBySelectedId == null) {
+                destination.resolveLocalFolderId(target.folderId)
+            } else null)
+            val foldersToValidate = resolvedFolders?.values ?: listOf(resolvedTarget.folderId)
+            foldersToValidate.forEach { folderId ->
+                check(folderId == null || folderId in destination.index.folders) { "Destination folder missing" }
+            }
             val roots = databaseManagerSelectionRoots(snapshot.nodes, selected)
-            if (roots.isNotEmpty() && roots.all { it.type == MdbxStructureNodeType.ENTRY } &&
+            if (folderBySelectedId != null) {
+                check(roots.all { folderBySelectedId.containsKey(it.id) }) { "Destination folder selection is incomplete" }
+            }
+            if (folderBySelectedId == null && roots.isNotEmpty() && roots.all { it.type == MdbxStructureNodeType.ENTRY } &&
                 source.database.kind == ImportDestinationKind.MDBX && target.database.kind == ImportDestinationKind.MDBX) {
-                return@withContext transferMdbxSelection(this@DatabaseManagerRepository, source, resolvedTarget, snapshot, roots, copy, onProgress)
+                return@withContext transferMdbxSelection(this@DatabaseManagerRepository, source, resolvedTarget, snapshot, roots, copy, onProgress, onSourceCommitted)
             }
             val failures = mutableListOf<DatabaseManagerFailure>()
-            val batch = DatabaseManagerTransferContext()
             var completed = 0
-            roots.forEachIndexed { index, row ->
-                currentCoroutineContext().ensureActive()
-                if (!SessionManager.isUnlocked.value) {
-                    failures += DatabaseManagerFailure(row.name, "The vault is locked. The source was retained.")
-                    return@forEachIndexed
-                }
-                try {
-                    check(!(source.database == target.database && row.type == MdbxStructureNodeType.FOLDER &&
-                        !snapshot.index.canMoveFolder(row.id, resolvedTarget.folderId))) { "A folder cannot be copied or moved into itself or its descendants." }
-                    check(copy || source.database != target.database || snapshot.index.parent(row) != resolvedTarget.folderId) { "Already in the destination folder." }
-                    val refreshed = browse(source)
-                    check(refreshed.nodes.any { it.id == row.id && it.name == row.name && it.parentId == row.parentId }) {
-                        "The source changed. Refresh and select again."
+            val batch = DatabaseManagerTransferContext { sourceId ->
+                completed++
+                onSourceCommitted(sourceId)
+            }
+            try {
+                roots.forEachIndexed { index, row ->
+                    val rowTarget = resolvedTarget.copy(folderId = resolvedFolders?.get(folderBySelectedId?.get(row.id))
+                        ?: resolvedTarget.folderId)
+                    currentCoroutineContext().ensureActive()
+                    if (!SessionManager.isUnlocked.value) {
+                        failures += DatabaseManagerFailure(row.name, "The vault is locked. The source was retained.")
+                        return@forEachIndexed
                     }
-                    transferNode(source, resolvedTarget, refreshed, row, copy, batch)
-                    completed++
-                } catch (cancelled: CancellationException) { throw cancelled }
-                catch (error: Exception) { failures += DatabaseManagerFailure(row.name,
-                    generateSequence<Throwable>(error) { it.cause }.take(5).mapNotNull { it.message }.distinct().joinToString("\n")) }
-                onProgress(index + 1, roots.size)
+                    val completedBeforeRow = completed
+                    try {
+                        check(!(source.database == target.database && row.type == MdbxStructureNodeType.FOLDER &&
+                            !snapshot.index.canMoveFolder(row.id, rowTarget.folderId))) { "A folder cannot be copied or moved into itself or its descendants." }
+                        check(copy || source.database != target.database || snapshot.index.parent(row) != rowTarget.folderId) { "Already in the destination folder." }
+                        val refreshed = browse(source)
+                        check(refreshed.nodes.any { it.id == row.id && it.name == row.name && it.parentId == row.parentId }) {
+                            "The source changed. Refresh and select again."
+                        }
+                        transferNode(source, rowTarget, refreshed, row, copy, batch)
+                        if (completed == completedBeforeRow) completed++
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (error: MdbxNativeCommitStateUnknownException) {
+                        val unknown = MdbxNativeCommitStateUnknownException(error, row.id)
+                        if (completed > 0 || failures.isNotEmpty()) {
+                            throw DatabaseManagerTransferReportedException(DatabaseManagerReport(completed, failures), unknown)
+                        }
+                        throw unknown
+                    } catch (error: Exception) {
+                        if (error is PortableTransferSourceCommittedException) {
+                            // The source removal is durable; later publication/finalization cannot
+                            // turn this row back into a failed or source-retained transfer.
+                            if (completed == completedBeforeRow) completed++
+                        } else {
+                            failures += DatabaseManagerFailure(row.name,
+                                generateSequence<Throwable>(error) { it.cause }.take(5).mapNotNull { it.message }.distinct().joinToString("\n"),
+                                sourceRetainedAfterCopy = error is PortableTransferSourceRetainedException)
+                        }
+                    }
+                    onProgress(index + 1, roots.size)
+                }
+            } catch (cancelled: CancellationException) {
+                if (completed <= 0 && failures.isEmpty()) throw cancelled
+                throw DatabaseManagerTransferCancelledException(DatabaseManagerReport(completed, failures), cancelled)
             }
             DatabaseManagerReport(completed, failures)
         }
@@ -254,18 +365,50 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
             if (!copy) {
                 // Delete only after every descendant is copied. Source changes are checked by each backend.
                 removeCopiedFolder(source, snapshot, row)
+                batch.onSourceCommitted(row.id)
             }
             return
         }
         when {
             from.kind == ImportDestinationKind.MDBX && to.kind == ImportDestinationKind.MDBX -> {
-                if (!copy && from == to) mdbx.managerMove(from.databaseId, mdbx.nativeBrowser(from.databaseId).objects.getValue(row.id), target.folderId)
-                else {
+                if (!copy && from == to) {
+                    var sourceCommitted = false
+                    try {
+                        mdbx.managerMove(from.databaseId, mdbx.nativeBrowser(from.databaseId).objects.getValue(row.id),
+                            target.folderId, onSourceCommitted = {
+                                sourceCommitted = true
+                                batch.onSourceCommitted(row.id)
+                            })
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: MdbxNativeCommitStateUnknownException) {
+                        throw error
+                    } catch (error: Exception) {
+                        if (sourceCommitted) throw PortableTransferSourceCommittedException(error)
+                        throw error
+                    }
+                } else {
                     val capture = mdbx.managerCapture(from.databaseId, row.id).copy(retainIdentity = !copy)
                     try {
                         val ids = mdbx.managerBatch.copy(to.databaseId, listOf(capture), target.folderId, batch.passwordGroups)
-                        if (!copy) mdbx.managerBatch.deleteAfterCopy(from.databaseId, to.databaseId,
-                            ids, listOf(capture), target.folderId, batch.passwordGroups)
+                        if (!copy) {
+                            var sourceCommitted = false
+                            try {
+                                mdbx.managerBatch.deleteAfterCopy(from.databaseId, to.databaseId,
+                                    ids, listOf(capture), target.folderId, batch.passwordGroups,
+                                    afterSourceCommitted = {
+                                        sourceCommitted = true
+                                        batch.onSourceCommitted(row.id)
+                                    })
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: MdbxNativeCommitStateUnknownException) {
+                                throw error
+                            } catch (error: Exception) {
+                                if (!sourceCommitted) throw PortableTransferSourceRetainedException(error)
+                                throw PortableTransferSourceCommittedException(error)
+                            }
+                        }
                         mdbx.managerBatch.complete(to.databaseId, ids)
                     } finally { capture.clear() }
                 }
@@ -279,9 +422,21 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
                 val group = target.folderId?.let { key -> native.groups.single { it.identity.groupUuid.toString() == key } }
                 check(group == null || native.groups.count { it.legacyPath == group.legacyPath } == 1) { "Ambiguous destination folder path; rename duplicate folders before transfer." }
                 if (copy) kdbx.copyNativeEntry(from.databaseId, row.id, to.databaseId, group?.legacyPath).getOrThrow()
-                else kdbx.moveNativeEntry(from.databaseId, row.id, to.databaseId, group?.legacyPath).getOrThrow()
+                else {
+                    currentCoroutineContext().ensureActive()
+                    withContext(NonCancellable) {
+                        kdbx.moveNativeEntry(from.databaseId, row.id, to.databaseId, group?.legacyPath).getOrThrow()
+                        batch.onSourceCommitted(row.id)
+                    }
+                }
             }
-            from == ImportDestination.Local && to == from && !copy -> managerMoveLocal(this, row, target.folderId)
+            from == ImportDestination.Local && to == from && !copy -> {
+                currentCoroutineContext().ensureActive()
+                withContext(NonCancellable) {
+                    managerMoveLocal(this@DatabaseManagerRepository, row, target.folderId)
+                    batch.onSourceCommitted(row.id)
+                }
+            }
             else -> managerTransferPortable(this, source, target, row, copy, batch)
         }
     }

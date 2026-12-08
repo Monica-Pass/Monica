@@ -1,0 +1,52 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">Orijinaller silinmeden önce onaylayın</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="one">%1$d kayıt, hedef kasa için kanalı olmayan bir anlam taşıyor. Orijinal kayıt yalnızca onayınızdan sonra silinir.</item>
+        <item quantity="other">%1$d kayıt, hedef kasa için kanalı olmayan anlamlar taşıyor. Orijinal kayıtlar yalnızca onayınızdan sonra silinir.</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">Etkilenen kayıtları görüntüle</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="one">%1$d kayıt daha</item>
+        <item quantity="other">%1$d kayıt daha</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">Yine de taşı</string>
+    <string name="entry_mapping_degradation_dialog_cancel">İptal et ve orijinalleri koru</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="one">Kopyalandı. %1$d kayıt, hedef kasa için kanalı olmayan bir anlam taşıyor.</item>
+        <item quantity="other">Kopyalandı. %1$d kayıt, hedef kasa için kanalı olmayan anlamlar taşıyor.</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">Taşıma iptal edildi — orijinal kayıtlar korundu.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Taşıma iptal edildi, ancak bazı orijinal kayıt durumları geri getirilemedi. Yeniden yükleyin, kayıtları inceleyin ve ardından yeniden deneyin.</string>
+    <string name="entry_mapping_move_source_delete_failed">Taşıma tamamlandı, ancak orijinal kayıtların silinmesi başarısız oldu — orijinaller kopyalarla birlikte korundu.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="one">Kısmi taşıma: %2$d kaynak öğeden %1$d tanesi silindi; %3$d tanesi korundu.</item>
+        <item quantity="other">Kısmi taşıma: %2$d kaynak öğeden %1$d tanesi silindi; %3$d tanesi korundu.</item>
+    </plurals>
+    <string name="entry_mapping_role_title">Başlık</string>
+    <string name="entry_mapping_role_username">Kullanıcı adı</string>
+    <string name="entry_mapping_role_password">Parola</string>
+    <string name="entry_mapping_role_url">Web adresi</string>
+    <string name="entry_mapping_role_notes">Notlar</string>
+    <string name="entry_mapping_role_totp">Authenticator (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">Özel alanlar</string>
+    <string name="entry_mapping_role_content_extensions">Genişletilmiş içerik</string>
+    <string name="entry_mapping_role_attachment">Ekler</string>
+    <string name="entry_mapping_role_password_history">Parola geçmişi</string>
+    <string name="entry_mapping_role_ssh_key">SSH anahtarı</string>
+    <string name="entry_mapping_role_wifi">Wi-Fi ayarları</string>
+    <string name="entry_mapping_role_sso">SSO sağlayıcısı</string>
+    <string name="entry_mapping_role_passkey">Passkey bağlamaları</string>
+    <string name="entry_mapping_role_icon">Özel simge</string>
+    <string name="entry_mapping_role_favorite">Favori</string>
+    <string name="entry_mapping_role_sort_order">Sıralama düzeni</string>
+    <string name="entry_mapping_role_archived">Arşiv durumu</string>
+    <string name="entry_mapping_role_category">Kategori</string>
+    <string name="entry_mapping_role_entry_uuid">Kayıt kimliği (UUID)</string>
+    <string name="entry_mapping_role_link_refs">Kayıt bağlantıları</string>
+    <string name="entry_mapping_role_bound_relations">Bağlı öğeler</string>
+</resources>

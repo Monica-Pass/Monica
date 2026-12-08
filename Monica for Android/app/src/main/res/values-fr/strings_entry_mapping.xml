@@ -1,0 +1,56 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">Confirmer avant la suppression des originaux</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="one">%1$d entrée comporte des sémantiques sans canal dans le coffre de destination. L\u2019entrée originale ne sera supprimée qu\u2019après votre confirmation.</item>
+        <item quantity="other">%1$d entrées comportent des sémantiques sans canal dans le coffre de destination. Les entrées originales ne seront supprimées qu\u2019après votre confirmation.</item>
+        <item quantity="many">%1$d entrées comportent des sémantiques sans canal dans le coffre de destination. Les entrées originales ne seront supprimées qu\u2019après votre confirmation.</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">Afficher les entrées concernées</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="one">%1$d entrée supplémentaire</item>
+        <item quantity="other">%1$d entrées supplémentaires</item>
+        <item quantity="many">%1$d entrées supplémentaires</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">Déplacer quand même</string>
+    <string name="entry_mapping_degradation_dialog_cancel">Annuler et conserver les originaux</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="one">Copié. %1$d entrée comporte des sémantiques sans canal dans le coffre de destination.</item>
+        <item quantity="other">Copié. %1$d entrées comportent des sémantiques sans canal dans le coffre de destination.</item>
+        <item quantity="many">Copié. %1$d entrées comportent des sémantiques sans canal dans le coffre de destination.</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">Déplacement annulé — les entrées originales ont été conservées.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Déplacement annulé, mais certains états d\u2019origine des entrées n\u2019ont pas pu être rétablis. Rechargez et vérifiez les entrées avant de réessayer.</string>
+    <string name="entry_mapping_move_source_delete_failed">Déplacement terminé, mais la suppression des entrées originales a échoué — les originaux ont été conservés avec les copies.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="one">Déplacement partiel : sources supprimées : %1$d sur %2$d ; conservées : %3$d.</item>
+        <item quantity="other">Déplacement partiel : sources supprimées : %1$d sur %2$d ; conservées : %3$d.</item>
+        <item quantity="many">Déplacement partiel : sources supprimées : %1$d sur %2$d ; conservées : %3$d.</item>
+    </plurals>
+    <string name="entry_mapping_role_title">Titre</string>
+    <string name="entry_mapping_role_username">Nom d\u2019utilisateur</string>
+    <string name="entry_mapping_role_password">Mot de passe</string>
+    <string name="entry_mapping_role_url">Adresse web</string>
+    <string name="entry_mapping_role_notes">Notes</string>
+    <string name="entry_mapping_role_totp">Authentificateur (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">Champs personnalisés</string>
+    <string name="entry_mapping_role_content_extensions">Contenu étendu</string>
+    <string name="entry_mapping_role_attachment">Pièces jointes</string>
+    <string name="entry_mapping_role_password_history">Historique des mots de passe</string>
+    <string name="entry_mapping_role_ssh_key">Clé SSH</string>
+    <string name="entry_mapping_role_wifi">Paramètres Wi-Fi</string>
+    <string name="entry_mapping_role_sso">Fournisseur SSO</string>
+    <string name="entry_mapping_role_passkey">Liaisons Passkey</string>
+    <string name="entry_mapping_role_icon">Icône personnalisée</string>
+    <string name="entry_mapping_role_favorite">Favori</string>
+    <string name="entry_mapping_role_sort_order">Ordre de tri</string>
+    <string name="entry_mapping_role_archived">État d\u2019archivage</string>
+    <string name="entry_mapping_role_category">Catégorie</string>
+    <string name="entry_mapping_role_entry_uuid">Identifiant d\u2019entrée (UUID)</string>
+    <string name="entry_mapping_role_link_refs">Liens d\u2019entrée</string>
+    <string name="entry_mapping_role_bound_relations">Éléments liés</string>
+</resources>

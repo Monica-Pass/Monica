@@ -1661,6 +1661,11 @@ fun VaultV2Pane(
 	var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 	var categoryFolderTransferRunning by remember { mutableStateOf(false) }
 	var categoryFolderTransferFailure by remember { mutableStateOf<Triple<Int, Int, String>?>(null) }
+	// U7/R8：删源前降级确认门宿主状态（本窗格全部批量移动路径共享渲染）。
+	val mappingDegradationGate = remember { takagi.ru.monica.ui.password.MappingDegradationGate() }
+	// 移动中止/删源失败的提示文案在组合期读取（配置感知），供失败分支的 Toast 使用。
+	val moveAbortedSourcesPreservedText = stringResource(R.string.entry_mapping_move_aborted_sources_preserved)
+	val moveSourceDeleteFailedText = stringResource(R.string.entry_mapping_move_source_delete_failed)
 	var pendingFolderScrollRestore by remember {
 		mutableStateOf<VaultV2FolderNavigationEntry?>(null)
 	}
@@ -1817,6 +1822,7 @@ fun VaultV2Pane(
 							total = total,
 						)
 					},
+					sourceDeleteGate = mappingDegradationGate.asSourceDeleteGate(),
 				)
 				if (result.isCompleteSuccess) {
 					PasswordBatchTransferProgressTracker.complete(
@@ -1843,10 +1849,12 @@ fun VaultV2Pane(
 				}
 			} catch (error: Exception) {
 				PasswordBatchTransferProgressTracker.clear()
+				// U7/R8/R-C：确认取消/再核验中止与删源失败呈现"源保留"类文案。
+				val failureDetail = passwordMoveFailureDetail(context, error)
 				categoryFolderTransferFailure = Triple(
 					0,
 					0,
-					error.message ?: error::class.java.simpleName,
+					failureDetail,
 				)
 			} finally {
 				categoryFolderTransferRunning = false
@@ -4486,6 +4494,8 @@ fun VaultV2Pane(
 			}
 
             val selectedNativeTokens = selectedItems.mapNotNull { it.nativeToken }
+            // NativeTokenBatchMoveSheet 仅承载 MDBX 原生令牌的同格式移动/复制（目标限定 RUST_MDBX2 库/文件夹），
+            // 经 U6 审计有意不入条目字段映射注册中心范围（语义归位表"绑定 SecureItem / Passkey 反向引用"行）。
             if (mdbxViewModel != null) {
                 takagi.ru.monica.ui.screens.NativeTokenBatchMoveSheet(
                     visible = showVaultMoveSheet && selectedNativeTokens.isNotEmpty(), viewModel = mdbxViewModel, entries = selectedNativeTokens,
@@ -4496,7 +4506,8 @@ fun VaultV2Pane(
                             plan.passwordEntries, plan.aggregateSelection, categories, keepassDatabases,
                             localKeePassViewModel, securityManager, passwordViewModel,
                             PasswordBatchMoveViewModels(totpViewModel, bankCardViewModel, documentViewModel,
-                                billingAddressViewModel, noteViewModel, passkeyViewModel), bitwardenRepository)
+                                billingAddressViewModel, noteViewModel, passkeyViewModel), bitwardenRepository,
+                            sourceDeleteGate = mappingDegradationGate.asSourceDeleteGate())
                         result.successCount to result.failedCount
                     })
             }
@@ -4576,24 +4587,35 @@ fun VaultV2Pane(
 						onProgressUpdate(0, movePlan.totalCount)
 						selectedKeys.clear()
 						passwordViewModel.viewModelScope.launch {
-							runCatching {
-								executeMixedPasswordBatchMove(
-									context = context,
-									action = effectiveAction,
-									target = target,
-									selectedEntries = movePlan.passwordEntries,
-									aggregateSelection = movePlan.aggregateSelection,
-									categories = categories,
-									keepassDatabases = keepassDatabases,
-									localKeePassViewModel = localKeePassViewModel,
-									securityManager = securityManager,
-									viewModel = passwordViewModel,
-									aggregateViewModels = aggregateViewModels,
-									bitwardenRepository = bitwardenRepository,
-									onProgress = onProgressUpdate,
+							val result = try {
+								Result.success(
+									executeMixedPasswordBatchMove(
+										context = context,
+										action = effectiveAction,
+										target = target,
+										selectedEntries = movePlan.passwordEntries,
+										aggregateSelection = movePlan.aggregateSelection,
+										categories = categories,
+										keepassDatabases = keepassDatabases,
+										localKeePassViewModel = localKeePassViewModel,
+										securityManager = securityManager,
+										viewModel = passwordViewModel,
+										aggregateViewModels = aggregateViewModels,
+										bitwardenRepository = bitwardenRepository,
+										onProgress = onProgressUpdate,
+										sourceDeleteGate = mappingDegradationGate.asSourceDeleteGate(),
+										onCopyDegradations = { report ->
+											takagi.ru.monica.ui.showPasswordBatchCopyDegradationToast(context, report)
+										},
+									)
 								)
-							}.onSuccess { result ->
-								if (result.successCount > 0) {
+							} catch (cancelled: CancellationException) {
+								throw cancelled
+							} catch (error: Exception) {
+								Result.failure(error)
+							}
+							result.onSuccess { result ->
+								if (result.successCount > 0 && !result.terminatedEarly) {
 									PasswordBatchTransferProgressTracker.complete(
 										action = effectiveAction,
 										targetLabel = targetLabel,
@@ -4609,43 +4631,74 @@ fun VaultV2Pane(
 									successCount = result.successCount,
 									failedCount = result.failedCount,
 								)
-								if (result.failedCount > 0) {
+								if (result.failedCount > 0 || result.terminatedEarly) {
+									val sourceOutcomeText = takagi.ru.monica.ui.mixedPasswordBatchMoveSourceOutcomeText(context, result)
+									val resultMessage = buildString {
+										append(
+											context.getString(
+												R.string.password_batch_transfer_partial_result,
+												result.successCount,
+												result.failedCount,
+											)
+										)
+										if (!sourceOutcomeText.isNullOrBlank()) {
+											append("\n\n")
+											append(sourceOutcomeText)
+										}
+									}
 									Toast.makeText(
 										context,
-										context.getString(
-											R.string.password_batch_transfer_partial_result,
-											result.successCount,
-											result.failedCount,
-										),
+										resultMessage,
 										Toast.LENGTH_SHORT,
 									).show()
 								}
 							}.onFailure { error ->
 								Log.e("VaultV2BatchMove", "Unified vault move failed", error)
 								PasswordBatchTransferProgressTracker.clear()
-								PasswordBatchTransferNotificationHelper.showCompleted(
-									context = context,
-									notificationId = notificationId,
-									action = effectiveAction,
-									successCount = 0,
-									failedCount = movePlan.totalCount,
-								)
+								// U7/R8/R-C：确认取消/再核验中止走取消呈现；删源失败呈现"源保留"。
+								val abortedSourcesPreserved =
+									error is takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException
+								if (abortedSourcesPreserved) {
+									PasswordBatchTransferNotificationHelper.cancel(context, notificationId)
+								} else {
+									PasswordBatchTransferNotificationHelper.showCompleted(
+										context = context,
+										notificationId = notificationId,
+										action = effectiveAction,
+										successCount = 0,
+										failedCount = movePlan.totalCount,
+									)
+								}
 								Toast.makeText(
 									context,
-									context.getString(
-										R.string.webdav_operation_failed,
-										error.message.orEmpty(),
-									),
+									when (error) {
+										is takagi.ru.monica.ui.password.PasswordMoveAbortedSourcesPreservedException ->
+											moveAbortedSourcesPreservedText
+											is takagi.ru.monica.ui.password.PasswordMoveSourceDeleteFailedException ->
+												moveSourceDeleteFailedText
+											is takagi.ru.monica.ui.password.PasswordMoveRollbackIncompleteException ->
+												passwordMoveFailureDetail(context, error)
+											is takagi.ru.monica.ui.password.PasswordMoveSourceStateUnknownException,
+											is takagi.ru.monica.repository.MdbxNativeCommitStateUnknownException ->
+												passwordMoveFailureDetail(context, error)
+											else -> context.getString(
+											R.string.webdav_operation_failed,
+											error.message.orEmpty(),
+										)
+									},
 									Toast.LENGTH_SHORT,
 								).show()
 							}
 						}
 					}
 				}
-			)
-		}
+				)
+			}
 
 	}
+
+	// U7/R8：降级确认门对话框宿主（onDismissRequest 与取消按钮都 complete(false)）。
+	MappingDegradationGateHost(mappingDegradationGate)
 
 	if (showCreateCategoryDialog) {
 		val currentSelection = state.toUnifiedCategoryFilterSelection()

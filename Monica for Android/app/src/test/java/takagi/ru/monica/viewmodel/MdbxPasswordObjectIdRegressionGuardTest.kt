@@ -46,6 +46,10 @@ class MdbxPasswordObjectIdRegressionGuardTest {
         val mdbxStoreSource = projectFile(
             "app/src/main/java/takagi/ru/monica/repository/MdbxVaultStore.kt"
         ).readText()
+        // U4: the password payload is built by the shared builder both MDBX writers delegate to.
+        val payloadBuilderSource = projectFile(
+            "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordPayloadBuilder.kt"
+        ).readText()
         val mdbxViewModelSource = projectFile(
             "app/src/main/java/takagi/ru/monica/viewmodel/MdbxViewModel.kt"
         ).readText()
@@ -58,8 +62,9 @@ class MdbxPasswordObjectIdRegressionGuardTest {
 
         assertTrue(
             "MDBX password payload must include app binding fields so sync does not drop autofill app matches.",
-            mdbxStoreSource.contains(".put(\"app_package_name\", entry.appPackageName)") &&
-                mdbxStoreSource.contains(".put(\"app_name\", entry.appName)")
+            mdbxStoreSource.contains("MdbxPasswordPayloadBuilder.build(") &&
+                payloadBuilderSource.contains(".put(\"app_package_name\", entry.appPackageName)") &&
+                payloadBuilderSource.contains(".put(\"app_name\", entry.appName)")
         )
         assertTrue(
             "MDBX import must restore app binding fields and preserve existing values for older payloads without these keys.",

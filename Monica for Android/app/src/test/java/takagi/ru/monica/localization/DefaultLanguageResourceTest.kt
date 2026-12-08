@@ -20,6 +20,9 @@ class DefaultLanguageResourceTest {
             for (index in 0 until children.length) {
                 val element = children.item(index) as? Element ?: continue
                 if (element.tagName !in setOf("string", "plurals", "string-array")) continue
+                // Non-translatable resources are outside the language contract by design
+                // (same exclusion as LocaleResourceCoverageTest; e.g. the release codename).
+                if (element.getAttribute("translatable") == "false") continue
                 val name = element.getAttribute("name")
                 // A language picker must retain native names, including 中文 and 日本語.
                 if (name.startsWith("language_") || name.startsWith("qs_lang_")) continue

@@ -1,0 +1,56 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">Conferma prima di eliminare gli originali</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="one">%1$d voce contiene semantiche per le quali la cassaforte di destinazione non ha un canale. La voce originale verrà eliminata solo dopo la conferma.</item>
+        <item quantity="other">%1$d voci contengono semantiche per le quali la cassaforte di destinazione non ha un canale. Le voci originali verranno eliminate solo dopo la conferma.</item>
+        <item quantity="many">%1$d voci contengono semantiche per le quali la cassaforte di destinazione non ha un canale. Le voci originali verranno eliminate solo dopo la conferma.</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">Mostra voci interessate</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="one">%1$d voce in più</item>
+        <item quantity="other">Altre %1$d voci</item>
+        <item quantity="many">Altre %1$d voci</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">Sposta comunque</string>
+    <string name="entry_mapping_degradation_dialog_cancel">Annulla e conserva gli originali</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="one">Copiato. %1$d voce contiene semantiche per le quali la cassaforte di destinazione non ha un canale.</item>
+        <item quantity="other">Copiato. %1$d voci contengono semantiche per le quali la cassaforte di destinazione non ha un canale.</item>
+        <item quantity="many">Copiato. %1$d voci contengono semantiche per le quali la cassaforte di destinazione non ha un canale.</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">Spostamento annullato — voci originali conservate.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Spostamento annullato, ma non è stato possibile ripristinare alcuni stati originali delle voci. Ricarica e controlla le voci prima di riprovare.</string>
+    <string name="entry_mapping_move_source_delete_failed">Spostamento completato, ma l\u2019eliminazione delle voci originali non è riuscita — originali conservati accanto alle copie.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="one">Spostamento parziale: origini eliminate: %1$d su %2$d; conservate: %3$d.</item>
+        <item quantity="other">Spostamento parziale: origini eliminate: %1$d su %2$d; conservate: %3$d.</item>
+        <item quantity="many">Spostamento parziale: origini eliminate: %1$d su %2$d; conservate: %3$d.</item>
+    </plurals>
+    <string name="entry_mapping_role_title">Titolo</string>
+    <string name="entry_mapping_role_username">Nome utente</string>
+    <string name="entry_mapping_role_password">Password</string>
+    <string name="entry_mapping_role_url">Indirizzo web</string>
+    <string name="entry_mapping_role_notes">Note</string>
+    <string name="entry_mapping_role_totp">Autenticatore (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">Campi personalizzati</string>
+    <string name="entry_mapping_role_content_extensions">Contenuto esteso</string>
+    <string name="entry_mapping_role_attachment">Allegati</string>
+    <string name="entry_mapping_role_password_history">Cronologia password</string>
+    <string name="entry_mapping_role_ssh_key">Chiave SSH</string>
+    <string name="entry_mapping_role_wifi">Impostazioni Wi-Fi</string>
+    <string name="entry_mapping_role_sso">Provider SSO</string>
+    <string name="entry_mapping_role_passkey">Associazioni Passkey</string>
+    <string name="entry_mapping_role_icon">Icona personalizzata</string>
+    <string name="entry_mapping_role_favorite">Preferito</string>
+    <string name="entry_mapping_role_sort_order">Ordinamento</string>
+    <string name="entry_mapping_role_archived">Stato di archiviazione</string>
+    <string name="entry_mapping_role_category">Categoria</string>
+    <string name="entry_mapping_role_entry_uuid">Identificativo voce (UUID)</string>
+    <string name="entry_mapping_role_link_refs">Collegamenti voce</string>
+    <string name="entry_mapping_role_bound_relations">Elementi collegati</string>
+</resources>

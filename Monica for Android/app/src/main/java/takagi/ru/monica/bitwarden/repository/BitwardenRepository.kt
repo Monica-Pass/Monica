@@ -91,6 +91,8 @@ import takagi.ru.monica.bitwarden.api.BitwardenAccountDevice
 import takagi.ru.monica.bitwarden.service.BitwardenDiagLogger
 import takagi.ru.monica.bitwarden.service.BitwardenHistoricalTotpRepairResult
 import takagi.ru.monica.bitwarden.service.BitwardenHistoricalTotpRepairService
+import takagi.ru.monica.bitwarden.service.BitwardenMappingDegradationSink
+import takagi.ru.monica.bitwarden.service.BitwardenSyncIssues
 import takagi.ru.monica.bitwarden.service.BitwardenAttachmentMetadataDecoder
 import takagi.ru.monica.bitwarden.service.BitwardenCipherKeyResolver
 import takagi.ru.monica.bitwarden.service.BitwardenSendDraft
@@ -125,7 +127,10 @@ import takagi.ru.monica.utils.StartupLanguageCache
  * 3. 提供统一的数据访问接口
  * 4. 管理加密密钥的安全存储
  */
-class BitwardenRepository(private val context: Context) {
+class BitwardenRepository(
+    private val context: Context,
+    degradationSink: BitwardenMappingDegradationSink? = null,
+) {
     internal val strings: StringResolver = AppLocaleStringResolver(context)
 
     data class AttachmentCipherSnapshot(
@@ -237,6 +242,11 @@ class BitwardenRepository(private val context: Context) {
     private val categoryDao = database.categoryDao()
     
     // Services
+    private val syncIssues = BitwardenSyncIssues()
+    private val mappingDegradationSink = degradationSink ?: BitwardenMappingDegradationSink { vaultId, phase, record ->
+        // Existing issue reports are memory-only and unlocked-UI scoped; no values are persisted.
+        syncIssues.recordDegradation(vaultId, phase, record)
+    }
     private val transportSecurityManager by lazy { takagi.ru.monica.security.SecurityManager(context) }
     private val transportSecrets by lazy {
         BitwardenTransportSecretStore(
@@ -283,6 +293,7 @@ class BitwardenRepository(private val context: Context) {
     private val syncService = BitwardenSyncService(context, apiManager, sessionProfileValidator = ::validateBitwardenSessionProfile,
         sessionIsActive = { vaultId, key -> isVaultUnlocked(vaultId) && symmetricKeyCache[vaultId] === key },
         transportIsActive = ::isTransportCurrent,
+        degradationSink = mappingDegradationSink,
         publication = { vault, key, action ->
             val token = requireNotNull(accessTokenCache[vault.id])
             publishAttachment(vault, attachmentGuard(vault, key, token), action)
@@ -586,7 +597,6 @@ class BitwardenRepository(private val context: Context) {
             }
         }
 
-    private val syncIssues = takagi.ru.monica.bitwarden.service.BitwardenSyncIssues()
     val syncIssueReports = syncIssues.reports
     private val vaultSessionGenerations = ConcurrentHashMap<Long, kotlinx.coroutines.flow.MutableStateFlow<Long>>()
     private val vaultAppGenerations = ConcurrentHashMap<Long, Long>()

@@ -14,7 +14,11 @@ enum class KeePassFieldRole {
 }
 
 object KeePassFieldRegistry {
-    private val passwordEntryOverlayFields = setOf(
+    /**
+     * 权威拼写集合（R14/KTD-2）：密码条目范围的字段拼写以本对象为唯一权威，
+     * internal 只读视图供写出映射声明与覆盖对照测试引用；谓词语义不变。
+     */
+    internal val passwordEntryOverlayFields = setOf(
         "Title", "UserName", "Password", "URL", "Notes",
         "MonicaLocalId",
         "MonicaIsFavorite", "MonicaIsArchived", "MonicaPasswordGroupId", "MonicaReplicaGroupId",
@@ -79,7 +83,8 @@ object KeePassFieldRegistry {
         KeePassDxPasskeyCodec.FIELD_FLAG_BS
     )
 
-    private val standardFields = setOf(
+    /** 标准字段拼写的权威集合（internal 只读视图，语义同谓词 [standardFieldKeys]）。 */
+    internal val standardFields = setOf(
         "Title", "Name",
         "UserName", "Username", "User", "Login",
         "Password", "Pass", "pass", "pwd", "PWD", "密码", "口令",
@@ -87,7 +92,8 @@ object KeePassFieldRegistry {
         "Notes", "Note", "Comment"
     )
 
-    private val monicaPasswordFields = setOf(
+    /** Monica 密码条目兼容字段拼写的权威集合（internal 只读视图）。 */
+    internal val monicaPasswordFields = setOf(
         "MonicaLocalId",
         "MonicaIsFavorite", "MonicaIsArchived", "MonicaPasswordGroupId", "MonicaReplicaGroupId",
         "MonicaCustomIconType", "MonicaCustomIconValue", "MonicaSortOrder", "MonicaIsGroupCover",

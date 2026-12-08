@@ -2,6 +2,9 @@ package takagi.ru.monica.bitwarden.service
 
 import org.junit.Assert.*
 import org.junit.Test
+import takagi.ru.monica.domain.entrymapping.BitwardenTarget
+import takagi.ru.monica.domain.entrymapping.EntryFieldRole
+import takagi.ru.monica.domain.entrymapping.MappingDegradation
 
 class BitwardenSyncIssuesTest {
     @Test fun lockRevokesInFlightReportAndUnlockCannotReviveOldTitles() {
@@ -64,5 +67,29 @@ class BitwardenSyncIssuesTest {
         assertEquals(SyncIssueReason.DECRYPTION, SyncIssueReason.from("MAC verification failed"))
         assertEquals(SyncIssueReason.UNSUPPORTED, SyncIssueReason.from("Unsupported or incomplete cipher"))
         assertEquals(SyncIssueReason.NETWORK, SyncIssueReason.from("UnknownHostException"))
+    }
+
+    @Test fun mappingDegradationRetainsOnlyIdentityMetadataAndHonorsSessionRevocation() {
+        val store = BitwardenSyncIssues()
+        store.begin(7)
+        val attachment = MappingDegradation(42L, "synthetic card", EntryFieldRole.ATTACHMENT, BitwardenTarget)
+        val icon = MappingDegradation(42L, "synthetic card", EntryFieldRole.ICON, BitwardenTarget)
+        store.recordDegradation(7, SyncIssuePhase.CREATE, attachment)
+        store.recordDegradation(7, SyncIssuePhase.CREATE, icon)
+        store.recordDegradation(7, SyncIssuePhase.CREATE, icon)
+
+        val issues = store.reports.value.getValue(7).items
+        assertEquals("same item in different roles must not overwrite", 2, issues.size)
+        val attachmentIssue = issues.single { it.mappingRole == EntryFieldRole.ATTACHMENT }
+        assertEquals("entry-mapping:BitwardenTarget:42", attachmentIssue.itemId)
+        assertEquals("synthetic card", attachmentIssue.title)
+        assertEquals(SyncIssueKind.ATTACHMENT, attachmentIssue.kind)
+        assertEquals(SyncIssuePhase.CREATE, attachmentIssue.phase)
+        assertEquals(SyncIssueReason.UNSUPPORTED, attachmentIssue.reason)
+        assertEquals(BitwardenTarget, attachmentIssue.mappingTarget)
+
+        store.clear(7)
+        store.recordDegradation(7, SyncIssuePhase.UPDATE, attachment)
+        assertTrue("late degradation must not revive a cleared report", store.reports.value.isEmpty())
     }
 }

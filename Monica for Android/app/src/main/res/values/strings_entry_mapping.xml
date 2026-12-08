@@ -1,0 +1,56 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">Confirm before originals are deleted</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="one">%1$d entry carries semantics the target vault has no channel for. The original entry will be deleted only after you confirm.</item>
+        <item quantity="other">%1$d entries carry semantics the target vault has no channel for. The original entries will be deleted only after you confirm.</item>
+        <item quantity="many">%1$d entries carry semantics the target vault has no channel for. The original entries will be deleted only after you confirm.</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">View affected entries</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="one">%1$d more entry</item>
+        <item quantity="other">%1$d more entries</item>
+        <item quantity="many">%1$d more entries</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">Move anyway</string>
+    <string name="entry_mapping_degradation_dialog_cancel">Cancel and keep originals</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="one">Copied. %1$d entry carries semantics the target vault has no channel for.</item>
+        <item quantity="other">Copied. %1$d entries carry semantics the target vault has no channel for.</item>
+        <item quantity="many">Copied. %1$d entries carry semantics the target vault has no channel for.</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">Move cancelled — original entries kept.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Move cancelled, but some original entry states could not be restored. Reload and review the entries before retrying.</string>
+    <string name="entry_mapping_move_source_delete_failed">Move finished, but deleting the original entries failed — originals kept alongside the copies.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="one">Partial move: %1$d of %2$d source item deleted; %3$d retained.</item>
+        <item quantity="other">Partial move: %1$d of %2$d source items deleted; %3$d retained.</item>
+        <item quantity="many">Partial move: %1$d of %2$d source items deleted; %3$d retained.</item>
+    </plurals>
+    <string name="entry_mapping_role_title">Title</string>
+    <string name="entry_mapping_role_username">Username</string>
+    <string name="entry_mapping_role_password">Password</string>
+    <string name="entry_mapping_role_url">Website address</string>
+    <string name="entry_mapping_role_notes">Notes</string>
+    <string name="entry_mapping_role_totp">Authenticator (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">Custom fields</string>
+    <string name="entry_mapping_role_content_extensions">Extended content</string>
+    <string name="entry_mapping_role_attachment">Attachments</string>
+    <string name="entry_mapping_role_password_history">Password history</string>
+    <string name="entry_mapping_role_ssh_key">SSH key</string>
+    <string name="entry_mapping_role_wifi">Wi-Fi settings</string>
+    <string name="entry_mapping_role_sso">SSO provider</string>
+    <string name="entry_mapping_role_passkey">Passkey bindings</string>
+    <string name="entry_mapping_role_icon">Custom icon</string>
+    <string name="entry_mapping_role_favorite">Favorite</string>
+    <string name="entry_mapping_role_sort_order">Sort order</string>
+    <string name="entry_mapping_role_archived">Archived state</string>
+    <string name="entry_mapping_role_category">Category</string>
+    <string name="entry_mapping_role_entry_uuid">Entry identifier (UUID)</string>
+    <string name="entry_mapping_role_link_refs">Entry links</string>
+    <string name="entry_mapping_role_bound_relations">Linked items</string>
+</resources>

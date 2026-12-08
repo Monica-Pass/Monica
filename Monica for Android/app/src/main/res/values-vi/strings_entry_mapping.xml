@@ -1,0 +1,48 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">Xác nhận trước khi xóa bản gốc</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="other">%1$d mục chứa ngữ nghĩa mà kho đích không có kênh tương ứng. Các mục gốc sẽ chỉ được xóa sau khi bạn xác nhận.</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">Xem các mục bị ảnh hưởng</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="other">%1$d mục khác</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">Vẫn di chuyển</string>
+    <string name="entry_mapping_degradation_dialog_cancel">Hủy và giữ bản gốc</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="other">Đã sao chép. %1$d mục chứa ngữ nghĩa mà kho đích không có kênh tương ứng.</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">Đã hủy di chuyển — các mục gốc được giữ lại.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Đã hủy di chuyển, nhưng không thể khôi phục một số trạng thái mục gốc. Hãy tải lại và xem lại các mục trước khi thử lại.</string>
+    <string name="entry_mapping_move_source_delete_failed">Đã di chuyển xong nhưng xóa các mục gốc thất bại — bản gốc được giữ cùng với bản sao.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="other">Di chuyển một phần: đã xóa %1$d/%2$d mục nguồn; giữ lại %3$d mục.</item>
+    </plurals>
+    <string name="entry_mapping_role_title">Tiêu đề</string>
+    <string name="entry_mapping_role_username">Tên người dùng</string>
+    <string name="entry_mapping_role_password">Mật khẩu</string>
+    <string name="entry_mapping_role_url">Địa chỉ web</string>
+    <string name="entry_mapping_role_notes">Ghi chú</string>
+    <string name="entry_mapping_role_totp">Trình xác thực (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">Trường tùy chỉnh</string>
+    <string name="entry_mapping_role_content_extensions">Nội dung mở rộng</string>
+    <string name="entry_mapping_role_attachment">Tệp đính kèm</string>
+    <string name="entry_mapping_role_password_history">Lịch sử mật khẩu</string>
+    <string name="entry_mapping_role_ssh_key">Khóa SSH</string>
+    <string name="entry_mapping_role_wifi">Cài đặt Wi-Fi</string>
+    <string name="entry_mapping_role_sso">Nhà cung cấp SSO</string>
+    <string name="entry_mapping_role_passkey">Ràng buộc Passkey</string>
+    <string name="entry_mapping_role_icon">Biểu tượng tùy chỉnh</string>
+    <string name="entry_mapping_role_favorite">Yêu thích</string>
+    <string name="entry_mapping_role_sort_order">Thứ tự sắp xếp</string>
+    <string name="entry_mapping_role_archived">Trạng thái lưu trữ</string>
+    <string name="entry_mapping_role_category">Phân loại</string>
+    <string name="entry_mapping_role_entry_uuid">Định danh mục (UUID)</string>
+    <string name="entry_mapping_role_link_refs">Liên kết mục</string>
+    <string name="entry_mapping_role_bound_relations">Mục được liên kết</string>
+</resources>

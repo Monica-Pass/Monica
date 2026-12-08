@@ -1,0 +1,9 @@
+takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest:............
+
+
+
+Time: 8.585
+
+
+
+OK (12 tests)

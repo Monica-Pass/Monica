@@ -51,6 +51,7 @@ import takagi.ru.monica.attachments.executor.KeePassAttachmentRef
 import takagi.ru.monica.keepass.KeePassCrossDatabaseTransfer
 import takagi.ru.monica.keepass.KeePassDxPasskeyCodec
 import takagi.ru.monica.keepass.KeePassFieldChange
+import takagi.ru.monica.keepass.KeePassMonicaPasswordStore
 import takagi.ru.monica.keepass.KeePassNativeBrowserSnapshot
 import takagi.ru.monica.keepass.KeePassNativeEntryRecord
 import takagi.ru.monica.keepass.KeePassNativeEntryRouteKind
@@ -101,6 +102,7 @@ import takagi.ru.monica.utils.FileSourceEntry
 import takagi.ru.monica.utils.GoogleDriveKeePassFileSource
 import takagi.ru.monica.utils.GoogleDriveKeePassSupport
 import takagi.ru.monica.utils.KeePassCodecSupport
+import takagi.ru.monica.utils.KeePassCustomFieldData
 import takagi.ru.monica.utils.KeePassOperationException
 import takagi.ru.monica.utils.KeePassGroupInfo
 import takagi.ru.monica.utils.KeePassKdbxService
@@ -2868,7 +2870,10 @@ class LocalKeePassViewModel(
                     } catch (e: Exception) {
                         entry.password
                     }
-                }
+                },
+                // 自定义字段随行复制（U3 批量接线）：不再静默丢弃（R7 同一语义）。
+                // 复制副本 id 归零无法按 id 键区分，改走位置对齐通道（多字段批量可区分）。
+                customFieldsByPosition = loadPasswordCustomFieldsByPosition(sourceEntries ?: entries)
             )
 
             if (result.isSuccess) {
@@ -2965,7 +2970,9 @@ class LocalKeePassViewModel(
                         databaseId = databaseId,
                         entries = targetEntries,
                         resolvePassword = resolvePassword,
-                        forceSyncWrite = true
+                        forceSyncWrite = true,
+                        // 自定义字段随行（U3 批量接线）。
+                        customFieldsByEntryId = loadPasswordCustomFieldsForTargets(externalEntries, targetEntries)
                     ).getOrThrow()
                     targetWritten = true
                     copyPasswordAttachmentsToKdbx(
@@ -3053,7 +3060,9 @@ class LocalKeePassViewModel(
                         compatibilityBridge.upsertLegacyPasswordEntries(
                             databaseId = databaseId,
                             entries = targetEntries,
-                            resolvePassword = resolvePassword
+                            resolvePassword = resolvePassword,
+                            // 自定义字段随行（U3 批量接线，含同库 legacy 移动）。
+                            customFieldsByEntryId = loadPasswordCustomFieldsForTargets(legacyEntries, targetEntries)
                         ).getOrThrow()
                         recordTargets(legacyEntries, targetEntries)
                     } catch (e: Exception) {
@@ -3103,7 +3112,9 @@ class LocalKeePassViewModel(
                                 databaseId = databaseId,
                                 entries = targetEntries,
                                 resolvePassword = resolvePassword,
-                                forceSyncWrite = true
+                                forceSyncWrite = true,
+                                // 自定义字段随行（U3 批量接线，含跨库 legacy 移动）。
+                                customFieldsByEntryId = loadPasswordCustomFieldsForTargets(legacyEntries, targetEntries)
                             ).getOrThrow()
                             targetWritten = true
                             copyPasswordAttachmentsToKdbx(
@@ -3180,6 +3191,83 @@ class LocalKeePassViewModel(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /**
+     * 载入批量写入目标的源自定义字段（U3 批量接线）：Monica 本地来源走 Room 字段表
+     * （与 `ImportDestinationWriter` 的先例一致），KeePass 原库来源走
+     * [KeePassMonicaPasswordStore.fields] 的字段投影（经 AttachmentContainer 绑定的原库
+     * store，即 `PasswordViewModel.monicaKeePassStore`）。键为源条目 id；
+     * 来源无字段返回空列表；原库不可读或已变化时拒绝继续。
+     */
+    private suspend fun loadPasswordCustomFieldsByEntryId(
+        sources: List<PasswordEntry>
+    ): Map<Long, List<KeePassCustomFieldData>> {
+        if (sources.isEmpty()) return emptyMap()
+        val fieldsByEntryId = linkedMapOf<Long, MutableList<KeePassCustomFieldData>>()
+        val roomIds = sources.filter { !KeePassMonicaPasswordStore.isUiId(it.id) }.map { it.id }
+        roomIds.chunked(500).forEach { ids ->
+            appDatabase.customFieldDao().getFieldsByEntryIds(ids).forEach { field ->
+                fieldsByEntryId.getOrPut(field.entryId) { mutableListOf() }
+                    .add(KeePassCustomFieldData(field.title, field.value, field.isProtected, field.sortOrder))
+            }
+        }
+        val originalStore = AttachmentContainer.originalKeePassStore
+        sources.filter { KeePassMonicaPasswordStore.isUiId(it.id) }.forEach { entry ->
+            check(originalStore?.get(entry.id) == entry) { "KeePass source is unavailable or changed" }
+            val fields = checkNotNull(originalStore) { "KeePass source is unavailable; reload before transferring" }.fields(entry.id)
+            if (fields.isNotEmpty()) {
+                fieldsByEntryId[entry.id] = fields.map {
+                    KeePassCustomFieldData(it.title, it.value, it.isProtected, it.sortOrder)
+                }.toMutableList()
+            }
+        }
+        return fieldsByEntryId
+    }
+
+    /**
+     * 位置对齐的自定义字段装载：与 [sources] 下标一一对应（含空列表占位），
+     * 供 id 归零的批量复制副本经 `customFieldsByPosition` 通道携带字段——
+     * 多条带字段的副本互不串写（键 0 冲突问题在服务端按位置解析）。
+     */
+    private suspend fun loadPasswordCustomFieldsByPosition(
+        sources: List<PasswordEntry>
+    ): List<List<KeePassCustomFieldData>> {
+        if (sources.isEmpty()) return emptyList()
+        val sourceFields = loadPasswordCustomFieldsByEntryId(sources)
+        if (sourceFields.isEmpty()) return List(sources.size) { emptyList() }
+        return sources.map { source -> sourceFields[source.id].orEmpty() }
+    }
+
+    /**
+     * 按 `KeePassKdbxService.addOrUpdatePasswordEntries` 的 id 键契约装载字段：
+     * 服务端以写入目标条目的 `entry.id` 取字段，因此按源↔目标位置对齐把源字段
+     * 重键到目标 id 上（移动路径目标保留真实 id，无键冲突）。
+     * id 归零的批量复制副本不适用本助手——走 [loadPasswordCustomFieldsByPosition]。
+     * 位置契约破坏时 fail fast，禁止静默退回空字段而继续写入。
+     */
+    private suspend fun loadPasswordCustomFieldsForTargets(
+        sources: List<PasswordEntry>,
+        targets: List<PasswordEntry>
+    ): Map<Long, List<KeePassCustomFieldData>> {
+        require(sources.size == targets.size) {
+            "KeePass custom field source/target size mismatch: ${sources.size} != ${targets.size}"
+        }
+        val targetIds = HashSet<Long>(targets.size)
+        sources.zip(targets).forEach { (_, target) ->
+            check(targetIds.add(target.id)) {
+                "Duplicate KeePass custom field target id: ${target.id}"
+            }
+        }
+        val sourceFields = loadPasswordCustomFieldsByEntryId(sources)
+        if (sourceFields.isEmpty()) return emptyMap()
+        val fieldsByTargetId = linkedMapOf<Long, List<KeePassCustomFieldData>>()
+        sources.zip(targets).forEach { (source, target) ->
+            val fields = sourceFields[source.id].orEmpty()
+            if (fields.isEmpty()) return@forEach
+            fieldsByTargetId[target.id] = fields
+        }
+        return fieldsByTargetId
     }
 
     private suspend fun copyPasswordAttachmentsToKdbx(

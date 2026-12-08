@@ -49,6 +49,19 @@ internal class SessionPasswordEntryDao(private val raw: PasswordEntryDao, privat
     override suspend fun updateCategoryForPasswords(ids: List<Long>, categoryId: Long?) : Unit =
         guard.write { raw.updateCategoryForPasswords(ids, categoryId) }
 
+    override suspend fun updatePasswordMoveBinding(
+        id: Long, categoryId: Long?, keepassDatabaseId: Long?, keepassGroupPath: String?,
+        keepassEntryUuid: String?, keepassGroupUuid: String?, mdbxDatabaseId: Long?, mdbxFolderId: String?,
+        bitwardenVaultId: Long?, bitwardenCipherId: String?, bitwardenFolderId: String?,
+        bitwardenRevisionDate: String?, bitwardenLocalModified: Boolean, replicaGroupId: String?,
+        isArchived: Boolean, archivedAt: java.util.Date?
+    ) : Int = guard.write {
+        raw.updatePasswordMoveBinding(id, categoryId, keepassDatabaseId, keepassGroupPath,
+            keepassEntryUuid, keepassGroupUuid, mdbxDatabaseId, mdbxFolderId,
+            bitwardenVaultId, bitwardenCipherId, bitwardenFolderId, bitwardenRevisionDate,
+            bitwardenLocalModified, replicaGroupId, isArchived, archivedAt)
+    }
+
     override suspend fun updateBoundNoteId(id: Long, noteId: Long?) : Unit =
         guard.write { raw.updateBoundNoteId(id, noteId) }
 
@@ -69,6 +82,9 @@ internal class SessionPasswordEntryDao(private val raw: PasswordEntryDao, privat
 
     override suspend fun updateMdbxDatabaseForPasswords(ids: List<Long>, databaseId: Long?, folderId: String?, now: Long) : Unit =
         guard.write { raw.updateMdbxDatabaseForPasswords(ids, databaseId, folderId, now) }
+
+    override suspend fun updateMdbxFolderForPasswords(ids: List<Long>, databaseId: Long, folderId: String?) : Unit =
+        guard.write { raw.updateMdbxFolderForPasswords(ids, databaseId, folderId) }
 
     override suspend fun updateKeePassGroupForPasswords(ids: List<Long>, databaseId: Long, groupPath: String) : Unit =
         guard.write { raw.updateKeePassGroupForPasswords(ids, databaseId, groupPath) }

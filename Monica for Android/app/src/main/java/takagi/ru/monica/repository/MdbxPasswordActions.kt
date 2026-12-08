@@ -12,7 +12,8 @@ internal class MdbxPasswordActions(private val context: Context, private val db:
         return editor.begin().use { editor.loadForAction(row) }
     }
 
-    suspend fun save(rows: List<PasswordEntry>): List<PasswordEntry> {
+    suspend fun save(rows: List<PasswordEntry>,
+        newEntryFields: ((PasswordEntry) -> List<CustomFieldDraft>)? = null): List<PasswordEntry> {
         require(rows.isNotEmpty())
         val databaseId = requireNotNull(rows.first().mdbxDatabaseId)
         require(rows.all { it.mdbxDatabaseId == databaseId })
@@ -32,7 +33,9 @@ internal class MdbxPasswordActions(private val context: Context, private val db:
                 require(rows.none { it.isDeleted })
                 editor.save(databaseId, rows.map { row ->
                     row.copy(password = security.decryptDataIfMonicaCiphertext(row.password)) to
-                        editor.fields(row.id).orEmpty().map(CustomFieldDraft::fromCustomField)
+                        // A new row has no baseline to read fields from; copies supply their own.
+                        (if (row.id == 0L) newEntryFields?.invoke(row).orEmpty()
+                        else editor.fields(row.id).orEmpty().map(CustomFieldDraft::fromCustomField))
                 })
             }
         }

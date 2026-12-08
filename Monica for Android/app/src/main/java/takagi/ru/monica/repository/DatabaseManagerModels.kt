@@ -8,9 +8,31 @@ internal data class DatabaseManagerSnapshot(val location: DatabaseManagerLocatio
     val nodes: List<MdbxStructureNode>, val revision: String = "", val pendingTransfer: Boolean = false) {
     val index = MdbxBrowserIndex(nodes)
 }
-internal data class DatabaseManagerFailure(val title: String, val reason: String)
+/** The destination copy was written and read back; only removing the source failed. Both are kept. */
+internal class PortableTransferSourceRetainedException(cause: Exception) : Exception(cause.message, cause)
+/** The source removal committed; a later publication/finalization failure cannot retain it. */
+internal class PortableTransferSourceCommittedException(cause: Exception) : Exception(cause.message, cause)
+/** The native receipt could not be read, so the source state must not be described as retained. */
+internal class MdbxNativeCommitStateUnknownException(
+    cause: Throwable,
+    val sourceId: String? = null,
+) : Exception(cause.message, cause)
+internal class DatabaseManagerTransferCancelledException(
+    val report: DatabaseManagerReport,
+    cause: kotlinx.coroutines.CancellationException,
+) : kotlinx.coroutines.CancellationException(cause.message) {
+    init { initCause(cause) }
+}
+internal class DatabaseManagerTransferReportedException(
+    val report: DatabaseManagerReport,
+    cause: Exception,
+) : Exception(cause.message, cause)
+internal data class DatabaseManagerFailure(val title: String, val reason: String,
+    val sourceRetainedAfterCopy: Boolean = false)
 internal data class DatabaseManagerReport(val completed: Int, val failures: List<DatabaseManagerFailure>)
-internal class DatabaseManagerTransferContext {
+internal class DatabaseManagerTransferContext(
+    val onSourceCommitted: (String) -> Unit = {},
+) {
     val passwordGroups = mutableMapOf<String, String>()
     var portableSnapshot: takagi.ru.monica.transfer.DatabaseExportSnapshot? = null
     var portableSnapshotRevision: String? = null

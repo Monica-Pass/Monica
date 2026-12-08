@@ -1,0 +1,68 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">التأكيد قبل حذف الإدخالات الأصلية</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="zero">تحمل %1$d إدخالات دلالات لا توجد لها قناة في الخزنة الهدف. لن تُحذف الإدخالات الأصلية إلا بعد تأكيدك.</item>
+        <item quantity="one">يحمل %1$d إدخال دلالات لا توجد لها قناة في الخزنة الهدف. لن يُحذف الإدخال الأصلي إلا بعد تأكيدك.</item>
+        <item quantity="two">يحمل %1$d إدخالان دلالات لا توجد لها قناة في الخزنة الهدف. لن يُحذف الإدخالان الأصليان إلا بعد تأكيدك.</item>
+        <item quantity="few">تحمل %1$d إدخالات دلالات لا توجد لها قناة في الخزنة الهدف. لن تُحذف الإدخالات الأصلية إلا بعد تأكيدك.</item>
+        <item quantity="many">تحمل %1$d إدخالًا دلالات لا توجد لها قناة في الخزنة الهدف. لن تُحذف الإدخالات الأصلية إلا بعد تأكيدك.</item>
+        <item quantity="other">تحمل %1$d إدخال دلالات لا توجد لها قناة في الخزنة الهدف. لن تُحذف الإدخالات الأصلية إلا بعد تأكيدك.</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">عرض الإدخالات المتأثرة</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="zero">%1$d إدخالات إضافية</item>
+        <item quantity="one">%1$d إدخال إضافي</item>
+        <item quantity="two">%1$d إدخالان إضافيان</item>
+        <item quantity="few">%1$d إدخالات إضافية</item>
+        <item quantity="many">%1$d إدخالًا إضافيًا</item>
+        <item quantity="other">%1$d إدخال إضافي</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">المتابعة مع النقل</string>
+    <string name="entry_mapping_degradation_dialog_cancel">إلغاء والاحتفاظ بالإدخالات الأصلية</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="zero">تم النسخ. تحمل %1$d إدخالات دلالات لا توجد لها قناة في الخزنة الهدف.</item>
+        <item quantity="one">تم النسخ. يحتوي %1$d من الإدخالات على دلالات لا توجد لها قناة في الخزنة الهدف.</item>
+        <item quantity="two">تم النسخ. يحتوي %1$d من الإدخالات على دلالات لا توجد لها قناة في الخزنة الهدف.</item>
+        <item quantity="few">تم النسخ. تحمل %1$d إدخالات دلالات لا توجد لها قناة في الخزنة الهدف.</item>
+        <item quantity="many">تم النسخ. تحمل %1$d إدخالًا دلالات لا توجد لها قناة في الخزنة الهدف.</item>
+        <item quantity="other">تم النسخ. تحمل %1$d إدخال دلالات لا توجد لها قناة في الخزنة الهدف.</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">تم إلغاء النقل — تم الاحتفاظ بالإدخالات الأصلية.</string>
+    <string name="entry_mapping_move_rollback_incomplete">تم إلغاء النقل، لكن تعذرت استعادة بعض حالات الإدخالات الأصلية. أعد التحميل وراجع الإدخالات قبل إعادة المحاولة.</string>
+    <string name="entry_mapping_move_source_delete_failed">اكتمل النقل، لكن فشل حذف الإدخالات الأصلية — تم الاحتفاظ بالأصول مع النسخ.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="zero">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+        <item quantity="one">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+        <item quantity="two">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+        <item quantity="few">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+        <item quantity="many">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+        <item quantity="other">نقل جزئي: المصدر المحذوف %1$d من %2$d؛ المحتفظ به %3$d.</item>
+    </plurals>
+    <string name="entry_mapping_role_title">العنوان</string>
+    <string name="entry_mapping_role_username">اسم المستخدم</string>
+    <string name="entry_mapping_role_password">كلمة المرور</string>
+    <string name="entry_mapping_role_url">عنوان الموقع</string>
+    <string name="entry_mapping_role_notes">الملاحظات</string>
+    <string name="entry_mapping_role_totp">المصادقة (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">الحقول المخصصة</string>
+    <string name="entry_mapping_role_content_extensions">المحتوى الموسع</string>
+    <string name="entry_mapping_role_attachment">المرفقات</string>
+    <string name="entry_mapping_role_password_history">سجل كلمات المرور</string>
+    <string name="entry_mapping_role_ssh_key">مفتاح SSH</string>
+    <string name="entry_mapping_role_wifi">إعدادات Wi-Fi</string>
+    <string name="entry_mapping_role_sso">موفر SSO</string>
+    <string name="entry_mapping_role_passkey">ارتباطات Passkey</string>
+    <string name="entry_mapping_role_icon">الأيقونة المخصصة</string>
+    <string name="entry_mapping_role_favorite">المفضل</string>
+    <string name="entry_mapping_role_sort_order">ترتيب الفرز</string>
+    <string name="entry_mapping_role_archived">حالة الأرشفة</string>
+    <string name="entry_mapping_role_category">الفئة</string>
+    <string name="entry_mapping_role_entry_uuid">معرف الإدخال (UUID)</string>
+    <string name="entry_mapping_role_link_refs">روابط الإدخال</string>
+    <string name="entry_mapping_role_bound_relations">العناصر المرتبطة</string>
+</resources>

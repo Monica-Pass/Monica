@@ -1,6 +1,7 @@
 package takagi.ru.monica.repository
 
 import takagi.ru.monica.attachments.model.Attachment
+import takagi.ru.monica.data.CustomFieldDraft
 import takagi.ru.monica.data.LocalMdbxDatabaseDao
 import takagi.ru.monica.data.MdbxEngineType
 import takagi.ru.monica.data.PasskeyEntry
@@ -80,11 +81,25 @@ class MdbxRepositoryRouter(
 
     override suspend fun loadNativePassword(entry: PasswordEntry): PasswordEntry =
         repositoryForEntry(entry.mdbxDatabaseId).loadNativePassword(entry)
-    override suspend fun saveNativePasswords(entries: List<PasswordEntry>): List<PasswordEntry> {
+    override suspend fun saveNativePasswords(
+        entries: List<PasswordEntry>,
+        newEntryFields: ((PasswordEntry) -> List<CustomFieldDraft>)?,
+    ): List<PasswordEntry> {
         if (entries.isEmpty()) return emptyList()
         val databaseId = requireNotNull(entries.first().mdbxDatabaseId)
         require(entries.all { it.mdbxDatabaseId == databaseId })
-        return repositoryFor(databaseId).saveNativePasswords(entries)
+        return repositoryFor(databaseId).saveNativePasswords(entries, newEntryFields)
+    }
+
+    override suspend fun moveNativePasswordsToFolder(
+        entries: List<PasswordEntry>,
+        folderId: String?,
+        onCommitted: () -> Unit,
+    ) {
+        if (entries.isEmpty()) return
+        val databaseId = requireNotNull(entries.first().mdbxDatabaseId)
+        require(entries.all { it.mdbxDatabaseId == databaseId })
+        repositoryFor(databaseId).moveNativePasswordsToFolder(entries, folderId, onCommitted)
     }
 
     override suspend fun upsertPassword(entry: PasswordEntry) =

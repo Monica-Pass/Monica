@@ -1797,7 +1797,8 @@ class KeePassKdbxService(
         entries: List<PasswordEntry>,
         resolvePassword: (PasswordEntry) -> String,
         forceSyncWrite: Boolean = false,
-        customFieldsByEntryId: Map<Long, List<KeePassCustomFieldData>> = emptyMap()
+        customFieldsByEntryId: Map<Long, List<KeePassCustomFieldData>> = emptyMap(),
+        customFieldsByPosition: List<List<KeePassCustomFieldData>>? = null
     ): Result<Int> = withContext(Dispatchers.IO) {
         try {
             val addedCount = mutateDatabase(
@@ -1807,9 +1808,11 @@ class KeePassKdbxService(
                 var updatedDatabase = loaded.keePassDatabase
                 var addedCount = 0
                 val pendingChangeSets = mutableListOf<KeePassChangeSet>()
-                entries.forEach { entry ->
+                entries.forEachIndexed { index, entry ->
                     val plainPassword = resolvePassword(entry)
+                    // id 键优先（保留 id 的移动/导入路径）；id 归零的复制副本按位置对齐取字段。
                     val customFields = customFieldsByEntryId[entry.id].orEmpty()
+                        .ifEmpty { customFieldsByPosition?.getOrNull(index).orEmpty() }
                     val updateResult = updateEntry(
                         keePassDatabase = updatedDatabase,
                         databaseId = loaded.database.id,
@@ -3973,6 +3976,10 @@ class KeePassKdbxService(
                     database = targetLoaded.keePassDatabase,
                     groupPath = targetGroupPath
                 )
+                if (sourceDatabaseId != targetDatabaseId) {
+                    takagi.ru.monica.keepass.KeePassTransferReferences.requireTransfer(
+                        sourceLoaded.keePassDatabase.content.group, setOf(sourceUuid), moveSource)
+                }
                 val payload = KeePassLosslessTransfer.captureEntry(
                     sourceDatabase = sourceLoaded.keePassDatabase,
                     sourceEntryUuid = sourceUuid,

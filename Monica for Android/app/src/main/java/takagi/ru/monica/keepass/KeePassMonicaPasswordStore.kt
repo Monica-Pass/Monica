@@ -629,10 +629,27 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         }
     }
 
-    suspend fun delete(entries: List<PasswordEntry>, recycle: Boolean) = mutex.withLock {
+    /** Bind export preflight to the native revision, including fields absent from the Room-shaped row. */
+    fun requireTransfer(entries: List<PasswordEntry>, removeSource: Boolean): Map<Long, String> = synchronized(this) {
+        entries.groupBy { requireNotNull(it.keepassDatabaseId) }.mapValues { (databaseId, rows) ->
+            requireReadable(databaseId)
+            val snapshot = requireNotNull(snapshots.value[databaseId]) { "KeePass database must be reloaded" }
+            check(rows.all { get(it.id) == it }) { "KeePass selection changed; reload before transferring" }
+            val selected = rows.map { requireNotNull(identities[it.id]).entryUuid }.toSet()
+            KeePassTransferReferences.requireTransfer(snapshot.browser, selected, removeSource)
+            snapshot.browser.sourceRevision.sha256
+        }
+    }
+
+    suspend fun delete(entries: List<PasswordEntry>, recycle: Boolean,
+        transferRevisions: Map<Long, String>? = null) = mutex.withLock {
         entries.groupBy { requireNotNull(it.keepassDatabaseId) }.forEach { (databaseId, rows) ->
             requireReadable(databaseId)
             val snapshot = snapshots.value[databaseId] ?: error("KeePass database must be reloaded")
+            if (transferRevisions != null) {
+                check(snapshot.browser.sourceRevision.sha256 == transferRevisions[databaseId] &&
+                    rows.all { get(it.id) == it }) { "KeePass source changed after copying; both copies were retained" }
+            }
             val uuids = rows.map { row -> requireNotNull(synchronized(this) { identities[row.id] }).entryUuid }.toSet()
             check(rows.all { row -> synchronized(this) { identities[row.id] } ==
                 KeePassNativeEntryIdentity(databaseId, UUID.fromString(row.keepassEntryUuid)) }) { "KeePass selection identity changed" }

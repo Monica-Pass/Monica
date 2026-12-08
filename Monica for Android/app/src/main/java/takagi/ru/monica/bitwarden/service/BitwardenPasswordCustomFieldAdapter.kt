@@ -54,6 +54,9 @@ internal object BitwardenPasswordCustomFieldAdapter {
         "country",
         "monica_passkey_bindings",
         "monica_login_type",
+        // U5 通道补齐：WIFI/SSO 系统键不作为用户自定义字段回导，避免与系统字段双写。
+        "monica_wifi_data",
+        "monica_sso_provider",
         "monica_ssh_algorithm",
         "monica_ssh_key_size",
         "monica_ssh_public_key",

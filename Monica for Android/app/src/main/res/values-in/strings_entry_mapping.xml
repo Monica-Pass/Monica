@@ -1,0 +1,48 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">Konfirmasi sebelum menghapus entri asli</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="other">%1$d entri membawa semantik yang tidak memiliki kanal di vault tujuan. Entri asli hanya akan dihapus setelah Anda mengonfirmasi.</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">Lihat entri yang terdampak</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="other">%1$d entri lainnya</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">Tetap pindahkan</string>
+    <string name="entry_mapping_degradation_dialog_cancel">Batal dan simpan entri asli</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="other">Tersalin. %1$d entri membawa semantik yang tidak memiliki kanal di vault tujuan.</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">Pemindahan dibatalkan — entri asli disimpan.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Pemindahan dibatalkan, tetapi beberapa status entri asli tidak dapat dipulihkan. Muat ulang dan periksa entri sebelum mencoba lagi.</string>
+    <string name="entry_mapping_move_source_delete_failed">Pemindahan selesai, tetapi penghapusan entri asli gagal — entri asli tetap disimpan bersama salinannya.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="other">Pemindahan sebagian: %1$d dari %2$d item sumber dihapus; %3$d dipertahankan.</item>
+    </plurals>
+    <string name="entry_mapping_role_title">Judul</string>
+    <string name="entry_mapping_role_username">Nama pengguna</string>
+    <string name="entry_mapping_role_password">Kata sandi</string>
+    <string name="entry_mapping_role_url">Alamat situs web</string>
+    <string name="entry_mapping_role_notes">Catatan</string>
+    <string name="entry_mapping_role_totp">Authenticator (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">Kolom kustom</string>
+    <string name="entry_mapping_role_content_extensions">Konten diperluas</string>
+    <string name="entry_mapping_role_attachment">Lampiran</string>
+    <string name="entry_mapping_role_password_history">Riwayat kata sandi</string>
+    <string name="entry_mapping_role_ssh_key">Kunci SSH</string>
+    <string name="entry_mapping_role_wifi">Pengaturan Wi-Fi</string>
+    <string name="entry_mapping_role_sso">Penyedia SSO</string>
+    <string name="entry_mapping_role_passkey">Pengikatan Passkey</string>
+    <string name="entry_mapping_role_icon">Ikon kustom</string>
+    <string name="entry_mapping_role_favorite">Favorit</string>
+    <string name="entry_mapping_role_sort_order">Urutan sortir</string>
+    <string name="entry_mapping_role_archived">Status arsip</string>
+    <string name="entry_mapping_role_category">Kategori</string>
+    <string name="entry_mapping_role_entry_uuid">Pengidentifikasi entri (UUID)</string>
+    <string name="entry_mapping_role_link_refs">Tautan entri</string>
+    <string name="entry_mapping_role_bound_relations">Item tertaut</string>
+</resources>

@@ -1,0 +1,56 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">Confirmar antes de borrar los originales</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="one">%1$d entrada contiene semántica para la que la bóveda de destino no tiene canal. La entrada original solo se borrará después de que confirmes.</item>
+        <item quantity="other">%1$d entradas contienen semántica para la que la bóveda de destino no tiene canal. Las entradas originales solo se borrarán después de que confirmes.</item>
+        <item quantity="many">%1$d entradas contienen semántica para la que la bóveda de destino no tiene canal. Las entradas originales solo se borrarán después de que confirmes.</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">Ver entradas afectadas</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="one">%1$d entrada más</item>
+        <item quantity="other">%1$d entradas más</item>
+        <item quantity="many">%1$d entradas más</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">Mover de todos modos</string>
+    <string name="entry_mapping_degradation_dialog_cancel">Cancelar y conservar los originales</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="one">Copiado. %1$d entrada contiene semántica para la que la bóveda de destino no tiene canal.</item>
+        <item quantity="other">Copiado. %1$d entradas contienen semántica para la que la bóveda de destino no tiene canal.</item>
+        <item quantity="many">Copiado. %1$d entradas contienen semántica para la que la bóveda de destino no tiene canal.</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">Movimiento cancelado — se conservaron las entradas originales.</string>
+    <string name="entry_mapping_move_rollback_incomplete">Movimiento cancelado, pero no se pudieron restaurar algunos de los estados originales de las entradas. Recarga y revisa las entradas antes de volver a intentarlo.</string>
+    <string name="entry_mapping_move_source_delete_failed">El movimiento terminó, pero falló el borrado de las entradas originales — los originales se conservaron junto con las copias.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="one">Movimiento parcial: fuentes eliminadas: %1$d de %2$d; conservadas: %3$d.</item>
+        <item quantity="other">Movimiento parcial: fuentes eliminadas: %1$d de %2$d; conservadas: %3$d.</item>
+        <item quantity="many">Movimiento parcial: fuentes eliminadas: %1$d de %2$d; conservadas: %3$d.</item>
+    </plurals>
+    <string name="entry_mapping_role_title">Título</string>
+    <string name="entry_mapping_role_username">Nombre de usuario</string>
+    <string name="entry_mapping_role_password">Contraseña</string>
+    <string name="entry_mapping_role_url">Dirección web</string>
+    <string name="entry_mapping_role_notes">Notas</string>
+    <string name="entry_mapping_role_totp">Autenticador (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">Campos personalizados</string>
+    <string name="entry_mapping_role_content_extensions">Contenido ampliado</string>
+    <string name="entry_mapping_role_attachment">Adjuntos</string>
+    <string name="entry_mapping_role_password_history">Historial de contraseñas</string>
+    <string name="entry_mapping_role_ssh_key">Clave SSH</string>
+    <string name="entry_mapping_role_wifi">Ajustes de Wi-Fi</string>
+    <string name="entry_mapping_role_sso">Proveedor SSO</string>
+    <string name="entry_mapping_role_passkey">Vinculaciones de Passkey</string>
+    <string name="entry_mapping_role_icon">Icono personalizado</string>
+    <string name="entry_mapping_role_favorite">Favorito</string>
+    <string name="entry_mapping_role_sort_order">Orden de clasificación</string>
+    <string name="entry_mapping_role_archived">Estado de archivado</string>
+    <string name="entry_mapping_role_category">Categoría</string>
+    <string name="entry_mapping_role_entry_uuid">Identificador de entrada (UUID)</string>
+    <string name="entry_mapping_role_link_refs">Enlaces de entrada</string>
+    <string name="entry_mapping_role_bound_relations">Elementos vinculados</string>
+</resources>

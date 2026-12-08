@@ -732,6 +732,8 @@ fun PasswordListContent(
     val bitwardenRepository = remember { takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context) }
     val categoryFolderTransferMutex = remember { Mutex() }
     var categoryFolderTransferFailure by remember { mutableStateOf<Triple<Int, Int, String>?>(null) }
+    // U7/R8：删源前降级确认门宿主状态（跨本窗格全部批量移动路径共享渲染）。
+    val mappingDegradationGate = remember { takagi.ru.monica.ui.password.MappingDegradationGate() }
 
     fun transferCategoryFolder(
         category: Category,
@@ -781,6 +783,7 @@ fun PasswordListContent(
                                 total = total,
                             )
                         },
+                        sourceDeleteGate = mappingDegradationGate.asSourceDeleteGate(),
                     )
                     if (result.isCompleteSuccess) {
                         PasswordBatchTransferProgressTracker.complete(
@@ -807,10 +810,12 @@ fun PasswordListContent(
                     }
                 } catch (error: Exception) {
                     PasswordBatchTransferProgressTracker.clear()
+                    // U7/R8/R-C：确认取消/再核验中止与删源失败呈现"源保留"类文案。
+                    val failureDetail = passwordMoveFailureDetail(context, error)
                     categoryFolderTransferFailure = Triple(
                         0,
                         0,
-                        error.message ?: error::class.java.simpleName,
+                        failureDetail,
                     )
                 }
             }
@@ -1766,6 +1771,8 @@ fun PasswordListContent(
 
     val selectedNativeTokens = selectedPasswords.mapNotNull(nativeTokens.byDisplayId::get)
     // Keep the transfer scope alive while moved native rows leave the current list.
+    // NativeTokenBatchMoveSheet 仅承载 MDBX 原生令牌的同格式移动/复制（目标限定 RUST_MDBX2 库/文件夹），
+    // 经 U6 审计有意不入条目字段映射注册中心范围（语义归位表"绑定 SecureItem / Passkey 反向引用"行）。
     if (mdbxViewModel != null) {
         takagi.ru.monica.ui.screens.NativeTokenBatchMoveSheet(
             visible = showMoveToCategoryDialog && selectedNativeTokens.isNotEmpty(), viewModel = mdbxViewModel, entries = selectedNativeTokens,
@@ -1779,11 +1786,15 @@ fun PasswordListContent(
                     categories = categories, keepassDatabases = keepassDatabases,
                     localKeePassViewModel = localKeePassViewModel, securityManager = securityManager,
                     viewModel = viewModel, aggregateViewModels = aggregateUiState.toPasswordBatchMoveViewModels(),
-                    bitwardenRepository = bitwardenRepository)
+                    bitwardenRepository = bitwardenRepository,
+                    sourceDeleteGate = mappingDegradationGate.asSourceDeleteGate())
                 result.successCount to result.failedCount
             },
         )
     }
+
+    // U7/R8：降级确认门对话框宿主（onDismissRequest 与取消按钮都 complete(false)）。
+    MappingDegradationGateHost(mappingDegradationGate)
 
     PasswordBatchMoveSheet(
         visible = showMoveToCategoryDialog && selectedNativeTokens.isEmpty(),

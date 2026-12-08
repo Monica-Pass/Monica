@@ -1,6 +1,7 @@
 package takagi.ru.monica.repository
 
 import takagi.ru.monica.attachments.model.Attachment
+import takagi.ru.monica.data.CustomFieldDraft
 import takagi.ru.monica.data.PasskeyEntry
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.SecureItem
@@ -63,8 +64,20 @@ interface MdbxRepository {
         throw UnsupportedOperationException("Native MDBX password details are unavailable")
     suspend fun readPasswordDetailGroup(primary: PasswordDetailSnapshot): PasswordDetailGroupSnapshot =
         throw UnsupportedOperationException("Native MDBX password groups are unavailable")
-    suspend fun saveNativePasswords(entries: List<PasswordEntry>): List<PasswordEntry> =
+    /** Rows without an editor baseline (id == 0) take their custom fields from [newEntryFields]. */
+    suspend fun saveNativePasswords(
+        entries: List<PasswordEntry>,
+        newEntryFields: ((PasswordEntry) -> List<CustomFieldDraft>)? = null,
+    ): List<PasswordEntry> =
         throw UnsupportedOperationException("Native MDBX password editor is unavailable")
+    /** Move existing native objects without rebuilding their payloads or Room rows. */
+    suspend fun moveNativePasswordsToFolder(
+        entries: List<PasswordEntry>,
+        folderId: String?,
+        onCommitted: () -> Unit = {},
+    ) {
+        throw UnsupportedOperationException("Native MDBX password move is unavailable")
+    }
     suspend fun upsertPassword(entry: PasswordEntry)
     suspend fun deletePassword(entry: PasswordEntry)
     suspend fun upsertPasswords(entries: List<PasswordEntry>) {

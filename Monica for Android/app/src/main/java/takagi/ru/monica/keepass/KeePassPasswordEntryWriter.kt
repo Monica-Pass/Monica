@@ -13,6 +13,19 @@ import java.util.UUID
 import takagi.ru.monica.utils.KeePassCustomFieldData
 import takagi.ru.monica.keepass.KeePassEntryFieldSupport.parseUuid
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_LOCAL_ID
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_IS_FAVORITE
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_IS_ARCHIVED
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_IS_GROUP_COVER
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_SORT_ORDER
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_CATEGORY_ID
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_SSO_REF_ENTRY_UUID
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_BOUND_NOTE_UUID
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_BOUND_NOTE_ID
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_PASSKEY_BINDINGS
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_PASSWORD_GROUP_ID
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_REPLICA_GROUP_ID
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_CUSTOM_ICON_TYPE
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_CUSTOM_ICON_VALUE
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_TOTP_DATA
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_SSH_ALGORITHM
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_SSH_KEY_SIZE
@@ -80,20 +93,10 @@ internal class KeePassPasswordEntryWriter(
             else if (absent) values.remove(name)
             else values[name] = EntryValue.Plain(text)
         }
-        optional("MonicaIsFavorite", row.isFavorite.toString(), "false")
-        optional("MonicaIsArchived", row.isArchived.toString(), "false")
-        optional("MonicaSortOrder", row.sortOrder.toString(), "0")
-        optional("MonicaIsGroupCover", row.isGroupCover.toString(), "false")
-        optional("MonicaCategoryId", row.categoryId?.toString())
-        optional("MonicaSsoRefEntryUuid", ssoRefUuid)
-        optional("MonicaBoundNoteUuid", boundNoteUuid)
-        listOf("MonicaBoundNoteId" to row.boundNoteId?.toString(), "MonicaPasskeyBindings" to row.passkeyBindings).forEach { (name, value) ->
-            optional(name, value)
+        passwordEntryOverlaySpecs(row, ssoRefUuid, boundNoteUuid).forEach { spec ->
+            optional(spec.name, spec.value, spec.default)
         }
-        listOf("MonicaPasswordGroupId" to row.passwordGroupId, "MonicaReplicaGroupId" to row.replicaGroupId,
-            "MonicaCustomIconType" to row.customIconType, "MonicaCustomIconValue" to row.customIconValue).forEach { (name, value) ->
-            optional(name, value, if (name == "MonicaCustomIconType") "NONE" else "")
-        }
+        requireCustomFieldsPreserved(values, customFields)
         return values.map { (name, value) ->
             val previous = original?.field(name)
             // Preserve REF syntax and the native protection bit when the displayed value is unchanged.
@@ -103,6 +106,47 @@ internal class KeePassPasswordEntryWriter(
         }
     }
 
+    /** overlay 伴随字段规格：权威拼写、行值、空默认值（缺省默认为空串即“不写”）。 */
+    private data class OverlayFieldSpec(val name: String, val value: String?, val default: String = "")
+
+    /**
+     * These exact UI fields have defined missing-value defaults. Do not apply this
+     * policy to user fields, standard KeePass fields, or content/stacking metadata.
+     * create/update 双路径共用同一份 overlay 口径（U3 对齐）；拼写权威为
+     * [KeePassCompatibilityFieldNames]，不得回退为并行字面量（R14）。
+     */
+    private fun passwordEntryOverlaySpecs(
+        row: PasswordEntry,
+        ssoRefUuid: String?,
+        boundNoteUuid: String?,
+    ): List<OverlayFieldSpec> = listOf(
+        OverlayFieldSpec(FIELD_MONICA_IS_FAVORITE, row.isFavorite.toString(), "false"),
+        OverlayFieldSpec(FIELD_MONICA_IS_ARCHIVED, row.isArchived.toString(), "false"),
+        OverlayFieldSpec(FIELD_MONICA_SORT_ORDER, row.sortOrder.toString(), "0"),
+        OverlayFieldSpec(FIELD_MONICA_IS_GROUP_COVER, row.isGroupCover.toString(), "false"),
+        OverlayFieldSpec(FIELD_MONICA_CATEGORY_ID, row.categoryId?.toString()),
+        OverlayFieldSpec(FIELD_MONICA_SSO_REF_ENTRY_UUID, ssoRefUuid),
+        OverlayFieldSpec(FIELD_MONICA_BOUND_NOTE_UUID, boundNoteUuid),
+        OverlayFieldSpec(FIELD_MONICA_BOUND_NOTE_ID, row.boundNoteId?.toString()),
+        OverlayFieldSpec(FIELD_MONICA_PASSKEY_BINDINGS, row.passkeyBindings),
+        OverlayFieldSpec(FIELD_MONICA_PASSWORD_GROUP_ID, row.passwordGroupId),
+        OverlayFieldSpec(FIELD_MONICA_REPLICA_GROUP_ID, row.replicaGroupId),
+        OverlayFieldSpec(FIELD_MONICA_CUSTOM_ICON_TYPE, row.customIconType, "NONE"),
+        OverlayFieldSpec(FIELD_MONICA_CUSTOM_ICON_VALUE, row.customIconValue),
+    )
+
+    /**
+     * create 路径的 overlay 产出：与 [buildMonicaPasswordFields] 的 optional()
+     * 空默认剔除语义一致（空值或等于默认值的字段不落盘）；create 时没有原文可比较，
+     * `{REF:}` 保留语义仅存在于 update 路径。SSO 引用/绑定笔记的原生 UUID 依赖
+     * 目标库解析结果，不由本方法产出。
+     */
+    private fun createOverlayFields(entry: PasswordEntry): List<Pair<String, EntryValue>> =
+        passwordEntryOverlaySpecs(entry, ssoRefUuid = null, boundNoteUuid = null).mapNotNull { spec ->
+            val text = spec.value.orEmpty()
+            if (text.isEmpty() || text == spec.default) null else spec.name to EntryValue.Plain(text)
+        }
+
     fun buildEntry(
         entry: PasswordEntry,
         plainPassword: String,
@@ -110,8 +154,12 @@ internal class KeePassPasswordEntryWriter(
     ): Entry {
         val base = Entry(
             uuid = parseUuid(entry.keepassEntryUuid) ?: UUID.randomUUID(),
-            fields = buildEntryFields(entry, plainPassword, customFields)
+            // create 路径 overlay 口径对齐 update 路径（U3）：同一 [passwordEntryOverlaySpecs]，
+            // 同一空默认剔除语义；MonicaSsoRefEntryUuid/MonicaBoundNoteUuid 需要目标库内的
+            // 原生 UUID 解析，仍由 buildMonicaPasswordFields 的 optional() 层在保存时补写。
+            fields = buildEntryFields(entry, plainPassword, customFields) + createOverlayFields(entry)
         )
+        requireCustomFieldsPreserved(base.fields, customFields)
         return nativeMutation.initializeEntry(applyPasswordEntryPresentation(base, entry))
     }
 
@@ -241,7 +289,23 @@ internal class KeePassPasswordEntryWriter(
                     EntryValue.Encrypted(EncryptedValue.fromString(value)) else EntryValue.Plain(value)
             }
         }
-        return EntryFields.of(*pairs.toTypedArray())
+        return EntryFields.of(*pairs.toTypedArray()).also {
+            requireCustomFieldsPreserved(it, customFields)
+        }
+    }
+
+    /** A map cannot carry duplicate names or fields replaced by generated metadata. Fail before writing. */
+    private fun requireCustomFieldsPreserved(
+        written: Map<String, EntryValue>,
+        requested: List<KeePassCustomFieldData>,
+    ) {
+        check(requested.none { KeePassFieldRegistry.isReservedPasswordProjectionField(it.title) } &&
+            requested.map { it.title.lowercase(Locale.ROOT) }.distinct().size == requested.size &&
+            requested.all { field ->
+                val actual = written[field.title]
+                actual != null && actual.content == field.value &&
+                    (actual is EntryValue.Encrypted) == field.isProtected
+            }) { "KeePass cannot preserve these custom fields. The original records were retained." }
     }
 
     private fun appendPasswordCompatibilityFields(

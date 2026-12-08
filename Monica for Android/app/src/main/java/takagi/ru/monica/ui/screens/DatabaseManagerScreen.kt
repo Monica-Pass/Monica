@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import android.util.Log
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -32,6 +34,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -112,8 +115,14 @@ internal fun DatabaseManagerScreen(initialDatabaseKey: String?, mdbxViewModel: M
         }
     }
     suspend fun refreshDatabases(vararg keys: ImportDestination) {
-        keys.distinct().forEach { key ->
-            if (key.mdbxId != null) mdbxViewModel.refreshManagerProjection(key.databaseId)
+        withContext(NonCancellable) {
+            keys.distinct().forEach { key ->
+                try {
+                    if (key.mdbxId != null) mdbxViewModel.refreshManagerProjection(key.databaseId)
+                } catch (error: Exception) {
+                    Log.w("DatabaseManager", "Projection refresh failed: ${error.javaClass.simpleName}")
+                }
+            }
         }
     }
     fun mutate(location: DatabaseManagerLocation, operation: suspend () -> Unit) {
@@ -295,6 +304,7 @@ internal fun DatabaseManagerScreen(initialDatabaseKey: String?, mdbxViewModel: M
     }
     transferRequest?.let { request ->
         val source = request.source
+        val rollbackIncompleteText = stringResource(R.string.entry_mapping_move_rollback_incomplete)
         AlertDialog(onDismissRequest = { transferRequest = null }, title = { Text(stringResource(if (request.copy) R.string.copy else R.string.move)) },
             text = { Text(stringResource(R.string.manager_confirm_transfer, source.ids.size,
                 source.title, request.targetTitle, request.targetPath)) },
@@ -303,14 +313,37 @@ internal fun DatabaseManagerScreen(initialDatabaseKey: String?, mdbxViewModel: M
                 busy = true; progress = 0f
                 scope.launch {
                     try {
-                        report = repo.transfer(source.location, request.target, source.ids, request.copy, source.revision) { done, total ->
-                            progress = done.toFloat() / total.coerceAtLeast(1)
-                        }
+                        report = repo.transfer(source.location, request.target, source.ids, request.copy, source.revision,
+                            onProgress = { done, total ->
+                                progress = done.toFloat() / total.coerceAtLeast(1)
+                            })
                         source.pane.clearSelection()
-                        refreshDatabases(source.location.database, request.target.database)
+                    } catch (reported: DatabaseManagerTransferReportedException) {
+                        val detail = if (reported.cause is MdbxNativeCommitStateUnknownException) {
+                            rollbackIncompleteText
+                        } else {
+                            reported.cause?.message.orEmpty()
+                        }
+                        report = reported.report.copy(
+                            failures = reported.report.failures + DatabaseManagerFailure("", detail),
+                        )
+                        source.pane.clearSelection()
+                    } catch (cancelled: DatabaseManagerTransferCancelledException) {
+                        report = cancelled.report
+                        source.pane.clearSelection()
                     } catch (cancelled: CancellationException) { throw cancelled }
-                    catch (error: Exception) { report = DatabaseManagerReport(0, listOf(DatabaseManagerFailure("", error.message.orEmpty()))) }
-                    finally { busy = false; revision++ }
+                    catch (error: Exception) {
+                        val detail = if (error is MdbxNativeCommitStateUnknownException) {
+                            rollbackIncompleteText
+                        } else {
+                            error.message.orEmpty()
+                        }
+                        report = DatabaseManagerReport(0, listOf(DatabaseManagerFailure("", detail)))
+                    }
+                    finally {
+                        refreshDatabases(source.location.database, request.target.database)
+                        busy = false; revision++
+                    }
                 }
             }) { Text(stringResource(if (request.copy) R.string.copy else R.string.move)) } },
             dismissButton = { TextButton(onClick = { transferRequest = null }) { Text(stringResource(R.string.cancel)) } })

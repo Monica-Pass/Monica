@@ -11,7 +11,9 @@ import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.data.MdbxEngineType
 import takagi.ru.monica.data.NativeApiTokenSummary
+import takagi.ru.monica.repository.MdbxNativeCommitStateUnknownException
 import takagi.ru.monica.ui.components.*
+import takagi.ru.monica.ui.password.passwordMoveFailureDetail
 import takagi.ru.monica.viewmodel.MdbxViewModel
 
 /** Uses the ordinary destination picker, restricted to stores that retain native objects. */
@@ -56,22 +58,29 @@ internal fun NativeTokenBatchMoveSheet(
                 scope.launch {
                     var succeeded = 0
                     var failed = 0
+                    var terminalFailure: Exception? = null
                     try {
                         for (entry in snapshot) {
                             try {
                                 viewModel.transferNativeApiToken(entry, destination.first, destination.second, action == UnifiedMoveAction.COPY)
                                 succeeded++
                             } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (error: MdbxNativeCommitStateUnknownException) { throw error }
                             catch (_: Exception) { failed++ }
                         }
                         val other = onTransferOther(target, action)
                         succeeded += other.first
                         failed += other.second
                     } catch (cancelled: CancellationException) { throw cancelled }
-                    catch (_: Exception) { failed++ }
+                    catch (error: Exception) { terminalFailure = error }
                     finally { transferring = false }
-                    Toast.makeText(context, context.getString(R.string.password_batch_transfer_partial_result, succeeded, failed), Toast.LENGTH_LONG).show()
-                    if (failed == 0) onCompleted()
+                    val failure = terminalFailure
+                    if (failure != null) {
+                        Toast.makeText(context, passwordMoveFailureDetail(context, failure), Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(context, context.getString(R.string.password_batch_transfer_partial_result, succeeded, failed), Toast.LENGTH_LONG).show()
+                        if (failed == 0) onCompleted()
+                    }
                     onDismiss()
                 }
             }

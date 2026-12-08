@@ -1,0 +1,48 @@
+<resources>
+    <string name="entry_mapping_degradation_dialog_title">원본 항목을 삭제하기 전 확인</string>
+    <plurals name="entry_mapping_degradation_dialog_message">
+        <item quantity="other">%1$d개 항목에 대상 볼트에 채널이 없는 의미 체계가 있습니다. 확인한 후에만 원본 항목이 삭제됩니다.</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_role_count">%1$d × %2$s</string>
+    <string name="entry_mapping_degradation_dialog_details">영향받는 항목 보기</string>
+    <string name="entry_mapping_degradation_entry_line">%1$s · %2$s</string>
+    <plurals name="entry_mapping_degradation_dialog_overflow">
+        <item quantity="other">%1$d개 항목 더 있음</item>
+    </plurals>
+
+    <string name="entry_mapping_degradation_dialog_confirm">그래도 이동</string>
+    <string name="entry_mapping_degradation_dialog_cancel">취소하고 원본 유지</string>
+    <plurals name="entry_mapping_copy_degradation_summary">
+        <item quantity="other">복사됨. %1$d개 항목에 대상 볼트에 채널이 없는 의미 체계가 있습니다.</item>
+    </plurals>
+
+    <string name="entry_mapping_move_aborted_sources_preserved">이동이 취소되었습니다 — 원본 항목이 유지됩니다.</string>
+    <string name="entry_mapping_move_rollback_incomplete">이동이 취소되었지만 일부 원본 항목 상태를 복원하지 못했습니다. 다시 로드하고 항목을 검토한 후 다시 시도하세요.</string>
+    <string name="entry_mapping_move_source_delete_failed">이동은 완료되었지만 원본 항목 삭제에 실패했습니다 — 원본이 사본과 함께 유지됩니다.</string>
+    <plurals name="entry_mapping_move_partial_source_outcome">
+        <item quantity="other">부분 이동: 원본 항목 %2$d개 중 %1$d개 삭제, %3$d개 유지.</item>
+    </plurals>
+    <string name="entry_mapping_role_title">제목</string>
+    <string name="entry_mapping_role_username">사용자 이름</string>
+    <string name="entry_mapping_role_password">비밀번호</string>
+    <string name="entry_mapping_role_url">웹 주소</string>
+    <string name="entry_mapping_role_notes">메모</string>
+    <string name="entry_mapping_role_totp">인증기 (TOTP)</string>
+    <string name="entry_mapping_role_custom_field">사용자 지정 필드</string>
+    <string name="entry_mapping_role_content_extensions">확장 콘텐츠</string>
+    <string name="entry_mapping_role_attachment">첨부 파일</string>
+    <string name="entry_mapping_role_password_history">비밀번호 기록</string>
+    <string name="entry_mapping_role_ssh_key">SSH 키</string>
+    <string name="entry_mapping_role_wifi">Wi-Fi 설정</string>
+    <string name="entry_mapping_role_sso">SSO 공급자</string>
+    <string name="entry_mapping_role_passkey">패스키 바인딩</string>
+    <string name="entry_mapping_role_icon">사용자 지정 아이콘</string>
+    <string name="entry_mapping_role_favorite">즐겨찾기</string>
+    <string name="entry_mapping_role_sort_order">정렬 순서</string>
+    <string name="entry_mapping_role_archived">보관 상태</string>
+    <string name="entry_mapping_role_category">카테고리</string>
+    <string name="entry_mapping_role_entry_uuid">항목 식별자 (UUID)</string>
+    <string name="entry_mapping_role_link_refs">항목 링크</string>
+    <string name="entry_mapping_role_bound_relations">연결된 항목</string>
+</resources>

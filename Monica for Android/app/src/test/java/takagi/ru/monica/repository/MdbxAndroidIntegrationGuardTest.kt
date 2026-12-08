@@ -611,12 +611,21 @@ class MdbxAndroidIntegrationGuardTest {
         val viewModelSource = projectFile(
             "app/src/main/java/takagi/ru/monica/viewmodel/MdbxViewModel.kt"
         ).readText()
+        // U4: the password payload (and its folder id) is built by the shared builder
+        // both MDBX writers delegate to.
+        val passwordPayloadBuilderSource = projectFile(
+            "app/src/main/java/takagi/ru/monica/repository/MdbxPasswordPayloadBuilder.kt"
+        ).readText()
 
         assertTrue(
             "MDBX item payloads must persist the folder id for every item family before encryption.",
-            vaultStoreSource.contains(".put(\"mdbx_folder_id\", entry.mdbxFolderId)") &&
+            passwordPayloadBuilderSource.contains(".put(\"mdbx_folder_id\", entry.mdbxFolderId)") &&
                 vaultStoreSource.contains(".put(\"mdbx_folder_id\", item.mdbxFolderId)") &&
-                vaultStoreSource.contains(".put(\"mdbx_folder_id\", passkey.mdbxFolderId)")
+                vaultStoreSource.contains(".put(\"mdbx_folder_id\", passkey.mdbxFolderId)") &&
+                vaultStoreSource
+                    .substringAfter("private suspend fun passwordEntryMutation(")
+                    .substringBefore("private suspend fun secureItemEntryMutation(")
+                    .contains("MdbxPasswordPayloadBuilder.build(")
         )
 
         val writeEntryMutationBody = vaultStoreSource.substringAfter("private fun writeEntryMutation(")

@@ -9,6 +9,27 @@ import java.util.Date
 /** Only editor-owned, changed fields are patched. JsonElement retains unknown number text. */
 internal object MdbxPasswordEditorPayload {
     private const val FIELD_ID_BASE = 4_000_000_000_000_000_000L
+
+    /**
+     * 编辑器可能写出的顶层载荷键。补丁式保留的未知键不属于此集合，最终 payload
+     * 可以包含更多键；该集合只用于映射覆盖与拼写守护，不参与 encode/decode。
+     */
+    internal val ownedPayloadKeys: Set<String> = setOf(
+        "username", "website", "password_plain", "monica_password_encoding", "password", "notes",
+        "app_package_name", "app_name", "password_group_id", "authenticator_key", "login_type",
+        "sso_provider", "ssh_key_data", "passkey_bindings", "email", "phone", "address_line",
+        "city", "state", "zip_code", "country", "credit_card_number_plain", "credit_card_holder",
+        "credit_card_expiry", "credit_card_cvv_plain", "wifi_metadata", "bound_note_entry_id",
+        "bound_note_room_id", "is_favorite", "is_archived", "sort_order", "kind", "created_at",
+        "mdbx_folder_id", "custom_fields", "customFields",
+    )
+
+    /** 仅为兼容读取或归属校验而识别，编辑器不会主动产出的顶层键。 */
+    internal val readOnlyCompatibilityKeys: Set<String> = setOf(
+        "monica_entry_id", "bitwarden_mode", "keepass_mode",
+        "appPackageName", "appName", "wifiMetadata",
+    )
+
     fun parse(detail: MdbxNativeObjectDetail): JsonObject {
         require(detail.summary.type == "login" && detail.summary.version == 1u) { "Unsupported MDBX password schema" }
         val json = Json.parseToJsonElement(detail.payload).jsonObject

@@ -2058,40 +2058,21 @@ class MdbxVaultStore(
     private suspend fun passwordEntryMutation(entry: PasswordEntry): MdbxEntryMutation? {
         val databaseId = entry.mdbxDatabaseId ?: return null
         val entryId = passwordObjectId(entry)
-        val payload = JSONObject()
-            .put("kind", "password")
-            .put("room_id", entry.id)
-            .put("website", entry.website)
-            .put("username", entry.username)
-            .put("app_package_name", entry.appPackageName)
-            .put("app_name", entry.appName)
-            .put(
-                "password_plain",
-                runCatching { securityManager.decryptData(entry.password) }.getOrDefault(entry.password)
-            )
-            .put("notes", entry.notes)
-            .put("sort_order", entry.sortOrder)
-            .put("category_id", entry.categoryId)
-            .put("mdbx_folder_id", entry.mdbxFolderId)
-            .put("bound_note_room_id", entry.boundNoteId)
-            .put("bound_note_entry_id", resolveBoundNoteEntryId(entry))
-            .put("login_type", entry.loginType)
-            .put("ssh_key_data", entry.sshKeyData)
-            .put(
-                "authenticator_key",
-                portableSensitiveValueForMdbx(
-                    value = entry.authenticatorKey,
-                    fieldName = "authenticator_key",
-                    roomId = entry.id
-                )
-            )
-            .put("passkey_bindings", entry.passkeyBindings)
-            .put("custom_fields", passwordCustomFieldsPayload(entry.id))
-            .put("bitwarden_mode", entry.bitwardenVaultId != null)
-            .put("keepass_mode", entry.keepassDatabaseId != null)
-        MdbxPasswordContentFields.writeTo(payload, entry) { value ->
-            portableSensitiveValueForMdbx(value, "payment", entry.id)
-        }
+        // Shared payload builder (U4/KTD-3): converged superset key set; this legacy writer never
+        // carries the monica_password_encoding contract key. Its decrypt-with-fallback sensitive
+        // value mechanism stays caller-side (the builder never decrypts).
+        val payload = MdbxPasswordPayloadBuilder.build(
+            entry = entry,
+            passwordPlain = runCatching { securityManager.decryptData(entry.password) }.getOrDefault(entry.password),
+            authenticatorKeyPlain = portableSensitiveValueForMdbx(
+                value = entry.authenticatorKey,
+                fieldName = "authenticator_key",
+                roomId = entry.id
+            ),
+            decryptSensitiveContent = { value -> portableSensitiveValueForMdbx(value, "payment", entry.id) },
+            boundNoteEntryId = resolveBoundNoteEntryId(entry),
+            customFieldRows = customFieldDao?.getFieldsByEntryIdSync(entry.id).orEmpty()
+        )
         return MdbxEntryMutation(
             databaseId = databaseId,
             projectId = entryId,
@@ -2102,24 +2083,6 @@ class MdbxVaultStore(
             deleted = entry.isDeleted,
             legacyEntryId = legacyPasswordObjectId(entry)
         )
-    }
-
-    private suspend fun passwordCustomFieldsPayload(entryId: Long): JSONArray {
-        val fields = customFieldDao?.getFieldsByEntryIdSync(entryId).orEmpty()
-        return JSONArray().also { array ->
-            fields
-                .filter { it.title.isNotBlank() }
-                .sortedWith(compareBy({ it.sortOrder }, { it.id }))
-                .forEach { field ->
-                    array.put(
-                        JSONObject()
-                            .put("title", field.title)
-                            .put("value", field.value)
-                            .put("is_protected", field.isProtected)
-                            .put("sort_order", field.sortOrder)
-                    )
-                }
-        }
     }
 
     private suspend fun secureItemEntryMutation(item: SecureItem): MdbxEntryMutation? {

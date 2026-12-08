@@ -31,6 +31,30 @@ import java.util.UUID
 class EntryWriterBoundaryTest {
     private val nativeMutation = KeePassNativeMutation { Instant.parse("2026-11-10T00:00:00Z") }
 
+    @Test fun unrepresentableCustomFieldsAbortBeforeCreatingOrPatchingAnEntry() {
+        val writer = KeePassPasswordEntryWriter(nativeMutation) { it }
+        val invalid = listOf(
+            listOf(takagi.ru.monica.utils.KeePassCustomFieldData("", "stored value", false, 0)),
+            listOf(takagi.ru.monica.utils.KeePassCustomFieldData("Password", "different password", false, 0)),
+            listOf(takagi.ru.monica.utils.KeePassCustomFieldData("_etm_plugin", "opaque", false, 0)),
+            listOf(takagi.ru.monica.utils.KeePassCustomFieldData("Name", "one", false, 0),
+                takagi.ru.monica.utils.KeePassCustomFieldData("name", "two", true, 1)),
+            listOf(takagi.ru.monica.utils.KeePassCustomFieldData("MonicaIsFavorite", "not a flag", true, 0)),
+        )
+        invalid.forEach { fields ->
+            assertTrue(runCatching { writer.buildEntry(passwordRow(), "secret", fields) }.isFailure)
+            assertTrue(runCatching {
+                writer.buildMonicaPasswordFields(null, passwordRow(), emptySet(), fields)
+            }.isFailure)
+        }
+        val original = mixedEntry()
+        val before = fieldSnapshot(original)
+        assertTrue(runCatching {
+            writer.buildUpdatedEntry(original, passwordRow(), "secret", invalid[3])
+        }.isFailure)
+        assertEquals(before, fieldSnapshot(original))
+    }
+
     @Test
     fun blankPasswordOtpSkipsDecoderAndPreservesNativeCredentialsAndOpaqueFields() {
         val original = mixedEntry()
