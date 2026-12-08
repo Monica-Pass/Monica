@@ -57,3 +57,7 @@
 - **安全分析各入口**：正式接入时统一控制顶部卡片、工具栏备用入口和下拉手势，将现有 `rememberPullToActionState` 仅在 `settings.isPlusActivated && !searchOpen` 时启用，避免隐藏卡片后留下隐形手势。安全分析内部逻辑保持不变。普通的 `PASSWORD_DETAIL_SECURITY_ANALYSIS_TITLE` 功能拓展开关不是该 Plus 入口，保持普通用户可见、可搜索。
 - **宿主回调接口**：预览已暴露 `SettingsPreviewCallbacks(onOpenSetting, onPlus, onAnalysis, onSelectTab)`，正式接入可直接对接 `LocalSettingsSearchNavigation`、`onNavigateToMonicaPlus`、`onSecurityAnalysis` 及现有各子页导航回调。
 - **资源与多语言**：正式接入时需将新增搜索无障碍描述与文案迁入字符串资源并补齐应用全部支持语言，同步普通版与 F-Droid。
+
+## 2026-12-08 动效修正
+
+搜索栏位置改为独立跟随 IME 动画目标的临界阻尼过渡，吸收输入法末尾重新测量高度造成的突变；不再与横向展开进度相乘。等待键盘时保持 FAB 高度，关闭恢复原 FAB，Back 隐藏键盘后搜索栏停靠屏幕底部。普通设置列表和搜索结果内容不变。验证与限制见 `VERIFICATION-SETTINGS-MOTION.md`。

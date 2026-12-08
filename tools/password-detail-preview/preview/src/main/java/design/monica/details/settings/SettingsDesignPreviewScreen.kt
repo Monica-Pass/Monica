@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.dp
  *   the IME or system navigation bar.
  * - Home `LazyListState` stays mounted across search open/close so scroll position is preserved.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDesignPreviewScreen(
     options: SettingsPreviewOptions = SettingsPreviewOptions(),
@@ -101,7 +103,7 @@ fun SettingsDesignPreviewScreen(
         targetValue = if (searchOpen) 1f else 0f,
         animationSpec = if (motionEnabled) {
             spring(
-                dampingRatio = 0.86f,
+                dampingRatio = 1f,
                 stiffness = 460f,
                 visibilityThreshold = 0.001f,
             )
@@ -161,12 +163,33 @@ fun SettingsDesignPreviewScreen(
         fallbackNavBarHeightPx
     }
 
-    val imeBottomPx = WindowInsets.ime.getBottom(density).toFloat()
+    val imeBottomPx = WindowInsets.imeAnimationTarget.getBottom(density).toFloat()
+    LaunchedEffect(imeBottomPx) {
+        if (imeBottomPx > 0f) requestKeyboardOnOpen = false
+    }
     val systemNavBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
 
     val collapsedDockBottomPx = maxOf(effectiveBottomNavHeightPx, systemNavBottomPx) + with(density) { 16.dp.toPx() }
-    val expandedDockBottomPx = maxOf(imeBottomPx, systemNavBottomPx) + with(density) { 12.dp.toPx() }
-    val currentDockBottomPx = collapsedDockBottomPx + (expandedDockBottomPx - collapsedDockBottomPx) * expandProgress
+    // Animate the destination once, rather than multiplying two independent animations.
+    // Some IMEs revise their measured height at the end of opening (for example a toolbar
+    // disappears). Retargeting this spring preserves velocity instead of teleporting the dock.
+    // While focus is starting, keep the FAB baseline until the keyboard supplies its target.
+    val dockTargetPx = when {
+        !searchOpen -> collapsedDockBottomPx
+        requestKeyboardOnOpen && imeBottomPx == 0f -> collapsedDockBottomPx
+        else -> maxOf(imeBottomPx, systemNavBottomPx) + with(density) { 12.dp.toPx() }
+    }
+    val currentDockBottomPx by animateFloatAsState(
+        targetValue = dockTargetPx,
+        animationSpec = if (motionEnabled) {
+            spring(
+                dampingRatio = 1f,
+                stiffness = if (searchOpen) 100f else 460f,
+                visibilityThreshold = 0.5f,
+            )
+        } else snap(),
+        label = "settingsSearchDockPosition",
+    )
     val currentDockBottomDp = with(density) { currentDockBottomPx.toDp() }
 
     val homeBottomContentPadding = with(density) {
