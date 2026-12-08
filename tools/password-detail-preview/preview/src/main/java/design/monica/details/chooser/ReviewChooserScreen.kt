@@ -23,9 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Password
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import design.monica.details.components.scenarioIcon
@@ -74,6 +79,7 @@ fun ReviewChooserScreen(
     onToggleReduceMotion: (Boolean) -> Unit,
     secretLength: Int,
     onSelectSecretLength: (Int) -> Unit,
+    onOpenSettingsDesign: (plusActivated: Boolean) -> Unit,
     onOpenDatabaseExpansion: (DatabaseExpansionKind) -> Unit,
     onOpenCreateMotion: (CreateMotionVariant) -> Unit,
     onOpenVariant: (DesignVariant) -> Unit,
@@ -104,7 +110,8 @@ fun ReviewChooserScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .semantics { testTagsAsResourceId = true },
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -207,6 +214,135 @@ fun ReviewChooserScreen(
                                     },
                                 )
                             }
+                        }
+                    }
+                }
+            }
+
+            // Redesigned Settings Home & Search previews (borderless M3E tonal cards)
+            item("settings_design_title") {
+                Text(
+                    text = "设置主页与搜索重设计（2 种 Plus 状态）",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            item("settings_design_entries") {
+                val settingsScheme = colorSchemeFor(DesignVariant.ATELIER_CAPSULE, darkTheme)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        onClick = { onOpenSettingsDesign(false) },
+                        shape = RoundedCornerShape(24.dp),
+                        color = settingsScheme.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("chooser_settings_plus_inactive"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Surface(
+                                shape = MaterialShapes.Cookie7Sided.toShape(),
+                                color = settingsScheme.primary,
+                                contentColor = settingsScheme.onPrimary,
+                                modifier = Modifier.size(52.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "设置主页与搜索 · 未激活 Plus",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = settingsScheme.onSurface,
+                                )
+                                Text(
+                                    text = "顶部仅显示 Monica Plus 卡 · 隐藏安全分析入口",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = settingsScheme.primary,
+                                )
+                                Text(
+                                    text = "右下搜索 FAB 连续展开为高斯模糊底部搜索框，搜索不露出未激活的安全分析入口，普通安全设置照常可见可搜。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = settingsScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = settingsScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = { onOpenSettingsDesign(true) },
+                        shape = RoundedCornerShape(24.dp),
+                        color = settingsScheme.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("chooser_settings_plus_active"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Surface(
+                                shape = MaterialShapes.Sunny.toShape(),
+                                color = settingsScheme.primaryContainer,
+                                contentColor = settingsScheme.primary,
+                                modifier = Modifier.size(52.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Shield,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "设置主页与搜索 · 已激活 Plus",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = settingsScheme.onSurface,
+                                )
+                                Text(
+                                    text = "顶部 Plus 卡替换为安全分析入口 · 搜索结果分组高亮",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = settingsScheme.primary,
+                                )
+                                Text(
+                                    text = "已激活状态下安全分析卡片占据顶部位置，搜索可命中安全分析与 Plus 专属项，按原分类呈现结果并弱化路径。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = settingsScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = settingsScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
