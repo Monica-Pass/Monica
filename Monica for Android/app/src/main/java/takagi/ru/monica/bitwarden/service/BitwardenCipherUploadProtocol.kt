@@ -4,6 +4,7 @@ import java.security.MessageDigest
 import java.util.Base64
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import takagi.ru.monica.bitwarden.api.ProfileResponse
 import takagi.ru.monica.bitwarden.api.BitwardenVaultApi
 import takagi.ru.monica.bitwarden.api.CipherCreateRequest
 import takagi.ru.monica.bitwarden.api.CipherUpdateRequest
@@ -21,14 +22,26 @@ internal object BitwardenCipherUploadProtocol {
         return value
     }
 
+    fun validUserId(value: String?): String? = value?.takeIf(uuid::matches)
+
+    fun profileUserId(vault: BitwardenVault, profile: ProfileResponse): String {
+        val accountId = requireUserId(profile.id)
+        require(profile.email.trim().equals(vault.email.trim(), ignoreCase = true)) {
+            "Authenticated Bitwarden account changed"
+        }
+        require(validUserId(vault.userId)?.let { it == accountId } != false) {
+            "Authenticated Bitwarden account changed"
+        }
+        return accountId
+    }
+
     suspend fun userId(vault: BitwardenVault, api: BitwardenVaultApi, token: String): String {
-        vault.userId?.takeIf(uuid::matches)?.let { return it }
+        validUserId(vault.userId)?.let { return it }
         // A newly signed-in/stale entity may precede the first profile sync.
         val response = api.profile("Bearer $token")
         check(response.isSuccessful) { "Authenticated Bitwarden profile unavailable (${response.code()})" }
         val profile = response.body() ?: error("Authenticated Bitwarden profile unavailable")
-        require(profile.email.trim().equals(vault.email.trim(), ignoreCase = true)) { "Authenticated Bitwarden account changed" }
-        return requireUserId(profile.id)
+        return profileUserId(vault, profile)
     }
 
     fun create(request: CipherCreateRequest, account: String, key: SymmetricCryptoKey): CipherCreateRequest = request.copy(

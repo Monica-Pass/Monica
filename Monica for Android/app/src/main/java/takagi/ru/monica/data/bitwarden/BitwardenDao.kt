@@ -513,6 +513,14 @@ interface BitwardenPendingOperationDao {
         ORDER BY created_at ASC
     """)
     suspend fun getRunnableOperationsByVault(vaultId: Long): List<BitwardenPendingOperation>
+
+    /** An unresolved explicit create owns its row until the outcome is known. */
+    @Query("""
+        SELECT DISTINCT entry_id FROM bitwarden_pending_operations
+        WHERE vault_id = :vaultId AND target_type = 'CIPHER' AND item_type = 'PASSWORD'
+          AND operation_type = 'CREATE' AND status = 'IN_PROGRESS' AND entry_id IS NOT NULL
+    """)
+    suspend fun getUnconfirmedPasswordCreateIds(vaultId: Long): List<Long>
     
     @Query("SELECT COUNT(*) FROM bitwarden_pending_operations WHERE status = 'PENDING'")
     fun getPendingCountFlow(): Flow<Int>

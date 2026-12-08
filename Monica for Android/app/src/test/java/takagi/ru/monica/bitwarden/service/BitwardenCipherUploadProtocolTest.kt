@@ -182,6 +182,28 @@ class BitwardenCipherUploadProtocolTest {
         }
     }
 
+    @Test fun blankAndMalformedCachedIdsUseOnlyValidatedProfileIds(): Unit = runBlocking {
+        for (cached in listOf(null, "", "   ", "invalid-account")) {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setBody("""{"Id":"$account","Email":"synthetic@example.test"}""")
+                    .setHeader("Content-Type", "application/json"))
+                assertEquals(account, BitwardenCipherUploadProtocol.userId(
+                    BitwardenVault(email = "synthetic@example.test", userId = cached), api(server), "synthetic"))
+                assertEquals(1, server.requestCount)
+            }
+        }
+    }
+
+    @Test fun invalidRemoteIdentityAndDifferentValidAccountAreRejected() {
+        val vault = BitwardenVault(email = "synthetic@example.test", userId = account)
+        for (id in listOf("", "   ", "invalid-account", " $account", "00000000-0000-4000-8000-000000000001")) {
+            expectRejected { BitwardenCipherUploadProtocol.profileUserId(vault,
+                takagi.ru.monica.bitwarden.api.ProfileResponse(id = id, email = vault.email)) }
+        }
+        expectRejected { BitwardenCipherUploadProtocol.profileUserId(vault,
+            takagi.ru.monica.bitwarden.api.ProfileResponse(id = account, email = "changed@example.test")) }
+    }
+
     @Test fun rawRequestsKeepUnknownFieldsAndServerReadbackIgnoresRequestOnlyAccount() {
         val original = json.parseToJsonElement("""{"id":"cipher","type":1,"folderId":"old","name":"ciphertext","login":{"uris":[{"uri":"ciphertext","uriChecksum":"checksum","futureUri":42}],"futureLogin":"keep"},"futureCipher":{"keep":true},"revisionDate":"old"}""").jsonObject
         val request = BitwardenCipherUploadProtocol.documentAccount(original, account)

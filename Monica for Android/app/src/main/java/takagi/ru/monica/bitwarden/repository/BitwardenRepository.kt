@@ -681,7 +681,9 @@ class BitwardenRepository(
         val decision = BitwardenAuthSessionGate.inspect(scope) {
             val current = vaultDao.getVaultById(vaultId) ?: return@inspect null
             if (!requestIsCurrent() || !isAccessTokenCurrent(vaultId, expectedAccessToken) || !isVaultUnlocked(vaultId)) return@inspect null
-            if (!current.userId.isNullOrBlank() && current.userId != profile.id) {
+            if (runCatching {
+                takagi.ru.monica.bitwarden.service.BitwardenCipherUploadProtocol.profileUserId(current, profile)
+            }.isFailure) {
                 return@inspect BitwardenStampDecision.CHANGED
             }
             val comparison = BitwardenSecurityStampPolicy.compare(current.revisionDate, profile.securityStamp)
@@ -1962,42 +1964,52 @@ class BitwardenRepository(
                     return@withLock SyncResult.Error("Cannot verify the account session; local changes retained")
                 }
                 if (!validateBitwardenSessionProfile(vaultId, accessToken, profile) {
-                    currentIssueSession() && syncAppGeneration == takagi.ru.monica.security.SessionManager.lockGeneration.value
+                    currentIssueSession() && isTransportCurrent(vault) &&
+                        syncAppGeneration == takagi.ru.monica.security.SessionManager.lockGeneration.value
                 }) {
                     issueFailure = takagi.ru.monica.bitwarden.service.SyncIssueReason.AUTHENTICATION
                     return@withLock SyncResult.Error("The account session changed; sign in again")
                 }
 
+                val identifiedVault = syncService.rememberValidatedIdentity(vault, profile, symmetricKey) {
+                    check(currentIssueSession() && isAccessTokenCurrent(vaultId, accessToken) &&
+                        syncAppGeneration == takagi.ru.monica.security.SessionManager.lockGeneration.value &&
+                        isTransportCurrent(vault)) { "Account session changed; local data retained" }
+                }
+
                 // 1. 先处理本地待删除操作（delete）
-                val processedDeleteCount = syncService.processPendingOperations(vault, accessToken, symmetricKey, issueSession)
+                val queuedWrites = syncService.processPendingOperations(identifiedVault, accessToken, symmetricKey, issueSession)
 
                 // 2. 再上传本地创建的条目到服务器（create）
-                val uploadResult = syncService.uploadLocalEntries(vault, accessToken, symmetricKey, issueSession)
+                val uploadResult = syncService.uploadLocalEntries(identifiedVault, accessToken, symmetricKey, issueSession, queuedWrites.attemptedCreates)
                 val uploadedCount = when (uploadResult) {
                     is takagi.ru.monica.bitwarden.service.UploadResult.Success -> uploadResult.uploaded
                     else -> 0
                 }
                 val uploadFailedCount = when (uploadResult) {
                     is takagi.ru.monica.bitwarden.service.UploadResult.Success -> uploadResult.failed
-                    else -> 0
+                    else -> 1
                 }
 
                 // 3. 上传本地已修改的条目到服务器（update）
-                val modifiedUploadResult = syncService.uploadModifiedEntries(vault, accessToken, symmetricKey, issueSession)
+                val modifiedUploadResult = syncService.uploadModifiedEntries(identifiedVault, accessToken, symmetricKey, issueSession)
                 val modifiedUploadedCount = when (modifiedUploadResult) {
                     is takagi.ru.monica.bitwarden.service.UploadResult.Success -> modifiedUploadResult.uploaded
                     else -> 0
                 }
                 val modifiedUploadFailedCount = when (modifiedUploadResult) {
                     is takagi.ru.monica.bitwarden.service.UploadResult.Success -> modifiedUploadResult.failed
-                    else -> 0
+                    else -> 1
                 }
 
                 // 4. 执行同步（pull）
-                val result = syncService.fullSync(vault, accessToken, symmetricKey, issueSession)
+                val result = syncService.fullSync(identifiedVault, accessToken, symmetricKey, issueSession,
+                    precedingWriteFailures = queuedWrites.failed + uploadFailedCount + modifiedUploadFailedCount)
 
-                // 更新最后同步时间
-                securePrefs?.edit()?.putLong(KEY_LAST_SYNC_TIME, System.currentTimeMillis())?.apply()
+                // Incomplete pulls must not advance the last successful sync timestamp.
+                if (result is ServiceSyncResult.Success) {
+                    securePrefs?.edit()?.putLong(KEY_LAST_SYNC_TIME, System.currentTimeMillis())?.apply()
+                }
 
                 when (result) {
                     is ServiceSyncResult.Success -> {
@@ -2007,7 +2019,7 @@ class BitwardenRepository(
                             result.ciphersAdded +
                                 result.ciphersUpdated +
                                 totalUploadedCount +
-                                processedDeleteCount
+                                queuedWrites.completed
                         val availableOfflineCount = getAvailableOfflineSecretCount(vaultId)
                         val overallResult = if (totalUploadFailedCount > 0) {
                             "PARTIAL_SUCCESS"
@@ -2017,7 +2029,7 @@ class BitwardenRepository(
                         BitwardenDiagLogger.append(
                             "BitwardenRepository overallSyncResult: vaultId=$vaultId, result=$overallResult, " +
                                 "uploaded=$uploadedCount, modifiedUploaded=$modifiedUploadedCount, " +
-                                "uploadFailed=$totalUploadFailedCount, deletes=$processedDeleteCount, " +
+                                "uploadFailed=$totalUploadFailedCount, deletes=${queuedWrites.completed}, " +
                                 "ciphersAdded=${result.ciphersAdded}, ciphersUpdated=${result.ciphersUpdated}, " +
                                 "conflicts=${result.conflictsDetected}, skippedLocalDirty=${result.skippedDueToLocalDirty}, " +
                                 "appliedChanges=$appliedChangeCount, availableOffline=$availableOfflineCount"
@@ -2027,7 +2039,7 @@ class BitwardenRepository(
                             remoteAddedCount = result.ciphersAdded,
                             remoteUpdatedCount = result.ciphersUpdated,
                             uploadedCount = totalUploadedCount,
-                            deletedCount = processedDeleteCount,
+                            deletedCount = queuedWrites.completed,
                             availableOfflineCount = availableOfflineCount,
                             conflictCount = result.conflictsDetected,
                             uploadFailedCount = totalUploadFailedCount,

@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **Bitwarden 同步确认与部分失败**：上传请求与本地确认复用已验证的账号身份，覆盖登录、笔记、银行卡和身份条目；身份在上传前独立保存，单条不可读时仍下载其他可读条目；上传或下载未完成时保留上次成功时间。待创建的登录记录如回读不完整、匹配不唯一或仍有进行中的写入回执，会保留待办，不再发送创建请求。服务器返回不同账号时需要重新登录（[PR #202](https://github.com/Monica-Pass/Monica/pull/202)）。
+
 - **Bitwarden 新格式兼容**：支持 Type 7 的 XChaCha20-Poly1305、XAES-256-GCM 及第 1 版整条加密记录的读取与保留原格式编辑（登录、笔记、银行卡、身份、SSH 密钥）；保留未知数据和原密文，旧 Type 2 路径继续使用。修复随机重新加密后密码历史的匹配与删除确认。尚不执行账号安全状态升级或自动转换密码库；新版整条记录的跨库复制、迁移在不能完整保留数据时会拒绝，来源保留，同账号文件夹移动继续可用。
 
 - **KeePass WebDAV**：修改服务器地址、账号或密码后，立即清除旧连接、目录和待确认操作，重新连接从根目录开始；旧请求的迟到结果及旧按钮回调不能恢复旧状态，也不会把旧路径发到新连接。
@@ -36,6 +38,8 @@
 - **移动数据保护**（[PR #201](https://github.com/Monica-Pass/Monica/pull/201)）：确认只覆盖已显示的条目、内容类型和目标格式，新出现的降级需要另行确认；取消后中止后续删除。KeePass 跨库操作拒绝无法保留的原生引用，移动前检查字段、历史、自动输入及分组中的引用；复制后来源修订变化或锁定时保留原数据。标准 OTP 缺少 Monica 专用绑定 JSON 不再阻断无关条目移动；损坏的已有绑定信息仍阻止操作。
 
 ## English
+
+- **Bitwarden acknowledgment and partial failures**: Upload requests and local acknowledgments reuse a validated account identity for logins, notes, cards and identities. Identity is saved before uploads, independently of full-sync success. Readable items still sync when another item cannot be read. Failed uploads or incomplete downloads preserve the previous success time. Pending login creates with incomplete or ambiguous readback, or an explicit write still in progress, remain queued without another POST. A different account in the server profile requires signing in again ([PR #202](https://github.com/Monica-Pass/Monica/pull/202)).
 
 - **Bitwarden modern formats**: Read Type 7 XChaCha20-Poly1305 and XAES-256-GCM and version-1 sealed login, note, card, identity and SSH records; edits preserve the original format, unknown data and retained ciphertext. Legacy Type 2 remains supported. Password history matching and deletion acknowledgments survive randomized re-encryption. Account security-state upgrades and automatic vault conversion are not enabled. Cross-vault copies/moves of sealed records are refused when complete preservation is unavailable; sources remain intact and same-account folder moves remain available.
 

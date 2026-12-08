@@ -132,6 +132,34 @@ class BitwardenSyncService(
         return checkNotNull(result) { "Sync publication was not executed" }.getOrThrow()
     }
 
+    /** Identity is published after profile/session validation, independently of pull success. */
+    internal suspend fun rememberValidatedIdentity(
+        vault: BitwardenVault,
+        profile: ProfileResponse,
+        key: SymmetricCryptoKey,
+        requireCurrent: () -> Unit,
+    ): BitwardenVault {
+        requireCurrent()
+        BitwardenCipherUploadProtocol.profileUserId(vault, profile)
+        val identity = BitwardenVaultIdentity.createProfileIdentity(vault.serverUrl, profile, vault.email)
+        fun bind(current: BitwardenVault): BitwardenVault {
+            check(current.serverUrl == vault.serverUrl && current.apiUrl == vault.apiUrl &&
+                current.identityUrl == vault.identityUrl && current.transportRevision == vault.transportRevision &&
+                current.transportSecretRef == vault.transportSecretRef) { "Account transport changed; local data retained" }
+            BitwardenCipherUploadProtocol.profileUserId(current, profile)
+            return current.copy(email = identity.email, canonicalEmail = identity.canonicalEmail,
+                userId = identity.userId, accountKey = identity.accountKey, displayName = identity.displayName)
+        }
+        val current = requireNotNull(vaultDao.getVaultById(vault.id)) { "Vault unavailable" }
+        val bound = bind(current)
+        requireCurrent()
+        if (bound == current) return bound
+        return publishTransport(vault, key, requireCurrent) {
+            val latest = requireNotNull(vaultDao.getVaultById(vault.id)) { "Vault unavailable" }
+            bind(latest).also { if (it != latest) vaultDao.update(it) }
+        }
+    }
+
     // 附件元数据对齐器（只对齐元数据 + 清理本地孤儿缓存，不下载字节）
     private val attachmentReconciler = AttachmentContainer.bitwardenReconciler(context)
     private val attachmentRecovery by lazy { takagi.ru.monica.attachments.executor.BitwardenAttachmentRecoveryStore(context) }
@@ -167,7 +195,8 @@ class BitwardenSyncService(
         vault: BitwardenVault,
         accessToken: String,
         symmetricKey: SymmetricCryptoKey,
-        issues: BitwardenSyncIssues.Session? = null
+        issues: BitwardenSyncIssues.Session? = null,
+        precedingWriteFailures: Int = 0,
     ): SyncResult = withContext(Dispatchers.IO) {
         val profileAppGeneration = takagi.ru.monica.security.SessionManager.lockGeneration.value
         val requireCurrent: () -> Unit = {
@@ -232,6 +261,7 @@ class BitwardenSyncService(
                 }
             if (!sessionValid) return@withContext SyncResult.Error("Account session changed; local data retained")
             requireCurrent()
+            val identifiedVault = rememberValidatedIdentity(vault, syncResponse.profile, symmetricKey, requireCurrent)
 
             val rawForensicsEnabled = runCatching {
                 BitwardenSyncForensicsLogger.isRawCaptureEnabled(context)
@@ -303,7 +333,7 @@ class BitwardenSyncService(
             
             // 处理同步数据
             requireCurrent()
-            val result = processSyncResponse(vault, syncResponse, symmetricKey, issues, requireCurrent)
+            val result = processSyncResponse(identifiedVault, syncResponse, symmetricKey, issues, requireCurrent, precedingWriteFailures)
             if (result is SyncResult.Error) return@withContext result
             
             // 更新 Vault 同步状态
@@ -355,6 +385,7 @@ class BitwardenSyncService(
         symmetricKey: SymmetricCryptoKey,
         issues: BitwardenSyncIssues.Session? = null,
         requireCurrent: () -> Unit,
+        precedingWriteFailures: Int,
     ): SyncResult {
         requireCurrent()
         // Send 防回收的双重保护基线：本次 sync 启动时刻。
@@ -627,8 +658,8 @@ class BitwardenSyncService(
                 BitwardenDiagLogger.append("Bitwarden format rejections: " +
                     formatRejections.entries.joinToString(",") { "${it.key.name}=${it.value}" })
             }
-            if (failedPersonalCiphers > 0 || failedOtherRecords > 0) {
-                val failure = SyncResult.Error(strings.get(R.string.bitwarden_sync_incomplete_items, failedPersonalCiphers + failedOrganizationCiphers + failedOtherRecords))
+            if (failedPersonalCiphers > 0 || failedOtherRecords > 0 || precedingWriteFailures > 0) {
+                val failure = SyncResult.Error(strings.get(R.string.bitwarden_sync_incomplete_items, failedPersonalCiphers + failedOrganizationCiphers + failedOtherRecords + precedingWriteFailures))
                 BitwardenSyncForensicsLogger.finishSession(context, forensicsSession, failure)
                 return failure
             }
@@ -975,12 +1006,17 @@ class BitwardenSyncService(
     /**
      * 处理待处理的操作队列
      */
-    suspend fun processPendingOperations(
+    internal data class PendingWrites(val completed: Int, val failed: Int, val attemptedCreates: Set<Long>)
+
+    internal suspend fun processPendingOperations(
         vault: BitwardenVault,
         accessToken: String,
         symmetricKey: SymmetricCryptoKey,
         issues: BitwardenSyncIssues.Session? = null
-    ): Int = withContext(Dispatchers.IO) {
+    ): PendingWrites = withContext(Dispatchers.IO) {
+        val unconfirmed = pendingOpDao.getUnconfirmedPasswordCreateIds(vault.id)
+        val attemptedCreates = unconfirmed.toMutableSet()
+        unconfirmed.forEach { issues?.record("password:$it", SyncIssueKind.CIPHER, SyncIssuePhase.CREATE, SyncIssueReason.REJECTED) }
         val pendingOps = pendingOpDao.getRunnableOperationsByVault(vault.id)
         var processed = 0
         if (pendingOps.isNotEmpty()) {
@@ -1006,7 +1042,10 @@ class BitwardenSyncService(
                     )
                 }
                 val success = when (op.operationType) {
-                    BitwardenPendingOperation.OP_CREATE -> processCreateOperation(vault, op, accessToken, symmetricKey)
+                    BitwardenPendingOperation.OP_CREATE -> op.entryId != null &&
+                        op.itemType == BitwardenPendingOperation.ITEM_TYPE_PASSWORD &&
+                        op.targetType == BitwardenPendingOperation.TARGET_CIPHER &&
+                        attemptedCreates.add(op.entryId) && processCreateOperation(vault, op, accessToken, symmetricKey)
                     BitwardenPendingOperation.OP_UPDATE -> processUpdateOperation(vault, op, accessToken, symmetricKey)
                     BitwardenPendingOperation.OP_DELETE -> processDeleteOperation(vault, op, accessToken)
                     BitwardenPendingOperation.OP_RESTORE -> processRestoreOperation(vault, op, accessToken)
@@ -1038,7 +1077,7 @@ class BitwardenSyncService(
             }
         }
         
-        processed
+        PendingWrites(processed, pendingOps.size - processed + unconfirmed.size, attemptedCreates)
     }
     
     private suspend fun processCreateOperation(
@@ -1049,7 +1088,13 @@ class BitwardenSyncService(
     ): Boolean {
         val entryId = op.entryId ?: return false
         val entry = passwordEntryDao.getPasswordEntryById(entryId) ?: return false
-        return uploadLocalEntry(vault, entry, accessToken, symmetricKey).success
+        if (entry.bitwardenVaultId != vault.id) return false
+        if (!entry.bitwardenCipherId.isNullOrBlank()) return true
+        val mayCreate = reconcilePendingPasswordUploadsFromRemote(vault, accessToken, symmetricKey, listOf(entry))
+        val current = passwordEntryDao.getPasswordEntryById(entryId) ?: return false
+        if (current.bitwardenVaultId != vault.id) return false
+        if (!current.bitwardenCipherId.isNullOrBlank()) return true
+        return current in mayCreate && uploadLocalEntry(vault, current, accessToken, symmetricKey).success
     }
     
     private suspend fun processUpdateOperation(
@@ -1092,7 +1137,8 @@ class BitwardenSyncService(
         vault: BitwardenVault,
         accessToken: String,
         symmetricKey: SymmetricCryptoKey,
-        issues: BitwardenSyncIssues.Session? = null
+        issues: BitwardenSyncIssues.Session? = null,
+        alreadyAttemptedCreates: Set<Long> = emptySet(),
     ): UploadResult = withContext(Dispatchers.IO) {
         android.util.Log.i(TAG, "Checking for local entries to upload for vault ${vault.id}")
 
@@ -1103,22 +1149,12 @@ class BitwardenSyncService(
             BitwardenDiagLogger.append(line)
         }
         
-        var entriesToUpload = passwordEntryDao.getLocalEntriesPendingUpload(vault.id)
-        if (entriesToUpload.isNotEmpty()) {
-            val reconciled = reconcilePendingPasswordUploadsFromRemote(
-                vault = vault,
-                accessToken = accessToken,
-                symmetricKey = symmetricKey,
-                pendingEntries = entriesToUpload
-            )
-            if (reconciled > 0) {
-                val line = "$TAG reconcilePendingPasswordUploadsFromRemote: vaultId=${vault.id}, reconciled=$reconciled"
-                android.util.Log.i(TAG, line)
-                BitwardenDiagLogger.append(line)
-                entriesToUpload = passwordEntryDao.getLocalEntriesPendingUpload(vault.id)
-            }
-        }
-        
+        val entriesToUpload = passwordEntryDao.getLocalEntriesPendingUpload(vault.id)
+            .filterNot { it.id in alreadyAttemptedCreates }
+        val unconfirmed = if (entriesToUpload.isEmpty()) emptySet() else pendingOpDao.getUnconfirmedPasswordCreateIds(vault.id).toSet()
+        val mayCreate = reconcilePendingPasswordUploadsFromRemote(vault, accessToken, symmetricKey,
+            entriesToUpload.filterNot { it.id in unconfirmed })
+
         var uploaded = 0
         var failed = 0
         var authRequiredFailures = 0
@@ -1128,6 +1164,15 @@ class BitwardenSyncService(
         }
 
         for (entry in entriesToUpload) {
+            val current = passwordEntryDao.getPasswordEntryById(entry.id) ?: continue
+            if (current.bitwardenVaultId != vault.id || !current.bitwardenCipherId.isNullOrBlank()) continue
+            if (current != entry || entry !in mayCreate) {
+                // A missing/ambiguous readback cannot authorize another possibly duplicate POST.
+                failed++
+                issues?.record("password:${entry.id}", SyncIssueKind.CIPHER, SyncIssuePhase.CREATE,
+                    SyncIssueReason.REJECTED, entry.title)
+                continue
+            }
             try {
                 val result = uploadLocalEntry(vault, entry, accessToken, symmetricKey)
                 if (result.success) {
@@ -1256,7 +1301,8 @@ class BitwardenSyncService(
         accessToken: String,
         symmetricKey: SymmetricCryptoKey
     ): UploadAttemptResult {
-        val latestEntry = passwordEntryDao.getPasswordEntryById(entry.id) ?: entry
+        val latestEntry = passwordEntryDao.getPasswordEntryById(entry.id) ?: return UploadAttemptResult(false)
+        if (latestEntry.bitwardenVaultId != vault.id) return UploadAttemptResult(false)
         if (!latestEntry.bitwardenCipherId.isNullOrBlank()) {
             android.util.Log.i(
                 TAG,
@@ -1264,6 +1310,8 @@ class BitwardenSyncService(
             )
             return UploadAttemptResult(success = true)
         }
+
+        if (latestEntry != entry) return UploadAttemptResult(false)
 
         // 构建加密的 Cipher 请求
         val initialRequest = BitwardenCipherUploadProtocol.create(
@@ -1456,13 +1504,15 @@ class BitwardenSyncService(
             )
         }
 
+        // 上传请求已经通过 profile 解析出 accountId；本地 accept 必须用同一个值，
+        // 否则 vault.userId 为空时会在服务器接受 PUT 之后抛 Missing source account identity。
+        val accountId = BitwardenCipherUploadProtocol.userId(vault, vaultApi, accessToken)
         val updateRequest = BitwardenCipherOwnership.preserve(passwordEntryToCipherUpdateRequest(
             entry = entry,
             symmetricKey = symmetricKey,
             mergedFields = mergedFields
         ), baselineCipher).let {
-            BitwardenCipherUploadProtocol.update(it,
-                BitwardenCipherUploadProtocol.userId(vault, vaultApi, accessToken), symmetricKey, baselineCipher.login)
+            BitwardenCipherUploadProtocol.update(it, accountId, symmetricKey, baselineCipher.login)
         }
         val historyPlan = if (entry.bitwardenCipherType == 1 && !entry.loginType.equals("ssh_key", true))
             passwordHistoryStore.prepare(entry, baselineCipher, updateRequest, symmetricKey) else null
@@ -1581,7 +1631,7 @@ class BitwardenSyncService(
                     // A newer local edit is based on the upload just acknowledged. Keep it pending.
                     passwordEntryDao.update(latest.copy(bitwardenRevisionDate = updatedCipher.revisionDate, bitwardenLocalModified = true))
                 }
-                cipherSourceStore.accept(vault, updatedCipher, passwordEntryDao.getPasswordEntryById(entry.id)?.bitwardenRevisionDate)
+                cipherSourceStore.accept(vault.copy(userId = accountId), updatedCipher, passwordEntryDao.getPasswordEntryById(entry.id)?.bitwardenRevisionDate)
             }
             passwordCustomFieldSyncState.markInitialized(vault.id, cipherId)
 
@@ -2000,24 +2050,41 @@ class BitwardenSyncService(
         accessToken: String,
         symmetricKey: SymmetricCryptoKey,
         pendingEntries: List<PasswordEntry>
-    ): Int {
-        if (pendingEntries.isEmpty()) return 0
-        return try {
+    ): Set<PasswordEntry> {
+        if (pendingEntries.isEmpty()) return emptySet()
+        val appGeneration = takagi.ru.monica.security.SessionManager.lockGeneration.value
+        fun requireCurrent() {
             requireActive(vault, symmetricKey)
-            val response = apiManager.getVaultApi(vault).syncSource(authorization = "Bearer $accessToken")
-            if (!response.isSuccessful) return 0
-            val syncResponse = response.body()?.let { BitwardenCipherDocument.decodeSync(BitwardenCipherDocument.read(it, sync = true)) }
-                ?: return 0
-            // A local create targets a personal cipher. Never bind it to another owner's item.
-            val candidates = syncResponse.ciphers.filter {
-                it.type == 1 && it.deletedDate == null && it.id.isNotBlank() && it.organizationId.isNullOrBlank() &&
-                    BitwardenCipherDocument.canProject(it)
+            check(appGeneration == takagi.ru.monica.security.SessionManager.lockGeneration.value) {
+                "Sync session changed; local data retained"
             }
-            var reconciled = 0
+        }
+        return try {
+            requireCurrent()
+            val response = apiManager.getVaultApi(vault).syncSource(authorization = "Bearer $accessToken")
+            if (!response.isSuccessful) return emptySet()
+            val syncResponse = response.body()?.let { BitwardenCipherDocument.decodeSync(BitwardenCipherDocument.read(it, sync = true)) }
+                ?: return emptySet()
+            val sessionValid = sessionProfileValidator?.invoke(vault.id, accessToken, syncResponse.profile) {
+                appGeneration == takagi.ru.monica.security.SessionManager.lockGeneration.value &&
+                    sessionIsActive?.invoke(vault.id, symmetricKey) != false && transportIsActive?.invoke(vault) != false
+            } ?: BitwardenSecurityStampPolicy.compare(vaultDao.getVaultById(vault.id)?.revisionDate, syncResponse.profile.securityStamp).let {
+                it == BitwardenStampDecision.MATCH || it == BitwardenStampDecision.FIRST_OBSERVATION
+            }
+            if (!sessionValid) return emptySet()
+            val identifiedVault = rememberValidatedIdentity(vault, syncResponse.profile, symmetricKey, ::requireCurrent)
+            requireCurrent()
+            // A local create targets a personal login. Unknown readbacks retain the pending create.
+            val candidates = syncResponse.ciphers.filter {
+                it.type == 1 && it.deletedDate == null && it.organizationId.isNullOrBlank()
+            }
+            if (candidates.any { it.id.isBlank() || !BitwardenCipherDocument.canProject(it) }) return emptySet()
+            val mayCreate = mutableSetOf<PasswordEntry>()
             for (entry in pendingEntries) {
-                requireActive(vault, symmetricKey)
+                requireCurrent()
                 val current = passwordEntryDao.getPasswordEntryById(entry.id) ?: continue
-                if (!current.bitwardenCipherId.isNullOrBlank()) continue
+                if (current != entry || current.bitwardenVaultId != vault.id || !current.bitwardenCipherId.isNullOrBlank()) continue
+                var unreadableCandidate = false
                 val matches = candidates.filter { cipher ->
                     try {
                         BitwardenCipherOwnership.requireWritable(cipher, cipher.id)
@@ -2025,16 +2092,22 @@ class BitwardenSyncService(
                             pendingEntryMatchesRemoteCipher(current, BitwardenCipherDocument.project(cipher, key), key)
                         }
                     } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                    catch (_: Exception) { false }
+                    catch (_: Exception) { unreadableCandidate = true; false }
                 }
-                if (matches.size != 1) continue
+                if (unreadableCandidate || matches.size > 1) continue
+                if (matches.isEmpty()) {
+                    mayCreate += current
+                    continue
+                }
                 val matched = matches.single()
                 val historySession = passwordHistoryStore.captureSession(vault.id)
                 BitwardenCipherKeyResolver.withCipherKey(matched, symmetricKey, TAG) { key ->
                     val matched = BitwardenCipherDocument.project(matched, key)
                     database.withTransaction {
-                        requireActive(vault, symmetricKey)
+                        requireCurrent()
                         check(passwordEntryDao.getPasswordEntryById(current.id) == current) { "Pending entry changed" }
+                        // A distinct local row already owns this remote identity.
+                        if (passwordEntryDao.getByBitwardenCipherIdInVault(vault.id, matched.id) != null) return@withTransaction false
                         val localFields = loadPasswordCustomFields(current.id)
                         val remoteFields = BitwardenLoginUriRules.fromRemote(BitwardenPasswordCustomFieldAdapter.extractUserFields(
                             matched.fields.orEmpty().map { field -> BitwardenPlainCustomField(
@@ -2057,33 +2130,39 @@ class BitwardenSyncService(
                         replacePasswordCustomFields(current.id, merge.fields + desiredRule)
                         val historyPending = passwordHistoryStore.reconcileRebound(current.id, matched, key, historySession)
                         passwordEntryDao.update(rebound.copy(bitwardenLocalModified = merge.needsUpload || rulesPending || historyPending))
-                        cipherSourceStore.accept(vault, matched, matched.revisionDate)
-                        requireActive(vault, symmetricKey)
+                        cipherSourceStore.accept(identifiedVault, matched, matched.revisionDate)
+                        currentCoroutineContext().ensureActive()
+                        requireCurrent()
+                        true
                     }
-                }
-                passwordCustomFieldSyncState.markInitialized(vault.id, matched.id)
-                reconciled++
+                }.also { rebound -> if (rebound) passwordCustomFieldSyncState.markInitialized(vault.id, matched.id) }
             }
-            reconciled
+            mayCreate
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (error: Exception) {
             android.util.Log.w(TAG, "Pending upload reconciliation deferred: ${error.javaClass.simpleName}")
-            0
+            emptySet()
         }
     }
+
+    // A failed comparison read must defer another create, never become an empty/nonmatching field.
+    private fun decryptReconciliationField(value: String?, key: SymmetricCryptoKey): String? =
+        value?.let { if (it.isEmpty()) "" else takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.decryptToString(it, key) }
 
     private fun pendingEntryMatchesRemoteCipher(
         entry: PasswordEntry,
         cipher: CipherApiResponse,
         symmetricKey: SymmetricCryptoKey
     ): Boolean {
-        val login = cipher.login ?: return false
-        val remoteTitle = decryptString(cipher.name, symmetricKey) ?: return false
-        val remoteUsername = decryptString(login.username, symmetricKey).orEmpty()
-        val remotePassword = decryptString(login.password, symmetricKey).orEmpty()
-        val remoteNotes = decryptString(cipher.notes, symmetricKey).orEmpty()
-        val remoteTotp = decryptString(login.totp, symmetricKey).orEmpty()
-        val remoteUris = parseLoginUris(login.uris, symmetricKey)
+        val login = requireNotNull(cipher.login) { "Personal login readback is incomplete" }
+        val remoteTitle = requireNotNull(decryptReconciliationField(cipher.name, symmetricKey)) {
+            "Personal login readback has no title"
+        }
+        val remoteUsername = decryptReconciliationField(login.username, symmetricKey).orEmpty()
+        val remotePassword = decryptReconciliationField(login.password, symmetricKey).orEmpty()
+        val remoteNotes = decryptReconciliationField(cipher.notes, symmetricKey).orEmpty()
+        val remoteTotp = decryptReconciliationField(login.totp, symmetricKey).orEmpty()
+        val remoteUris = parseLoginUris(login.uris, symmetricKey, strict = true)
         val remoteAppPackage = remoteUris.appPackageName.trim()
         val localWebsites = PasswordWebsiteCodec.parse(entry.website)
             .filter { it.isNotBlank() }
@@ -2224,14 +2303,16 @@ class BitwardenSyncService(
 
     private fun parseLoginUris(
         uris: List<CipherUriApiData>?,
-        symmetricKey: SymmetricCryptoKey
+        symmetricKey: SymmetricCryptoKey,
+        strict: Boolean = false,
     ): ParsedLoginUris {
         if (uris.isNullOrEmpty()) return ParsedLoginUris()
 
         val websites = linkedSetOf<String>()
         var appPackageName = ""
         uris.forEach { uriData ->
-            val uri = decryptString(uriData.uri, symmetricKey) ?: return@forEach
+            val uri = (if (strict) decryptReconciliationField(uriData.uri, symmetricKey)
+                else decryptString(uriData.uri, symmetricKey)) ?: return@forEach
             when {
                 uri.startsWith("androidapp://", ignoreCase = true) -> {
                     if (appPackageName.isBlank()) {

@@ -310,9 +310,10 @@ class CipherUploadProcessor(
 
             val vaultApi = apiManager.getVaultApi(vault)
             val mergedRequest = mergeRequestWithCipherBaseline(unpreparedRequest, baselineCipher, symmetricKey)
+            val accountId = BitwardenCipherUploadProtocol.userId(vault, vaultApi, accessToken)
             val updateRequest = BitwardenCipherOwnership.preserve(mergedRequest.toUpdateRequest(), baselineCipher).let {
                 BitwardenCipherUploadProtocol.update(it,
-                    BitwardenCipherUploadProtocol.userId(vault, vaultApi, accessToken), symmetricKey, baselineCipher.login)
+                    accountId, symmetricKey, baselineCipher.login)
             }.let { BitwardenPasswordHistory.prepare(it, baselineCipher, symmetricKey).request }
             val document = BitwardenCipherDocument.update(
                 requireNotNull(baselineCipher.sourceDocument) { "Complete cipher source unavailable" }, updateRequest, symmetricKey,
@@ -403,7 +404,7 @@ class CipherUploadProcessor(
                     latest.bitwardenCipherId == cipherId && latest.bitwardenRevisionDate == item.bitwardenRevisionDate) {
                     secureItemDao.update(latest.copy(bitwardenRevisionDate = updatedCipher.revisionDate))
                 }
-                cipherSourceStore.accept(vault, updatedCipher, secureItemDao.getItemById(item.id)?.bitwardenRevisionDate)
+                cipherSourceStore.accept(vault.copy(userId = accountId), updatedCipher, secureItemDao.getItemById(item.id)?.bitwardenRevisionDate)
             }
 
             if (cardFaceAttachmentResult.isFailure) {
