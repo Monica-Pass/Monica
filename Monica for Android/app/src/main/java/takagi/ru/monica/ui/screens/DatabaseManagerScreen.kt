@@ -304,6 +304,7 @@ internal fun DatabaseManagerScreen(initialDatabaseKey: String?, mdbxViewModel: M
     }
     transferRequest?.let { request ->
         val source = request.source
+        val rollbackIncompleteText = stringResource(R.string.entry_mapping_move_rollback_incomplete)
         AlertDialog(onDismissRequest = { transferRequest = null }, title = { Text(stringResource(if (request.copy) R.string.copy else R.string.move)) },
             text = { Text(stringResource(R.string.manager_confirm_transfer, source.ids.size,
                 source.title, request.targetTitle, request.targetPath)) },
@@ -319,7 +320,7 @@ internal fun DatabaseManagerScreen(initialDatabaseKey: String?, mdbxViewModel: M
                         source.pane.clearSelection()
                     } catch (reported: DatabaseManagerTransferReportedException) {
                         val detail = if (reported.cause is MdbxNativeCommitStateUnknownException) {
-                            context.getString(R.string.entry_mapping_move_rollback_incomplete)
+                            rollbackIncompleteText
                         } else {
                             reported.cause?.message.orEmpty()
                         }
@@ -333,7 +334,7 @@ internal fun DatabaseManagerScreen(initialDatabaseKey: String?, mdbxViewModel: M
                     } catch (cancelled: CancellationException) { throw cancelled }
                     catch (error: Exception) {
                         val detail = if (error is MdbxNativeCommitStateUnknownException) {
-                            context.getString(R.string.entry_mapping_move_rollback_incomplete)
+                            rollbackIncompleteText
                         } else {
                             error.message.orEmpty()
                         }
