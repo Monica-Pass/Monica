@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **KeePass WebDAV**：修改服务器地址、账号或密码后，立即清除旧连接、目录和待确认操作，重新连接从根目录开始；旧请求的迟到结果及旧按钮回调不能恢复旧状态，也不会把旧路径发到新连接。
+
 - **物理安全密钥**：连接、PIN 与凭据管理改用更紧凑的 M3E 分组，展开时标题与内容平滑移动；页面与弹窗统一跟随应用界面缩放及防截图设置。修复部分 USB 密钥无法识别的问题；新增可信浏览器管理，按已安装的签名确认授权，撤销后立即生效，签名变化需重新确认（[PR #200](https://github.com/Monica-Pass/Monica/pull/200)）。
 
 - **Bitwarden**：设置页改用 M3E 配色和分组，卡片展开时标题与内容平滑移动，添加按钮回到右下角。账号可设置仅本机使用的备注，各处选库入口统一显示。加强密文校验；普通登录项目有异常自定义字段时，可同步已验证的可读内容并提示，保留原密文与本地修改，暂停该项目上传，避免覆盖远端。特殊凭据保留完整数据，未知加密格式仍明确提示不支持（[PR #198](https://github.com/Monica-Pass/Monica/pull/198)）。
@@ -27,6 +29,8 @@
 - **网址匹配**：兼容完全相同的旧重复规则，修复因此无法编辑项目的问题；保存时合并重复项，冲突或损坏的规则仍保留并阻止覆盖。
 
 ## English
+
+- **KeePass WebDAV**: Changing the server URL, username or password clears the previous connection, directory and pending confirmations. Reconnecting starts at the root; late responses and stale actions cannot restore old state or send an old path through the new connection.
 
 - **Physical security keys**: More compact M3E connection, PIN and credential groups with smooth card and title transitions. Pages and dialogs follow app display scaling and screenshot protection. Fixed detection of some USB keys. New browser trust controls confirm the installed signing certificate, apply revocation immediately and require renewed consent when the signature changes ([PR #200](https://github.com/Monica-Pass/Monica/pull/200)).
 

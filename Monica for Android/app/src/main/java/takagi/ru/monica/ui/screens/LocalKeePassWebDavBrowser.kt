@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.data.KeePassCipherAlgorithm
@@ -78,6 +80,14 @@ import takagi.ru.monica.utils.FileSourceEntry
 import takagi.ru.monica.utils.WebDavHelper
 import takagi.ru.monica.utils.WebDavKeePassFileSource
 import takagi.ru.monica.viewmodel.LocalKeePassViewModel
+
+// Identity distinguishes reconnects even when credentials change back to their old values.
+// Kept only in memory; do not make credentials saveable or include them in diagnostics.
+private class KeepassWebDavConnection(
+    val serverUrl: String,
+    val username: String,
+    val password: String,
+)
 
 private enum class KeepassWebDavConnectionState {
     NotConnected,
@@ -139,42 +149,83 @@ fun KeepassWebDavBrowserBottomSheet(
         }
     }
 
-    fun loadDirectory(targetPath: String = currentPath) {
-        coroutineScope.launch {
-            isLoadingEntries = true
-            browserError = null
-            val result = viewModel.listWebDavDirectory(
-                serverUrl = serverUrl,
-                username = username,
-                webDavPassword = webDavPassword,
-                currentPath = targetPath
-            )
-            result.fold(
-                onSuccess = { listing ->
-                    currentPath = listing.currentPath
-                    entries = listing.entries
-                    connectionState = KeepassWebDavConnectionState.Connected
-                },
-                onFailure = { error ->
-                    browserError = error.message ?: context.getString(R.string.keepass_webdav_load_files_failed)
-                    connectionState = KeepassWebDavConnectionState.Failed
-                }
-            )
-            isLoadingEntries = false
-            isConnecting = false
-        }
+    var activeConnection by remember { mutableStateOf<KeepassWebDavConnection?>(null) }
+    var requestJob by remember { mutableStateOf<Job?>(null) }
+
+    fun revokeConnection() {
+        activeConnection = null
+        requestJob?.cancel()
+        requestJob = null
+        currentPath = ""
+        entries = emptyList()
+        selectedDatabaseEntry = null
+        showCreateFolderDialog = false
+        showCreateDatabaseDialog = false
+        browserError = null
+        isConnecting = false
+        isLoadingEntries = false
+        connectionState = KeepassWebDavConnectionState.NotConnected
+        credentialsExpanded = true
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { revokeConnection() }
+    }
+
+    fun dismissBrowser() {
+        revokeConnection()
+        onDismiss()
+    }
+
+    fun canOperate(connection: KeepassWebDavConnection?): Boolean =
+        connection != null && activeConnection === connection &&
+            connectionState == KeepassWebDavConnectionState.Connected && !isLoadingEntries
+
+    suspend fun readDirectory(connection: KeepassWebDavConnection, targetPath: String) {
+        val result = viewModel.listWebDavDirectory(
+            serverUrl = connection.serverUrl,
+            username = connection.username,
+            webDavPassword = connection.password,
+            currentPath = targetPath
+        )
+        // Cancellation alone cannot retract blocking provider calls or their results.
+        if (activeConnection !== connection) return
+        result.fold(
+            onSuccess = { listing ->
+                currentPath = listing.currentPath
+                entries = listing.entries
+                connectionState = KeepassWebDavConnectionState.Connected
+            },
+            onFailure = { error ->
+                browserError = error.message ?: context.getString(R.string.keepass_webdav_load_files_failed)
+                connectionState = KeepassWebDavConnectionState.Failed
+            }
+        )
+        isLoadingEntries = false
+        isConnecting = false
+    }
+
+    fun loadDirectory(connection: KeepassWebDavConnection?, targetPath: String) {
+        if (!canOperate(connection)) return
+        isLoadingEntries = true
+        browserError = null
+        requestJob = coroutineScope.launch { readDirectory(requireNotNull(connection), targetPath) }
     }
 
     fun testAndConnect() {
+        if (serverUrl.isBlank() || isConnecting || isLoadingEntries) return
+        revokeConnection()
+        val connection = KeepassWebDavConnection(serverUrl, username, webDavPassword)
+        activeConnection = connection
         connectionState = KeepassWebDavConnectionState.Connecting
         isConnecting = true
-        browserError = null
-        coroutineScope.launch {
-            val result = viewModel.testWebDavConnection(serverUrl, username, webDavPassword)
+        requestJob = coroutineScope.launch {
+            val result = viewModel.testWebDavConnection(connection.serverUrl, connection.username, connection.password)
+            if (activeConnection !== connection) return@launch
             result.fold(
                 onSuccess = {
-                    currentPath = ""
-                    loadDirectory("")
+                    isLoadingEntries = true
+                    readDirectory(connection, "")
                 },
                 onFailure = { error ->
                     isConnecting = false
@@ -185,6 +236,9 @@ fun KeepassWebDavBrowserBottomSheet(
         }
     }
 
+    // Callbacks from an exiting animation/dialog retain the connection and path they displayed.
+    val displayedConnection = activeConnection
+    val displayedPath = currentPath
     val canConnect = serverUrl.isNotBlank()
     val isConnected = connectionState == KeepassWebDavConnectionState.Connected
     val currentPathLabel = if (currentPath.isBlank()) stringResource(R.string.keepass_webdav_root_path) else "/$currentPath"
@@ -225,17 +279,17 @@ fun KeepassWebDavBrowserBottomSheet(
     )
 
     DatabaseManagementFormSheet(
-        onDismiss = onDismiss,
+        onDismiss = ::dismissBrowser,
         testTagPrefix = "keepass_webdav",
         actions = {
             if (isConnected) {
                 Button(
-                    onClick = { showCreateDatabaseDialog = true },
+                    onClick = { if (canOperate(displayedConnection)) showCreateDatabaseDialog = true },
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 54.dp),
-                    enabled = !isLoadingEntries
+                    enabled = canOperate(displayedConnection)
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
@@ -256,7 +310,7 @@ fun KeepassWebDavBrowserBottomSheet(
                         minHeight = 54.dp,
                         containerColor = colors.secondaryContainer,
                         contentColor = colors.onSecondaryContainer,
-                        onClick = onDismiss,
+                        onClick = ::dismissBrowser,
                         modifier = Modifier.weight(0.42f),
                     )
                     DatabaseManagementConnectedActionButton(
@@ -390,7 +444,12 @@ fun KeepassWebDavBrowserBottomSheet(
                             saveTextState = false,
                             shape = DatabaseManagementFieldShape,
                             value = serverUrl,
-                            onValueChange = { serverUrl = it },
+                            onValueChange = {
+                                if (serverUrl != it) {
+                                    revokeConnection()
+                                    serverUrl = it
+                                }
+                            },
                             label = { Text(stringResource(R.string.webdav_server_url)) },
                             placeholder = { Text("https://example.com/webdav") },
                             singleLine = true,
@@ -403,7 +462,12 @@ fun KeepassWebDavBrowserBottomSheet(
                             saveTextState = false,
                             shape = DatabaseManagementFieldShape,
                             value = username,
-                            onValueChange = { username = it },
+                            onValueChange = {
+                                if (username != it) {
+                                    revokeConnection()
+                                    username = it
+                                }
+                            },
                             label = { Text(stringResource(R.string.webdav_username_optional)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
@@ -414,7 +478,12 @@ fun KeepassWebDavBrowserBottomSheet(
                             saveTextState = false,
                             shape = DatabaseManagementFieldShape,
                             value = webDavPassword,
-                            onValueChange = { webDavPassword = it },
+                            onValueChange = {
+                                if (webDavPassword != it) {
+                                    revokeConnection()
+                                    webDavPassword = it
+                                }
+                            },
                             label = { Text(stringResource(R.string.webdav_password_optional)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
@@ -508,10 +577,10 @@ fun KeepassWebDavBrowserBottomSheet(
                                 icon = Icons.Default.ArrowUpward,
                                 contentDescription = stringResource(R.string.keepass_webdav_go_parent),
                                 radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false, outer = 20.dp, inner = 6.dp),
-                                enabled = currentPath.isNotBlank() && !isLoadingEntries,
+                                enabled = displayedPath.isNotBlank() && canOperate(displayedConnection),
                                 minHeight = 42.dp,
                                 onClick = {
-                                    loadDirectory(WebDavKeePassFileSource.parentPathOf(currentPath, strings = AppLocaleStringResolver(context)))
+                                    loadDirectory(displayedConnection, WebDavKeePassFileSource.parentPathOf(displayedPath, strings = AppLocaleStringResolver(context)))
                                 },
                                 modifier = Modifier.width(42.dp),
                             )
@@ -519,20 +588,20 @@ fun KeepassWebDavBrowserBottomSheet(
                                 icon = Icons.Default.Refresh,
                                 contentDescription = stringResource(R.string.refresh),
                                 radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = false, outer = 20.dp, inner = 6.dp),
-                                enabled = !isLoadingEntries,
+                                enabled = canOperate(displayedConnection),
                                 minHeight = 42.dp,
-                                onClick = { loadDirectory(currentPath) },
+                                onClick = { loadDirectory(displayedConnection, displayedPath) },
                                 modifier = Modifier.width(42.dp),
                             )
                             DatabaseManagementConnectedIconButton(
                                 icon = Icons.Default.CreateNewFolder,
                                 contentDescription = stringResource(R.string.keepass_webdav_create_folder_action),
                                 radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = true, outer = 20.dp, inner = 6.dp),
-                                enabled = !isLoadingEntries,
+                                enabled = canOperate(displayedConnection),
                                 minHeight = 42.dp,
                                 containerColor = colors.secondaryContainer,
                                 contentColor = colors.onSecondaryContainer,
-                                onClick = { showCreateFolderDialog = true },
+                                onClick = { if (canOperate(displayedConnection)) showCreateFolderDialog = true },
                                 modifier = Modifier.width(42.dp),
                             )
                         }
@@ -572,7 +641,10 @@ fun KeepassWebDavBrowserBottomSheet(
                                         accentIcon = entry.isDirectory,
                                         showChevron = true,
                                         onClick = {
-                                            if (entry.isDirectory) loadDirectory(entry.path) else selectedDatabaseEntry = entry
+                                            if (canOperate(displayedConnection)) {
+                                                if (entry.isDirectory) loadDirectory(displayedConnection, entry.path)
+                                                else selectedDatabaseEntry = entry
+                                            }
                                         },
                                     )
                                 }
@@ -588,19 +660,27 @@ fun KeepassWebDavBrowserBottomSheet(
         CreateWebDavFolderDialog(
             onDismiss = { showCreateFolderDialog = false },
             onCreate = { folderName ->
-                coroutineScope.launch {
-                    val result = viewModel.createWebDavFolder(serverUrl, username, webDavPassword, currentPath, folderName)
-                    result.fold(
-                        onSuccess = { listing ->
-                            currentPath = listing.currentPath
-                            entries = listing.entries
-                            browserError = null
-                            showCreateFolderDialog = false
-                        },
-                        onFailure = { error ->
-                            browserError = error.message ?: context.getString(R.string.keepass_webdav_create_folder_failed)
-                        }
-                    )
+                val connection = displayedConnection
+                if (connection != null && canOperate(connection)) {
+                    isLoadingEntries = true
+                    requestJob = coroutineScope.launch {
+                        val result = viewModel.createWebDavFolder(
+                            connection.serverUrl, connection.username, connection.password, displayedPath, folderName
+                        )
+                        if (activeConnection !== connection) return@launch
+                        isLoadingEntries = false
+                        result.fold(
+                            onSuccess = { listing ->
+                                currentPath = listing.currentPath
+                                entries = listing.entries
+                                browserError = null
+                                showCreateFolderDialog = false
+                            },
+                            onFailure = { error ->
+                                browserError = error.message ?: context.getString(R.string.keepass_webdav_create_folder_failed)
+                            }
+                        )
+                    }
                 }
             }
         )
@@ -611,19 +691,22 @@ fun KeepassWebDavBrowserBottomSheet(
             entry = entry,
             onDismiss = { selectedDatabaseEntry = null },
             onAttach = { displayName, databasePassword, keyFileUri, description, keepKeyFileCopy ->
-                viewModel.addWebDavDatabase(
-                    name = displayName,
-                    serverUrl = serverUrl,
-                    username = username,
-                    webDavPassword = webDavPassword,
-                    remotePath = entry.path,
-                    databasePassword = databasePassword,
-                    keyFileUri = keyFileUri,
-                    description = description,
-                    keepKeyFileCopy = keepKeyFileCopy
-                )
-                selectedDatabaseEntry = null
-                onDismiss()
+                val connection = displayedConnection
+                if (connection != null && canOperate(connection)) {
+                    viewModel.addWebDavDatabase(
+                        name = displayName,
+                        serverUrl = connection.serverUrl,
+                        username = connection.username,
+                        webDavPassword = connection.password,
+                        remotePath = entry.path,
+                        databasePassword = databasePassword,
+                        keyFileUri = keyFileUri,
+                        description = description,
+                        keepKeyFileCopy = keepKeyFileCopy
+                    )
+                    selectedDatabaseEntry = null
+                    dismissBrowser()
+                }
             }
         )
     }
@@ -634,20 +717,23 @@ fun KeepassWebDavBrowserBottomSheet(
             onDismiss = { showCreateDatabaseDialog = false },
             onGenerateKeyFile = { uri -> viewModel.generateKeyFile(uri) },
             onCreate = { name, password, keyFileUri, options, description, keepKeyFileCopy ->
-                viewModel.createWebDavDatabase(
-                    directoryPath = currentPath,
-                    name = name,
-                    serverUrl = serverUrl,
-                    username = username,
-                    webDavPassword = webDavPassword,
-                    databasePassword = password,
-                    keyFileUri = keyFileUri,
-                    creationOptions = options,
-                    description = description,
-                    keepKeyFileCopy = keepKeyFileCopy
-                )
-                showCreateDatabaseDialog = false
-                onDismiss()
+                val connection = displayedConnection
+                if (connection != null && canOperate(connection)) {
+                    viewModel.createWebDavDatabase(
+                        directoryPath = displayedPath,
+                        name = name,
+                        serverUrl = connection.serverUrl,
+                        username = connection.username,
+                        webDavPassword = connection.password,
+                        databasePassword = password,
+                        keyFileUri = keyFileUri,
+                        creationOptions = options,
+                        description = description,
+                        keepKeyFileCopy = keepKeyFileCopy
+                    )
+                    showCreateDatabaseDialog = false
+                    dismissBrowser()
+                }
             }
         )
     }
