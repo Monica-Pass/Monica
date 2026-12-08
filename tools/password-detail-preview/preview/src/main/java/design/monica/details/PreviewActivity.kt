@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,22 +26,44 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import design.monica.details.chooser.ReviewChooserScreen
 import design.monica.details.designs.AtelierCapsuleScreen
+import design.monica.details.designs.AtelierRefinedScreen
 import design.monica.details.designs.FolioSheetScreen
 import design.monica.details.designs.ObsidianVaultScreen
 import design.monica.details.designs.PrismDeckScreen
+import design.monica.details.expansion.DatabaseExpansionKind
+import design.monica.details.expansion.DatabaseExpansionOptions
+import design.monica.details.expansion.DatabaseExpansionPreviewScreen
+import design.monica.details.model.AtelierPreviewOptions
+import design.monica.details.model.AtelierRefinement
 import design.monica.details.model.DesignVariant
 import design.monica.details.model.DetailFixtures
 import design.monica.details.model.ScenarioId
+import design.monica.details.model.withSecretLengthOverride
+import design.monica.details.motion.CreateMotionOptions
+import design.monica.details.motion.CreateMotionStart
+import design.monica.details.motion.CreateMotionVariant
+import design.monica.details.motion.KeePassCreateMotionFlowScreen
 import design.monica.details.theme.DesignPreviewTheme
 
 private const val CAPTURE_DENSITY_DPI = 480
 
 private data class LaunchConfig(
+    val directDatabaseExpansionKind: DatabaseExpansionKind?,
+    val animationScale: Float,
+    val slowMotion: Boolean,
+    val hasExplicitAnimationScale: Boolean,
+    val directMotionVariant: CreateMotionVariant?,
+    val motionStart: CreateMotionStart,
     val directVariant: DesignVariant?,
+    val directRefinement: AtelierRefinement?,
     val scenario: ScenarioId,
     val dark: Boolean,
     val fontScale: Float,
     val rtl: Boolean,
+    val secretLength: Int,
+    val countdownStart: Int,
+    val reduceMotion: Boolean,
+    val revealSecret: Boolean,
 )
 
 class PreviewActivity : ComponentActivity() {
@@ -55,7 +78,10 @@ class PreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val launch = parseLaunchConfig(intent)
-        applySystemBars(dark = launch.dark, isHeroDarkTop = launch.directVariant == DesignVariant.FOLIO_SHEET)
+        val isHeroDarkTop = launch.directDatabaseExpansionKind == null &&
+            launch.directMotionVariant == null &&
+            launch.directVariant == DesignVariant.FOLIO_SHEET
+        applySystemBars(dark = launch.dark, isHeroDarkTop = isHeroDarkTop)
         window.decorView.layoutDirection = if (launch.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
 
         setContent {
@@ -88,30 +114,84 @@ class PreviewActivity : ComponentActivity() {
     }
 
     private fun parseLaunchConfig(intent: Intent?): LaunchConfig {
-        val variantExtra: DesignVariant? = if (intent?.hasExtra("variant") == true) {
-            val rawInt = intent.getIntExtra("variant", Int.MIN_VALUE)
-            val resolved = if (rawInt != Int.MIN_VALUE) {
-                rawInt
-            } else {
-                intent.getStringExtra("variant")?.trim()?.toIntOrNull()
-            }
-            resolved?.let(DesignVariant::fromIndex)
+        val mode = intent?.getStringExtra("mode")?.trim()
+        val isDatabaseExpansionMode = mode.equals("database-expansion", ignoreCase = true) ||
+            mode.equals("database_expansion", ignoreCase = true)
+        val directDatabaseExpansionKind = if (isDatabaseExpansionMode) {
+            DatabaseExpansionKind.fromKey(intent?.getStringExtra("databaseKind"))
         } else {
             null
+        }
+        val hasExplicitAnimationScale = intent?.hasExtra("animationScale") == true
+        val animationScale = readFloatExtra(
+            intent,
+            "animationScale",
+            defaultValue = DatabaseExpansionOptions.DEFAULT_ANIMATION_SCALE,
+        )
+        val slowMotion = readBooleanExtra(intent, "slowMotion", defaultValue = false)
+
+        val parsedMotionVariant: CreateMotionVariant? = readIntExtraOrNull(intent, "motionVariant")
+            ?.let(CreateMotionVariant::fromIndex)
+        val isCreateMotionMode = mode.equals("create-motion", ignoreCase = true) ||
+            mode.equals("create_motion", ignoreCase = true)
+        val effectiveDirectMotionVariant = when {
+            directDatabaseExpansionKind != null -> null
+            isCreateMotionMode -> parsedMotionVariant ?: CreateMotionVariant.RISING_SHEET
+            parsedMotionVariant != null -> parsedMotionVariant
+            else -> null
+        }
+        val motionStart = CreateMotionStart.fromKey(intent?.getStringExtra("motionStart"))
+
+        val parsedVariant: DesignVariant? = readIntExtraOrNull(intent, "variant")
+            ?.let(DesignVariant::fromIndex)
+        val parsedRefinement: AtelierRefinement? = readIntExtraOrNull(intent, "refinement")
+            ?.let(AtelierRefinement::fromIndex)
+        val effectiveDirectVariant = if (directDatabaseExpansionKind != null || effectiveDirectMotionVariant != null) {
+            null
+        } else {
+            parsedVariant ?: if (parsedRefinement != null) DesignVariant.ATELIER_CAPSULE else null
         }
 
         val scenario = ScenarioId.fromKey(intent?.getStringExtra("scenario"))
         val dark = readBooleanExtra(intent, "dark", defaultValue = false)
         val fontScale = readFloatExtra(intent, "fontScale", defaultValue = 1f).coerceIn(0.6f, 2.2f)
         val rtl = readBooleanExtra(intent, "rtl", defaultValue = false)
+        val secretLength = (readIntExtraOrNull(intent, "secretLength") ?: 0).coerceIn(0, 512)
+        val countdownStart = (readIntExtraOrNull(intent, "countdownStart")
+            ?: AtelierPreviewOptions.DEFAULT_COUNTDOWN_START).coerceIn(1, 30)
+        val reduceMotion = readBooleanExtra(intent, "reduceMotion", defaultValue = false)
+        val revealSecret = readBooleanExtra(intent, "revealSecret", defaultValue = false)
 
         return LaunchConfig(
-            directVariant = variantExtra,
+            directDatabaseExpansionKind = directDatabaseExpansionKind,
+            animationScale = animationScale,
+            slowMotion = slowMotion,
+            hasExplicitAnimationScale = hasExplicitAnimationScale,
+            directMotionVariant = effectiveDirectMotionVariant,
+            motionStart = motionStart,
+            directVariant = effectiveDirectVariant,
+            directRefinement = if (effectiveDirectVariant == DesignVariant.ATELIER_CAPSULE) parsedRefinement else null,
             scenario = scenario,
             dark = dark,
             fontScale = fontScale,
             rtl = rtl,
+            secretLength = secretLength,
+            countdownStart = countdownStart,
+            reduceMotion = reduceMotion,
+            revealSecret = revealSecret,
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readIntExtraOrNull(intent: Intent?, key: String): Int? {
+        if (intent == null || !intent.hasExtra(key)) return null
+        val extras = intent.extras ?: return null
+        return when (val raw = extras.get(key)) {
+            is Int -> raw
+            is Number -> raw.toInt()
+            is String -> raw.trim().toIntOrNull()
+            else -> null
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -147,11 +227,16 @@ private fun PreviewRoot(
     onUpdateRtl: (rtl: Boolean) -> Unit,
     onFinishDirect: () -> Unit,
 ) {
+    var activeDatabaseExpansionKind by remember { mutableStateOf(initialConfig.directDatabaseExpansionKind) }
+    var activeMotionVariant by remember { mutableStateOf(initialConfig.directMotionVariant) }
     var activeVariant by remember { mutableStateOf(initialConfig.directVariant) }
+    var activeRefinement by remember { mutableStateOf(initialConfig.directRefinement) }
     var activeScenario by remember { mutableStateOf(initialConfig.scenario) }
     var darkTheme by remember { mutableStateOf(initialConfig.dark) }
     var fontScale by remember { mutableFloatStateOf(initialConfig.fontScale) }
     var rtl by remember { mutableStateOf(initialConfig.rtl) }
+    var reduceMotion by remember { mutableStateOf(initialConfig.reduceMotion) }
+    var secretLength by remember { mutableIntStateOf(initialConfig.secretLength) }
 
     val baseDensity = LocalDensity.current
     val effectiveDensity = remember(baseDensity.density, fontScale) {
@@ -160,7 +245,12 @@ private fun PreviewRoot(
     val effectiveDirection = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
     SideEffect {
-        onUpdateSystemBars(darkTheme, activeVariant == DesignVariant.FOLIO_SHEET)
+        onUpdateSystemBars(
+            darkTheme,
+            activeDatabaseExpansionKind == null &&
+                activeMotionVariant == null &&
+                activeVariant == DesignVariant.FOLIO_SHEET,
+        )
         onUpdateRtl(rtl)
     }
 
@@ -168,22 +258,88 @@ private fun PreviewRoot(
         LocalDensity provides effectiveDensity,
         LocalLayoutDirection provides effectiveDirection,
     ) {
+        val currentExpansionKind = activeDatabaseExpansionKind
+        val currentMotionVariant = activeMotionVariant
         val currentVariant = activeVariant
-        if (currentVariant != null) {
+        if (currentExpansionKind != null) {
+            BackHandler(enabled = initialConfig.directDatabaseExpansionKind == null) {
+                activeDatabaseExpansionKind = null
+            }
+            DesignPreviewTheme(variant = DesignVariant.ATELIER_CAPSULE, darkTheme = darkTheme) {
+                DatabaseExpansionPreviewScreen(
+                    options = DatabaseExpansionOptions(
+                        kind = currentExpansionKind,
+                        reduceMotion = reduceMotion,
+                        animationScale = initialConfig.animationScale,
+                        slowMotion = initialConfig.slowMotion,
+                        hasExplicitAnimationScale = initialConfig.hasExplicitAnimationScale,
+                    ),
+                    onBack = {
+                        if (initialConfig.directDatabaseExpansionKind == null) {
+                            activeDatabaseExpansionKind = null
+                        } else {
+                            onFinishDirect()
+                        }
+                    },
+                )
+            }
+        } else if (currentMotionVariant != null) {
+            BackHandler(enabled = initialConfig.directMotionVariant == null) {
+                activeMotionVariant = null
+            }
+            DesignPreviewTheme(variant = DesignVariant.ATELIER_CAPSULE, darkTheme = darkTheme) {
+                KeePassCreateMotionFlowScreen(
+                    options = CreateMotionOptions(
+                        variant = currentMotionVariant,
+                        start = initialConfig.motionStart,
+                        reduceMotion = reduceMotion,
+                    ),
+                    onExitFlow = {
+                        if (initialConfig.directMotionVariant == null) {
+                            activeMotionVariant = null
+                        } else {
+                            onFinishDirect()
+                        }
+                    },
+                )
+            }
+        } else if (currentVariant != null) {
             BackHandler(enabled = initialConfig.directVariant == null) {
                 activeVariant = null
+                activeRefinement = null
             }
-            val fixture = remember(activeScenario) { DetailFixtures.forScenario(activeScenario) }
+            val fixture = remember(activeScenario, secretLength) {
+                DetailFixtures.forScenario(activeScenario).withSecretLengthOverride(secretLength)
+            }
             DesignPreviewTheme(variant = currentVariant, darkTheme = darkTheme) {
                 val handleBack: () -> Unit = {
                     if (initialConfig.directVariant == null) {
                         activeVariant = null
+                        activeRefinement = null
                     } else {
                         onFinishDirect()
                     }
                 }
                 when (currentVariant) {
-                    DesignVariant.ATELIER_CAPSULE -> AtelierCapsuleScreen(fixture = fixture, onBack = handleBack)
+                    DesignVariant.ATELIER_CAPSULE -> {
+                        val refinement = activeRefinement
+                        if (refinement != null) {
+                            AtelierRefinedScreen(
+                                fixture = fixture,
+                                refinement = refinement,
+                                options = AtelierPreviewOptions(
+                                    refinement = refinement,
+                                    secretLength = secretLength,
+                                    countdownStart = initialConfig.countdownStart,
+                                    reduceMotion = reduceMotion,
+                                    revealSecret = initialConfig.revealSecret,
+                                ),
+                                onBack = handleBack,
+                            )
+                        } else {
+                            AtelierCapsuleScreen(fixture = fixture, onBack = handleBack)
+                        }
+                    }
                     DesignVariant.PRISM_DECK -> PrismDeckScreen(fixture = fixture, onBack = handleBack)
                     DesignVariant.FOLIO_SHEET -> FolioSheetScreen(fixture = fixture, onBack = handleBack)
                     DesignVariant.OBSIDIAN_VAULT -> ObsidianVaultScreen(fixture = fixture, onBack = handleBack)
@@ -200,7 +356,34 @@ private fun PreviewRoot(
                     onSelectFontScale = { fontScale = it },
                     rtl = rtl,
                     onToggleRtl = { rtl = it },
-                    onOpenVariant = { activeVariant = it },
+                    reduceMotion = reduceMotion,
+                    onToggleReduceMotion = { reduceMotion = it },
+                    secretLength = secretLength,
+                    onSelectSecretLength = { secretLength = it },
+                    onOpenDatabaseExpansion = { kind ->
+                        activeMotionVariant = null
+                        activeVariant = null
+                        activeRefinement = null
+                        activeDatabaseExpansionKind = kind
+                    },
+                    onOpenCreateMotion = { motionVariant ->
+                        activeDatabaseExpansionKind = null
+                        activeVariant = null
+                        activeRefinement = null
+                        activeMotionVariant = motionVariant
+                    },
+                    onOpenVariant = { variant ->
+                        activeDatabaseExpansionKind = null
+                        activeMotionVariant = null
+                        activeRefinement = null
+                        activeVariant = variant
+                    },
+                    onOpenAtelierRefinement = { refinement ->
+                        activeDatabaseExpansionKind = null
+                        activeMotionVariant = null
+                        activeRefinement = refinement
+                        activeVariant = DesignVariant.ATELIER_CAPSULE
+                    },
                 )
             }
         }

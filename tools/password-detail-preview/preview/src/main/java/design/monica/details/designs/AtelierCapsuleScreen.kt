@@ -1773,7 +1773,7 @@ private fun AtelierFloatingCapsuleDock(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Button(
-                onClick = { state.activeSheet = DetailSheet.EditPreview },
+                onClick = {},
                 shape = CircleShape,
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
             ) {

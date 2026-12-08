@@ -22,8 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,8 +48,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import design.monica.details.components.scenarioIcon
+import design.monica.details.expansion.DatabaseExpansionKind
+import design.monica.details.model.AtelierRefinement
 import design.monica.details.model.DesignVariant
 import design.monica.details.model.ScenarioId
+import design.monica.details.motion.CreateMotionVariant
 import design.monica.details.theme.colorSchemeFor
 
 @OptIn(
@@ -65,7 +70,14 @@ fun ReviewChooserScreen(
     onSelectFontScale: (Float) -> Unit,
     rtl: Boolean,
     onToggleRtl: (Boolean) -> Unit,
+    reduceMotion: Boolean,
+    onToggleReduceMotion: (Boolean) -> Unit,
+    secretLength: Int,
+    onSelectSecretLength: (Int) -> Unit,
+    onOpenDatabaseExpansion: (DatabaseExpansionKind) -> Unit,
+    onOpenCreateMotion: (CreateMotionVariant) -> Unit,
     onOpenVariant: (DesignVariant) -> Unit,
+    onOpenAtelierRefinement: (AtelierRefinement) -> Unit,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -177,15 +189,253 @@ fun ReviewChooserScreen(
                                     Icon(Icons.Rounded.SwapHoriz, null, modifier = Modifier.size(16.dp))
                                 },
                             )
+                            FilterChip(
+                                selected = reduceMotion,
+                                onClick = { onToggleReduceMotion(!reduceMotion) },
+                                label = { Text("减少动画") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Animation, null, modifier = Modifier.size(16.dp))
+                                },
+                            )
+                            listOf(0 to "原长度", 8 to "8 位", 32 to "32 位", 128 to "128 位").forEach { (len, label) ->
+                                FilterChip(
+                                    selected = secretLength == len,
+                                    onClick = { onSelectSecretLength(len) },
+                                    label = { Text("密码 $label") },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Password, null, modifier = Modifier.size(16.dp))
+                                    },
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Four design variant cards
+            // Database card expansion motion preview (MDBX default + KeePass shared language)
+            item("db_expansion_title") {
+                Text(
+                    text = "数据库卡片展开 / 收起动效（Bitwarden 同款时钟）",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            items(DatabaseExpansionKind.entries, key = { "db_expansion_${it.key}" }) { kind ->
+                val expansionScheme = colorSchemeFor(DesignVariant.ATELIER_CAPSULE, darkTheme)
+                val badgeShape = when (kind) {
+                    DatabaseExpansionKind.MDBX -> MaterialShapes.Sunny.toShape()
+                    DatabaseExpansionKind.KEEPASS -> MaterialShapes.Cookie9Sided.toShape()
+                }
+                Surface(
+                    onClick = { onOpenDatabaseExpansion(kind) },
+                    shape = RoundedCornerShape(24.dp),
+                    color = expansionScheme.surfaceContainerLow,
+                    border = BorderStroke(1.2.dp, expansionScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Surface(
+                            shape = badgeShape,
+                            color = expansionScheme.primaryContainer,
+                            contentColor = expansionScheme.onPrimaryContainer,
+                            modifier = Modifier.size(52.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = if (kind == DatabaseExpansionKind.MDBX) "MD" else "KP",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = kind.chooserNameZh,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = expansionScheme.onSurface,
+                            )
+                            Text(
+                                text = kind.chooserTaglineZh,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = expansionScheme.primary,
+                            )
+                            Text(
+                                text = kind.chooserSummaryZh,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = expansionScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = expansionScheme.primary,
+                        )
+                    }
+                }
+            }
+
+            // Create KeePass database page transition variants (2 options)
+            item("create_motion_title") {
+                Text(
+                    text = "新建 KeePass 页面过渡动效（2 套方案对比）",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            items(CreateMotionVariant.entries, key = { "create_motion_${it.index}" }) { motionVariant ->
+                val motionScheme = colorSchemeFor(DesignVariant.ATELIER_CAPSULE, darkTheme)
+                val badgeShape = when (motionVariant) {
+                    CreateMotionVariant.RISING_SHEET -> MaterialShapes.Clover4Leaf.toShape()
+                    CreateMotionVariant.SHARED_AXIS -> MaterialShapes.Cookie6Sided.toShape()
+                }
+                Surface(
+                    onClick = { onOpenCreateMotion(motionVariant) },
+                    shape = RoundedCornerShape(24.dp),
+                    color = motionScheme.surfaceContainerLow,
+                    border = BorderStroke(1.2.dp, motionScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Surface(
+                            shape = badgeShape,
+                            color = motionScheme.primaryContainer,
+                            contentColor = motionScheme.onPrimaryContainer,
+                            modifier = Modifier.size(52.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "M${motionVariant.index}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "${motionVariant.nameZh} · ${motionVariant.nameEn}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = motionScheme.onSurface,
+                            )
+                            Text(
+                                text = motionVariant.taglineZh,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = motionScheme.primary,
+                            )
+                            Text(
+                                text = motionVariant.summaryZh,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = motionScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = motionScheme.primary,
+                        )
+                    }
+                }
+            }
+
+            // Three Atelier Capsule refinements
+            item("refinements_title") {
+                Text(
+                    text = "星匣精修变体（3 套对比 · 当前场景「${selectedScenario.shortLabelZh}」）",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            items(AtelierRefinement.entries, key = { "ref_${it.index}" }) { refinement ->
+                val atelierScheme = colorSchemeFor(DesignVariant.ATELIER_CAPSULE, darkTheme)
+                val badgeShape = when (refinement) {
+                    AtelierRefinement.DOCK -> MaterialShapes.Cookie9Sided.toShape()
+                    AtelierRefinement.INLINE -> MaterialShapes.Sunny.toShape()
+                    AtelierRefinement.COMPANION -> MaterialShapes.SoftBurst.toShape()
+                }
+                Surface(
+                    onClick = { onOpenAtelierRefinement(refinement) },
+                    shape = RoundedCornerShape(24.dp),
+                    color = atelierScheme.surfaceContainerLow,
+                    border = BorderStroke(1.2.dp, atelierScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Surface(
+                            shape = badgeShape,
+                            color = atelierScheme.primaryContainer,
+                            contentColor = atelierScheme.onPrimaryContainer,
+                            modifier = Modifier.size(52.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "R${refinement.index}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "${refinement.nameZh} · ${refinement.nameEn}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = atelierScheme.onSurface,
+                            )
+                            Text(
+                                text = refinement.taglineZh,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = atelierScheme.primary,
+                            )
+                            Text(
+                                text = refinement.summaryZh,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = atelierScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = atelierScheme.primary,
+                        )
+                    }
+                }
+            }
+
+            // Original four design variant cards
             item("variants_title") {
                 Text(
-                    text = "四套视觉方向（点击进入当前「${selectedScenario.shortLabelZh}」详情）",
+                    text = "原始四套视觉方向（点击进入当前「${selectedScenario.shortLabelZh}」详情）",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),

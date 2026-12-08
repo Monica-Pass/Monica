@@ -627,7 +627,7 @@ private fun PrismHeaderSlab(
                         tint = if (state.isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = { state.activeSheet = DetailSheet.EditPreview }) {
+                IconButton(onClick = {}) {
                     Icon(Icons.Rounded.Edit, contentDescription = "编辑")
                 }
                 IconButton(onClick = { state.activeSheet = DetailSheet.MoreActions }) {
@@ -751,10 +751,9 @@ private fun PrismHeaderSlab(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("快速编辑条目") },
+                                text = { Text("编辑条目") },
                                 onClick = {
                                     splitExpanded = false
-                                    state.activeSheet = DetailSheet.EditPreview
                                 },
                             )
                         }

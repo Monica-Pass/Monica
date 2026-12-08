@@ -1394,7 +1394,7 @@ private fun ObsidianCommandBar(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Button(
-                onClick = { state.activeSheet = DetailSheet.EditPreview },
+                onClick = {},
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .weight(1f)
@@ -1404,19 +1404,13 @@ private fun ObsidianCommandBar(
                 Spacer(Modifier.width(8.dp))
                 Text("编辑条目", style = MaterialTheme.typography.labelLarge)
             }
-            FilledTonalIconButton(
-                onClick = {
-                    if (fixture.wifiDetail != null) {
-                        state.activeSheet = DetailSheet.WifiQr
-                    } else {
-                        state.notify("已创建安全发送草稿")
-                    }
-                },
+            if (fixture.wifiDetail != null) FilledTonalIconButton(
+                onClick = { state.activeSheet = DetailSheet.WifiQr },
                 modifier = Modifier.size(48.dp),
             ) {
                 Icon(
-                    imageVector = if (fixture.wifiDetail != null) Icons.Rounded.QrCode2 else Icons.AutoMirrored.Rounded.Send,
-                    contentDescription = "发送或二维码",
+                    imageVector = Icons.Rounded.QrCode2,
+                    contentDescription = "Wi-Fi 二维码",
                 )
             }
             FilledTonalIconButton(
