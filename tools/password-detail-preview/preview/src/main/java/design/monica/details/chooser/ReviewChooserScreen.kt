@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import design.monica.details.components.scenarioIcon
+import design.monica.details.expansion.DatabaseExpansionKind
 import design.monica.details.model.AtelierRefinement
 import design.monica.details.model.DesignVariant
 import design.monica.details.model.ScenarioId
@@ -73,6 +74,7 @@ fun ReviewChooserScreen(
     onToggleReduceMotion: (Boolean) -> Unit,
     secretLength: Int,
     onSelectSecretLength: (Int) -> Unit,
+    onOpenDatabaseExpansion: (DatabaseExpansionKind) -> Unit,
     onOpenCreateMotion: (CreateMotionVariant) -> Unit,
     onOpenVariant: (DesignVariant) -> Unit,
     onOpenAtelierRefinement: (AtelierRefinement) -> Unit,
@@ -206,6 +208,79 @@ fun ReviewChooserScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // Database card expansion motion preview (MDBX default + KeePass shared language)
+            item("db_expansion_title") {
+                Text(
+                    text = "数据库卡片展开 / 收起动效（Bitwarden 同款时钟）",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            items(DatabaseExpansionKind.entries, key = { "db_expansion_${it.key}" }) { kind ->
+                val expansionScheme = colorSchemeFor(DesignVariant.ATELIER_CAPSULE, darkTheme)
+                val badgeShape = when (kind) {
+                    DatabaseExpansionKind.MDBX -> MaterialShapes.Sunny.toShape()
+                    DatabaseExpansionKind.KEEPASS -> MaterialShapes.Cookie9Sided.toShape()
+                }
+                Surface(
+                    onClick = { onOpenDatabaseExpansion(kind) },
+                    shape = RoundedCornerShape(24.dp),
+                    color = expansionScheme.surfaceContainerLow,
+                    border = BorderStroke(1.2.dp, expansionScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Surface(
+                            shape = badgeShape,
+                            color = expansionScheme.primaryContainer,
+                            contentColor = expansionScheme.onPrimaryContainer,
+                            modifier = Modifier.size(52.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = if (kind == DatabaseExpansionKind.MDBX) "MD" else "KP",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = kind.chooserNameZh,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = expansionScheme.onSurface,
+                            )
+                            Text(
+                                text = kind.chooserTaglineZh,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = expansionScheme.primary,
+                            )
+                            Text(
+                                text = kind.chooserSummaryZh,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = expansionScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = expansionScheme.primary,
+                        )
                     }
                 }
             }
