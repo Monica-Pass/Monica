@@ -36,11 +36,17 @@ import design.monica.details.model.DesignVariant
 import design.monica.details.model.DetailFixtures
 import design.monica.details.model.ScenarioId
 import design.monica.details.model.withSecretLengthOverride
+import design.monica.details.motion.CreateMotionOptions
+import design.monica.details.motion.CreateMotionStart
+import design.monica.details.motion.CreateMotionVariant
+import design.monica.details.motion.KeePassCreateMotionFlowScreen
 import design.monica.details.theme.DesignPreviewTheme
 
 private const val CAPTURE_DENSITY_DPI = 480
 
 private data class LaunchConfig(
+    val directMotionVariant: CreateMotionVariant?,
+    val motionStart: CreateMotionStart,
     val directVariant: DesignVariant?,
     val directRefinement: AtelierRefinement?,
     val scenario: ScenarioId,
@@ -65,7 +71,9 @@ class PreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val launch = parseLaunchConfig(intent)
-        applySystemBars(dark = launch.dark, isHeroDarkTop = launch.directVariant == DesignVariant.FOLIO_SHEET)
+        val isHeroDarkTop = launch.directMotionVariant == null &&
+            launch.directVariant == DesignVariant.FOLIO_SHEET
+        applySystemBars(dark = launch.dark, isHeroDarkTop = isHeroDarkTop)
         window.decorView.layoutDirection = if (launch.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
 
         setContent {
@@ -98,12 +106,27 @@ class PreviewActivity : ComponentActivity() {
     }
 
     private fun parseLaunchConfig(intent: Intent?): LaunchConfig {
+        val mode = intent?.getStringExtra("mode")?.trim()
+        val parsedMotionVariant: CreateMotionVariant? = readIntExtraOrNull(intent, "motionVariant")
+            ?.let(CreateMotionVariant::fromIndex)
+        val isCreateMotionMode = mode.equals("create-motion", ignoreCase = true) ||
+            mode.equals("create_motion", ignoreCase = true)
+        val effectiveDirectMotionVariant = when {
+            isCreateMotionMode -> parsedMotionVariant ?: CreateMotionVariant.RISING_SHEET
+            parsedMotionVariant != null -> parsedMotionVariant
+            else -> null
+        }
+        val motionStart = CreateMotionStart.fromKey(intent?.getStringExtra("motionStart"))
+
         val parsedVariant: DesignVariant? = readIntExtraOrNull(intent, "variant")
             ?.let(DesignVariant::fromIndex)
         val parsedRefinement: AtelierRefinement? = readIntExtraOrNull(intent, "refinement")
             ?.let(AtelierRefinement::fromIndex)
-        val effectiveDirectVariant = parsedVariant
-            ?: if (parsedRefinement != null) DesignVariant.ATELIER_CAPSULE else null
+        val effectiveDirectVariant = if (effectiveDirectMotionVariant != null) {
+            null
+        } else {
+            parsedVariant ?: if (parsedRefinement != null) DesignVariant.ATELIER_CAPSULE else null
+        }
 
         val scenario = ScenarioId.fromKey(intent?.getStringExtra("scenario"))
         val dark = readBooleanExtra(intent, "dark", defaultValue = false)
@@ -116,6 +139,8 @@ class PreviewActivity : ComponentActivity() {
         val revealSecret = readBooleanExtra(intent, "revealSecret", defaultValue = false)
 
         return LaunchConfig(
+            directMotionVariant = effectiveDirectMotionVariant,
+            motionStart = motionStart,
             directVariant = effectiveDirectVariant,
             directRefinement = if (effectiveDirectVariant == DesignVariant.ATELIER_CAPSULE) parsedRefinement else null,
             scenario = scenario,
@@ -174,12 +199,14 @@ private fun PreviewRoot(
     onUpdateRtl: (rtl: Boolean) -> Unit,
     onFinishDirect: () -> Unit,
 ) {
+    var activeMotionVariant by remember { mutableStateOf(initialConfig.directMotionVariant) }
     var activeVariant by remember { mutableStateOf(initialConfig.directVariant) }
     var activeRefinement by remember { mutableStateOf(initialConfig.directRefinement) }
     var activeScenario by remember { mutableStateOf(initialConfig.scenario) }
     var darkTheme by remember { mutableStateOf(initialConfig.dark) }
     var fontScale by remember { mutableFloatStateOf(initialConfig.fontScale) }
     var rtl by remember { mutableStateOf(initialConfig.rtl) }
+    var reduceMotion by remember { mutableStateOf(initialConfig.reduceMotion) }
     var secretLength by remember { mutableIntStateOf(initialConfig.secretLength) }
 
     val baseDensity = LocalDensity.current
@@ -189,7 +216,10 @@ private fun PreviewRoot(
     val effectiveDirection = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
     SideEffect {
-        onUpdateSystemBars(darkTheme, activeVariant == DesignVariant.FOLIO_SHEET)
+        onUpdateSystemBars(
+            darkTheme,
+            activeMotionVariant == null && activeVariant == DesignVariant.FOLIO_SHEET,
+        )
         onUpdateRtl(rtl)
     }
 
@@ -197,8 +227,29 @@ private fun PreviewRoot(
         LocalDensity provides effectiveDensity,
         LocalLayoutDirection provides effectiveDirection,
     ) {
+        val currentMotionVariant = activeMotionVariant
         val currentVariant = activeVariant
-        if (currentVariant != null) {
+        if (currentMotionVariant != null) {
+            BackHandler(enabled = initialConfig.directMotionVariant == null) {
+                activeMotionVariant = null
+            }
+            DesignPreviewTheme(variant = DesignVariant.ATELIER_CAPSULE, darkTheme = darkTheme) {
+                KeePassCreateMotionFlowScreen(
+                    options = CreateMotionOptions(
+                        variant = currentMotionVariant,
+                        start = initialConfig.motionStart,
+                        reduceMotion = reduceMotion,
+                    ),
+                    onExitFlow = {
+                        if (initialConfig.directMotionVariant == null) {
+                            activeMotionVariant = null
+                        } else {
+                            onFinishDirect()
+                        }
+                    },
+                )
+            }
+        } else if (currentVariant != null) {
             BackHandler(enabled = initialConfig.directVariant == null) {
                 activeVariant = null
                 activeRefinement = null
@@ -226,7 +277,7 @@ private fun PreviewRoot(
                                     refinement = refinement,
                                     secretLength = secretLength,
                                     countdownStart = initialConfig.countdownStart,
-                                    reduceMotion = initialConfig.reduceMotion,
+                                    reduceMotion = reduceMotion,
                                     revealSecret = initialConfig.revealSecret,
                                 ),
                                 onBack = handleBack,
@@ -251,13 +302,22 @@ private fun PreviewRoot(
                     onSelectFontScale = { fontScale = it },
                     rtl = rtl,
                     onToggleRtl = { rtl = it },
+                    reduceMotion = reduceMotion,
+                    onToggleReduceMotion = { reduceMotion = it },
                     secretLength = secretLength,
                     onSelectSecretLength = { secretLength = it },
+                    onOpenCreateMotion = { motionVariant ->
+                        activeVariant = null
+                        activeRefinement = null
+                        activeMotionVariant = motionVariant
+                    },
                     onOpenVariant = { variant ->
+                        activeMotionVariant = null
                         activeRefinement = null
                         activeVariant = variant
                     },
                     onOpenAtelierRefinement = { refinement ->
+                        activeMotionVariant = null
                         activeRefinement = refinement
                         activeVariant = DesignVariant.ATELIER_CAPSULE
                     },

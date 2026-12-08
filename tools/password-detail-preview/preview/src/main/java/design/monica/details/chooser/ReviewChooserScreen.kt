@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Password
@@ -50,6 +51,7 @@ import design.monica.details.components.scenarioIcon
 import design.monica.details.model.AtelierRefinement
 import design.monica.details.model.DesignVariant
 import design.monica.details.model.ScenarioId
+import design.monica.details.motion.CreateMotionVariant
 import design.monica.details.theme.colorSchemeFor
 
 @OptIn(
@@ -67,8 +69,11 @@ fun ReviewChooserScreen(
     onSelectFontScale: (Float) -> Unit,
     rtl: Boolean,
     onToggleRtl: (Boolean) -> Unit,
+    reduceMotion: Boolean,
+    onToggleReduceMotion: (Boolean) -> Unit,
     secretLength: Int,
     onSelectSecretLength: (Int) -> Unit,
+    onOpenCreateMotion: (CreateMotionVariant) -> Unit,
     onOpenVariant: (DesignVariant) -> Unit,
     onOpenAtelierRefinement: (AtelierRefinement) -> Unit,
 ) {
@@ -182,6 +187,14 @@ fun ReviewChooserScreen(
                                     Icon(Icons.Rounded.SwapHoriz, null, modifier = Modifier.size(16.dp))
                                 },
                             )
+                            FilterChip(
+                                selected = reduceMotion,
+                                onClick = { onToggleReduceMotion(!reduceMotion) },
+                                label = { Text("减少动画") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Animation, null, modifier = Modifier.size(16.dp))
+                                },
+                            )
                             listOf(0 to "原长度", 8 to "8 位", 32 to "32 位", 128 to "128 位").forEach { (len, label) ->
                                 FilterChip(
                                     selected = secretLength == len,
@@ -193,6 +206,79 @@ fun ReviewChooserScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // Create KeePass database page transition variants (2 options)
+            item("create_motion_title") {
+                Text(
+                    text = "新建 KeePass 页面过渡动效（2 套方案对比）",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            items(CreateMotionVariant.entries, key = { "create_motion_${it.index}" }) { motionVariant ->
+                val motionScheme = colorSchemeFor(DesignVariant.ATELIER_CAPSULE, darkTheme)
+                val badgeShape = when (motionVariant) {
+                    CreateMotionVariant.RISING_SHEET -> MaterialShapes.Clover4Leaf.toShape()
+                    CreateMotionVariant.SHARED_AXIS -> MaterialShapes.Cookie6Sided.toShape()
+                }
+                Surface(
+                    onClick = { onOpenCreateMotion(motionVariant) },
+                    shape = RoundedCornerShape(24.dp),
+                    color = motionScheme.surfaceContainerLow,
+                    border = BorderStroke(1.2.dp, motionScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Surface(
+                            shape = badgeShape,
+                            color = motionScheme.primaryContainer,
+                            contentColor = motionScheme.onPrimaryContainer,
+                            modifier = Modifier.size(52.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "M${motionVariant.index}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "${motionVariant.nameZh} · ${motionVariant.nameEn}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = motionScheme.onSurface,
+                            )
+                            Text(
+                                text = motionVariant.taglineZh,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = motionScheme.primary,
+                            )
+                            Text(
+                                text = motionVariant.summaryZh,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = motionScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = motionScheme.primary,
+                        )
                     }
                 }
             }
