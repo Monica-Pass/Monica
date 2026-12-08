@@ -162,7 +162,8 @@ fun TouchFieldMenu(
     val bottom = insets.getBottom(density) + margin
     val windowWidth = window.width.takeIf { it > 0 } ?: with(density) { configuration.screenWidthDp.dp.roundToPx() }
     val windowHeight = window.height.takeIf { it > 0 } ?: with(density) { configuration.screenHeightDp.dp.roundToPx() }
-    val width = with(density) { (windowWidth - left - right).coerceAtLeast(1).toDp().coerceAtMost(288.dp) }
+    val preferredWidth = if (density.fontScale >= 1.5f) 260.dp else 236.dp
+    val width = with(density) { (windowWidth - left - right).coerceAtLeast(1).toDp().coerceAtMost(preferredWidth) }
     val height = with(density) { (windowHeight - top - bottom).coerceAtLeast(1).toDp() }
     val latestDismiss by rememberUpdatedState(onDismiss)
     val latestAction by rememberUpdatedState(onAction)
@@ -228,7 +229,6 @@ fun TouchFieldMenu(
                         }
                     },
                     modifier = Modifier.width(width).heightIn(max = height),
-                    motionEnabled = showMotion,
                 )
             }
         }
