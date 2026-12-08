@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">Физический ключ отключён. Подключите его заново, чтобы продолжить.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · Закрытый ключ остаётся на физическом ключе</string>
     <string name="hardware_key_create_on_key">Создать на физическом ключе</string>
+    <string name="hardware_key_trusted_browsers">Доверенные браузеры</string>
+    <string name="hardware_key_trusted_browsers_summary">Браузеры, которым разрешено передавать источник сайта этому ключу</string>
+    <string name="hardware_key_trusted_browsers_hint">Включайте только те браузеры, которым доверяете. Monica проверяет подпись установленного приложения; доверие записывается для подтверждённой версии браузера, а при смене подписи требуется повторное подтверждение.</string>
+    <string name="hardware_key_trusted_browsers_empty">Приложения браузеров не найдены</string>
+    <string name="hardware_key_trusted_browsers_not_installed">Не установлено</string>
+    <string name="hardware_key_trusted_browsers_current_version">Установлено %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">Доверено %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Доверено Monica</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">Подпись отличается от доверенной сборки; подтвердите снова.</string>
+    <string name="hardware_key_trusted_browsers_refresh">Записать эту сборку заново</string>
+    <string name="hardware_key_error_not_trusted">Этот браузер отсутствует в списке доверенных Monica. Если вы ему доверяете, откройте Настройки → Автозаполнение и ключи доступа → Доверенные браузеры, чтобы добавить его; иначе используйте Chrome / Firefox.</string>
+    <string name="hardware_key_error_origin">Источник сайта не совпадает с доменом учётных данных этого запроса.</string>
+    <string name="hardware_key_error_app_link">Вызывающее приложение не связано с этим сайтом.</string>
+    <string name="hardware_key_error_unsupported">Запрос использует параметры, не поддерживаемые путём физического ключа (расширения или attestation).</string>
 </resources>

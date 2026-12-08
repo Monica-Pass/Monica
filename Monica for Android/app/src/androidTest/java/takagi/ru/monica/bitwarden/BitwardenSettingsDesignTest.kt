@@ -109,7 +109,7 @@ class BitwardenSettingsDesignTest {
         assertTrue(keep)
         assertNoOverflow(context.getString(R.string.legacy_ui_never_lock))
         assertNoOverflow(context.getString(R.string.legacy_ui_never_lock_hint))
-        assertNoOverflow(context.getString(R.string.legacy_ui_never_lock_warning))
+        compose.onNodeWithText(context.getString(R.string.legacy_ui_never_lock_warning)).assertDoesNotExist()
         screenshot("sync-security-large")
     }
 

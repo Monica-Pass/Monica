@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">Remplissage automatique disponible</string>
     <string name="live_notification_action">Touchez pour afficher les options</string>
     <string name="live_notification_setup_message">Pour remplir depuis une notification, activez Monica dans les paramètres d’accessibilité. Revenez ensuite au champ initial et touchez une nouvelle notification. Le remplissage automatique du clavier ne nécessite pas ce service.</string>
+    <string name="live_notification_return_to_form">Revenir au formulaire</string>
+    <string name="live_notification_system_fill_hint">Sélectionnez un autre champ, puis Monica dans les suggestions de remplissage automatique du système.</string>
 </resources>

@@ -71,4 +71,18 @@
     <string name="hardware_key_disconnected">물리 키의 연결이 해제되었습니다. 계속하려면 다시 연결하세요.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · 개인 키는 물리 키에 보관됩니다</string>
     <string name="hardware_key_create_on_key">물리 키에 만들기</string>
+    <string name="hardware_key_trusted_browsers">신뢰하는 브라우저</string>
+    <string name="hardware_key_trusted_browsers_summary">이 키에 웹사이트 출처를 전달할 수 있는 브라우저</string>
+    <string name="hardware_key_trusted_browsers_hint">신뢰하는 브라우저만 사용하세요. Monica는 설치된 앱의 서명을 확인하며, 신뢰는 확인한 브라우저 버전에 기록됩니다. 서명이 바뀌면 다시 확인해야 합니다.</string>
+    <string name="hardware_key_trusted_browsers_empty">브라우저 앱을 찾을 수 없습니다</string>
+    <string name="hardware_key_trusted_browsers_not_installed">설치되지 않음</string>
+    <string name="hardware_key_trusted_browsers_current_version">설치됨 %1$s</string>
+    <string name="hardware_key_trusted_browsers_trusted_version">신뢰함 %1$s</string>
+    <string name="hardware_key_trusted_browsers_builtin">Monica가 신뢰함</string>
+    <string name="hardware_key_trusted_browsers_signature_changed">서명이 신뢰한 빌드와 다릅니다. 다시 확인하세요.</string>
+    <string name="hardware_key_trusted_browsers_refresh">이 빌드 다시 기록</string>
+    <string name="hardware_key_error_not_trusted">이 브라우저는 Monica의 신뢰 목록에 없습니다. 신뢰한다면 설정 → 자동 완성 및 패스키 → 신뢰하는 브라우저에서 추가하세요. 그렇지 않으면 Chrome / Firefox를 사용하세요.</string>
+    <string name="hardware_key_error_origin">웹사이트 출처가 이 요청의 자격 증명 도메인과 일치하지 않습니다.</string>
+    <string name="hardware_key_error_app_link">요청한 앱이 이 웹사이트와 연결되어 있지 않습니다.</string>
+    <string name="hardware_key_error_unsupported">이 요청은 물리 키 경로에서 지원하지 않는 옵션(확장 또는 attestation)을 사용합니다.</string>
 </resources>

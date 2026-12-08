@@ -10,17 +10,33 @@ import org.junit.Assert.*
 import kotlinx.coroutines.flow.first
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Before
 import takagi.ru.monica.autofill_ng.AutofillSaveScope
 import takagi.ru.monica.ui.theme.MonicaTheme
 
 class AutofillSaveScopeUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @Before fun waitForPortraitHost() {
+        compose.runOnUiThread {
+            compose.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        compose.waitUntil(5_000) {
+            compose.activity.hasWindowFocus() && !compose.activity.isChangingConfigurations &&
+                compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        }
+    }
     private var saved: AutofillSaveScope? = null
     private var dismissed = false
     private val choices = listOf(AutofillSettingsChoice("local", "Monica"),
         AutofillSettingsChoice("bitwarden:1", "Bitwarden · Personal", "personal@example.invalid"),
         AutofillSettingsChoice("bitwarden:2", "Bitwarden · Work", "work@example.invalid"),
         AutofillSettingsChoice("keepass:1", "KeePass · Local"), AutofillSettingsChoice("mdbx:1", "MDBX · Local"))
+
+    private fun choice(tag: String): SemanticsNodeInteraction {
+        // Items beyond the constrained viewport are intentionally not composed by LazyColumn.
+        compose.onNodeWithTag("autofill-save-scope-list").performScrollToNode(hasTestTag(tag))
+        return compose.onNodeWithTag(tag).assertIsDisplayed()
+    }
 
     private fun show(value: AutofillSaveScope = AutofillSaveScope(), large: Boolean = false) {
         compose.setContent {
@@ -48,7 +64,7 @@ class AutofillSaveScopeUiTest {
                 ?.config?.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == false }
             compose.onNodeWithTag("autofill-save-scope-setting").performScrollTo().performClick()
             compose.onNodeWithTag("autofill-save-scope-custom").performClick()
-            compose.onNodeWithTag("autofill-save-scope-local").performScrollTo().performClick()
+            choice("autofill-save-scope-local").performClick()
             val bitmap = checkNotNull(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
             java.io.File(context.filesDir, "save-scope-settings.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
@@ -56,8 +72,8 @@ class AutofillSaveScopeUiTest {
             val expected = AutofillSaveScope(false, setOf("local"))
             compose.waitUntil(5_000) { kotlinx.coroutines.runBlocking { preferences.saveCheckScope.first() } == expected }
             compose.onNodeWithTag("autofill-save-scope-setting").performScrollTo().performClick()
-            compose.onNodeWithTag("autofill-save-scope-local").performScrollTo().assertIsOn()
-            compose.onNodeWithTag("autofill-save-scope-follow").performScrollTo().performClick()
+            choice("autofill-save-scope-local").assertIsOn()
+            choice("autofill-save-scope-follow").performClick()
             compose.onNodeWithTag("autofill-save-scope-save").performClick()
             compose.waitUntil(5_000) { kotlinx.coroutines.runBlocking { preferences.saveCheckScope.first() }.followDefault }
         } finally { kotlinx.coroutines.runBlocking { preferences.setSaveCheckScope(previous) } }
@@ -66,7 +82,7 @@ class AutofillSaveScopeUiTest {
     @Test fun cancelDoesNotCommitDraft() {
         show()
         compose.onNodeWithTag("autofill-save-scope-custom").performClick()
-        compose.onNodeWithTag("autofill-save-scope-bitwarden:1").performScrollTo().performClick()
+        choice("autofill-save-scope-bitwarden:1").performClick()
         compose.onNodeWithTag("autofill-save-scope-cancel").performClick()
         assertTrue(dismissed)
         assertNull(saved)
@@ -76,16 +92,16 @@ class AutofillSaveScopeUiTest {
         show()
         compose.onNodeWithTag("autofill-save-scope-custom").performClick()
         compose.onNodeWithTag("autofill-save-scope-save").assertIsNotEnabled()
-        compose.onNodeWithTag("autofill-save-scope-bitwarden:2").performScrollTo().performClick()
-        compose.onNodeWithTag("autofill-save-scope-mdbx:1").performScrollTo().performClick()
+        choice("autofill-save-scope-bitwarden:2").performClick()
+        choice("autofill-save-scope-mdbx:1").performClick()
         compose.onNodeWithTag("autofill-save-scope-save").performClick()
         assertEquals(AutofillSaveScope(false, setOf("bitwarden:2", "mdbx:1")), saved)
     }
 
     @Test fun missingSelectionStaysVisibleAndCanReturnToFollowInLargeDarkSheet() {
         show(AutofillSaveScope(false, setOf("mdbx:99")), large = true)
-        compose.onNodeWithTag("autofill-save-scope-mdbx:99").performScrollTo().assertIsOn()
-        compose.onNodeWithTag("autofill-save-scope-follow").performScrollTo().performClick()
+        choice("autofill-save-scope-mdbx:99").assertIsOn()
+        choice("autofill-save-scope-follow").performClick()
         compose.onNodeWithTag("autofill-save-scope-save").performClick()
         assertEquals(AutofillSaveScope(true, setOf("mdbx:99")), saved)
     }

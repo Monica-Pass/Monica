@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.MdbxSyncStatus
 
@@ -26,33 +27,57 @@ internal fun Modifier.mdbxClickable(shape: Shape = MdbxFieldShape, enabled: Bool
     databaseManagementClickable(shape, enabled, onClick)
 
 @Composable
-internal fun MdbxCard(modifier: Modifier = Modifier, shape: Shape = MdbxPanelShape,
-    colors: CardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    border: BorderStroke? = null, content: @Composable ColumnScope.() -> Unit) =
-    DatabaseManagementCard(modifier, shape, colors, border, content)
-
-@Composable
-internal fun MdbxCard(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+internal fun MdbxCard(
+    modifier: Modifier = Modifier,
     shape: Shape = MdbxPanelShape,
-    colors: CardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    border: BorderStroke? = null, content: @Composable ColumnScope.() -> Unit) =
-    DatabaseManagementCard(onClick, modifier, enabled, shape, colors, border, content)
+    colors: CardColors = CardDefaults.cardColors(containerColor = databaseManagementCardSurfaceColor()),
+    border: BorderStroke? = null,
+    content: @Composable ColumnScope.() -> Unit
+) = DatabaseManagementCard(modifier, shape, colors, border, content)
 
 @Composable
-internal fun MdbxTopAppBar(title: @Composable () -> Unit, navigationIcon: @Composable () -> Unit,
-    actions: @Composable RowScope.() -> Unit = {}) = DatabaseManagementTopAppBar(title, navigationIcon, actions)
+internal fun MdbxCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = MdbxPanelShape,
+    colors: CardColors = CardDefaults.cardColors(containerColor = databaseManagementCardSurfaceColor()),
+    border: BorderStroke? = null,
+    content: @Composable ColumnScope.() -> Unit
+) = DatabaseManagementCard(onClick, modifier, enabled, shape, colors, border, content)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MdbxTopAppBar(
+    title: @Composable () -> Unit,
+    navigationIcon: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+) = DatabaseManagementTopAppBar(title, navigationIcon, actions, scrollBehavior)
 
 @Composable
-internal fun MdbxIconBadge(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.primary,
-    containerColor: Color = MaterialTheme.colorScheme.primaryContainer) = DatabaseManagementIconBadge(icon, tint, containerColor)
+internal fun MdbxIconBadge(
+    icon: ImageVector,
+    tint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    expressiveShape: Shape? = null,
+) = DatabaseManagementIconBadge(icon, tint, containerColor, expressiveShape)
 
 @Composable
-internal fun MdbxStatusPill(label: String, icon: ImageVector? = null, warning: Boolean = false) =
-    DatabaseManagementStatusPill(label, icon, warning)
+internal fun MdbxStatusPill(
+    label: String,
+    icon: ImageVector? = null,
+    warning: Boolean = false,
+    emphasized: Boolean = false,
+) = DatabaseManagementStatusPill(label, icon, warning, emphasized)
 
 @Composable
-internal fun MdbxActionGroup(actions: List<MdbxAction>, modifier: Modifier = Modifier, title: String? = null) =
-    DatabaseManagementActionGroup(actions, modifier, title)
+internal fun MdbxActionGroup(
+    actions: List<MdbxAction>,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    badgeText: String? = null,
+) = DatabaseManagementActionGroup(actions, modifier, title, badgeText)
 
 @Composable
 internal fun MdbxActionRow(action: MdbxAction, index: Int, count: Int, modifier: Modifier = Modifier) =
@@ -67,9 +92,13 @@ internal fun MdbxFormActionBar(content: @Composable ColumnScope.() -> Unit) =
     DatabaseManagementFormActionBar(testTagPrefix = "mdbx", content = content)
 
 @Composable
-internal fun MdbxExpandableSection(title: String, modifier: Modifier = Modifier, subtitle: String? = null,
-    icon: ImageVector = Icons.Default.Info, content: @Composable ColumnScope.() -> Unit) =
-    DatabaseManagementExpandableSection(title, modifier, subtitle, icon, content = content)
+internal fun MdbxExpandableSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    icon: ImageVector = Icons.Default.Info,
+    content: @Composable ColumnScope.() -> Unit
+) = DatabaseManagementExpandableSection(title, modifier, subtitle, icon, content = content)
 
 @StringRes
 internal fun mdbxSyncStatusLabel(status: String): Int = when (status) {

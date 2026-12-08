@@ -29,6 +29,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isDialog
@@ -402,6 +404,16 @@ class SettingsSearchInstrumentedTest {
         assertEquals(0, destructiveCalls)
         assertEquals(before, runBlocking { manager.settingsFlow.first() })
         compose.onNodeWithTag("settings_search_results").assertDoesNotExist()
+        val zh = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+            setLocale(Locale.SIMPLIFIED_CHINESE)
+        })
+        listOf(Setting.PERMISSION_MANAGEMENT_TITLE, Setting.EXTENSIONS_TITLE, Setting.DEVELOPER_SETTINGS)
+            .forEachIndexed { index, setting ->
+                compose.onNode(hasText(zh.getString(setting.titleRes)) and hasClickAction())
+                    .performScrollTo().assertIsDisplayed()
+                capture("settings-clean-$index.png")
+            }
+        assertEquals(0, destructiveCalls)
         compose.runOnIdle { nav.popBackStack() }
         compose.onNodeWithTag("settings_search_input").assertTextContains("清空数据")
     }

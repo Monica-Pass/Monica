@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">Доступно автозаполнение</string>
     <string name="live_notification_action">Нажмите, чтобы увидеть варианты</string>
     <string name="live_notification_setup_message">Для заполнения из уведомления включите Monica в настройках специальных возможностей. Затем вернитесь к исходному полю и нажмите новое уведомление. Автозаполнение с клавиатуры не требует этой службы.</string>
+    <string name="live_notification_return_to_form">Вернуться к форме</string>
+    <string name="live_notification_system_fill_hint">Выберите другое поле, затем Monica в подсказках системного автозаполнения.</string>
 </resources>

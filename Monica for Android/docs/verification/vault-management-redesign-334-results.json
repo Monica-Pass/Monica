@@ -1,0 +1,353 @@
+{
+  "edition": "main",
+  "version": "1.0.334 (unreleased)",
+  "platform": "Public AVD Monica_Issue136_API_32, Android 32 x86_64 Debug; MuMu unavailable; restart returned VERR_VIRTUALBOX_ACCESSDENIED",
+  "designer": "Claude Code default; actual implementation, no canvas/sketch; borderless management, responsive toolbars and freely redesigned Plus card",
+  "applicationBuildSeconds": 212.6735772000393,
+  "buildSeconds": 212.6735772000393,
+  "designRound": 4,
+  "sourceHashes": {
+    "app/src/androidTest/java/takagi/ru/monica/autofill_ng/fixture/AutofillFixtureInputMethodService.java": "d249e55f61fe24f447ee96ccf407af2590ae016e8f0ec067f6e3a07dcc110940",
+    "app/src/androidTest/java/takagi/ru/monica/credentialexchange/ImportScreenInstrumentedTest.kt": "d7647ed9ed163d79c2d35447680c0ab00fa7ff179dca218136c3c6a663045780",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/DatabaseFormPagesTest.kt": "ee706e510280600e76669bc86a2db52a1fc6e4640a4fc04779ba95ef5789ce52",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/KeePassManagementUiTest.kt": "473cb8b42eee7f97196ca9965f500ea8034e2df6ae7fa4775b82529dc97fd132",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/MdbxExpressiveUiTest.kt": "b80bb44bac3c98d8931a5631fdeb2838092e88b15b9ebf90dc3405954799df07",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/MdbxLayoutReachabilityTest.kt": "ae9becdb5dfcdc47a5da2f2d786259cdc1bd46d767189b7de0c6c50574760657",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/MdbxManagementDetailsUiTest.kt": "ea03f65a05dfb6c52907fcae02c50b9562c94d0c3e1f125d51e911aa12c6fd43",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/MdbxTigaSliderTest.kt": "8cf5d8f9ee12a917101711757d572fa5731cd96fa80960ada7bc2f01821b316e",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/PlusCardDeviceTest.kt": "425dc6d59f941ec59222d121c314b788905e8c493080e7854ee3d20befc7bce5",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt": "23d1fc8ad511fad875fbc079df8686427665e0634ca5a76e08a1be1a08317f37",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/VaultDashboardDeviceTest.kt": "993377f0fb4248a7c23cf63ebfe705ec562740422cb5a745aa9932ab2cc249a8",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/VaultManagementMotionDeviceTest.kt": "833ba51e447f013e3c6211f98596de17539eac2820cebbb30733aaa7a40a5d95",
+    "app/src/androidTest/java/takagi/ru/monica/ui/screens/VaultManagementTestHost.kt": "57e501a201b371fea4c59311faee37b14614c8e6b07b2795fa5ae1ef9cd72be4",
+    "app/src/main/assets/licenses/ImageToolbox.txt": "4b34f23f1f16d683485c7bd7fe5b930056662f1c1d0dd15ac300b699302a3a41",
+    "app/src/main/java/takagi/ru/monica/ui/components/MonicaExpansion.kt": "cc533fb022d4f2eb70c0a865b9ed2ca8327cfa30a05f6aa89bd5d4695c38d214",
+    "app/src/main/java/takagi/ru/monica/ui/components/MonicaPlusCard.kt": "23df83401da48a2f764abcd323dce7697bafb72ed7fefd85085eb45e0bd11243",
+    "app/src/main/java/takagi/ru/monica/ui/screens/DatabaseManagementComponents.kt": "862265c3a58e7c21a4fb39e223a5be3fe6e6de21f230dba2875058d6ba8301b0",
+    "app/src/main/java/takagi/ru/monica/ui/screens/DatabaseManagementMotion.kt": "2d4e159a0c610eaa6b6cbcb1defa04b82285667c5e08a25c82e0814195035709",
+    "app/src/main/java/takagi/ru/monica/ui/screens/DatabaseManagementReorderableGrid.kt": "fa5dae12bc7e69bf5c2f3618bf1dbcde75724dbe4c816c7d3fbe54853616e26f",
+    "app/src/main/java/takagi/ru/monica/ui/screens/DatabaseManagementTileContent.kt": "06ec17508bb15c2d3d81c43410be4bec6a7ac3cc5212db858ca18bf0de310802",
+    "app/src/main/java/takagi/ru/monica/ui/screens/ImportDataScreen.kt": "6d273c4f942a04323fad081adfff72acd07ebe05d38fa03914525d170fe01a67",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassConflictResolutionSheet.kt": "d8453ddac3bc1f30a7cda64db55094192f2d713db77786b4607aad886fee3359",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassCredentialKeyboardOptions.kt": "23aec5f132ab720c8ca31aac41e570673f707c580c44ec18c871065d270a499d",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassDatabaseFormScreens.kt": "41d235aa5e512df805e27d14aeceaae03f150fe6321c891c89ce395f24664a02",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassFormPage.kt": "65f7c05ebc91d66d6133126e80254045d1d93c1eb2372dd5ef73ea393327618b",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassKdbxViewModel.kt": "abaa84cc0577eb9535bb80959dccfd5387d68e3b45da32044c7581e576d9eb3b",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassManagementPages.kt": "50ff6ae65d2863952c3cee9433219edbb0a6570bff95a28e9f0d907e912e5c75",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassNativeDatabaseSettingsScreen.kt": "57d47576150c4f2761a6580623d25807ef8f490dff2e09522536bdd6f5245df6",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassNativeDatabaseToolsScreen.kt": "b6b6ecb921d82f13290b60963014e5bddcb2d8167467c04b8f51a232e6c9ccf3",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassNativeEntryDetailScreen.kt": "572b2ad89f83bc0bcb4cc65a013a6fccc35db4a7e3ef723df34158ecc3fdf169",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassNativeEntryEditorModel.kt": "552ec1ccca9e2e236a6a48acea7c9eff31272aca20efabd6033ecdd9ca9b142d",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassNativeEntryEditorScreen.kt": "a06a262a35fa31c2b0d0ad0dab8692d821ba939962e16ef474ebc84f6c12fc5c",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassNativeEntryProperties.kt": "44272e066e93bfc8b5b165aaefb1c8f0102a091dbe7a8a3e56fb94d1609e5c56",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassNativeEntrySaveCoordinator.kt": "0c2369118b7854a4f4724f6cef9ef124173fbc7fc59200b0db35256e3fbbc93d",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassNativeManagerScreen.kt": "14c7cda96af93c0f3efdaca423a2ae4d28869e9b1a43927da1f153c431309679",
+    "app/src/main/java/takagi/ru/monica/ui/screens/KeePassNativeManagerUiModel.kt": "fbc3b2987dd514fdd80369ccc51a8be1b3ae105b39a482784fe4d839abfbe3a4",
+    "app/src/main/java/takagi/ru/monica/ui/screens/LocalKeePassGoogleDriveBrowser.kt": "9ba318998258ddfd26c0981ca43092eb5cd59ff1bdea5d4abc876426b10348f8",
+    "app/src/main/java/takagi/ru/monica/ui/screens/LocalKeePassOneDriveBrowser.kt": "c1e483b4da4f9a0bbcbc294cb26e3212cb78194ab7864b9cb777a1fed935f14f",
+    "app/src/main/java/takagi/ru/monica/ui/screens/LocalKeePassScreen.kt": "c211fd14c46b7edc0910d621baaa3e9686d1aaca7842968232093f65141fbdac",
+    "app/src/main/java/takagi/ru/monica/ui/screens/LocalKeePassWebDavBrowser.kt": "855d3e171780e37b058cd4ddcf0f20800c5aac332714116eb026ea52d3a463e3",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxBackupPickerRequest.kt": "a9e8abc9e349f735f83c69450b5c559aec65243ccde042cc8dbc0714b46dfea8",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxCommitHistoryPresentation.kt": "9f8cdfaea9cfb178e75126dc3d68022bd267cdace43d26783d602621fa7e6159",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxDashboardDetailPages.kt": "8c84c19bdc8127334dce0698f3fac297d26f568e78a73958da5a57b74f752df7",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxEngineTypeSection.kt": "1235bc46c3eccbd27152dbb8fb5a0c8eb6422b23f8370658799671e61a26c63c",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxExpressiveComponents.kt": "792075c52f214d131b6b301bed647dca762ec7745721599d46096a1aa9061c2d",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxFolderBrowser.kt": "1b16694f2408a2b9b5a6a610d8ed99e9cd4f8acc3ebf2e36b206220d2ac5bfa8",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxHealthGuidance.kt": "7ff9d680c8baccd565257f166eaae947cc4275f012c0ba07124dba86fca20c30",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxLocalCreateScreen.kt": "917b50b49d05c10ee6b65595fd80fc1f4354a8ca8918128ce16ddbc671650172",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxLocalOpenScreen.kt": "4d90cdd6bcaee529f28099b5ef8f6470e0e902b1f012dff9f524be0dfcc79f0a",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxManagerScreen.kt": "2e231916cecaef3a6cf6951f25529eb7cac0062169bb85e5609ff7d64ac4654b",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxNativeManagerScreen.kt": "8014446cf081bbf5396891c44f55998cab6b2dc616bb7e68f61eaf07b4875ca4",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxNativeObjectEditor.kt": "be0a5777ceb7e3809992a2f16fd89ef2674d1e00d476a682508b232f012259ed",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxOneDriveCreateScreen.kt": "ae412a3fd094c60d6343bc249ec7eb1d6b47e7affad8785903e7dd17ab5af7af",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxOneDriveOpenScreen.kt": "8438c74fccfb2ef92219104f2848bcc92faff20fb5d115ff4d52092e48cd5229",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxPasswordCreationRoute.kt": "634594356caca3fe79becd627107187ac1ea8625005932b0096ed0b4c5bb3d03",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxSnapshotBrowser.kt": "d61c95ef7c4899f68d3b28e15acb40a40da4147d904e961c950d1c0dd24ddeae",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxTechnicalParameters.kt": "7044a4b1fa5a75f1cfd427438aa2eb7c03bbc73017e02799cd68e5e01ee071a8",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxTigaModeAvailability.kt": "3887252a9cae17705323f53683249eb1c70a931f26c28ce4d6219eacf77d1e32",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxTigaModeSelector.kt": "120ccfdaa6a778b6e768e004160f61df641d0a60d7f4aaa4cce3ecc96df32c13",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxUnknownEntryScreen.kt": "166ae56a1d7cd0e20e9ee9a774caf59b71391596101b4698263cb3197fbd9014",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxUnsupportedModePage.kt": "75c3d985455046971d03fc5f2d34ff47f5671144450957b0add06aff09725cae",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxVaultComponents.kt": "488cd761f8c9abefd2f338647bec13ce176aa6ee644c1eae6ec97630d6d2f3de",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxWebDavCreateScreen.kt": "f405da06a7b29a9d845547fb71999b14230846ab512b86131140cbeb7a40bdd1",
+    "app/src/main/java/takagi/ru/monica/ui/screens/MdbxWebDavOpenScreen.kt": "57b2fa446b2a5e6e8f388f54724d3e54d3dd52819cc8d57c558b6a895dfdf4ab",
+    "app/src/main/java/takagi/ru/monica/ui/screens/OneDriveLocationPanel.kt": "b5aeddb295b18cc4bd644ce142e1f5d80a1d405c4e890fd988126ea8cd2c1eda",
+    "app/src/main/java/takagi/ru/monica/ui/screens/SettingsScreen.kt": "9a43bd8a11777aff4b4f62d326776d7d924c3d2bf15b4a6793e954121f109c32",
+    "app/src/test/java/takagi/ru/monica/ui/SettingsVersionDisplayRegressionGuardTest.kt": "6188877e3831c9e6f33065c5c1317e33121a076282998c6c51262c0fb6ab5bc4",
+    "app/src/test/java/takagi/ru/monica/ui/screens/SettingsSearchIndexTest.kt": "b730667d845737a9833696b5f77e1b251c6270f81a4f20b842c457f3d62d496c",
+    "app/src/test/java/takagi/ru/monica/ui/screens/SettingsSectionShapeTest.kt": "68bee5207cd1bf55de8a1d4a03cafd6923375bb269ad1984c93c880bbcb1a017"
+  },
+  "apks": {
+    "Monica-Android-x86_64-1.0.334-26120812-99.APK": "ca3a9ee82fb84dc6387b1beb4904917a882cba2477879462efa9b374b57738e2",
+    "app-debug-androidTest.apk": "bcee819853985c187976809d1683045488901a8547bddc4aff7aadc58aab3097"
+  },
+  "device": [
+    {
+      "class": "VaultManagementMotionDeviceTest",
+      "tests": 4,
+      "seconds": 59.63358890003292,
+      "passed": true,
+      "logSha256": "b4acad1c8b30c3b4a8f076b396ea9ec376221f3eaabb349de37acba7c988fc09",
+      "localLog": "main-device-VaultManagementMotionDeviceTest-1796656173090156000.txt",
+      "testedApks": {
+        "Monica-Android-x86_64-1.0.334-26120712-99.APK": "89102d097bdbd2ca3fd26b7b3c3a07a22b777a7c1c7fd8aa97538a622f8b4030",
+        "app-debug-androidTest.apk": "e0fc17e3f8eb3c85b7c68edf108044f13a3dfc5825800fbc7790d47023b3ddb6"
+      }
+    },
+    {
+      "class": "MdbxTigaSliderTest",
+      "tests": 13,
+      "seconds": 95.45447029999923,
+      "passed": true,
+      "logSha256": "491f685d6212d41531fca280f3325774ffe508e5125e54da1e72d3d6abd473c5",
+      "localLog": "main-device-MdbxTigaSliderTest-1796656268679971800.txt",
+      "testedApks": {
+        "Monica-Android-x86_64-1.0.334-26120712-99.APK": "89102d097bdbd2ca3fd26b7b3c3a07a22b777a7c1c7fd8aa97538a622f8b4030",
+        "app-debug-androidTest.apk": "e0fc17e3f8eb3c85b7c68edf108044f13a3dfc5825800fbc7790d47023b3ddb6"
+      }
+    },
+    {
+      "class": "MdbxLayoutReachabilityTest",
+      "tests": 10,
+      "seconds": 122.2686648000381,
+      "passed": true,
+      "logSha256": "b937e59ef82fc9a648fa15f3b5ed6791bfad10cd1aa340f1f3fd23179bf9ee9c",
+      "localLog": "main-device-MdbxLayoutReachabilityTest-1796656471483499400.txt",
+      "testedApks": {
+        "Monica-Android-x86_64-1.0.334-26120712-99.APK": "89102d097bdbd2ca3fd26b7b3c3a07a22b777a7c1c7fd8aa97538a622f8b4030",
+        "app-debug-androidTest.apk": "e0fc17e3f8eb3c85b7c68edf108044f13a3dfc5825800fbc7790d47023b3ddb6"
+      }
+    },
+    {
+      "class": "MdbxManagementDetailsUiTest",
+      "tests": 3,
+      "seconds": 51.396032400021795,
+      "passed": true,
+      "logSha256": "0fb86df03eabd903ea2e60ffb437f826e40c4b76e76f7e5c24abf3bd25df34f7",
+      "localLog": "main-device-MdbxManagementDetailsUiTest-1796656523015471100.txt",
+      "testedApks": {
+        "Monica-Android-x86_64-1.0.334-26120712-99.APK": "89102d097bdbd2ca3fd26b7b3c3a07a22b777a7c1c7fd8aa97538a622f8b4030",
+        "app-debug-androidTest.apk": "e0fc17e3f8eb3c85b7c68edf108044f13a3dfc5825800fbc7790d47023b3ddb6"
+      }
+    },
+    {
+      "class": "MdbxExpressiveUiTest",
+      "tests": 15,
+      "seconds": 256.54274639999494,
+      "passed": true,
+      "logSha256": "048f26de2f31af5c26f486a9354cb84ad2213015b82710cd817b886af063c0be",
+      "localLog": "main-device-MdbxExpressiveUiTest-1796657453409538800.txt",
+      "testedApks": {
+        "Monica-Android-x86_64-1.0.334-26120712-99.APK": "89102d097bdbd2ca3fd26b7b3c3a07a22b777a7c1c7fd8aa97538a622f8b4030",
+        "app-debug-androidTest.apk": "e0fc17e3f8eb3c85b7c68edf108044f13a3dfc5825800fbc7790d47023b3ddb6"
+      }
+    },
+    {
+      "class": "KeePassManagementUiTest",
+      "tests": 16,
+      "seconds": 311.14299140003277,
+      "passed": true,
+      "logSha256": "4e97f378e9501bb9be01137abc25be07111dce583c68735d8820087fb51ce962",
+      "localLog": "main-device-KeePassManagementUiTest-1796657196667716200.txt",
+      "testedApks": {
+        "Monica-Android-x86_64-1.0.334-26120712-99.APK": "89102d097bdbd2ca3fd26b7b3c3a07a22b777a7c1c7fd8aa97538a622f8b4030",
+        "app-debug-androidTest.apk": "e0fc17e3f8eb3c85b7c68edf108044f13a3dfc5825800fbc7790d47023b3ddb6"
+      }
+    },
+    {
+      "class": "DatabaseFormPagesTest",
+      "tests": 7,
+      "seconds": 80.11933159996988,
+      "passed": true,
+      "logSha256": "5366fedce7f1af6cd4eb6ec8e567402c97f250c3b286b4aa4a68579a1f33556e",
+      "localLog": "main-device-DatabaseFormPagesTest-1796656348918230300.txt",
+      "testedApks": {
+        "Monica-Android-x86_64-1.0.334-26120712-99.APK": "89102d097bdbd2ca3fd26b7b3c3a07a22b777a7c1c7fd8aa97538a622f8b4030",
+        "app-debug-androidTest.apk": "e0fc17e3f8eb3c85b7c68edf108044f13a3dfc5825800fbc7790d47023b3ddb6"
+      }
+    },
+    {
+      "class": "VaultDashboardDeviceTest",
+      "tests": 2,
+      "seconds": 92.75101720000384,
+      "passed": true,
+      "logSha256": "97c2aac8fd4f6b6e07053e4fa6f9f3c9a43e3b509dd94a2149f0b52fbd4628b8",
+      "localLog": "main-device-VaultDashboardDeviceTest-1796661658083984000.txt",
+      "testedApks": {
+        "Monica-Android-x86_64-1.0.334-26120812-99.APK": "ca3a9ee82fb84dc6387b1beb4904917a882cba2477879462efa9b374b57738e2",
+        "app-debug-androidTest.apk": "bcee819853985c187976809d1683045488901a8547bddc4aff7aadc58aab3097"
+      }
+    }
+  ],
+  "additionalSettingsImportTests": [
+    {
+      "selector": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData",
+      "tests": 1,
+      "failedMethods": [],
+      "seconds": 411.15750159998424,
+      "passed": true,
+      "logSha256": "0d4930d6db2a4b87e610fbf613d0ccd05cc8d760974ce48da8b70849da477dbb",
+      "localLog": "main-device-SettingsSearchInstrumentedTest-everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData-1796660604412063900.txt"
+    },
+    {
+      "selector": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#destructiveResultOnlyLocatesTheOriginalEntry",
+      "tests": 1,
+      "failedMethods": [],
+      "seconds": 85.26195690000895,
+      "passed": true,
+      "logSha256": "7848b5aa83b38831a82ca4507de72029707eb29ed4b623d272f6654dcee8589c",
+      "localLog": "main-device-SettingsSearchInstrumentedTest-destructiveResultOnlyLocatesTheOriginalEntry-1796660940440093200.txt"
+    },
+    {
+      "selector": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#versionDialogOpensLicensesThroughSettingsNavigation",
+      "tests": 1,
+      "failedMethods": [],
+      "seconds": 55.36872319999384,
+      "passed": true,
+      "logSha256": "adb33383cefaa672b9489eb02a741af6594c5b54b0f581a390aa56f304f42d74",
+      "localLog": "main-device-SettingsSearchInstrumentedTest-versionDialogOpensLicensesThroughSettingsNavigation-1796660996251862800.txt"
+    },
+    {
+      "selector": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#aliasSearchAndIconNavigationWorkInDarkNarrowLargeText",
+      "tests": 1,
+      "failedMethods": [],
+      "seconds": 44.73582729999907,
+      "passed": true,
+      "logSha256": "2f0ae3e6b5d912bcd059fd4877e7e7349c4df770fee6b1fd4be58091bcc20365",
+      "localLog": "main-device-SettingsSearchInstrumentedTest-aliasSearchAndIconNavigationWorkInDarkNarrowLargeText-1796661041190301600.txt"
+    },
+    {
+      "selector": "takagi.ru.monica.credentialexchange.ImportScreenInstrumentedTest",
+      "tests": 2,
+      "failedMethods": [
+        "systemSourcePickerCancellationOrUnavailabilityNeverImportsData"
+      ],
+      "seconds": 126.39839390001725,
+      "passed": false,
+      "logSha256": "33eea4305f3105bc35883ef60064418fe85b7edb976c44ee9cd8223555d5d711",
+      "localLog": "main-device-ImportScreenInstrumentedTest-1796661212941535900.txt"
+    }
+  ],
+  "plusCardTests": {
+    "methods": 2,
+    "passed": true,
+    "seconds": 76.24922390002757,
+    "localLog": "main-device-PlusCardDeviceTest-1796660192260248400.txt",
+    "testedApks": {
+      "Monica-Android-x86_64-1.0.334-26120812-99.APK": "ca3a9ee82fb84dc6387b1beb4904917a882cba2477879462efa9b374b57738e2",
+      "app-debug-androidTest.apk": "bcee819853985c187976809d1683045488901a8547bddc4aff7aadc58aab3097"
+    },
+    "variants": "active/inactive; Chinese light/dark; Arabic RTL 1.5x light/dark, all at 320dp"
+  },
+  "jvm": [
+    {
+      "class": "takagi.ru.monica.data.InterfaceScaleTest",
+      "tests": 5,
+      "seconds": 0.015
+    },
+    {
+      "class": "takagi.ru.monica.keepass.KeePassNativeManagementTest",
+      "tests": 6,
+      "seconds": 0.978
+    },
+    {
+      "class": "takagi.ru.monica.ui.screens.MdbxCommitHistoryPresentationTest",
+      "tests": 7,
+      "seconds": 2.793
+    },
+    {
+      "class": "takagi.ru.monica.ui.screens.MdbxHealthGuidanceTest",
+      "tests": 7,
+      "seconds": 2.401
+    },
+    {
+      "class": "takagi.ru.monica.ui.screens.MdbxTigaModeAvailabilityTest",
+      "tests": 2,
+      "seconds": 0.003
+    },
+    {
+      "class": "takagi.ru.monica.ui.screens.SettingsSearchIndexTest",
+      "tests": 5,
+      "seconds": 0.007
+    },
+    {
+      "class": "takagi.ru.monica.ui.screens.SettingsSectionShapeTest",
+      "tests": 2,
+      "seconds": 0.02
+    },
+    {
+      "class": "takagi.ru.monica.ui.SettingsVersionDisplayRegressionGuardTest",
+      "tests": 1,
+      "seconds": 0.719
+    }
+  ],
+  "systemFontSupplemental": [
+    {
+      "test": "takagi.ru.monica.ui.screens.KeePassManagementUiTest#webDavConnectionStaysReachableAboveKeyboard",
+      "systemFontScale": 1.5,
+      "seconds": 63.63162569998531,
+      "testedApks": {
+        "Monica-Android-x86_64-1.0.334-26120812-99.APK": "ca3a9ee82fb84dc6387b1beb4904917a882cba2477879462efa9b374b57738e2",
+        "app-debug-androidTest.apk": "bcee819853985c187976809d1683045488901a8547bddc4aff7aadc58aab3097"
+      },
+      "logSha256": "12ad8813385305df14024dfcc6400d7eec5788ec837ce7c7aebda7dc997bf013"
+    },
+    {
+      "test": "takagi.ru.monica.ui.screens.MdbxManagementDetailsUiTest#historyKeepsSimpleSummaryAndShowsCompleteCommitParametersOnDemand",
+      "systemFontScale": 1.5,
+      "seconds": 36.95579139998881,
+      "testedApks": {
+        "Monica-Android-x86_64-1.0.334-26120812-99.APK": "ca3a9ee82fb84dc6387b1beb4904917a882cba2477879462efa9b374b57738e2",
+        "app-debug-androidTest.apk": "bcee819853985c187976809d1683045488901a8547bddc4aff7aadc58aab3097"
+      },
+      "logSha256": "edfea25e2bcd5adbdbd46328803e64be923530f6d8cf755832bb14bdeb5d169c"
+    }
+  ],
+  "narrowDashboardGeometry": {
+    "viewport": "1080x2400 density480, 360dp width",
+    "methods": 2,
+    "passed": true,
+    "localLog": "main-device-VaultDashboardDeviceTest-1796661658083984000.txt",
+    "testedApks": {
+      "Monica-Android-x86_64-1.0.334-26120812-99.APK": "ca3a9ee82fb84dc6387b1beb4904917a882cba2477879462efa9b374b57738e2",
+      "app-debug-androidTest.apk": "bcee819853985c187976809d1683045488901a8547bddc4aff7aadc58aab3097"
+    }
+  },
+  "baselineIssues": {
+    "oldLayout": true,
+    "firstTigaBatch": "10/13; three no-Compose-hierarchy errors during MuMu rotation. Test-only portrait/focus precondition added; 13/13 now passes.",
+    "mdbxNavigation": "Old F-Droid hub incorrectly exposes OneDrive. 9/10 methods pass; existing method expects OneDrive absent. Preserve failed baseline and fix F-Droid entry availability during redesign synchronization.",
+    "staleExpressiveTests": [
+      "Sync state fixture changed diagnostics instead of authoritative LocalMdbxDatabase status; assertions retained, update actual source.",
+      "Conflict UI already requires confirmation and removes unsafe MARK_RESOLVED shortcut; test now checks both confirmed directions, cancellation and shortcut absence.",
+      "Snapshot structure already uses folder navigation rather than expanded tree; verify readonly detail, root navigation and scrolling using current production browser."
+    ],
+    "keepass": [
+      "WebDAV German button lookup was test-only missing LocalResources. After explicit localized resources, same old production UI test passes including keyboard geometry. No production IME defect found.",
+      "14-method baseline aborted during last method by MuMu system_server SIGSEGV; native trace preserved; Android recovered itself, no emulator restart or data clearing performed."
+    ],
+    "dialogLocale": "Original conflict cancel and snapshot readonly assertions failed because dialog uses system English resources (recorded semantics); parent page Chinese. Tests now explicitly provide LocalResources in addition to LocalContext/Configuration. Corrected fixture passes conflict confirmation/cancel and WebDAV IME. Snapshot Added label becomes correctly localized in both background row and dialog; matcher narrowed to dialog ancestor.",
+    "imeVerification": "Strengthened test requires an actual nonzero input-method window and screen-coordinate button bounds. MuMu Sogou reports visible with requested height 0 even when show_ime_with_hard_keyboard=1. App IME selection is reset by package install/force-stop. Existing isolated instrumentation fixture IME enabled after install/force-stop; all 3 affected baseline tests pass with visible real IME window. Original input method and preference will be restored."
+  },
+  "limitations": [
+    "Synthetic data only; no user vaults or real cloud accounts.",
+    "No OEM/physical-device/R8 release or measured FPS claim.",
+    "Final API32 keyboard checks use the existing Gboard window. Earlier MuMu checks used an isolated fixture IME because Sogou exposed zero height.",
+    "No new native MDBX remote-write round trip; storage implementations are unchanged.",
+    "The external Google source-picker cancellation method failed while observing its accessibility window; it is excluded from passing counts."
+  ],
+  "reference": [
+    {
+      "url": "https://github.com/T8RIN/ImageToolbox/blob/e72b027cfc0cc829b8126b04a77bd6a19b11326d/core/ui/src/main/kotlin/com/t8rin/imagetoolbox/core/ui/theme/Motion.kt",
+      "sha256": "08f5321a60515c0651e5dd15b14a4ae0f8f48587f54f5b5c75b00b3579064f0c"
+    },
+    {
+      "url": "https://github.com/T8RIN/ImageToolbox/blob/e72b027cfc0cc829b8126b04a77bd6a19b11326d/core/ui/src/main/kotlin/com/t8rin/imagetoolbox/core/ui/widget/other/ExpandableItem.kt",
+      "sha256": "7135ba1789845595956135391eb8791e6fc08b52e6e31019df62260b01397dc6"
+    },
+    {
+      "url": "https://github.com/T8RIN/ImageToolbox/blob/e72b027cfc0cc829b8126b04a77bd6a19b11326d/core/ui/src/main/kotlin/com/t8rin/imagetoolbox/core/ui/widget/modifier/AnimateContentSizeNoClip.kt",
+      "sha256": "4bc9481d70492a250ab6cdce5b5c64d69bc492b4a137a9db2abf4c43e7dea2b8"
+    }
+  ]
+}

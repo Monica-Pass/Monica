@@ -69,32 +69,48 @@ object HardwareRequestOrigin {
                 }.toSet()
             }.also { suffixes = it }
         }
-        val rp = canonicalHost(rpId)
-        require(registrable(rp, rules)) { "Invalid RP ID" }
+        val rp = try {
+            canonicalHost(rpId)
+        } catch (e: IllegalArgumentException) {
+            throw HardwareRequestException(HardwareRequestFailure.INVALID_REQUEST)
+        }
+        if (!registrable(rp, rules)) throw HardwareRequestException(HardwareRequestFailure.INVALID_REQUEST)
         if (caller.isOriginPopulated()) {
-            val origin = PasskeyBrowserOrigin.read(context, caller) ?: error("Browser origin not authorized")
+            val origin = PasskeyBrowserOrigin.read(context, caller, allowUserTrusted = true)
+                ?: throw HardwareRequestException(HardwareRequestFailure.BROWSER_NOT_TRUSTED)
             require(suppliedHash == null || suppliedHash.size == 32) { "Invalid client data hash" }
-            return requireWebOrigin(rp, origin, rules)
+            return try {
+                requireWebOrigin(rp, origin, rules)
+            } catch (e: IllegalArgumentException) {
+                throw HardwareRequestException(HardwareRequestFailure.ORIGIN_MISMATCH)
+            }
         }
         require(suppliedHash == null) { "Client data hash requires a trusted browser" }
-        val cert = caller.signingInfo.apkContentsSigners.singleOrNull()?.toByteArray() ?: error("Ambiguous caller certificate")
+        val cert = caller.signingInfo.apkContentsSigners.singleOrNull()?.toByteArray()
+            ?: throw HardwareRequestException(HardwareRequestFailure.APP_NOT_ASSOCIATED)
         val hash = HardwarePin.sha(cert)
         val fingerprint = hash.joinToString(":") { "%02X".format(it) }
-        client.newCall(Request.Builder().url("https://$rp/.well-known/assetlinks.json").build()).execute().use { response ->
-            require(response.isSuccessful) { "App association unavailable" }
-            val body = response.body ?: error("Empty app association")
-            require(body.contentLength() <= 262144) { "App association too large" }
-            val output = java.io.ByteArrayOutputStream()
-            val input = body.byteStream()
-            val buffer = ByteArray(4096)
-            while (output.size() <= 262144) {
-                val read = input.read(buffer, 0, minOf(buffer.size, 262145 - output.size()))
-                if (read < 0) break
-                output.write(buffer, 0, read)
+        try {
+            client.newCall(Request.Builder().url("https://$rp/.well-known/assetlinks.json").build()).execute().use { response ->
+                require(response.isSuccessful) { "App association unavailable" }
+                val body = response.body ?: error("Empty app association")
+                require(body.contentLength() <= 262144) { "App association too large" }
+                val output = java.io.ByteArrayOutputStream()
+                val input = body.byteStream()
+                val buffer = ByteArray(4096)
+                while (output.size() <= 262144) {
+                    val read = input.read(buffer, 0, minOf(buffer.size, 262145 - output.size()))
+                    if (read < 0) break
+                    output.write(buffer, 0, read)
+                }
+                val bytes = output.toByteArray()
+                require(bytes.size <= 262144)
+                require(associated(JSONArray(String(bytes, Charsets.UTF_8)), caller.packageName, fingerprint, requireLoginDelegation)) { "App not associated with RP" }
             }
-            val bytes = output.toByteArray()
-            require(bytes.size <= 262144)
-            require(associated(JSONArray(String(bytes, Charsets.UTF_8)), caller.packageName, fingerprint, requireLoginDelegation)) { "App not associated with RP" }
+        } catch (cancelled: java.util.concurrent.CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            throw HardwareRequestException(HardwareRequestFailure.APP_NOT_ASSOCIATED)
         }
         return "android:apk-key-hash:" + Base64.encodeToString(hash, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
     }

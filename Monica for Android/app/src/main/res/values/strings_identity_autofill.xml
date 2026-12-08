@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">Identity autofill enhancements</string>
+    <string name="autofill_identity_enhancement_desc">Offer identity filling for explicit single name or address fields and match Chinese region names and codes. For new fields in the same form, select Monica again to prioritize the previous identity. Off by default.</string>
+    <string name="autofill_identity_continue">Continue filling · %1$s</string>
+</resources>

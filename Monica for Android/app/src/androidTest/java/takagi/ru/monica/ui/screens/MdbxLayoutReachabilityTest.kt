@@ -54,6 +54,7 @@ import takagi.ru.monica.viewmodel.MdbxViewModel
 /** Exercises production layouts with synthetic databases and isolated Room state. */
 @RunWith(AndroidJUnit4::class)
 class MdbxLayoutReachabilityTest {
+    @org.junit.Before fun awaitStablePortraitWindow() { compose.awaitVaultPortraitHost() }
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val width = mutableStateOf<Dp?>(null)
@@ -144,22 +145,21 @@ class MdbxLayoutReachabilityTest {
     fun fortyDatabasesKeepCreateOpenVisibleAndClickTheCorrectTile() {
         show { Source() }
         assertActionsVisible()
-        val initial = compose.onNodeWithTag("mdbx_source_actions").fetchSemanticsNode().boundsInRoot
         val first = compose.onNodeWithTag("mdbx_database_1").fetchSemanticsNode().boundsInRoot
         val second = compose.onNodeWithTag("mdbx_database_2").fetchSemanticsNode().boundsInRoot
-        assertEquals("Normal size uses two columns", first.top, second.top, 1f)
-        assertTrue(first.right < second.left)
-        val frame = compose.onNodeWithTag("mdbx_test_frame").fetchSemanticsNode()
-        val expectedInset = 12f * frame.layoutInfo.density.density
-        assertEquals("Tiles use the authenticator's 12dp screen inset", expectedInset, first.left - frame.boundsInRoot.left, 1f)
-        assertEquals(expectedInset, frame.boundsInRoot.right - second.right, 1f)
-        assertEquals(first.left, compose.onNodeWithTag("mdbx_open_database").fetchSemanticsNode().boundsInRoot.left, 1f)
-        assertEquals(second.right, compose.onNodeWithTag("mdbx_create_database").fetchSemanticsNode().boundsInRoot.right, 1f)
+        val frame = compose.onNodeWithTag("mdbx_test_frame").fetchSemanticsNode().boundsInRoot
+        assertTrue("Database rows must not overlap", !first.overlaps(second))
+        listOf(first, second).forEach { bounds ->
+            assertTrue("Database content stays within the available width", bounds.left >= frame.left && bounds.right <= frame.right)
+        }
+        listOf("mdbx_open_database", "mdbx_create_database").forEach { tag ->
+            val bounds = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue("Actions stay within the available width", bounds.left >= frame.left && bounds.right <= frame.right)
+        }
         capture("mdbx-tiles-light.png")
-        compose.onNodeWithTag("mdbx_database_grid").performScrollToIndex(40)
+        compose.onNodeWithTag("mdbx_database_grid").performScrollToNode(hasTestTag("mdbx_database_40"))
         compose.onNodeWithTag("mdbx_database_40").assertIsDisplayed().performClick()
         assertActionsVisible()
-        assertEquals(initial, compose.onNodeWithTag("mdbx_source_actions").fetchSemanticsNode().boundsInRoot)
         capture("mdbx-tiles-last-row.png")
         compose.onNodeWithTag("mdbx_open_database").performClick()
         compose.onNodeWithTag("mdbx_create_database").performClick()
@@ -227,7 +227,7 @@ class MdbxLayoutReachabilityTest {
                 )
             } else Button(onClick = { onSource.value = true }, modifier = Modifier.testTag("return")) { Text("返") }
         }
-        compose.onNodeWithTag("mdbx_database_grid").performScrollToIndex(40)
+        compose.onNodeWithTag("mdbx_database_grid").performScrollToNode(hasTestTag("mdbx_database_40"))
         compose.onNodeWithTag("mdbx_database_40").performClick()
         compose.onNodeWithTag("return").performClick()
         compose.onNodeWithTag("mdbx_database_40").assertIsDisplayed()
@@ -246,12 +246,12 @@ class MdbxLayoutReachabilityTest {
                 )
             }
             listOf(label(R.string.mdbx_ui_local_databases), "WebDAV", "OneDrive").forEach { title ->
-                compose.onNodeWithText(title).performClick()
+                compose.onNodeWithTag("mdbx_filter_" + when (title) { "WebDAV" -> "webdav"; "OneDrive" -> "onedrive"; else -> "local" }).performClick()
                 compose.onAllNodesWithTag("mdbx_open_database").assertCountEquals(1)
                 compose.onAllNodesWithTag("mdbx_create_database").assertCountEquals(1)
                 compose.onNodeWithTag("mdbx_open_database").assertIsDisplayed().performClick()
                 compose.onNodeWithTag("mdbx_create_database").assertIsDisplayed().performClick()
-                compose.onNodeWithContentDescription(label(R.string.back)).performClick()
+                compose.onNodeWithTag("mdbx_filter_all").performClick()
             }
             compose.runOnIdle { assertEquals(listOf("local:open", "local:create", "webdav:open", "webdav:create", "onedrive:open", "onedrive:create"), events) }
         }
@@ -271,9 +271,13 @@ class MdbxLayoutReachabilityTest {
                         onNavigateToOneDriveCreate = {}, onNavigateToOneDriveOpen = {})
                 }
                 compose.waitUntil(5_000) { fixture.model.allDatabases.value.any { it.id == database.id } }
-                compose.onNodeWithText(label(R.string.mdbx_ui_local_databases)).performClick()
+                compose.onNodeWithTag("mdbx_filter_local").performClick()
                 repeat(2) { round ->
-                    compose.onNodeWithTag("mdbx_database_${database.id}").performClick()
+                    val detailsAction = hasText(label(R.string.mdbx_ui_database_information)) and hasClickAction()
+                    if (compose.onAllNodes(detailsAction).fetchSemanticsNodes().isEmpty()) {
+                        compose.onNode(hasText(database.name) and hasClickAction()).performClick()
+                    }
+                    compose.onAllNodes(detailsAction).onLast().performScrollTo().performClick()
                     compose.waitForIdle()
                     compose.onNodeWithText(label(R.string.mdbx_ui_database_information)).assertIsDisplayed()
                     compose.mainClock.autoAdvance = false
@@ -423,6 +427,7 @@ class MdbxLayoutReachabilityTest {
             fill(R.string.mdbx_confirm_password, "Synthetic password 123")
             submit().assertIsEnabled()
             assertAboveKeyboard()
+            submit().assertAboveVaultIme(compose.awaitVaultImeTop())
             capture("mdbx-local-create-keyboard.png", includeSystemUi = true)
             compose.activityRule.scenario.onActivity {
                 WindowCompat.getInsetsController(it.window, it.window.decorView).hide(WindowInsetsCompat.Type.ime())
@@ -433,6 +438,7 @@ class MdbxLayoutReachabilityTest {
             fill(R.string.mdbx_confirm_password, "Synthetic password 123")
             submit().assertIsNotEnabled() // No file has been chosen.
             assertAboveKeyboard()
+            submit().assertAboveVaultIme(compose.awaitVaultImeTop())
             capture("mdbx-local-open-keyboard.png", includeSystemUi = true)
             compose.activityRule.scenario.onActivity {
                 WindowCompat.getInsetsController(it.window, it.window.decorView).hide(WindowInsetsCompat.Type.ime())

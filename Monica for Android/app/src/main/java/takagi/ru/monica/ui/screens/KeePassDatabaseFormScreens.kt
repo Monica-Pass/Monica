@@ -1,74 +1,53 @@
 package takagi.ru.monica.ui.screens
 
 import takagi.ru.monica.ui.haptic.switchClick
-
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 
-import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.testTag
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.data.KeePassCipherAlgorithm
 import takagi.ru.monica.data.KeePassDatabaseCreationOptions
-import takagi.ru.monica.data.KeePassDatabaseSourceType
 import takagi.ru.monica.data.KeePassFormatVersion
 import takagi.ru.monica.data.KeePassKdfAlgorithm
 import takagi.ru.monica.data.KeePassStorageLocation
-import takagi.ru.monica.data.KeePassSyncStatus
-import takagi.ru.monica.data.LocalKeePassDatabase
-import takagi.ru.monica.data.isRemoteSource
-import takagi.ru.monica.data.toCreationOptions
-import takagi.ru.monica.keepass.KeePassNativeResolvedRoute
-import takagi.ru.monica.viewmodel.LocalKeePassViewModel
-import java.text.SimpleDateFormat
-import java.util.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.utils.KeePassFileNameResolver
-import takagi.ru.monica.utils.KeePassUriPermissionState
 
-import takagi.ru.monica.ui.components.LocalFilledEntryForm
-
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CreateKeePassDatabaseScreen(
     onDismiss: () -> Unit,
@@ -103,7 +82,6 @@ internal fun CreateKeePassDatabaseScreen(
         mutableStateOf((KeePassDatabaseCreationOptions.DEFAULT_ARGON_MEMORY_BYTES / 1024L / 1024L).toString())
     }
     var parallelism by remember { mutableStateOf("2") }
-    var showAdvancedCryptoOptions by remember { mutableStateOf(false) }
 
     // 密钥文件相关状态
     var useKeyFile by remember { mutableStateOf(false) }
@@ -111,14 +89,12 @@ internal fun CreateKeePassDatabaseScreen(
     var keyFileName by remember { mutableStateOf("") }
     var keepKeyFileCopy by remember { mutableStateOf(false) }
 
-    // 外部存储选择器
     val directoryPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
         if (uri != null) externalUri = uri
     }
 
-    // 密钥文件选择器
     val keyFilePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -128,12 +104,10 @@ internal fun CreateKeePassDatabaseScreen(
         }
     }
 
-    // 密钥文件生成器
     val createKeyFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/xml")
     ) { uri: Uri? ->
         uri?.let {
-            // 调用 ViewModel 生成文件内容
             generatingKey = true
             onGenerateKeyFile(it) { success ->
                 if (active.get()) {
@@ -190,12 +164,22 @@ internal fun CreateKeePassDatabaseScreen(
             )
 
     val isValid = name.isNotBlank() &&
-                  (storageLocation == KeePassStorageLocation.INTERNAL || externalUri != null) &&
-                  (
-                    (password.isNotBlank() && password == confirmPassword) ||
-                    (useKeyFile && keyFileUri != null)
-                  ) &&
-                  advancedOptionsValid && !busy && !generatingKey
+        (storageLocation == KeePassStorageLocation.INTERNAL || externalUri != null) &&
+        (
+            (password.isNotBlank() && password == confirmPassword) ||
+                (useKeyFile && keyFileUri != null)
+            ) &&
+        advancedOptionsValid && !busy && !generatingKey
+
+    val colors = MaterialTheme.colorScheme
+    val cryptoSummary = listOf(
+        when (formatVersion) {
+            KeePassFormatVersion.KDBX3 -> stringResource(R.string.local_keepass_kdbx3)
+            KeePassFormatVersion.KDBX4 -> stringResource(R.string.local_keepass_kdbx4)
+        },
+        cipherAlgorithm.toReadableLabel(),
+        kdfAlgorithm.toReadableLabel(),
+    ).joinToString(" · ")
 
     KeePassFormPage(
         title = stringResource(R.string.create_keepass_database),
@@ -225,23 +209,32 @@ internal fun CreateKeePassDatabaseScreen(
                     )
                 },
                 enabled = isValid,
+                shapes = ButtonDefaults.shapes(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp),
-                shape = RoundedCornerShape(28.dp)
             ) {
+                if (busy) {
+                    DatabaseManagementExpressiveSpinner(
+                        color = colors.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Text(
                     stringResource(R.string.create),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
     ) {
-
-            // 表单区域
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                // 数据库名称
+        // Section 1: Database identity & master password
+        DatabaseManagementCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 OutlinedTextField(
                     saveTextState = false,
                     value = name,
@@ -254,7 +247,6 @@ internal fun CreateKeePassDatabaseScreen(
                     leadingIcon = { Icon(Icons.Default.Label, contentDescription = null) }
                 )
 
-                // 密码
                 OutlinedTextField(
                     saveTextState = false,
                     value = password,
@@ -279,7 +271,6 @@ internal fun CreateKeePassDatabaseScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // 确认密码
                 OutlinedTextField(
                     saveTextState = false,
                     value = confirmPassword,
@@ -300,308 +291,235 @@ internal fun CreateKeePassDatabaseScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+        }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        // Section 2: Security options & Key file
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            DatabaseManagementSectionHeader(title = stringResource(R.string.local_keepass_security_options))
+            DatabaseManagementCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    DatabaseManagementSwitchRow(
+                        title = stringResource(R.string.local_keepass_use_key_file),
+                        supporting = stringResource(R.string.local_keepass_use_key_file_desc),
+                        icon = Icons.Default.Key,
+                        checked = useKeyFile,
+                        onCheckedChange = { useKeyFile = it },
+                        containerColor = Color.Transparent,
+                    )
 
-            // 安全设置区
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    stringResource(R.string.local_keepass_security_options),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                // 密钥文件开关
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    onClick = switchClick(useKeyFile) { useKeyFile = it }
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Key,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.local_keepass_use_key_file),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                stringResource(R.string.local_keepass_use_key_file_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = useKeyFile,
-                            onCheckedChange = { useKeyFile = it }
-                        )
-                    }
-                }
-
-                // 密钥文件选择
-                AnimatedVisibility(visible = useKeyFile) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                    saveTextState = false,
-                            value = keyFileName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(stringResource(R.string.local_keepass_key_file)) },
-                            placeholder = { Text(stringResource(R.string.local_keepass_key_file_pick_or_generate)) },
-                            shape = DatabaseManagementFieldShape,
-                            leadingIcon = { Icon(Icons.Default.FileOpen, contentDescription = null) },
+                    DatabaseManagementAnimatedReveal(visible = useKeyFile) {
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) }
-                        )
-                        KeePassFormButtonGroup(
-                            firstLabel = stringResource(R.string.local_keepass_select_existing_key_file),
-                            secondLabel = stringResource(R.string.local_keepass_generate_new_key_file),
-                            firstClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) },
-                            secondClick = { createKeyFileLauncher.launch("monica.key") },
-                            enabled = !busy && !generatingKey,
-                        )
-                        if (keyFileUri != null) {
-                            TextButton(onClick = { keyFileUri = null; keyFileName = ""; keepKeyFileCopy = false }) {
-                                Text(stringResource(R.string.remove))
-                            }
-                            Row(
+                                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedTextField(
+                                saveTextState = false,
+                                value = keyFileName,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(stringResource(R.string.local_keepass_key_file)) },
+                                placeholder = { Text(stringResource(R.string.local_keepass_key_file_pick_or_generate)) },
+                                shape = DatabaseManagementFieldShape,
+                                leadingIcon = { Icon(Icons.Default.FileOpen, contentDescription = null) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { keepKeyFileCopy = !keepKeyFileCopy }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = keepKeyFileCopy,
-                                    onCheckedChange = { keepKeyFileCopy = it },
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        stringResource(R.string.local_keepass_keep_key_file_copy),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                    Text(
-                                        stringResource(R.string.local_keepass_keep_key_file_copy_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) }
+                            )
+                            KeePassFormButtonGroup(
+                                firstLabel = stringResource(R.string.local_keepass_select_existing_key_file),
+                                secondLabel = stringResource(R.string.local_keepass_generate_new_key_file),
+                                firstClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) },
+                                secondClick = { createKeyFileLauncher.launch("monica.key") },
+                                enabled = !busy && !generatingKey,
+                            )
+                            DatabaseManagementAnimatedReveal(visible = keyFileUri != null) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    TextButton(onClick = { keyFileUri = null; keyFileName = ""; keepKeyFileCopy = false }) {
+                                        Text(stringResource(R.string.remove))
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable { keepKeyFileCopy = !keepKeyFileCopy }
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = keepKeyFileCopy,
+                                            onCheckedChange = { keepKeyFileCopy = it },
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                stringResource(R.string.local_keepass_keep_key_file_copy),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                            Text(
+                                                stringResource(R.string.local_keepass_keep_key_file_copy_desc),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        // Section 3: Advanced Crypto Options (unified Bitwarden-style smooth expansion)
+        DatabaseManagementExpandableSection(
+            title = stringResource(R.string.local_keepass_advanced_crypto_options),
+            subtitle = cryptoSummary,
+            icon = Icons.Default.Tune,
+        ) {
+            KeepassOptionDropdown(
+                label = stringResource(R.string.local_keepass_kdbx_version),
+                selectedText = when (formatVersion) {
+                    KeePassFormatVersion.KDBX3 -> stringResource(R.string.local_keepass_kdbx3)
+                    KeePassFormatVersion.KDBX4 -> stringResource(R.string.local_keepass_kdbx4)
+                },
+                options = KeePassFormatVersion.entries,
+                optionLabel = { option ->
+                    when (option) {
+                        KeePassFormatVersion.KDBX3 -> stringResource(R.string.local_keepass_kdbx3)
+                        KeePassFormatVersion.KDBX4 -> stringResource(R.string.local_keepass_kdbx4)
+                    }
+                },
+                onSelected = { formatVersion = it }
+            )
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    onClick = { showAdvancedCryptoOptions = !showAdvancedCryptoOptions }
+            KeepassOptionDropdown(
+                label = stringResource(R.string.local_keepass_cipher_algorithm),
+                selectedText = cipherAlgorithm.toReadableLabel(),
+                options = availableCipherOptions,
+                optionLabel = { it.toReadableLabel() },
+                onSelected = { cipherAlgorithm = it }
+            )
+
+            KeepassOptionDropdown(
+                label = stringResource(R.string.local_keepass_kdf_algorithm),
+                selectedText = kdfAlgorithm.toReadableLabel(),
+                options = availableKdfOptions,
+                optionLabel = { it.toReadableLabel() },
+                onSelected = { kdfAlgorithm = it }
+            )
+
+            OutlinedTextField(
+                saveTextState = false,
+                value = transformRounds,
+                onValueChange = { transformRounds = it.filter(Char::isDigit) },
+                label = { Text(stringResource(R.string.local_keepass_transform_rounds)) },
+                singleLine = true,
+                shape = DatabaseManagementFieldShape,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            DatabaseManagementAnimatedReveal(visible = kdfAlgorithm != KeePassKdfAlgorithm.AES_KDF) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        saveTextState = false,
+                        value = memoryMb,
+                        onValueChange = { memoryMb = it.filter(Char::isDigit) },
+                        label = { Text(stringResource(R.string.local_keepass_kdf_memory_mb)) },
+                        singleLine = true,
+                        shape = DatabaseManagementFieldShape,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        value = parallelism,
+                        onValueChange = { parallelism = it.filter(Char::isDigit) },
+                        label = { Text(stringResource(R.string.local_keepass_kdf_parallelism)) },
+                        singleLine = true,
+                        shape = DatabaseManagementFieldShape,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // Section 4: Storage Location
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            DatabaseManagementSectionHeader(title = stringResource(R.string.storage_location))
+            DatabaseManagementCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Tune,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        StorageCard(
+                            icon = Icons.Outlined.PhoneAndroid,
+                            title = stringResource(R.string.internal_storage),
+                            selected = storageLocation == KeePassStorageLocation.INTERNAL,
+                            onClick = { storageLocation = KeePassStorageLocation.INTERNAL },
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(R.string.local_keepass_advanced_crypto_options),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = if (showAdvancedCryptoOptions) {
-                                stringResource(R.string.collapse)
-                            } else {
-                                stringResource(R.string.expand)
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = if (showAdvancedCryptoOptions) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
 
-                AnimatedVisibility(visible = showAdvancedCryptoOptions) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        KeepassOptionDropdown(
-                            label = stringResource(R.string.local_keepass_kdbx_version),
-                            selectedText = when (formatVersion) {
-                                KeePassFormatVersion.KDBX3 -> stringResource(R.string.local_keepass_kdbx3)
-                                KeePassFormatVersion.KDBX4 -> stringResource(R.string.local_keepass_kdbx4)
-                            },
-                            options = KeePassFormatVersion.entries,
-                            optionLabel = { option ->
-                                when (option) {
-                                    KeePassFormatVersion.KDBX3 -> stringResource(R.string.local_keepass_kdbx3)
-                                    KeePassFormatVersion.KDBX4 -> stringResource(R.string.local_keepass_kdbx4)
+                        StorageCard(
+                            icon = Icons.Outlined.SdStorage,
+                            title = stringResource(R.string.external_storage),
+                            selected = storageLocation == KeePassStorageLocation.EXTERNAL,
+                            onClick = {
+                                storageLocation = KeePassStorageLocation.EXTERNAL
+                                if (externalUri == null) {
+                                    directoryPickerLauncher.launch(null)
                                 }
                             },
-                            onSelected = { formatVersion = it }
+                            modifier = Modifier.weight(1f),
                         )
+                    }
 
-                        KeepassOptionDropdown(
-                            label = stringResource(R.string.local_keepass_cipher_algorithm),
-                            selectedText = cipherAlgorithm.toReadableLabel(),
-                            options = availableCipherOptions,
-                            optionLabel = { it.toReadableLabel() },
-                            onSelected = { cipherAlgorithm = it }
-                        )
-
-                        KeepassOptionDropdown(
-                            label = stringResource(R.string.local_keepass_kdf_algorithm),
-                            selectedText = kdfAlgorithm.toReadableLabel(),
-                            options = availableKdfOptions,
-                            optionLabel = { it.toReadableLabel() },
-                            onSelected = { kdfAlgorithm = it }
-                        )
-
-                        OutlinedTextField(
-                    saveTextState = false,
-                            value = transformRounds,
-                            onValueChange = { transformRounds = it.filter(Char::isDigit) },
-                            label = { Text(stringResource(R.string.local_keepass_transform_rounds)) },
-                            singleLine = true,
+                    DatabaseManagementAnimatedReveal(visible = storageLocation == KeePassStorageLocation.EXTERNAL) {
+                        Surface(
                             shape = DatabaseManagementFieldShape,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        AnimatedVisibility(visible = kdfAlgorithm != KeePassKdfAlgorithm.AES_KDF) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                OutlinedTextField(
-                    saveTextState = false,
-                                    value = memoryMb,
-                                    onValueChange = { memoryMb = it.filter(Char::isDigit) },
-                                    label = { Text(stringResource(R.string.local_keepass_kdf_memory_mb)) },
-                                    singleLine = true,
-                                    shape = DatabaseManagementFieldShape,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                    saveTextState = false,
-                                    value = parallelism,
-                                    onValueChange = { parallelism = it.filter(Char::isDigit) },
-                                    label = { Text(stringResource(R.string.local_keepass_kdf_parallelism)) },
-                                    singleLine = true,
-                                    shape = DatabaseManagementFieldShape,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // 存储位置选择
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    stringResource(R.string.storage_location),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // 内部存储卡片
-                    StorageCard(
-                        icon = Icons.Outlined.PhoneAndroid,
-                        title = stringResource(R.string.internal_storage),
-                        selected = storageLocation == KeePassStorageLocation.INTERNAL,
-                        onClick = { storageLocation = KeePassStorageLocation.INTERNAL },
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    // 外部存储卡片
-                    StorageCard(
-                        icon = Icons.Outlined.SdStorage,
-                        title = stringResource(R.string.external_storage),
-                        selected = storageLocation == KeePassStorageLocation.EXTERNAL,
-                        onClick = {
-                            storageLocation = KeePassStorageLocation.EXTERNAL
-                            if (externalUri == null) {
-                                directoryPickerLauncher.launch(null)
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // 外部存储路径显示
-                AnimatedVisibility(visible = storageLocation == KeePassStorageLocation.EXTERNAL) {
-                    Surface(
-                        shape = DatabaseManagementFieldShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        onClick = { directoryPickerLauncher.launch(null) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(12.dp)
+                            color = colors.secondaryContainer,
+                            onClick = { directoryPickerLauncher.launch(null) },
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Icon(
-                                Icons.Default.Folder,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                if (externalUri != null)
-                                    stringResource(R.string.location_selected)
-                                else
-                                    stringResource(R.string.select_location),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(
-                                Icons.Default.Edit,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.Folder,
+                                    contentDescription = null,
+                                    tint = colors.onSecondaryContainer,
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    if (externalUri != null)
+                                        stringResource(R.string.location_selected)
+                                    else
+                                        stringResource(R.string.select_location),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = null,
+                                    tint = colors.onSecondaryContainer,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                         }
                     }
                 }
             }
-
+        }
     }
 }
 
@@ -624,7 +542,7 @@ private fun <T> KeepassOptionDropdown(
         onExpandedChange = { expanded = !expanded }
     ) {
         OutlinedTextField(
-                    saveTextState = false,
+            saveTextState = false,
             value = selectedText,
             onValueChange = {},
             readOnly = true,
@@ -633,7 +551,7 @@ private fun <T> KeepassOptionDropdown(
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            shape = RoundedCornerShape(12.dp)
+            shape = DatabaseManagementFieldShape
         )
         ExposedDropdownMenu(
             expanded = expanded,
@@ -673,6 +591,7 @@ internal fun KeePassKdfAlgorithm.toReadableLabel(): String {
 /**
  * 存储位置选择卡片
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StorageCard(
     icon: ImageVector,
@@ -681,43 +600,64 @@ private fun StorageCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+    val motion = databaseManagementMotionEnabled()
+    val colorSpec = if (motion) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = rememberDatabaseManagementInteractiveShape(
+        radii = DatabaseManagementCornerRadii.uniform(if (selected) 24.dp else 18.dp),
+        pressed = pressed,
+        pressedRadius = 12.dp,
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = if (motion) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+        label = "kpStorageCardScale",
+    )
+    val bg by animateColorAsState(
+        targetValue = if (selected) colors.primaryContainer else databaseManagementInnerTileColor(),
+        animationSpec = colorSpec,
+        label = "kpStorageCardBg",
+    )
+
     Surface(
-        selected = selected,
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected)
-            MaterialTheme.colorScheme.primaryContainer
-        else
-            MaterialTheme.colorScheme.surfaceContainer,
-        border = if (selected)
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        else
-            null,
-        modifier = modifier.height(80.dp)
+        shape = shape,
+        color = bg,
+        modifier = modifier
+            .heightIn(min = 92.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .clickable(
+                role = Role.RadioButton,
+                interactionSource = interactionSource,
+                indication = ripple(color = colors.primary),
+                onClick = onClick,
+            )
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(8.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp)
         ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (selected)
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                else
-                    MaterialTheme.colorScheme.onSurfaceVariant
+            DatabaseManagementStateMorphBadge(
+                icon = icon,
+                targetPolygon = if (selected) MaterialShapes.Cookie6Sided else MaterialShapes.Circle,
+                containerColor = if (selected) colors.primary else colors.surfaceContainerHigh.copy(alpha = 0.72f),
+                contentColor = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+                size = 38.dp,
+                iconSize = 20.dp,
             )
-            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 title,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (selected)
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                else
-                    MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -726,7 +666,7 @@ private fun StorageCard(
 /**
  * 导入外部数据库对话框
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun OpenKeePassDatabaseScreen(
     uri: Uri,
@@ -736,6 +676,7 @@ internal fun OpenKeePassDatabaseScreen(
     onImport: (name: String, password: String, keyFileUri: Uri?, keepKeyFileCopy: Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
     val providerDisplayName by produceState<String?>(initialValue = null, uri) {
         value = withContext(Dispatchers.IO) {
             KeePassFileNameResolver.queryDisplayName(context.contentResolver, uri)
@@ -757,8 +698,6 @@ internal fun OpenKeePassDatabaseScreen(
     var keyFileName by remember { mutableStateOf("") }
     var keepKeyFileCopy by remember { mutableStateOf(false) }
 
-    // URI 的末段可能只是 document:数字；拿到 DISPLAY_NAME 后再补上真实文件名，
-    // 但不能覆盖用户已经手动修改过的名称。
     LaunchedEffect(providerDisplayName, nameEdited) {
         if (!nameEdited) {
             KeePassFileNameResolver.databaseNameFromCandidates(
@@ -789,43 +728,62 @@ internal fun OpenKeePassDatabaseScreen(
         error = error,
         testTagPrefix = "keepass_open",
         actions = {
-            Button(onClick = { onImport(name, password, keyFileUri, keepKeyFileCopy) },
-                enabled = isValid && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(stringResource(R.string.open_existing))
+            Button(
+                onClick = { onImport(name, password, keyFileUri, keepKeyFileCopy) },
+                enabled = isValid && !busy,
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) {
+                if (busy) {
+                    DatabaseManagementExpressiveSpinner(
+                        color = colors.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(stringResource(R.string.open_existing), fontWeight = FontWeight.SemiBold)
             }
         }
     ) {
-                // 文件位置提示
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Outlined.SdStorage,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            KeePassFileNameResolver.displayFileNameFromCandidates(
-                                displayName = providerDisplayName,
-                                uriLastPathSegment = uri.lastPathSegment
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+        // Selected File Hero Banner
+        DatabaseManagementCard(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = colors.secondaryContainer),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                DatabaseManagementIconBadge(
+                    icon = Icons.Outlined.SdStorage,
+                    tint = colors.onSecondaryContainer,
+                    containerColor = colors.secondary.copy(alpha = 0.14f),
+                    expressiveShape = MaterialShapes.Cookie6Sided.toShape(),
+                )
+                Text(
+                    KeePassFileNameResolver.displayFileNameFromCandidates(
+                        displayName = providerDisplayName,
+                        uriLastPathSegment = uri.lastPathSegment
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSecondaryContainer,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
 
-                // 数据库显示名称
+        // Credentials Card
+        DatabaseManagementCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 OutlinedTextField(
                     saveTextState = false,
                     shape = DatabaseManagementFieldShape,
@@ -836,11 +794,11 @@ internal fun OpenKeePassDatabaseScreen(
                     },
                     label = { Text(stringResource(R.string.database_name)) },
                     placeholder = { Text(stringResource(R.string.database_name_placeholder)) },
+                    leadingIcon = { Icon(Icons.Default.Label, contentDescription = null) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
 
-                // 密码
                 OutlinedTextField(
                     saveTextState = false,
                     shape = DatabaseManagementFieldShape,
@@ -853,6 +811,7 @@ internal fun OpenKeePassDatabaseScreen(
                     else
                         PasswordVisualTransformation(),
                     keyboardOptions = keepassCredentialKeyboardOptions(),
+                    leadingIcon = { Icon(Icons.Default.Password, contentDescription = null) },
                     trailingIcon = {
                         IconButton(onClick = { showPassword = !showPassword }) {
                             Icon(
@@ -864,71 +823,88 @@ internal fun OpenKeePassDatabaseScreen(
                     supportingText = {
                         Text(stringResource(R.string.enter_database_password_hint))
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
+            }
+        }
 
-                OutlinedTextField(
-                    saveTextState = false,
-                    shape = DatabaseManagementFieldShape,
-                    value = keyFileName,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.local_keepass_key_file_optional)) },
-                    placeholder = { Text(stringResource(R.string.local_keepass_key_file_tap_to_select)) },
-                    trailingIcon = {
-                        IconButton(onClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) }) {
-                            Icon(
-                                Icons.Default.FolderOpen,
-                                contentDescription = stringResource(R.string.local_keepass_select_key_file)
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) }
-                )
-
-                Text(
-                    if (keyFileUri == null) {
-                        stringResource(R.string.local_keepass_no_key_file_selected)
-                    } else {
-                        stringResource(R.string.local_keepass_key_file_selected)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
-                KeePassFormButtonGroup(
-                    firstLabel = stringResource(R.string.local_keepass_select_key_file),
-                    secondLabel = stringResource(R.string.remove),
-                    firstClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) },
-                    secondClick = { keyFileUri = null; keyFileName = ""; keepKeyFileCopy = false },
-                    enabled = !busy,
-                    secondEnabled = keyFileUri != null,
-                )
-                if (keyFileUri != null) {
-                    Row(
+        // Key File Card
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            DatabaseManagementSectionHeader(title = stringResource(R.string.local_keepass_key_file_optional))
+            DatabaseManagementCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = keyFileName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.local_keepass_key_file_optional)) },
+                        placeholder = { Text(stringResource(R.string.local_keepass_key_file_tap_to_select)) },
+                        leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
+                        trailingIcon = {
+                            IconButton(onClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) }) {
+                                Icon(
+                                    Icons.Default.FolderOpen,
+                                    contentDescription = stringResource(R.string.local_keepass_select_key_file)
+                                )
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { keepKeyFileCopy = !keepKeyFileCopy },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = keepKeyFileCopy,
-                            onCheckedChange = { keepKeyFileCopy = it },
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.local_keepass_keep_key_file_copy),
-                                style = MaterialTheme.typography.bodyMedium,
+                            .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) }
+                    )
+
+                    Text(
+                        if (keyFileUri == null) {
+                            stringResource(R.string.local_keepass_no_key_file_selected)
+                        } else {
+                            stringResource(R.string.local_keepass_key_file_selected)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                    KeePassFormButtonGroup(
+                        firstLabel = stringResource(R.string.local_keepass_select_key_file),
+                        secondLabel = stringResource(R.string.remove),
+                        firstClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) },
+                        secondClick = { keyFileUri = null; keyFileName = ""; keepKeyFileCopy = false },
+                        enabled = !busy,
+                        secondEnabled = keyFileUri != null,
+                    )
+                    DatabaseManagementAnimatedReveal(visible = keyFileUri != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { keepKeyFileCopy = !keepKeyFileCopy }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = keepKeyFileCopy,
+                                onCheckedChange = { keepKeyFileCopy = it },
                             )
-                            Text(
-                                stringResource(R.string.local_keepass_keep_key_file_copy_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.local_keepass_keep_key_file_copy),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    stringResource(R.string.local_keepass_keep_key_file_copy_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
+            }
+        }
     }
 }

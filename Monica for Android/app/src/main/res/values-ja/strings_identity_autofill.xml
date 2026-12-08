@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">個人情報の自動入力を強化</string>
+    <string name="autofill_identity_enhancement_desc">明示された単独の氏名・住所欄への入力と、中国の地域名・コードの照合に対応します。同じフォームに項目が増えた場合、Monica を再度選ぶと前回の個人情報を優先表示します。既定ではオフです。</string>
+    <string name="autofill_identity_continue">入力を続ける · %1$s</string>
+</resources>

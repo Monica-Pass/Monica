@@ -85,8 +85,10 @@ class AutofillFlowInstrumentedTest {
     private val notifications by lazy { context.getSystemService(NotificationManager::class.java) }
 
     @Before fun setUp() = runBlocking {
-        assumeTrue("Use a dedicated Android test user and opt in explicitly",
-            android.os.Process.myUid() / 100000 > 0 &&
+        val taskPackage = context.packageName.matches(Regex("takagi\\.ru\\.monica\\.identity(main|fd)334\\.m3e")) &&
+            InstrumentationRegistry.getArguments().getString("identityTaskPackage") == "true"
+        assumeTrue("Use a dedicated Android test user or the explicitly isolated identity fixture package",
+            (android.os.Process.myUid() / 100000 > 0 || taskPackage) &&
                 InstrumentationRegistry.getArguments().getString("autofillIsolatedUser") == "true")
         ui = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
         // User switching may finish showing the system keyguard after the host
@@ -207,6 +209,162 @@ class AutofillFlowInstrumentedTest {
         notificationCleanupFailure?.let { throw it }
     }
 
+    @Test fun identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker() = runBlocking {
+        withIdentityEnhancement {
+            embeddedWalletForm("identity_name", identityFixture(), "identity-name=OK")
+            embeddedWalletForm("identity_zip", identityFixture("Postal"), "identity-zip=OK")
+        }
+    }
+
+    @Test fun identityEnhancementOffDoesNotOfferAutomaticSingleNameFill() = runBlocking {
+        val old = preferences.isIdentityEnhancementEnabled.first()
+        try {
+            preferences.setIdentityEnhancementEnabled(false)
+            open("identity_name"); focusFirstField()
+            val until = SystemClock.elapsedRealtime() + 3500
+            do {
+                val nodes = ArrayDeque<AccessibilityNodeInfo>()
+                ui.windows.mapNotNull { it.root }.forEach(nodes::add)
+                var count = 0
+                while (nodes.isNotEmpty() && count++ < 600) {
+                    val n = nodes.removeFirst()
+                    assertNotEquals(context.getString(R.string.autofill_manual_entry_title), n.text?.toString())
+                    for (i in 0 until n.childCount) n.getChild(i)?.let(nodes::add)
+                }
+                Thread.sleep(100)
+            } while (SystemClock.elapsedRealtime() < until)
+            expectStatus("identity-name=EMPTY")
+        } finally { preferences.setIdentityEnhancementEnabled(old) }
+    }
+
+    @Test fun identityDynamicNativeFormPrioritizesPreviousAddressAndFillsNewRegion() = runBlocking {
+        withIdentityEnhancement {
+            embeddedWalletForm("identity_dynamic", identityFixture(), "identity-country=OK region=false city=ABSENT")
+            assertTrue(waitNode { it.text?.toString()?.equals("Next identity step",true) == true }
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            tap(waitNode { it.contentDescription?.toString() == "fixture-field-1" })
+            selectSystemIdentitySuggestion()
+            unlockIdentityPicker()
+            tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_identity_continue,"Wallet fixture · Office") })
+            expectStatus("identity-country=OK region=true city=OK")
+        }
+    }
+
+    @Test fun identityDynamicWebViewFillsOnlyAfterUserSelectsAgain() = runBlocking {
+        withIdentityEnhancement {
+            val owner=dao.insertPasswordEntry(PasswordEntry(title="Identity web",website="",username="",password=""))
+            insertedIds += owner
+            val snapshot=takagi.ru.monica.data.model.EmbeddedWalletContent.create(identityFixture())
+            PasswordDatabase.getDatabase(context).customFieldDao().insert(takagi.ru.monica.data.CustomField(entryId=owner,
+                title=takagi.ru.monica.data.model.EmbeddedWalletContent.fieldName(snapshot.kind),
+                value=security.encryptData(snapshot.encode()),isProtected=true))
+            open("identity_web")
+            waitNode { it.contentDescription?.toString()=="fixture-status" && it.text?.contains("web=READY")==true }
+            focusFirstField(web=true)
+            selectSystemIdentitySuggestion()
+            unlockIdentityPicker()
+            tap(waitNode { it.text?.toString()=="Identity web · Office" })
+            expectStatus("identity-name=OK region=EMPTY city=EMPTY web=READY")
+            tap(waitNode { it.text?.toString()=="Next identity fields" })
+            expectStatus("identity-name=OK region=EMPTY city=EMPTY web=READY")
+            tap(waitNode { it.isEditable && (it.contentDescription?.toString()=="Identity city" || it.hintText?.toString()=="Identity city" || it.text.isNullOrBlank()) })
+            selectSystemIdentitySuggestion()
+            unlockIdentityPicker()
+            // Some WebView providers omit form identifiers; the regular picker is the safe fallback.
+            val entry=waitNode { it.text?.toString() in setOf("Identity web · Office",
+                context.getString(R.string.autofill_identity_continue,"Identity web · Office")) }
+            tap(entry)
+            expectStatus("identity-name=OK region=OK city=OK web=READY")
+        }
+    }
+
+    @Test fun identityContinuationDisablingAndReenablingDropsPreviousPriority() = runBlocking {
+        withIdentityEnhancement {
+            embeddedWalletForm("identity_dynamic", identityFixture(), "identity-country=OK region=false city=ABSENT")
+            preferences.setIdentityEnhancementEnabled(false)
+            preferences.setIdentityEnhancementEnabled(true)
+            openNextIdentityPicker()
+            unlockIdentityPicker()
+            tap(waitNode { it.text?.toString() == "Wallet fixture · Office" })
+            expectStatus("identity-country=OK region=true city=OK")
+        }
+    }
+
+    @Test fun identityContinuationLockRequiresAuthenticationAndDropsPreviousPriority() = runBlocking {
+        withIdentityEnhancement {
+            embeddedWalletForm("identity_dynamic", identityFixture(), "identity-country=OK region=false city=ABSENT")
+            SessionManager.markLocked()
+            openNextIdentityPicker()
+            val password = waitNode { it.packageName?.toString() == context.packageName && it.isEditable }
+            assertFalse("A locked picker must show authentication before search", password.hintText?.contains("Search", true) == true)
+            assertTrue(password.isPassword)
+            unlockIdentityPicker()
+            tap(waitNode { it.text?.toString() == "Wallet fixture · Office" })
+            expectStatus("identity-country=OK region=true city=OK")
+        }
+    }
+
+    @Test fun identityContinuationCancellationLeavesNewFieldsEmptyAndDropsPriority() = runBlocking {
+        withIdentityEnhancement {
+            embeddedWalletForm("identity_dynamic", identityFixture(), "identity-country=OK region=false city=ABSENT")
+            openNextIdentityPicker()
+            unlockIdentityPicker()
+            waitNode { it.text?.toString() == context.getString(R.string.autofill_identity_continue, "Wallet fixture · Office") }
+            assertTrue(ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            expectStatus("identity-country=OK region=false city=EMPTY")
+            // Re-enter the same still-empty field using Android's ordinary suggestion.
+            assertTrue(waitNode { it.contentDescription?.toString() == "fixture-field-0" }
+                .performAction(AccessibilityNodeInfo.ACTION_FOCUS))
+            assertTrue(waitNode { it.contentDescription?.toString() == "fixture-field-1" }
+                .performAction(AccessibilityNodeInfo.ACTION_FOCUS))
+            selectSystemIdentitySuggestion()
+            unlockIdentityPicker()
+            tap(waitNode { it.text?.toString() == "Wallet fixture · Office" })
+            expectStatus("identity-country=OK region=true city=OK")
+        }
+    }
+
+    private fun openNextIdentityPicker() {
+        assertTrue(waitNode { it.text?.toString()?.equals("Next identity step", true) == true }
+            .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        expectStatus("identity-country=OK region=false city=EMPTY")
+        tap(waitNode { it.contentDescription?.toString() == "fixture-field-1" })
+        selectSystemIdentitySuggestion()
+    }
+
+    private fun identityFixture(title: String = "Office") = SecureItem(itemType=ItemType.BILLING_ADDRESS,title=title,
+        itemData=Json.encodeToString(takagi.ru.monica.data.model.BillingAddressData(
+            fullName="Test Person",country="CN",stateProvince="广东",city="深圳",postalCode="518000")))
+
+    private suspend fun withIdentityEnhancement(block: suspend () -> Unit) {
+        val old=preferences.isIdentityEnhancementEnabled.first()
+        try { preferences.setIdentityEnhancementEnabled(true); block() }
+        finally { preferences.setIdentityEnhancementEnabled(old); IdentityAutofillContinuation.clear() }
+    }
+
+    private fun selectSystemIdentitySuggestion() {
+        val label = context.getString(R.string.autofill_manual_entry_title)
+        val suggestion = waitNode(scroll = true) { it.text?.toString() == label || it.contentDescription?.toString() == label }
+        // The dropdown moves while the IME opens. Use its actual Android action,
+        // as the existing login fixture does, rather than stale screen coordinates.
+        val row = generateSequence(suggestion) { it.parent }.firstOrNull { it.isClickable }
+        if (row?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) tap(suggestion)
+    }
+
+    private fun unlockIdentityPicker() {
+        val first = waitNode { it.packageName?.toString() == context.packageName &&
+            (it.isEditable || it.text?.contains("Office") == true || it.text?.contains("Postal") == true) }
+        if (!first.isPassword) return
+        assertTrue(first.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, MASTER_PASSWORD)
+        }))
+        waitNode { node ->
+            node.packageName?.toString() == context.packageName && node.text?.toString() == context.getString(R.string.confirm) &&
+                generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+                    ?.let { it.refresh() && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
+        }
+    }
+
     @Test fun systemPickerFillsEmbeddedBillingAddressIntoNativeForm() = runBlocking {
         embeddedWalletForm("wallet_address", takagi.ru.monica.data.SecureItem(
             itemType = takagi.ru.monica.data.ItemType.BILLING_ADDRESS, title = "Office",
@@ -221,6 +379,82 @@ class AutofillFlowInstrumentedTest {
             itemData = Json.encodeToString(takagi.ru.monica.data.model.BankCardData(
                 security.encryptData("4242424242424242"), "Test Person", "08", "2030", security.encryptData("123")))),
             "card=OK cvv=OK")
+    }
+
+    @Test fun liveNotificationFillsBankCard() = runBlocking { withLiveFill {
+        embeddedWalletForm("wallet_card", takagi.ru.monica.data.SecureItem(
+            itemType = takagi.ru.monica.data.ItemType.BANK_CARD, title = "Visa",
+            itemData = Json.encodeToString(takagi.ru.monica.data.model.BankCardData(
+                security.encryptData("4242424242424242"), "Test Person", "08", "2030", security.encryptData("123")))),
+            "card=OK cvv=OK", live = true)
+    } }
+
+    @Test fun chromeCardUsesFrameworkWithoutAccessibility() = runBlocking {
+        chromeCardFill(live = false)
+    }
+
+    @Test fun chromeCardUsesLiveNotificationWithAccessibility() = runBlocking {
+        chromeCardFill(live = true)
+    }
+
+    @Test fun chromeNotificationReturnsToFrameworkWithoutAccessibility() = runBlocking {
+        chromeCardFill(live = false, returnToSystem = true)
+    }
+
+    private suspend fun chromeCardFill(live: Boolean, returnToSystem: Boolean = false) {
+        check(InstrumentationRegistry.getArguments().getString("ownedChrome") == "true") {
+            "Chrome must be a task-owned installation with no existing user data"
+        }
+        if (live) awaitAccessibility() else assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+        val old = preferences.liveNotificationFill.first()
+        preferences.setLiveNotificationFill(live || returnToSystem)
+        val owner = dao.insertPasswordEntry(PasswordEntry(title = "Chrome audit card", website = "", username = "", password = ""))
+        insertedIds += owner
+        val item = SecureItem(itemType = ItemType.BANK_CARD, title = "Visa",
+            itemData = Json.encodeToString(takagi.ru.monica.data.model.BankCardData(
+                security.encryptData("4242424242424242"), "Test Person", "08", "2030", security.encryptData("123"))))
+        val snapshot = takagi.ru.monica.data.model.EmbeddedWalletContent.create(item)
+        PasswordDatabase.getDatabase(context).customFieldDao().insert(takagi.ru.monica.data.CustomField(
+            entryId = owner, title = takagi.ru.monica.data.model.EmbeddedWalletContent.fieldName(snapshot.kind),
+            value = security.encryptData(snapshot.encode()), isProtected = true))
+        try {
+            takagi.ru.monica.autofill_ng.fixture.ChromePaymentFixture().use { page ->
+                selectIme("$fixturePackage/takagi.ru.monica.autofill_ng.fixture.AutofillFixtureInputMethodService")
+                context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(page.url))
+                    .setPackage("com.android.chrome").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                tapChromeFixtureField(page.cardPoint)
+                if (live || returnToSystem) tapLiveOffer() else selectSystemIdentitySuggestion()
+                unlockActionPicker("Chrome audit card · Visa")
+                clickLiveNode(waitNode { it.text?.toString() == "Chrome audit card · Visa" })
+                if (returnToSystem) {
+                    clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.live_notification_return_to_form) })
+                    assertEquals(0, page.filledMask.get())
+                    assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+                    tapChromeFixtureField(page.expiryPoint)
+                    selectSystemIdentitySuggestion()
+                    unlockIdentityPicker()
+                    clickLiveNode(waitNode { it.text?.toString() == "Chrome audit card · Visa" })
+                }
+                kotlinx.coroutines.withTimeout(8_000) { while (page.filledMask.get() != 15) delay(50) }
+                assertEquals(0, page.submissions.get())
+                if (!live) assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+                issue153Screenshot(if (live) "chrome-live-card" else "chrome-framework-card")
+            }
+        } finally { preferences.setLiveNotificationFill(old) }
+    }
+
+    private suspend fun tapChromeFixtureField(
+        point: java.util.concurrent.atomic.AtomicReference<takagi.ru.monica.autofill_ng.fixture.ChromePaymentFixture.FieldPoint?>,
+    ) {
+        val measured = kotlinx.coroutines.withTimeout(8_000) {
+            while (point.get() == null) delay(50)
+            requireNotNull(point.get())
+        }
+        val root = waitNode { it.packageName?.toString() == "com.android.chrome" &&
+            it.className?.toString() == "android.widget.FrameLayout" }
+        val bounds = Rect().also(root::getBoundsInScreen)
+        assertEquals("Fixture viewport must match Chrome window", bounds.width().toFloat(), measured.viewportWidth, 2f)
+        tapAt(bounds.left + measured.x, bounds.bottom - measured.yFromBottom)
     }
 
     @Test fun systemPickerFillsEmbeddedDocumentIntoNativeForm() = runBlocking {
@@ -244,9 +478,9 @@ class AutofillFlowInstrumentedTest {
         }
         open(scenario)
         if (live) focusLiveField() else focusFirstField()
-        if (live) tapLiveOffer() else tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_manual_entry_title) ||
-            it.contentDescription?.toString() == context.getString(R.string.autofill_manual_entry_title) })
+        if (live) tapLiveOffer() else selectSystemIdentitySuggestion()
         if (live) unlockActionPicker("Wallet fixture · ${item.title}")
+        else unlockIdentityPicker()
         val entry = waitNode { it.text?.toString() == "Wallet fixture · ${item.title}" }
         if (live) clickLiveNode(entry) else tap(entry)
         expectStatus(expected)
@@ -293,13 +527,24 @@ class AutofillFlowInstrumentedTest {
         expectedPassword = "work-2"
         open(if (inline) "inline" else "standard")
         focusFirstField()
-        if (manual) tap(waitNode(scroll = true) { it.text?.toString() == context.getString(R.string.autofill_manual_entry_title) ||
-            it.contentDescription?.toString() == context.getString(R.string.autofill_manual_entry_title) })
+        if (manual) selectSystemIdentitySuggestion()
+        if (manual) unlockIdentityPicker()
         val number = context.getString(R.string.project_credential_password_number, 2)
         val suggestion = waitNode(scroll = true) { node ->
-            val label = "${node.text?.toString().orEmpty()} ${node.contentDescription?.toString().orEmpty()}"
+            if (manual && !node.isClickable) return@waitNode false
+            fun labels(item: AccessibilityNodeInfo): String = buildString {
+                append(item.text?.toString().orEmpty()); append(' '); append(item.contentDescription?.toString().orEmpty())
+                if (manual) repeat(item.childCount) { i -> item.getChild(i)?.let { append(' '); append(labels(it)) } }
+            }
+            val label = labels(node)
             label.contains("group-work") && label.contains(number) &&
-                (!inline || node.window?.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD)
+                (!inline || ui.windows.any { window ->
+                    if (window.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD) false else {
+                        val keyboard = Rect().also(window::getBoundsInScreen)
+                        val bounds = Rect().also(node::getBoundsInScreen)
+                        !bounds.isEmpty && keyboard.contains(bounds) && node.packageName?.toString() != fixturePackage
+                    }
+                })
         }
         ui.takeScreenshot()?.let { bitmap ->
             val dir = java.io.File(context.filesDir, "group-system-tests").apply { mkdirs() }
@@ -309,8 +554,10 @@ class AutofillFlowInstrumentedTest {
             bitmap.recycle()
         }
         assertNoOtpNotificationFor(300)
-        tap(suggestion)
-        if (manual) tap(waitNode(scroll = true) { it.text?.toString() == context.getString(R.string.autofill) })
+        // Inline content can be embedded by the system renderer with a null window.
+        // Activate its actual clickable parent; zero-width subtitle coordinates are not taps.
+        clickLiveNode(suggestion)
+        if (manual) clickLiveNode(waitNode(scroll = true) { it.text?.toString() == context.getString(R.string.autofill) })
         expectStatus("user=OK password=OK")
         expectOtpNotification("Grouped autofill fixture")
     }
@@ -336,7 +583,7 @@ class AutofillFlowInstrumentedTest {
         expectStatus("new=EMPTY confirmation=EMPTY")
         tap(waitNode { it.contentDescription?.toString() == "fixture-field-2" })
         tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
-        tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) })
+        clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) })
         expectStatus("new=MATCH confirmation=SET")
         expectStatus("user=OK password=OK")
     }
@@ -398,9 +645,9 @@ class AutofillFlowInstrumentedTest {
             require(value.matches(Regex("[A-Za-z0-9!-]+")))
             value.forEachIndexed { index, char ->
                 shell("input text $char")
-                waitNode { it.viewIdResourceName == id && it.text?.toString() == value.take(index + 1) }
+                waitNode { it.viewIdResourceName == id && (it.text?.toString() == value.take(index + 1) || (it.isPassword && it.text?.length == index + 1)) }
             }
-            waitNode { it.viewIdResourceName == id && it.text?.toString() == value }
+            waitNode { it.viewIdResourceName == id && (it.text?.toString() == value || (it.isPassword && it.text?.length == value.length)) }
         }
         input("username", "new-synthetic-account")
         input("password", "Registration-synthetic-42!")
@@ -1948,6 +2195,58 @@ class AutofillFlowInstrumentedTest {
         expectStatus("user=OK password=OK")
     }
 
+    @Test fun liveCardWithoutAccessibilityExplainsMissingFillChannel() = runBlocking {
+        cardNotificationWithoutAccessibility(returnToSystem = false)
+    }
+
+    @Test fun liveCardWithoutAccessibilityReturnsToFrameworkFill() = runBlocking {
+        cardNotificationWithoutAccessibility(returnToSystem = true)
+    }
+
+    private suspend fun cardNotificationWithoutAccessibility(returnToSystem: Boolean) {
+        assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+        val old = preferences.liveNotificationFill.first()
+        try {
+            preferences.setLiveNotificationFill(true)
+            val owner = dao.insertPasswordEntry(PasswordEntry(title = "Audit card", website = "", username = "", password = ""))
+            insertedIds += owner
+            val item = SecureItem(itemType = ItemType.BANK_CARD, title = "Visa",
+                itemData = Json.encodeToString(takagi.ru.monica.data.model.BankCardData(
+                    security.encryptData("4242424242424242"), "Test Person", "08", "2030", security.encryptData("123"))))
+            val snapshot = takagi.ru.monica.data.model.EmbeddedWalletContent.create(item)
+            PasswordDatabase.getDatabase(context).customFieldDao().insert(takagi.ru.monica.data.CustomField(
+                entryId = owner, title = takagi.ru.monica.data.model.EmbeddedWalletContent.fieldName(snapshot.kind),
+                value = security.encryptData(snapshot.encode()), isProtected = true))
+            open("wallet_card")
+            focusLiveField()
+            tapLiveOffer()
+            unlockActionPicker("Audit card · Visa")
+            clickLiveNode(waitNode { it.text?.toString() == "Audit card · Visa" })
+            // Same-type denial must explain the missing channel, never claim a card is incompatible with a card form.
+            waitNode { it.text?.toString() == context.getString(R.string.live_notification_setup_message) }
+            // Let only the dialog entrance animation settle for the visual artifact.
+            SystemClock.sleep(350)
+            issue153Screenshot("autofill-card-channel-334")
+            if (returnToSystem) {
+                clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.live_notification_return_to_form) })
+                expectStatus("card=EMPTY cvv=EMPTY")
+                assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+                // Returning does not create a new focus event on the already focused
+                // card number. Follow the UI guidance by selecting the other field.
+                clickLiveNode(waitNode { it.contentDescription?.toString() == "fixture-field-1" })
+                selectSystemIdentitySuggestion()
+                unlockIdentityPicker()
+                clickLiveNode(waitNode { it.text?.toString() == "Audit card · Visa" })
+                expectStatus("card=OK cvv=OK")
+                assertFalse(MonicaAccessibilityService.isCredentialFillAvailable(context))
+            } else {
+                clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.cancel) })
+                clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.close) })
+                expectStatus("card=EMPTY cvv=EMPTY")
+            }
+        } finally { preferences.setLiveNotificationFill(old) }
+    }
+
     private suspend fun withLiveFill(block: suspend () -> Unit) {
         awaitAccessibility()
         val old = preferences.liveNotificationFill.first()
@@ -2494,6 +2793,10 @@ class AutofillFlowInstrumentedTest {
         var fixtureStatus: String? = null
         var lastScroll = 0L
         do {
+            // MuMu can retain an old Compose loading subtree after the app has
+            // published its rows. Observe the current platform tree, as the
+            // KeePass/MDBX system-autofill fixtures do, without relaxing assertions.
+            if (Build.VERSION.SDK_INT >= 33) ui.clearCache()
             val queue = ArrayDeque<AccessibilityNodeInfo>()
             ui.rootInActiveWindow?.let(queue::add)
             ui.windows.mapNotNull { it.root }.forEach(queue::add)
@@ -2543,10 +2846,14 @@ class AutofillFlowInstrumentedTest {
 
     private fun tap(node: AccessibilityNodeInfo) {
         val rect = Rect().also(node::getBoundsInScreen)
+        tapAt(rect.exactCenterX(), rect.exactCenterY())
+    }
+
+    private fun tapAt(x: Float, y: Float) {
         val downTime = SystemClock.uptimeMillis()
         listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP).forEach { action ->
             if (action == MotionEvent.ACTION_UP) SystemClock.sleep(60)
-            val event = MotionEvent.obtain(downTime,SystemClock.uptimeMillis(),action,rect.exactCenterX(),rect.exactCenterY(),0)
+            val event = MotionEvent.obtain(downTime,SystemClock.uptimeMillis(),action,x,y,0)
             event.source = InputDevice.SOURCE_TOUCHSCREEN
             // Do not block after DOWN: a busy renderer can turn a synchronous
             // injection into an accidental long press before UP is dispatched.

@@ -1,0 +1,551 @@
+{
+  "date": "2026-12-07",
+  "task": "chrome-live-card-334",
+  "editions": {
+    "main": {
+      "build": {
+        "log": "main-build-1796622899264075100.log",
+        "seconds": 86.70426680002129,
+        "sourceUnchanged": true,
+        "sourceHashes": {
+          "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPickerActivityV2.kt": "d6dabc98475e1030e6b575d21f214971f93f9af4db4df951f81c581d2e1f73aa",
+          "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillFlowInstrumentedTest.kt": "7f69992df81ad545c9a7e574595dee7fc672dd541df796c91b23ed5415496a68",
+          "app/src/androidTest/java/takagi/ru/monica/autofill_ng/fixture/ChromePaymentFixture.kt": "55b9ca37166493cb85534cbbff9117aca6da5961dbfa79b2b64e88cc69fdece8",
+          "app/src/main/res/values/live_notification_fill.xml": "ad570cfb8c3be26af2638c8a931452593443e7d0446a2ca1abc7f0eb847657ea",
+          "app/src/main/res/values-ar/live_notification_fill.xml": "e52502347d0f8c592cfd0070f79fe6da15b5b902d04911ff4631be597970623d",
+          "app/src/main/res/values-b+lzh/live_notification_fill.xml": "3d6c9fad89a5489629e8386c511c9dd03ce36d4a60d4135938ae575ce142fb01",
+          "app/src/main/res/values-b+zh+Hant/live_notification_fill.xml": "3b7e0dd6d41d92e421e695f27e3a0d6cb87991ac118a5be1f84b3ddfee53aa34",
+          "app/src/main/res/values-b+zh+Hant+TW/live_notification_fill.xml": "3b7e0dd6d41d92e421e695f27e3a0d6cb87991ac118a5be1f84b3ddfee53aa34",
+          "app/src/main/res/values-de/live_notification_fill.xml": "bc0927d1257b390b30971090cd36920e8309a79f5dd9e5c99074bb231456b166",
+          "app/src/main/res/values-es/live_notification_fill.xml": "43220e004317cef099710e375d1517b29a9714e5d267e86b0823e480975e1dab",
+          "app/src/main/res/values-fr/live_notification_fill.xml": "3ac45ecca5cdd52ca01422e42d6bf3bcf4f3aff7b0022f5c1c46497bd842c052",
+          "app/src/main/res/values-in/live_notification_fill.xml": "6c21d94cc1e60fe15efa84668dfddc98c45972ffddcff4d5262aaa110ef1edde",
+          "app/src/main/res/values-it/live_notification_fill.xml": "00b1e3d28acf744339ead45bf3281b754b4254754ef2c6cf35d31c4cb4b4b7b8",
+          "app/src/main/res/values-ja/live_notification_fill.xml": "3685d9ed62c7843592ebead48957c5db5390a97256d26eb4b0af7f0dc91cecae",
+          "app/src/main/res/values-ko/live_notification_fill.xml": "b4a170a1134eba17cf32ff8a1b4dddba19a4d6a1e9d855530e6449b69ce208b7",
+          "app/src/main/res/values-pl/live_notification_fill.xml": "3ea88475c2c5d7f12b6b73e89d888a633f386f9a9ce6c1a0f831deec3a0a3558",
+          "app/src/main/res/values-pt/live_notification_fill.xml": "35fec3dc9832782ca4241f1f072fb559fc9d003e59856567cb1841329effbf9b",
+          "app/src/main/res/values-pt-rBR/live_notification_fill.xml": "b0336e529c456d2692414bb12819dc463b4f2eb25a97ea9563a199fff9218879",
+          "app/src/main/res/values-ru/live_notification_fill.xml": "66322e5f1d758e29cc63d72f6d48a5fd2d6399dd57dd72f3a7a8697ae536341f",
+          "app/src/main/res/values-tr/live_notification_fill.xml": "9bfe26cd94ca3fc72d9982f1e63d8a9642e7ea548205899242641e535881973e",
+          "app/src/main/res/values-vi/live_notification_fill.xml": "ddbdb52c376c978b98f11f2405e827ad7b45d8e61f0381db369c043d88eb617f",
+          "app/src/main/res/values-zh/live_notification_fill.xml": "6dd817fe3fd55de3a9b40bec683eb163f612ac1a289736e01a3c7b76bd6ee76a",
+          "app/src/main/res/values-zh-rCN/live_notification_fill.xml": "6dd817fe3fd55de3a9b40bec683eb163f612ac1a289736e01a3c7b76bd6ee76a",
+          "app/src/main/res/values-zh-rNY/live_notification_fill.xml": "8d6ee7fa3c373722567e0dde70efeb673fdfeb451d349ebf092f29fe531249ae",
+          "app/src/main/res/values-zh-rXB/live_notification_fill.xml": "6f5b1a343aef24e891d0785e7d750575696e793342b733c6a85aa0537c277647"
+        },
+        "apkSha256": {
+          "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+          "app-debug-androidTest.apk": "9e705cc8760a40c13a1613beb4bb993c512a3c5eadd52617d254ec57ce42da8d"
+        }
+      },
+      "jvm": {
+        "tests": 485,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "distinctDeviceMethodsPassed": 12,
+      "passingMethods": [
+        "chromeCardUsesFrameworkWithoutAccessibility",
+        "chromeCardUsesLiveNotificationWithAccessibility",
+        "chromeNotificationReturnsToFrameworkWithoutAccessibility",
+        "liveCardWithoutAccessibilityExplainsMissingFillChannel",
+        "liveCardWithoutAccessibilityReturnsToFrameworkFill",
+        "liveDestinationRechecksAuthorizationBeforeEachField",
+        "liveDestinationRejectsReplacementFormInTheSameApplication",
+        "liveNotificationCancelCannotReplayAndLeavesFieldsEmpty",
+        "liveNotificationFillsBankCard",
+        "liveNotificationOffKeepsOrdinaryFill",
+        "liveNotificationScreenOffRevokesPendingTap",
+        "liveNotificationWithoutAccessibilityAllowsCopyAndOnlyPromptsForExplicitFill"
+      ],
+      "invocations": [
+        {
+          "receipt": "chrome-accessibility-main-device-AutofillFlowInstrumentedTest-chromeCardUsesLiveNotificationWithAccessibility-1796621771463803800.json",
+          "log": "chrome-accessibility-main-device-AutofillFlowInstrumentedTest-chromeCardUsesLiveNotificationWithAccessibility-1796621771463803800.txt",
+          "logSha256": "33284c9bef494a4e1fca7c4e13a5fdc00569d8eb25f05ba39ba60e97f06b558d",
+          "passed": false,
+          "methods": [
+            "chromeCardUsesLiveNotificationWithAccessibility"
+          ],
+          "seconds": 13.462120600044727,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "e4970ccac7b4e8b653961f5361440d90092c33553a84d87e41338ebad3f226e1"
+          },
+          "buildLog": "main-build-1796621321774388100.log"
+        },
+        {
+          "receipt": "chrome-after-onboarding-main-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796620619684970500.json",
+          "log": "chrome-after-onboarding-main-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796620619684970500.txt",
+          "logSha256": "d6d30940555233ac172c4042fccb7345bd967d432640be292102d76125cd0eae",
+          "passed": false,
+          "methods": [
+            "chromeCardUsesFrameworkWithoutAccessibility"
+          ],
+          "seconds": 24.162297899951227,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "02480adb173eba9e3141a111fe4839d80c716ace0c7efbe6592ad558f409c7df",
+            "app-debug-androidTest.apk": "ef8ac30ae4664947566c8f5bb1e2e26879c45eb91cd35e2fca7e4f7670cd02ef"
+          },
+          "buildLog": "main-build-1796620078896294300.log"
+        },
+        {
+          "receipt": "chrome-framework-main-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796620523635753000.json",
+          "log": "chrome-framework-main-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796620523635753000.txt",
+          "logSha256": "2fa0b695996814d1280106b07b7652a95d938ecd78cbbab77f8fd6c0efc6bf7c",
+          "passed": false,
+          "methods": [
+            "chromeCardUsesFrameworkWithoutAccessibility"
+          ],
+          "seconds": 24.351496000017505,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "02480adb173eba9e3141a111fe4839d80c716ace0c7efbe6592ad558f409c7df",
+            "app-debug-androidTest.apk": "ef8ac30ae4664947566c8f5bb1e2e26879c45eb91cd35e2fca7e4f7670cd02ef"
+          },
+          "buildLog": "main-build-1796620078896294300.log"
+        },
+        {
+          "receipt": "chrome-geometry-main-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796622682834847100.json",
+          "log": "chrome-geometry-main-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796622682834847100.txt",
+          "logSha256": "e23b4451ad4718ca820724a1b85eb0c7ebef857a909659105b41da94f5ebfd7d",
+          "passed": true,
+          "methods": [
+            "chromeCardUsesFrameworkWithoutAccessibility"
+          ],
+          "seconds": 6.502629899943713,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "bf302ee816515923f89f32fd048a3e8428a276edd553f29111da2ad970baa8f1"
+          },
+          "buildLog": "main-build-1796622474774642500.log"
+        },
+        {
+          "receipt": "chrome-geometry-main-device-AutofillFlowInstrumentedTest-chromeCardUsesLiveNotificationWithAccessibility-1796622701028388000.json",
+          "log": "chrome-geometry-main-device-AutofillFlowInstrumentedTest-chromeCardUsesLiveNotificationWithAccessibility-1796622701028388000.txt",
+          "logSha256": "f78eb8b5aaa7cd12041250c3cfbd92d41f4fb157857a7180086920ebe39a8809",
+          "passed": true,
+          "methods": [
+            "chromeCardUsesLiveNotificationWithAccessibility"
+          ],
+          "seconds": 8.237229700025637,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "bf302ee816515923f89f32fd048a3e8428a276edd553f29111da2ad970baa8f1"
+          },
+          "buildLog": "main-build-1796622474774642500.log"
+        },
+        {
+          "receipt": "chrome-geometry-main-device-AutofillFlowInstrumentedTest-chromeNotificationReturnsToFrameworkWithoutAccessibility-1796622692708660100.json",
+          "log": "chrome-geometry-main-device-AutofillFlowInstrumentedTest-chromeNotificationReturnsToFrameworkWithoutAccessibility-1796622692708660100.txt",
+          "logSha256": "e412c46eb90f8d8c87df4f51192973eacb1691c30fd5c7503719e6743ea50462",
+          "passed": true,
+          "methods": [
+            "chromeNotificationReturnsToFrameworkWithoutAccessibility"
+          ],
+          "seconds": 9.755867000028957,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "bf302ee816515923f89f32fd048a3e8428a276edd553f29111da2ad970baa8f1"
+          },
+          "buildLog": "main-build-1796622474774642500.log"
+        },
+        {
+          "receipt": "chrome-ipv4-main-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796621703982176700.json",
+          "log": "chrome-ipv4-main-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796621703982176700.txt",
+          "logSha256": "ba6ff9d9e606e4b683b1071eb19247ae24920a4435360f3c87b37c9616a52679",
+          "passed": false,
+          "methods": [
+            "chromeCardUsesFrameworkWithoutAccessibility"
+          ],
+          "seconds": 26.48225210001692,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "e4970ccac7b4e8b653961f5361440d90092c33553a84d87e41338ebad3f226e1"
+          },
+          "buildLog": "main-build-1796621321774388100.log"
+        },
+        {
+          "receipt": "chrome-provider-live-main-device-AutofillFlowInstrumentedTest-chromeCardUsesLiveNotificationWithAccessibility-1796622355121882800.json",
+          "log": "chrome-provider-live-main-device-AutofillFlowInstrumentedTest-chromeCardUsesLiveNotificationWithAccessibility-1796622355121882800.txt",
+          "logSha256": "bb9633d68bed3d86b0fafbb2d5db7563d7604e7be01076b2b8912773f6fd824d",
+          "passed": true,
+          "methods": [
+            "chromeCardUsesLiveNotificationWithAccessibility"
+          ],
+          "seconds": 7.252850499993656,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "e4970ccac7b4e8b653961f5361440d90092c33553a84d87e41338ebad3f226e1"
+          },
+          "buildLog": "main-build-1796621321774388100.log"
+        },
+        {
+          "receipt": "chrome-provider-main-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796622307341350000.json",
+          "log": "chrome-provider-main-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796622307341350000.txt",
+          "logSha256": "7d55db6e6bed93555db12605decb785125aaf1c86d8614d1d0cf438a008dcdf1",
+          "passed": false,
+          "methods": [
+            "chromeCardUsesFrameworkWithoutAccessibility"
+          ],
+          "seconds": 24.16995319997659,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "e4970ccac7b4e8b653961f5361440d90092c33553a84d87e41338ebad3f226e1"
+          },
+          "buildLog": "main-build-1796621321774388100.log"
+        },
+        {
+          "receipt": "final-native-main-device-matrix-1796622773759964200.json",
+          "log": "final-native-main-device-matrix-1796622773759964200.txt",
+          "logSha256": "e1002e5a2207bf658df9d2887e6bd45a81631b524a3b99bde5dedf94e80404f0",
+          "passed": true,
+          "methods": [
+            "liveCardWithoutAccessibilityReturnsToFrameworkFill",
+            "liveCardWithoutAccessibilityExplainsMissingFillChannel",
+            "liveNotificationFillsBankCard",
+            "liveNotificationCancelCannotReplayAndLeavesFieldsEmpty",
+            "liveDestinationRejectsReplacementFormInTheSameApplication",
+            "liveDestinationRechecksAuthorizationBeforeEachField",
+            "liveNotificationScreenOffRevokesPendingTap",
+            "liveNotificationWithoutAccessibilityAllowsCopyAndOnlyPromptsForExplicitFill",
+            "liveNotificationOffKeepsOrdinaryFill"
+          ],
+          "seconds": 25.829774099984206,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "bf302ee816515923f89f32fd048a3e8428a276edd553f29111da2ad970baa8f1"
+          },
+          "buildLog": "main-build-1796622474774642500.log"
+        },
+        {
+          "receipt": "final-normal-font-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796623251235582000.json",
+          "log": "final-normal-font-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796623251235582000.txt",
+          "logSha256": "803ffa5d5d457a737cb690811bceb4eeb49493c5a1eb4f85d95f5f54d16658e4",
+          "passed": true,
+          "methods": [
+            "liveCardWithoutAccessibilityReturnsToFrameworkFill"
+          ],
+          "seconds": 9.762225400016177,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "9e705cc8760a40c13a1613beb4bb993c512a3c5eadd52617d254ec57ce42da8d"
+          },
+          "buildLog": "main-build-1796622899264075100.log"
+        },
+        {
+          "receipt": "fixed-return-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796620468982025300.json",
+          "log": "fixed-return-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796620468982025300.txt",
+          "logSha256": "96ff1ffa3263688e2a314ef0d3d178898abf27d5a9ddfa1b2a8874f453575ad9",
+          "passed": false,
+          "methods": [
+            "liveCardWithoutAccessibilityReturnsToFrameworkFill"
+          ],
+          "seconds": 28.02898910001386,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "02480adb173eba9e3141a111fe4839d80c716ace0c7efbe6592ad558f409c7df",
+            "app-debug-androidTest.apk": "ef8ac30ae4664947566c8f5bb1e2e26879c45eb91cd35e2fca7e4f7670cd02ef"
+          },
+          "buildLog": "main-build-1796620078896294300.log"
+        },
+        {
+          "receipt": "large-font-action-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796623057001794600.json",
+          "log": "large-font-action-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796623057001794600.txt",
+          "logSha256": "8955d0fafe6e880bf54efe9477ed50715fa463e97ed3f26741bd418d15d2bc3b",
+          "passed": true,
+          "methods": [
+            "liveCardWithoutAccessibilityReturnsToFrameworkFill"
+          ],
+          "seconds": 17.077096200024243,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "9e705cc8760a40c13a1613beb4bb993c512a3c5eadd52617d254ec57ce42da8d"
+          },
+          "buildLog": "main-build-1796622899264075100.log"
+        },
+        {
+          "receipt": "large-font-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796622835669103400.json",
+          "log": "large-font-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796622835669103400.txt",
+          "logSha256": "f89aecf6655e6dbbd9d6b911cb81e2ff5581ad26f15367b7c36df1356735e6cd",
+          "passed": false,
+          "methods": [
+            "liveCardWithoutAccessibilityReturnsToFrameworkFill"
+          ],
+          "seconds": 28.53818410000531,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "bf302ee816515923f89f32fd048a3e8428a276edd553f29111da2ad970baa8f1"
+          },
+          "buildLog": "main-build-1796622474774642500.log"
+        },
+        {
+          "receipt": "native-regressions-main-device-matrix-1796621875885116100.json",
+          "log": "native-regressions-main-device-matrix-1796621875885116100.txt",
+          "logSha256": "7bdd440bc1b6535f0bc8bb919f9a5ac628909686f837c5b3feba8f983b3cc947",
+          "passed": true,
+          "methods": [
+            "liveCardWithoutAccessibilityExplainsMissingFillChannel",
+            "liveNotificationFillsBankCard",
+            "liveNotificationCancelCannotReplayAndLeavesFieldsEmpty",
+            "liveDestinationRejectsReplacementFormInTheSameApplication",
+            "liveDestinationRechecksAuthorizationBeforeEachField",
+            "liveNotificationScreenOffRevokesPendingTap",
+            "liveNotificationWithoutAccessibilityAllowsCopyAndOnlyPromptsForExplicitFill",
+            "liveNotificationOffKeepsOrdinaryFill"
+          ],
+          "seconds": 22.757275499985553,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "e4970ccac7b4e8b653961f5361440d90092c33553a84d87e41338ebad3f226e1"
+          },
+          "buildLog": "main-build-1796621321774388100.log"
+        },
+        {
+          "receipt": "negative-return-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796619969444633700.json",
+          "log": "negative-return-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796619969444633700.txt",
+          "logSha256": "7f104416f5a91d9e88e7dff83668cf815efc693f82be3e9d2d1c86342c4a6a01",
+          "passed": false,
+          "methods": [
+            "liveCardWithoutAccessibilityReturnsToFrameworkFill"
+          ],
+          "seconds": 30.69123190001119,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "0c79068d82012e744e4347ed219087b9ad2a263c15606d044685652d35bd6961",
+            "app-debug-androidTest.apk": "90e01c0c8c0ff8794431170b4f4636b49a0e2a2d68829475bdf6312ed0d3df1b"
+          },
+          "buildLog": "main-build-1796619540434961000.log"
+        },
+        {
+          "receipt": "return-refocus-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796621638351836300.json",
+          "log": "return-refocus-main-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796621638351836300.txt",
+          "logSha256": "f1cbe5f6f353c64c4fe1908a043fa8036cf114db276b6e94e68e70f1160d6da8",
+          "passed": true,
+          "methods": [
+            "liveCardWithoutAccessibilityReturnsToFrameworkFill"
+          ],
+          "seconds": 12.722499999974389,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0658438ffbac0925be98fad195a99ed31a2a9b849832a3c4abae4fdda0837ef",
+            "app-debug-androidTest.apk": "e4970ccac7b4e8b653961f5361440d90092c33553a84d87e41338ebad3f226e1"
+          },
+          "buildLog": "main-build-1796621321774388100.log"
+        }
+      ]
+    },
+    "fd": {
+      "build": {
+        "log": "fd-build-1796622986288394700.log",
+        "seconds": 73.84109270002227,
+        "sourceUnchanged": true,
+        "sourceHashes": {
+          "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPickerActivityV2.kt": "d6dabc98475e1030e6b575d21f214971f93f9af4db4df951f81c581d2e1f73aa",
+          "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillFlowInstrumentedTest.kt": "7f69992df81ad545c9a7e574595dee7fc672dd541df796c91b23ed5415496a68",
+          "app/src/androidTest/java/takagi/ru/monica/autofill_ng/fixture/ChromePaymentFixture.kt": "55b9ca37166493cb85534cbbff9117aca6da5961dbfa79b2b64e88cc69fdece8",
+          "app/src/main/res/values/live_notification_fill.xml": "ad570cfb8c3be26af2638c8a931452593443e7d0446a2ca1abc7f0eb847657ea",
+          "app/src/main/res/values-ar/live_notification_fill.xml": "e52502347d0f8c592cfd0070f79fe6da15b5b902d04911ff4631be597970623d",
+          "app/src/main/res/values-b+lzh/live_notification_fill.xml": "3d6c9fad89a5489629e8386c511c9dd03ce36d4a60d4135938ae575ce142fb01",
+          "app/src/main/res/values-b+zh+Hant/live_notification_fill.xml": "3b7e0dd6d41d92e421e695f27e3a0d6cb87991ac118a5be1f84b3ddfee53aa34",
+          "app/src/main/res/values-b+zh+Hant+TW/live_notification_fill.xml": "3b7e0dd6d41d92e421e695f27e3a0d6cb87991ac118a5be1f84b3ddfee53aa34",
+          "app/src/main/res/values-de/live_notification_fill.xml": "bc0927d1257b390b30971090cd36920e8309a79f5dd9e5c99074bb231456b166",
+          "app/src/main/res/values-es/live_notification_fill.xml": "43220e004317cef099710e375d1517b29a9714e5d267e86b0823e480975e1dab",
+          "app/src/main/res/values-fr/live_notification_fill.xml": "3ac45ecca5cdd52ca01422e42d6bf3bcf4f3aff7b0022f5c1c46497bd842c052",
+          "app/src/main/res/values-in/live_notification_fill.xml": "6c21d94cc1e60fe15efa84668dfddc98c45972ffddcff4d5262aaa110ef1edde",
+          "app/src/main/res/values-it/live_notification_fill.xml": "00b1e3d28acf744339ead45bf3281b754b4254754ef2c6cf35d31c4cb4b4b7b8",
+          "app/src/main/res/values-ja/live_notification_fill.xml": "3685d9ed62c7843592ebead48957c5db5390a97256d26eb4b0af7f0dc91cecae",
+          "app/src/main/res/values-ko/live_notification_fill.xml": "b4a170a1134eba17cf32ff8a1b4dddba19a4d6a1e9d855530e6449b69ce208b7",
+          "app/src/main/res/values-pl/live_notification_fill.xml": "3ea88475c2c5d7f12b6b73e89d888a633f386f9a9ce6c1a0f831deec3a0a3558",
+          "app/src/main/res/values-pt/live_notification_fill.xml": "35fec3dc9832782ca4241f1f072fb559fc9d003e59856567cb1841329effbf9b",
+          "app/src/main/res/values-pt-rBR/live_notification_fill.xml": "b0336e529c456d2692414bb12819dc463b4f2eb25a97ea9563a199fff9218879",
+          "app/src/main/res/values-ru/live_notification_fill.xml": "66322e5f1d758e29cc63d72f6d48a5fd2d6399dd57dd72f3a7a8697ae536341f",
+          "app/src/main/res/values-tr/live_notification_fill.xml": "9bfe26cd94ca3fc72d9982f1e63d8a9642e7ea548205899242641e535881973e",
+          "app/src/main/res/values-vi/live_notification_fill.xml": "ddbdb52c376c978b98f11f2405e827ad7b45d8e61f0381db369c043d88eb617f",
+          "app/src/main/res/values-zh/live_notification_fill.xml": "6dd817fe3fd55de3a9b40bec683eb163f612ac1a289736e01a3c7b76bd6ee76a",
+          "app/src/main/res/values-zh-rCN/live_notification_fill.xml": "6dd817fe3fd55de3a9b40bec683eb163f612ac1a289736e01a3c7b76bd6ee76a",
+          "app/src/main/res/values-zh-rNY/live_notification_fill.xml": "8d6ee7fa3c373722567e0dde70efeb673fdfeb451d349ebf092f29fe531249ae",
+          "app/src/main/res/values-zh-rXB/live_notification_fill.xml": "6f5b1a343aef24e891d0785e7d750575696e793342b733c6a85aa0537c277647"
+        },
+        "apkSha256": {
+          "Monica-Android-x86_64-1.0.334.apk": "113eaa427a3f47da2a3d9a8915c72d729b325ba4e29927c788edc73123e4a109",
+          "app-debug-androidTest.apk": "4df864da77c1685c9a750d1f5f644e1eec048936174de6c53c9e556845bc7813"
+        }
+      },
+      "jvm": {
+        "tests": 487,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "distinctDeviceMethodsPassed": 12,
+      "passingMethods": [
+        "chromeCardUsesFrameworkWithoutAccessibility",
+        "chromeCardUsesLiveNotificationWithAccessibility",
+        "chromeNotificationReturnsToFrameworkWithoutAccessibility",
+        "liveCardWithoutAccessibilityExplainsMissingFillChannel",
+        "liveCardWithoutAccessibilityReturnsToFrameworkFill",
+        "liveDestinationRechecksAuthorizationBeforeEachField",
+        "liveDestinationRejectsReplacementFormInTheSameApplication",
+        "liveNotificationCancelCannotReplayAndLeavesFieldsEmpty",
+        "liveNotificationFillsBankCard",
+        "liveNotificationOffKeepsOrdinaryFill",
+        "liveNotificationScreenOffRevokesPendingTap",
+        "liveNotificationWithoutAccessibilityAllowsCopyAndOnlyPromptsForExplicitFill"
+      ],
+      "invocations": [
+        {
+          "receipt": "chrome-provider-fd-fd-device-AutofillFlowInstrumentedTest-chromeCardUsesLiveNotificationWithAccessibility-1796622423077847600.json",
+          "log": "chrome-provider-fd-fd-device-AutofillFlowInstrumentedTest-chromeCardUsesLiveNotificationWithAccessibility-1796622423077847600.txt",
+          "logSha256": "3fa363c1e0747aef0740a9e390b681bb3cdc7ea90682063993c9e2066b99eb29",
+          "passed": true,
+          "methods": [
+            "chromeCardUsesLiveNotificationWithAccessibility"
+          ],
+          "seconds": 9.120937300031073,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334.apk": "113eaa427a3f47da2a3d9a8915c72d729b325ba4e29927c788edc73123e4a109",
+            "app-debug-androidTest.apk": "ccbce9a22a49d6bf23c6302c2ee387964fb993a4bf3488ce733a5ed868f5b1c9"
+          },
+          "buildLog": "fd-build-1796621632760801400.log"
+        },
+        {
+          "receipt": "final-chrome-fd-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796622871646073500.json",
+          "log": "final-chrome-fd-device-AutofillFlowInstrumentedTest-chromeCardUsesFrameworkWithoutAccessibility-1796622871646073500.txt",
+          "logSha256": "3ce697233a242d6cde743deb44d391b3352ee54068d02c3284d6babbad2f30fa",
+          "passed": true,
+          "methods": [
+            "chromeCardUsesFrameworkWithoutAccessibility"
+          ],
+          "seconds": 6.571025999961421,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334.apk": "113eaa427a3f47da2a3d9a8915c72d729b325ba4e29927c788edc73123e4a109",
+            "app-debug-androidTest.apk": "031f6679c154a7dedf62f28992889826b8246deae514e2035c0762d4fa58120b"
+          },
+          "buildLog": "fd-build-1796622683904807000.log"
+        },
+        {
+          "receipt": "final-chrome-fd-device-AutofillFlowInstrumentedTest-chromeCardUsesLiveNotificationWithAccessibility-1796622889030256300.json",
+          "log": "final-chrome-fd-device-AutofillFlowInstrumentedTest-chromeCardUsesLiveNotificationWithAccessibility-1796622889030256300.txt",
+          "logSha256": "32b5e275fb2ec77862246e1a52fe487c99252c825468dedeb882046319052498",
+          "passed": true,
+          "methods": [
+            "chromeCardUsesLiveNotificationWithAccessibility"
+          ],
+          "seconds": 7.536716100003105,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334.apk": "113eaa427a3f47da2a3d9a8915c72d729b325ba4e29927c788edc73123e4a109",
+            "app-debug-androidTest.apk": "031f6679c154a7dedf62f28992889826b8246deae514e2035c0762d4fa58120b"
+          },
+          "buildLog": "fd-build-1796622683904807000.log"
+        },
+        {
+          "receipt": "final-chrome-fd-device-AutofillFlowInstrumentedTest-chromeNotificationReturnsToFrameworkWithoutAccessibility-1796622881411313200.json",
+          "log": "final-chrome-fd-device-AutofillFlowInstrumentedTest-chromeNotificationReturnsToFrameworkWithoutAccessibility-1796622881411313200.txt",
+          "logSha256": "7cfd64006cb62a466b5e71a518f74d32a05a27c5261a6dee7d82c51fb6e8fe32",
+          "passed": true,
+          "methods": [
+            "chromeNotificationReturnsToFrameworkWithoutAccessibility"
+          ],
+          "seconds": 9.687665900040884,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334.apk": "113eaa427a3f47da2a3d9a8915c72d729b325ba4e29927c788edc73123e4a109",
+            "app-debug-androidTest.apk": "031f6679c154a7dedf62f28992889826b8246deae514e2035c0762d4fa58120b"
+          },
+          "buildLog": "fd-build-1796622683904807000.log"
+        },
+        {
+          "receipt": "final-normal-font-fd-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796623264642848600.json",
+          "log": "final-normal-font-fd-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796623264642848600.txt",
+          "logSha256": "898654a556ed10d5d660240640fd79e6d241ebe7d241b79a13156ae5b58812fb",
+          "passed": true,
+          "methods": [
+            "liveCardWithoutAccessibilityReturnsToFrameworkFill"
+          ],
+          "seconds": 10.187178499996662,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334.apk": "113eaa427a3f47da2a3d9a8915c72d729b325ba4e29927c788edc73123e4a109",
+            "app-debug-androidTest.apk": "4df864da77c1685c9a750d1f5f644e1eec048936174de6c53c9e556845bc7813"
+          },
+          "buildLog": "fd-build-1796622986288394700.log"
+        },
+        {
+          "receipt": "large-font-action-fd-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796623200329491800.json",
+          "log": "large-font-action-fd-device-AutofillFlowInstrumentedTest-liveCardWithoutAccessibilityReturnsToFrameworkFill-1796623200329491800.txt",
+          "logSha256": "9bdca66d1c1d3f677c5963cc6554727a7845627c2cf84a609c31f4234de451b9",
+          "passed": true,
+          "methods": [
+            "liveCardWithoutAccessibilityReturnsToFrameworkFill"
+          ],
+          "seconds": 9.25768080004491,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334.apk": "113eaa427a3f47da2a3d9a8915c72d729b325ba4e29927c788edc73123e4a109",
+            "app-debug-androidTest.apk": "4df864da77c1685c9a750d1f5f644e1eec048936174de6c53c9e556845bc7813"
+          },
+          "buildLog": "fd-build-1796622986288394700.log"
+        },
+        {
+          "receipt": "native-final-fd-device-matrix-1796622135305201800.json",
+          "log": "native-final-fd-device-matrix-1796622135305201800.txt",
+          "logSha256": "526745747d6bb7e16898484dc00efe979e0b5bce70e5bef622bef8aecfe2b1d9",
+          "passed": true,
+          "methods": [
+            "liveCardWithoutAccessibilityReturnsToFrameworkFill",
+            "liveCardWithoutAccessibilityExplainsMissingFillChannel",
+            "liveNotificationFillsBankCard",
+            "liveNotificationCancelCannotReplayAndLeavesFieldsEmpty",
+            "liveDestinationRejectsReplacementFormInTheSameApplication",
+            "liveDestinationRechecksAuthorizationBeforeEachField",
+            "liveNotificationScreenOffRevokesPendingTap",
+            "liveNotificationWithoutAccessibilityAllowsCopyAndOnlyPromptsForExplicitFill",
+            "liveNotificationOffKeepsOrdinaryFill"
+          ],
+          "seconds": 28.190240300027654,
+          "apkSha256": {
+            "Monica-Android-x86_64-1.0.334.apk": "113eaa427a3f47da2a3d9a8915c72d729b325ba4e29927c788edc73123e4a109",
+            "app-debug-androidTest.apk": "ccbce9a22a49d6bf23c6302c2ee387964fb993a4bf3488ce733a5ed868f5b1c9"
+          },
+          "buildLog": "fd-build-1796621632760801400.log"
+        }
+      ]
+    }
+  },
+  "officialSourceComparison": {
+    "reference": "https://github.com/bitwarden/android",
+    "sha": "1862658f0766728c3ff9fae66ab022beb80b764d",
+    "files": {
+      "AccessibilityAction.kt": "79bd18fc15b115863c07df61ec5fe959a49e38df29ff0e59dab2630f78285e3f",
+      "AccessibilityAutofillManagerImpl.kt": "887388b975ba001fc90fc3afe63def15c2257795133d836f170806519b999cd5",
+      "AccessibilityCompletionManagerImpl.kt": "598b468941a4db604223c6b3adfdb6cf59377e181f2791bb2799e8cbf5d5d248",
+      "AccessibilityParserImpl.kt": "89b951f5077229e685cb0d815aabfcecd13eb8e3347ee62f431dbb1ad2763683",
+      "AutofillParserImpl.kt": "97f72723d8c9b86e7402150b2718230efe6fa5f4a741cbb01b89849d5b057f70",
+      "BitwardenAccessibilityProcessorImpl.kt": "9cba976056e888b313e1b73fa29d542c1e5205c57773b7ef056ab71a599a9c56"
+    },
+    "finding": "Accessibility processor handleAttemptFill requires cipherView.login and fills username/password only. Framework parser supports Card and Identity separately. Source comparison only; official app has not been exercised."
+  },
+  "chromeSetup": {
+    "taskOwnedChrome": true,
+    "initial": "Autofill with Google",
+    "selected": "Autofill using another service",
+    "confirmation": "Restart Chrome",
+    "method": "Observed Android UI and ADB input",
+    "userChromeAffected": false
+  },
+  "changedSharedPathsByteIdentical": 25,
+  "cleanup": {
+    "originalUsersPreserved": true,
+    "settingsRestored": true,
+    "emulatorsKeptRunning": true,
+    "removedPackages": [
+      "takagi.ru.monica.identitymain334.m3e.test",
+      "takagi.ru.monica.identitymain334.m3e",
+      "takagi.ru.monica.identityfd334.m3e.test",
+      "takagi.ru.monica.identityfd334.m3e",
+      "com.android.chrome"
+    ],
+    "apkBytesReclaimed": 435384146.0,
+    "freeBytes": {
+      "C": 58539147264,
+      "D": 41202036736
+    }
+  },
+  "limitations": "MuMu API35 x86_64 Debug and synthetic loopback only; no OEM floating window, physical device, new R8, official-client runtime comparison, real vault or payment."
+}

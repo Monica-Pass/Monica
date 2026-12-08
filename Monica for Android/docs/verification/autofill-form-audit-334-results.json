@@ -1,0 +1,1151 @@
+{
+  "version": "1.0.334",
+  "edition": "main",
+  "build": {
+    "log": "main-build-1796576658300476500.log",
+    "seconds": 48.623425300000235,
+    "exit": 0,
+    "sourceHashes": {
+      "app/src/test/java/takagi/ru/monica/autofill_ng/AutofillWebsiteMetadataTest.kt": "5438c2311d28b4062cc8974db610de09fb3554941a5abee9ce3d5af11b94ef48",
+      "app/src/test/resources/autofill-audit-334/website-fields.json": "50ad74ad9797ea9973f1eea68fbdfdc88b4f50e1f94204d38562bed8baa89505",
+      "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillFlowInstrumentedTest.kt": "24fd3246dffdb21ffa1f59574dfd47eb3c0d06400f565f7a656dd38a4b90bc38",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPickerActivityV2.kt": "7e50c182d268433094d36269c3ac838a8fbfa76c95fa1416279f3c3e0545002e",
+      "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillWebsiteInstrumentedTest.kt": "c0750f58fffc76f39c518cbedabfce3b4fcdb4f85c440427303748988bd604ad",
+      "app/src/androidTest/java/takagi/ru/monica/autofill_ng/fixture/AutofillWebsiteFixtureActivity.java": "d1e16c9b20e13af7547ef6cbe1a53039184825f3da8e936177210abf13de26fd",
+      "app/src/androidTest/AndroidManifest.xml": "82ab8ec52b57db9fcbef1207d1db088a9d303fd1eafaa6e37c94ad7b0eaa9d82",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillNodeMetadata.kt": "264d5b86fbc207a39d7c3d2748624e143a9e1ed3e7b604dab55aebafdaa7d9ef",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/EnhancedAutofillStructureParserV2.kt": "cc64c537dfef9e654ed979eae8f4caa59f0fad2079b2d2c846f454d535ebf747",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillTypedValues.kt": "fc2c3e76da33156a3033771ae4e86969d317a0c2415598f11e0863fc75c126f7",
+      "app/src/androidTest/java/takagi/ru/monica/autofill_ng/fixture/AutofillFormFixtureActivity.java": "2f8d43d9a27d1c89f5b100d2edaa7109fe46b53076bf6fc2c968d4f9134880b3",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillRepeatedFieldScope.kt": "1dc3e9b773bc2ebd689b3abf3022ac81879733bfaaa09fa3aa3ca1f7aafd314a"
+    },
+    "sourceUnchanged": true,
+    "apks": {
+      "Monica-Android-x86_64-1.0.334-26120712-99.APK": "b0667690e94dfcc95e6f072b993c181670d5aee6535cf93f91734be016a2c5d7",
+      "app-debug-androidTest.apk": "02c272ffcf59d5f68fe32e88e187970b2a9f1498ea4cf9e92f4bcc4ca6ef6504"
+    }
+  },
+  "jvm": {
+    "tests": 477,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suites": 62
+  },
+  "device": {
+    "plannedMethods": 57,
+    "uniquePassed": 56,
+    "notVerified": [
+      "accessibilityPickerHandlesAWebViewThatReplacesThePasswordField"
+    ],
+    "allInOneBatchPassed": false,
+    "logs": [
+      {
+        "file": "adb-failure-1796575324906260000.txt",
+        "sha256": "0a4b804918d8bde0a7937e07eb4045f6d17426a603f74d9948390a38e15ca756",
+        "complete": false,
+        "events": [
+          {
+            "test": "liveNotificationFillsWebLogin",
+            "status": "passed"
+          },
+          {
+            "test": "systemDropdownFillsMixedAccountPairFromPassword",
+            "status": "passed"
+          },
+          {
+            "test": "systemPickerFillsEmbeddedBankCardIntoNativeForm",
+            "status": "passed"
+          },
+          {
+            "test": "systemAutofillFillsLoginBesideSearchWithIncompleteBrowserMetadata",
+            "status": "passed"
+          },
+          {
+            "test": "groupedInlineFillsSecondAccountsSecondPasswordAndItsOwnOtp",
+            "status": "passed"
+          },
+          {
+            "test": "frameworkOffersSaveWhenWebLoginHidesSubmittedForm",
+            "status": "passed"
+          },
+          {
+            "test": "identityContinuationDisablingAndReenablingDropsPreviousPriority",
+            "status": "passed"
+          },
+          {
+            "test": "liveNotificationCancelCannotReplayAndLeavesFieldsEmpty",
+            "status": "passed"
+          },
+          {
+            "test": "frameworkSavesTheNewPasswordAfterChangeFormCommit",
+            "status": "passed"
+          },
+          {
+            "test": "saveReviewUpdatesAnExtraProjectAccountAndPreservesMetadata",
+            "status": "passed"
+          },
+          {
+            "test": "systemAutofillRecognizesChineseEnterpriseFields",
+            "status": "passed"
+          },
+          {
+            "test": "identityContinuationLockRequiresAuthenticationAndDropsPreviousPriority",
+            "status": "passed"
+          },
+          {
+            "test": "liveNotificationOffKeepsOrdinaryFill",
+            "status": "passed"
+          },
+          {
+            "test": "systemAutofillFillsWebViewAndDispatchesInputEvents",
+            "status": "passed"
+          },
+          {
+            "test": "identityContinuationCancellationLeavesNewFieldsEmptyAndDropsPriority",
+            "status": "passed"
+          },
+          {
+            "test": "accessibilityFillsChineseFieldsWithNonstandardInputTypes",
+            "status": "passed"
+          },
+          {
+            "test": "systemPickerFillsEmbeddedBillingAddressIntoNativeForm",
+            "status": "passed"
+          },
+          {
+            "test": "liveNotificationFillsBillingAddress",
+            "status": "passed"
+          },
+          {
+            "test": "manualSystemRequestSupportsAnUnlabelledField",
+            "status": "passed"
+          },
+          {
+            "test": "frameworkCarriesUsernameAcrossStepsWhenSavingNewPassword",
+            "status": "passed"
+          },
+          {
+            "test": "frameworkOffersSaveAfterTypedRegistrationCommit",
+            "status": "passed"
+          },
+          {
+            "test": "groupedDropdownFillsSecondAccountsSecondPasswordAndItsOwnOtp",
+            "status": "passed"
+          },
+          {
+            "test": "liveDestinationRejectsReplacementFormInTheSameApplication",
+            "status": "passed"
+          },
+          {
+            "test": "frameworkOffersSaveWhenWebRegistrationHidesSubmittedForm",
+            "status": "passed"
+          },
+          {
+            "test": "systemAutofillUsesComputedHtmlHintsWithoutLabels",
+            "status": "passed"
+          },
+          {
+            "test": "liveCardWithoutAccessibilityExplainsMissingFillChannel",
+            "status": "passed"
+          },
+          {
+            "test": "systemAutofillKeepsNativeLoginBesideHelpWebView",
+            "status": "passed"
+          },
+          {
+            "test": "accessibilityFillsWebViewAndDispatchesInputEvents",
+            "status": "passed"
+          },
+          {
+            "test": "systemPickerFillsEmbeddedDocumentIntoNativeForm",
+            "status": "passed"
+          },
+          {
+            "test": "accessibilityLeavesOtpAndSearchUntouched",
+            "status": "passed"
+          },
+          {
+            "test": "accessibilityWillNotFillAnotherActiveApp",
+            "status": "passed"
+          },
+          {
+            "test": "groupedManualPickerFillsSecondAccountsSecondPasswordAndItsOwnOtp",
+            "status": "failed"
+          },
+          {
+            "test": "systemAutofillFillsStandardNativeLoginWithoutVerification",
+            "status": "passed"
+          },
+          {
+            "test": "systemAutofillSupportsUsernameThenPasswordInOneActivity",
+            "status": "passed"
+          },
+          {
+            "test": "accessibilityChangePasswordOnlyFillsTheCurrentPassword",
+            "status": "passed"
+          },
+          {
+            "test": "liveNotificationDeniedKeepsOrdinaryFill",
+            "status": "assumption-skipped"
+          },
+          {
+            "test": "identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker",
+            "status": "passed"
+          },
+          {
+            "test": "liveNotificationExpiresWithoutFillingOrOpeningPicker",
+            "status": "passed"
+          },
+          {
+            "test": "systemDropdownFillsMixedAccountPairFromUsername",
+            "status": "passed"
+          },
+          {
+            "test": "liveNotificationOpensPickerWithoutSecondSuggestionTap",
+            "status": "passed"
+          },
+          {
+            "test": "changePasswordFillsOldPasswordAndGeneratesOnlyTheNewPair",
+            "status": "passed"
+          },
+          {
+            "test": "identityEnhancementOffDoesNotOfferAutomaticSingleNameFill",
+            "status": "passed"
+          },
+          {
+            "test": "identityDynamicNativeFormPrioritizesPreviousAddressAndFillsNewRegion",
+            "status": "passed"
+          },
+          {
+            "test": "saveReviewUpdatesChosenEntryAndPreservesNotesAndSibling",
+            "status": "passed"
+          }
+        ]
+      },
+      {
+        "file": "avd-final-main-device-matrix-1796576873391256700.txt",
+        "sha256": "6407a30ba11ab8029ef5745f45e44cf85fb321ad8c42cfbbd85663428f9ee2d0",
+        "complete": true,
+        "events": [
+          {
+            "test": "groupedManualPickerFillsSecondAccountsSecondPasswordAndItsOwnOtp",
+            "status": "passed"
+          },
+          {
+            "test": "liveNotificationScreenOffRevokesPendingTap",
+            "status": "passed"
+          },
+          {
+            "test": "liveNotificationFillsBankCard",
+            "status": "passed"
+          },
+          {
+            "test": "identityDynamicWebViewFillsOnlyAfterUserSelectsAgain",
+            "status": "passed"
+          },
+          {
+            "test": "liveNotificationWithoutAccessibilityAllowsCopyAndOnlyPromptsForExplicitFill",
+            "status": "passed"
+          },
+          {
+            "test": "accessibilityPickerHandlesAWebViewThatReplacesThePasswordField",
+            "status": "assumption-skipped"
+          },
+          {
+            "test": "registrationSuggestsAccountWithoutOverwritingNewPasswords",
+            "status": "passed"
+          },
+          {
+            "test": "liveDestinationRechecksAuthorizationBeforeEachField",
+            "status": "failed"
+          },
+          {
+            "test": "accessibilityRegistrationLeavesNewAndConfirmationEmpty",
+            "status": "passed"
+          },
+          {
+            "test": "liveNotificationDoesNotOfferSearchOrReusePreviousRequest",
+            "status": "passed"
+          },
+          {
+            "test": "systemAutofillKeepsTheOtherHtmlFormEmpty",
+            "status": "passed"
+          },
+          {
+            "test": "liveNotificationFillsNativeLogin",
+            "status": "failed"
+          },
+          {
+            "test": "accessibilityHandlesBothStepsAndReportsSuccess",
+            "status": "passed"
+          },
+          {
+            "test": "generatorCancellationPreservesAllExistingFields",
+            "status": "passed"
+          }
+        ]
+      },
+      {
+        "file": "main-device-AutofillFlowInstrumentedTest-liveNotificationDeniedKeepsOrdinaryFill-1796576335203047300.txt",
+        "sha256": "4250b2a7ed33d04194d1fd6f5acb15aa73c38dbc013e818efb5e9ca439287fb3",
+        "complete": true,
+        "events": [
+          {
+            "test": "liveNotificationDeniedKeepsOrdinaryFill",
+            "status": "assumption-skipped"
+          }
+        ]
+      },
+      {
+        "file": "main-device-AutofillFlowInstrumentedTest-liveDestinationRechecksAuthorizationBeforeEachField-1796577031408420500.txt",
+        "sha256": "f395744d73dce830b9776713277043f4b150c8c10c4d6d6c79333d360dab1942",
+        "complete": true,
+        "events": [
+          {
+            "test": "liveDestinationRechecksAuthorizationBeforeEachField",
+            "status": "passed"
+          }
+        ]
+      },
+      {
+        "file": "main-device-AutofillFlowInstrumentedTest-liveNotificationFillsNativeLogin-1796577039912396200.txt",
+        "sha256": "bd7889d2e7ed8b0857fa3be27ba7a239663b63bde96df7f5c964224c7e32adf2",
+        "complete": true,
+        "events": [
+          {
+            "test": "liveNotificationFillsNativeLogin",
+            "status": "passed"
+          }
+        ]
+      },
+      {
+        "file": "main-device-AutofillFlowInstrumentedTest-groupedManualPickerFillsSecondAccountsSecondPasswordAndItsOwnOtp-1796576767029673600.txt",
+        "sha256": "df47b09b3e8f835c92134d2417160230df3e4e7a9dcfc5bc6cec964019efe89a",
+        "complete": true,
+        "events": [
+          {
+            "test": "groupedManualPickerFillsSecondAccountsSecondPasswordAndItsOwnOtp",
+            "status": "passed"
+          }
+        ]
+      },
+      {
+        "file": "main-device-AutofillFlowInstrumentedTest-liveNotificationDeniedKeepsOrdinaryFill-1796577485626973800.txt",
+        "sha256": "d8e2fb78ee7ca8812a43042b51969bcddf0e32f4d1b87f37b3c3c30f66d23385",
+        "complete": true,
+        "events": [
+          {
+            "test": "liveNotificationDeniedKeepsOrdinaryFill",
+            "status": "passed"
+          }
+        ]
+      }
+    ]
+  },
+  "websites": {
+    "scenarios": 15,
+    "passed": 15,
+    "mode": "Real Android Autofill in remote-page WebView on MuMu API35; synthetic fields only, no submissions",
+    "results": [
+      {
+        "case": "basic.html",
+        "url": "https://luke-chang.github.io/autofill-demo/basic.html",
+        "passed": true,
+        "fieldCount": 10,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "",
+            "autocomplete": "name"
+          },
+          {
+            "index": 1,
+            "id": "",
+            "autocomplete": "organization"
+          },
+          {
+            "index": 2,
+            "id": "",
+            "autocomplete": "street-address"
+          },
+          {
+            "index": 3,
+            "id": "",
+            "autocomplete": "address-level2"
+          },
+          {
+            "index": 4,
+            "id": "",
+            "autocomplete": "address-level1"
+          },
+          {
+            "index": 5,
+            "id": "",
+            "autocomplete": "postal-code"
+          },
+          {
+            "index": 6,
+            "id": "",
+            "autocomplete": "country"
+          },
+          {
+            "index": 7,
+            "id": "",
+            "autocomplete": "email"
+          },
+          {
+            "index": 8,
+            "id": "",
+            "autocomplete": "tel"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "basic_cc.html",
+        "url": "https://luke-chang.github.io/autofill-demo/basic_cc.html",
+        "passed": true,
+        "fieldCount": 6,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "",
+            "autocomplete": "cc-name"
+          },
+          {
+            "index": 1,
+            "id": "",
+            "autocomplete": "cc-number"
+          },
+          {
+            "index": 2,
+            "id": "",
+            "autocomplete": "cc-exp-month"
+          },
+          {
+            "index": 3,
+            "id": "",
+            "autocomplete": "cc-exp-year"
+          },
+          {
+            "index": 4,
+            "id": "",
+            "autocomplete": "cc-csc"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "autocomplete-us-separate-fields.html",
+        "url": "https://luke-chang.github.io/autofill-demo/autocomplete-us-separate-fields.html",
+        "passed": true,
+        "fieldCount": 17,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "",
+            "autocomplete": "given-name"
+          },
+          {
+            "index": 1,
+            "id": "",
+            "autocomplete": "additional-name"
+          },
+          {
+            "index": 2,
+            "id": "",
+            "autocomplete": "family-name"
+          },
+          {
+            "index": 3,
+            "id": "",
+            "autocomplete": "organization"
+          },
+          {
+            "index": 4,
+            "id": "",
+            "autocomplete": "address-line1"
+          },
+          {
+            "index": 5,
+            "id": "",
+            "autocomplete": "address-line2"
+          },
+          {
+            "index": 7,
+            "id": "",
+            "autocomplete": "address-level2"
+          },
+          {
+            "index": 8,
+            "id": "",
+            "autocomplete": "address-level1"
+          },
+          {
+            "index": 9,
+            "id": "",
+            "autocomplete": "postal-code"
+          },
+          {
+            "index": 10,
+            "id": "",
+            "autocomplete": "country"
+          },
+          {
+            "index": 11,
+            "id": "",
+            "autocomplete": "email"
+          },
+          {
+            "index": 12,
+            "id": "",
+            "autocomplete": "tel-country-code"
+          },
+          {
+            "index": 13,
+            "id": "",
+            "autocomplete": "tel-area-code"
+          },
+          {
+            "index": 14,
+            "id": "",
+            "autocomplete": "tel-local-prefix"
+          },
+          {
+            "index": 15,
+            "id": "",
+            "autocomplete": "tel-local-suffix"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "autocomplete-all.html",
+        "url": "https://luke-chang.github.io/autofill-demo/autocomplete-all.html",
+        "passed": true,
+        "fieldCount": 38,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "",
+            "autocomplete": "given-name"
+          },
+          {
+            "index": 1,
+            "id": "",
+            "autocomplete": "additional-name"
+          },
+          {
+            "index": 2,
+            "id": "",
+            "autocomplete": "family-name"
+          },
+          {
+            "index": 3,
+            "id": "",
+            "autocomplete": "name"
+          },
+          {
+            "index": 4,
+            "id": "",
+            "autocomplete": "organization"
+          },
+          {
+            "index": 5,
+            "id": "",
+            "autocomplete": "street-address"
+          },
+          {
+            "index": 6,
+            "id": "",
+            "autocomplete": "address-line1"
+          },
+          {
+            "index": 7,
+            "id": "",
+            "autocomplete": "address-line2"
+          },
+          {
+            "index": 10,
+            "id": "",
+            "autocomplete": "address-level2"
+          },
+          {
+            "index": 11,
+            "id": "",
+            "autocomplete": "address-level1"
+          },
+          {
+            "index": 12,
+            "id": "",
+            "autocomplete": "postal-code"
+          },
+          {
+            "index": 13,
+            "id": "",
+            "autocomplete": "country"
+          },
+          {
+            "index": 14,
+            "id": "",
+            "autocomplete": "country-name"
+          },
+          {
+            "index": 15,
+            "id": "",
+            "autocomplete": "email"
+          },
+          {
+            "index": 16,
+            "id": "",
+            "autocomplete": "tel"
+          },
+          {
+            "index": 17,
+            "id": "",
+            "autocomplete": "tel-country-code"
+          },
+          {
+            "index": 18,
+            "id": "",
+            "autocomplete": "tel-national"
+          },
+          {
+            "index": 19,
+            "id": "",
+            "autocomplete": "tel-area-code"
+          },
+          {
+            "index": 20,
+            "id": "",
+            "autocomplete": "tel-local"
+          },
+          {
+            "index": 21,
+            "id": "",
+            "autocomplete": "tel-local-prefix"
+          },
+          {
+            "index": 22,
+            "id": "",
+            "autocomplete": "tel-local-suffix"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "textarea_select.html",
+        "url": "https://luke-chang.github.io/autofill-demo/textarea_select.html",
+        "passed": true,
+        "fieldCount": 9,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "organization",
+            "autocomplete": "organization"
+          },
+          {
+            "index": 1,
+            "id": "street-address",
+            "autocomplete": "street-address"
+          },
+          {
+            "index": 2,
+            "id": "address-level2",
+            "autocomplete": "address-level2"
+          },
+          {
+            "index": 3,
+            "id": "address-level1",
+            "autocomplete": "address-level1"
+          },
+          {
+            "index": 4,
+            "id": "postal-code",
+            "autocomplete": "postal-code"
+          },
+          {
+            "index": 5,
+            "id": "country",
+            "autocomplete": "country"
+          },
+          {
+            "index": 6,
+            "id": "tel",
+            "autocomplete": "tel"
+          },
+          {
+            "index": 7,
+            "id": "email",
+            "autocomplete": "email"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "basic_cc_2.html",
+        "url": "https://luke-chang.github.io/autofill-demo/basic_cc_2.html",
+        "passed": true,
+        "fieldCount": 6,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "",
+            "autocomplete": "cc-name"
+          },
+          {
+            "index": 1,
+            "id": "",
+            "autocomplete": "cc-csc"
+          },
+          {
+            "index": 2,
+            "id": "",
+            "autocomplete": "cc-number"
+          },
+          {
+            "index": 3,
+            "id": "",
+            "autocomplete": "cc-exp-month"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "layout.html",
+        "url": "https://luke-chang.github.io/autofill-demo/layout.html",
+        "passed": true,
+        "fieldCount": 12,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "organization",
+            "autocomplete": "organization"
+          },
+          {
+            "index": 1,
+            "id": "street-address",
+            "autocomplete": "street-address"
+          },
+          {
+            "index": 2,
+            "id": "address-level2",
+            "autocomplete": "address-level2"
+          },
+          {
+            "index": 3,
+            "id": "address-level1",
+            "autocomplete": "address-level1"
+          },
+          {
+            "index": 4,
+            "id": "postal-code",
+            "autocomplete": "postal-code"
+          },
+          {
+            "index": 5,
+            "id": "country",
+            "autocomplete": "country"
+          },
+          {
+            "index": 6,
+            "id": "tel",
+            "autocomplete": "tel"
+          },
+          {
+            "index": 7,
+            "id": "email",
+            "autocomplete": "email"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "layout_cc.html",
+        "url": "https://luke-chang.github.io/autofill-demo/layout_cc.html",
+        "passed": true,
+        "fieldCount": 10,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "",
+            "autocomplete": "cc-name"
+          },
+          {
+            "index": 1,
+            "id": "",
+            "autocomplete": "cc-number"
+          },
+          {
+            "index": 2,
+            "id": "",
+            "autocomplete": "cc-exp-month"
+          },
+          {
+            "index": 3,
+            "id": "",
+            "autocomplete": "cc-exp-year"
+          },
+          {
+            "index": 4,
+            "id": "",
+            "autocomplete": "cc-csc"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "two_forms.html",
+        "url": "https://luke-chang.github.io/autofill-demo/two_forms.html",
+        "passed": true,
+        "fieldCount": 10,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "",
+            "autocomplete": "street-address"
+          },
+          {
+            "index": 1,
+            "id": "",
+            "autocomplete": "address-level2"
+          },
+          {
+            "index": 2,
+            "id": "",
+            "autocomplete": "address-level1"
+          },
+          {
+            "index": 3,
+            "id": "",
+            "autocomplete": "country"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "multiple_sections/section_autocomplete.html",
+        "url": "https://luke-chang.github.io/autofill-demo/multiple_sections/section_autocomplete.html",
+        "passed": true,
+        "fieldCount": 30,
+        "changedFields": [
+          {
+            "index": 2,
+            "id": "street-address-a",
+            "autocomplete": "shipping street-address"
+          },
+          {
+            "index": 3,
+            "id": "address-level2-a",
+            "autocomplete": "shipping address-level2"
+          },
+          {
+            "index": 4,
+            "id": "address-level1-a",
+            "autocomplete": "shipping address-level1"
+          },
+          {
+            "index": 5,
+            "id": "postal-code-a",
+            "autocomplete": "shipping postal-code"
+          },
+          {
+            "index": 6,
+            "id": "country-a",
+            "autocomplete": "shipping country"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "multiple_sections/section_heuristics.html",
+        "url": "https://luke-chang.github.io/autofill-demo/multiple_sections/section_heuristics.html",
+        "passed": true,
+        "fieldCount": 30,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "",
+            "autocomplete": "name"
+          },
+          {
+            "index": 1,
+            "id": "",
+            "autocomplete": "organization"
+          },
+          {
+            "index": 2,
+            "id": "",
+            "autocomplete": "street-address"
+          },
+          {
+            "index": 3,
+            "id": "",
+            "autocomplete": "address-level2"
+          },
+          {
+            "index": 4,
+            "id": "",
+            "autocomplete": "address-level1"
+          },
+          {
+            "index": 5,
+            "id": "",
+            "autocomplete": "postal-code"
+          },
+          {
+            "index": 6,
+            "id": "",
+            "autocomplete": "country"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "billing_shipping.html",
+        "url": "https://luke-chang.github.io/autofill-demo/billing_shipping.html",
+        "passed": true,
+        "fieldCount": 17,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "organization",
+            "autocomplete": "shipping organization"
+          },
+          {
+            "index": 1,
+            "id": "street-address",
+            "autocomplete": "shipping street-address"
+          },
+          {
+            "index": 2,
+            "id": "address-level2",
+            "autocomplete": "shipping address-level2"
+          },
+          {
+            "index": 3,
+            "id": "address-level1",
+            "autocomplete": "shipping address-level1"
+          },
+          {
+            "index": 4,
+            "id": "postal-code",
+            "autocomplete": "shipping postal-code"
+          },
+          {
+            "index": 5,
+            "id": "country",
+            "autocomplete": "shipping country"
+          },
+          {
+            "index": 6,
+            "id": "tel",
+            "autocomplete": "shipping tel"
+          },
+          {
+            "index": 7,
+            "id": "email",
+            "autocomplete": "shipping email"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "ai",
+        "url": "https://www.ai-autofill.com/form-test",
+        "passed": true,
+        "fieldCount": 70,
+        "changedFields": [
+          {
+            "index": 40,
+            "id": "tf-card-number",
+            "autocomplete": "cc-number"
+          },
+          {
+            "index": 41,
+            "id": "tf-card-name",
+            "autocomplete": "cc-name"
+          },
+          {
+            "index": 42,
+            "id": "tf-card-exp-month",
+            "autocomplete": "cc-exp-month"
+          },
+          {
+            "index": 43,
+            "id": "tf-card-exp-year",
+            "autocomplete": "cc-exp-year"
+          },
+          {
+            "index": 44,
+            "id": "tf-cvv",
+            "autocomplete": "cc-csc"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "ai-address",
+        "url": "https://www.ai-autofill.com/form-test",
+        "passed": true,
+        "fieldCount": 70,
+        "changedFields": [
+          {
+            "index": 1,
+            "id": "tf-first-name",
+            "autocomplete": "given-name"
+          },
+          {
+            "index": 2,
+            "id": "tf-middle-name",
+            "autocomplete": "additional-name"
+          },
+          {
+            "index": 3,
+            "id": "tf-last-name",
+            "autocomplete": "family-name"
+          },
+          {
+            "index": 4,
+            "id": "tf-full-name",
+            "autocomplete": "name"
+          },
+          {
+            "index": 5,
+            "id": "tf-email",
+            "autocomplete": "email"
+          },
+          {
+            "index": 6,
+            "id": "tf-phone",
+            "autocomplete": "tel"
+          },
+          {
+            "index": 7,
+            "id": "tf-home-phone",
+            "autocomplete": "tel-national"
+          },
+          {
+            "index": 8,
+            "id": "tf-work-phone",
+            "autocomplete": ""
+          },
+          {
+            "index": 17,
+            "id": "tf-address1",
+            "autocomplete": "address-line1"
+          },
+          {
+            "index": 18,
+            "id": "tf-address2",
+            "autocomplete": "address-line2"
+          },
+          {
+            "index": 19,
+            "id": "tf-city",
+            "autocomplete": "address-level2"
+          },
+          {
+            "index": 20,
+            "id": "tf-state",
+            "autocomplete": "address-level1"
+          },
+          {
+            "index": 21,
+            "id": "tf-country",
+            "autocomplete": "country"
+          },
+          {
+            "index": 22,
+            "id": "tf-zip",
+            "autocomplete": "postal-code"
+          },
+          {
+            "index": 23,
+            "id": "tf-company",
+            "autocomplete": "organization"
+          }
+        ],
+        "ariaReadonlyFilled": null
+      },
+      {
+        "case": "readonly",
+        "url": "https://autofill-audit.example.test/readonly",
+        "passed": true,
+        "fieldCount": 6,
+        "changedFields": [
+          {
+            "index": 0,
+            "id": "number",
+            "autocomplete": "cc-number"
+          },
+          {
+            "index": 3,
+            "id": "year",
+            "autocomplete": "cc-exp-year"
+          },
+          {
+            "index": 4,
+            "id": "aria",
+            "autocomplete": "cc-exp-month"
+          }
+        ],
+        "ariaReadonlyFilled": true
+      }
+    ]
+  },
+  "metadata": {
+    "supportedFieldsPerApi": 181,
+    "negativeLabelsPerApi": 11,
+    "apis": [
+      29,
+      34
+    ]
+  },
+  "cleanup": [
+    {
+      "serial": "127.0.0.1:16384",
+      "restoredSettings": {
+        "autofill_service": "null",
+        "enabled_accessibility_services": "null",
+        "accessibility_enabled": "0",
+        "default_input_method": "com.sohu.inputmethod.sogou.chuizi/com.sohu.inputmethod.sogou.SogouIME"
+      },
+      "removed": [
+        "takagi.ru.monica.identitymain334.m3e.test",
+        "takagi.ru.monica.identitymain334.m3e",
+        "takagi.ru.monica.identityfd334.m3e.test",
+        "takagi.ru.monica.identityfd334.m3e"
+      ],
+      "originalUsersRetained": true,
+      "displayRestored": true,
+      "emulatorLeftRunning": true
+    },
+    {
+      "serial": "emulator-5556",
+      "restoredSettings": {
+        "autofill_service": "com.google.android.gms/.autofill.service.AutofillService",
+        "enabled_accessibility_services": "null",
+        "accessibility_enabled": "0",
+        "default_input_method": "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"
+      },
+      "removed": [
+        "takagi.ru.monica.identitymain334.m3e.test",
+        "takagi.ru.monica.identitymain334.m3e",
+        "takagi.ru.monica.identityfd334.m3e.test",
+        "takagi.ru.monica.identityfd334.m3e"
+      ],
+      "originalUsersRetained": true,
+      "displayRestored": true,
+      "emulatorLeftRunning": true
+    }
+  ],
+  "limitations": [
+    "Synthetic Debug emulators, not physical/OEM/Chrome/R8 coverage",
+    "API32 PIN-required dynamic accessibility picker skipped",
+    "FD grouped inline suggestion did not pass reliably on current Gboard; dropdown/manual paths passed",
+    "ARIA-only readonly can be filled when provider omits its effective semantics",
+    "Initial failures and environment crashes retained; counts are distinct methods with successful invocations, not a single all-green batch"
+  ]
+}

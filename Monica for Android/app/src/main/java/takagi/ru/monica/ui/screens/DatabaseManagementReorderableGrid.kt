@@ -1,8 +1,11 @@
 package takagi.ru.monica.ui.screens
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -21,6 +24,7 @@ import takagi.ru.monica.ui.components.MonicaTileGrid
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 
 /** Database handles are dragged by identity, never by grid indexes (the count is a header). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun <T> DatabaseManagementReorderableGrid(
     databases: List<T>,
@@ -36,6 +40,7 @@ internal fun <T> DatabaseManagementReorderableGrid(
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val haptic = rememberHapticFeedback()
+    val motion = databaseManagementMotionEnabled()
     val latestSave by rememberUpdatedState(onReorder)
     val ids = databases.map(idOf)
     val lookup = databases.associateBy(idOf)
@@ -71,24 +76,52 @@ internal fun <T> DatabaseManagementReorderableGrid(
     MonicaTileGrid(
         state = state,
         columns = GridCells.Adaptive(156.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
         modifier = modifier.testTag(testTag),
     ) {
         item(key = "database-count", span = { GridItemSpan(maxLineSpan) }) {
-            Column {
-                Text(stringResource(R.string.mdbx_ui_database_count, databases.size),
-                    Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp),
-                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (failed) Text(stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                DatabaseManagementSectionHeader(
+                    title = stringResource(R.string.mdbx_ui_database_count, databases.size),
+                    modifier = Modifier.padding(top = 0.dp, bottom = 4.dp),
+                )
+                if (failed) {
+                    Text(
+                        text = stringResource(R.string.save_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 6.dp),
+                    )
+                }
             }
         }
         items(ordered, key = idOf, contentType = { "database" }) { database ->
             ReorderableItem(reorder, key = idOf(database), enabled = !saving) { dragging ->
-                val elevation by animateDpAsState(if (dragging) 8.dp else 0.dp, label = "database_drag_elevation")
-                tile(database, Modifier.graphicsLayer { shadowElevation = elevation.toPx() }
-                    .longPressDraggableHandle(enabled = !saving,
-                        onDragStarted = { haptic.performLongPress() }, onDragStopped = { saveOrder() }),
-                    reorder.isAnyItemDragging)
+                val elevation by animateDpAsState(
+                    targetValue = if (dragging) 10.dp else 0.dp,
+                    animationSpec = if (motion) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+                    label = "database_drag_elevation"
+                )
+                val scale by animateFloatAsState(
+                    targetValue = if (dragging) 1.03f else 1f,
+                    animationSpec = if (motion) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+                    label = "database_drag_scale"
+                )
+                tile(
+                    database,
+                    Modifier
+                        .graphicsLayer {
+                            shadowElevation = elevation.toPx()
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .longPressDraggableHandle(
+                            enabled = !saving,
+                            onDragStarted = { haptic.performLongPress() },
+                            onDragStopped = { saveOrder() }
+                        ),
+                    reorder.isAnyItemDragging
+                )
             }
         }
     }

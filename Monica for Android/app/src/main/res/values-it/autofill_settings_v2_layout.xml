@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_section_sources">Origini dati</string>
+    <string name="autofill_section_exclusions">Esclusioni e blocchi</string>
+    <string name="autofill_status_compatibility_count">%1$d avvisi</string>
+    <string name="autofill_status_notices_title">Avvisi di compatibilità</string>
+    <string name="autofill_status_recommendations_title">Passaggi consigliati</string>
+    <string name="autofill_section_expand">Espandi %1$s</string>
+    <string name="autofill_section_collapse">Comprimi %1$s</string>
+    <string name="autofill_active_count">%1$d/%2$d attivi</string>
+</resources>

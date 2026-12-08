@@ -1,43 +1,50 @@
 package takagi.ru.monica.ui.screens
 
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Password
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.text.Normalizer
 import takagi.ru.monica.R
-import takagi.ru.monica.ui.components.MonicaExpandableContent
-import takagi.ru.monica.ui.components.MonicaExpansionChevron
 import takagi.ru.monica.data.MdbxUnlockMethod
+import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.viewmodel.MdbxKeyFileSelection
 import takagi.ru.monica.viewmodel.MdbxViewModel
-import java.text.Normalizer
 
 internal sealed class ConnectionState {
     data object NotTested : ConnectionState()
@@ -53,10 +60,12 @@ internal fun MdbxVaultNameField(
     modifier: Modifier = Modifier
 ) {
     OutlinedTextField(
+        saveTextState = false,
         shape = MdbxFieldShape,
         value = vaultName,
         onValueChange = onVaultNameChange,
         label = { Text(stringResource(R.string.mdbx_vault_name)) },
+        leadingIcon = { Icon(Icons.Default.Label, contentDescription = null) },
         singleLine = true,
         modifier = modifier.fillMaxWidth()
     )
@@ -66,10 +75,12 @@ internal fun MdbxVaultNameField(
 internal fun MdbxMasterPasswordField(masterPassword: String, onMasterPasswordChange: (String) -> Unit, enabled: Boolean = true) {
     var showMasterPassword by remember { mutableStateOf(false) }
     OutlinedTextField(
+        saveTextState = false,
         shape = MdbxFieldShape,
         value = masterPassword,
         onValueChange = onMasterPasswordChange,
         label = { Text(stringResource(R.string.mdbx_master_password)) },
+        leadingIcon = { Icon(Icons.Default.Password, contentDescription = null) },
         visualTransformation = if (showMasterPassword) VisualTransformation.None
             else PasswordVisualTransformation(),
         trailingIcon = {
@@ -95,7 +106,6 @@ internal fun MdbxPasswordFieldSection(
     onConfirmPasswordChange: (String) -> Unit,
     passwordRequired: Boolean
 ) {
-    val strings = rememberScreenStrings()
     var showConfirmPassword by remember { mutableStateOf(false) }
 
     val normalizedMasterPassword = remember(masterPassword) {
@@ -106,13 +116,14 @@ internal fun MdbxPasswordFieldSection(
     }
 
     MdbxMasterPasswordField(masterPassword, onMasterPasswordChange, passwordRequired)
-    Spacer(modifier = Modifier.height(8.dp))
 
     OutlinedTextField(
+        saveTextState = false,
         shape = MdbxFieldShape,
         value = confirmPassword,
         onValueChange = onConfirmPasswordChange,
         label = { Text(stringResource(R.string.mdbx_confirm_password)) },
+        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
         visualTransformation = if (showConfirmPassword) VisualTransformation.None
             else PasswordVisualTransformation(),
         trailingIcon = {
@@ -134,6 +145,7 @@ internal fun MdbxPasswordFieldSection(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MdbxUnlockMethodSection(
     unlockMethod: MdbxUnlockMethod,
@@ -143,6 +155,20 @@ internal fun MdbxUnlockMethodSection(
 ) {
     val strings = rememberScreenStrings()
     var expanded by remember { mutableStateOf(false) }
+    val motion = rememberDatabaseManagementExpansionMotion(expanded)
+    val motionEnabled = databaseManagementMotionEnabled()
+    val colors = MaterialTheme.colorScheme
+    val colorSpec = if (motionEnabled) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
+    val containerBg by animateColorAsState(
+        targetValue = if (embedded) {
+            databaseManagementTintedInnerTileColor(emphasized = expanded)
+        } else {
+            databaseManagementTintedCardSurfaceColor(expanded = expanded)
+        },
+        animationSpec = colorSpec,
+        label = "mdbxUnlockContainerBg",
+    )
+
     val methods = buildList {
         add(Triple(MdbxUnlockMethod.MASTER_PASSWORD, Icons.Default.Key, strings.get(R.string.mdbx_ui_unlock_password_description)))
         add(Triple(MdbxUnlockMethod.KEY_FILE, Icons.Default.VpnKey, strings.get(R.string.mdbx_ui_unlock_keyfile_description)))
@@ -164,70 +190,134 @@ internal fun MdbxUnlockMethodSection(
         MdbxUnlockMethod.DEVICE_KEY to strings.get(R.string.mdbx_ui_unlock_device_key)
     )
     val selected = methods.firstOrNull { it.first == unlockMethod } ?: methods.first()
+    val headerShape = if (embedded) MdbxFieldShape else MdbxPanelShape
 
     val content: @Composable ColumnScope.() -> Unit = {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-        ) {
-            ListItem(
-                headlineContent = { Text(strings.get(R.string.mdbx_ui_unlock_method), fontWeight = FontWeight.SemiBold) },
-                supportingContent = {
-                    Text("${titles[selected.first]} · ${selected.third}")
-                },
-                leadingContent = {
-                    MdbxIconBadge(selected.second)
-                },
-                trailingContent = {
-                    MonicaExpansionChevron(
-                        expanded = expanded,
-                        contentDescription = if (expanded) strings.get(R.string.mdbx_ui_collapse_unlock_methods) else strings.get(R.string.mdbx_ui_expand_unlock_methods)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .mdbxClickable(shape = headerShape) { expanded = !expanded }
+                    .heightIn(min = 68.dp)
+                    .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                DatabaseManagementMorphingMedallion(
+                    icon = selected.second,
+                    containerColor = if (expanded) colors.primaryContainer else colors.secondaryContainer.copy(alpha = 0.65f),
+                    contentColor = if (expanded) colors.onPrimaryContainer else colors.primary,
+                    fromPolygon = MaterialShapes.Circle,
+                    toPolygon = MaterialShapes.Cookie6Sided,
+                    progress = { motion.expressiveProgress() },
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = strings.get(R.string.mdbx_ui_unlock_method),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                        modifier = Modifier.databaseManagementHeaderMotion(motion, title = true),
                     )
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.fillMaxWidth().mdbxClickable(
-                    shape = if (embedded) MdbxFieldShape else MdbxPanelShape
-                ) { expanded = !expanded }
-            )
-            MonicaExpandableContent(expanded = expanded) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    methods.forEach { (method, icon, description) ->
-                        ListItem(
-                            headlineContent = {
-                                Text(
-                                    titles[method].orEmpty(),
-                                    fontWeight = if (unlockMethod == method) FontWeight.SemiBold else FontWeight.Normal
-                                )
+                    Text(
+                        text = "${titles[selected.first]} · ${selected.third}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.databaseManagementHeaderMotion(motion, depth = 0),
+                    )
+                }
+                DatabaseManagementTogglePill(
+                    expanded = expanded,
+                    motion = motion,
+                    contentDescription = if (expanded) {
+                        strings.get(R.string.mdbx_ui_collapse_unlock_methods)
+                    } else {
+                        strings.get(R.string.mdbx_ui_expand_unlock_methods)
+                    },
+                )
+            }
+            DatabaseManagementExpandableBody(motion = motion) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)
+                        .databaseManagementStaggerEntrance(motion, stage = 0),
+                    verticalArrangement = Arrangement.spacedBy(DatabaseManagementGroupSpacing),
+                ) {
+                    methods.forEachIndexed { index, (method, icon, description) ->
+                        val isSelected = unlockMethod == method
+                        val optionShape = settingsSectionItemShape(index, methods.size)
+                        val optionBg by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                colors.secondaryContainer
+                            } else if (embedded) {
+                                databaseManagementCardSurfaceColor()
+                            } else {
+                                databaseManagementInnerTileColor()
                             },
-                            supportingContent = { Text(description) },
-                            leadingContent = {
-                                Icon(
-                                    icon,
-                                    contentDescription = null,
-                                    tint = if (unlockMethod == method) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            trailingContent = {
-                                RadioButton(
-                                    selected = unlockMethod == method,
-                                    onClick = null
-                                )
-                            },
-                            colors = ListItemDefaults.colors(
-                                containerColor = if (unlockMethod == method) MaterialTheme.colorScheme.secondaryContainer
-                                    else MaterialTheme.colorScheme.surfaceContainer
-                            ),
-                            modifier = Modifier.fillMaxWidth().clip(MdbxFieldShape).selectable(
-                                selected = unlockMethod == method,
-                                interactionSource = null,
-                                indication = ripple(color = MaterialTheme.colorScheme.primary),
-                                role = Role.RadioButton,
-                                onClick = {
-                                    onUnlockMethodChange(method)
-                                    expanded = false
-                                }
-                            )
+                            animationSpec = colorSpec,
+                            label = "mdbxUnlockOptionBg_${method.name}",
                         )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = optionShape,
+                            color = optionBg,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(optionShape)
+                                    .selectable(
+                                        selected = isSelected,
+                                        interactionSource = null,
+                                        indication = ripple(color = colors.primary),
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            onUnlockMethodChange(method)
+                                            expanded = false
+                                        }
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = titles[method].orEmpty(),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSelected) colors.onSecondaryContainer else colors.onSurface,
+                                    )
+                                    Text(
+                                        text = description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isSelected) {
+                                            colors.onSecondaryContainer.copy(alpha = 0.85f)
+                                        } else {
+                                            colors.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                                RadioButton(
+                                    selected = isSelected,
+                                    onClick = null,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -238,17 +328,18 @@ internal fun MdbxUnlockMethodSection(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MdbxFieldShape,
-            color = MaterialTheme.colorScheme.surfaceContainer
+            color = containerBg,
         ) { Column(content = content) }
     } else {
         MdbxCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            colors = CardDefaults.cardColors(containerColor = containerBg),
             content = content
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MdbxKeyFileSection(
     keyFile: MdbxKeyFileSelection?,
@@ -259,81 +350,117 @@ internal fun MdbxKeyFileSection(
     embedded: Boolean = false
 ) {
     val strings = rememberScreenStrings()
-    if (!keyFileRequired) return
-
-    val content: @Composable ColumnScope.() -> Unit = {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ListItem(
-                headlineContent = {
-                    Text(
-                        keyFile?.name ?: strings.get(R.string.mdbx_ui_mdbx_keyfile),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                supportingContent = {
-                    if (keyFile != null) {
-                        MdbxStatusPill("SHA-256 ${keyFile.shortFingerprint}…", Icons.Default.Fingerprint)
-                    } else {
-                        Text(strings.get(R.string.mdbx_ui_keyfile_description))
-                    }
-                },
-                leadingContent = {
-                    Icon(
-                        Icons.Default.Key,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp)
-                    )
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-            )
-            Row(
+    val colors = MaterialTheme.colorScheme
+    DatabaseManagementAnimatedReveal(visible = keyFileRequired) {
+        val stacked = LocalDensity.current.fontScale > 1.3f
+        val content: @Composable ColumnScope.() -> Unit = {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedButton(
-                    onClick = onPickKeyFile,
-                    modifier = Modifier.weight(1f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(strings.get(R.string.select))
+                    MdbxIconBadge(
+                        icon = Icons.Default.Key,
+                        tint = colors.onSecondaryContainer,
+                        containerColor = colors.secondaryContainer,
+                        expressiveShape = MaterialShapes.Cookie6Sided.toShape(),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = keyFile?.name ?: strings.get(R.string.mdbx_ui_mdbx_keyfile),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (keyFile != null) {
+                            MdbxStatusPill("SHA-256 ${keyFile.shortFingerprint}…", Icons.Default.Fingerprint, emphasized = true)
+                        } else {
+                            Text(
+                                text = strings.get(R.string.mdbx_ui_keyfile_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
-                Button(
-                    onClick = onGenerateKeyFile,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(strings.get(R.string.generator_generate))
+                if (stacked) {
+                    Column(verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                        DatabaseManagementConnectedActionButton(
+                            label = strings.get(R.string.select),
+                            icon = Icons.Rounded.FolderOpen,
+                            radii = DatabaseManagementCornerRadii.vertical(first = true, last = false, outer = 22.dp, inner = 8.dp),
+                            containerColor = colors.secondaryContainer,
+                            contentColor = colors.onSecondaryContainer,
+                            onClick = onPickKeyFile,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        DatabaseManagementConnectedActionButton(
+                            label = strings.get(R.string.generator_generate),
+                            icon = Icons.Rounded.AutoAwesome,
+                            radii = DatabaseManagementCornerRadii.vertical(first = false, last = true, outer = 22.dp, inner = 8.dp),
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary,
+                            onClick = onGenerateKeyFile,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+                    ) {
+                        DatabaseManagementConnectedActionButton(
+                            label = strings.get(R.string.select),
+                            icon = Icons.Rounded.FolderOpen,
+                            radii = DatabaseManagementCornerRadii.horizontalConnected(first = true, last = false, outer = 22.dp, inner = 8.dp),
+                            containerColor = colors.secondaryContainer,
+                            contentColor = colors.onSecondaryContainer,
+                            onClick = onPickKeyFile,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                        DatabaseManagementConnectedActionButton(
+                            label = strings.get(R.string.generator_generate),
+                            icon = Icons.Rounded.AutoAwesome,
+                            radii = DatabaseManagementCornerRadii.horizontalConnected(first = false, last = true, outer = 22.dp, inner = 8.dp),
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary,
+                            onClick = onGenerateKeyFile,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
                 }
-            }
-            keyFileError?.let { error ->
-                Text(
-                    error,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+                keyFileError?.let { error ->
+                    Text(
+                        text = error,
+                        color = colors.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         }
-    }
-    if (embedded) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MdbxFieldShape,
-            color = MaterialTheme.colorScheme.surfaceContainer
-        ) { Column(content = content) }
-    } else {
-        MdbxCard(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            content = content
-        )
+        if (embedded) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MdbxFieldShape,
+                color = databaseManagementInnerTileColor(),
+            ) { Column(content = content) }
+        } else {
+            MdbxCard(modifier = Modifier.fillMaxWidth(), content = content)
+        }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MdbxOperationFeedback(operationState: MdbxViewModel.OperationState) {
     val message = when (operationState) {
@@ -342,18 +469,38 @@ internal fun MdbxOperationFeedback(operationState: MdbxViewModel.OperationState)
         else -> return
     }
     val isError = operationState is MdbxViewModel.OperationState.Error
+    val colors = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.fillMaxWidth(), shape = MdbxFieldShape,
-        color = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = if (isError) colors.errorContainer else colors.secondaryContainer,
+        contentColor = if (isError) colors.onErrorContainer else colors.onSecondaryContainer
     ) {
-        Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(if (isError) Icons.Default.Error else Icons.Default.CheckCircle, contentDescription = null)
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                modifier = Modifier.size(32.dp),
+                shape = if (isError) MaterialShapes.SoftBurst.toShape() else MaterialShapes.Cookie6Sided.toShape(),
+                color = if (isError) colors.error else colors.primary,
+                contentColor = if (isError) colors.onError else colors.onPrimary,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (isError) Icons.Default.Error else Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
             Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MdbxWebDavConnectionSection(
     serverUrl: String,
@@ -367,7 +514,9 @@ internal fun MdbxWebDavConnectionSection(
     connectionState: ConnectionState,
     onTestConnection: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     OutlinedTextField(
+        saveTextState = false,
         shape = MdbxFieldShape,
         value = serverUrl,
         onValueChange = onServerUrlChange,
@@ -379,19 +528,23 @@ internal fun MdbxWebDavConnectionSection(
     )
 
     OutlinedTextField(
+        saveTextState = false,
         shape = MdbxFieldShape,
         value = username,
         onValueChange = onUsernameChange,
         label = { Text(stringResource(R.string.mdbx_webdav_username)) },
+        leadingIcon = { Icon(Icons.Default.Person, null) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
 
     OutlinedTextField(
+        saveTextState = false,
         shape = MdbxFieldShape,
         value = password,
         onValueChange = onPasswordChange,
         label = { Text(stringResource(R.string.mdbx_webdav_password)) },
+        leadingIcon = { Icon(Icons.Default.Lock, null) },
         visualTransformation = if (showPassword) VisualTransformation.None
             else PasswordVisualTransformation(),
         trailingIcon = {
@@ -407,42 +560,49 @@ internal fun MdbxWebDavConnectionSection(
         modifier = Modifier.fillMaxWidth()
     )
 
-    Button(
-        onClick = onTestConnection,
+    DatabaseManagementConnectedActionButton(
+        label = when (connectionState) {
+            is ConnectionState.Connected -> stringResource(R.string.mdbx_connection_success)
+            else -> stringResource(R.string.mdbx_test_connection)
+        },
+        icon = when (connectionState) {
+            is ConnectionState.Connected -> Icons.Default.CheckCircle
+            else -> Icons.Rounded.Sync
+        },
+        radii = DatabaseManagementCornerRadii.uniform(24.dp),
         enabled = serverUrl.isNotBlank() && username.isNotBlank() &&
             password.isNotBlank() && connectionState !is ConnectionState.Testing,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        when (connectionState) {
-            is ConnectionState.Testing -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.mdbx_test_connection))
-            }
-            is ConnectionState.Connected -> {
-                Icon(Icons.Default.CheckCircle, null, Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.mdbx_connection_success))
-            }
-            else -> Text(stringResource(R.string.mdbx_test_connection))
-        }
-    }
+        busy = connectionState is ConnectionState.Testing,
+        minHeight = 52.dp,
+        containerColor = if (connectionState is ConnectionState.Connected) {
+            colors.primaryContainer
+        } else {
+            colors.primary
+        },
+        contentColor = if (connectionState is ConnectionState.Connected) {
+            colors.onPrimaryContainer
+        } else {
+            colors.onPrimary
+        },
+        onClick = onTestConnection,
+        modifier = Modifier.fillMaxWidth(),
+    )
 
-    if (connectionState is ConnectionState.Connected) {
+    DatabaseManagementAnimatedReveal(visible = connectionState is ConnectionState.Connected) {
         Text(
             stringResource(R.string.mdbx_remote_move_hint),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = colors.onSurfaceVariant
         )
-    } else if (connectionState is ConnectionState.Failed) {
-        Text(
-            "${stringResource(R.string.mdbx_connection_failed)}: ${connectionState.error}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error
-        )
+    }
+
+    DatabaseManagementAnimatedReveal(visible = connectionState is ConnectionState.Failed) {
+        val failed = connectionState as? ConnectionState.Failed
+        if (failed != null) {
+            DatabaseManagementAlertBanner(
+                title = stringResource(R.string.mdbx_connection_failed),
+                supporting = failed.error,
+            )
+        }
     }
 }

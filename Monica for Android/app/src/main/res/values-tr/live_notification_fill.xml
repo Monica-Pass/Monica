@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">Otomatik doldurma kullanılabilir</string>
     <string name="live_notification_action">Seçenekleri görmek için dokunun</string>
     <string name="live_notification_setup_message">Bildirimden doldurmak için erişilebilirlik ayarlarında Monica uygulamasını etkinleştirin. Ardından asıl alana dönüp yeni bir bildirime dokunun. Klavye otomatik doldurması bu hizmeti gerektirmez.</string>
+    <string name="live_notification_return_to_form">Forma dön</string>
+    <string name="live_notification_system_fill_hint">Başka bir alan seçin, ardından sistem otomatik doldurma önerilerinden Monica’yı seçin.</string>
 </resources>

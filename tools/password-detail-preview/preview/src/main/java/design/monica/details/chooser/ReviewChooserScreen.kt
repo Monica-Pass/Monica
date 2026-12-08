@@ -1,0 +1,283 @@
+package design.monica.details.chooser
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import design.monica.details.components.scenarioIcon
+import design.monica.details.model.DesignVariant
+import design.monica.details.model.ScenarioId
+import design.monica.details.theme.colorSchemeFor
+
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
+@Composable
+fun ReviewChooserScreen(
+    selectedScenario: ScenarioId,
+    onSelectScenario: (ScenarioId) -> Unit,
+    darkTheme: Boolean,
+    onToggleDark: (Boolean) -> Unit,
+    fontScale: Float,
+    onSelectFontScale: (Float) -> Unit,
+    rtl: Boolean,
+    onToggleRtl: (Boolean) -> Unit,
+    onOpenVariant: (DesignVariant) -> Unit,
+) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            LargeTopAppBar(
+                title = {
+                    Column {
+                        Text("密码详情页设计方案")
+                        Text(
+                            text = "Material 3 Expressive · 4 套方向 × 8 类场景",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Scenario selector
+            item("scenarios") {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("选择预览场景", style = MaterialTheme.typography.titleSmall)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ScenarioId.entries.forEach { scenario ->
+                                FilterChip(
+                                    selected = selectedScenario == scenario,
+                                    onClick = { onSelectScenario(scenario) },
+                                    label = { Text(scenario.shortLabelZh) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = scenarioIcon(scenario),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Display environment switches
+            item("env_controls") {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("环境参数", style = MaterialTheme.typography.titleSmall)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(
+                                selected = darkTheme,
+                                onClick = { onToggleDark(!darkTheme) },
+                                label = { Text(if (darkTheme) "深色模式" else "浅色模式") },
+                                leadingIcon = {
+                                    Icon(
+                                        if (darkTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                                        null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                            )
+                            listOf(1.0f to "1.0x", 1.3f to "1.3x", 1.5f to "1.5x").forEach { (scale, label) ->
+                                FilterChip(
+                                    selected = kotlin.math.abs(fontScale - scale) < 0.05f,
+                                    onClick = { onSelectFontScale(scale) },
+                                    label = { Text("字号 $label") },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.TextFields, null, modifier = Modifier.size(16.dp))
+                                    },
+                                )
+                            }
+                            FilterChip(
+                                selected = rtl,
+                                onClick = { onToggleRtl(!rtl) },
+                                label = { Text("RTL 布局") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.SwapHoriz, null, modifier = Modifier.size(16.dp))
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Four design variant cards
+            item("variants_title") {
+                Text(
+                    text = "四套视觉方向（点击进入当前「${selectedScenario.shortLabelZh}」详情）",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            items(DesignVariant.entries, key = { it.index }) { variant ->
+                val previewScheme = colorSchemeFor(variant, darkTheme)
+                val badgeShape = when (variant) {
+                    DesignVariant.ATELIER_CAPSULE -> MaterialShapes.Cookie9Sided.toShape()
+                    DesignVariant.PRISM_DECK -> MaterialShapes.Clover4Leaf.toShape()
+                    DesignVariant.FOLIO_SHEET -> MaterialShapes.Sunny.toShape()
+                    DesignVariant.OBSIDIAN_VAULT -> MaterialShapes.Gem.toShape()
+                }
+                Surface(
+                    onClick = { onOpenVariant(variant) },
+                    shape = RoundedCornerShape(24.dp),
+                    color = previewScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, previewScheme.outlineVariant.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Surface(
+                            shape = badgeShape,
+                            color = previewScheme.primary,
+                            contentColor = previewScheme.onPrimary,
+                            modifier = Modifier.size(52.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "${variant.index}",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "${variant.nameZh} · ${variant.nameEn}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = previewScheme.onSurface,
+                                )
+                            }
+                            Text(
+                                text = variant.taglineZh,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = previewScheme.primary,
+                            )
+                            Text(
+                                text = variant.summaryZh,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = previewScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SwatchDot(previewScheme.primary)
+                                SwatchDot(previewScheme.primaryContainer)
+                                SwatchDot(previewScheme.tertiary)
+                                SwatchDot(previewScheme.inverseSurface)
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = previewScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwatchDot(color: Color) {
+    Box(
+        modifier = Modifier
+            .size(14.dp)
+            .clip(CircleShape)
+            .background(color),
+    )
+}

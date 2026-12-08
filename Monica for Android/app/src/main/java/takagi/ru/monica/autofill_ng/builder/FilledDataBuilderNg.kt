@@ -107,7 +107,7 @@ class FilledDataBuilderNg(
                     .mapIndexed { index, row -> row.first.id to index + 1 } }.toMap()
             val ciphers = resolved.map { (entry, cipher) ->
                 numbers[entry.id]?.let { number ->
-                    cipher.copy(subtitle = listOf(cipher.subtitle, context.getString(takagi.ru.monica.R.string.project_credential_password_number, number))
+                    cipher.copy(subtitle = listOf(context.getString(takagi.ru.monica.R.string.project_credential_password_number, number), cipher.subtitle)
                         .filter { it.isNotBlank() }.joinToString(" · "))
                 } ?: cipher
             }

@@ -3,6 +3,7 @@ package takagi.ru.monica.passkey.hardware
 import android.content.res.Configuration
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Column
@@ -105,7 +106,7 @@ class HardwarePasskeyOptInUiTest {
         var hardwarePage by mutableStateOf(true)
         var dark by mutableStateOf(false)
         compose.setContent {
-            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration,
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides compose.activity, LocalContext provides localized, LocalConfiguration provides configuration,
                 LocalResources provides localized.resources,
                 LocalDensity provides Density(LocalDensity.current.density, scale)) {
                 MonicaTheme(darkTheme = dark) {
@@ -150,7 +151,7 @@ class HardwarePasskeyOptInUiTest {
         compose.setContent {
             nav = rememberNavController()
             val navigation = rememberSettingsSearchNavigation(nav)
-            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration,
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides compose.activity, LocalContext provides localized, LocalConfiguration provides configuration,
                 LocalResources provides localized.resources, LocalSettingsSearchNavigation provides navigation) {
                 MonicaTheme {
                     NavHost(navController = nav, startDestination = "hardware-search-test") {

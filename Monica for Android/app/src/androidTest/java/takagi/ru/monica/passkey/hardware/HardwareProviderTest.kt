@@ -55,7 +55,7 @@ class HardwareProviderTest {
     @Test fun fakeDelegatedOriginWithMonicaCertificateIsRejected() {
         val pkg = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
         val caller = androidx.credentials.provider.CallingAppInfo(context.packageName, pkg.signingInfo!!, "https://example.com")
-        assertThrows(IllegalStateException::class.java) { HardwareRequestOrigin.resolve(context, caller, "example.com", ByteArray(32)) }
+        assertEquals(HardwareRequestFailure.BROWSER_NOT_TRUSTED, assertThrows(HardwareRequestException::class.java) { HardwareRequestOrigin.resolve(context, caller, "example.com", ByteArray(32)) }.failure)
     }
 
     @Test fun forwardingPreservesFrameworkCallerAndHashAndRejectsPlatformOnlyOrMissingRequests() {

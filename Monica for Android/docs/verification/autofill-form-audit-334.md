@@ -1,0 +1,34 @@
+# Autofill form audit — 1.0.334
+
+## Changes
+
+- Reject disabled AssistStructure nodes and HTML `readonly` / `disabled` controls in both parser admission and final typed-value construction. HTML boolean attributes remain true even when spelled `false`; ARIA flags are respected when present in the structure.
+- Keep explicit credit-card focus in its card block even when a single HTML form also contains profile, address and registration fields. The live AI Autofill playground previously opened the billing-address category from card-number focus. A parser regression failed on API 29 and 34 before the fix.
+- Explain missing accessibility or missing target IDs separately from an actual item-type mismatch. A synthetic notification/card flow reproduced the contradictory card-versus-card message. Copy remains available; enabling accessibility follows the existing confirmation flow.
+
+Single-field identity enhancement stays opt-in and off by default. Its exception requires an explicitly marked, focused and visible identity field. This work does not broaden heuristic single-field admission, bypass origin matching or weaken authentication, session revocation or cancellation.
+
+## Public websites and fixtures
+
+The real Android Autofill framework filled remote pages in a separate test-APK WebView process on MuMu API 35/x86_64. JavaScript only inspected metadata/values and located fields; it never assigned field values. Touch focus, actual Monica selection/authentication, typed AutofillValues and DOM results were exercised. All credentials and wallet data were synthetic. No form was submitted to either public site.
+
+Both editions passed 15 scenarios: 12 Luke forms, two AI playground selections (card and address), and one local malformed-form negative fixture. See the adjacent results JSON for per-page changed field counts and checks. The Luke `name_utils` page is a name-conversion utility; its metadata was inventoried, but it was not counted as an end-to-end form fill.
+
+- [AI Autofill playground](https://www.ai-autofill.com/form-test): five card fields filled (number, holder, month, year, CVV), with non-card fields unchanged. Address selection filled 15 name/contact/address/company fields and left card/password fields and consent/preferences unchanged.
+- [Luke Autofill Demo](https://luke-chang.github.io/autofill-demo/): basic/address/name parts, all autocomplete fields, textarea/select, card text/select layouts, different field widths, repeated card/address blocks, explicit shipping/billing sections and multiple forms. Expected changed values and inactive sections were checked; no cross-section filling occurred in these scenarios.
+- Malformed fixture: HTML disabled, readonly and hidden fields remained unchanged. **ARIA-only readonly was still filled by the tested WebView**, which did not convey an effective readonly target. The parser rejects ARIA flags when supplied, but cannot infer attributes omitted by a provider. ARIA is not equivalent to an actual readonly HTML control.
+- Public metadata replay: 181 supported explicit field cases and 11 unrelated labels on each of API 29 and 34. Search/coupon/order/tracking/security-answer/income/age/notes/website/birthday/appointment fields did not become credentials or payment targets. Metadata replay is separate from device testing.
+
+Representative synthetic screenshots were inspected locally (card values, shipping/billing separation, missing-channel dialog); images are not committed. The first dialog screenshot caught its entrance animation and was excluded from final visual acceptance.
+
+## Evidence and limitations
+
+Final JVM: 477 tests, zero failures/errors/skips. Device: 56/57 planned methods obtained a passing invocation; this is not a single all-green batch. Both editions passed 15/15 website scenarios. Detailed receipts are in the adjacent JSON. Device coverage includes opt-in on/off, dynamic native/WebView forms, cancellation/lock, native/web login, new/current password roles, multi-account password/OTP pairing, typed wallet fields, search/OTP exclusions, notification/accessibility destinations and revocation, and native/web save/update paths.
+
+Failed attempts are retained locally. Harness corrections covered native all-caps buttons, stale accessibility nodes, actual URL navigation instead of `loadDataWithBaseURL` omitting the origin, asynchronous scrolling, masked password text, split account/password labels, authentication and off-screen dropdown actions. Assertions on filled values, untouched fields and saved data were preserved. No missing origin was worked around in production. One intermediate F-Droid build was excluded because its source snapshot changed during compilation; final receipts freeze and verify all changed paths.
+
+MuMu's `system_server` suffered SIGSEGV during a combined accessibility batch. The existing public API 32 AVD was used for channel regression. One long AVD run exited during a screen-off case; its partial results are not represented as an all-green batch. A subsequent software-renderer restart became unresponsive; only the owned instance was recovered with existing configuration/data retained. Successful final runs and partial/failed runs are distinguished in the results.
+
+This is synthetic Debug verification on API 35 and API 32 emulators, plus API 29/34 Robolectric. It is not an OEM/physical-device, Chrome or R8-release claim. Native Chrome was unavailable on the MuMu instance. System PIN verification without a configured PIN was skipped and is not counted as passing. F-Droid grouped inline suggestions failed to appear reliably with the current Gboard despite declared inline support; its grouped dropdown/manual equivalents passed. This remains an open compatibility/testing finding, not a fixed issue. Batch-only notification/destination timeouts and missed coordinate clicks also remain in evidence; isolated successes do not prove absence of timing issues. Notification denial was rerun on MuMu with the actual test-package permission revoked and the required argument supplied. Earlier runner “OK” summaries contained assumption skips and were excluded; per-method status codes, not the summary string, determine passing counts. No system PIN was added to the existing user. Unsupported profile attributes (birthday, preferences, uploads, etc.) were not claimed as implemented. Arbitrarily unlabeled/misleading fields cannot be guaranteed to classify correctly.
+
+Both devices restored original autofill/accessibility/IME/display settings and preserved all original users. Only eight owned main/test package installations were removed; both emulators remain running. Storage and cleanup retain sources, failures and recovery evidence. Incremental D-drive builds are reused; no new checkout or cache copy was made. Existing unrelated work and restored original password-detail design are preserved. No user vault, publication, tag or APK delivery is part of this task.

@@ -45,6 +45,7 @@ class FillResponseBuilderNg(
         requireAuthentication: Boolean = true,
         matchedPasswords: List<PasswordEntry> = emptyList(),
         postFillOtpPasswordIds: Set<Long> = emptySet(),
+        identityClientState: android.os.Bundle? = null,
     ): FillResponse? {
         val fillableAutofillIds = filledData.fillableAutofillIds
         if (fillableAutofillIds.isEmpty()) {
@@ -55,7 +56,7 @@ class FillResponseBuilderNg(
 
         // Offer metadata-only authenticated datasets immediately. The chosen entry,
         // or the full picker when there is no match, owns the single system prompt.
-        val responseBuilder = FillResponse.Builder()
+        val responseBuilder = FillResponse.Builder().apply { identityClientState?.let(::setClientState) }
         var cipherDatasetCount = 0
         var failedCipherDatasetCount = 0
         var callbackCipherDatasetCount = 0
@@ -218,13 +219,16 @@ class FillResponseBuilderNg(
                     specs = request.inlinePresentationSpecs,
                     index = index,
                     pendingIntent = authPendingIntent ?: return@create null,
-                    title = partition.autofillCipher.name,
-                    subtitle = partition.autofillCipher.subtitle,
+                    // IMEs may hide subtitles entirely. Keep the account/password discriminator
+                    // in the primary label so same-title credentials remain distinguishable.
+                    title = partition.autofillCipher.subtitle.ifBlank { partition.autofillCipher.name },
+                    subtitle = partition.autofillCipher.name.takeIf { it != partition.autofillCipher.subtitle },
                     icon = AutofillDatasetBuilder.InlinePresentationBuilder.createAppIcon(
                         context = context,
                         packageName = request.packageName
                     ),
-                    contentDescription = partition.autofillCipher.name
+                    contentDescription = listOf(partition.autofillCipher.name, partition.autofillCipher.subtitle)
+                        .filter { it.isNotBlank() }.distinct().joinToString(" · ")
                 )
             } else {
                 null

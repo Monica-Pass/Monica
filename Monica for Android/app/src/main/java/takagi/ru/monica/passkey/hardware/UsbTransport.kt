@@ -82,6 +82,20 @@ class UsbTransport private constructor(val deviceId: Int, private val io: UsbPac
             }
             return false
         }
+        /** Android may require detaching usbhid before reading an interface report descriptor. */
+        internal fun claimFidoInterface(connection: UsbDeviceConnection, intf: UsbInterface): Boolean {
+            if (!connection.claimInterface(intf, true)) throw IOException("USB key busy")
+            var accepted = false
+            try {
+                val report = ByteArray(4096)
+                val length = connection.controlTransfer(0x81, 6, 0x2200, intf.id, report, report.size, 1000)
+                accepted = length in 1..report.size && hasFidoUsage(report.copyOf(length))
+                return accepted
+            } finally {
+                if (!accepted) connection.releaseInterface(intf)
+            }
+        }
+
         suspend fun connect(manager: UsbManager, device: UsbDevice): UsbTransport {
             var opened: UsbTransport? = null
             return try { withContext(Dispatchers.IO) { open(manager, device).also { opened = it } } }
@@ -91,20 +105,23 @@ class UsbTransport private constructor(val deviceId: Int, private val io: UsbPac
             check(manager.hasPermission(device)) { "USB permission required" }
             val connection = manager.openDevice(device) ?: throw IOException("Cannot open USB key")
             try {
+                var claimError: IOException? = null
                 for (i in 0 until device.interfaceCount) {
                     val intf = device.getInterface(i)
                     if (intf.interfaceClass != 3 || intf.interfaceSubclass != 0 || intf.interfaceProtocol != 0) continue
                     val endpoints = endpoints(intf) ?: continue
-                    val report = ByteArray(4096)
-                    val length = connection.controlTransfer(0x81, 6, 0x2200, intf.id, report, report.size, 1000)
-                    if (length <= 0 || !hasFidoUsage(report.copyOf(length))) continue
+                    try {
+                        if (!claimFidoInterface(connection, intf)) continue
+                    } catch (e: IOException) {
+                        claimError = e
+                        continue
+                    }
                     CtapHid.limit(endpoints.first.maxPacketSize); CtapHid.limit(endpoints.second.maxPacketSize)
-                    check(connection.claimInterface(intf, true)) { "USB key busy" }
                     val result = UsbTransport(device.deviceId, UsbPackets(connection, intf, endpoints.first, endpoints.second))
                     result.hid.initialize()
                     return result
                 }
-                throw IOException("No FIDO2 HID interface")
+                throw claimError ?: IOException("No FIDO2 HID interface")
             } catch (e: Exception) { connection.close(); throw e }
         }
     }

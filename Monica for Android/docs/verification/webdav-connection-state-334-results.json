@@ -1,0 +1,195 @@
+{
+  "version": "1.0.334 unreleased",
+  "scope": "KeePass WebDAV browser connection invalidation; no UI redesign or PR #201 changes",
+  "device": "MuMu instance 2, Android 15/API35, x86_64, owner0, isolated acceptance packages; synthetic loopback servers plus explicitly authorized Jianguoyun account",
+  "negativeControl": {
+    "baseCommit": "46bfbd709999236d4d52841488a2efbe352d0d98",
+    "mainApkSha256": "ca3a9ee82fb84dc6387b1beb4904917a882cba2477879462efa9b374b57738e2",
+    "expectedFailures": 3,
+    "reason": "Username/password/ABA edits retain Connected state on previous main APK",
+    "earlierReproduction": "Server B received MKCOL /Projects/AuditOnly using directory listed only on A"
+  },
+  "results": {
+    "main": {
+      "sourceHashes": {
+        "app/src/main/java/takagi/ru/monica/ui/screens/LocalKeePassWebDavBrowser.kt": "427005c5b7333ffeeb20533e37d794263b3937565ecf07cea7ea64ac94c8a359",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/WebDavBrowserConnectionTest.kt": "9667e8f27c161206eb54a81750754558f77f08e3fd31187978b54d2a4c5c7e32"
+      },
+      "syntheticTestApks": {
+        "Monica-Android-x86_64-1.0.334-26120812-99.APK": "88f8859dc421001bb68d52c029f6b179664e48078cdc87a52f7b291c96529257",
+        "app-debug-androidTest.apk": "99ee3a0a01f971438055570eee3bb480a11f7f6109ae26f290999fe459a4996b"
+      },
+      "currentAcceptanceApks": {
+        "Monica-Android-x86_64-1.0.334-26120812-99.APK": "88f8859dc421001bb68d52c029f6b179664e48078cdc87a52f7b291c96529257",
+        "app-debug-androidTest.apk": "5dce16a6ead831a32fef83850c7e55421362ce85e3dc98e19df866bc94eb031b"
+      },
+      "realJianguoyun": {
+        "passed": true,
+        "seconds": 44.551,
+        "milestones": [
+          "root connection passed",
+          "begin credential edit (endpoint)",
+          "credential edit/reconnect passed (endpoint)",
+          "begin credential edit (account)",
+          "credential edit/reconnect passed (account)",
+          "begin credential edit (password)",
+          "credential edit/reconnect passed (password)"
+        ],
+        "testSourceSha256": "b6bfadfbc55e918040d744a762736ef1f78b27d924a37ea818f0e1bc4ea25bdb",
+        "writes": "Final acceptance reads only; task-owned empty root sandbox retained for user cleanup as explicitly requested"
+      },
+      "combinedBuildSeconds": 274.37291169998934,
+      "finalTestBuildSeconds": 58.07001030002721,
+      "buildExitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.keepass.KeePassNativeManagementTest",
+          "tests": "6",
+          "skipped": "0",
+          "failures": "0",
+          "errors": "0",
+          "timestamp": "2026-12-08T04:23:33.894Z",
+          "hostname": "JOYIN",
+          "time": "0.711"
+        },
+        {
+          "name": "takagi.ru.monica.utils.WebDavKeePassBackupPolicyTest",
+          "tests": "6",
+          "skipped": "0",
+          "failures": "0",
+          "errors": "0",
+          "timestamp": "2026-12-08T04:23:34.608Z",
+          "hostname": "JOYIN",
+          "time": "1.501"
+        },
+        {
+          "name": "takagi.ru.monica.webdav.WebDavUrlBuilderTest",
+          "tests": "12",
+          "skipped": "0",
+          "failures": "0",
+          "errors": "0",
+          "timestamp": "2026-12-08T04:23:36.112Z",
+          "hostname": "JOYIN",
+          "time": "0.043"
+        }
+      ],
+      "device": [
+        {
+          "group": "selected",
+          "selector": "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest",
+          "passed": true,
+          "seconds": 33.241,
+          "runner": [
+            "OK (10 tests)"
+          ],
+          "log": "main-fixed-selected-1796704905011137600.txt"
+        }
+      ],
+      "additionalPassedMethods": [
+        "KeePassManagementUiTest.webDavBrowserRetriesNavigatesAndCancelsWithoutRemoteWrites",
+        "KeePassManagementUiTest.realManagerRoutesToLocalCreateAndBothCloudForms"
+      ],
+      "additionalFailedMethod": "KeePassManagementUiTest.webDavConnectionStaysReachableAboveKeyboard: MuMu IME accessibility window unavailable; not counted as passed",
+      "testHistory": "Ordinary first new suite 0/10 due to dialog/scroll fixture errors; second 6/10 due to invoking detached Compose click wrappers. Fixed fixture only; final suite 10/10 for both editions. Existing keyboard case failed for both, including bounded ordinary diagnostics. Production source unchanged since first main builds."
+    },
+    "fd": {
+      "sourceHashes": {
+        "app/src/main/java/takagi/ru/monica/ui/screens/LocalKeePassWebDavBrowser.kt": "427005c5b7333ffeeb20533e37d794263b3937565ecf07cea7ea64ac94c8a359",
+        "app/src/androidTest/java/takagi/ru/monica/ui/screens/WebDavBrowserConnectionTest.kt": "9667e8f27c161206eb54a81750754558f77f08e3fd31187978b54d2a4c5c7e32"
+      },
+      "syntheticTestApks": {
+        "Monica-Android-x86_64-1.0.334.apk": "9796bd894be07d7e908491311e299965ad096b0da146c193b94a5fb6eb4b8513",
+        "app-debug-androidTest.apk": "ce092419ed519342c8b2452e2292cebd44c28706c6790365b3c969285db8e531"
+      },
+      "currentAcceptanceApks": {
+        "Monica-Android-x86_64-1.0.334.apk": "9796bd894be07d7e908491311e299965ad096b0da146c193b94a5fb6eb4b8513",
+        "app-debug-androidTest.apk": "233c1a8ae2735c2b7dbae3227613cf9ac4426670cf9bcc3444688d45dd1dc74c"
+      },
+      "realJianguoyun": {
+        "passed": true,
+        "seconds": 19.092,
+        "milestones": [
+          "root connection passed",
+          "begin credential edit (endpoint)",
+          "credential edit/reconnect passed (endpoint)",
+          "begin credential edit (account)",
+          "credential edit/reconnect passed (account)",
+          "begin credential edit (password)",
+          "credential edit/reconnect passed (password)"
+        ],
+        "testSourceSha256": "b6bfadfbc55e918040d744a762736ef1f78b27d924a37ea818f0e1bc4ea25bdb",
+        "writes": "Final acceptance reads only; task-owned empty root sandbox retained for user cleanup as explicitly requested"
+      },
+      "combinedBuildSeconds": 239.7120953000267,
+      "finalTestBuildSeconds": 59.981779400026426,
+      "buildExitCodes": [
+        0,
+        0,
+        0
+      ],
+      "jvm": [
+        {
+          "name": "takagi.ru.monica.keepass.KeePassNativeManagementTest",
+          "tests": "6",
+          "skipped": "0",
+          "failures": "0",
+          "errors": "0",
+          "timestamp": "2026-12-08T04:33:07.859Z",
+          "hostname": "JOYIN",
+          "time": "0.991"
+        },
+        {
+          "name": "takagi.ru.monica.utils.WebDavKeePassBackupPolicyTest",
+          "tests": "6",
+          "skipped": "0",
+          "failures": "0",
+          "errors": "0",
+          "timestamp": "2026-12-08T04:33:08.855Z",
+          "hostname": "JOYIN",
+          "time": "2.089"
+        },
+        {
+          "name": "takagi.ru.monica.webdav.WebDavUrlBuilderTest",
+          "tests": "12",
+          "skipped": "0",
+          "failures": "0",
+          "errors": "0",
+          "timestamp": "2026-12-08T04:33:10.949Z",
+          "hostname": "JOYIN",
+          "time": "0.052"
+        }
+      ],
+      "device": [
+        {
+          "group": "selected",
+          "selector": "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest",
+          "passed": true,
+          "seconds": 29.465,
+          "runner": [
+            "OK (10 tests)"
+          ],
+          "log": "fd-fixed-selected-1796704973957052200.txt"
+        }
+      ],
+      "additionalPassedMethods": [
+        "KeePassManagementUiTest.webDavBrowserRetriesNavigatesAndCancelsWithoutRemoteWrites",
+        "KeePassManagementUiTest.realManagerRoutesToLocalCreateAndBothCloudForms"
+      ],
+      "additionalFailedMethod": "KeePassManagementUiTest.webDavConnectionStaysReachableAboveKeyboard: MuMu IME accessibility window unavailable; not counted as passed",
+      "testHistory": "Ordinary first new suite 0/10 due to dialog/scroll fixture errors; second 6/10 due to invoking detached Compose click wrappers. Fixed fixture only; final suite 10/10 for both editions. Existing keyboard case failed for both, including bounded ordinary diagnostics. Production source unchanged since first main builds."
+    }
+  },
+  "cleanup": "Four self-created packages removed; exact original settings restored; MuMu kept running. User explicitly elected to delete the empty Jianguoyun root sandbox later because DAV deletion is forbidden. No preexisting remote vault opened or modified.",
+  "cloudHistory": "Initial fixture matched input before remote completion; next request rejected long root sandbox name. Short sandbox created, HEAD/deletion returned 403 while PROPFIND succeeded. Read-only acceptance initially passed endpoint then timed out on account reconnect; cause unconfirmed. Added redacted terminal error detection without increasing timeout; final acceptance passed on both editions with production APK unchanged. All failures retained locally.",
+  "limitations": [
+    "No physical OEM/Release/R8/upgrade validation or real remote vault writes",
+    "Cannot retract an already dispatched write; it stays bound to its original connection",
+    "Keyboard accessibility regression remains unverified; screenshots did not show keyboard despite input_method reporting visible",
+    "Earlier failed logs retained; superseded test APKs were replaced in-place with hashes and exact failed test sources retained"
+  ]
+}

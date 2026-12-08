@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">Улучшенное заполнение личных данных</string>
+    <string name="autofill_identity_enhancement_desc">Заполнять одиночные поля имени или адреса с явной разметкой и сопоставлять названия и коды регионов Китая. При появлении новых полей в той же форме снова выберите Monica, чтобы поднять предыдущие личные данные в списке. По умолчанию выключено.</string>
+    <string name="autofill_identity_continue">Продолжить заполнение · %1$s</string>
+</resources>

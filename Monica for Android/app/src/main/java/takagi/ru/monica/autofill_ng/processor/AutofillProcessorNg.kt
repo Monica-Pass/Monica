@@ -41,6 +41,7 @@ class AutofillProcessorNg(
         nativeSelections: Map<Long, NativeAutofillSelection> = emptyMap(),
         isWebView: Boolean = false,
         webScheme: String? = null,
+        identityClientState: android.os.Bundle? = null,
     ): FillResponse? {
         val parsedRequest = parser.parse(
             packageName = packageName,
@@ -71,6 +72,7 @@ class AutofillProcessorNg(
             requireAuthentication = requireAuthentication,
             matchedPasswords = passwords,
             postFillOtpPasswordIds = postFillOtpPasswordIds,
+            identityClientState = identityClientState,
         )
     }
 }

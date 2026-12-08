@@ -33,6 +33,7 @@ import takagi.ru.monica.viewmodel.LocalKeePassViewModel
 @RunWith(AndroidJUnit4::class)
 class DatabaseFormPagesTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @org.junit.Before fun stableWindow() { compose.awaitVaultPortraitHost() }
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun label(id: Int) = context.getString(id)
     private fun fill(id: Int, value: String) = compose.onNode(hasSetTextAction() and hasText(label(id)))
@@ -68,7 +69,9 @@ class DatabaseFormPagesTest {
             compose.onNodeWithContentDescription(label(R.string.go_back)).performClick()
             compose.onNodeWithTag("keepass_create_page").assertDoesNotExist()
             compose.onNodeWithTag("keepass_create_database").performClick()
-            compose.onNode(hasSetTextAction() and hasText(label(R.string.database_password))).assertTextContains("")
+            compose.onNode(hasSetTextAction() and hasText(label(R.string.database_password))).assert(
+                SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.EditableText,
+                    androidx.compose.ui.text.AnnotatedString("")))
             fill(R.string.database_password, "TransientSyntheticPassword")
             compose.runOnIdle { SessionManager.markLocked() }
             compose.onNodeWithTag("keepass_create_page").assertDoesNotExist()
@@ -143,6 +146,32 @@ class DatabaseFormPagesTest {
     @Test fun keepassLongPressReordersWithoutOpeningAndSurvivesRoomReopen() = dragDatabaseGrid(false)
     @Test fun mdbxLongPressReordersWithoutOpeningAndSurvivesRoomReopen() = dragDatabaseGrid(true)
 
+    @Composable
+    private fun MdbxDashboard(rows: List<LocalMdbxDatabase>, reorder: suspend (List<Long>) -> Unit, opened: () -> Unit) {
+        MdbxExpressiveManagementDashboard(
+            allDatabases = rows, localDatabases = rows, webDavDatabases = emptyList(), oneDriveDatabases = emptyList(),
+            selectedSource = MdbxManagerSource.LOCAL, onSelectSource = {},
+            listState = androidx.compose.foundation.lazy.rememberLazyListState(),
+            conflictCounts = emptyMap(), diagnostics = emptyMap(), onReorder = reorder,
+            onSync = {}, onSetDefault = {}, onDelete = {}, onMigrate = {}, onOpenDetails = { opened() },
+            onOpenConflicts = {}, onOpenHealth = {}, onOpenSnapshots = {}, onOpenCommitHistory = {},
+            onOpenNative = { opened() }, onCreateForSource = {}, onOpenForSource = {}, onOpenAddSheet = {},
+        )
+    }
+
+    @Composable
+    private fun KeePassDashboard(rows: List<LocalKeePassDatabase>, reorder: suspend (List<Long>) -> Unit, opened: () -> Unit) {
+        KeePassExpressiveManagementDashboard(
+            allDatabases = rows, selectedSource = KeePassManagementSource.LOCAL, onSelectSource = {},
+            verificationStates = emptyMap(), uriPermissionStates = emptyMap(),
+            permissionResolver = { takagi.ru.monica.utils.KeePassUriPermissionState.READ_WRITE },
+            onReorder = reorder, onOpenNativeManager = { opened() }, onOpenDatabaseDetail = { opened() },
+            onSyncRemote = {}, onResolveConflict = {}, onRepairPermission = {}, onSetDefault = {},
+            onRequestDelete = {}, onCreateForSource = {}, onOpenForSource = {}, onOpenAddSheet = {},
+        )
+    }
+
+
     private fun dragDatabaseGrid(mdbx: Boolean) {
         val dbName = "form_order_${System.nanoTime()}"
         var room = Room.databaseBuilder(context, PasswordDatabase::class.java, dbName).build()
@@ -160,12 +189,10 @@ class DatabaseFormPagesTest {
                 if (show) {
                     if (mdbx) {
                         val rows by room.localMdbxDatabaseDao().getAllDatabases().collectAsState(emptyList())
-                        MdbxSourceManagementPage(MdbxManagerSource.LOCAL, rows, emptyMap(), emptyMap(), {}, {}, { opened++ },
-                            onReorder = { room.localMdbxDatabaseDao().reorderDisplay(it) })
+                        MdbxDashboard(rows, { room.localMdbxDatabaseDao().reorderDisplay(it) }, { opened++ })
                     } else {
                         val rows by room.localKeePassDatabaseDao().getAllDatabases().collectAsState(emptyList())
-                        KeePassSourceManagementPage(KeePassManagementSource.LOCAL, rows, emptyMap(), {}, {}, { opened++ }, {},
-                            onReorder = { room.localKeePassDatabaseDao().reorderDisplay(it) })
+                        KeePassDashboard(rows, { room.localKeePassDatabaseDao().reorderDisplay(it) }, { opened++ })
                     }
                 }
             } }

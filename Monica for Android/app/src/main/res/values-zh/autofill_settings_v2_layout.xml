@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_section_sources">数据来源</string>
+    <string name="autofill_section_exclusions">屏蔽与排除</string>
+    <string name="autofill_status_compatibility_count">%1$d 项提示</string>
+    <string name="autofill_status_notices_title">兼容性提示</string>
+    <string name="autofill_status_recommendations_title">建议处理</string>
+    <string name="autofill_section_expand">展开 %1$s</string>
+    <string name="autofill_section_collapse">收起 %1$s</string>
+    <string name="autofill_active_count">已开 %1$d/%2$d</string>
+</resources>

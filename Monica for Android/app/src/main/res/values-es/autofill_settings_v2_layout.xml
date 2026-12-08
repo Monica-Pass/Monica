@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_section_sources">Fuentes de datos</string>
+    <string name="autofill_section_exclusions">Exclusiones y bloqueos</string>
+    <string name="autofill_status_compatibility_count">%1$d avisos</string>
+    <string name="autofill_status_notices_title">Avisos de compatibilidad</string>
+    <string name="autofill_status_recommendations_title">Pasos sugeridos</string>
+    <string name="autofill_section_expand">Expandir %1$s</string>
+    <string name="autofill_section_collapse">Contraer %1$s</string>
+    <string name="autofill_active_count">%1$d/%2$d activos</string>
+</resources>

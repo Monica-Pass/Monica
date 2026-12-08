@@ -38,7 +38,6 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import org.junit.runners.model.Statement
 import takagi.ru.monica.R
-import takagi.ru.monica.bitwarden.ui.AboutCard
 import takagi.ru.monica.bitwarden.ui.BitwardenLoginScreen
 import takagi.ru.monica.bitwarden.ui.BitwardenSettingsScreen
 import takagi.ru.monica.bitwarden.ui.SyncSettingsCard
@@ -125,16 +124,15 @@ class LocalizedBitwardenUiInstrumentedTest(private val language: Language) {
         screenshot("unlock")
     }
 
-    @Test fun syncSettingsAndHelpRemainReachableWithLargeText() {
+    @Test fun syncSettingsRemainReachableWithLargeText() {
         show(fontScale = 1.4f) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 SyncSettingsCard(true, {}, true, {}, true, {})
-                AboutCard()
             }
         }
         compose.onNodeWithText(localized.getString(R.string.legacy_ui_auto_sync)).assertIsDisplayed()
-        compose.onNodeWithText(localized.getString(R.string.legacy_ui_never_lock_warning)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(localized.getString(R.string.legacy_ui_supported_servers)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(localized.getString(R.string.legacy_ui_never_lock_hint)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(localized.getString(R.string.legacy_ui_never_lock_warning)).assertDoesNotExist()
         screenshot("large-text")
     }
 

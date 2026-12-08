@@ -36,7 +36,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import takagi.ru.monica.R
-import takagi.ru.monica.bitwarden.ui.AboutCard
 import takagi.ru.monica.bitwarden.ui.BitwardenLoginScreen
 import takagi.ru.monica.bitwarden.ui.BitwardenSettingsScreen
 import takagi.ru.monica.bitwarden.ui.SyncSettingsCard
@@ -112,13 +111,12 @@ class EnglishBitwardenUiInstrumentedTest {
         show(Language.POLISH, fontScale = 1.4f) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 SyncSettingsCard(true, {}, true, {}, true, {})
-                AboutCard()
             }
         }
         val polish = localized(Language.POLISH)
         compose.onNodeWithText(polish.getString(R.string.legacy_ui_auto_sync)).assertIsDisplayed()
-        compose.onNodeWithText(polish.getString(R.string.legacy_ui_never_lock_warning)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(polish.getString(R.string.legacy_ui_supported_servers)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(polish.getString(R.string.legacy_ui_never_lock_hint)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(polish.getString(R.string.legacy_ui_never_lock_warning)).assertDoesNotExist()
         assertNoChineseText()
         screenshot("polish-bitwarden-large-text")
     }

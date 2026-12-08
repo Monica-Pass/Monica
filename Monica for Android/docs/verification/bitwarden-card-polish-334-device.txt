@@ -1,0 +1,578 @@
+takagi.ru.monica.ui.MotionRefreshWindowTest#concurrentAnimationsReleaseTheirWindowPreferenceIndependently
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.ui.MotionRefreshWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.ui.MotionRefreshWindowTest:
+INSTRUMENTATION_STATUS: test=concurrentAnimationsReleaseTheirWindowPreferenceIndependently
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.ui.MotionRefreshWindowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=concurrentAnimationsReleaseTheirWindowPreferenceIndependently
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 0.855
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.localization.EnglishBitwardenUiInstrumentedTest#polishSettingsRemainReadableWithLargeText
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.localization.EnglishBitwardenUiInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.localization.EnglishBitwardenUiInstrumentedTest:
+INSTRUMENTATION_STATUS: test=polishSettingsRemainReadableWithLargeText
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.localization.EnglishBitwardenUiInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=polishSettingsRemainReadableWithLargeText
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 1.015
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest:
+INSTRUMENTATION_STATUS: test=textBoundsGuardRejectsActualSingleLineClipping
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=textBoundsGuardRejectsActualSingleLineClipping
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=lockingAccountImmediatelyHidesFailureDetailsAndSyncAction
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=lockingAccountImmediatelyHidesFailureDetailsAndSyncAction
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=accountDetailsKeepLongIdentityAndDeviceStateReadable
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=accountDetailsKeepLongIdentityAndDeviceStateReadable
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=expandedAccountActionsWrapAndInvokeTheCorrectCallbacks
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=expandedAccountActionsWrapAndInvokeTheCorrectCallbacks
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=emptyQueueEntryStillNavigatesAndSwitchesKeepTheirMeaning
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsDesignTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=emptyQueueEntryStillNavigatesAndSwitchesKeepTheirMeaning
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 5.605
+
+OK (5 tests)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenServerConfigurationUiInstrumentedTest#largeTextKeepsRealDialogControlsReadableInEnglishChinesePortugueseAndRtl
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenServerConfigurationUiInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenServerConfigurationUiInstrumentedTest:
+INSTRUMENTATION_STATUS: test=largeTextKeepsRealDialogControlsReadableInEnglishChinesePortugueseAndRtl
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenServerConfigurationUiInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=largeTextKeepsRealDialogControlsReadableInEnglishChinesePortugueseAndRtl
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 12.623
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenServerLoginUiInstrumentedTest#emailEditAndBackgroundClearPasswordButKeepCapturedConnectionUntilGlobalLock
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenServerLoginUiInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenServerLoginUiInstrumentedTest:
+INSTRUMENTATION_STATUS: test=emailEditAndBackgroundClearPasswordButKeepCapturedConnectionUntilGlobalLock
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenServerLoginUiInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=emailEditAndBackgroundClearPasswordButKeepCapturedConnectionUntilGlobalLock
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 4.443
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest:
+INSTRUMENTATION_STATUS: test=accountCardEditsCancelsAndClearsRemarkAtLargeFont
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=accountCardEditsCancelsAndClearsRemarkAtLargeFont
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=moveCopyPickerUsesRemarkForSelectionAndConfirmation
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=moveCopyPickerUsesRemarkForSelectionAndConfirmation
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=databaseFilterUpdatesLiveWithoutChangingSelectedId
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=databaseFilterUpdatesLiveWithoutChangingSelectedId
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=createStoragePickerUsesRemarksAndKeepsVaultIds
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenVaultRemarkTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=createStoragePickerUsesRemarksAndKeepsVaultIds
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 5.684
+
+OK (4 tests)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest:
+INSTRUMENTATION_STATUS: test=failedConfirmationCannotEnablePreferenceAfterAnUnrelatedSuccessfulUnlock
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=failedConfirmationCannotEnablePreferenceAfterAnUnrelatedSuccessfulUnlock
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=switchingAccountsDismissesAuthorizationAndDoesNotApplyItToAnotherAccount
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=switchingAccountsDismissesAuthorizationAndDoesNotApplyItToAnotherAccount
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=fullSettingsPageKeepsSyncAndSecurityReadableAtLargeFontInDarkTheme
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=fullSettingsPageKeepsSyncAndSecurityReadableAtLargeFontInDarkTheme
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=fullSettingsPageKeepsSyncAndSecurityReadable
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=fullSettingsPageKeepsSyncAndSecurityReadable
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=successfulExplicitConfirmationEnablesPreferenceForTheSelectedAccount
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenNeverLockSettingsInstrumentedTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=successfulExplicitConfirmationEnablesPreferenceForTheSelectedAccount
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 20.299
+
+OK (5 tests)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenSyncIssuesUiInstrumentedTest
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSyncIssuesUiInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenSyncIssuesUiInstrumentedTest:
+INSTRUMENTATION_STATUS: test=actualSettingsOpensSearchableAccountIssuesAndLockRevokesDialogAndLateWriter
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSyncIssuesUiInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=actualSettingsOpensSearchableAccountIssuesAndLockRevokesDialogAndLateWriter
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 3.572
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#actualSettingsOpensLiveQueueCountsChangeAndRetryTargetsOnlyItsAccount
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest:
+INSTRUMENTATION_STATUS: test=actualSettingsOpensLiveQueueCountsChangeAndRetryTargetsOnlyItsAccount
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=actualSettingsOpensLiveQueueCountsChangeAndRetryTargetsOnlyItsAccount
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 3.849
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#collapsedHeaderShowsDuplicateIdentityOnlyOnce
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest:
+INSTRUMENTATION_STATUS: test=collapsedHeaderShowsDuplicateIdentityOnlyOnce
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=collapsedHeaderShowsDuplicateIdentityOnlyOnce
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 0.806
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#expansionHasIntermediateFramesAndCanReverse
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest:
+INSTRUMENTATION_STATUS: test=expansionHasIntermediateFramesAndCanReverse
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=expansionHasIntermediateFramesAndCanReverse
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 2.323
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#reducedMotionOpensImmediatelyAndUnlockingPreventsAnotherRequest
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest:
+INSTRUMENTATION_STATUS: test=reducedMotionOpensImmediatelyAndUnlockingPreventsAnotherRequest
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=reducedMotionOpensImmediatelyAndUnlockingPreventsAnotherRequest
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 1.169
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#primaryAndAccountActionsStayConnectedWithAccessibleNames
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest:
+INSTRUMENTATION_STATUS: test=primaryAndAccountActionsStayConnectedWithAccessibleNames
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=primaryAndAccountActionsStayConnectedWithAccessibleNames
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 1.662
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#fullPageExpansionFollowsLocalPreferenceInSharedTransitionSafeMode
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest:
+INSTRUMENTATION_STATUS: test=fullPageExpansionFollowsLocalPreferenceInSharedTransitionSafeMode
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=fullPageExpansionFollowsLocalPreferenceInSharedTransitionSafeMode
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 15.605
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#fullPageNormalLight
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest:
+INSTRUMENTATION_STATUS: test=fullPageNormalLight
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=fullPageNormalLight
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 5.858
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#fullPageLargeDark
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest:
+INSTRUMENTATION_STATUS: test=fullPageLargeDark
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=fullPageLargeDark
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 5.969
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest#fullPageWideRtl
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest:
+INSTRUMENTATION_STATUS: test=fullPageWideRtl
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=takagi.ru.monica.bitwarden.BitwardenSettingsExpressiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=fullPageWideRtl
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: ٥٫٧٥٧
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

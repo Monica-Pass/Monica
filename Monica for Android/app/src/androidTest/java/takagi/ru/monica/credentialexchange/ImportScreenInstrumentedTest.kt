@@ -45,6 +45,9 @@ class ImportScreenInstrumentedTest {
             setLocale(Locale.ENGLISH)
         })
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val serviceInfo = automation.serviceInfo
+        serviceInfo.flags = serviceInfo.flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo = serviceInfo
         try {
             compose.setContent {
                 val activityContext = LocalContext.current
@@ -60,7 +63,9 @@ class ImportScreenInstrumentedTest {
             }
             val label = screenContext.getString(R.string.exchange_choose_app)
             compose.onNodeWithText(label).performClick()
-            fun foreground() = automation.rootInActiveWindow?.packageName?.toString().orEmpty()
+            fun foreground(): String = automation.windows
+                .firstOrNull { it.isFocused || it.isActive }?.root?.packageName?.toString()
+                ?: automation.rootInActiveWindow?.packageName?.toString().orEmpty()
             // AndroidX launches an intermediate Activity before the Google selector. During that
             // transition the import Activity deliberately has no visible Compose hierarchy.
             fun returned() = runCatching {

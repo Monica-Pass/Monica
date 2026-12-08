@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">Melhorias no preenchimento de identidade</string>
+    <string name="autofill_identity_enhancement_desc">Preenche campos individuais de nome ou morada explicitamente identificados e associa nomes e códigos de regiões chinesas. Para novos campos no mesmo formulário, selecione novamente Monica para dar prioridade à identidade anterior. Desativado por predefinição.</string>
+    <string name="autofill_identity_continue">Continuar a preencher · %1$s</string>
+</resources>

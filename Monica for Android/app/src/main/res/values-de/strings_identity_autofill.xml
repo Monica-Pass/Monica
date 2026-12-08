@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">Identitätsdaten besser ausfüllen</string>
+    <string name="autofill_identity_enhancement_desc">Einzelne, eindeutig markierte Namens- oder Adressfelder ausfüllen und chinesische Regionsnamen und Codes abgleichen. Bei neuen Feldern im selben Formular Monica erneut wählen, um die vorige Identität vorzuziehen. Standardmäßig aus.</string>
+    <string name="autofill_identity_continue">Weiter ausfüllen · %1$s</string>
+</resources>

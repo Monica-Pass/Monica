@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_section_sources">Veri kaynakları</string>
+    <string name="autofill_section_exclusions">İstisnalar ve engelleme listeleri</string>
+    <string name="autofill_status_compatibility_count">%1$d uyarı</string>
+    <string name="autofill_status_notices_title">Uyumluluk uyarıları</string>
+    <string name="autofill_status_recommendations_title">Önerilen adımlar</string>
+    <string name="autofill_section_expand">%1$s bölümünü genişlet</string>
+    <string name="autofill_section_collapse">%1$s bölümünü daralt</string>
+    <string name="autofill_active_count">%1$d/%2$d açık</string>
+</resources>

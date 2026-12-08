@@ -19,7 +19,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,8 @@ import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.theme.MonicaTheme
 
 class MdbxTigaSliderTest {
-    @get:Rule val compose = createComposeRule()
+    @org.junit.Before fun awaitStablePortraitWindow() { compose.awaitVaultPortraitHost() }
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private var mode by mutableStateOf(MdbxTigaMode.MULTI)
     private var feedback by mutableStateOf(true)
     private var dark by mutableStateOf(false)

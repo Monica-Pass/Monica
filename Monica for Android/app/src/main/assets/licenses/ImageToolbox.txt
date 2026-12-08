@@ -33,3 +33,12 @@ Interface/card size motion also references ImageToolbox ScreenPreferenceSelectio
 and PreferenceItem transitions at the revision above. Monica independently animates
 its existing density provider and shared setting content sizes; no additional
 ImageToolbox source was copied for this behavior.
+
+Vault management content-size animation adaptation, 2026-12-07:
+Revision: e72b027cfc0cc829b8126b04a77bd6a19b11326d
+Source: core/ui/src/main/kotlin/com/t8rin/imagetoolbox/core/ui/widget/modifier/AnimateContentSizeNoClip.kt
+Copyright (c) 2025 T8RIN (Malik Mukhametzyanov)
+DatabaseManagementMotion.kt adapts the lookahead-aware size animation modifier.
+Monica renames the implementation, uses its existing reduced-motion policy and
+alignment, and integrates it with management-page motion. This portion remains
+under Apache License 2.0; the complete license accompanies this notice.

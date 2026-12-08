@@ -1,0 +1,170 @@
+{
+  "issue": "https://github.com/Monica-Pass/Monica/issues/199",
+  "version": "1.0.334 (unreleased)",
+  "baseline": {
+    "tests": 54,
+    "failures": 6,
+    "passed": 48,
+    "scope": "JVM; before production fix"
+  },
+  "editions": {
+    "main": {
+      "buildSeconds": 120.48941169999307,
+      "jvm": [
+        {
+          "class": "takagi.ru.monica.keepass.KeePassTotpCodecTest",
+          "tests": 16
+        },
+        {
+          "class": "takagi.ru.monica.steam.SteamMaFileParserTest",
+          "tests": 17
+        },
+        {
+          "class": "takagi.ru.monica.steam.SteamTokenDisplayParityTest",
+          "tests": 5
+        },
+        {
+          "class": "takagi.ru.monica.util.OtpTypeAuthorityTest",
+          "tests": 8
+        },
+        {
+          "class": "takagi.ru.monica.util.TotpDataResolverTest",
+          "tests": 8
+        },
+        {
+          "class": "takagi.ru.monica.util.TotpUnreadableDataTest",
+          "tests": 4
+        }
+      ],
+      "device": [
+        {
+          "test": "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest",
+          "count": 5,
+          "driverSeconds": 10.11809489998268,
+          "runnerSeconds": 5.081
+        },
+        {
+          "test": "takagi.ru.monica.credentialexchange.OtpTypeColdProcessTest#create",
+          "count": 1,
+          "driverSeconds": 3.3798636999563314,
+          "runnerSeconds": 0.374
+        },
+        {
+          "test": "takagi.ru.monica.credentialexchange.OtpTypeColdProcessTest#verify",
+          "count": 1,
+          "driverSeconds": 3.136295899981633,
+          "runnerSeconds": 0.375
+        },
+        {
+          "test": "takagi.ru.monica.credentialexchange.TotpEditDatabaseIdentityDeviceTest",
+          "count": 5,
+          "driverSeconds": 4.433008100022562,
+          "runnerSeconds": 1.554
+        },
+        {
+          "test": "takagi.ru.monica.credentialexchange.TotpImportTitleDeviceTest",
+          "count": 5,
+          "driverSeconds": 8.481529299984686,
+          "runnerSeconds": 5.671
+        }
+      ],
+      "apks": [
+        {
+          "name": "Monica-Android-x86_64-1.0.334-26120612-99.APK",
+          "sha256": "9ce3d66dcc190d91e0386073dc478fb9fc3776dee2a637ce5075e72e44e3dee1"
+        },
+        {
+          "name": "app-debug-androidTest.apk",
+          "sha256": "ce422fe5a6d71613b3bc868da2c796c755db44108c4013fb3c8f16c091f6c964"
+        }
+      ],
+      "sourceHashes": {
+        "app/src/main/java/takagi/ru/monica/util/TotpDataResolver.kt": "2095cbd44ca2974f33a0329d2e29c97e6dd17064d1b3a0e7867cbf1637725403",
+        "app/src/main/java/takagi/ru/monica/util/TotpUriParser.kt": "2066d084dc71c03d7a9a92de3f1a0b5c6546efc77f07c7b18a2782df25f9cbd7",
+        "app/src/test/java/takagi/ru/monica/util/OtpTypeAuthorityTest.kt": "8b38b85f06aff634fce0c53a803d3a945d451a856e77864aef4adc33f040cbf2",
+        "app/src/test/java/takagi/ru/monica/util/TotpDataResolverTest.kt": "7f5645ca9657ae05b96a667082f57d9c58971ad1627313c1d739d5eb1e8dcb40",
+        "app/src/androidTest/java/takagi/ru/monica/credentialexchange/OtpTypeAuthorityDeviceTest.kt": "5f6a6a081338aa1fb59e907b24a0687b7b7f30b98e6507cf8c9b0048b2681ed5",
+        "app/src/androidTest/java/takagi/ru/monica/credentialexchange/OtpTypeColdProcessTest.kt": "9a95c09ba4ed154580ed6b416fb116d7954e0888de156281093c48a5d08f048e"
+      }
+    },
+    "fd": {
+      "buildSeconds": 172.41490479995264,
+      "jvm": [
+        {
+          "class": "takagi.ru.monica.keepass.KeePassTotpCodecTest",
+          "tests": 16
+        },
+        {
+          "class": "takagi.ru.monica.steam.SteamMaFileParserTest",
+          "tests": 17
+        },
+        {
+          "class": "takagi.ru.monica.steam.SteamTokenDisplayParityTest",
+          "tests": 5
+        },
+        {
+          "class": "takagi.ru.monica.util.OtpTypeAuthorityTest",
+          "tests": 8
+        },
+        {
+          "class": "takagi.ru.monica.util.TotpDataResolverTest",
+          "tests": 8
+        },
+        {
+          "class": "takagi.ru.monica.util.TotpUnreadableDataTest",
+          "tests": 4
+        }
+      ],
+      "device": [
+        {
+          "test": "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest",
+          "count": 5,
+          "driverSeconds": 7.1321489999536425,
+          "runnerSeconds": 4.084
+        },
+        {
+          "test": "takagi.ru.monica.credentialexchange.OtpTypeColdProcessTest#create",
+          "count": 1,
+          "driverSeconds": 2.748387300001923,
+          "runnerSeconds": 0.326
+        },
+        {
+          "test": "takagi.ru.monica.credentialexchange.OtpTypeColdProcessTest#verify",
+          "count": 1,
+          "driverSeconds": 2.674702500051353,
+          "runnerSeconds": 0.316
+        },
+        {
+          "test": "takagi.ru.monica.credentialexchange.TotpEditDatabaseIdentityDeviceTest",
+          "count": 5,
+          "driverSeconds": 4.0703191999928094,
+          "runnerSeconds": 1.534
+        },
+        {
+          "test": "takagi.ru.monica.credentialexchange.TotpImportTitleDeviceTest",
+          "count": 5,
+          "driverSeconds": 7.403038699994795,
+          "runnerSeconds": 5.011
+        }
+      ],
+      "apks": [
+        {
+          "name": "Monica-Android-x86_64-1.0.334.apk",
+          "sha256": "3b82108db30c58eb63063735c49857ca4744e0b9dfad24e04c92bb2cf57c9ff6"
+        },
+        {
+          "name": "app-debug-androidTest.apk",
+          "sha256": "9bcb05d2eaab1f37c0641cb122cbc8dbaa5302a078b24f3cc410b110cb9c1843"
+        }
+      ],
+      "sourceHashes": {
+        "app/src/main/java/takagi/ru/monica/util/TotpDataResolver.kt": "2095cbd44ca2974f33a0329d2e29c97e6dd17064d1b3a0e7867cbf1637725403",
+        "app/src/main/java/takagi/ru/monica/util/TotpUriParser.kt": "2066d084dc71c03d7a9a92de3f1a0b5c6546efc77f07c7b18a2782df25f9cbd7",
+        "app/src/test/java/takagi/ru/monica/util/OtpTypeAuthorityTest.kt": "8b38b85f06aff634fce0c53a803d3a945d451a856e77864aef4adc33f040cbf2",
+        "app/src/test/java/takagi/ru/monica/util/TotpDataResolverTest.kt": "7f5645ca9657ae05b96a667082f57d9c58971ad1627313c1d739d5eb1e8dcb40",
+        "app/src/androidTest/java/takagi/ru/monica/credentialexchange/OtpTypeAuthorityDeviceTest.kt": "5f6a6a081338aa1fb59e907b24a0687b7b7f30b98e6507cf8c9b0048b2681ed5",
+        "app/src/androidTest/java/takagi/ru/monica/credentialexchange/OtpTypeColdProcessTest.kt": "9a95c09ba4ed154580ed6b416fb116d7954e0888de156281093c48a5d08f048e"
+      }
+    }
+  }
+}

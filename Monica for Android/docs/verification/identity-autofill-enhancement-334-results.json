@@ -1,0 +1,352 @@
+{
+  "date": "2026-12-06",
+  "edition": "main",
+  "version": "1.0.334 unreleased",
+  "device": "MuMu API35 x86_64, owner0 unique task packages, synthetic data",
+  "build": {
+    "sourceHashes": {
+      "app/src/androidTest/java/takagi/ru/monica/autofill_ng/AutofillFlowInstrumentedTest.kt": "823f6d06bd02e0e447861f7cd3903be75584e475f6444a8503bb5a48dbb45922",
+      "app/src/androidTest/java/takagi/ru/monica/autofill_ng/fixture/AutofillFormFixtureActivity.java": "80feeb8ec0c46423bba49feb53761c80d53ac64dbe3cb0d71e43c3aa01eef13f",
+      "app/src/androidTest/java/takagi/ru/monica/ui/screens/AutofillSettingsM3eTest.kt": "4555fd129d56319305cd68c0ba043bd1025d5e4cfa930b96422081cf94db15c0",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPickerActivityV2.kt": "437c4f662cc3974f1f996e8ac75d54f005a1a8b02e3fd6cc5cb2eb90f67adef7",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillPreferences.kt": "30f5c870990444bba7557669135a4a21018e0a7125caf61f2eff813607cdac59",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/AutofillTypedValues.kt": "30b43feef18ea0b4d913b1dcf2a85756571ea8e4b1341aff76e6b135361e1836",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/EnhancedAutofillStructureParserV2.kt": "060cc16375f011fd17b48a0b2331adc2a5c1ed143b073102cbb032ab8121d374",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/MonicaAutofillServiceNg.kt": "45fb6025830b3c9c58b47c8daec21be968056ac408cc72f67b1b0360809a91fc",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/builder/FillResponseBuilderNg.kt": "de52ccdd3d8d7593e989ac138708dc941f7a839a1e748bf8e12560337afc0c09",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/processor/AutofillProcessorNg.kt": "e1bed3816e3c7fb74b5a86ba98597dfc8e953e18fc246aba764c7f12a5034d5a",
+      "app/src/main/java/takagi/ru/monica/ui/screens/AutofillSettingsV2Screen.kt": "3a71bd61c7f339e1dcedf6df0f5b0157fca0624830ad1dd434a587a51bad04eb",
+      "app/src/main/java/takagi/ru/monica/ui/screens/Setting.kt": "641078fd4076d831eacb8b1fa8ef0d226064cdae7fed132d9c3e1cdfe225c62b",
+      "app/src/androidTest/assets/identity-autofill-fixture.html": "3ae7d75ff6a7a73d328878c71874b436a9f1815e06bdc3b7d99753b289983c89",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/ChineseAutofillRegions.kt": "7789ec2f1f549fca4625d4fb09f55b24b86c9cfaccf67711a1bcf9f9162bc4d9",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/IdentityAutofillContinuation.kt": "e278b631d8f111c3d6011ce99ad5b38307b094bdac007c64ae424ebe7d96b040",
+      "app/src/main/java/takagi/ru/monica/autofill_ng/IdentityAutofillPolicy.kt": "11084524552088503e51b2997f25a2c3985043b81fee6601712c85eab91ebc5b",
+      "app/src/main/res/values-ar/strings_identity_autofill.xml": "c6c9643fbcad3882145230323f50a5a661828efdbcd967d645885f685a693f40",
+      "app/src/main/res/values-b+lzh/strings_identity_autofill.xml": "936192ac45c5d185da1147f1eba9c88899dcd0847493c0e6b4a079f0aa856057",
+      "app/src/main/res/values-b+zh+Hant+TW/strings_identity_autofill.xml": "ea2413a9e5f0673bf7b15e21f8bf06363688a87cbf2e13637317c636140f7c51",
+      "app/src/main/res/values-b+zh+Hant/strings_identity_autofill.xml": "ea2413a9e5f0673bf7b15e21f8bf06363688a87cbf2e13637317c636140f7c51",
+      "app/src/main/res/values-de/strings_identity_autofill.xml": "4f1c469acd29dcb4e13b050345b1e7ca443614b2b2ba09984aae94ec49d8f26f",
+      "app/src/main/res/values-es/strings_identity_autofill.xml": "d02c6cf187b4f3d20a410e227d9c66928ff8110e504cc08f0df222fb107dde11",
+      "app/src/main/res/values-fr/strings_identity_autofill.xml": "4684ac0f6b5924472be96991e64507246b755f9d79acc11899b6fd049ec072fd",
+      "app/src/main/res/values-in/strings_identity_autofill.xml": "38602aa28fb97ad3f4602041b20d782ca793f1e3dc00658302577b65ae226a97",
+      "app/src/main/res/values-it/strings_identity_autofill.xml": "b3cec0941429f6ffa5d926d2ebf388beebb4dff6a375f3195e49cd7e95ff8a43",
+      "app/src/main/res/values-ja/strings_identity_autofill.xml": "aebaa49e33ac14da34f93893667b7e9346937e60ecc5f773bcce41fea02b708b",
+      "app/src/main/res/values-ko/strings_identity_autofill.xml": "c29b2ffd683005ccd9ad3d0ac980ae1a02bb7fc4401635ce4aae847042c4ac17",
+      "app/src/main/res/values-pl/strings_identity_autofill.xml": "70d465be84f232652497f20a7dccba45f4cec69e0f07bb1160f27b18e9642bea",
+      "app/src/main/res/values-pt-rBR/strings_identity_autofill.xml": "1f1da286f2cffb6311e87b0996e9bb50b2a4780b1e2d32969e1db2aefc56fb4e",
+      "app/src/main/res/values-pt/strings_identity_autofill.xml": "c9f32221a1a47e5954c09482185abc67fb1808a209e9f7b4e4146563fbc9cca0",
+      "app/src/main/res/values-ru/strings_identity_autofill.xml": "58d83204e0fdfc1342ec85d829fe9568b2997cb4b53dd709ce63b0fcd8ab8d71",
+      "app/src/main/res/values-tr/strings_identity_autofill.xml": "dd721e2129827db9a38d229847c4c9223ee47c366bc935e67c8a862f71aa14f3",
+      "app/src/main/res/values-vi/strings_identity_autofill.xml": "1a4110b60f9e737707a5cef70d84cb2822c5bcaec8dc17230d7f6bb6ef77a0fc",
+      "app/src/main/res/values-zh-rCN/strings_identity_autofill.xml": "79a6b87048fe8cc43069891e0b878044f171e0f1b369bafa8221e16a14a6f575",
+      "app/src/main/res/values-zh-rNY/strings_identity_autofill.xml": "79a6b87048fe8cc43069891e0b878044f171e0f1b369bafa8221e16a14a6f575",
+      "app/src/main/res/values-zh-rXB/strings_identity_autofill.xml": "79a6b87048fe8cc43069891e0b878044f171e0f1b369bafa8221e16a14a6f575",
+      "app/src/main/res/values-zh/strings_identity_autofill.xml": "79a6b87048fe8cc43069891e0b878044f171e0f1b369bafa8221e16a14a6f575",
+      "app/src/main/res/values/strings_identity_autofill.xml": "4808c7b4c147a6dc12caa8687e2ac36448a446c25522871feea8cbdc026a8fed",
+      "app/src/test/java/takagi/ru/monica/autofill_ng/IdentityAutofillEnhancementTest.kt": "a426e3215fb0f502c251878e57f628dc0eae2192574bf8c14a8a3f73d74049f8"
+    },
+    "sourceUnchanged": true,
+    "exit": 0,
+    "seconds": 49.18219970003702,
+    "log": "C:\\Users\\joyins\\Desktop\\Monica-all\\.codex-tasks\\20261206-autofill-identity-enhancement\\main-build-1796534409794193500.log",
+    "apks": {
+      "D:\\MonicaEvidence\\20261206-autofill-identity-enhancement\\main\\app\\Monica-Android-x86_64-1.0.334-26120612-99.APK": "d0d39a86398b4fb76e91f0a9784d425bc26c8a9c33af92f376a7dfe862ce2472",
+      "D:\\MonicaEvidence\\20261206-autofill-identity-enhancement\\main\\test\\app-debug-androidTest.apk": "bb00f418c02c1b321c8df4ba36c8ecbb9af5298f42d43228113a13e53178cfaa"
+    }
+  },
+  "jvmSuites": [
+    {
+      "name": "takagi.ru.monica.autofill_ng.AutofillPickerRequestProfileTest",
+      "tests": "4",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T18:20:48.101Z",
+      "hostname": "JOYIN",
+      "time": "0.041"
+    },
+    {
+      "name": "takagi.ru.monica.autofill_ng.AutofillProfileValuesTest",
+      "tests": "10",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T18:20:48.148Z",
+      "hostname": "JOYIN",
+      "time": "0.178"
+    },
+    {
+      "name": "takagi.ru.monica.autofill_ng.AutofillResponseCompatibilityTest",
+      "tests": "8",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T18:20:48.692Z",
+      "hostname": "JOYIN",
+      "time": "8.188"
+    },
+    {
+      "name": "takagi.ru.monica.autofill_ng.AutofillServiceRevocationTest",
+      "tests": "6",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T18:20:56.890Z",
+      "hostname": "JOYIN",
+      "time": "6.469"
+    },
+    {
+      "name": "takagi.ru.monica.autofill_ng.AutofillStructureIntegrationTest",
+      "tests": "118",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T18:21:03.626Z",
+      "hostname": "JOYIN",
+      "time": "5.876"
+    },
+    {
+      "name": "takagi.ru.monica.autofill_ng.AutofillTypedValuesTest",
+      "tests": "6",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T18:21:09.507Z",
+      "hostname": "JOYIN",
+      "time": "0.106"
+    },
+    {
+      "name": "takagi.ru.monica.autofill_ng.IdentityAutofillEnhancementTest",
+      "tests": "14",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T18:21:09.653Z",
+      "hostname": "JOYIN",
+      "time": "0.477"
+    },
+    {
+      "name": "takagi.ru.monica.ui.screens.SettingsSearchIndexTest",
+      "tests": "5",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-05T18:21:10.133Z",
+      "hostname": "JOYIN",
+      "time": "0.004"
+    }
+  ],
+  "jvmNote": "171 methods passed; final test-fixture-only builds reused unchanged passing JVM outputs.",
+  "finalBatch": "main-device-batch-1796534624102761200.json",
+  "deviceRuns": [
+    {
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityEnhancementOffDoesNotOfferAutomaticSingleNameFill",
+      "passed": true,
+      "seconds": 9.252810299978592,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillFlowInstrumentedTest-identityEnhancementOffDoesNotOfferAutomaticSingleNameFill-1796534533350372200.txt",
+      "user": "0",
+      "logSha256": "4910f67eba7ee6b1a410dd54652b2522de2940bd682bf630f0cde76fe07b3cd1",
+      "runnerSeconds": 5.768
+    },
+    {
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker",
+      "passed": true,
+      "seconds": 7.5785199999809265,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillFlowInstrumentedTest-identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker-1796534540986227700.txt",
+      "user": "0",
+      "logSha256": "4b7fefe245921c00fca93dc753001c3f947eeee1f225ad71e8017901b4db051d",
+      "runnerSeconds": 4.509
+    },
+    {
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityDynamicNativeFormPrioritizesPreviousAddressAndFillsNewRegion",
+      "passed": true,
+      "seconds": 6.744615699979477,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillFlowInstrumentedTest-identityDynamicNativeFormPrioritizesPreviousAddressAndFillsNewRegion-1796534547795434400.txt",
+      "user": "0",
+      "logSha256": "f6d57a4e33c61b9ce84ceb6802a332bf16dbb51d8c63ba9bd1b404c1f5fbc159",
+      "runnerSeconds": 4.157
+    },
+    {
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityDynamicWebViewFillsOnlyAfterUserSelectsAgain",
+      "passed": true,
+      "seconds": 7.013744299998507,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillFlowInstrumentedTest-identityDynamicWebViewFillsOnlyAfterUserSelectsAgain-1796534554858048800.txt",
+      "user": "0",
+      "logSha256": "8f664a137e97dde89561798b4547cf6cf082d7e6503ed2157596a7fd3c5e7921",
+      "runnerSeconds": 4.456
+    },
+    {
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityContinuationDisablingAndReenablingDropsPreviousPriority",
+      "passed": true,
+      "seconds": 6.65985549998004,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillFlowInstrumentedTest-identityContinuationDisablingAndReenablingDropsPreviousPriority-1796534561571671400.txt",
+      "user": "0",
+      "logSha256": "e632efbd4d0f90a0db47ef1d08fcbf5efd8751830d4398aff39d7e37b1936227",
+      "runnerSeconds": 4.166
+    },
+    {
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityContinuationLockRequiresAuthenticationAndDropsPreviousPriority",
+      "passed": true,
+      "seconds": 6.604931199981365,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillFlowInstrumentedTest-identityContinuationLockRequiresAuthenticationAndDropsPreviousPriority-1796534568224298900.txt",
+      "user": "0",
+      "logSha256": "56e92b1103c057322120fea0575f2545e06cca59822c8b0ebca4dca539ce8fda",
+      "runnerSeconds": 4.104
+    },
+    {
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityContinuationCancellationLeavesNewFieldsEmptyAndDropsPriority",
+      "passed": true,
+      "seconds": 7.749134599987883,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillFlowInstrumentedTest-identityContinuationCancellationLeavesNewFieldsEmptyAndDropsPriority-1796534576026426900.txt",
+      "user": "0",
+      "logSha256": "e892da55df608abf8890b10a44d64c5c24b552be1419f6ebc723ef6852b31928",
+      "runnerSeconds": 5.185
+    },
+    {
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#systemPickerFillsEmbeddedBillingAddressIntoNativeForm",
+      "passed": true,
+      "seconds": 5.303120399999898,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillFlowInstrumentedTest-systemPickerFillsEmbeddedBillingAddressIntoNativeForm-1796534581385728100.txt",
+      "user": "0",
+      "logSha256": "956102b0fb89158f1ee4230ae068b5b3dd2209571ddcefdf3f3a3150def6acf4",
+      "runnerSeconds": 2.83
+    },
+    {
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#systemPickerFillsEmbeddedBankCardIntoNativeForm",
+      "passed": true,
+      "seconds": 5.2030593999661505,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillFlowInstrumentedTest-systemPickerFillsEmbeddedBankCardIntoNativeForm-1796534586639745700.txt",
+      "user": "0",
+      "logSha256": "3f5db149d97d18154d56bad8b3d2abfda9979879d819f3ed9809dcf2bab6c197",
+      "runnerSeconds": 2.756
+    },
+    {
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#systemPickerFillsEmbeddedDocumentIntoNativeForm",
+      "passed": true,
+      "seconds": 5.577264600025956,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillFlowInstrumentedTest-systemPickerFillsEmbeddedDocumentIntoNativeForm-1796534592271541200.txt",
+      "user": "0",
+      "logSha256": "c3959ac9972a530ec7757814adf45d9ca1501eae9e0f47042493d6beca55eba1",
+      "runnerSeconds": 3.058
+    },
+    {
+      "class": "takagi.ru.monica.ui.screens.AutofillSettingsM3eTest#identityEnhancementToggleIsSearchablePersistsAndCanBeDisabled",
+      "passed": true,
+      "seconds": 4.9879697999567725,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillSettingsM3eTest-identityEnhancementToggleIsSearchablePersistsAndCanBeDisabled-1796534597320377600.txt",
+      "user": "0",
+      "logSha256": "b0b671aa6ed107bc57ccabb684a8995c49167b913adda4dda77a220e074b40f2",
+      "runnerSeconds": 2.505
+    },
+    {
+      "class": "takagi.ru.monica.ui.screens.AutofillSettingsM3eTest#identityEnhancementLargeChineseDarkKeepsToggleAndDescriptionVisible",
+      "passed": true,
+      "seconds": 5.026946099998895,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-AutofillSettingsM3eTest-identityEnhancementLargeChineseDarkKeepsToggleAndDescriptionVisible-1796534602421840200.txt",
+      "user": "0",
+      "logSha256": "abc9923e30f843dfab2ce91f9b48444620c86f5c29e3196bdb4c220edc0ea25a",
+      "runnerSeconds": 2.25
+    },
+    {
+      "class": "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData",
+      "passed": true,
+      "seconds": 21.620448700035922,
+      "runner": [
+        "OK (1 test)"
+      ],
+      "log": "main-device-SettingsSearchInstrumentedTest-everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData-1796534624101440000.txt",
+      "user": "0",
+      "logSha256": "8943ad2409b4e4fbf453f269bcd7da5cee35dc964e8e973b9b331c8d803ac167",
+      "runnerSeconds": 19.02
+    }
+  ],
+  "previousDeviceFailures": [
+    {
+      "receipt": "main-device-AutofillFlowInstrumentedTest-identityDynamicNativeFormPrioritizesPreviousAddressAndFillsNewRegion-1796494975577206500.json",
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityDynamicNativeFormPrioritizesPreviousAddressAndFillsNewRegion",
+      "log": "main-device-AutofillFlowInstrumentedTest-identityDynamicNativeFormPrioritizesPreviousAddressAndFillsNewRegion-1796494975577206500.txt"
+    },
+    {
+      "receipt": "main-device-AutofillFlowInstrumentedTest-identityDynamicNativeFormPrioritizesPreviousAddressAndFillsNewRegion-1796495238324454900.json",
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityDynamicNativeFormPrioritizesPreviousAddressAndFillsNewRegion",
+      "log": "main-device-AutofillFlowInstrumentedTest-identityDynamicNativeFormPrioritizesPreviousAddressAndFillsNewRegion-1796495238324454900.txt"
+    },
+    {
+      "receipt": "main-device-AutofillFlowInstrumentedTest-identityEnhancementOffDoesNotOfferAutomaticSingleNameFill-1796494453298753200.json",
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityEnhancementOffDoesNotOfferAutomaticSingleNameFill",
+      "log": "main-device-AutofillFlowInstrumentedTest-identityEnhancementOffDoesNotOfferAutomaticSingleNameFill-1796494453298753200.txt"
+    },
+    {
+      "receipt": "main-device-AutofillFlowInstrumentedTest-identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker-1796494648714748500.json",
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker",
+      "log": "main-device-AutofillFlowInstrumentedTest-identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker-1796494648714748500.txt"
+    },
+    {
+      "receipt": "main-device-AutofillFlowInstrumentedTest-identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker-1796533889610090700.json",
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker",
+      "log": "main-device-AutofillFlowInstrumentedTest-identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker-1796533889610090700.txt"
+    },
+    {
+      "receipt": "main-device-AutofillFlowInstrumentedTest-identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker-1796534118351797700.json",
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker",
+      "log": "main-device-AutofillFlowInstrumentedTest-identityEnhancementSingleNameAndPostalCodeUseRealSystemPicker-1796534118351797700.txt"
+    },
+    {
+      "receipt": "main-device-AutofillFlowInstrumentedTest-systemPickerFillsEmbeddedBillingAddressIntoNativeForm-1796534386129501200.json",
+      "class": "takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest#systemPickerFillsEmbeddedBillingAddressIntoNativeForm",
+      "log": "main-device-AutofillFlowInstrumentedTest-systemPickerFillsEmbeddedBillingAddressIntoNativeForm-1796534386129501200.txt"
+    },
+    {
+      "receipt": "main-device-AutofillSettingsM3eTest-identityEnhancementLargeChineseDarkKeepsToggleAndDescriptionVisible-1796495145918799700.json",
+      "class": "takagi.ru.monica.ui.screens.AutofillSettingsM3eTest#identityEnhancementLargeChineseDarkKeepsToggleAndDescriptionVisible",
+      "log": "main-device-AutofillSettingsM3eTest-identityEnhancementLargeChineseDarkKeepsToggleAndDescriptionVisible-1796495145918799700.txt"
+    },
+    {
+      "receipt": "main-device-AutofillSettingsM3eTest-identityEnhancementToggleIsSearchablePersistsAndCanBeDisabled-1796495142299594400.json",
+      "class": "takagi.ru.monica.ui.screens.AutofillSettingsM3eTest#identityEnhancementToggleIsSearchablePersistsAndCanBeDisabled",
+      "log": "main-device-AutofillSettingsM3eTest-identityEnhancementToggleIsSearchablePersistsAndCanBeDisabled-1796495142299594400.txt"
+    }
+  ],
+  "limitations": [
+    "Debug/synthetic only; no physical OEM or R8 verification",
+    "WebView may omit form IDs and use ordinary picker fallback",
+    "No live remote identity-account round trip",
+    "Timeout and stale-generation rejection verified in JVM; no new 90-second device expiry wait"
+  ]
+}

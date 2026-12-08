@@ -1,18 +1,11 @@
 package takagi.ru.monica.ui.screens
 
-import takagi.ru.monica.ui.haptic.switchClick
-
-import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
-
-import takagi.ru.monica.utils.AppLocaleStringResolver
-
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,25 +22,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -69,7 +58,9 @@ import takagi.ru.monica.data.KeePassCipherAlgorithm
 import takagi.ru.monica.data.KeePassDatabaseCreationOptions
 import takagi.ru.monica.data.KeePassFormatVersion
 import takagi.ru.monica.data.KeePassKdfAlgorithm
+import takagi.ru.monica.ui.components.LocalFilledEntryForm
 import takagi.ru.monica.ui.components.OutlinedTextField
+import takagi.ru.monica.utils.AppLocaleStringResolver
 import takagi.ru.monica.utils.FileSourceEntry
 import takagi.ru.monica.utils.OneDriveAccountSession
 import takagi.ru.monica.utils.OneDriveAuthManager
@@ -84,7 +75,7 @@ private enum class KeepassOneDriveConnectionState {
     Failed
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun KeepassOneDriveBrowserBottomSheet(
     viewModel: LocalKeePassViewModel,
@@ -95,6 +86,7 @@ fun KeepassOneDriveBrowserBottomSheet(
     val activity = remember(context) { context.findActivity() }
     val coroutineScope = rememberCoroutineScope()
     val authManager = remember { OneDriveAuthManager(context) }
+    val colors = MaterialTheme.colorScheme
 
     var session by remember { mutableStateOf<OneDriveAccountSession?>(null) }
     var currentPath by remember { mutableStateOf("") }
@@ -107,13 +99,13 @@ fun KeepassOneDriveBrowserBottomSheet(
     var showCreateDatabaseDialog by remember { mutableStateOf(false) }
     var connectionState by remember { mutableStateOf(KeepassOneDriveConnectionState.NotConnected) }
     var initialCreatePending by remember { mutableStateOf(startWithCreate) }
+
     LaunchedEffect(connectionState) {
         if (initialCreatePending && connectionState == KeepassOneDriveConnectionState.Connected) {
             initialCreatePending = false
             showCreateDatabaseDialog = true
         }
     }
-
 
     fun loadDirectory(targetPath: String = currentPath) {
         val activeSession = session ?: return
@@ -131,7 +123,10 @@ fun KeepassOneDriveBrowserBottomSheet(
                     connectionState = KeepassOneDriveConnectionState.Connected
                 },
                 onFailure = { error ->
-                    browserError = error.toOneDriveUserMessage(AppLocaleStringResolver(context), context.getString(R.string.keepass_onedrive_load_files_failed))
+                    browserError = error.toOneDriveUserMessage(
+                        AppLocaleStringResolver(context),
+                        context.getString(R.string.keepass_onedrive_load_files_failed)
+                    )
                     connectionState = KeepassOneDriveConnectionState.Failed
                 }
             )
@@ -175,7 +170,8 @@ fun KeepassOneDriveBrowserBottomSheet(
                 .onFailure { error ->
                     isConnecting = false
                     connectionState = KeepassOneDriveConnectionState.Failed
-                    browserError = error.toOneDriveUserMessage(AppLocaleStringResolver(context),
+                    browserError = error.toOneDriveUserMessage(
+                        AppLocaleStringResolver(context),
                         context.getString(R.string.keepass_onedrive_sign_in_failed)
                     )
                 }
@@ -190,26 +186,47 @@ fun KeepassOneDriveBrowserBottomSheet(
                 Button(
                     onClick = { showCreateDatabaseDialog = true },
                     enabled = session != null && !isLoadingEntries,
-                    modifier = Modifier.fillMaxWidth()
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp),
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.keepass_webdav_create_confirm))
+                    Text(
+                        stringResource(R.string.keepass_webdav_create_confirm),
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }
     ) {
-        Text(
-            stringResource(R.string.keepass_onedrive_attach_title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
-
-        Text(
-            stringResource(R.string.keepass_onedrive_browser_message),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DatabaseManagementIconBadge(
+                icon = Icons.Default.Cloud,
+                tint = colors.onTertiaryContainer,
+                containerColor = colors.tertiaryContainer,
+                expressiveShape = MaterialShapes.Cookie7Sided.toShape(),
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    stringResource(R.string.keepass_onedrive_attach_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    stringResource(R.string.keepass_onedrive_browser_message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
 
         OneDriveLocationPanel(
             session = session,
@@ -239,7 +256,7 @@ fun KeepassOneDriveBrowserBottomSheet(
             onRefresh = { loadDirectory(currentPath) },
             onCreateFolder = { showCreateFolderDialog = true },
             entryIcon = { entry ->
-                if (entry.isDirectory) Icons.Default.Folder else Icons.Default.Link
+                if (entry.isDirectory) Icons.Default.Folder else Icons.Default.Key
             },
             entrySupportingText = { entry -> entry.path.toOneDriveDisplayPath() },
             onEntryClick = { entry ->
@@ -266,7 +283,10 @@ fun KeepassOneDriveBrowserBottomSheet(
                             showCreateFolderDialog = false
                         },
                         onFailure = { error ->
-                            browserError = error.toOneDriveUserMessage(AppLocaleStringResolver(context), context.getString(R.string.keepass_webdav_create_folder_failed))
+                            browserError = error.toOneDriveUserMessage(
+                                AppLocaleStringResolver(context),
+                                context.getString(R.string.keepass_webdav_create_folder_failed)
+                            )
                         }
                     )
                 }
@@ -325,6 +345,7 @@ fun KeepassOneDriveBrowserBottomSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CreateOneDriveFolderDialog(
     onDismiss: () -> Unit,
@@ -334,22 +355,46 @@ private fun CreateOneDriveFolderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        icon = {
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = MaterialShapes.Cookie6Sided.toShape(),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(24.dp))
+                }
+            }
+        },
         title = { Text(stringResource(R.string.keepass_onedrive_create_folder_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.keepass_onedrive_create_folder_message))
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = folderName,
-                    onValueChange = { folderName = it },
-                    label = { Text(stringResource(R.string.folder_name_label)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            CompositionLocalProvider(LocalFilledEntryForm provides true) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        stringResource(R.string.keepass_onedrive_create_folder_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = folderName,
+                        onValueChange = { folderName = it },
+                        label = { Text(stringResource(R.string.folder_name_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         },
         confirmButton = {
-            Button(onClick = { onCreate(folderName.trim()) }, enabled = folderName.isNotBlank()) {
+            Button(
+                onClick = { onCreate(folderName.trim()) },
+                enabled = folderName.isNotBlank(),
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(R.string.keepass_webdav_create_folder_confirm))
             }
         },
@@ -359,6 +404,7 @@ private fun CreateOneDriveFolderDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AttachExistingOneDriveDatabaseDialog(
     entry: FileSourceEntry,
@@ -382,86 +428,107 @@ private fun AttachExistingOneDriveDatabaseDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        icon = {
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = MaterialShapes.Cookie6Sided.toShape(),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(24.dp))
+                }
+            }
+        },
         title = { Text(stringResource(R.string.keepass_onedrive_attach_title)) },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(entry.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text(stringResource(R.string.database_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = databasePassword,
-                    onValueChange = { databasePassword = it },
-                    label = { Text(stringResource(R.string.keepass_webdav_database_password)) },
-                    placeholder = { Text(stringResource(R.string.keepass_webdav_database_password_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = if (showDatabasePassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = keepassCredentialKeyboardOptions(),
-                    trailingIcon = {
-                        IconButton(onClick = { showDatabasePassword = !showDatabasePassword }) {
-                            Icon(
-                                if (showDatabasePassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = null
-                            )
+            CompositionLocalProvider(LocalFilledEntryForm provides true) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(entry.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = displayName,
+                        onValueChange = { displayName = it },
+                        label = { Text(stringResource(R.string.database_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = databasePassword,
+                        onValueChange = { databasePassword = it },
+                        label = { Text(stringResource(R.string.keepass_webdav_database_password)) },
+                        placeholder = { Text(stringResource(R.string.keepass_webdav_database_password_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = if (showDatabasePassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = keepassCredentialKeyboardOptions(),
+                        trailingIcon = {
+                            IconButton(onClick = { showDatabasePassword = !showDatabasePassword }) {
+                                Icon(
+                                    if (showDatabasePassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = null
+                                )
+                            }
                         }
-                    }
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = keyFileName,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.local_keepass_key_file_optional)) },
-                    placeholder = { Text(stringResource(R.string.local_keepass_key_file_tap_to_select)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) },
-                    trailingIcon = {
-                        IconButton(onClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) }) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = null)
-                        }
-                    }
-                )
-                if (keyFileUri != null) {
-                    Row(
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = keyFileName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.local_keepass_key_file_optional)) },
+                        placeholder = { Text(stringResource(R.string.local_keepass_key_file_tap_to_select)) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { keepKeyFileCopy = !keepKeyFileCopy },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = keepKeyFileCopy,
-                            onCheckedChange = { keepKeyFileCopy = it },
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.local_keepass_keep_key_file_copy))
-                            Text(
-                                stringResource(R.string.local_keepass_keep_key_file_copy_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) },
+                        trailingIcon = {
+                            IconButton(onClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) }) {
+                                Icon(Icons.Default.FolderOpen, contentDescription = null)
+                            }
+                        }
+                    )
+                    DatabaseManagementAnimatedReveal(visible = keyFileUri != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { keepKeyFileCopy = !keepKeyFileCopy }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = keepKeyFileCopy,
+                                onCheckedChange = { keepKeyFileCopy = it },
                             )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.local_keepass_keep_key_file_copy))
+                                Text(
+                                    stringResource(R.string.local_keepass_keep_key_file_copy_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(stringResource(R.string.description_optional)) },
+                        placeholder = { Text(stringResource(R.string.description_placeholder)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
                 }
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(stringResource(R.string.description_optional)) },
-                    placeholder = { Text(stringResource(R.string.description_placeholder)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
-                )
             }
         },
         confirmButton = {
@@ -475,6 +542,7 @@ private fun AttachExistingOneDriveDatabaseDialog(
                         keyFileUri != null && keepKeyFileCopy,
                     )
                 },
+                shapes = ButtonDefaults.shapes(),
                 enabled = displayName.isNotBlank() && (databasePassword.isNotBlank() || keyFileUri != null)
             ) {
                 Text(stringResource(R.string.keepass_onedrive_confirm_attach))
@@ -486,6 +554,7 @@ private fun AttachExistingOneDriveDatabaseDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CreateOneDriveDatabaseDialog(
     currentPath: String,
@@ -518,7 +587,6 @@ private fun CreateOneDriveDatabaseDialog(
         mutableStateOf((defaultOptions.memoryBytes / 1024L / 1024L).toString())
     }
     var parallelism by remember { mutableStateOf(defaultOptions.parallelism.toString()) }
-    var showAdvancedCryptoOptions by remember { mutableStateOf(false) }
 
     fun setUseKeyFile(enabled: Boolean) {
         useKeyFile = enabled
@@ -582,153 +650,137 @@ private fun CreateOneDriveDatabaseDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        icon = {
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = MaterialShapes.Clover4Leaf.toShape(),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Cloud, contentDescription = null, modifier = Modifier.size(24.dp))
+                }
+            }
+        },
         title = { Text(stringResource(R.string.keepass_onedrive_create_title)) },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    stringResource(
-                        R.string.keepass_webdav_create_target_path,
-                        if (currentPath.isBlank()) stringResource(R.string.keepass_webdav_root_path) else "/$currentPath"
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.keepass_webdav_create_name_label)) },
-                    placeholder = { Text(stringResource(R.string.keepass_webdav_create_name_placeholder)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.database_password)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = keepassCredentialKeyboardOptions(),
-                    trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(
-                                if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = null
-                            )
-                        }
-                    }
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = confirmPassword,
-                    onValueChange = { confirmPassword = it },
-                    label = { Text(stringResource(R.string.confirm_password)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = keepassCredentialKeyboardOptions()
-                )
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    onClick = switchClick(useKeyFile, onCheckedChange = ::setUseKeyFile)
+            CompositionLocalProvider(LocalFilledEntryForm provides true) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Key, contentDescription = null)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.local_keepass_use_key_file))
-                            Text(
-                                stringResource(R.string.local_keepass_use_key_file_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(checked = useKeyFile, onCheckedChange = ::setUseKeyFile)
-                    }
-                }
-                AnimatedVisibility(visible = useKeyFile) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            shape = DatabaseManagementFieldShape,
-                            value = keyFileName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(stringResource(R.string.local_keepass_key_file)) },
-                            placeholder = { Text(stringResource(R.string.local_keepass_key_file_pick_or_generate)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) },
-                            trailingIcon = {
-                                Row {
-                                    IconButton(onClick = { createKeyFileLauncher.launch("monica.key") }) {
-                                        Icon(Icons.Default.Add, contentDescription = null)
-                                    }
-                                    IconButton(onClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) }) {
-                                        Icon(Icons.Default.FolderOpen, contentDescription = null)
-                                    }
-                                }
+                    Text(
+                        stringResource(
+                            R.string.keepass_webdav_create_target_path,
+                            if (currentPath.isBlank()) stringResource(R.string.keepass_webdav_root_path) else "/$currentPath"
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.keepass_webdav_create_name_label)) },
+                        placeholder = { Text(stringResource(R.string.keepass_webdav_create_name_placeholder)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text(stringResource(R.string.database_password)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = keepassCredentialKeyboardOptions(),
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = null
+                                )
                             }
-                        )
-                        if (keyFileUri != null) {
-                            Row(
+                        }
+                    )
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = confirmPassword,
+                        onValueChange = { confirmPassword = it },
+                        label = { Text(stringResource(R.string.confirm_password)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = keepassCredentialKeyboardOptions(),
+                        isError = confirmPassword.isNotBlank() && confirmPassword != password
+                    )
+                    DatabaseManagementSwitchRow(
+                        title = stringResource(R.string.local_keepass_use_key_file),
+                        supporting = stringResource(R.string.local_keepass_use_key_file_desc),
+                        icon = Icons.Default.Key,
+                        checked = useKeyFile,
+                        onCheckedChange = ::setUseKeyFile,
+                        containerColor = databaseManagementInnerTileColor(),
+                    )
+                    DatabaseManagementAnimatedReveal(visible = useKeyFile) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                saveTextState = false,
+                                shape = DatabaseManagementFieldShape,
+                                value = keyFileName,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(stringResource(R.string.local_keepass_key_file)) },
+                                placeholder = { Text(stringResource(R.string.local_keepass_key_file_pick_or_generate)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { keepKeyFileCopy = !keepKeyFileCopy },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = keepKeyFileCopy,
-                                    onCheckedChange = { keepKeyFileCopy = it },
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.local_keepass_keep_key_file_copy))
-                                    Text(
-                                        stringResource(R.string.local_keepass_keep_key_file_copy_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    .clickable { keyFilePickerLauncher.launch(arrayOf("*/*")) },
+                                trailingIcon = {
+                                    Row {
+                                        IconButton(onClick = { createKeyFileLauncher.launch("monica.key") }) {
+                                            Icon(Icons.Default.Add, contentDescription = null)
+                                        }
+                                        IconButton(onClick = { keyFilePickerLauncher.launch(arrayOf("*/*")) }) {
+                                            Icon(Icons.Default.FolderOpen, contentDescription = null)
+                                        }
+                                    }
+                                }
+                            )
+                            DatabaseManagementAnimatedReveal(visible = keyFileUri != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { keepKeyFileCopy = !keepKeyFileCopy }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = keepKeyFileCopy,
+                                        onCheckedChange = { keepKeyFileCopy = it },
                                     )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.local_keepass_keep_key_file_copy))
+                                        Text(
+                                            stringResource(R.string.local_keepass_keep_key_file_copy_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    onClick = { showAdvancedCryptoOptions = !showAdvancedCryptoOptions }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    DatabaseManagementExpandableSection(
+                        title = stringResource(R.string.local_keepass_advanced_crypto_options),
+                        subtitle = "${keepassOneDriveCipherLabel(cipherAlgorithm)} · ${keepassOneDriveKdfLabel(kdfAlgorithm)}",
+                        icon = Icons.Default.Tune,
                     ) {
-                        Icon(Icons.Default.Tune, contentDescription = null)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            stringResource(R.string.local_keepass_advanced_crypto_options),
-                            modifier = Modifier.weight(1f),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Icon(
-                            imageVector = if (showAdvancedCryptoOptions) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = null
-                        )
-                    }
-                }
-                AnimatedVisibility(visible = showAdvancedCryptoOptions) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         KeepassOneDriveOptionDropdown(
                             label = stringResource(R.string.local_keepass_kdbx_version),
                             selectedText = if (formatVersion == KeePassFormatVersion.KDBX3) {
@@ -770,6 +822,7 @@ private fun CreateOneDriveDatabaseDialog(
                             }
                         )
                         OutlinedTextField(
+                            saveTextState = false,
                             shape = DatabaseManagementFieldShape,
                             value = transformRounds,
                             onValueChange = { transformRounds = it.filter(Char::isDigit) },
@@ -778,9 +831,10 @@ private fun CreateOneDriveDatabaseDialog(
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
-                        AnimatedVisibility(visible = kdfAlgorithm != KeePassKdfAlgorithm.AES_KDF) {
+                        DatabaseManagementAnimatedReveal(visible = kdfAlgorithm != KeePassKdfAlgorithm.AES_KDF) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 OutlinedTextField(
+                                    saveTextState = false,
                                     shape = DatabaseManagementFieldShape,
                                     value = memoryMb,
                                     onValueChange = { memoryMb = it.filter(Char::isDigit) },
@@ -790,6 +844,7 @@ private fun CreateOneDriveDatabaseDialog(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                 )
                                 OutlinedTextField(
+                                    saveTextState = false,
                                     shape = DatabaseManagementFieldShape,
                                     value = parallelism,
                                     onValueChange = { parallelism = it.filter(Char::isDigit) },
@@ -801,16 +856,17 @@ private fun CreateOneDriveDatabaseDialog(
                             }
                         }
                     }
+                    OutlinedTextField(
+                        saveTextState = false,
+                        shape = DatabaseManagementFieldShape,
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(stringResource(R.string.description_optional)) },
+                        placeholder = { Text(stringResource(R.string.description_placeholder)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
                 }
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(stringResource(R.string.description_optional)) },
-                    placeholder = { Text(stringResource(R.string.description_placeholder)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
-                )
             }
         },
         confirmButton = {
@@ -833,6 +889,7 @@ private fun CreateOneDriveDatabaseDialog(
                         useKeyFile && keepKeyFileCopy,
                     )
                 },
+                shapes = ButtonDefaults.shapes(),
                 enabled = name.isNotBlank() &&
                     ((password.isNotBlank() && password == confirmPassword) || (useKeyFile && keyFileUri != null)) &&
                     advancedOptionsValid
@@ -858,6 +915,7 @@ private fun <T> KeepassOneDriveOptionDropdown(
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
         OutlinedTextField(
+            saveTextState = false,
             shape = DatabaseManagementFieldShape,
             value = selectedText,
             onValueChange = {},

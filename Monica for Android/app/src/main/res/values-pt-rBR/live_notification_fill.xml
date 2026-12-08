@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">Preenchimento automático disponível</string>
     <string name="live_notification_action">Toque para ver as opções</string>
     <string name="live_notification_setup_message">Para preencher a partir de uma notificação, ative o Monica nas configurações de acessibilidade. Volte ao campo original e toque em uma nova notificação. O preenchimento automático do teclado não requer esse serviço.</string>
+    <string name="live_notification_return_to_form">Voltar ao formulário</string>
+    <string name="live_notification_system_fill_hint">Selecione outro campo e escolha Monica nas sugestões de preenchimento automático do sistema.</string>
 </resources>

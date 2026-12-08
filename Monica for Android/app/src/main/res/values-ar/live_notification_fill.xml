@@ -5,4 +5,6 @@
     <string name="live_notification_prompt">الملء التلقائي متاح</string>
     <string name="live_notification_action">انقر لعرض خيارات الملء</string>
     <string name="live_notification_setup_message">للملء من إشعار، فعّل Monica في إعدادات تسهيل الاستخدام. ثم ارجع إلى الحقل الأصلي واضغط على إشعار جديد. الملء التلقائي من لوحة المفاتيح لا يتطلب هذه الخدمة.</string>
+    <string name="live_notification_return_to_form">العودة إلى النموذج</string>
+    <string name="live_notification_system_fill_hint">حدد حقل إدخال آخر، ثم اختر Monica من اقتراحات الملء التلقائي للنظام.</string>
 </resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">Penyempurnaan isi otomatis identitas</string>
+    <string name="autofill_identity_enhancement_desc">Isi kolom nama atau alamat tunggal yang ditandai secara jelas dan cocokkan nama serta kode wilayah Tiongkok. Untuk kolom baru pada formulir yang sama, pilih Monica lagi untuk memprioritaskan identitas sebelumnya. Nonaktif secara bawaan.</string>
+    <string name="autofill_identity_continue">Lanjutkan pengisian · %1$s</string>
+</resources>

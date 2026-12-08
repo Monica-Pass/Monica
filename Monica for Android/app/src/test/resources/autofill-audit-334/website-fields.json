@@ -1,0 +1,7741 @@
+[
+  {
+    "url": "https://www.ai-autofill.com/form-test",
+    "fields": [
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-title",
+        "labels": [
+          "Title / Salutation"
+        ],
+        "name": "title",
+        "options": [
+          {
+            "text": "Select title",
+            "value": ""
+          },
+          {
+            "text": "Mr.",
+            "value": "Mr."
+          },
+          {
+            "text": "Ms.",
+            "value": "Ms."
+          },
+          {
+            "text": "Mrs.",
+            "value": "Mrs."
+          },
+          {
+            "text": "Dr.",
+            "value": "Dr."
+          },
+          {
+            "text": "Prof.",
+            "value": "Prof."
+          },
+          {
+            "text": "Mx.",
+            "value": "Mx."
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": null,
+        "autocomplete": "given-name",
+        "id": "tf-first-name",
+        "labels": [
+          "First Name *"
+        ],
+        "name": "first_name",
+        "placeholder": "e.g. Sarah",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "additional-name",
+        "id": "tf-middle-name",
+        "labels": [
+          "Middle Name / Initial"
+        ],
+        "name": "middle_name",
+        "placeholder": "e.g. J",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "family-name",
+        "id": "tf-last-name",
+        "labels": [
+          "Last Name *"
+        ],
+        "name": "last_name",
+        "placeholder": "e.g. Johnson",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "name",
+        "id": "tf-full-name",
+        "labels": [
+          "Full Name"
+        ],
+        "name": "full_name",
+        "placeholder": "e.g. Sarah J. Johnson",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "email",
+        "id": "tf-email",
+        "labels": [
+          "Email Address *"
+        ],
+        "name": "email",
+        "placeholder": "you@example.com",
+        "tag": "INPUT",
+        "type": "email"
+      },
+      {
+        "aria": null,
+        "autocomplete": "tel",
+        "id": "tf-phone",
+        "labels": [
+          "Phone Number"
+        ],
+        "name": "phone",
+        "placeholder": "+1 (555) 000-0000",
+        "tag": "INPUT",
+        "type": "tel"
+      },
+      {
+        "aria": null,
+        "autocomplete": "tel-national",
+        "id": "tf-home-phone",
+        "labels": [
+          "Home Phone"
+        ],
+        "name": "home_phone",
+        "placeholder": "Home phone",
+        "tag": "INPUT",
+        "type": "tel"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-work-phone",
+        "labels": [
+          "Work Phone"
+        ],
+        "name": "work_phone",
+        "placeholder": "Work phone",
+        "tag": "INPUT",
+        "type": "tel"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-gender",
+        "labels": [
+          "Gender / Sex"
+        ],
+        "name": "gender",
+        "options": [
+          {
+            "text": "Prefer not to say",
+            "value": ""
+          },
+          {
+            "text": "Male",
+            "value": "Male"
+          },
+          {
+            "text": "Female",
+            "value": "Female"
+          },
+          {
+            "text": "Non-binary",
+            "value": "Non-binary"
+          },
+          {
+            "text": "Other",
+            "value": "Other"
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": "Birth month",
+        "autocomplete": null,
+        "id": "tf-dob-month",
+        "labels": [
+          "Date of Birth"
+        ],
+        "name": "dob_month",
+        "options": [
+          {
+            "text": "Month",
+            "value": ""
+          },
+          {
+            "text": "January",
+            "value": "01"
+          },
+          {
+            "text": "February",
+            "value": "02"
+          },
+          {
+            "text": "March",
+            "value": "03"
+          },
+          {
+            "text": "April",
+            "value": "04"
+          },
+          {
+            "text": "May",
+            "value": "05"
+          },
+          {
+            "text": "June",
+            "value": "06"
+          },
+          {
+            "text": "July",
+            "value": "07"
+          },
+          {
+            "text": "August",
+            "value": "08"
+          },
+          {
+            "text": "September",
+            "value": "09"
+          },
+          {
+            "text": "October",
+            "value": "10"
+          },
+          {
+            "text": "November",
+            "value": "11"
+          },
+          {
+            "text": "December",
+            "value": "12"
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": "Birth day",
+        "autocomplete": null,
+        "id": "tf-dob-day",
+        "labels": [],
+        "name": "dob_day",
+        "options": [
+          {
+            "text": "Day",
+            "value": ""
+          },
+          {
+            "text": "1",
+            "value": "1"
+          },
+          {
+            "text": "2",
+            "value": "2"
+          },
+          {
+            "text": "3",
+            "value": "3"
+          },
+          {
+            "text": "4",
+            "value": "4"
+          },
+          {
+            "text": "5",
+            "value": "5"
+          },
+          {
+            "text": "6",
+            "value": "6"
+          },
+          {
+            "text": "7",
+            "value": "7"
+          },
+          {
+            "text": "8",
+            "value": "8"
+          },
+          {
+            "text": "9",
+            "value": "9"
+          },
+          {
+            "text": "10",
+            "value": "10"
+          },
+          {
+            "text": "11",
+            "value": "11"
+          },
+          {
+            "text": "12",
+            "value": "12"
+          },
+          {
+            "text": "13",
+            "value": "13"
+          },
+          {
+            "text": "14",
+            "value": "14"
+          },
+          {
+            "text": "15",
+            "value": "15"
+          },
+          {
+            "text": "16",
+            "value": "16"
+          },
+          {
+            "text": "17",
+            "value": "17"
+          },
+          {
+            "text": "18",
+            "value": "18"
+          },
+          {
+            "text": "19",
+            "value": "19"
+          },
+          {
+            "text": "20",
+            "value": "20"
+          },
+          {
+            "text": "21",
+            "value": "21"
+          },
+          {
+            "text": "22",
+            "value": "22"
+          },
+          {
+            "text": "23",
+            "value": "23"
+          },
+          {
+            "text": "24",
+            "value": "24"
+          },
+          {
+            "text": "25",
+            "value": "25"
+          },
+          {
+            "text": "26",
+            "value": "26"
+          },
+          {
+            "text": "27",
+            "value": "27"
+          },
+          {
+            "text": "28",
+            "value": "28"
+          },
+          {
+            "text": "29",
+            "value": "29"
+          },
+          {
+            "text": "30",
+            "value": "30"
+          },
+          {
+            "text": "31",
+            "value": "31"
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": "Birth year",
+        "autocomplete": null,
+        "id": "tf-dob-year",
+        "labels": [],
+        "name": "dob_year",
+        "options": [
+          {
+            "text": "Year",
+            "value": ""
+          },
+          {
+            "text": "2016",
+            "value": "2016"
+          },
+          {
+            "text": "2015",
+            "value": "2015"
+          },
+          {
+            "text": "2014",
+            "value": "2014"
+          },
+          {
+            "text": "2013",
+            "value": "2013"
+          },
+          {
+            "text": "2012",
+            "value": "2012"
+          },
+          {
+            "text": "2011",
+            "value": "2011"
+          },
+          {
+            "text": "2010",
+            "value": "2010"
+          },
+          {
+            "text": "2009",
+            "value": "2009"
+          },
+          {
+            "text": "2008",
+            "value": "2008"
+          },
+          {
+            "text": "2007",
+            "value": "2007"
+          },
+          {
+            "text": "2006",
+            "value": "2006"
+          },
+          {
+            "text": "2005",
+            "value": "2005"
+          },
+          {
+            "text": "2004",
+            "value": "2004"
+          },
+          {
+            "text": "2003",
+            "value": "2003"
+          },
+          {
+            "text": "2002",
+            "value": "2002"
+          },
+          {
+            "text": "2001",
+            "value": "2001"
+          },
+          {
+            "text": "2000",
+            "value": "2000"
+          },
+          {
+            "text": "1999",
+            "value": "1999"
+          },
+          {
+            "text": "1998",
+            "value": "1998"
+          },
+          {
+            "text": "1997",
+            "value": "1997"
+          },
+          {
+            "text": "1996",
+            "value": "1996"
+          },
+          {
+            "text": "1995",
+            "value": "1995"
+          },
+          {
+            "text": "1994",
+            "value": "1994"
+          },
+          {
+            "text": "1993",
+            "value": "1993"
+          },
+          {
+            "text": "1992",
+            "value": "1992"
+          },
+          {
+            "text": "1991",
+            "value": "1991"
+          },
+          {
+            "text": "1990",
+            "value": "1990"
+          },
+          {
+            "text": "1989",
+            "value": "1989"
+          },
+          {
+            "text": "1988",
+            "value": "1988"
+          },
+          {
+            "text": "1987",
+            "value": "1987"
+          },
+          {
+            "text": "1986",
+            "value": "1986"
+          },
+          {
+            "text": "1985",
+            "value": "1985"
+          },
+          {
+            "text": "1984",
+            "value": "1984"
+          },
+          {
+            "text": "1983",
+            "value": "1983"
+          },
+          {
+            "text": "1982",
+            "value": "1982"
+          },
+          {
+            "text": "1981",
+            "value": "1981"
+          },
+          {
+            "text": "1980",
+            "value": "1980"
+          },
+          {
+            "text": "1979",
+            "value": "1979"
+          },
+          {
+            "text": "1978",
+            "value": "1978"
+          },
+          {
+            "text": "1977",
+            "value": "1977"
+          },
+          {
+            "text": "1976",
+            "value": "1976"
+          },
+          {
+            "text": "1975",
+            "value": "1975"
+          },
+          {
+            "text": "1974",
+            "value": "1974"
+          },
+          {
+            "text": "1973",
+            "value": "1973"
+          },
+          {
+            "text": "1972",
+            "value": "1972"
+          },
+          {
+            "text": "1971",
+            "value": "1971"
+          },
+          {
+            "text": "1970",
+            "value": "1970"
+          },
+          {
+            "text": "1969",
+            "value": "1969"
+          },
+          {
+            "text": "1968",
+            "value": "1968"
+          },
+          {
+            "text": "1967",
+            "value": "1967"
+          },
+          {
+            "text": "1966",
+            "value": "1966"
+          },
+          {
+            "text": "1965",
+            "value": "1965"
+          },
+          {
+            "text": "1964",
+            "value": "1964"
+          },
+          {
+            "text": "1963",
+            "value": "1963"
+          },
+          {
+            "text": "1962",
+            "value": "1962"
+          },
+          {
+            "text": "1961",
+            "value": "1961"
+          },
+          {
+            "text": "1960",
+            "value": "1960"
+          },
+          {
+            "text": "1959",
+            "value": "1959"
+          },
+          {
+            "text": "1958",
+            "value": "1958"
+          },
+          {
+            "text": "1957",
+            "value": "1957"
+          },
+          {
+            "text": "1956",
+            "value": "1956"
+          },
+          {
+            "text": "1955",
+            "value": "1955"
+          },
+          {
+            "text": "1954",
+            "value": "1954"
+          },
+          {
+            "text": "1953",
+            "value": "1953"
+          },
+          {
+            "text": "1952",
+            "value": "1952"
+          },
+          {
+            "text": "1951",
+            "value": "1951"
+          },
+          {
+            "text": "1950",
+            "value": "1950"
+          },
+          {
+            "text": "1949",
+            "value": "1949"
+          },
+          {
+            "text": "1948",
+            "value": "1948"
+          },
+          {
+            "text": "1947",
+            "value": "1947"
+          },
+          {
+            "text": "1946",
+            "value": "1946"
+          },
+          {
+            "text": "1945",
+            "value": "1945"
+          },
+          {
+            "text": "1944",
+            "value": "1944"
+          },
+          {
+            "text": "1943",
+            "value": "1943"
+          },
+          {
+            "text": "1942",
+            "value": "1942"
+          },
+          {
+            "text": "1941",
+            "value": "1941"
+          },
+          {
+            "text": "1940",
+            "value": "1940"
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": null,
+        "autocomplete": "bday",
+        "id": "tf-dob-date",
+        "labels": [
+          "Date of Birth (date input)"
+        ],
+        "name": "dob_date",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "date"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-age",
+        "labels": [
+          "Age"
+        ],
+        "name": "age",
+        "placeholder": "e.g. 28",
+        "tag": "INPUT",
+        "type": "number"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-birth-place",
+        "labels": [
+          "Birth Place"
+        ],
+        "name": "birth_place",
+        "placeholder": "City, Country",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-nationality",
+        "labels": [
+          "Nationality"
+        ],
+        "name": "nationality",
+        "placeholder": "e.g. American",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "address-line1",
+        "id": "tf-address1",
+        "labels": [
+          "Address Line 1 *"
+        ],
+        "name": "address_line1",
+        "placeholder": "Street address, P.O. box",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "address-line2",
+        "id": "tf-address2",
+        "labels": [
+          "Address Line 2"
+        ],
+        "name": "address_line2",
+        "placeholder": "Apartment, suite, unit, building, floor",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "address-level2",
+        "id": "tf-city",
+        "labels": [
+          "City *"
+        ],
+        "name": "city",
+        "placeholder": "e.g. San Francisco",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "address-level1",
+        "id": "tf-state",
+        "labels": [
+          "State / Province / Region"
+        ],
+        "name": "state",
+        "placeholder": "e.g. California",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "country",
+        "id": "tf-country",
+        "labels": [
+          "Country *"
+        ],
+        "name": "country",
+        "options": [
+          {
+            "text": "Select country",
+            "value": ""
+          },
+          {
+            "text": "United States",
+            "value": "US"
+          },
+          {
+            "text": "United Kingdom",
+            "value": "GB"
+          },
+          {
+            "text": "Canada",
+            "value": "CA"
+          },
+          {
+            "text": "Australia",
+            "value": "AU"
+          },
+          {
+            "text": "Germany",
+            "value": "DE"
+          },
+          {
+            "text": "France",
+            "value": "FR"
+          },
+          {
+            "text": "India",
+            "value": "IN"
+          },
+          {
+            "text": "Pakistan",
+            "value": "PK"
+          },
+          {
+            "text": "Brazil",
+            "value": "BR"
+          },
+          {
+            "text": "Japan",
+            "value": "JP"
+          },
+          {
+            "text": "Mexico",
+            "value": "MX"
+          },
+          {
+            "text": "Netherlands",
+            "value": "NL"
+          },
+          {
+            "text": "Singapore",
+            "value": "SG"
+          },
+          {
+            "text": "UAE",
+            "value": "AE"
+          },
+          {
+            "text": "South Africa",
+            "value": "ZA"
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": null,
+        "autocomplete": "postal-code",
+        "id": "tf-zip",
+        "labels": [
+          "ZIP / Postal Code"
+        ],
+        "name": "zip_code",
+        "placeholder": "e.g. 94103",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "organization",
+        "id": "tf-company",
+        "labels": [
+          "Company / Organization"
+        ],
+        "name": "company",
+        "placeholder": "e.g. Acme Corp",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "organization-title",
+        "id": "tf-position",
+        "labels": [
+          "Job Title / Position"
+        ],
+        "name": "job_title",
+        "placeholder": "e.g. Product Manager",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-industry",
+        "labels": [
+          "Industry"
+        ],
+        "name": "industry",
+        "options": [
+          {
+            "text": "Select industry",
+            "value": ""
+          },
+          {
+            "text": "Technology",
+            "value": "Technology"
+          },
+          {
+            "text": "Finance",
+            "value": "Finance"
+          },
+          {
+            "text": "Healthcare",
+            "value": "Healthcare"
+          },
+          {
+            "text": "Education",
+            "value": "Education"
+          },
+          {
+            "text": "Marketing",
+            "value": "Marketing"
+          },
+          {
+            "text": "Design",
+            "value": "Design"
+          },
+          {
+            "text": "Legal",
+            "value": "Legal"
+          },
+          {
+            "text": "Engineering",
+            "value": "Engineering"
+          },
+          {
+            "text": "Sales",
+            "value": "Sales"
+          },
+          {
+            "text": "Other",
+            "value": "Other"
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-years-exp",
+        "labels": [
+          "Years of Experience"
+        ],
+        "name": "years_experience",
+        "options": [
+          {
+            "text": "Select range",
+            "value": ""
+          },
+          {
+            "text": "Less than 1 year",
+            "value": "Less than 1 year"
+          },
+          {
+            "text": "1–2 years",
+            "value": "1–2 years"
+          },
+          {
+            "text": "3–5 years",
+            "value": "3–5 years"
+          },
+          {
+            "text": "6–10 years",
+            "value": "6–10 years"
+          },
+          {
+            "text": "10+ years",
+            "value": "10+ years"
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": null,
+        "autocomplete": "url",
+        "id": "tf-website",
+        "labels": [
+          "Website / Portfolio URL"
+        ],
+        "name": "website",
+        "placeholder": "https://yoursite.com",
+        "tag": "INPUT",
+        "type": "url"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-linkedin",
+        "labels": [
+          "LinkedIn Profile URL"
+        ],
+        "name": "linkedin_url",
+        "placeholder": "https://linkedin.com/in/username",
+        "tag": "INPUT",
+        "type": "url"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-bio",
+        "labels": [
+          "Bio / About You"
+        ],
+        "name": "bio",
+        "placeholder": "Tell us a bit about yourself, your background, and what you're looking for...",
+        "tag": "TEXTAREA",
+        "type": null
+      },
+      {
+        "aria": null,
+        "autocomplete": "username",
+        "id": "tf-username",
+        "labels": [
+          "Username / User ID"
+        ],
+        "name": "username",
+        "placeholder": "e.g. sarah_j",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "new-password",
+        "id": "tf-password",
+        "labels": [
+          "Password"
+        ],
+        "name": "password",
+        "placeholder": "••••••••••••",
+        "tag": "INPUT",
+        "type": "password"
+      },
+      {
+        "aria": null,
+        "autocomplete": "new-password",
+        "id": "tf-confirm-password",
+        "labels": [
+          "Confirm Password"
+        ],
+        "name": "confirm_password",
+        "placeholder": "••••••••••••",
+        "tag": "INPUT",
+        "type": "password"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-security-question",
+        "labels": [
+          "Security Question"
+        ],
+        "name": "security_question",
+        "options": [
+          {
+            "text": "Choose a security question",
+            "value": ""
+          },
+          {
+            "text": "What was your first pet's name?",
+            "value": "What was your first pet's name?"
+          },
+          {
+            "text": "What city were you born in?",
+            "value": "What city were you born in?"
+          },
+          {
+            "text": "What is your mother's maiden name?",
+            "value": "What is your mother's maiden name?"
+          },
+          {
+            "text": "What was the name of your first school?",
+            "value": "What was the name of your first school?"
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-security-answer",
+        "labels": [
+          "Security Answer"
+        ],
+        "name": "security_answer",
+        "placeholder": "Your answer",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "off",
+        "id": "tf-ssn",
+        "labels": [
+          "Social Security Number (SSN)"
+        ],
+        "name": "ssn",
+        "placeholder": "XXX-XX-XXXX",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-driver-license",
+        "labels": [
+          "Driver License Number"
+        ],
+        "name": "driver_license",
+        "placeholder": "e.g. D1234567",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-passport",
+        "labels": [
+          "Passport Number"
+        ],
+        "name": "passport_number",
+        "placeholder": "e.g. A12345678",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-national-id",
+        "labels": [
+          "National ID Number"
+        ],
+        "name": "national_id",
+        "placeholder": "National ID",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-card-type",
+        "labels": [
+          "Credit Card Type"
+        ],
+        "name": "card_type",
+        "options": [
+          {
+            "text": "Select card type",
+            "value": ""
+          },
+          {
+            "text": "Visa",
+            "value": "Visa"
+          },
+          {
+            "text": "Mastercard",
+            "value": "Mastercard"
+          },
+          {
+            "text": "American Express",
+            "value": "American Express"
+          },
+          {
+            "text": "Discover",
+            "value": "Discover"
+          },
+          {
+            "text": "Diners Club",
+            "value": "Diners Club"
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": null,
+        "autocomplete": "cc-number",
+        "id": "tf-card-number",
+        "labels": [
+          "Card Number"
+        ],
+        "name": "card_number",
+        "placeholder": "4111 1111 1111 1111",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "cc-name",
+        "id": "tf-card-name",
+        "labels": [
+          "Cardholder Name"
+        ],
+        "name": "card_name",
+        "placeholder": "Name as on card",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": "Expiry month",
+        "autocomplete": "cc-exp-month",
+        "id": "tf-card-exp-month",
+        "labels": [],
+        "name": "card_exp_month",
+        "options": [
+          {
+            "text": "MM",
+            "value": ""
+          },
+          {
+            "text": "01",
+            "value": "01"
+          },
+          {
+            "text": "02",
+            "value": "02"
+          },
+          {
+            "text": "03",
+            "value": "03"
+          },
+          {
+            "text": "04",
+            "value": "04"
+          },
+          {
+            "text": "05",
+            "value": "05"
+          },
+          {
+            "text": "06",
+            "value": "06"
+          },
+          {
+            "text": "07",
+            "value": "07"
+          },
+          {
+            "text": "08",
+            "value": "08"
+          },
+          {
+            "text": "09",
+            "value": "09"
+          },
+          {
+            "text": "10",
+            "value": "10"
+          },
+          {
+            "text": "11",
+            "value": "11"
+          },
+          {
+            "text": "12",
+            "value": "12"
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": "Expiry year",
+        "autocomplete": "cc-exp-year",
+        "id": "tf-card-exp-year",
+        "labels": [],
+        "name": "card_exp_year",
+        "options": [
+          {
+            "text": "YYYY",
+            "value": ""
+          },
+          {
+            "text": "2026",
+            "value": "2026"
+          },
+          {
+            "text": "2027",
+            "value": "2027"
+          },
+          {
+            "text": "2028",
+            "value": "2028"
+          },
+          {
+            "text": "2029",
+            "value": "2029"
+          },
+          {
+            "text": "2030",
+            "value": "2030"
+          },
+          {
+            "text": "2031",
+            "value": "2031"
+          },
+          {
+            "text": "2032",
+            "value": "2032"
+          },
+          {
+            "text": "2033",
+            "value": "2033"
+          },
+          {
+            "text": "2034",
+            "value": "2034"
+          },
+          {
+            "text": "2035",
+            "value": "2035"
+          },
+          {
+            "text": "2036",
+            "value": "2036"
+          },
+          {
+            "text": "2037",
+            "value": "2037"
+          },
+          {
+            "text": "2038",
+            "value": "2038"
+          }
+        ],
+        "placeholder": null,
+        "tag": "SELECT",
+        "type": null
+      },
+      {
+        "aria": null,
+        "autocomplete": "cc-csc",
+        "id": "tf-cvv",
+        "labels": [
+          "CVV / CVC"
+        ],
+        "name": "cvv",
+        "placeholder": "•••",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-card-bank",
+        "labels": [
+          "Card Issuing Bank"
+        ],
+        "name": "card_bank",
+        "placeholder": "e.g. Chase Bank",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": "billing postal-code",
+        "id": "tf-billing-zip",
+        "labels": [
+          "Billing ZIP Code"
+        ],
+        "name": "billing_zip",
+        "placeholder": "Billing ZIP",
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-contact-email",
+        "labels": [
+          "\n                                         Email\n                                    "
+        ],
+        "name": "contact_preference",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "radio"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-contact-phone",
+        "labels": [
+          "\n                                         Phone\n                                    "
+        ],
+        "name": "contact_preference",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "radio"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-contact-text",
+        "labels": [
+          "\n                                         Text / SMS\n                                    "
+        ],
+        "name": "contact_preference",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "radio"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-contact-none",
+        "labels": [
+          "\n                                         No preference\n                                    "
+        ],
+        "name": "contact_preference",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "radio"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-emp-employed",
+        "labels": [
+          "\n                                         Employed\n                                    "
+        ],
+        "name": "employment_status",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "radio"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-emp-self",
+        "labels": [
+          "\n                                         Self-employed\n                                    "
+        ],
+        "name": "employment_status",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "radio"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-emp-student",
+        "labels": [
+          "\n                                         Student\n                                    "
+        ],
+        "name": "employment_status",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "radio"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-emp-unemployed",
+        "labels": [
+          "\n                                         Unemployed\n                                    "
+        ],
+        "name": "employment_status",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "radio"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-fav-color",
+        "labels": [
+          "Favorite Color"
+        ],
+        "name": "favorite_color",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "color"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-satisfaction",
+        "labels": [
+          "Satisfaction Score (1–10): 5"
+        ],
+        "name": "satisfaction",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "range"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-appointment",
+        "labels": [
+          "Preferred Appointment Date"
+        ],
+        "name": "appointment_date",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "date"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-appointment-time",
+        "labels": [
+          "Preferred Time"
+        ],
+        "name": "appointment_time",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "time"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-income",
+        "labels": [
+          "Annual Income (USD)"
+        ],
+        "name": "annual_income",
+        "placeholder": "e.g. 75000",
+        "tag": "INPUT",
+        "type": "number"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-resume",
+        "labels": [
+          "Upload Resume / CV",
+          "\n                                        \n                                        Choose file\n                                    "
+        ],
+        "name": "resume",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "file"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-int-ai",
+        "labels": [
+          " Artificial Intelligence"
+        ],
+        "name": "interests",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "checkbox"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-int-design",
+        "labels": [
+          " UX Design"
+        ],
+        "name": "interests",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "checkbox"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-int-dev",
+        "labels": [
+          " Web Development"
+        ],
+        "name": "interests",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "checkbox"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-int-data",
+        "labels": [
+          " Data Science"
+        ],
+        "name": "interests",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "checkbox"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-int-marketing",
+        "labels": [
+          " Digital Marketing"
+        ],
+        "name": "interests",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "checkbox"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-int-finance",
+        "labels": [
+          " Finance"
+        ],
+        "name": "interests",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "checkbox"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-newsletter",
+        "labels": [
+          "\n                                    \n                                    Subscribe me to the newsletter for product updates and tips.\n                                "
+        ],
+        "name": "newsletter",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "checkbox"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-terms",
+        "labels": [
+          "\n                                    \n                                    I agree to the Terms of Service and Privacy Policy.\n                                "
+        ],
+        "name": "terms_agreed",
+        "placeholder": null,
+        "tag": "INPUT",
+        "type": "checkbox"
+      },
+      {
+        "aria": null,
+        "autocomplete": null,
+        "id": "tf-notes",
+        "labels": [
+          "Additional Notes / Comments"
+        ],
+        "name": "notes",
+        "placeholder": "Anything else you'd like to add...",
+        "tag": "TEXTAREA",
+        "type": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/basic.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country (2-digit abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "organization",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country (2-digit abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country (2-digit abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country (2-digit abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country (2-digit abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country (2-digit abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country (2-digit abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "email",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country (2-digit abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country (2-digit abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country (2-digit abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/basic_cc.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-number",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-month",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-year",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-csc",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/autocomplete-us-separate-fields.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "given-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "additional-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "family-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "organization",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-line1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-line2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-line3",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "email",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel-country-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel-area-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel-local-prefix",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel-local-suffix",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Given Name:",
+          "Additional Name:",
+          "Family Name:",
+          "Organization:",
+          "Address Line 1:",
+          "Address Line 2:",
+          "Address Line 3:",
+          "City:",
+          "State:",
+          "ZIP Code:",
+          "Country (abbreviation):",
+          "Email:",
+          "Telephone:"
+        ],
+        "form": "",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/autocomplete-all.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "given-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "additional-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "family-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "organization",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-line1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-line2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-line3",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level3",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "country-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "email",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel-country-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel-national",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel-area-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel-local",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel-local-prefix",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "tel-local-suffix",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-given-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-additional-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-family-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-number",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-month",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-year",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "username",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "password",
+        "autocomplete": "current-password",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "username",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "password",
+        "autocomplete": "new-password",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "given-name:",
+          "additional-name:",
+          "family-name:",
+          "name:",
+          "organization:",
+          "street-address:",
+          "address-line1:",
+          "address-line2:",
+          "address-line3:",
+          "address-level3:",
+          "address-level2:",
+          "address-level1:",
+          "postal-code:",
+          "country (abbr.):",
+          "country-name:",
+          "email:",
+          "tel:",
+          "tel-country-code:",
+          "tel-national:",
+          "tel-area-code:",
+          "tel-local:",
+          "tel-local-prefix:",
+          "tel-local-suffix:",
+          "cc-name:",
+          "cc-given-name:",
+          "cc-additional-name:",
+          "cc-family-name:",
+          "cc-number:",
+          "cc-exp-month:",
+          "cc-exp-year:",
+          "cc-exp:",
+          "username:",
+          "current-password:",
+          "username:",
+          "new-password:"
+        ],
+        "form": "",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/textarea_select.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "organization",
+        "name": "organization",
+        "type": "text",
+        "autocomplete": "organization",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "TEXTAREA",
+        "id": "street-address",
+        "name": "street-address",
+        "type": null,
+        "autocomplete": "street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level2",
+        "name": "address-level2",
+        "type": "text",
+        "autocomplete": "address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "SELECT",
+        "id": "address-level1",
+        "name": "address-level1",
+        "type": null,
+        "autocomplete": "address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": [
+          {
+            "value": "",
+            "text": ""
+          },
+          {
+            "value": "AL",
+            "text": "Alabama"
+          },
+          {
+            "value": "AK",
+            "text": "Alaska"
+          },
+          {
+            "value": "AP",
+            "text": "Armed Forces Pacific"
+          },
+          {
+            "value": "AE",
+            "text": "Armed Force Europe"
+          },
+          {
+            "value": "AA",
+            "text": "Armed Forces America"
+          },
+          {
+            "value": "AZ",
+            "text": "Arizona"
+          },
+          {
+            "value": "AR",
+            "text": "Arkansas"
+          },
+          {
+            "value": "CA",
+            "text": "California"
+          },
+          {
+            "value": "CO",
+            "text": "Colorado"
+          },
+          {
+            "value": "CT",
+            "text": "Connecticut"
+          },
+          {
+            "value": "DC",
+            "text": "Washington D.C."
+          },
+          {
+            "value": "DE",
+            "text": "Delaware"
+          },
+          {
+            "value": "FL",
+            "text": "Florida"
+          },
+          {
+            "value": "GA",
+            "text": "Georgia"
+          },
+          {
+            "value": "GU",
+            "text": "Guam"
+          },
+          {
+            "value": "HI",
+            "text": "Hawaii"
+          },
+          {
+            "value": "ID",
+            "text": "Idaho"
+          },
+          {
+            "value": "IL",
+            "text": "Illinois"
+          },
+          {
+            "value": "IN",
+            "text": "Indiana"
+          },
+          {
+            "value": "IA",
+            "text": "Iowa"
+          },
+          {
+            "value": "KS",
+            "text": "Kansas"
+          },
+          {
+            "value": "KY",
+            "text": "Kentucky"
+          },
+          {
+            "value": "LA",
+            "text": "Louisiana"
+          },
+          {
+            "value": "ME",
+            "text": "Maine"
+          },
+          {
+            "value": "MD",
+            "text": "Maryland"
+          },
+          {
+            "value": "MA",
+            "text": "Massachusetts"
+          },
+          {
+            "value": "MI",
+            "text": "Michigan"
+          },
+          {
+            "value": "MN",
+            "text": "Minnesota"
+          },
+          {
+            "value": "MS",
+            "text": "Mississippi"
+          },
+          {
+            "value": "MO",
+            "text": "Missouri"
+          },
+          {
+            "value": "MT",
+            "text": "Montana"
+          },
+          {
+            "value": "NE",
+            "text": "Nebraska"
+          },
+          {
+            "value": "NV",
+            "text": "Nevada"
+          },
+          {
+            "value": "NH",
+            "text": "New Hampshire"
+          },
+          {
+            "value": "NJ",
+            "text": "New Jersey"
+          },
+          {
+            "value": "NM",
+            "text": "New Mexico"
+          },
+          {
+            "value": "NY",
+            "text": "New York"
+          },
+          {
+            "value": "NC",
+            "text": "North Carolina"
+          },
+          {
+            "value": "ND",
+            "text": "North Dakota"
+          },
+          {
+            "value": "OH",
+            "text": "Ohio"
+          },
+          {
+            "value": "OK",
+            "text": "Oklahoma"
+          },
+          {
+            "value": "OR",
+            "text": "Oregon"
+          },
+          {
+            "value": "PA",
+            "text": "Pennsylvania"
+          },
+          {
+            "value": "RI",
+            "text": "Rhode Island"
+          },
+          {
+            "value": "SC",
+            "text": "South Carolina"
+          },
+          {
+            "value": "SD",
+            "text": "South Dakota"
+          },
+          {
+            "value": "TN",
+            "text": "Tennessee"
+          },
+          {
+            "value": "TX",
+            "text": "Texas"
+          },
+          {
+            "value": "UT",
+            "text": "Utah"
+          },
+          {
+            "value": "VT",
+            "text": "Vermont"
+          },
+          {
+            "value": "VA",
+            "text": "Virginia"
+          },
+          {
+            "value": "VI",
+            "text": "Virgin Islands"
+          },
+          {
+            "value": "WA",
+            "text": "Washington"
+          },
+          {
+            "value": "WV",
+            "text": "West Virginia"
+          },
+          {
+            "value": "WI",
+            "text": "Wisconsin"
+          },
+          {
+            "value": "WY",
+            "text": "Wyoming"
+          },
+          {
+            "value": "AB",
+            "text": "Alberta"
+          },
+          {
+            "value": "BC",
+            "text": "British Columbia"
+          },
+          {
+            "value": "MB",
+            "text": "Manitoba"
+          },
+          {
+            "value": "NB",
+            "text": "New Brunswick"
+          },
+          {
+            "value": "NL",
+            "text": "Newfoundland and Labrador"
+          },
+          {
+            "value": "NS",
+            "text": "Nova Scotia"
+          },
+          {
+            "value": "NT",
+            "text": "Northwest Territories"
+          },
+          {
+            "value": "NU",
+            "text": "Nunavut"
+          },
+          {
+            "value": "ON",
+            "text": "Ontario"
+          },
+          {
+            "value": "PE",
+            "text": "Prince Edward Island"
+          },
+          {
+            "value": "QC",
+            "text": "Quebec"
+          },
+          {
+            "value": "SK",
+            "text": "Saskatchewan"
+          },
+          {
+            "value": "YT",
+            "text": "Yukon"
+          }
+        ]
+      },
+      {
+        "tag": "INPUT",
+        "id": "postal-code",
+        "name": "postal-code",
+        "type": "text",
+        "autocomplete": "postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "SELECT",
+        "id": "country",
+        "name": "country",
+        "type": null,
+        "autocomplete": "country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": [
+          {
+            "value": "",
+            "text": ""
+          },
+          {
+            "value": "CA",
+            "text": "Canada"
+          },
+          {
+            "value": "DE",
+            "text": "Germany"
+          },
+          {
+            "value": "US",
+            "text": "United States"
+          },
+          {
+            "value": "TW",
+            "text": "Taiwan"
+          }
+        ]
+      },
+      {
+        "tag": "INPUT",
+        "id": "tel",
+        "name": "tel",
+        "type": "text",
+        "autocomplete": "tel",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "email",
+        "name": "email",
+        "type": "text",
+        "autocomplete": "email",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "organization:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1: Alabama Alaska Armed Forces Pacific Armed Force Europe Armed Forces America Arizona Arkansas California Colorado Connecticut Washington D.C. Delaware Florida Georgia Guam Hawaii Idaho Illinois Indiana Iowa Kansas Kentucky Louisiana Maine Maryland Massachusetts Michigan Minnesota Mississippi Missouri Montana Nebraska Nevada New Hampshire New Jersey New Mexico New York North Carolina North Dakota Ohio Oklahoma Oregon Pennsylvania Rhode Island South Carolina South Dakota Tennessee Texas Utah Vermont Virginia Virgin Islands Washington West Virginia Wisconsin Wyoming Alberta British Columbia Manitoba New Brunswick Newfoundland and Labrador Nova Scotia Northwest Territories Nunavut Ontario Prince Edward Island Quebec Saskatchewan Yukon",
+          "postalCode:",
+          "country: Canada Germany United States Taiwan",
+          "tel:",
+          "email:"
+        ],
+        "form": "form",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/basic_cc_2.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "cc-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "cc-csc",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "cc-number",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "SELECT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-month",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": [
+          {
+            "value": "",
+            "text": "MM"
+          },
+          {
+            "value": "1",
+            "text": "01"
+          },
+          {
+            "value": "2",
+            "text": "02"
+          },
+          {
+            "value": "3",
+            "text": "03"
+          },
+          {
+            "value": "4",
+            "text": "04"
+          },
+          {
+            "value": "5",
+            "text": "05"
+          },
+          {
+            "value": "6",
+            "text": "06"
+          },
+          {
+            "value": "7",
+            "text": "07"
+          },
+          {
+            "value": "8",
+            "text": "08"
+          },
+          {
+            "value": "9",
+            "text": "09"
+          },
+          {
+            "value": "10",
+            "text": "10"
+          },
+          {
+            "value": "11",
+            "text": "11"
+          },
+          {
+            "value": "12",
+            "text": "12"
+          }
+        ]
+      },
+      {
+        "tag": "SELECT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-year",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": [
+          {
+            "value": "",
+            "text": "YYYY"
+          },
+          {
+            "value": "17",
+            "text": "2017"
+          },
+          {
+            "value": "18",
+            "text": "2018"
+          },
+          {
+            "value": "19",
+            "text": "2019"
+          },
+          {
+            "value": "20",
+            "text": "2020"
+          },
+          {
+            "value": "21",
+            "text": "2021"
+          },
+          {
+            "value": "22",
+            "text": "2022"
+          },
+          {
+            "value": "23",
+            "text": "2023"
+          },
+          {
+            "value": "24",
+            "text": "2024"
+          },
+          {
+            "value": "25",
+            "text": "2025"
+          },
+          {
+            "value": "26",
+            "text": "2026"
+          },
+          {
+            "value": "27",
+            "text": "2027"
+          },
+          {
+            "value": "28",
+            "text": "2028"
+          }
+        ]
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/layout.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "organization",
+        "name": "organization",
+        "type": "text",
+        "autocomplete": "organization",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "street-address",
+        "name": "street-address",
+        "type": "text",
+        "autocomplete": "street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level2",
+        "name": "address-level2",
+        "type": "text",
+        "autocomplete": "address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level1",
+        "name": "address-level1",
+        "type": "text",
+        "autocomplete": "address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "postal-code",
+        "name": "postal-code",
+        "type": "text",
+        "autocomplete": "postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "country",
+        "name": "country",
+        "type": "text",
+        "autocomplete": "country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "tel",
+        "name": "tel",
+        "type": "text",
+        "autocomplete": "tel",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "email",
+        "name": "email",
+        "type": "text",
+        "autocomplete": "email",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "organization(100):",
+          "streetAddress(150):",
+          "addressLevel2(200):",
+          "addressLevel1(300):",
+          "postalCode(50):",
+          "country(80):",
+          "tel:",
+          "email:",
+          "username:",
+          "password:"
+        ],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": "username",
+        "type": "text",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "organization(100):",
+          "streetAddress(150):",
+          "addressLevel2(200):",
+          "addressLevel1(300):",
+          "postalCode(50):",
+          "country(80):",
+          "tel:",
+          "email:",
+          "username:",
+          "password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": "password",
+        "type": "password",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "organization(100):",
+          "streetAddress(150):",
+          "addressLevel2(200):",
+          "addressLevel1(300):",
+          "postalCode(50):",
+          "country(80):",
+          "tel:",
+          "email:",
+          "username:",
+          "password:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "organization(100):",
+          "streetAddress(150):",
+          "addressLevel2(200):",
+          "addressLevel1(300):",
+          "postalCode(50):",
+          "country(80):",
+          "tel:",
+          "email:",
+          "username:",
+          "password:"
+        ],
+        "form": "",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/layout_cc.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:",
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-number",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:",
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-month",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:",
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-year",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:",
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-csc",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:",
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:",
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-number",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:",
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-month",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:",
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-year",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:",
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-csc",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:",
+          "Name:",
+          "Card Number:",
+          "Expiration month:",
+          "Expiration year:",
+          "CSC:"
+        ],
+        "form": "",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/two_forms.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "country:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:"
+        ],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "country:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:"
+        ],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "country:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:"
+        ],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "country:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:"
+        ],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "country:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:"
+        ],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "country:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:"
+        ],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "country:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:"
+        ],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "country:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:"
+        ],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "text",
+        "autocomplete": "country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "country:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:"
+        ],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "country:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:"
+        ],
+        "form": "form",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/multiple_sections/section_autocomplete.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "name",
+        "name": null,
+        "type": null,
+        "autocomplete": "name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "organization",
+        "name": null,
+        "type": null,
+        "autocomplete": "organization",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "street-address-a",
+        "name": null,
+        "type": null,
+        "autocomplete": "shipping street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level2-a",
+        "name": null,
+        "type": null,
+        "autocomplete": "shipping address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level1-a",
+        "name": null,
+        "type": null,
+        "autocomplete": "shipping address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "postal-code-a",
+        "name": null,
+        "type": null,
+        "autocomplete": "shipping postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "country-a",
+        "name": null,
+        "type": null,
+        "autocomplete": "shipping country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "street-address-b",
+        "name": null,
+        "type": null,
+        "autocomplete": "billing street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level2-b",
+        "name": null,
+        "type": null,
+        "autocomplete": "billing address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level1-b",
+        "name": null,
+        "type": null,
+        "autocomplete": "billing address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "postal-code-b",
+        "name": null,
+        "type": null,
+        "autocomplete": "billing postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "country-b",
+        "name": null,
+        "type": null,
+        "autocomplete": "billing country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "street-address-c",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-my street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level2-c",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-my address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level1-c",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-my address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "postal-code-c",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-my postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "country-c",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-my country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "tel-a",
+        "name": null,
+        "type": null,
+        "autocomplete": "work tel",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "email-a",
+        "name": null,
+        "type": null,
+        "autocomplete": "work email",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "tel-b",
+        "name": null,
+        "type": null,
+        "autocomplete": "home tel",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "email-b",
+        "name": null,
+        "type": null,
+        "autocomplete": "home email",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-card1 cc-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-card1 cc-number",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-card1 cc-exp-month",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-card1 cc-exp-year",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-card2 cc-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-card2 cc-number",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-card2 cc-exp-month",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "section-card2 cc-exp-year",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/multiple_sections/section_heuristics.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "organization",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "work tel",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "work email",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "home tel",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "home email",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-number",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-month",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-year",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-name",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-number",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-month",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": null,
+        "autocomplete": "cc-exp-year",
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "Name:",
+          "Organization:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Street Address:",
+          "Address Level 2:",
+          "Address Level 1:",
+          "Postal Code:",
+          "Country:",
+          "Telephone:",
+          "Email:",
+          "Telephone:",
+          "Email:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:",
+          "Card Holder Name:",
+          "Card Number:",
+          "Exp Month:",
+          "Exp Year:"
+        ],
+        "form": "",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/billing_shipping.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "organization",
+        "name": "organization",
+        "type": "text",
+        "autocomplete": "shipping organization",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "street-address",
+        "name": "street-address",
+        "type": "text",
+        "autocomplete": "shipping street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level2",
+        "name": "address-level2",
+        "type": "text",
+        "autocomplete": "shipping address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level1",
+        "name": "address-level1",
+        "type": "text",
+        "autocomplete": "shipping address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "postal-code",
+        "name": "postal-code",
+        "type": "text",
+        "autocomplete": "shipping postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "country",
+        "name": "country",
+        "type": "text",
+        "autocomplete": "shipping country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "tel",
+        "name": "tel",
+        "type": "text",
+        "autocomplete": "shipping tel",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "email",
+        "name": "email",
+        "type": "text",
+        "autocomplete": "shipping email",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "organization",
+        "name": "organization",
+        "type": "text",
+        "autocomplete": "billing organization",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "street-address",
+        "name": "street-address",
+        "type": "text",
+        "autocomplete": "billing street-address",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level2",
+        "name": "address-level2",
+        "type": "text",
+        "autocomplete": "billing address-level2",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "address-level1",
+        "name": "address-level1",
+        "type": "text",
+        "autocomplete": "billing address-level1",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "postal-code",
+        "name": "postal-code",
+        "type": "text",
+        "autocomplete": "billing postal-code",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "country",
+        "name": "country",
+        "type": "text",
+        "autocomplete": "billing country",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "tel",
+        "name": "tel",
+        "type": "text",
+        "autocomplete": "billing tel",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "email",
+        "name": "email",
+        "type": "text",
+        "autocomplete": "billing email",
+        "placeholder": null,
+        "aria": null,
+        "labels": [],
+        "form": "form",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "name": null,
+        "type": "submit",
+        "autocomplete": null,
+        "placeholder": null,
+        "aria": null,
+        "labels": [
+          "organization:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:",
+          "tel:",
+          "email:",
+          "organization:",
+          "streetAddress:",
+          "addressLevel2:",
+          "addressLevel1:",
+          "postalCode:",
+          "country:",
+          "tel:",
+          "email:"
+        ],
+        "form": "form",
+        "options": null
+      }
+    ]
+  },
+  {
+    "url": "https://luke-chang.github.io/autofill-demo/name_utils.html",
+    "fields": [
+      {
+        "tag": "INPUT",
+        "id": "fullname",
+        "name": "fullname",
+        "type": "text",
+        "autocomplete": null,
+        "placeholder": "Full Name",
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "given",
+        "name": "given",
+        "type": "text",
+        "autocomplete": null,
+        "placeholder": "Given Name",
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "middle",
+        "name": "middle",
+        "type": "text",
+        "autocomplete": null,
+        "placeholder": "Middle Name",
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      },
+      {
+        "tag": "INPUT",
+        "id": "family",
+        "name": "family",
+        "type": "text",
+        "autocomplete": null,
+        "placeholder": "Family Name",
+        "aria": null,
+        "labels": [],
+        "form": "",
+        "options": null
+      }
+    ]
+  }
+]

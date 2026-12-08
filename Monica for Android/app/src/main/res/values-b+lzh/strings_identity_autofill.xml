@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">身分填寫增益</string>
+    <string name="autofill_identity_enhancement_desc">獨姓名、地址之欄，標明者可填；華文地名與代碼可比對。同表添欄，再選 Monica，優先用前次身分。初不啟用。</string>
+    <string name="autofill_identity_continue">續填 · %1$s</string>
+</resources>

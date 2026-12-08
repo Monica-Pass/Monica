@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_identity_enhancement">Miglioramenti per i dati di identità</string>
+    <string name="autofill_identity_enhancement_desc">Compila singoli campi nome o indirizzo identificati esplicitamente e riconosce nomi e codici delle regioni cinesi. Per nuovi campi nello stesso modulo, scegli di nuovo Monica per dare priorità all’identità precedente. Disattivato per impostazione predefinita.</string>
+    <string name="autofill_identity_continue">Continua a compilare · %1$s</string>
+</resources>

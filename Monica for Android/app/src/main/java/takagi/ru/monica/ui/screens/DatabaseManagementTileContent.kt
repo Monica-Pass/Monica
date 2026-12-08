@@ -1,8 +1,9 @@
 package takagi.ru.monica.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -11,12 +12,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 @Immutable
 internal data class DatabaseManagementTileMetrics(
@@ -66,43 +67,100 @@ internal fun DatabaseManagementTileContent(
     header: @Composable () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.fillMaxWidth().height(28.dp)) { header() }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            header()
+        }
         Text(
-            name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            text = name,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.height(metrics.nameHeight),
-            minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, color = titleColor,
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            color = titleColor,
         )
-        Text(
-            sourceLabel, style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.height(metrics.sourceHeight),
-            minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-            if (warning) {
-                Icon(Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.error)
-            }
+        if (sourceLabel.isNotBlank()) {
             Text(
-                status, style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.height(metrics.statusHeight),
-                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                color = if (warning) MaterialTheme.colorScheme.error else statusColor,
+                text = sourceLabel,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.height(metrics.sourceHeight),
+                minLines = 1,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = statusColor.copy(alpha = 0.85f),
             )
+        } else {
+            Spacer(modifier = Modifier.height(metrics.sourceHeight))
+        }
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = if (warning) {
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+            } else {
+                Color.Transparent
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = if (warning) 8.dp else 0.dp,
+                    vertical = 4.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                if (warning) {
+                    Icon(
+                        imageVector = Icons.Rounded.Warning,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .padding(top = 1.dp)
+                            .size(15.dp),
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                }
+                Text(
+                    text = status,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (warning) FontWeight.Medium else FontWeight.Normal,
+                    modifier = Modifier.height(metrics.statusHeight),
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (warning) MaterialTheme.colorScheme.onErrorContainer else statusColor,
+                )
+            }
         }
         if (reserveActionSlot) {
             Box(Modifier.fillMaxWidth().height(metrics.actionHeight)) {
                 if (onAction != null) {
-                    TextButton(
+                    FilledTonalButton(
                         onClick = onAction,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(vertical = 8.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                     ) {
-                        Text(actionLabel, style = MaterialTheme.typography.labelLarge,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            actionLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
