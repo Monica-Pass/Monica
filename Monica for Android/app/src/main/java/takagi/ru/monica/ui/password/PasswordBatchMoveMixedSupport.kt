@@ -208,10 +208,8 @@ internal suspend fun executeMixedPasswordBatchMove(
         )
         // U7/R8：多目标拆分批量——跨全部部分收集报告后、任何源删除之前呈现单个门。
         if (action == UnifiedMoveAction.MOVE) {
-            // 门已作继续决策时跳过报告计算（纯读取，结局不变；同 VM confirmPasswordMoveSourceDeletionOrThrow 先例）。
-            val combinedMoveReport = if (sourceDeleteGate?.isSatisfied == true) {
-                MappingDegradationReport.EMPTY
-            } else {
+
+            val combinedMoveReport = run {
                 passwordGroups.fold(MappingDegradationReport.EMPTY) { acc, (partTarget, partEntries) ->
                     acc + collectPasswordMappingDegradationReport(
                         viewModel = viewModel,
@@ -384,10 +382,8 @@ internal suspend fun executeMixedPasswordBatchMove(
     // U7/R8：分发前的批量级确认门——本漏斗任何源删除（含原库直移 callee 的内嵌删源）
     // 之前完成；降级为空直达。取消 → 中止整批（此刻尚未执行任何变更，源保留）。
     if (effectiveAction == UnifiedMoveAction.MOVE) {
-        // 门已作继续决策时跳过报告计算（纯读取，结局不变；同 VM 先例）。
-        val moveReport = if (sourceDeleteGate?.isSatisfied == true) {
-            MappingDegradationReport.EMPTY
-        } else {
+
+        val moveReport = run {
             collectPasswordMappingDegradationReport(
                 viewModel = viewModel,
                 writeTarget = vaultWriteTargetFor(target),
@@ -541,9 +537,7 @@ internal suspend fun executeMixedPasswordBatchMove(
             reportProgress(selectedEntries.size)
         } else {
             selectedEntries.forEach { entry ->
-                val createdId = viewModel.addPasswordEntryWithResultAwait(
-                    viewModel.buildEncryptedPasswordCopy(entry, target)
-                )
+                val createdId = viewModel.copyPasswordForBatch(entry, target)
                 if (createdId != null && createdId > 0) {
                     copiedPasswordIds += createdId
                     copiedPasswordIdPairs += entry.id to createdId
@@ -1344,22 +1338,6 @@ internal suspend fun executeMixedPasswordBatchMove(
     onCopyDegradations(copyDegradations)
 
     return mixedResult()
-}
-
-private suspend fun PasswordViewModel.addPasswordEntryWithResultAwait(
-    entry: PasswordEntry
-): Long? {
-    val deferred = CompletableDeferred<Long?>()
-    addPasswordEntryWithResult(
-        entry = entry,
-        // 来源 entry 的 password 已经是 Monica 加密过的密文，不能再加密一次
-        passwordAlreadyEncrypted = true,
-        // mixed batch 的 target 已经在 buildCopiedEntryForTarget 里明确指定，不走 categoryFilter
-        skipCategoryBinding = true
-    ) { createdId ->
-        deferred.complete(createdId)
-    }
-    return deferred.await()
 }
 
 private class PasswordPagePasskeyBitwardenMoveBlockedException :

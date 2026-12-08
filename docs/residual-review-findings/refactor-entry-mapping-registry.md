@@ -1,5 +1,7 @@
 # 残留评审发现 — refactor/entry-mapping-registry
 
+2026-12-08 维护者复审与追加修复见 [PR #201 验证报告](../../Monica%20for%20Android/docs/verification/pr201-transfer-review-334.md)。本文件保留原作者的历史发现与后续处理过程；最终确认范围、实际写出保留和 lint 基线以新报告为准。
+
 来源：ce-code-review run `20261130-031605-e1d88c3d`（9 个评审人格 + 跨模型 pass，base `33a3bda2e`，91 文件）。
 已应用的 6 项修复见提交 `391ab14ac`（物化挂点失败回滚、deferred 完成保证、附件拆分路径物化、门报告短路、守护断言强化、sink 注释纠正）。
 本文件记录**未应用**的设计裁决类残留——均为需要维护者决策的条目，非本轮可直接机械修复项。

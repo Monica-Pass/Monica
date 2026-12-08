@@ -96,6 +96,7 @@ internal class KeePassPasswordEntryWriter(
         passwordEntryOverlaySpecs(row, ssoRefUuid, boundNoteUuid).forEach { spec ->
             optional(spec.name, spec.value, spec.default)
         }
+        requireCustomFieldsPreserved(values, customFields)
         return values.map { (name, value) ->
             val previous = original?.field(name)
             // Preserve REF syntax and the native protection bit when the displayed value is unchanged.
@@ -158,6 +159,7 @@ internal class KeePassPasswordEntryWriter(
             // 原生 UUID 解析，仍由 buildMonicaPasswordFields 的 optional() 层在保存时补写。
             fields = buildEntryFields(entry, plainPassword, customFields) + createOverlayFields(entry)
         )
+        requireCustomFieldsPreserved(base.fields, customFields)
         return nativeMutation.initializeEntry(applyPasswordEntryPresentation(base, entry))
     }
 
@@ -287,7 +289,23 @@ internal class KeePassPasswordEntryWriter(
                     EntryValue.Encrypted(EncryptedValue.fromString(value)) else EntryValue.Plain(value)
             }
         }
-        return EntryFields.of(*pairs.toTypedArray())
+        return EntryFields.of(*pairs.toTypedArray()).also {
+            requireCustomFieldsPreserved(it, customFields)
+        }
+    }
+
+    /** A map cannot carry duplicate names or fields replaced by generated metadata. Fail before writing. */
+    private fun requireCustomFieldsPreserved(
+        written: Map<String, EntryValue>,
+        requested: List<KeePassCustomFieldData>,
+    ) {
+        check(requested.none { KeePassFieldRegistry.isReservedPasswordProjectionField(it.title) } &&
+            requested.map { it.title.lowercase(Locale.ROOT) }.distinct().size == requested.size &&
+            requested.all { field ->
+                val actual = written[field.title]
+                actual != null && actual.content == field.value &&
+                    (actual is EntryValue.Encrypted) == field.isProtected
+            }) { "KeePass cannot preserve these custom fields. The original records were retained." }
     }
 
     private fun appendPasswordCompatibilityFields(

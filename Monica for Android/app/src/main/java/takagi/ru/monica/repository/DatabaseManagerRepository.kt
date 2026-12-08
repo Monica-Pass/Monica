@@ -194,6 +194,12 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
 
                 val nodes = roots.flatMap { databaseManagerDescendants(snapshot.nodes, it) }
                 val leaves = nodes.filter { it.type == MdbxStructureNodeType.ENTRY }
+                if (source.database.kind == ImportDestinationKind.KEEPASS && source.database != target.database) {
+                    takagi.ru.monica.keepass.KeePassTransferReferences.requireTransfer(
+                        keepass.openNativeBrowser(source.database.databaseId).getOrThrow(),
+                        leaves.map { UUID.fromString(it.id) }.toSet(), !copy,
+                        nodes.filter { it.type == MdbxStructureNodeType.FOLDER }.map { UUID.fromString(it.id) }.toSet())
+                }
                 val nativeSameFormat = source.database.kind == target.database.kind &&
                     source.database.kind in setOf(ImportDestinationKind.MDBX, ImportDestinationKind.KEEPASS)
                 if (nativeSameFormat) {

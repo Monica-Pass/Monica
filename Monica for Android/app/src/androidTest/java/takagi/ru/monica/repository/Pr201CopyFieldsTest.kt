@@ -1,0 +1,107 @@
+package takagi.ru.monica.repository
+
+import android.app.Application
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.*
+import org.junit.Assert.*
+import org.junit.Test
+import takagi.ru.monica.credentialexchange.TransferFixture
+import takagi.ru.monica.data.*
+import takagi.ru.monica.ui.*
+import takagi.ru.monica.ui.components.*
+import takagi.ru.monica.utils.AppLocaleStringResolver
+import takagi.ru.monica.viewmodel.*
+import takagi.ru.monica.bitwarden.repository.BitwardenRepository
+
+class Pr201CopyFieldsTest {
+    @Test fun mixedCopyToKeePassWritesProtectedAndEmptyFieldsToTheFile() = runBlocking {
+        checkCopy(keepass = true, local = false)
+    }
+    @Test fun mixedCopyToBitwardenMaterializesFieldsAndHistory() = runBlocking {
+        checkCopy(keepass = false, local = false)
+    }
+    @Test fun mixedCopyToNativeKeePassPreservesFieldsAndPlainPassword() = runBlocking {
+        checkCopy(keepass = true, local = false, native = true)
+    }
+    @Test fun localCopyRetainsEmptyFieldsAndHistory() = runBlocking {
+        checkCopy(keepass = false, local = true)
+    }
+    @Test fun duplicateFieldsAbortCompatibilityKeePassCopyAndRetainSource() = runBlocking {
+        checkCopy(keepass = true, local = false, duplicateFields = true)
+    }
+    @Test fun duplicateFieldsAbortNativeKeePassCopyAndRetainSource() = runBlocking {
+        checkCopy(keepass = true, local = false, native = true, duplicateFields = true)
+    }
+    private suspend fun checkCopy(keepass: Boolean, local: Boolean, native: Boolean = false, duplicateFields: Boolean = false) {
+        val f = TransferFixture()
+        val fields = CustomFieldRepository(f.db.customFieldDao())
+        val repository = PasswordRepository(f.db.passwordEntryDao(), passwordHistoryDao = f.db.passwordHistoryDao())
+        val vm = PasswordViewModel(repository, f.security, f.secureItems, fields,
+            context = f.context, localKeePassDatabaseDao = f.db.localKeePassDatabaseDao(),
+            strings = AppLocaleStringResolver(f.context), runStartupMaintenance = false)
+        val keepassVm = LocalKeePassViewModel(f.context.applicationContext as Application,
+            f.db.localKeePassDatabaseDao(), f.security)
+        var nativeRead: AutoCloseable? = null
+        try {
+            val original = PasswordEntry(title = f.prefix, username = "synthetic",
+                password = f.security.encryptData("synthetic password"), website = "", notes = "")
+            val sourceId = repository.insertPasswordEntry(original)
+            val source = requireNotNull(repository.getPasswordEntryById(sourceId))
+            val expectedFields = listOf(CustomField(entryId = sourceId, title = "Protected empty", value = "", isProtected = true, sortOrder = 0),
+                CustomField(entryId = sourceId, title = if (duplicateFields) "protected empty" else "Second", value = "Synthetic value", sortOrder = 1))
+            fields.saveFieldsForEntries(mapOf(sourceId to expectedFields))
+            repository.insertPasswordHistory(PasswordHistoryEntry(entryId = sourceId,
+                password = f.security.encryptData("synthetic previous"), lastUsedAt = java.util.Date(1700000000000L)))
+            val history = repository.getPasswordHistoryByEntryIdSync(sourceId).single()
+            val destination = if (keepass) f.keepass() else if (!local) f.bitwarden() else null
+            if (native) {
+                val id = requireNotNull(destination).databaseId
+                requireNotNull(vm.monicaKeePassStore).refresh(id)
+                nativeRead = vm.holdNativeKeePassRead(id, refresh = false)
+            }
+            val target = when {
+                keepass -> UnifiedMoveCategoryTarget.KeePassDatabaseTarget(requireNotNull(destination).databaseId)
+                local -> UnifiedMoveCategoryTarget.Uncategorized
+                else -> UnifiedMoveCategoryTarget.BitwardenVaultTarget(requireNotNull(destination).databaseId)
+            }
+            val result = executeMixedPasswordBatchMove(f.context, UnifiedMoveAction.COPY, target,
+                listOf(source), PasswordBatchAggregateSelection(), emptyList(), emptyList(), keepassVm,
+                f.security, vm, PasswordBatchMoveViewModels(), BitwardenRepository.getInstance(f.context))
+            if (duplicateFields) {
+                assertEquals(result.toString(), 0, result.successCount)
+                assertEquals(1, result.failedCount)
+                assertTrue(f.keepassEntries(requireNotNull(destination).databaseId).isEmpty())
+                assertEquals(source, repository.getPasswordEntryById(sourceId))
+                assertEquals(2, fields.getFieldsByEntryIdSync(sourceId).size)
+                assertEquals(history, repository.getPasswordHistoryByEntryIdSync(sourceId).single())
+                return
+            }
+            assertEquals(result.toString(), 1, result.successCount)
+            assertEquals(0, result.failedCount)
+            val newId = result.copiedPasswordIds.single()
+            if (keepass) {
+                val native = f.keepassEntries(requireNotNull(destination).databaseId).single()
+                assertEquals("synthetic password", native.fields["Password"]!!.content)
+                assertNotNull("Stored empty fields must survive the file write", native.fields["Protected empty"])
+                assertEquals("", native.fields["Protected empty"]!!.content)
+                assertTrue(native.fields["Protected empty"] is app.keemobile.kotpass.models.EntryValue.Encrypted)
+                assertEquals("Synthetic value", native.fields["Second"]!!.content)
+                assertEquals("synthetic password", native.fields["Password"]!!.content)
+            } else {
+                val copied = fields.getFieldsByEntryIdSync(newId)
+                assertEquals(expectedFields.map { Triple(it.title, it.value, it.isProtected) },
+                    copied.map { Triple(it.title, it.value, it.isProtected) })
+                val copiedHistory = repository.getPasswordHistoryByEntryIdSync(newId).single()
+                assertEquals(history.password, copiedHistory.password)
+                assertEquals(history.lastUsedAt, copiedHistory.lastUsedAt)
+            }
+            assertEquals(source, repository.getPasswordEntryById(sourceId))
+            assertEquals(2, fields.getFieldsByEntryIdSync(sourceId).size)
+            assertEquals(history, repository.getPasswordHistoryByEntryIdSync(sourceId).single())
+        } finally {
+            nativeRead?.close()
+            withContext(Dispatchers.Main) { vm.viewModelScope.cancel(); keepassVm.viewModelScope.cancel() }
+            f.close()
+        }
+    }
+}

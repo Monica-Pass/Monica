@@ -169,14 +169,14 @@ class MoveGateRollbackTest {
     }
 
     @Test
-    fun `batch gate keeps a single decision across multiple delete points`() = runBlocking {
+    fun `batch gate reuses approval for the same reported losses`() = runBlocking {
         var promptCount = 0
         val gate = PasswordMoveSourceDeleteGate { _ ->
             promptCount += 1
             true
         }
         assertTrue(gate.confirm(degradeReport))
-        assertTrue("同一批量决策必须覆盖后续全部删源点（R7 汇总一致性）", gate.confirm(degradeReport))
+        assertTrue("已展示且确认的相同降级不重复询问", gate.confirm(degradeReport))
         assertEquals(1, promptCount)
     }
 

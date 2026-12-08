@@ -5,7 +5,7 @@ package takagi.ru.monica.domain.entrymapping
  * 与本地侧表，因此驻 domain 包（KTD-1）。
  *
  * 声明口径与 `PasswordViewModel.copyPasswordToMonicaLocal` / `buildMonicaLocalCopy`
- * 的既有行为一致：内容列随行复制、自定义字段行复制（空标题/空值过滤为复制管道语义，
+ * 的既有行为一致：内容列随行复制、自定义字段行复制（包括已保存的空值字段，
  * 通道声明为 PROTECTED——值按 `is_protected` 显示语义随行）、历史行复制（U6 物化）。
  * 新建条目标识为复制固有语义（DD，见归位表）。
  */

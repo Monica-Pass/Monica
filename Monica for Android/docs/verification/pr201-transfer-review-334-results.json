@@ -1,0 +1,190 @@
+{
+  "reviewDate": "2026-12-08",
+  "pr": "https://github.com/Monica-Pass/Monica/pull/201",
+  "originalHead": "c7bef40fc5fd09d303a6fde490329be7891820f9",
+  "integratedMain": "9e3d202a05a0743351d335208eb375d53e1f5690",
+  "build": {
+    "exit": 0,
+    "seconds": 1125.9468728000065,
+    "tasks": [
+      ":app:packageDebug",
+      ":app:packageDebugAndroidTest",
+      ":app:testDebugUnitTest",
+      "--tests",
+      "takagi.ru.monica.domain.entrymapping.*",
+      "--tests",
+      "*PasswordMoveApprovalScopeTest",
+      "--tests",
+      "*KeePassTransferReferencesTest",
+      "--tests",
+      "*MoveGateRollbackTest",
+      "--tests",
+      "*MappingDegradation*Test",
+      "--tests",
+      "*PasswordBatchDispatchGuardTest",
+      "--tests",
+      "*MdbxMoveSafetyRegressionGuardTest",
+      "--tests",
+      "*PasswordMaterializationPhaseGuardTest",
+      "--tests",
+      "*PasswordMoveBindingTransactionTest",
+      "--tests",
+      "*DatabaseManagerTransferPreflightTest",
+      "--tests",
+      "*MdbxPasswordPayloadBuilderTest",
+      "--tests",
+      "*MdbxPayloadWriterParityTest",
+      "--tests",
+      "*MdbxPasswordEditorPayloadTest",
+      "--tests",
+      "*MdbxListTransferProgressTest",
+      "--tests",
+      "*MdbxMoveArchiveRecoveryTest",
+      "--tests",
+      "*MdbxProjectionRefreshTest",
+      "--tests",
+      "*BitwardenPasswordSystemFieldsMappingTest",
+      "--tests",
+      "*BitwardenPasswordCustomFieldAdapterTest",
+      "--tests",
+      "*BitwardenCipherReadBackMappingTest",
+      "--tests",
+      "*BitwardenCipherProtocolTest",
+      "--tests",
+      "*BitwardenSyncIssuesTest",
+      "--tests",
+      "*EntryWriterBoundaryTest",
+      ":app:assembleRelease"
+    ],
+    "sourcesUnchanged": true,
+    "sourceFileCount": 7239,
+    "sourceManifestSha256": "9efef43369be4572a97eeb5886818f9e841fe5b18984652b798007154367a898",
+    "r8": "9.3.16"
+  },
+  "jvm": {
+    "tests": 252,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "classes": 37
+  },
+  "device": {
+    "distinctPassedMethods": 49,
+    "runs": [
+      {
+        "log": "pr201-transfer-review-334-final-focused.txt",
+        "tests": 11,
+        "runnerSeconds": 3.227,
+        "sha256": "75523f53870eb6c23effa4d0e70684c31002697f504cf31460f46c1aee7beeb2"
+      },
+      {
+        "log": "pr201-transfer-review-334-final-transfer-regressions.txt",
+        "tests": 26,
+        "runnerSeconds": 28.711,
+        "sha256": "5da113dc0f56b8e7ac44b6fd0e2b943b258c69014cda1ac1725d8b21163e1006"
+      },
+      {
+        "log": "pr201-transfer-review-334-final-editor.txt",
+        "tests": 12,
+        "runnerSeconds": 8.585,
+        "sha256": "df7eeca0536d30cd11f8b7449f4e70e7cabc3b31f92abac4eaba6a2b0ff69c8d"
+      }
+    ],
+    "userIsolation": "Final editor run in task-owned guest 11; guest 10/11 removed"
+  },
+  "releaseUpgrade": {
+    "passed": true,
+    "mode": "actual minified Release over old minified Release; install -r, no uninstall or clear between versions",
+    "package": "takagi.ru.monica.bitwardenreaudit334",
+    "old": {
+      "appId": "10098",
+      "versionCode": "12 minSdk=26 targetSdk=34",
+      "versionName": "1.0.334-26120512-99",
+      "firstInstallTime": "2026-12-08 14:16:54",
+      "lastUpdateTime": "2026-12-08 14:16:54"
+    },
+    "new": {
+      "appId": "10098",
+      "versionCode": "12 minSdk=26 targetSdk=34",
+      "versionName": "1.0.334-26120812-91",
+      "firstInstallTime": "2026-12-08 14:16:54",
+      "lastUpdateTime": "2026-12-08 15:45:20"
+    },
+    "certificateSha256": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+    "oldApkSha256": "2be683ab708dd73538e05aef758cc60e301df7d6903e6384317284dc23ef7fc2",
+    "debuggable": false,
+    "abi": "x86_64",
+    "api": 35,
+    "emulator": "MuMu",
+    "oldPasswordUnlock": true,
+    "oldRecordSecretRead": true,
+    "postUpgradeEditRead": true,
+    "encryptedBackup": {
+      "bytes": 808,
+      "sha256": "b5d47293ed3cce8873acfff783dcde76f4f612df6af2c51f719d763ee76124fa",
+      "imported": 1,
+      "skipped": 0,
+      "failed": 0
+    },
+    "restorationObserved": "Imported the previous password after editing the live record. Existing account grouping displays both restored and edited passwords under the edited title; both secrets were revealed after two cold restarts.",
+    "coldNewRecordSaveReopen": true,
+    "secondColdReadAllSecrets": true,
+    "coldProcesses": [
+      {
+        "before": "24732",
+        "after": "25697",
+        "start": "Starting: Intent { cmp=takagi.ru.monica.bitwardenreaudit334/takagi.ru.monica.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: takagi.ru.monica.bitwardenreaudit334/takagi.ru.monica.MainActivity\r\nTotalTime: 477\r\nWaitTime: 482\r\nComplete"
+      },
+      {
+        "before": "25697",
+        "after": "26173",
+        "start": "Starting: Intent { cmp=takagi.ru.monica.bitwardenreaudit334/takagi.ru.monica.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: takagi.ru.monica.bitwardenreaudit334/takagi.ru.monica.MainActivity\r\nTotalTime: 363\r\nWaitTime: 366\r\nComplete"
+      }
+    ],
+    "xmlEvidence": {
+      "release-upgraded-revealed": "4aa0f04c397514a000b7ec82ddb76d631bdae5f8074267c4e22183b1afc4e2ef",
+      "release-edited-revealed": "38002aac35bf6ba0f9714b061f1af2fd90088bb6a5c03bdc8318d0a0db0b63b3",
+      "release-import-result": "4328620892280117a95bd64d415411425575257be8f97b6c94cada9352ecf2f5",
+      "release-cold-restored-revealed": "511e97355c46de7624995dcebcf362c138d99796b4e2be96fd17e68a8996d1a1",
+      "release-new-revealed": "99f57e77c38d18be7699e8a8b78e69f37ed4a4600522a8af94c41fa4967e62ce",
+      "release-second-cold-new-revealed": "99f57e77c38d18be7699e8a8b78e69f37ed4a4600522a8af94c41fa4967e62ce",
+      "release-second-cold-restored-revealed": "511e97355c46de7624995dcebcf362c138d99796b4e2be96fd17e68a8996d1a1"
+    }
+  },
+  "artifacts": [
+    {
+      "path": "app/build/outputs/apk/debug/Monica-Android-x86_64-1.0.334-26120812-91.APK",
+      "bytes": 103644375,
+      "sha256": "d765d93b840e08e8a818d8cfb195566711ea7b34498140e11255c341ff192bd8"
+    },
+    {
+      "path": "app/build/outputs/apk/release/Monica-Android-x86_64-1.0.334-26120812-91.APK",
+      "bytes": 42756547,
+      "sha256": "caa1d623979e18f13d2ca0f2e643569221e861db9acd620bcb3d3f51b8fb0bc0"
+    },
+    {
+      "path": "app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk",
+      "bytes": 15610344,
+      "sha256": "66c7fc9368e000732552f56f71490e95c4e9084823d9b7c226a3455e8db8d42c"
+    },
+    {
+      "path": "app/build/outputs/mapping/release/mapping.txt",
+      "bytes": 421142697,
+      "sha256": "08301c9217e325e0bbda7dd1c39157b497af3f58b0b1dbcd134efaa462f18c42"
+    }
+  ],
+  "limitations": [
+    "Synthetic MuMu API35/x86_64 only; no production certificate or real user database.",
+    "Two multiphase WebDAV sender/receiver methods not executed with their required setup; not counted as passes.",
+    "Old negative-control build failed due to memory pressure; no old runtime negative-control proof.",
+    "No new F-Droid integration, real cloud/OEM/ARM or power-failure validation.",
+    "PR remains unmerged; no release, tag or APK delivery."
+  ],
+  "cleanup": {
+    "taskPackagesRemoved": 3,
+    "originalUserAndPackageSetUnchanged": true,
+    "emulatorLeftRunning": true,
+    "deviceBackupAndXmlRemoved": true,
+    "hostEvidenceRetained": true
+  }
+}

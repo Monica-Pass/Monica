@@ -3976,6 +3976,10 @@ class KeePassKdbxService(
                     database = targetLoaded.keePassDatabase,
                     groupPath = targetGroupPath
                 )
+                if (sourceDatabaseId != targetDatabaseId) {
+                    takagi.ru.monica.keepass.KeePassTransferReferences.requireTransfer(
+                        sourceLoaded.keePassDatabase.content.group, setOf(sourceUuid), moveSource)
+                }
                 val payload = KeePassLosslessTransfer.captureEntry(
                     sourceDatabase = sourceLoaded.keePassDatabase,
                     sourceEntryUuid = sourceUuid,

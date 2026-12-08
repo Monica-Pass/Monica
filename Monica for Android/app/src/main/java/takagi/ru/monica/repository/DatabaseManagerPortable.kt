@@ -236,13 +236,12 @@ internal suspend fun managerPreflightNativeTransferBindings(repo: DatabaseManage
                     }
                     KeePassNativeEntryKind.TOTP -> {
                         if (key in selectedKeys) selectedTotpKeys += key
-                        val itemData = entry.field(KeePassCompatibilityFieldNames.FIELD_MONICA_ITEM_DATA)?.rawValue
-                            ?.takeIf { it.isNotBlank() }
-                            ?: entry.field(KeePassCompatibilityFieldNames.FIELD_MONICA_TOTP_DATA)?.rawValue
-                        if (itemData == null || itemData.isBlank()) {
-                            hasUnreadableTotp = true
-                        } else {
-                            val data = try { JSONObject(itemData) } catch (_: Exception) { null }
+                        val bindingData = listOfNotNull(
+                            entry.field(KeePassCompatibilityFieldNames.FIELD_MONICA_ITEM_DATA)?.rawValue,
+                            entry.field(KeePassCompatibilityFieldNames.FIELD_MONICA_TOTP_DATA)?.rawValue,
+                        )
+                        bindingData.forEach { raw ->
+                            val data = try { JSONObject(raw) } catch (_: Exception) { null }
                             if (data == null) hasUnreadableTotp = true
                             else addRoomReference(key, data.opt("boundPasswordId")?.toString(), passwordKeyByRoomId, "unresolved-password")
                         }
@@ -556,7 +555,12 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
         }
     }
     val nativeCapture = if (!copy && source.database.mdbxId != null) repo.mdbx.managerCapture(source.database.databaseId, row.id) else null
-    val keepassRevision = if (!copy && source.database.keepassId != null) repo.keepass.openNativeBrowser(source.database.databaseId).getOrThrow().sourceRevision.sha256 else null
+    val keepassRevision = if (source.database.keepassId != null) {
+        val native = repo.keepass.openNativeBrowser(source.database.databaseId).getOrThrow()
+        check(native.sourceRevision.sha256 == sourceRevision) { "The source changed; refresh before transferring." }
+        KeePassTransferReferences.requireTransfer(native, setOf(UUID.fromString(row.id)), !copy)
+        native.sourceRevision.sha256
+    } else null
     val sourceOwner = password?.let { AttachmentOwner.password(it.id) } ?: AttachmentOwner.secureItem(item!!.id)
     val assets = snapshot.attachments.filter { it.owner == sourceOwner }
     check(assets.sumOf { it.sizeBytes } <= 64L * 1024 * 1024) { "Attachments exceed the safe transfer limit (64 MiB)." }

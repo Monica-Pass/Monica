@@ -114,27 +114,32 @@ class MappingDegradationGate {
     }
 }
 
-/**
- * 批量级删源确认门：一次决策覆盖整批全部删源点（多目标拆分批量呈现单个门，
- * R7 汇总一致性）。首次非空报告触发一次确认；此后同批后续确认复用该决策。
- * 降级为空不消耗决策、不弹门（R8：降级为空直达删源）。
- */
+/** Reuse approval only for the exact entry/role/format scope already presented. */
 class PasswordMoveSourceDeleteGate(
     private val confirmDecision: suspend (MappingDegradationReport) -> Boolean,
 ) {
-    private var satisfied = false
+    private val mutex = Mutex()
+    private val approved = mutableSetOf<Triple<Long, EntryFieldRole, VaultWriteTarget>>()
+    private var aborted = false
 
-    /**
-     * 门已作出"继续删源"决策（单决策复用，R7 汇总一致性）：决策后任何报告都会
-     * 被忽略并放行，调用方可据此短路报告计算（报告本身无副作用，纯读取）。
-     */
-    val isSatisfied: Boolean get() = satisfied
-
-    suspend fun confirm(report: MappingDegradationReport): Boolean {
-        if (satisfied || report.isEmpty) return true
-        val decided = confirmDecision(report)
-        satisfied = decided
-        return decided
+    suspend fun confirm(report: MappingDegradationReport): Boolean = mutex.withLock {
+        if (aborted) return@withLock false
+        val pending = report.degradations.filter {
+            Triple(it.entryId, it.role, it.target) !in approved
+        }
+        if (pending.isEmpty()) return@withLock true
+        val confirmed = try {
+            confirmDecision(MappingDegradationReport(pending))
+        } catch (cancelled: CancellationException) {
+            aborted = true
+            throw cancelled
+        }
+        if (!confirmed) {
+            aborted = true
+            return@withLock false
+        }
+        pending.forEach { approved += Triple(it.entryId, it.role, it.target) }
+        true
     }
 }
 
@@ -144,7 +149,7 @@ class PasswordMoveSourceDeleteGate(
  */
 internal suspend fun PasswordMoveSourceDeleteGate?.confirmSourceDeletionOrAbort(
     report: MappingDegradationReport,
-): Boolean = report.isEmpty || (this?.confirm(report) == true)
+): Boolean = this?.confirm(report) ?: report.isEmpty
 
 /**
  * 注册中心降级报告计算（U6 纯函数的 VM 装配）：侧表出现集合经 [PasswordViewModel]
@@ -162,7 +167,7 @@ suspend fun collectPasswordMappingDegradationReport(
 ): MappingDegradationReport {
     if (sources.isEmpty()) return MappingDegradationReport.EMPTY
     val mapping = viewModel.entryFieldMappingRegistry.requireMappingFor(writeTarget)
-    val sourceOnlyHistoryNotice = writeTarget == MonicaLocalTarget &&
+    val sourceOnlyHistoryNotice = writeTarget in setOf(MonicaLocalTarget, takagi.ru.monica.domain.entrymapping.BitwardenTarget) &&
         sources.any { KeePassMonicaPasswordStore.isUiId(it.id) }
     if (mapping.declarations.values.none { it is FieldOutcome.Notice } && !sourceOnlyHistoryNotice) {
         return MappingDegradationReport.EMPTY

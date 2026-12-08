@@ -1,5 +1,7 @@
 # 密码库条目字段映射注册中心（2026-11-28）
 
+2026-12-08 维护者复审另见 [PR #201 追加修复与验证](pr201-transfer-review-334.md)。下文保留原作者各轮记录；早期关于“批量确认后跳过报告”和 lint 基线刷新的结论已被该复审修正，不能作为最终实现的验收依据。
+
 分支 `refactor/entry-mapping-registry`。首次交付基于 `33a3bda2e`，随后合入上游 `e141bbd39`；2026-12-07 的最终回归基于合并后的代码、第二至第四轮修复以及连接设备上发现的第五轮修复。分歧矩阵的现状基线见 [entry-mapping-divergence-20261128.md](entry-mapping-divergence-20261128.md)（仅对 `33a3bda2e` 成立）；评审项与后续处理见仓库根目录 `docs/residual-review-findings/refactor-entry-mapping-registry.md`。
 
 ## 行为

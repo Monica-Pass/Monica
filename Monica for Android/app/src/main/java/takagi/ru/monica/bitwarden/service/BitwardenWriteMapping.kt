@@ -19,8 +19,8 @@ import takagi.ru.monica.domain.entrymapping.VaultWriteTarget
  *   基础字段口径一致）；自定义字段按逐字段保护位随行（PROTECTED）。
  * - fido2 声明（DD）：密码条目写出的 `login.fido2Credentials = emptyList()` 是注册级
  *   显式声明的既定语义——条目上的 Passkey 绑定已由 `monica_passkey_bindings` 加密字段
- *   完整携带，fido2 留空属零用户可见损失（KTD-1 收录准则），不进降级报告、不触发
- *   删源前确认门。FieldOutcome 无条目级"既定决策"槽位，故以本 KDoc 与
+ *   携带。这仅保留绑定元数据，不代表复制了原生 Passkey 私钥或可用凭据；有绑定的
+ *   跨库移动仍必须通过引用预检，不能靠该声明授权删源。以本 KDoc 与
  *   `BitwardenWriteMappingTest` / `BitwardenCipherProtocolTest` 的源码守护与请求断言承载。
  * - SORT_ORDER / CATEGORY 声明（DD）：Bitwarden 不承载 Monica 的本地排序与分类语义；
  *   分类仅由调用方显式选择目标 folderId，不是源分类字段的映射通道。两项均为零用户

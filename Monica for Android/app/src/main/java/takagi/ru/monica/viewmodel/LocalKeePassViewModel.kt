@@ -3198,7 +3198,7 @@ class LocalKeePassViewModel(
      * （与 `ImportDestinationWriter` 的先例一致），KeePass 原库来源走
      * [KeePassMonicaPasswordStore.fields] 的字段投影（经 AttachmentContainer 绑定的原库
      * store，即 `PasswordViewModel.monicaKeePassStore`）。键为源条目 id；
-     * 来源无字段或原库 store 不可用时按既有口径返回空列表。
+     * 来源无字段返回空列表；原库不可读或已变化时拒绝继续。
      */
     private suspend fun loadPasswordCustomFieldsByEntryId(
         sources: List<PasswordEntry>
@@ -3214,7 +3214,8 @@ class LocalKeePassViewModel(
         }
         val originalStore = AttachmentContainer.originalKeePassStore
         sources.filter { KeePassMonicaPasswordStore.isUiId(it.id) }.forEach { entry ->
-            val fields = originalStore?.fields(entry.id).orEmpty()
+            check(originalStore?.get(entry.id) == entry) { "KeePass source is unavailable or changed" }
+            val fields = checkNotNull(originalStore) { "KeePass source is unavailable; reload before transferring" }.fields(entry.id)
             if (fields.isNotEmpty()) {
                 fieldsByEntryId[entry.id] = fields.map {
                     KeePassCustomFieldData(it.title, it.value, it.isProtected, it.sortOrder)

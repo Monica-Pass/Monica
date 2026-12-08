@@ -951,10 +951,8 @@ internal fun PasswordBatchMoveSheet(
                         // 附件本身不会被 buildCopiedEntryForTarget 带进 Bitwarden
                         if (action == UnifiedMoveAction.MOVE) {
                             // U7/R8：附件拆分移动路径的批量级确认门——任何源删除之前。
-                            // 门已作继续决策时跳过报告计算（纯读取，结局不变；同 VM 先例）。
-                            val splitMoveReport = if (sourceDeleteGate?.isSatisfied == true) {
-                                MappingDegradationReport.EMPTY
-                            } else {
+
+                            val splitMoveReport = run {
                                 collectPasswordMappingDegradationReport(
                                     viewModel = viewModel,
                                     writeTarget = vaultWriteTargetFor(target),
@@ -1398,11 +1396,9 @@ internal fun PasswordBatchMoveSheet(
                                             )
                                         }
                                     }
-                                    // 门已作继续决策时跳过报告计算（纯读取，结局不变；同 VM 先例）。
+
                                     val inlineMoveReport =
-                                        if (sourceDeleteGate?.isSatisfied == true) {
-                                            MappingDegradationReport.EMPTY
-                                        } else if (target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget ||
+                                        if (target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget ||
                                             target is UnifiedMoveCategoryTarget.MdbxFolderTarget
                                         ) {
                                             collectPasswordMappingDegradationReport(
