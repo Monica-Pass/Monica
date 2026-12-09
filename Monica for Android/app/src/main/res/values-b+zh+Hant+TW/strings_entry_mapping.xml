@@ -52,4 +52,7 @@
     <string name="transfer_sync_before_return">請同步此 Bitwarden 資料庫後重試。目前版本的項目尚未驗證。</string>
     <string name="transfer_binding_changed">項目或綁定筆記已變更，請重新開始轉移。</string>
     <string name="transfer_binding_unresolved">這些綁定關係無法一起轉移，請先在來源資料庫檢查綁定。</string>
+    <string name="transfer_between_bitwarden_accounts">若要移至另一個 Bitwarden 帳號，請先複製項目。確認副本已同步後，再刪除原件。</string>
+    <string name="attachment_copy_without_files">要複製 %1$d 個項目嗎？其中 %2$d 個項目將不含附件複製。所有原件及其附件都會留在原保管庫。</string>
+    <string name="transfer_note_files_blocked">此筆記含圖片或附件，無法從清單完整轉入 Bitwarden。原筆記和檔案都保留在來源保管庫。</string>
 </resources>

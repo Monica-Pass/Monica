@@ -52,4 +52,7 @@
     <string name="transfer_sync_before_return">请同步此 Bitwarden 库后重试。当前版本的条目尚未核验。</string>
     <string name="transfer_binding_changed">条目或绑定笔记已变化，请重新发起转移。</string>
     <string name="transfer_binding_unresolved">这些绑定关系无法一起转移，请先在原库检查绑定。</string>
+    <string name="transfer_between_bitwarden_accounts">要转到另一个 Bitwarden 账号，请先复制条目。确认副本已同步后，再删除原件。</string>
+    <string name="attachment_copy_without_files">复制 %1$d 项？其中 %2$d 项将不带附件复制。所有原件及其附件都留在原库。</string>
+    <string name="transfer_note_files_blocked">此笔记含图片或附件，无法从列表完整转入 Bitwarden。原笔记和文件都保留在源库。</string>
 </resources>

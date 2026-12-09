@@ -52,4 +52,7 @@
     <string name="transfer_sync_before_return">현재 버전을 확인할 수 없습니다. Bitwarden 보관함을 동기화하고 다시 시도하세요.</string>
     <string name="transfer_binding_changed">항목 또는 메모가 변경되었습니다. 전송을 다시 시작하세요.</string>
     <string name="transfer_binding_unresolved">이 연결은 함께 전송할 수 없습니다. 원본 보관함에서 확인하세요.</string>
+    <string name="transfer_between_bitwarden_accounts">Bitwarden 계정 간에 항목을 옮기려면 먼저 복사하세요. 복사본의 동기화를 확인한 뒤 원본을 삭제하세요.</string>
+    <string name="attachment_copy_without_files">%1$d개 항목을 복사할까요? 첨부 파일이 있는 %2$d개 항목은 첨부 파일 없이 복사됩니다. 원본과 첨부 파일은 모두 원래 보관함에 남습니다.</string>
+    <string name="transfer_note_files_blocked">이 목록에서는 노트의 이미지나 첨부 파일을 Bitwarden으로 전송할 수 없습니다. 원본 노트와 파일은 원래 보관함에 남습니다.</string>
 </resources>

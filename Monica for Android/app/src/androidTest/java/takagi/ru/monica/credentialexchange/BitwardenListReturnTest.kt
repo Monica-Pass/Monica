@@ -3,6 +3,7 @@ package takagi.ru.monica.credentialexchange
 import androidx.lifecycle.viewModelScope
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -224,5 +225,182 @@ class BitwardenListReturnTest {
         assertTrue(vm.moveBitwardenPasswordToMonicaLocal(stale, null).isFailure)
         assertEquals(current, dao.getPasswordEntryById(id))
         assertNull(db.bitwardenPendingOperationDao().findActiveDeleteByCipher(vault.id, cipher))
+    }
+
+    @Test fun pendingWalletItemCannotLeaveItsAccountBeforeTheCreateReply() = scenario {
+        val vaultId = requireNotNull(bitwarden().databaseId)
+        val items = db.secureItemDao()
+        val id = items.insertItem(SecureItem(itemType = ItemType.NOTE, title = prefix, itemData = """{"content":"fixture"}""",
+            bitwardenVaultId = vaultId, syncStatus = "PENDING"))
+        val row = requireNotNull(items.getItemById(id))
+        val aggregate = PasswordBatchAggregateSelection(notes = listOf(row))
+        fun target() = UnifiedMoveCategoryTarget.Uncategorized
+        val failure = runCatching { requirePortableBitwardenBatchSources(context, UnifiedMoveAction.MOVE, target(), emptyList(), aggregate) }
+        assertEquals(context.getString(takagi.ru.monica.R.string.transfer_sync_before_return), failure.exceptionOrNull()?.message)
+        requirePortableBitwardenBatchSources(context, UnifiedMoveAction.COPY, target(), emptyList(), aggregate)
+        requirePortableBitwardenBatchSources(context, UnifiedMoveAction.MOVE,
+            UnifiedMoveCategoryTarget.BitwardenVaultTarget(vaultId), emptyList(), aggregate)
+        assertEquals(row, items.getItemById(id))
+    }
+
+    @Test fun pendingPasskeyCannotLeaveItsAccountBeforeTheCreateReply() = scenario {
+        val vaultId = requireNotNull(bitwarden().databaseId)
+        val key = PasskeyEntry(credentialId = credentialId, rpId = rpId, rpName = prefix, userId = userHandle,
+            userName = "fixture", userDisplayName = "fixture", publicKey = "", privateKeyAlias = "", bitwardenVaultId = vaultId)
+        val failure = runCatching { requirePortableBitwardenBatchSources(context, UnifiedMoveAction.MOVE,
+            UnifiedMoveCategoryTarget.Uncategorized, emptyList(), PasswordBatchAggregateSelection(passkeys = listOf(key))) }
+        assertEquals(context.getString(takagi.ru.monica.R.string.transfer_sync_before_return), failure.exceptionOrNull()?.message)
+    }
+
+    @Test fun changingAccountsDoesNotReportAMoveOrForgetTheCloudSource() = scenario { vm ->
+        val dao = db.passwordEntryDao()
+        val from = requireNotNull(db.bitwardenVaultDao().getVaultById(requireNotNull(bitwarden().databaseId)))
+        val id = dao.insertPasswordEntry(PasswordEntry(title = prefix, username = "fixture", website = "",
+            password = security.encryptData("fixture"), bitwardenVaultId = from.id))
+        assertEquals(UploadResult.Success(1, 0), BitwardenSyncService(context).uploadLocalEntries(from, accessToken, vaultKey))
+        val accepted = requireNotNull(dao.getPasswordEntryById(id))
+        val cipher = requireNotNull(accepted.bitwardenCipherId)
+        val other = requireNotNull(bitwarden().databaseId)
+        val move = runCatching { vm.movePasswordsToBitwardenFolderAwait(listOf(id), other, "", PasswordMoveSourceDeleteGate { true }) }
+        assertEquals(context.getString(takagi.ru.monica.R.string.transfer_between_bitwarden_accounts), move.exceptionOrNull()?.message)
+        assertEquals(accepted, dao.getPasswordEntryById(id))
+        assertNull(db.bitwardenPendingOperationDao().findActiveDeleteByCipher(from.id, cipher))
+        val copy = transfer(vm, accepted, UnifiedMoveCategoryTarget.BitwardenVaultTarget(other), UnifiedMoveAction.COPY,
+            PasswordMoveSourceDeleteGate { true })
+        assertNotEquals(id, copy)
+        assertEquals(other, dao.getPasswordEntryById(copy)?.bitwardenVaultId)
+        assertEquals(accepted, dao.getPasswordEntryById(id))
+    }
+
+    @Test fun staleBatchDoesNotSilentlyMoveOnlyTheSurvivingRows() = scenario { vm ->
+        val dao = db.passwordEntryDao()
+        val vault = requireNotNull(bitwarden().databaseId)
+        val row = PasswordEntry(title = prefix, username = "", website = "", password = security.encryptData("fixture"))
+        val kept = dao.insertPasswordEntry(row)
+        val removed = dao.insertPasswordEntry(row.copy(title = "$prefix-removed"))
+        dao.deletePasswordEntryById(removed)
+        val before = requireNotNull(dao.getPasswordEntryById(kept))
+        val error = runCatching { vm.movePasswordsToBitwardenFolderAwait(listOf(kept, removed), vault, "") }
+        assertEquals(context.getString(takagi.ru.monica.R.string.transfer_binding_changed), error.exceptionOrNull()?.message)
+        assertEquals(before, dao.getPasswordEntryById(kept))
+    }
+
+    @Test fun copyingPendingRowsStillRequiresAnUnlockedSourceAccount() = scenario {
+        val vault = requireNotNull(bitwarden().databaseId)
+        val item = SecureItem(itemType = ItemType.NOTE, title = prefix, itemData = "{}", bitwardenVaultId = vault)
+        takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context).lock(vault)
+        val copy = runCatching { BitwardenTransferGuard.requirePortable(context, item, copy = true) }
+        assertEquals(context.getString(takagi.ru.monica.R.string.exchange_destination_unlock), copy.exceptionOrNull()?.message)
+    }
+
+    @Test fun batchCopiesOfNotesAndCodesCountOnlyCommittedDestinationRows() = scenario { vm ->
+        val strings = AppLocaleStringResolver(context)
+        val codes = takagi.ru.monica.viewmodel.TotpViewModel(secureItems, passwords, context, securityManager = security, strings = strings)
+        val notes = takagi.ru.monica.viewmodel.NoteViewModel(secureItems, context = context, securityManager = security, strings = strings)
+        val kp = takagi.ru.monica.viewmodel.LocalKeePassViewModel(context.applicationContext as android.app.Application,
+            db.localKeePassDatabaseDao(), security)
+        val items = db.secureItemDao()
+        val target = UnifiedMoveCategoryTarget.BitwardenVaultTarget(requireNotNull(bitwarden().databaseId))
+        suspend fun seed(kind: ItemType, json: String): SecureItem {
+            val id = items.insertItem(SecureItem(itemType = kind, title = "$prefix-$kind", itemData = json))
+            return requireNotNull(items.getItemById(id))
+        }
+        val code = seed(ItemType.TOTP, """{"secret":"JBSWY3DPEHPK3PXP","issuer":"Fixture"}""")
+        val note = seed(ItemType.NOTE, security.encryptData("""{"content":"Synthetic note"}"""))
+        suspend fun copy() = executeMixedPasswordBatchMove(context, UnifiedMoveAction.COPY, target, emptyList(),
+            PasswordBatchAggregateSelection(notes = listOf(note), totpItems = listOf(code)), emptyList(), emptyList(),
+            kp, security, vm, PasswordBatchMoveViewModels(totpViewModel = codes, noteViewModel = notes),
+            takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context))
+        try {
+            // Room returns -1 for an ignored INSERT. Neither a queued coroutine nor this
+            // sentinel is a destination item. No real account or database is involved.
+            db.openHelper.writableDatabase.execSQL("CREATE TRIGGER skip_fixture_secure_copy BEFORE INSERT ON secure_items " +
+                "WHEN NEW.bitwarden_vault_id = ${target.vaultId} BEGIN SELECT RAISE(IGNORE); END")
+            val rejected = copy()
+            assertEquals(0, rejected.successCount)
+            assertEquals(2, rejected.failedCount)
+            assertTrue(items.getAllItemsIncludingArchived().first().none { it.bitwardenVaultId == target.vaultId })
+            db.openHelper.writableDatabase.execSQL("DROP TRIGGER skip_fixture_secure_copy")
+            val saved = copy()
+            assertEquals(2, saved.successCount)
+            assertEquals(0, saved.failedCount)
+            assertEquals(setOf(code.title, note.title), items.getAllItemsIncludingArchived().first()
+                .filter { it.bitwardenVaultId == target.vaultId }.map { it.title }.toSet())
+            val savedNote = items.getAllItemsIncludingArchived().first().single { it.bitwardenVaultId == target.vaultId && it.itemType == ItemType.NOTE }
+            assertEquals("Synthetic note", takagi.ru.monica.notes.domain.NoteContentCodec.decodeFromItem(savedNote).content)
+            assertEquals(note, items.getItemById(note.id))
+            assertEquals(code, items.getItemById(code.id))
+        } finally {
+            db.openHelper.writableDatabase.execSQL("DROP TRIGGER IF EXISTS skip_fixture_secure_copy")
+            notes.viewModelScope.cancel(); codes.viewModelScope.cancel(); kp.viewModelScope.cancel()
+        }
+    }
+
+    @Test fun mixedCopyWritesNoteAndCodeIntoTheSelectedKeePassGroup() = scenario { vm ->
+        val manager = DatabaseManagerRepository(context)
+        val destination = keepass()
+        val groupId = manager.createFolder(DatabaseManagerLocation(destination), "Chosen group")
+        val before = manager.keepass.openNativeBrowser(destination.databaseId).getOrThrow()
+        val group = before.groups.single { it.name == "Chosen group" }
+        val target = UnifiedMoveCategoryTarget.KeePassGroupTarget(destination.databaseId, requireNotNull(group.legacyPath), groupId)
+        val strings = AppLocaleStringResolver(context)
+        val vaults = db.localKeePassDatabaseDao()
+        val codes = takagi.ru.monica.viewmodel.TotpViewModel(secureItems, passwords, context, vaults, security, strings)
+        val notes = takagi.ru.monica.viewmodel.NoteViewModel(secureItems, passwords, context, vaults, security, strings)
+        val kp = takagi.ru.monica.viewmodel.LocalKeePassViewModel(context.applicationContext as android.app.Application, vaults, security)
+        try {
+            val dao = db.secureItemDao()
+            val code = SecureItem(itemType = ItemType.TOTP, title = "$prefix-code", itemData = """{"secret":"JBSWY3DPEHPK3PXP","issuer":"Fixture"}""")
+            val note = SecureItem(itemType = ItemType.NOTE, title = "$prefix-note", itemData = """{"content":"Synthetic note"}""")
+            val sourceCode = requireNotNull(dao.getItemById(dao.insertItem(code)))
+            val sourceNote = requireNotNull(dao.getItemById(dao.insertItem(note)))
+            val result = executeMixedPasswordBatchMove(context, UnifiedMoveAction.COPY, target, emptyList(),
+                PasswordBatchAggregateSelection(notes = listOf(sourceNote), totpItems = listOf(sourceCode)), emptyList(), emptyList(),
+                kp, security, vm, PasswordBatchMoveViewModels(totpViewModel = codes, noteViewModel = notes),
+                takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context))
+            assertEquals(result.toString(), 2, result.successCount)
+            assertEquals(0, result.failedCount)
+            val after = manager.keepass.openNativeBrowser(destination.databaseId).getOrThrow()
+            assertEquals(setOf(note.title, code.title), after.entries.map { it.title }.toSet())
+            assertTrue("Both copies must be in the chosen group, including the authenticator", after.entries.all { it.parentGroup == group.identity })
+            assertEquals(sourceCode, dao.getItemById(sourceCode.id))
+            assertEquals(sourceNote, dao.getItemById(sourceNote.id))
+        } finally {
+            notes.viewModelScope.cancel(); codes.viewModelScope.cancel(); kp.viewModelScope.cancel()
+        }
+    }
+
+    @Test fun standaloneNoteWithFilesCannotBeReportedAsAnIntactBitwardenCopyOrMove() = scenario { vm ->
+        val dao = db.secureItemDao()
+        val id = dao.insertItem(SecureItem(title = "$prefix-file", itemType = ItemType.NOTE, itemData = """{"content":"Fixture"}"""))
+        val note = requireNotNull(dao.getItemById(id))
+        val facade = takagi.ru.monica.attachments.AttachmentContainer.facade(context)
+        val owner = takagi.ru.monica.attachments.model.AttachmentOwner.secureItem(id)
+        facade.addInlineAttachment(takagi.ru.monica.attachments.facade.AttachmentFacade.InlineUploadRequest(
+            owner, takagi.ru.monica.attachments.model.AttachmentSource.LOCAL, "fixture.bin", "application/octet-stream",
+            byteArrayOf(4, 2, 3), true))
+        val file = facade.list(owner).single()
+        val target = UnifiedMoveCategoryTarget.BitwardenVaultTarget(requireNotNull(bitwarden().databaseId))
+        val strings = AppLocaleStringResolver(context)
+        val notes = takagi.ru.monica.viewmodel.NoteViewModel(secureItems, context = context, securityManager = security, strings = strings)
+        val kp = takagi.ru.monica.viewmodel.LocalKeePassViewModel(context.applicationContext as android.app.Application,
+            db.localKeePassDatabaseDao(), security)
+        try {
+            for (action in listOf(UnifiedMoveAction.COPY, UnifiedMoveAction.MOVE)) {
+                val error = runCatching { executeMixedPasswordBatchMove(context, action, target, emptyList(),
+                    PasswordBatchAggregateSelection(notes = listOf(note)), emptyList(), emptyList(), kp, security, vm,
+                    PasswordBatchMoveViewModels(noteViewModel = notes),
+                    takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context)) }.exceptionOrNull()
+                val destinations = dao.getAllItemsIncludingArchived().first().filter { it.bitwardenVaultId == target.vaultId }
+                assertNotNull("File transfer was accepted; destination attachment counts: " +
+                    destinations.map { facade.listBySecureItem(it.id).size }, error)
+                assertEquals(context.getString(takagi.ru.monica.R.string.transfer_note_files_blocked), error?.message)
+                assertTrue(destinations.isEmpty())
+                assertEquals(note, dao.getItemById(id))
+                assertEquals(file, facade.list(owner).single())
+            }
+        } finally {
+            notes.viewModelScope.cancel(); kp.viewModelScope.cancel()
+        }
     }
 }

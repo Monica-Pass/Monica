@@ -56,4 +56,7 @@
     <string name="transfer_sync_before_return">Diesen Bitwarden-Tresor synchronisieren und erneut versuchen. Die aktuelle Version ist noch nicht bestätigt.</string>
     <string name="transfer_binding_changed">Der Eintrag oder die Notiz wurde geändert. Die Übertragung erneut starten.</string>
     <string name="transfer_binding_unresolved">Diese Verknüpfungen lassen sich nicht zusammen übertragen. Im Quelltresor prüfen.</string>
+    <string name="transfer_between_bitwarden_accounts">Kopiere den Eintrag zuerst in das andere Bitwarden-Konto. Prüfe vor dem Entfernen des Originals, ob die Kopie synchronisiert wurde.</string>
+    <string name="attachment_copy_without_files">%1$d Einträge kopieren? Die %2$d Einträge mit Anhängen werden ohne Anhänge kopiert. Alle Originale und Anhänge bleiben im Quelltresor.</string>
+    <string name="transfer_note_files_blocked">Die Bilder oder Anhänge dieser Notiz lassen sich aus dieser Liste nicht zu Bitwarden übertragen. Die ursprüngliche Notiz und ihre Dateien bleiben im Quelltresor.</string>
 </resources>

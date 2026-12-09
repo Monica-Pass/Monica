@@ -392,53 +392,76 @@ class NoteViewModel internal constructor(
         onCreated: suspend (Long) -> Unit = {}
     ) {
         viewModelScope.launch {
-            val (itemData, notesCache) = NoteContentCodec.encode(
-                content = content,
-                tags = tags,
-                isMarkdown = isMarkdown,
-                customFields = customFields
-            )
-            val resolvedTitle = NoteContentCodec.resolveTitle(title = title, content = content)
-            val keepassIdentity = resolveKeePassMutationIdentity(
-                existingItem = null,
-                targetDatabaseId = keepassDatabaseId,
-                requestedGroupPath = keepassGroupPath
-            )
-            
-            val item = SecureItem(
-                id = 0,
-                itemType = ItemType.NOTE,
-                title = resolvedTitle,
-                notes = notesCache, // 保留 notes 搜索兼容
-                itemData = itemData,
-                isFavorite = isFavorite,
-                imagePaths = imagePaths,
-                categoryId = categoryId,
-                keepassDatabaseId = keepassDatabaseId,
-                keepassGroupPath = keepassIdentity.groupPath,
-                keepassEntryUuid = keepassIdentity.entryUuid,
-                keepassGroupUuid = keepassIdentity.groupUuid,
-                mdbxDatabaseId = mdbxDatabaseId,
-                mdbxFolderId = if (mdbxDatabaseId != null) mdbxFolderId else null,
-                bitwardenVaultId = bitwardenVaultId,
-                bitwardenFolderId = bitwardenFolderId,
-                syncStatus = if (bitwardenVaultId != null) "PENDING" else "NONE",
-                replicaGroupId = replicaGroupId,
-                createdAt = Date(),
-                updatedAt = Date()
-            )
-            val newId = keepassSecureItemCreateExecutor.create(
-                item = item,
-                insertItem = repository::insertItem,
-                rollbackItem = repository::deleteItemById
-            ) ?: return@launch
-            requestBitwardenMutationSync(bitwardenVaultId)
-            
-
-            onCreated(newId)
+            addNoteAwait(
+                content, title, tags, customFields,
+                isMarkdown, isFavorite, categoryId, imagePaths,
+                keepassDatabaseId, keepassGroupPath, mdbxDatabaseId, mdbxFolderId,
+                bitwardenVaultId, bitwardenFolderId, replicaGroupId
+            )?.let { onCreated(it) }
         }
     }
-    
+
+    internal suspend fun addNoteAwait(
+        content: String,
+        title: String? = null,
+        tags: List<String> = emptyList(),
+        customFields: List<SecureCustomField> = emptyList(),
+        isMarkdown: Boolean = false,
+        isFavorite: Boolean = false,
+        categoryId: Long? = null,
+        imagePaths: String = "",
+        keepassDatabaseId: Long? = null,
+        keepassGroupPath: String? = null,
+        mdbxDatabaseId: Long? = null,
+        mdbxFolderId: String? = null,
+        bitwardenVaultId: Long? = null,
+        bitwardenFolderId: String? = null,
+        replicaGroupId: String? = null
+    ): Long? {
+        val (itemData, notesCache) = NoteContentCodec.encode(
+            content = content,
+            tags = tags,
+            isMarkdown = isMarkdown,
+            customFields = customFields
+        )
+        val resolvedTitle = NoteContentCodec.resolveTitle(title = title, content = content)
+        val keepassIdentity = resolveKeePassMutationIdentity(
+            existingItem = null,
+            targetDatabaseId = keepassDatabaseId,
+            requestedGroupPath = keepassGroupPath
+        )
+
+        val item = SecureItem(
+            id = 0,
+            itemType = ItemType.NOTE,
+            title = resolvedTitle,
+            notes = notesCache, // 保留 notes 搜索兼容
+            itemData = itemData,
+            isFavorite = isFavorite,
+            imagePaths = imagePaths,
+            categoryId = categoryId,
+            keepassDatabaseId = keepassDatabaseId,
+            keepassGroupPath = keepassIdentity.groupPath,
+            keepassEntryUuid = keepassIdentity.entryUuid,
+            keepassGroupUuid = keepassIdentity.groupUuid,
+            mdbxDatabaseId = mdbxDatabaseId,
+            mdbxFolderId = if (mdbxDatabaseId != null) mdbxFolderId else null,
+            bitwardenVaultId = bitwardenVaultId,
+            bitwardenFolderId = bitwardenFolderId,
+            syncStatus = if (bitwardenVaultId != null) "PENDING" else "NONE",
+            replicaGroupId = replicaGroupId,
+            createdAt = Date(),
+            updatedAt = Date()
+        )
+        val newId = keepassSecureItemCreateExecutor.create(
+            item = item,
+            insertItem = repository::insertItem,
+            rollbackItem = repository::deleteItemById
+        ) ?: return null
+        requestBitwardenMutationSync(bitwardenVaultId)
+        return newId
+    }
+
     // 更新笔记
     fun updateNote(
         id: Long,

@@ -60,4 +60,7 @@
     <string name="transfer_sync_before_return">Synchronisez ce coffre Bitwarden et réessayez. La version actuelle n’a pas été vérifiée.</string>
     <string name="transfer_binding_changed">L’élément ou sa note a changé. Relancez le transfert.</string>
     <string name="transfer_binding_unresolved">Ces liens ne peuvent pas être transférés ensemble. Vérifiez-les dans le coffre source.</string>
+    <string name="transfer_between_bitwarden_accounts">Pour transférer un élément entre deux comptes Bitwarden, copiez-le d’abord. Vérifiez que la copie est synchronisée avant de supprimer l’original.</string>
+    <string name="attachment_copy_without_files">Copier %1$d éléments ? Les %2$d éléments avec des pièces jointes seront copiés sans elles. Tous les originaux et leurs pièces jointes resteront dans le coffre source.</string>
+    <string name="transfer_note_files_blocked">Cette liste ne peut pas transférer les images ou les pièces jointes de cette note vers Bitwarden. La note et ses fichiers restent dans le coffre source.</string>
 </resources>

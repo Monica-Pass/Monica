@@ -37,27 +37,27 @@ import takagi.ru.monica.attachments.facade.AttachmentBatchMoveAdvisor
 fun AttachmentAwareMoveDialog(
     classification: AttachmentBatchMoveAdvisor.Classification,
     attachmentItemTitles: List<String>,
+    total: Int,
+    copy: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val total = classification.totalSelected
     val withAttachments = classification.copyInsteadOfMove.size
-    val withoutAttachments = classification.plainMove.size
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(text = stringResource(R.string.attachment_move_dialog_title))
+            Text(text = stringResource(if (copy) R.string.copy else R.string.attachment_move_dialog_title))
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = stringResource(
+                    text = if (copy) stringResource(R.string.attachment_copy_without_files, total, withAttachments) else stringResource(
                         R.string.attachment_move_dialog_message,
                         total,
                         withAttachments,
-                        withoutAttachments
+                        total - withAttachments
                     ),
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -76,7 +76,7 @@ fun AttachmentAwareMoveDialog(
                                 .heightIn(max = 240.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            items(attachmentItemTitles, key = { it }) { title ->
+                            items(attachmentItemTitles) { title ->
                                 Text(
                                     text = "• $title",
                                     style = MaterialTheme.typography.bodySmall

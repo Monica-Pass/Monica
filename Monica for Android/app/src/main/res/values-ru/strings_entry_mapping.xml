@@ -64,4 +64,7 @@
     <string name="transfer_sync_before_return">Синхронизируйте это хранилище Bitwarden и повторите попытку. Текущая версия записи не проверена.</string>
     <string name="transfer_binding_changed">Запись или заметка изменилась. Начните перенос заново.</string>
     <string name="transfer_binding_unresolved">Эти связи нельзя перенести вместе. Проверьте их в исходном хранилище.</string>
+    <string name="transfer_between_bitwarden_accounts">Чтобы перенести запись между аккаунтами Bitwarden, сначала скопируйте её. Перед удалением оригинала убедитесь, что копия синхронизирована.</string>
+    <string name="attachment_copy_without_files">Скопировать записи (%1$d)? Записи с вложениями (%2$d) будут скопированы без вложений. Все оригиналы и их вложения останутся в исходном хранилище.</string>
+    <string name="transfer_note_files_blocked">Из этого списка нельзя перенести в Bitwarden изображения или вложения заметки. Исходная заметка и её файлы останутся в исходном хранилище.</string>
 </resources>

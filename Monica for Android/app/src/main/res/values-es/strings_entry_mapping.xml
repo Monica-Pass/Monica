@@ -60,4 +60,7 @@
     <string name="transfer_sync_before_return">Sincroniza esta bóveda de Bitwarden y vuelve a intentarlo. La versión actual no se ha verificado.</string>
     <string name="transfer_binding_changed">El elemento o su nota ha cambiado. Inicia de nuevo la transferencia.</string>
     <string name="transfer_binding_unresolved">Estos vínculos no se pueden transferir juntos. Revísalos en la bóveda de origen.</string>
+    <string name="transfer_between_bitwarden_accounts">Para transferir entre cuentas de Bitwarden, copia primero el elemento. Comprueba que la copia se haya sincronizado antes de eliminar el original.</string>
+    <string name="attachment_copy_without_files">¿Copiar %1$d elementos? Los %2$d que tienen adjuntos se copiarán sin ellos. Todos los originales y sus adjuntos permanecerán en la bóveda de origen.</string>
+    <string name="transfer_note_files_blocked">Desde esta lista no se pueden transferir a Bitwarden las imágenes ni los adjuntos de esta nota. La nota original y sus archivos permanecen en la caja fuerte de origen.</string>
 </resources>

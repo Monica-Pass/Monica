@@ -60,4 +60,7 @@
     <string name="transfer_sync_before_return">Sincronizza questa cassaforte Bitwarden e riprova. La versione corrente non è stata verificata.</string>
     <string name="transfer_binding_changed">La voce o la nota è cambiata. Riavvia il trasferimento.</string>
     <string name="transfer_binding_unresolved">Questi collegamenti non possono essere trasferiti insieme. Controllali nella cassaforte di origine.</string>
+    <string name="transfer_between_bitwarden_accounts">Per trasferire un elemento tra account Bitwarden, copialo prima. Verifica che la copia sia sincronizzata prima di eliminare l’originale.</string>
+    <string name="attachment_copy_without_files">Copiare %1$d elementi? I %2$d elementi con allegati verranno copiati senza allegati. Tutti gli originali e i relativi allegati resteranno nella cassaforte di origine.</string>
+    <string name="transfer_note_files_blocked">Da questo elenco non è possibile trasferire a Bitwarden le immagini o gli allegati della nota. La nota originale e i suoi file rimangono nella cassaforte di origine.</string>
 </resources>

@@ -60,4 +60,7 @@
     <string name="transfer_sync_before_return">Sincronize este cofre Bitwarden e tente novamente. A versão atual não foi verificada.</string>
     <string name="transfer_binding_changed">O item ou a nota mudou. Inicie a transferência novamente.</string>
     <string name="transfer_binding_unresolved">Estes vínculos não podem ser transferidos juntos. Verifique o cofre de origem.</string>
+    <string name="transfer_between_bitwarden_accounts">Para transferir um item entre contas Bitwarden, copie-o primeiro. Confirme que a cópia foi sincronizada antes de remover o original.</string>
+    <string name="attachment_copy_without_files">Copiar %1$d itens? Os %2$d itens com anexos serão copiados sem eles. Todos os originais e os respetivos anexos permanecerão no cofre de origem.</string>
+    <string name="transfer_note_files_blocked">Esta lista não permite transferir para o Bitwarden as imagens ou os anexos desta nota. A nota original e os ficheiros ficam no cofre de origem.</string>
 </resources>

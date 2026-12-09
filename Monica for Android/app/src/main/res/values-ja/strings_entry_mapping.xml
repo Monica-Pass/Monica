@@ -52,4 +52,7 @@
     <string name="transfer_sync_before_return">現在の版を確認できません。この Bitwarden 保管庫を同期して再試行してください。</string>
     <string name="transfer_binding_changed">項目またはノートが変更されました。転送をやり直してください。</string>
     <string name="transfer_binding_unresolved">これらのリンクは一緒に転送できません。元の保管庫で確認してください。</string>
+    <string name="transfer_between_bitwarden_accounts">別の Bitwarden アカウントに移すには、まず項目をコピーしてください。コピーの同期を確認してから元の項目を削除してください。</string>
+    <string name="attachment_copy_without_files">%1$d 件をコピーしますか？ 添付ファイルのある %2$d 件は、添付ファイルを除いてコピーされます。元の項目と添付ファイルはすべて元の保管庫に残ります。</string>
+    <string name="transfer_note_files_blocked">このリストからは、ノート内の画像や添付ファイルを Bitwarden に転送できません。元のノートとファイルは元の保管庫に残ります。</string>
 </resources>

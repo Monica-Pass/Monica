@@ -72,4 +72,7 @@
     <string name="transfer_sync_before_return">زامن خزنة Bitwarden هذه ثم أعد المحاولة. لم يتم التحقق من الإصدار الحالي.</string>
     <string name="transfer_binding_changed">تغير العنصر أو ملاحظته. ابدأ النقل من جديد.</string>
     <string name="transfer_binding_unresolved">لا يمكن نقل هذه الروابط معًا. راجعها في الخزنة الأصلية.</string>
+    <string name="transfer_between_bitwarden_accounts">للنقل بين حسابات Bitwarden، انسخ العنصر أولاً وتأكد من مزامنة النسخة قبل حذف الأصل.</string>
+    <string name="attachment_copy_without_files">هل تريد نسخ %1$d من العناصر؟ ستُنسخ العناصر ذات المرفقات (%2$d) من دون مرفقاتها. ستبقى جميع العناصر الأصلية ومرفقاتها في الخزنة المصدر.</string>
+    <string name="transfer_note_files_blocked">لا يمكن نقل صور هذه الملاحظة أو مرفقاتها إلى Bitwarden من هذه القائمة. تبقى الملاحظة الأصلية وملفاتها في الخزنة الأصلية.</string>
 </resources>

@@ -59,8 +59,8 @@ internal suspend fun reviewPasswordTransferBeforeWrite(
             row.boundNoteId != null && row.boundNoteId !in movingNoteIds && row.ssoRefEntryId == null && row.passkeyBindings.isBlank()
     }
     val remaining = MappingDegradationReport(reviewed.degradations - noteLinks.toSet())
-    check(remaining.degradations.none { it.role in setOf(EntryFieldRole.LINK_REFS, EntryFieldRole.BOUND_RELATIONS, EntryFieldRole.PASSKEY_BINDING) }) {
-        context.getString(R.string.transfer_binding_unresolved)
+    if (remaining.degradations.any { it.role in setOf(EntryFieldRole.LINK_REFS, EntryFieldRole.BOUND_RELATIONS, EntryFieldRole.PASSKEY_BINDING) }) {
+        throw takagi.ru.monica.bitwarden.service.VaultTransferBlocked(context, R.string.transfer_binding_unresolved)
     }
     suspend fun stamp() = withContext(Dispatchers.IO) {
         check(SessionManager.isUnlocked.value)

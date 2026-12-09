@@ -60,4 +60,7 @@
     <string name="transfer_sync_before_return">Sync this Bitwarden vault and retry. The current revision has not been verified.</string>
     <string name="transfer_binding_changed">The item or its note changed. Open the transfer again.</string>
     <string name="transfer_binding_unresolved">These links cannot be transferred together. Review the bindings in the source vault first.</string>
+    <string name="transfer_between_bitwarden_accounts">To transfer between Bitwarden accounts, copy the item first. Check that the copy has synced before removing the original.</string>
+    <string name="attachment_copy_without_files">Copy %1$d items? The %2$d with attachments will be copied without them. All originals and their attachments will stay in the source vault.</string>
+    <string name="transfer_note_files_blocked">This list cannot transfer the images or attachments in this note to Bitwarden. The original note and its files stay in the source vault.</string>
 </resources>

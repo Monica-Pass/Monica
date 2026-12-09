@@ -95,7 +95,15 @@ class BoundNoteTransferDialogTest {
     @Test fun imageNoteDoesNotOfferAnIncompleteField() = exercise(Choice.IMAGE)
     @Test fun editingNoteWhileDialogIsOpenInvalidatesConsent() = exercise(Choice.EDIT_DURING_REVIEW)
 
-    @Test fun realListSheetStillShowsNoteReviewAfterPickerAndSelectionDismiss() = runBlocking {
+    @Test fun realListSheetStillShowsNoteReviewAfterPickerAndSelectionDismiss() = exerciseSheet(false)
+
+    @Test fun freeAccountAttachedPasswordAndIndependentNoteBothFinish() = exerciseSheet(true)
+
+    @Test fun rejectedAttachmentFreeCopyDoesNotCountAsSuccess() = exerciseSheet(true, rejectCopy = true)
+
+    @Test fun standaloneNoteImageExplainsTheBlockBeforeMovingAnySelectedItem() = exerciseSheet(false, noteHasImage = true)
+
+    private fun exerciseSheet(withAttachment: Boolean, rejectCopy: Boolean = false, noteHasImage: Boolean = false) = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue(SecureStorageStartup.prepareForEntry(context) is SecureStartupResult.Ready)
         val security = SecurityManager(context)
@@ -108,29 +116,81 @@ class BoundNoteTransferDialogTest {
             strings = AppLocaleStringResolver(context), runStartupMaintenance = false)
         val kp = takagi.ru.monica.viewmodel.LocalKeePassViewModel(context.applicationContext as android.app.Application,
             f.db.localKeePassDatabaseDao(), security)
+        val noteVm = takagi.ru.monica.viewmodel.NoteViewModel(f.secureItems, context = context, securityManager = security,
+            strings = AppLocaleStringResolver(context))
         try {
-            val note = f.db.secureItemDao().insertItem(SecureItem(itemType = ItemType.NOTE, title = f.prefix + "-sheet-note", itemData = """{"content":"sheet note"}"""))
+            val note = f.db.secureItemDao().insertItem(SecureItem(itemType = ItemType.NOTE, title = f.prefix + "-sheet-note",
+                itemData = """{"content":"sheet note"}""", imagePaths = if (noteHasImage) """["fixture-image"]""" else ""))
             val id = dao.insertPasswordEntry(PasswordEntry(title = f.prefix + "-sheet", website = "", username = "",
-                password = security.encryptData("synthetic"), boundNoteId = note))
+                password = security.encryptData("synthetic"), boundNoteId = note.takeUnless { withAttachment || noteHasImage }))
             val row = requireNotNull(dao.getPasswordEntryById(id))
+            val selectedNote = requireNotNull(f.db.secureItemDao().getItemById(note))
             val vault = requireNotNull(f.db.bitwardenVaultDao().getVaultById(requireNotNull(f.bitwarden().databaseId)))
+            if (rejectCopy) f.db.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER reject_fixture_copy BEFORE INSERT ON password_entries " +
+                    "WHEN NEW.bitwarden_vault_id = ${vault.id} AND NEW.title = '${row.title}' " +
+                    "BEGIN SELECT RAISE(ABORT, 'fixture copy rejected'); END")
+            val attachmentId = if (withAttachment) f.db.attachmentDao().insert(takagi.ru.monica.attachments.model.Attachment(
+                parentPasswordId = id, source = "LOCAL", fileName = "fixture.txt", mimeType = "text/plain", sizeBytes = 1,
+                downloadState = "CACHED", createdAt = 1L, updatedAt = 1L)) else null
             val empty = PasswordListAggregateUiState(emptyList(), emptySet(), emptySet(), emptyList(), emptySet(), false,
                 PasswordAggregateCardStyle(false, UnmatchedIconHandlingStrategy.DEFAULT_ICON, PasswordCardDisplayMode.SHOW_ALL,
                     emptyList(), false, false, 0, false), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(),
                 emptyList(), null, null, null, null, null, null)
             var visible by mutableStateOf(true)
             var selected by mutableStateOf(setOf(id))
+            var clearCount = 0
+            val finished = CompletableDeferred<Unit>()
+            val extra = if (withAttachment || noteHasImage) listOf(PasswordAggregateListItemUi("note-$note", row, PasswordPageContentType.NOTE,
+                "", androidx.compose.ui.graphics.Color.Gray, 0L, secureItemId = note)) else emptyList()
+            val aggregate = empty.copy(notes = listOf(selectedNote), noteViewModel = noteVm)
+            PasswordBatchTransferProgressTracker.clear()
             compose.setContent { MaterialTheme {
                 PasswordBatchMoveSheet(visible = visible, initialSource = UnifiedMoveInitialSource.BitwardenVault(vault.id),
                     categories = emptyList(), keepassDatabases = emptyList(), bitwardenVaults = listOf(vault),
                     database = f.db, localKeePassViewModel = kp, securityManager = security, selectedPasswords = selected,
-                    selectedSupplementaryItems = emptyList(), passwordEntries = listOf(row), aggregateUiState = empty,
+                    selectedSupplementaryItems = if (selected.isNotEmpty()) extra else emptyList(), passwordEntries = listOf(row), aggregateUiState = aggregate,
                     viewModel = vm, bitwardenRepository = takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context),
                     context = context, coroutineScope = rememberCoroutineScope(), onRenameCategory = {}, onDeleteCategory = {},
-                    onDismiss = { visible = false }, onSelectionCleared = { selected = emptySet() })
+                    onDismiss = { visible = false }, onSelectionCleared = {
+                        selected = emptySet()
+                        if (++clearCount == 2) finished.complete(Unit)
+                    })
             } }
             compose.onNodeWithText(context.getString(R.string.folder_no_folder_root)).performClick()
             compose.onNodeWithTag("transfer_confirm").performClick()
+            if (noteHasImage) {
+                val reason = context.getString(R.string.transfer_note_files_blocked)
+                compose.waitUntil(12_000) { compose.onAllNodesWithText(reason).fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText(reason).assertIsDisplayed()
+                compose.onNodeWithText(context.getString(R.string.ok)).performClick()
+                compose.onNodeWithText(reason).assertDoesNotExist()
+                assertEquals(row, dao.getPasswordEntryById(id))
+                assertEquals(selectedNote, f.db.secureItemDao().getItemById(note))
+                assertTrue(dao.getAllPasswordEntriesSync().none { it.bitwardenVaultId == vault.id })
+                return@runBlocking
+            }
+            if (withAttachment) {
+                val confirm = context.getString(R.string.attachment_move_dialog_confirm)
+                compose.waitUntil(12_000) { compose.onAllNodesWithText(confirm).fetchSemanticsNodes().isNotEmpty() }
+                assertEquals(row, dao.getPasswordEntryById(id))
+                assertEquals(selectedNote, f.db.secureItemDao().getItemById(note))
+                compose.onNodeWithText(confirm).performClick()
+                withTimeout(15_000) { finished.await() }
+                compose.waitForIdle()
+                assertEquals("The separate note must move in the same batch", vault.id, f.db.secureItemDao().getItemById(note)?.bitwardenVaultId)
+                assertEquals(row, dao.getPasswordEntryById(id))
+                assertEquals(attachmentId, f.db.attachmentDao().getActiveByParents(listOf(id)).single().id)
+                val copies = dao.getAllPasswordEntriesSync().filter { it.title == row.title && it.bitwardenVaultId == vault.id }
+                if (rejectCopy) {
+                    assertTrue(copies.isEmpty())
+                    assertNull(PasswordBatchTransferProgressTracker.progress.value)
+                } else {
+                    assertEquals(2, PasswordBatchTransferProgressTracker.progress.value?.successCount)
+                    assertTrue(f.db.attachmentDao().getActiveByParents(listOf(copies.single().id)).isEmpty())
+                }
+                return@runBlocking
+            }
             compose.waitUntil(12_000) { compose.onAllNodesWithTag("move_confirm_dialog", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("move_confirm_proceed").assertIsDisplayed()
             compose.runOnIdle { assertFalse(visible); assertTrue(selected.isEmpty()) }
@@ -141,6 +201,25 @@ class BoundNoteTransferDialogTest {
             }
             assertEquals(1, f.db.customFieldDao().getFieldsByEntryIdSync(id).size)
             assertNotNull(f.db.secureItemDao().getItemById(note))
-        } finally { vm.viewModelScope.cancel(); kp.viewModelScope.cancel(); f.close() }
+        } finally {
+            if (rejectCopy) f.db.openHelper.writableDatabase.execSQL("DROP TRIGGER IF EXISTS reject_fixture_copy")
+            vm.viewModelScope.cancel(); kp.viewModelScope.cancel(); noteVm.viewModelScope.cancel(); f.close()
+        }
+    }
+
+    @Test fun attachmentCopyDetailsAllowRepeatedTitlesAndDescribeACopy() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var cancelled = false
+        compose.setContent { MaterialTheme {
+            takagi.ru.monica.attachments.ui.AttachmentAwareMoveDialog(
+                takagi.ru.monica.attachments.facade.AttachmentBatchMoveAdvisor.Classification(listOf(3), listOf(1, 2), emptyList()),
+                listOf("Same title", "Same title"), total = 3, copy = true,
+                onConfirm = { error("unexpected write") }, onDismiss = { cancelled = true })
+        } }
+        compose.onNodeWithText(context.getString(R.string.attachment_copy_without_files, 3, 2)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.attachment_move_dialog_details)).performClick()
+        compose.onAllNodesWithText("• Same title").assertCountEquals(2)
+        compose.onNodeWithText(context.getString(R.string.attachment_move_dialog_cancel)).performClick()
+        assertTrue(cancelled)
     }
 }

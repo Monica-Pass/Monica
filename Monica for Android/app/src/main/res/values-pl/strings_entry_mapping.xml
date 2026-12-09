@@ -64,4 +64,7 @@
     <string name="transfer_sync_before_return">Zsynchronizuj ten sejf Bitwarden i spróbuj ponownie. Bieżąca wersja nie została potwierdzona.</string>
     <string name="transfer_binding_changed">Wpis lub notatka uległy zmianie. Rozpocznij transfer ponownie.</string>
     <string name="transfer_binding_unresolved">Nie można razem przenieść tych powiązań. Sprawdź je w sejfie źródłowym.</string>
+    <string name="transfer_between_bitwarden_accounts">Aby przenieść element między kontami Bitwarden, najpierw go skopiuj. Przed usunięciem oryginału sprawdź, czy kopia została zsynchronizowana.</string>
+    <string name="attachment_copy_without_files">Skopiować wybrane elementy (%1$d)? Elementy z załącznikami (%2$d) zostaną skopiowane bez nich. Wszystkie oryginały i załączniki pozostaną w sejfie źródłowym.</string>
+    <string name="transfer_note_files_blocked">Z tej listy nie można przesłać do Bitwarden obrazów ani załączników tej notatki. Oryginalna notatka i jej pliki pozostają w sejfie źródłowym.</string>
 </resources>

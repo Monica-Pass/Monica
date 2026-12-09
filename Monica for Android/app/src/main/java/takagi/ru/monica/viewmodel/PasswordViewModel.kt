@@ -3485,6 +3485,9 @@ class PasswordViewModel internal constructor(
     ) {
         if (ids.isEmpty()) return
         val entries = repository.getPasswordsByIds(ids)
+        check(entries.none { it.isDeleted } && entries.map { it.id }.toSet() == ids.toSet()) {
+            strings.get(R.string.transfer_binding_changed)
+        }
         // U7/R8 确认点：原库直移 callee 删源内嵌，确认必须先于该分支。
         entries.forEach { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, it, vaultId, copy = false) }
         confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, entries, BitwardenTarget, "Bitwarden move")

@@ -206,7 +206,29 @@ internal suspend fun requirePortableBitwardenBatchSources(
     aggregateSelection.passkeys.forEach { passkey ->
         takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, passkey, vaultFor(target), copy = action == UnifiedMoveAction.COPY)
     }
+    val destination = vaultFor(target) ?: return
+    // Moving a note between folders of its own account retains its existing cipher and files.
+    val notesToTransfer = aggregateSelection.notes.filter { action == UnifiedMoveAction.COPY || it.bitwardenVaultId != destination }
+    if (notesToTransfer.isNotEmpty()) withContext(Dispatchers.IO) {
+        val security = SecurityManager(context)
+        val facade = takagi.ru.monica.attachments.AttachmentContainer.facade(context)
+        for (note in notesToTransfer) {
+            val paths = security.decryptDataIfMonicaCiphertext(note.imagePaths)
+            val hasImages = paths.isNotBlank() && runCatching {
+                kotlinx.serialization.json.Json.parseToJsonElement(paths)
+            }.getOrNull() != kotlinx.serialization.json.JsonArray(emptyList())
+            if (hasImages || facade.listBySecureItem(note.id).isNotEmpty() ||
+                "monica-image://" in decodedBatchNote(note, security).content) {
+                throw takagi.ru.monica.bitwarden.service.VaultTransferBlocked(context, R.string.transfer_note_files_blocked)
+            }
+        }
+    }
 }
+
+private fun decodedBatchNote(item: SecureItem, security: SecurityManager) = NoteContentCodec.decode(
+    itemData = security.decryptDataIfMonicaCiphertext(item.itemData),
+    fallbackNotes = security.decryptDataIfMonicaCiphertext(item.notes)
+)
 
 internal suspend fun executeMixedPasswordBatchMove(
     context: Context,
@@ -225,6 +247,7 @@ internal suspend fun executeMixedPasswordBatchMove(
     onProgress: ((Int, Int) -> Unit)? = null,
     sourceDeleteGate: PasswordMoveSourceDeleteGate? = null,
     alreadyReviewed: Boolean = false,
+    copyWithoutAttachments: Set<Long> = emptySet(),
     onCopyDegradations: (MappingDegradationReport) -> Unit = {}
 ): MixedPasswordBatchMoveResult {
     requirePortableBitwardenBatchSources(context, action, target, selectedEntries, aggregateSelection, passwordTargetOverrides)
@@ -239,7 +262,7 @@ internal suspend fun executeMixedPasswordBatchMove(
             sourceRetainedCount = if (reviewAction == UnifiedMoveAction.COPY) selectedEntries.size else 0)
     }
     if (
-        passwordTargetOverrides.isNotEmpty() &&
+        (passwordTargetOverrides.isNotEmpty() || copyWithoutAttachments.isNotEmpty()) &&
         target !is UnifiedMoveCategoryTarget.MdbxDatabaseTarget &&
         target !is UnifiedMoveCategoryTarget.MdbxFolderTarget
     ) {
@@ -299,6 +322,7 @@ internal suspend fun executeMixedPasswordBatchMove(
             partTarget: UnifiedMoveCategoryTarget,
             partPasswords: List<PasswordEntry>,
             partAggregateSelection: PasswordBatchAggregateSelection,
+            partAction: UnifiedMoveAction = reviewAction,
         ): MixedPasswordBatchMoveResult? {
             val partSize = partAggregateSelection.totalItemCount(partPasswords.size)
             if (partSize <= 0) return null
@@ -306,7 +330,7 @@ internal suspend fun executeMixedPasswordBatchMove(
             val result = try {
                 executeMixedPasswordBatchMove(
                     context = context,
-                    action = action,
+                    action = partAction,
                     target = partTarget,
                     selectedEntries = partPasswords,
                     aggregateSelection = partAggregateSelection,
@@ -366,12 +390,9 @@ internal suspend fun executeMixedPasswordBatchMove(
         }
 
         passwordGroups.forEach { (partTarget, partPasswords) ->
-            val partial = executePart(
-                partTarget = partTarget,
-                partPasswords = partPasswords,
-                partAggregateSelection = PasswordBatchAggregateSelection(),
-            )
-            if (partial != null) return partial
+            val (copies, remaining) = partPasswords.partition { it.id in copyWithoutAttachments }
+            executePart(partTarget, copies, PasswordBatchAggregateSelection(), UnifiedMoveAction.COPY)?.let { return it }
+            executePart(partTarget, remaining, PasswordBatchAggregateSelection())?.let { return it }
         }
         if (aggregateSelection.hasItems) {
             val partial = executePart(
@@ -635,20 +656,23 @@ internal suspend fun executeMixedPasswordBatchMove(
                 categoryId = null,
                 keepassDatabaseId = null
             )
-            totpViewModel.saveTotpItem(
-                id = null,
-                title = item.title,
-                notes = item.notes,
-                totpData = detachedTotpData,
-                isFavorite = item.isFavorite,
-                categoryId = targetCategoryId,
-                keepassDatabaseId = targetKeepassDatabaseId,
-                mdbxDatabaseId = targetMdbxDatabaseId,
-                mdbxFolderId = targetMdbxFolderId,
-                bitwardenVaultId = targetBitwardenVaultId,
-                bitwardenFolderId = targetBitwardenFolderId
-            )
-            successCount++
+            val saved = committedSupplementaryCopy {
+                totpViewModel.saveTotpItemAwait(
+                    id = null,
+                    title = item.title,
+                    notes = item.notes,
+                    totpData = detachedTotpData,
+                    isFavorite = item.isFavorite,
+                    categoryId = targetCategoryId,
+                    keepassDatabaseId = targetKeepassDatabaseId,
+                    keepassGroupPath = targetKeepassGroupPath,
+                    mdbxDatabaseId = targetMdbxDatabaseId,
+                    mdbxFolderId = targetMdbxFolderId,
+                    bitwardenVaultId = targetBitwardenVaultId,
+                    bitwardenFolderId = targetBitwardenFolderId
+                )
+            }
+            if (saved) successCount++ else failedCount++
             reportProgress()
         }
 
@@ -669,24 +693,26 @@ internal suspend fun executeMixedPasswordBatchMove(
                 return@forEach
             }
 
-            val decodedNote = NoteContentCodec.decodeFromItem(item)
-            noteViewModel.addNote(
-                content = decodedNote.content,
-                title = item.title,
-                tags = decodedNote.tags,
-                customFields = decodedNote.customFields,
-                isMarkdown = decodedNote.isMarkdown,
-                isFavorite = item.isFavorite,
-                categoryId = targetCategoryId,
-                imagePaths = item.imagePaths,
-                keepassDatabaseId = targetKeepassDatabaseId,
-                keepassGroupPath = targetKeepassGroupPath,
-                mdbxDatabaseId = targetMdbxDatabaseId,
-                mdbxFolderId = targetMdbxFolderId,
-                bitwardenVaultId = targetBitwardenVaultId,
-                bitwardenFolderId = targetBitwardenFolderId
-            )
-            successCount++
+            val decodedNote = withContext(Dispatchers.IO) { decodedBatchNote(item, securityManager) }
+            val saved = committedSupplementaryCopy {
+                noteViewModel.addNoteAwait(
+                    content = decodedNote.content,
+                    title = item.title,
+                    tags = decodedNote.tags,
+                    customFields = decodedNote.customFields,
+                    isMarkdown = decodedNote.isMarkdown,
+                    isFavorite = item.isFavorite,
+                    categoryId = targetCategoryId,
+                    imagePaths = item.imagePaths,
+                    keepassDatabaseId = targetKeepassDatabaseId,
+                    keepassGroupPath = targetKeepassGroupPath,
+                    mdbxDatabaseId = targetMdbxDatabaseId,
+                    mdbxFolderId = targetMdbxFolderId,
+                    bitwardenVaultId = targetBitwardenVaultId,
+                    bitwardenFolderId = targetBitwardenFolderId
+                )
+            }
+            if (saved) successCount++ else failedCount++
             reportProgress()
         }
 
@@ -1382,6 +1408,16 @@ internal suspend fun executeMixedPasswordBatchMove(
     onCopyDegradations(copyDegradations)
 
     return mixedResult()
+}
+
+/** The editor starts a save in its own scope; a batch must wait for an actual destination ID. */
+private suspend fun committedSupplementaryCopy(write: suspend () -> Long?): Boolean = try {
+    write() != null
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (error: Exception) {
+    throwIfPasswordMoveRollbackIncomplete(error)
+    false
 }
 
 private class PasswordPagePasskeyBitwardenMoveBlockedException :

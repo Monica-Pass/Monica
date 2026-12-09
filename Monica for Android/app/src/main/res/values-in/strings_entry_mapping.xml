@@ -52,4 +52,7 @@
     <string name="transfer_sync_before_return">Sinkronkan brankas Bitwarden ini lalu coba lagi. Revisi saat ini belum diverifikasi.</string>
     <string name="transfer_binding_changed">Item atau catatannya berubah. Mulai ulang transfer.</string>
     <string name="transfer_binding_unresolved">Tautan ini tidak dapat ditransfer bersama. Periksa tautan di brankas asal.</string>
+    <string name="transfer_between_bitwarden_accounts">Untuk memindahkan item antar akun Bitwarden, salin item terlebih dahulu. Pastikan salinan telah disinkronkan sebelum menghapus item asli.</string>
+    <string name="attachment_copy_without_files">Salin %1$d item? Sebanyak %2$d item yang memiliki lampiran akan disalin tanpa lampirannya. Semua item asli dan lampirannya tetap berada di brankas sumber.</string>
+    <string name="transfer_note_files_blocked">Gambar atau lampiran catatan ini tidak dapat dipindahkan ke Bitwarden dari daftar ini. Catatan asli dan berkasnya tetap ada di brankas sumber.</string>
 </resources>

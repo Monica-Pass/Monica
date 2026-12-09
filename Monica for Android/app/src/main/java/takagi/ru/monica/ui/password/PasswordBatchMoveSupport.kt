@@ -59,6 +59,7 @@ import takagi.ru.monica.ui.components.UnifiedMoveInitialSource
 import takagi.ru.monica.ui.MixedPasswordBatchMoveResult
 import takagi.ru.monica.ui.MixedPasswordBatchMoveSourceOutcome
 import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.utils.decodeKeePassPathForDisplay
 import takagi.ru.monica.viewmodel.CategoryFilter
 import takagi.ru.monica.viewmodel.PasswordMovePartialSourcesException
@@ -742,6 +743,11 @@ internal fun PasswordBatchMoveSheet(
     var attachmentAwarePrompt by remember {
         mutableStateOf<AttachmentAwareMovePrompt?>(null)
     }
+    val promptScope = androidx.compose.runtime.rememberCoroutineScope()
+    var blockedReason by remember { mutableStateOf<Int?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { attachmentAwarePrompt?.response?.complete(false) }
+    }
     var preserveCategoriesPrompt by remember {
         mutableStateOf<PasswordBatchPreserveCategoriesPrompt?>(null)
     }
@@ -927,163 +933,81 @@ internal fun PasswordBatchMoveSheet(
                         successCount = 0,
                         failedCount = totalCount
                     )
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.webdav_operation_failed, error.message ?: ""),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    if (error is takagi.ru.monica.bitwarden.service.VaultTransferBlocked) {
+                        blockedReason = error.reason
+                    } else {
+                        Toast.makeText(context, context.getString(R.string.webdav_operation_failed, error.message ?: ""), Toast.LENGTH_SHORT).show()
+                    }
                     transferProgress = null
                     PasswordBatchTransferProgressTracker.clear()
                     return@launch
                 }
-                // Attachment_Aware_Move_Dialog preflight（Requirement 8）：
-                // 目标是 Bitwarden Vault/Folder + 该 vault 是免费账户 + 选中集合里有带附件条目
-                // → 弹 dialog 让用户知情；用户确认后按原逻辑执行（附件本身不会被搬到 Bitwarden）
-                val bitwardenMoveTargetVaultId: Long? = when (target) {
-                    is UnifiedMoveCategoryTarget.BitwardenVaultTarget -> target.vaultId
-                    is UnifiedMoveCategoryTarget.BitwardenFolderTarget -> target.vaultId
-                    else -> null
-                }
-                if (bitwardenMoveTargetVaultId != null) {
-                    val vaultIsPremium = takagi.ru.monica.bitwarden.BitwardenVaultPremiumStore
-                        .isPremium(context, bitwardenMoveTargetVaultId)
-                    val advisor = takagi.ru.monica.attachments.AttachmentContainer
-                        .batchMoveAdvisor(context)
-                    val classification = advisor.classify(selectedIds, vaultIsPremium)
-                    if (!vaultIsPremium && classification.copyInsteadOfMove.isNotEmpty()) {
-                        val attachedTitles = selectedEntries
-                            .filter { it.id in classification.copyInsteadOfMove }
-                            .map { it.title }
-                        val userConfirmed = kotlinx.coroutines.CompletableDeferred<Boolean>()
-                        attachmentAwarePrompt = AttachmentAwareMovePrompt(
-                            classification = classification,
-                            titles = attachedTitles,
-                            response = userConfirmed
-                        )
-                        val confirmed = userConfirmed.await()
-                        attachmentAwarePrompt = null
-                        if (!confirmed) {
-                            // 用户取消：中止整个批量操作
-                            showProgressDialog = false
-                            transferProgress = null
-                            PasswordBatchTransferProgressTracker.clear()
-                            PasswordBatchTransferNotificationHelper.cancel(context, notificationId)
-                            onSelectionCleared()
-                            return@launch
-                        }
-                        // 用户确认 → action == MOVE 时走"分两路"的手动实现；
-                        // action == COPY（例如 KeePass 选中集被强转）时走原 COPY 主流程，
-                        // 附件本身不会被 buildCopiedEntryForTarget 带进 Bitwarden
-                        if (action == UnifiedMoveAction.MOVE) {
-                            // U7/R8：附件拆分移动路径的批量级确认门——任何源删除之前。
-
-                            val splitMoveReport = run {
-                                collectPasswordMappingDegradationReport(
-                                    viewModel = viewModel,
-                                    writeTarget = vaultWriteTargetFor(target),
-                                    sources = selectedEntries,
-                                )
+                try {
+                    val bitwardenMoveTargetVaultId: Long? = when (target) {
+                        is UnifiedMoveCategoryTarget.BitwardenVaultTarget -> target.vaultId
+                        is UnifiedMoveCategoryTarget.BitwardenFolderTarget -> target.vaultId
+                        else -> null
+                    }
+                    var copyWithoutAttachments = emptySet<Long>()
+                    if (bitwardenMoveTargetVaultId != null) {
+                        val vaultIsPremium = takagi.ru.monica.bitwarden.BitwardenVaultPremiumStore
+                            .isPremium(context, bitwardenMoveTargetVaultId)
+                        val advisor = takagi.ru.monica.attachments.AttachmentContainer
+                            .batchMoveAdvisor(context)
+                        // Moving within the same account keeps its cipher and remote attachments.
+                        val incomingIds = selectedEntries.filter {
+                            effectiveAction == UnifiedMoveAction.COPY || it.bitwardenVaultId != bitwardenMoveTargetVaultId
+                        }.map { it.id }
+                        val classification = advisor.classify(incomingIds, vaultIsPremium)
+                        if (!vaultIsPremium && classification.copyInsteadOfMove.isNotEmpty()) {
+                            val attachedTitles = selectedEntries
+                                .filter { it.id in classification.copyInsteadOfMove }
+                                .map { it.title }
+                            val userConfirmed = kotlinx.coroutines.CompletableDeferred<Boolean>()
+                            val prompt = AttachmentAwareMovePrompt(
+                                classification = classification,
+                                titles = attachedTitles,
+                                total = totalCount,
+                                copy = effectiveAction == UnifiedMoveAction.COPY,
+                                response = userConfirmed
+                            )
+                            val generation = SessionManager.lockGeneration.value
+                            val vaultGeneration = bitwardenRepository.getVaultSessionGeneration(bitwardenMoveTargetVaultId)
+                            if (promptScope.coroutineContext[kotlinx.coroutines.Job]?.isActive == true) {
+                                attachmentAwarePrompt?.response?.complete(false)
+                                attachmentAwarePrompt = prompt
+                            } else userConfirmed.complete(false)
+                            val confirmed = try { userConfirmed.await() } finally {
+                                if (attachmentAwarePrompt === prompt) attachmentAwarePrompt = null
                             }
-                            if (!sourceDeleteGate.confirmSourceDeletionOrAbort(splitMoveReport)) {
-                                // 取消/dismissal 一律中止整批：尚未执行任何变更，源保留。
-                                abortMoveWithSourcesPreserved()
+                            if (!confirmed) {
+                                // 用户取消：中止整个批量操作
+                                showProgressDialog = false
+                                transferProgress = null
+                                PasswordBatchTransferProgressTracker.clear()
+                                PasswordBatchTransferNotificationHelper.cancel(context, notificationId)
+                                onSelectionCleared()
                                 return@launch
                             }
-                            try {
-                                val passwordTargetOverrides = resolveApprovedFolders()
-                                val targetFolderId = when (target) {
-                                    is UnifiedMoveCategoryTarget.BitwardenFolderTarget -> target.folderId
-                                    else -> ""
-                                }
-                                if (classification.plainMove.isNotEmpty()) {
-                                    selectedEntries
-                                        .filter { it.id in classification.plainMove }
-                                        .groupBy { entry ->
-                                            passwordBatchTargetForEntry(
-                                                entry = entry,
-                                                selectedTarget = target,
-                                                targetOverrides = passwordTargetOverrides
-                                            )
-                                        }
-                                        .forEach { (resolvedTarget, entries) ->
-                                            val folderId = (resolvedTarget as? UnifiedMoveCategoryTarget.BitwardenFolderTarget)
-                                                ?.folderId
-                                                ?: targetFolderId
-                                            val ids = entries.map(PasswordEntry::id)
-                                            viewModel.movePasswordsToBitwardenFolderAwait(
-                                                ids,
-                                                bitwardenMoveTargetVaultId,
-                                                folderId,
-                                                sourceDeleteGate
-                                            )
-                                        }
-                                }
-                                if (classification.copyInsteadOfMove.isNotEmpty()) {
-                                    val entriesToCopy = selectedEntries
-                                        .filter { it.id in classification.copyInsteadOfMove }
-                                    entriesToCopy.forEach { entry ->
-                                        val copied = viewModel.buildEncryptedPasswordCopy(
-                                            entry,
-                                            passwordBatchTargetForEntry(
-                                                entry = entry,
-                                                selectedTarget = target,
-                                                targetOverrides = passwordTargetOverrides
-                                            )
-                                        )
-                                        if (sourceDeleteGate.reviewedNotes?.covers(entry.id) == true) {
-                                            checkNotNull(viewModel.copyPasswordForBatch(entry,
-                                                passwordBatchTargetForEntry(entry, target, passwordTargetOverrides), sourceDeleteGate))
-                                        } else viewModel.addPasswordEntryWithResultAwait(copied) { persistedId ->
-                                            // U6/KTD-5：附件拆分的复制分支与内联分支同口径，
-                                            // 在 Room 提交相位内物化源侧字段行/历史行（R13）。
-                                            viewModel.materializeEntryCopySideTables(entry.id, persistedId)
-                                        }
-                                    }
-                                }
-                                successCount = selectedEntries.size
-                                onProgressUpdate(selectedEntries.size, selectedEntries.size)
-                                completedCleanly = true
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (e: Exception) {
-                                android.util.Log.e(
-                                    "PasswordBatchMove",
-                                    "Attachment-aware split move failed",
-                                    e
-                                )
-                                failedCount = selectedEntries.size
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.webdav_operation_failed, e.message ?: ""),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } finally {
-                                transferProgress = null
-                                showProgressDialog = false
-                                if (completedCleanly && successCount > 0 && failedCount == 0) {
-                                    PasswordBatchTransferProgressTracker.complete(
-                                        action = effectiveAction,
-                                        targetLabel = targetLabel,
-                                        successCount = successCount
-                                    )
-                                } else {
-                                    PasswordBatchTransferProgressTracker.clear()
-                                }
-                                PasswordBatchTransferNotificationHelper.showCompleted(
-                                    context = context,
-                                    notificationId = notificationId,
-                                    action = effectiveAction,
-                                    successCount = successCount,
-                                    failedCount = failedCount
-                                )
-                                onSelectionCleared()
+                            check(SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+                                bitwardenRepository.isVaultUnlocked(bitwardenMoveTargetVaultId) &&
+                                bitwardenRepository.getVaultSessionGeneration(bitwardenMoveTargetVaultId) == vaultGeneration) {
+                                context.getString(R.string.exchange_destination_unlock)
                             }
-                            return@launch
+                            check(advisor.classify(incomingIds, vaultIsPremium) == classification &&
+                                takagi.ru.monica.bitwarden.BitwardenVaultPremiumStore.isPremium(context, bitwardenMoveTargetVaultId) == vaultIsPremium) {
+                                context.getString(R.string.transfer_binding_changed)
+                            }
+                            if (effectiveAction == UnifiedMoveAction.MOVE) {
+                                val splitMoveReport = collectPasswordMappingDegradationReport(viewModel, vaultWriteTargetFor(target), selectedEntries)
+                                if (!sourceDeleteGate.confirmSourceDeletionOrAbort(splitMoveReport)) {
+                                    abortMoveWithSourcesPreserved()
+                                    return@launch
+                                }
+                                copyWithoutAttachments = classification.copyInsteadOfMove.toSet()
+                            }
                         }
-                        // action == COPY：跌落到后续标准流程（KeePass → Bitwarden 会走 COPY 分支）
                     }
-                }
-                try {
                     val passwordTargetOverrides = resolveApprovedFolders()
                     val targetBitwardenVault = bitwardenMoveTargetVaultId?.let { vaultId ->
                         bitwardenVaults.firstOrNull { it.id == vaultId }
@@ -1105,7 +1029,7 @@ internal fun PasswordBatchMoveSheet(
                             emptySet()
                         }
                     )
-                    if (hasMixedSelection) {
+                    if (hasMixedSelection || copyWithoutAttachments.isNotEmpty()) {
                         val result = executeMixedPasswordBatchMove(
                             context = context,
                             action = action,
@@ -1123,6 +1047,7 @@ internal fun PasswordBatchMoveSheet(
                             onProgress = onProgressUpdate,
                             sourceDeleteGate = sourceDeleteGate,
                             alreadyReviewed = true,
+                            copyWithoutAttachments = copyWithoutAttachments,
                             onCopyDegradations = { report ->
                                 showPasswordBatchCopyDegradationToast(context, report)
                             },
@@ -1799,11 +1724,22 @@ internal fun PasswordBatchMoveSheet(
         }
     }
 
+    blockedReason?.let { reason ->
+        AlertDialog(
+            onDismissRequest = { blockedReason = null },
+            title = { Text(stringResource(R.string.legacy_ui_operation_failed)) },
+            text = { Text(stringResource(reason)) },
+            confirmButton = { TextButton(onClick = { blockedReason = null }) { Text(stringResource(R.string.ok)) } },
+        )
+    }
+
     // Attachment_Aware_Move_Dialog：在免费 Bitwarden 账户 + 带附件条目批量移动时渲染
     attachmentAwarePrompt?.let { prompt ->
         takagi.ru.monica.attachments.ui.AttachmentAwareMoveDialog(
             classification = prompt.classification,
             attachmentItemTitles = prompt.titles,
+            total = prompt.total,
+            copy = prompt.copy,
             onConfirm = {
                 prompt.response.complete(true)
             },
@@ -1888,6 +1824,8 @@ private fun KeePassBatchTransferFailureDialog(
 private data class AttachmentAwareMovePrompt(
     val classification: takagi.ru.monica.attachments.facade.AttachmentBatchMoveAdvisor.Classification,
     val titles: List<String>,
+    val total: Int,
+    val copy: Boolean,
     val response: kotlinx.coroutines.CompletableDeferred<Boolean>
 )
 

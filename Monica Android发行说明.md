@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **跨库批量操作**：移动到免费 Bitwarden 账号时，带附件的密码改为不含附件的副本，原件和附件留在源库；同批其他可转移项目继续处理。独立笔记若含图片或附件，列表会在写入前说明原因，避免只转出正文。笔记和验证码等待目标写入后才计数；复制验证码到 KeePass 会保留所选分组。尚未核验的 Bitwarden 项目需先同步；两个账号之间请先复制并核对同步，再删除原件。
+
 - **绑定笔记与 Bitwarden 往返**：移动或复制本地密码时，可以在确认框中选择附带笔记的加密副本，或仅转移密码。原笔记留在本地；含图片、附件或超过字段容量的笔记不会被截断上传。移回本地时可恢复绑定。刚上传的条目在服务器完整确认后即可移回；尚未核验时会提示先同步，并保留来源。
 
 - **跨库移动与复制**：本地密码条目的 emoji 图标现在随 Bitwarden 条目加密同步，在另一台设备上的 Monica 也可还原。上传图片等不支持的图标仍会提示。字段确认弹窗和展开的详情跟随应用的防截图设置。
@@ -56,6 +58,8 @@
 - **移动数据保护**（[PR #201](https://github.com/Monica-Pass/Monica/pull/201)）：确认只覆盖已显示的条目、内容类型和目标格式，新出现的降级需要另行确认；取消后中止后续删除。KeePass 跨库操作拒绝无法保留的原生引用，移动前检查字段、历史、自动输入及分组中的引用；复制后来源修订变化或锁定时保留原数据。标准 OTP 缺少 Monica 专用绑定 JSON 不再阻断无关条目移动；损坏的已有绑定信息仍阻止操作。
 
 ## English
+
+- **Batch vault transfers:** When moving to a free Bitwarden account, passwords with attachments are copied without their files; the originals and files stay in the source vault. Other eligible items in the batch are processed. The list stops before writing if a standalone note’s files cannot travel with it, and explains why. Note and authenticator copies count only after the destination write. Authenticator copies to KeePass respect the selected group. Sync unverified Bitwarden items before moving them out. Between accounts, copy first and verify sync before deleting the original.
 
 - **Linked notes and Bitwarden transfers:** When moving or copying a local login, choose whether to include an encrypted copy of its linked note. The original stays in Monica. Notes with images or attachments and oversized notes are never truncated to fit. Monica can restore the link on return. A complete create response now lets you move the login back immediately; otherwise Monica asks you to sync and keeps the source.
 

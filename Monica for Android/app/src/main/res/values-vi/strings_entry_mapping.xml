@@ -52,4 +52,7 @@
     <string name="transfer_sync_before_return">Hãy đồng bộ kho Bitwarden này rồi thử lại. Phiên bản hiện tại chưa được xác minh.</string>
     <string name="transfer_binding_changed">Mục hoặc ghi chú đã thay đổi. Hãy bắt đầu chuyển lại.</string>
     <string name="transfer_binding_unresolved">Không thể chuyển các liên kết này cùng nhau. Hãy kiểm tra chúng trong kho nguồn.</string>
+    <string name="transfer_between_bitwarden_accounts">Để chuyển mục giữa các tài khoản Bitwarden, trước tiên hãy sao chép mục đó. Kiểm tra xem bản sao đã được đồng bộ chưa trước khi xóa bản gốc.</string>
+    <string name="attachment_copy_without_files">Sao chép %1$d mục? Có %2$d mục sẽ được sao chép mà không kèm tệp đính kèm. Tất cả bản gốc và tệp đính kèm vẫn nằm trong kho nguồn.</string>
+    <string name="transfer_note_files_blocked">Không thể chuyển ảnh hoặc tệp đính kèm của ghi chú này sang Bitwarden từ danh sách này. Ghi chú gốc và các tệp vẫn nằm trong kho nguồn.</string>
 </resources>

@@ -56,4 +56,7 @@
     <string name="transfer_sync_before_return">Bu Bitwarden kasasını eşitleyip yeniden deneyin. Geçerli sürüm doğrulanmadı.</string>
     <string name="transfer_binding_changed">Öğe veya notu değişti. Aktarımı yeniden başlatın.</string>
     <string name="transfer_binding_unresolved">Bu bağlantılar birlikte aktarılamaz. Önce kaynak kasadaki bağlantıları inceleyin.</string>
+    <string name="transfer_between_bitwarden_accounts">Bitwarden hesapları arasında aktarmak için önce öğeyi kopyalayın. Asıl öğeyi silmeden önce kopyanın eşitlendiğini doğrulayın.</string>
+    <string name="attachment_copy_without_files">%1$d öğe kopyalansın mı? Ek içeren %2$d öğe, ekler olmadan kopyalanacak. Tüm asıl öğeler ve ekleri kaynak kasada kalacak.</string>
+    <string name="transfer_note_files_blocked">Bu listedeki notun görselleri veya ekleri Bitwarden’a aktarılamaz. Özgün not ve dosyaları kaynak kasada kalır.</string>
 </resources>
