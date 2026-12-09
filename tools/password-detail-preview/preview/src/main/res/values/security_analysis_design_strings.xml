@@ -10,6 +10,7 @@
 
     <string name="sec_design_scope_section">Analysis scope</string>
 
+    <string name="sec_design_score_label">Security score</string>
     <string name="sec_design_score_denom">/ 100</string>
     <string name="sec_design_score_out_of_100">Security score %1$d out of 100</string>
     <string name="sec_design_score_good">Good protection</string>

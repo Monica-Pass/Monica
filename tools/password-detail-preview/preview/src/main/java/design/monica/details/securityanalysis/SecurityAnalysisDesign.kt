@@ -72,7 +72,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.toPath
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,12 +82,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -96,17 +90,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.graphics.shapes.Morph
 import design.monica.details.R
 
 @OptIn(
@@ -497,10 +489,9 @@ private fun ScopeOptionPill(
     onClick: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalAnalysisStrengthPalette.current
     val colorSpec = if (motionEnabled) tween<Color>(durationMillis = 200) else snap()
     val containerColor by animateColorAsState(
-        targetValue = if (isSelected) colorScheme.primary else palette.cardSurface,
+        targetValue = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerHigh,
         animationSpec = colorSpec,
         label = "scopePillBg",
     )
@@ -509,15 +500,10 @@ private fun ScopeOptionPill(
         animationSpec = colorSpec,
         label = "scopePillFg",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (isSelected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.55f),
-        animationSpec = colorSpec,
-        label = "scopePillBorder",
-    )
     val countBg = if (isSelected) {
         colorScheme.onPrimary.copy(alpha = 0.18f)
     } else {
-        palette.trackSurface
+        colorScheme.surfaceContainerHighest
     }
     val countFg = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant
 
@@ -526,7 +512,6 @@ private fun ScopeOptionPill(
         onClick = onClick,
         shape = CircleShape,
         color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
             .heightIn(min = 40.dp)
             .testTag("analysis_scope_${option.key}"),
@@ -568,25 +553,6 @@ private fun ScopeOptionPill(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private class ScoreSealMorphShape(
-    private val morph: Morph,
-    private val progress: Float,
-) : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Outline {
-        val path = morph.toPath(progress.coerceIn(0f, 1f))
-        val scale = minOf(size.width, size.height)
-        path.transform(Matrix().apply { scale(scale, scale) })
-        path.translate(size.center - path.getBounds().center)
-        return Outline.Generic(path)
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VaultHealthAndSpectrumCard(
     score: Int?,
@@ -610,7 +576,6 @@ private fun VaultHealthAndSpectrumCard(
         score >= 55 -> palette.medium
         else -> palette.weak
     }
-    val isStrongBand = score != null && score >= 80
     val verdictText = when {
         score == null -> ""
         score >= 80 -> stringResource(R.string.sec_design_score_good)
@@ -619,38 +584,27 @@ private fun VaultHealthAndSpectrumCard(
     }
 
     val colorSpec = if (motionEnabled) tween<Color>(durationMillis = 280) else snap()
-    val animatedSealBg by animateColorAsState(bandColor.container, colorSpec, label = "scoreSealBg")
-    val animatedSealFg by animateColorAsState(bandColor.onContainer, colorSpec, label = "scoreSealFg")
-    val sealMorphProgress by animateFloatAsState(
-        targetValue = if (isStrongBand) 1f else 0f,
-        animationSpec = if (motionEnabled) tween(durationMillis = 360) else snap(),
-        label = "scoreSealMorph",
-    )
-    val sealMorph = remember { Morph(MaterialShapes.Cookie9Sided, MaterialShapes.SoftBurst) }
+    val scoreBackground by animateColorAsState(bandColor.container, colorSpec, label = "scoreBackground")
+    val scoreForeground by animateColorAsState(bandColor.onContainer, colorSpec, label = "scoreForeground")
     val showDistinctScoredCount = strength.total > 0 && selectedScopeCount != strength.total
 
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = palette.cardSurface,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Top health header: Expressive score emblem + concise verdict & unique affected count
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val fontScale = LocalDensity.current.fontScale
-                val stackHeader = maxWidth < 280.dp || fontScale >= 1.45f
+                val stackHeader = maxWidth < 236.dp || LocalDensity.current.fontScale >= 1.8f
                 if (stackHeader) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ScoreSealBadge(
+                        ScoreTile(
                             score = score,
-                            morph = sealMorph,
-                            morphProgress = sealMorphProgress,
-                            containerColor = animatedSealBg,
-                            contentColor = animatedSealFg,
+                            containerColor = scoreBackground,
+                            contentColor = scoreForeground,
                         )
                         ScoreSummaryText(
                             verdictText = verdictText,
@@ -661,14 +615,12 @@ private fun VaultHealthAndSpectrumCard(
                 } else {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        ScoreSealBadge(
+                        ScoreTile(
                             score = score,
-                            morph = sealMorph,
-                            morphProgress = sealMorphProgress,
-                            containerColor = animatedSealBg,
-                            contentColor = animatedSealFg,
+                            containerColor = scoreBackground,
+                            contentColor = scoreForeground,
                         )
                         ScoreSummaryText(
                             verdictText = verdictText,
@@ -690,16 +642,7 @@ private fun VaultHealthAndSpectrumCard(
                 modifier = Modifier.semantics { heading() },
             )
 
-            // Signature animated Canvas graphic (strictly owns `analysis_chart`, no surrounding text)
-            KineticStrengthSpectrumGraphic(
-                strength = strength,
-                selectedTier = selectedTier,
-                motionEnabled = motionEnabled,
-                onTierTapped = onTierToggled,
-            )
-
-            // 4 interactive strength breakdown stat tiles (`analysis_strength_*`)
-            StrengthBreakdownGrid(
+            SecurityStrengthDistribution(
                 strength = strength,
                 selectedTier = selectedTier,
                 motionEnabled = motionEnabled,
@@ -709,59 +652,44 @@ private fun VaultHealthAndSpectrumCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ScoreSealBadge(
+private fun ScoreTile(
     score: Int?,
-    morph: Morph,
-    morphProgress: Float,
     containerColor: Color,
     contentColor: Color,
 ) {
     val displayScore = score?.coerceIn(0, 100)
-    val fontScale = LocalDensity.current.fontScale
-    val sealSize = (92f * fontScale.coerceIn(1f, 1.48f)).dp
     val a11yLabel = if (displayScore != null) {
         stringResource(R.string.sec_design_score_out_of_100, displayScore)
     } else {
-        stringResource(R.string.sec_design_title)
+        stringResource(R.string.sec_design_score_label)
     }
-    Box(
+    Column(
         modifier = Modifier
-            .size(sealSize)
-            .graphicsLayer {
-                shape = ScoreSealMorphShape(morph, morphProgress)
-                clip = true
-            }
+            .widthIn(min = 68.dp)
+            .heightIn(min = 68.dp)
+            .clip(MaterialTheme.shapes.large)
             .background(containerColor)
-            .semantics(mergeDescendants = true) {
-                contentDescription = a11yLabel
-            },
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .clearAndSetSemantics { contentDescription = a11yLabel },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
+        Text(
+            text = displayScore?.toString() ?: "—",
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontSize = 26.sp,
+                lineHeight = 28.sp,
+                fontFeatureSettings = "tnum",
+            ),
+            color = contentColor,
+        )
+        if (displayScore != null) {
             Text(
-                text = displayScore?.toString() ?: "—",
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontSize = 30.sp,
-                    lineHeight = 32.sp,
-                ),
+                text = stringResource(R.string.sec_design_score_denom),
+                style = MaterialTheme.typography.labelSmall,
                 color = contentColor,
-                maxLines = 1,
-                softWrap = false,
             )
-            if (displayScore != null) {
-                Text(
-                    text = stringResource(R.string.sec_design_score_denom),
-                    style = MaterialTheme.typography.labelSmall.copy(lineHeight = 13.sp),
-                    color = contentColor.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
         }
     }
 }
@@ -776,12 +704,17 @@ private fun ScoreSummaryText(
     val colorScheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
+        Text(
+            text = stringResource(R.string.sec_design_score_label),
+            style = MaterialTheme.typography.labelMedium,
+            color = colorScheme.onSurfaceVariant,
+        )
         if (verdictText.isNotEmpty()) {
             Text(
                 text = verdictText,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 color = colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

@@ -1,26 +1,28 @@
 package design.monica.details.securityanalysis
 
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -30,30 +32,37 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import design.monica.details.R
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 internal enum class StrengthTier(
@@ -95,41 +104,74 @@ internal fun formatStrengthPercent(count: Int, total: Int): String {
 }
 
 /**
- * Signature animated visualization: "Kinetic Flow-Spectrum Distribution"
- *
- * Three synchronized geometric layers rendered cleanly inside a single Canvas (`analysis_chart`):
- * 1. Four vertical sculpted capsule columns scaled to each tier's share relative to the peak tier.
- * 2. Translucent cubic Bezier flow ribbons linking each column down into its exact horizontal slice.
- * 3. A 100% proportional segmented composition bar with smooth inter-segment gaps and pill ends.
- *
- * Motion contract:
- * - On initial entry (when `motionEnabled`), columns bloom with a delicate 4-step wave while the
- *   proportional bar unfurls to 100% and settles within ~760ms.
- * - On count changes (scope switch or refresh), shares and heights interpolate directly from the
- *   previous distribution to the new distribution using an overdamped-friendly spring without
- *   overshooting below 0 or replaying entry from zero.
- * - When `motionEnabled` is false, all transitions snap immediately to exact final geometry.
+ * Material 3 Expressive password strength distribution:
+ * - One sculpted solid-color segmented pill bar (`analysis_chart`) with fixed bounds.
+ * - Subtle solid-color Gaussian ambient wash behind active segments on Android 12+ (zero gradients).
+ * - One borderless typographic legend directly below with full-width rows that highlight cleanly
+ *   as solid tonal pills when selected.
  */
 @Composable
-internal fun KineticStrengthSpectrumGraphic(
+internal fun SecurityStrengthDistribution(
     strength: AnalysisStrength,
     selectedTier: StrengthTier?,
     motionEnabled: Boolean,
-    onTierTapped: (StrengthTier) -> Unit,
+    onTierSelected: (StrengthTier) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val systemAnimatorsEnabled = remember(context, motionEnabled) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) > 0f
+        }.getOrDefault(true)
+    }
+    val effectiveMotion = motionEnabled && systemAnimatorsEnabled
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        StrengthSegmentedBar(
+            strength = strength,
+            selectedTier = selectedTier,
+            motionEnabled = effectiveMotion,
+            onTierSelected = onTierSelected,
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            StrengthTier.entries.forEach { tier ->
+                StrengthLegendRow(
+                    tier = tier,
+                    count = strength.countFor(tier),
+                    total = strength.total,
+                    selected = selectedTier == tier,
+                    dimmed = selectedTier != null && selectedTier != tier,
+                    motionEnabled = effectiveMotion,
+                    onClick = { onTierSelected(tier) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StrengthSegmentedBar(
+    strength: AnalysisStrength,
+    selectedTier: StrengthTier?,
+    motionEnabled: Boolean,
+    onTierSelected: (StrengthTier) -> Unit,
+) {
     val palette = LocalAnalysisStrengthPalette.current
-    val colorScheme = MaterialTheme.colorScheme
+    val isDark = palette.cardSurface.luminance() < 0.5f
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val latestOnTierSelected by rememberUpdatedState(onTierSelected)
 
     val total = strength.total
-    val counts = remember(strength) {
-        intArrayOf(strength.weak, strength.medium, strength.strong, strength.veryStrong)
-    }
-    val peakCount = remember(strength) {
-        max(1, max(max(strength.weak, strength.medium), max(strength.strong, strength.veryStrong)))
-    }
-
     val targetShares = remember(strength) {
         if (total <= 0) floatArrayOf(0f, 0f, 0f, 0f)
         else floatArrayOf(
@@ -139,35 +181,28 @@ internal fun KineticStrengthSpectrumGraphic(
             strength.veryStrong.toFloat() / total,
         )
     }
-    val targetPeaks = remember(strength) {
-        if (total <= 0) floatArrayOf(0f, 0f, 0f, 0f)
-        else floatArrayOf(
-            strength.weak.toFloat() / peakCount,
-            strength.medium.toFloat() / peakCount,
-            strength.strong.toFloat() / peakCount,
-            strength.veryStrong.toFloat() / peakCount,
-        )
-    }
 
     val entryProgress = remember { Animatable(if (motionEnabled && total > 0) 0f else 1f) }
-    LaunchedEffect(motionEnabled, total > 0) {
+    LaunchedEffect(motionEnabled) {
         if (!motionEnabled) {
             entryProgress.snapTo(1f)
         } else if (total > 0 && entryProgress.value < 1f) {
             entryProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = 760,
-                    easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f),
+                    durationMillis = 560,
+                    easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f),
                 ),
             )
+        } else {
+            entryProgress.snapTo(1f)
         }
     }
 
     val shareSpec = if (motionEnabled) {
         spring<Float>(
-            dampingRatio = 0.86f,
-            stiffness = 220f,
+            dampingRatio = 0.85f,
+            stiffness = 260f,
             visibilityThreshold = 0.0005f,
         )
     } else {
@@ -175,8 +210,9 @@ internal fun KineticStrengthSpectrumGraphic(
     }
     val focusSpec = if (motionEnabled) {
         spring<Float>(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow,
+            dampingRatio = 0.82f,
+            stiffness = 380f,
+            visibilityThreshold = 0.001f,
         )
     } else {
         snap()
@@ -187,39 +223,18 @@ internal fun KineticStrengthSpectrumGraphic(
     val s2 by animateFloatAsState(targetShares[2], shareSpec, label = "shareStrong")
     val s3 by animateFloatAsState(targetShares[3], shareSpec, label = "shareVeryStrong")
 
-    val p0 by animateFloatAsState(targetPeaks[0], shareSpec, label = "peakWeak")
-    val p1 by animateFloatAsState(targetPeaks[1], shareSpec, label = "peakMedium")
-    val p2 by animateFloatAsState(targetPeaks[2], shareSpec, label = "peakStrong")
-    val p3 by animateFloatAsState(targetPeaks[3], shareSpec, label = "peakVeryStrong")
+    val f0 by animateFloatAsState(focusWeight(selectedTier, StrengthTier.WEAK), focusSpec, label = "focusWeak")
+    val f1 by animateFloatAsState(focusWeight(selectedTier, StrengthTier.MEDIUM), focusSpec, label = "focusMedium")
+    val f2 by animateFloatAsState(focusWeight(selectedTier, StrengthTier.STRONG), focusSpec, label = "focusStrong")
+    val f3 by animateFloatAsState(focusWeight(selectedTier, StrengthTier.VERY_STRONG), focusSpec, label = "focusVeryStrong")
 
-    val f0 by animateFloatAsState(
-        targetValue = focusWeight(selectedTier, StrengthTier.WEAK),
-        animationSpec = focusSpec,
-        label = "focusWeak",
+    val animatedShares = floatArrayOf(
+        s0.coerceAtLeast(0f),
+        s1.coerceAtLeast(0f),
+        s2.coerceAtLeast(0f),
+        s3.coerceAtLeast(0f),
     )
-    val f1 by animateFloatAsState(
-        targetValue = focusWeight(selectedTier, StrengthTier.MEDIUM),
-        animationSpec = focusSpec,
-        label = "focusMedium",
-    )
-    val f2 by animateFloatAsState(
-        targetValue = focusWeight(selectedTier, StrengthTier.STRONG),
-        animationSpec = focusSpec,
-        label = "focusStrong",
-    )
-    val f3 by animateFloatAsState(
-        targetValue = focusWeight(selectedTier, StrengthTier.VERY_STRONG),
-        animationSpec = focusSpec,
-        label = "focusVeryStrong",
-    )
-
-    val chartDescription = stringResource(
-        R.string.sec_design_chart_description,
-        strength.weak,
-        strength.medium,
-        strength.strong,
-        strength.veryStrong,
-    )
+    val focusWeights = floatArrayOf(f0, f1, f2, f3)
 
     val tierAccents = remember(palette) {
         listOf(
@@ -230,308 +245,214 @@ internal fun KineticStrengthSpectrumGraphic(
         )
     }
     val trackColor = palette.trackSurface
-    val railColor = palette.nestedSurface
-    val baselineColor = colorScheme.outlineVariant.copy(alpha = 0.45f)
-    val zeroDotColor = colorScheme.outlineVariant.copy(alpha = 0.72f)
-    val highlightSheen = Color.White.copy(alpha = 0.24f)
 
-    val animatedShares = floatArrayOf(
-        s0.coerceAtLeast(0f),
-        s1.coerceAtLeast(0f),
-        s2.coerceAtLeast(0f),
-        s3.coerceAtLeast(0f),
+    val chartDescription = stringResource(
+        R.string.sec_design_chart_description,
+        strength.weak,
+        strength.medium,
+        strength.strong,
+        strength.veryStrong,
     )
-    val animatedPeaks = floatArrayOf(
-        p0.coerceIn(0f, 1f),
-        p1.coerceIn(0f, 1f),
-        p2.coerceIn(0f, 1f),
-        p3.coerceIn(0f, 1f),
-    )
-    val focusWeights = floatArrayOf(f0, f1, f2, f3)
 
-    Canvas(
-        modifier = modifier
+    val rawShareSum = animatedShares[0] + animatedShares[1] + animatedShares[2] + animatedShares[3]
+    val normalizedShares = FloatArray(4) { i ->
+        if (rawShareSum > 1f) animatedShares[i] / rawShareSum else animatedShares[i]
+    }
+    val entry = entryProgress.value.coerceIn(0f, 1f)
+
+    Box(
+        modifier = Modifier
             .fillMaxWidth()
-            .height(126.dp)
+            .height(56.dp)
             .testTag("analysis_chart")
             .semantics { contentDescription = chartDescription }
             .pointerInput(isRtl, total, targetShares) {
                 detectTapGestures { offset ->
+                    if (total <= 0) return@detectTapGestures
                     val width = size.width.toFloat().coerceAtLeast(1f)
-                    val height = size.height.toFloat().coerceAtLeast(1f)
-                    val normalizedX = if (isRtl) (1f - offset.x / width) else (offset.x / width)
-                    val barStartY = height * 0.72f
-                    val tappedIndex = if (offset.y >= barStartY && total > 0) {
-                        var cursor = 0f
-                        var matched = 0
-                        for (i in 0..3) {
-                            cursor += targetShares[i]
-                            if (normalizedX <= cursor || i == 3) {
-                                matched = i
-                                break
-                            }
+                    val ltrX = if (isRtl) (width - offset.x) else offset.x
+                    val gapPx = 4.dp.toPx()
+                    val layout = computeSegmentSpans(targetShares, width, gapPx)
+                    var bestTier: StrengthTier? = null
+                    var bestDistance = Float.MAX_VALUE
+                    for (i in 0..3) {
+                        if (targetShares[i] <= 0f) continue
+                        val start = layout.starts[i]
+                        val end = layout.ends[i]
+                        val dist = when {
+                            ltrX in start..end -> 0f
+                            ltrX < start -> start - ltrX
+                            else -> ltrX - end
                         }
-                        matched
-                    } else {
-                        (normalizedX * 4f).toInt().coerceIn(0, 3)
+                        if (dist < bestDistance) {
+                            bestDistance = dist
+                            bestTier = StrengthTier.entries[i]
+                        }
                     }
-                    onTierTapped(StrengthTier.entries[tappedIndex])
+                    if (bestTier != null) {
+                        latestOnTierSelected(bestTier)
+                    }
                 }
             },
     ) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && rawShareSum > 0.001f) {
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .blur(radius = 14.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded),
+            ) {
+                val w = size.width
+                val h = size.height
+                if (w <= 0f || h <= 0f) return@Canvas
 
-        val entry = entryProgress.value.coerceIn(0f, 1f)
-        val topPad = 6.dp.toPx()
-        val columnZoneHeight = 68.dp.toPx()
-        val columnBottomY = topPad + columnZoneHeight
-        val bridgeHeight = 24.dp.toPx()
-        val barTopY = columnBottomY + bridgeHeight
-        val barHeight = (h - barTopY - 4.dp.toPx()).coerceAtLeast(16.dp.toPx())
-        val barRadius = barHeight / 2f
+                val layout = computeSegmentSpans(normalizedShares, w * entry, 4.dp.toPx())
+                val haloHeight = 12.dp.toPx()
+                val haloTop = (h - haloHeight) / 2f + 4.dp.toPx()
+                val baseAlpha = if (isDark) 0.24f else 0.16f
+                val selectedAlpha = if (isDark) 0.40f else 0.26f
 
-        val slotWidth = w / 4f
-        val baseColumnWidth = (slotWidth * 0.44f).coerceIn(22.dp.toPx(), 46.dp.toPx())
-        val maxColRadius = baseColumnWidth / 2f
-        val minActiveColHeight = 12.dp.toPx()
-        val restingDotHeight = 5.dp.toPx()
+                for (i in 0..3) {
+                    val segW = layout.ends[i] - layout.starts[i]
+                    if (segW <= 1f) continue
+                    val focus = focusWeights[i]
+                    val haloAlpha = when {
+                        selectedTier == null -> baseAlpha
+                        else -> (focus - 0.5f).coerceAtLeast(0f) * 2f * selectedAlpha
+                    } * entry
+                    if (haloAlpha <= 0.005f) continue
 
-        // Normalize animated shares cleanly so bar never exceeds 100% during spring transitions.
-        val rawShareSum = animatedShares[0] + animatedShares[1] + animatedShares[2] + animatedShares[3]
-        val normalizedShares = FloatArray(4) { i ->
-            if (rawShareSum > 1f) animatedShares[i] / rawShareSum else animatedShares[i]
-        }
+                    val mappedA = if (isRtl) w - layout.starts[i] else layout.starts[i]
+                    val mappedB = if (isRtl) w - layout.ends[i] else layout.ends[i]
+                    val leftX = minOf(mappedA, mappedB)
+                    val rightX = maxOf(mappedA, mappedB)
+                    val pillRadius = minOf((rightX - leftX) / 2f, haloHeight / 2f)
 
-        // Compute horizontal segment ranges [start, end] in LTR coordinates, then map for RTL.
-        val fullGap = 3.dp.toPx()
-        val segStarts = FloatArray(4)
-        val segEnds = FloatArray(4)
-        val barSweepWidth = w * entry
-        fun suffixShareSum(fromIndex: Int): Float {
-            var acc = 0f
-            for (k in fromIndex..3) acc += normalizedShares[k]
-            return acc
-        }
-        var activeGapTotal = 0f
-        for (i in 0..2) {
-            val leftPresent = (normalizedShares[i] / 0.025f).coerceIn(0f, 1f)
-            val rightPresent = (suffixShareSum(i + 1) / 0.025f).coerceIn(0f, 1f)
-            activeGapTotal += fullGap * leftPresent * rightPresent
-        }
-        val usableBarWidth = (barSweepWidth - activeGapTotal).coerceAtLeast(0f)
-
-        var cursorX = 0f
-        for (i in 0..3) {
-            val share = normalizedShares[i]
-            val segW = usableBarWidth * share
-            segStarts[i] = cursorX
-            segEnds[i] = cursorX + segW
-            if (i < 3) {
-                val leftPresent = (share / 0.025f).coerceIn(0f, 1f)
-                val rightPresent = (suffixShareSum(i + 1) / 0.025f).coerceIn(0f, 1f)
-                cursorX = segEnds[i] + fullGap * leftPresent * rightPresent
-            } else {
-                cursorX = segEnds[i]
+                    drawRoundRect(
+                        color = tierAccents[i].copy(alpha = haloAlpha),
+                        topLeft = Offset(leftX, haloTop),
+                        size = Size(rightX - leftX, haloHeight),
+                        cornerRadius = CornerRadius(pillRadius, pillRadius),
+                    )
+                }
             }
         }
 
-        fun mapX(ltrX: Float): Float = if (isRtl) w - ltrX else ltrX
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) return@Canvas
 
-        // Subtle baseline rule under the 4 columns
-        drawLine(
-            color = baselineColor,
-            start = Offset(6.dp.toPx(), columnBottomY),
-            end = Offset(w - 6.dp.toPx(), columnBottomY),
-            strokeWidth = 1.dp.toPx(),
-        )
+            val baseBarHeight = 28.dp.toPx()
+            val selectedBarHeight = 38.dp.toPx()
+            val dimmedBarHeight = 20.dp.toPx()
+            val centerY = h / 2f
 
-        // Precompute each column's footprint so flow ribbons and columns stay geometrically locked.
-        val colLefts = FloatArray(4)
-        val colRights = FloatArray(4)
-        val colHeights = FloatArray(4)
-        val colAlphas = FloatArray(4)
-        val colPresences = FloatArray(4)
-
-        for (i in 0..3) {
-            val slotCenterLtr = slotWidth * (i + 0.5f)
-            // Delicate staggered bloom per tier on initial entry (all settle at entry == 1f)
-            val staggerStart = i * 0.07f
-            val localEntry = ((entry - staggerStart) / (1f - staggerStart)).coerceIn(0f, 1f)
-            val easedEntry = 1f - (1f - localEntry) * (1f - localEntry) * (1f - localEntry)
-
-            val focus = focusWeights[i]
-            val share = normalizedShares[i]
-            val peak = animatedPeaks[i]
-
-            // Continuous presence factor so collapsing to 0 has zero visual step or pop
-            val presence = if (counts[i] > 0) {
-                max(share / 0.015f, peak / 0.02f).coerceIn(0f, 1f)
-            } else {
-                (share / 0.015f).coerceIn(0f, 1f)
-            }
-            colPresences[i] = presence
-
-            // Subtle width breathing tied to proportional share + selection focus
-            val widthScale = 0.88f + 0.22f * share + 0.07f * (focus - 0.5f).coerceAtLeast(0f)
-            val colW = (baseColumnWidth * widthScale).coerceAtMost(slotWidth * 0.68f)
-            val centerX = mapX(slotCenterLtr)
-            colLefts[i] = centerX - colW / 2f
-            colRights[i] = centerX + colW / 2f
-
-            val baseFloor = restingDotHeight + (minActiveColHeight - restingDotHeight) * presence
-            val targetH = (baseFloor + (columnZoneHeight - minActiveColHeight) * peak) * easedEntry
-            colHeights[i] = targetH.coerceIn(0f, columnZoneHeight)
-            colAlphas[i] = if (selectedTier == null) 1f else (0.34f + 0.66f * focus)
-        }
-
-        // Layer 1: Translucent cubic Bezier flow ribbons connecting columns -> proportional bar segments
-        for (i in 0..3) {
-            val share = normalizedShares[i]
-            val segWidth = segEnds[i] - segStarts[i]
-            if (share <= 0.0008f || segWidth <= 0.5f) continue
-
-            val topL = colLefts[i]
-            val topR = colRights[i]
-            val mappedSegStart = mapX(segStarts[i])
-            val mappedSegEnd = mapX(segEnds[i])
-            val botL = minOf(mappedSegStart, mappedSegEnd)
-            val botR = maxOf(mappedSegStart, mappedSegEnd)
-
-            val ribbonPresence = (share / 0.02f).coerceIn(0f, 1f) * entry
-            val ribbonAlpha = when {
-                selectedTier == null -> 0.17f * ribbonPresence
-                selectedTier.index == i -> 0.36f * ribbonPresence
-                else -> 0.06f * ribbonPresence
-            }
-
-            val ctrlY1 = columnBottomY + bridgeHeight * 0.52f
-            val ctrlY2 = barTopY - bridgeHeight * 0.45f
-
-            val path = Path().apply {
-                moveTo(topL, columnBottomY)
-                cubicTo(topL, ctrlY1, botL, ctrlY2, botL, barTopY + 1.dp.toPx())
-                lineTo(botR, barTopY + 1.dp.toPx())
-                cubicTo(botR, ctrlY2, topR, ctrlY1, topR, columnBottomY)
-                close()
-            }
-            drawPath(
-                path = path,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        tierAccents[i].copy(alpha = ribbonAlpha * 1.15f),
-                        tierAccents[i].copy(alpha = ribbonAlpha * 0.65f),
-                    ),
-                    startY = columnBottomY,
-                    endY = barTopY,
-                ),
-            )
-        }
-
-        // Layer 2: Column background rails and sculpted vertical capsules
-        for (i in 0..3) {
-            val colL = colLefts[i]
-            val colR = colRights[i]
-            val colW = colR - colL
-            val radius = (colW / 2f).coerceAtMost(maxColRadius)
-
-            // Quiet tonal ceiling rail
+            // Calm solid base track (also serves as the honest empty state when total == 0).
+            val trackRadius = baseBarHeight / 2f
             drawRoundRect(
-                color = railColor,
-                topLeft = Offset(colL, topPad),
-                size = Size(colW, columnZoneHeight),
-                cornerRadius = CornerRadius(radius, radius),
+                color = trackColor,
+                topLeft = Offset(0f, centerY - baseBarHeight / 2f),
+                size = Size(w, baseBarHeight),
+                cornerRadius = CornerRadius(trackRadius, trackRadius),
             )
 
-            val fillH = colHeights[i]
-            val presence = colPresences[i]
-            if (fillH > 0.5f) {
-                val fillTop = columnBottomY - fillH
-                val fillColor = lerp(zeroDotColor, tierAccents[i], presence).copy(alpha = colAlphas[i])
-                val capRadius = (minOf(colW, fillH) / 2f).coerceAtMost(radius)
-                drawRoundRect(
-                    color = fillColor,
-                    topLeft = Offset(colL, fillTop),
-                    size = Size(colW, fillH),
-                    cornerRadius = CornerRadius(capRadius, capRadius),
-                )
+            val layout = computeSegmentSpans(normalizedShares, w * entry, 4.dp.toPx())
+            val firstVisible = (0..3).firstOrNull { (layout.ends[it] - layout.starts[it]) > 0.5f }
+            val lastVisible = (3 downTo 0).firstOrNull { (layout.ends[it] - layout.starts[it]) > 0.5f }
 
-                // Subtle top luminance highlight on active capsules for tactile depth
-                if (presence > 0.2f && fillH > 14.dp.toPx()) {
-                    val inset = 3.dp.toPx()
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                highlightSheen.copy(alpha = 0.24f * colAlphas[i] * presence),
-                                Color.Transparent,
-                            ),
-                            startY = fillTop + inset,
-                            endY = fillTop + fillH * 0.55f,
+            for (i in 0..3) {
+                val segW = layout.ends[i] - layout.starts[i]
+                if (segW <= 0.5f) continue
+
+                val focus = focusWeights[i].coerceIn(0f, 1f)
+                val segHeight = if (focus >= 0.5f) {
+                    val t = (focus - 0.5f) * 2f
+                    baseBarHeight + (selectedBarHeight - baseBarHeight) * t
+                } else {
+                    val t = focus * 2f
+                    dimmedBarHeight + (baseBarHeight - dimmedBarHeight) * t
+                }
+                val segTop = centerY - segHeight / 2f
+
+                val solidColor = if (focus >= 0.5f) {
+                    tierAccents[i]
+                } else {
+                    val t = focus * 2f
+                    lerp(trackColor, tierAccents[i], 0.34f + 0.66f * t)
+                }
+
+                val mappedA = if (isRtl) w - layout.starts[i] else layout.starts[i]
+                val mappedB = if (isRtl) w - layout.ends[i] else layout.ends[i]
+                val leftX = minOf(mappedA, mappedB)
+                val rightX = maxOf(mappedA, mappedB)
+
+                val isLeadingEdge = if (isRtl) i == lastVisible else i == firstVisible
+                val isTrailingEdge = if (isRtl) i == firstVisible else i == lastVisible
+                val innerCorner = (6.dp.toPx() + 2.dp.toPx() * (focus - 0.5f).coerceAtLeast(0f) * 2f)
+                val maxR = minOf((rightX - leftX) / 2f, segHeight / 2f)
+                val leftR = (if (isLeadingEdge) segHeight / 2f else innerCorner).coerceAtMost(maxR)
+                val rightR = (if (isTrailingEdge) segHeight / 2f else innerCorner).coerceAtMost(maxR)
+
+                val segPath = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            rect = Rect(leftX, segTop, rightX, segTop + segHeight),
+                            topLeft = CornerRadius(leftR, leftR),
+                            bottomLeft = CornerRadius(leftR, leftR),
+                            topRight = CornerRadius(rightR, rightR),
+                            bottomRight = CornerRadius(rightR, rightR),
                         ),
-                        topLeft = Offset(colL + inset, fillTop + inset),
-                        size = Size((colW - inset * 2f).coerceAtLeast(0f), fillH * 0.5f),
-                        cornerRadius = CornerRadius(capRadius, capRadius),
                     )
                 }
-
-                // Focus halo ring when this tier is interactively selected
-                if (selectedTier?.index == i) {
-                    val haloPad = 3.dp.toPx()
-                    drawRoundRect(
-                        color = tierAccents[i].copy(alpha = 0.55f),
-                        topLeft = Offset(colL - haloPad, fillTop - haloPad),
-                        size = Size(colW + haloPad * 2f, fillH + haloPad * 2f),
-                        cornerRadius = CornerRadius(capRadius + haloPad, capRadius + haloPad),
-                        style = Stroke(width = 2.dp.toPx()),
-                    )
-                }
+                drawPath(path = segPath, color = solidColor)
             }
-        }
-
-        // Layer 3: Unified 100% proportional segmented composition bar
-        drawRoundRect(
-            color = trackColor,
-            topLeft = Offset(0f, barTopY),
-            size = Size(w, barHeight),
-            cornerRadius = CornerRadius(barRadius, barRadius),
-        )
-
-        val firstVisible = (0..3).firstOrNull { (segEnds[it] - segStarts[it]) > 0.5f }
-        val lastVisible = (3 downTo 0).firstOrNull { (segEnds[it] - segStarts[it]) > 0.5f }
-        val innerCorner = 4.dp.toPx()
-
-        for (i in 0..3) {
-            val segW = segEnds[i] - segStarts[i]
-            if (segW <= 0.5f) continue
-
-            val mappedA = mapX(segStarts[i])
-            val mappedB = mapX(segEnds[i])
-            val leftX = minOf(mappedA, mappedB)
-            val rightX = maxOf(mappedA, mappedB)
-
-            val isLeadingEdge = if (isRtl) i == lastVisible else i == firstVisible
-            val isTrailingEdge = if (isRtl) i == firstVisible else i == lastVisible
-            val leftRadius = if (isLeadingEdge) barRadius else innerCorner
-            val rightRadius = if (isTrailingEdge) barRadius else innerCorner
-
-            val segPath = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        rect = Rect(leftX, barTopY, rightX, barTopY + barHeight),
-                        topLeft = CornerRadius(leftRadius, leftRadius),
-                        bottomLeft = CornerRadius(leftRadius, leftRadius),
-                        topRight = CornerRadius(rightRadius, rightRadius),
-                        bottomRight = CornerRadius(rightRadius, rightRadius),
-                    ),
-                )
-            }
-            drawPath(
-                path = segPath,
-                color = tierAccents[i].copy(alpha = colAlphas[i]),
-            )
         }
     }
+}
+
+private class SegmentSpans(
+    val starts: FloatArray,
+    val ends: FloatArray,
+)
+
+private fun computeSegmentSpans(
+    shares: FloatArray,
+    totalWidth: Float,
+    fullGap: Float,
+): SegmentSpans {
+    val starts = FloatArray(4)
+    val ends = FloatArray(4)
+    if (totalWidth <= 0f) return SegmentSpans(starts, ends)
+
+    fun suffixShareSum(fromIndex: Int): Float {
+        var acc = 0f
+        for (k in fromIndex..3) acc += shares[k]
+        return acc
+    }
+
+    var activeGapTotal = 0f
+    for (i in 0..2) {
+        val leftPresent = (shares[i] / 0.015f).coerceIn(0f, 1f)
+        val rightPresent = (suffixShareSum(i + 1) / 0.015f).coerceIn(0f, 1f)
+        activeGapTotal += fullGap * leftPresent * rightPresent
+    }
+
+    val usableWidth = (totalWidth - activeGapTotal).coerceAtLeast(0f)
+    var cursorX = 0f
+    for (i in 0..3) {
+        val share = shares[i]
+        val segW = usableWidth * share
+        starts[i] = cursorX
+        ends[i] = cursorX + segW
+        if (i < 3) {
+            val leftPresent = (share / 0.015f).coerceIn(0f, 1f)
+            val rightPresent = (suffixShareSum(i + 1) / 0.015f).coerceIn(0f, 1f)
+            cursorX = ends[i] + fullGap * leftPresent * rightPresent
+        } else {
+            cursorX = ends[i]
+        }
+    }
+    return SegmentSpans(starts, ends)
 }
 
 private fun focusWeight(selected: StrengthTier?, tier: StrengthTier): Float = when {
@@ -540,94 +461,8 @@ private fun focusWeight(selected: StrengthTier?, tier: StrengthTier): Float = wh
     else -> 0f
 }
 
-/**
- * Interactive 4-tier strength breakdown tiles paired directly underneath the spectrum chart.
- * Uses a responsive 2x2 grid that collapses to 1 column on ultra-narrow screens.
- */
 @Composable
-internal fun StrengthBreakdownGrid(
-    strength: AnalysisStrength,
-    selectedTier: StrengthTier?,
-    motionEnabled: Boolean,
-    onTierSelected: (StrengthTier) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val useSingleColumn = maxWidth < 248.dp
-        if (useSingleColumn) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StrengthTier.entries.forEach { tier ->
-                    StrengthStatTile(
-                        tier = tier,
-                        count = strength.countFor(tier),
-                        total = strength.total,
-                        selected = selectedTier == tier,
-                        dimmed = selectedTier != null && selectedTier != tier,
-                        motionEnabled = motionEnabled,
-                        onClick = { onTierSelected(tier) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    StrengthStatTile(
-                        tier = StrengthTier.WEAK,
-                        count = strength.weak,
-                        total = strength.total,
-                        selected = selectedTier == StrengthTier.WEAK,
-                        dimmed = selectedTier != null && selectedTier != StrengthTier.WEAK,
-                        motionEnabled = motionEnabled,
-                        onClick = { onTierSelected(StrengthTier.WEAK) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    StrengthStatTile(
-                        tier = StrengthTier.MEDIUM,
-                        count = strength.medium,
-                        total = strength.total,
-                        selected = selectedTier == StrengthTier.MEDIUM,
-                        dimmed = selectedTier != null && selectedTier != StrengthTier.MEDIUM,
-                        motionEnabled = motionEnabled,
-                        onClick = { onTierSelected(StrengthTier.MEDIUM) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    StrengthStatTile(
-                        tier = StrengthTier.STRONG,
-                        count = strength.strong,
-                        total = strength.total,
-                        selected = selectedTier == StrengthTier.STRONG,
-                        dimmed = selectedTier != null && selectedTier != StrengthTier.STRONG,
-                        motionEnabled = motionEnabled,
-                        onClick = { onTierSelected(StrengthTier.STRONG) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    StrengthStatTile(
-                        tier = StrengthTier.VERY_STRONG,
-                        count = strength.veryStrong,
-                        total = strength.total,
-                        selected = selectedTier == StrengthTier.VERY_STRONG,
-                        dimmed = selectedTier != null && selectedTier != StrengthTier.VERY_STRONG,
-                        motionEnabled = motionEnabled,
-                        onClick = { onTierSelected(StrengthTier.VERY_STRONG) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StrengthStatTile(
+private fun StrengthLegendRow(
     tier: StrengthTier,
     count: Int,
     total: Int,
@@ -635,92 +470,136 @@ private fun StrengthStatTile(
     dimmed: Boolean,
     motionEnabled: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val palette = LocalAnalysisStrengthPalette.current
     val tierColor = palette.colorFor(tier)
     val colorScheme = MaterialTheme.colorScheme
-    val colorSpec = if (motionEnabled) tween<Color>(durationMillis = 220) else snap()
+    val colorSpec = if (motionEnabled) tween<Color>(durationMillis = 200) else snap()
+    val sizeSpec = if (motionEnabled) {
+        spring<Dp>(dampingRatio = 0.8f, stiffness = 420f)
+    } else {
+        snap()
+    }
 
     val containerColor by animateColorAsState(
+        targetValue = if (selected) tierColor.container else Color.Transparent,
+        animationSpec = colorSpec,
+        label = "legendRowBg",
+    )
+    val dotColor by animateColorAsState(
         targetValue = when {
-            selected -> tierColor.container
-            else -> palette.nestedSurface
+            count <= 0 && selected -> tierColor.onContainer.copy(alpha = 0.55f)
+            count <= 0 -> colorScheme.outlineVariant
+            dimmed -> lerp(palette.trackSurface, tierColor.accent, 0.45f)
+            else -> tierColor.accent
         },
         animationSpec = colorSpec,
-        label = "tierTileBg",
+        label = "legendDotColor",
     )
-    val borderColor by animateColorAsState(
+    val labelColor by animateColorAsState(
         targetValue = when {
-            selected -> tierColor.accent.copy(alpha = 0.7f)
-            else -> colorScheme.outlineVariant.copy(alpha = 0.35f)
+            selected -> tierColor.onContainer
+            dimmed -> colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            else -> colorScheme.onSurface
         },
         animationSpec = colorSpec,
-        label = "tierTileBorder",
+        label = "legendLabelColor",
     )
-    val contentAlpha = if (dimmed) 0.56f else 1f
-    val percentText = formatStrengthPercent(count, total)
+    val countColor by animateColorAsState(
+        targetValue = when {
+            selected -> tierColor.onContainer
+            dimmed -> colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            count <= 0 -> colorScheme.onSurfaceVariant
+            else -> colorScheme.onSurface
+        },
+        animationSpec = colorSpec,
+        label = "legendCountColor",
+    )
+    val percentColor by animateColorAsState(
+        targetValue = when {
+            selected -> tierColor.onContainer.copy(alpha = 0.84f)
+            dimmed -> colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            else -> colorScheme.onSurfaceVariant
+        },
+        animationSpec = colorSpec,
+        label = "legendPercentColor",
+    )
+    val dotWidth by animateDpAsState(
+        targetValue = if (selected) 14.dp else 10.dp,
+        animationSpec = sizeSpec,
+        label = "legendDotWidth",
+    )
+
     val labelText = stringResource(tier.labelRes)
+    val percentText = formatStrengthPercent(count, total)
 
     Surface(
         selected = selected,
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         color = containerColor,
-        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
-        modifier = modifier
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = Modifier
+            .fillMaxWidth()
             .testTag(tier.testTag)
-            .semantics {
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                this.toggleableState = ToggleableState(selected)
                 contentDescription = "$labelText $count ($percentText)"
             },
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            Box(
+                modifier = Modifier.width(14.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(9.dp)
-                        .background(
-                            color = if (count > 0) tierColor.accent.copy(alpha = contentAlpha)
-                            else colorScheme.outlineVariant,
-                            shape = CircleShape,
-                        ),
-                )
-                Text(
-                    text = labelText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (selected) tierColor.onContainer else colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                        .size(width = dotWidth, height = 10.dp)
+                        .background(color = dotColor, shape = CircleShape),
                 )
             }
+            Text(
+                text = labelText,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = labelColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = count.toString(),
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = MaterialTheme.typography.titleSmall.copy(
                         fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Bold,
                     ),
-                    color = if (selected) tierColor.onContainer else colorScheme.onSurface,
+                    color = countColor,
                     maxLines = 1,
                     softWrap = false,
                 )
                 Text(
                     text = percentText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (selected) tierColor.onContainer.copy(alpha = 0.82f)
-                        else colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = percentColor,
+                    textAlign = TextAlign.End,
                     maxLines = 1,
                     softWrap = false,
+                    modifier = Modifier.widthIn(min = 40.dp),
                 )
             }
         }

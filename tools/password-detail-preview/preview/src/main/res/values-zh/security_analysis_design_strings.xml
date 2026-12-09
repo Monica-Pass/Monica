@@ -10,6 +10,7 @@
 
     <string name="sec_design_scope_section">分析范围</string>
 
+    <string name="sec_design_score_label">安全得分</string>
     <string name="sec_design_score_denom">/ 100</string>
     <string name="sec_design_score_out_of_100">安全评分 %1$d 分，满分 100</string>
     <string name="sec_design_score_good">防护良好</string>
