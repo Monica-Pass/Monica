@@ -106,7 +106,6 @@ private fun AnalysisPreviewHost(
     var openIssue by rememberSaveable { mutableStateOf<AnalysisIssue?>(null) }
     var request by rememberSaveable { mutableIntStateOf(if (scenario == "loading") 1 else 0) }
     var completed by rememberSaveable { mutableIntStateOf(0) }
-    var progress by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(scenario) {
         if (scenario == "motion") {
             delay(2400L)
@@ -116,10 +115,7 @@ private fun AnalysisPreviewHost(
     val working = completed < request
     LaunchedEffect(request, completed) {
         if (!working) return@LaunchedEffect
-        for (step in listOf(12, 42, 76, 100)) {
-            progress = step
-            delay(if (scenario == "loading" && completed == 0) 1500L else 200L)
-        }
+        delay(if (scenario == "loading" && completed == 0) 4200L else 950L)
         completed = request
     }
     val empty = scenario == "empty"
@@ -143,7 +139,6 @@ private fun AnalysisPreviewHost(
         issues = snapshot.issues,
         autoAnalysis = auto,
         isAnalyzing = working,
-        progress = if (working) progress else 0,
         error = if (scenario == "error" && completed == 0 && !working) {
             stringResource(R.string.sec_preview_host_error)
         } else null,
@@ -159,7 +154,7 @@ private fun AnalysisPreviewHost(
                 darkTheme = dark,
                 motionEnabled = motionEnabled,
                 onBack = back,
-                onRefresh = { if (!working) { progress = 0; request++ } },
+                onRefresh = { if (!working) request++ },
                 onScopeSelected = { selected -> if (scopes.any { it.key == selected }) scopeKey = selected },
                 onAutoAnalysisChanged = { auto = it },
                 onIssueSelected = { openIssue = it },

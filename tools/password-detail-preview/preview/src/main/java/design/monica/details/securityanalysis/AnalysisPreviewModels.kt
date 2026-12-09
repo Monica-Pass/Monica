@@ -30,6 +30,5 @@ internal data class AnalysisPreviewState(
     val issues: List<AnalysisIssueRow>,
     val autoAnalysis: Boolean = true,
     val isAnalyzing: Boolean = false,
-    val progress: Int = 0,
     val error: String? = null,
 )

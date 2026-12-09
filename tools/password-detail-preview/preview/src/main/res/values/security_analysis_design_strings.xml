@@ -6,7 +6,6 @@
     <string name="sec_design_retry">Retry</string>
 
     <string name="sec_design_analyzing_title">Analyzing vault</string>
-    <string name="sec_design_analyzing_percent">%1$d%%</string>
 
     <string name="sec_design_scope_section">Analysis scope</string>
 

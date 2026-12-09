@@ -6,7 +6,6 @@
     <string name="sec_design_retry">重试</string>
 
     <string name="sec_design_analyzing_title">正在分析密码库</string>
-    <string name="sec_design_analyzing_percent">%1$d%%</string>
 
     <string name="sec_design_scope_section">分析范围</string>
 

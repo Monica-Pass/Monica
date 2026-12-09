@@ -4,12 +4,17 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -32,6 +37,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
@@ -58,11 +64,10 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -72,6 +77,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toPath
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,25 +87,38 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.graphics.shapes.Morph
 import design.monica.details.R
+import kotlinx.coroutines.isActive
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -157,15 +176,12 @@ internal fun SecurityAnalysisDesign(
                         )
                     },
                     navigationIcon = {
-                        FilledTonalIconButton(
+                        IconButton(
                             onClick = onBack,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = colorScheme.surfaceContainerHigh,
+                            colors = IconButtonDefaults.iconButtonColors(
                                 contentColor = colorScheme.onSurface,
                             ),
-                            modifier = Modifier
-                                .padding(start = 8.dp)
-                                .testTag("analysis_back"),
+                            modifier = Modifier.testTag("analysis_back"),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -174,18 +190,14 @@ internal fun SecurityAnalysisDesign(
                         }
                     },
                     actions = {
-                        FilledTonalIconButton(
+                        IconButton(
                             onClick = onRefresh,
                             enabled = !state.isAnalyzing,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = colorScheme.primaryContainer,
-                                contentColor = colorScheme.onPrimaryContainer,
-                                disabledContainerColor = colorScheme.surfaceContainerHigh,
-                                disabledContentColor = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            colors = IconButtonDefaults.iconButtonColors(
+                                contentColor = colorScheme.primary,
+                                disabledContentColor = colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
                             ),
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .testTag("analysis_refresh"),
+                            modifier = Modifier.testTag("analysis_refresh"),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
@@ -213,9 +225,9 @@ internal fun SecurityAnalysisDesign(
                         .widthIn(max = 620.dp)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                         .navigationBarsPadding(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     // Inline actionable error banner
                     AnimatedVisibility(
@@ -229,18 +241,6 @@ internal fun SecurityAnalysisDesign(
                                 onRetry = onRefresh,
                             )
                         }
-                    }
-
-                    // Live analysis progress banner
-                    AnimatedVisibility(
-                        visible = state.isAnalyzing,
-                        enter = panelEnter,
-                        exit = panelExit,
-                    ) {
-                        AnalysisLoadingBanner(
-                            progress = state.progress,
-                            motionEnabled = motionEnabled,
-                        )
                     }
 
                     // Vault scope rail directly above the health instrument for instant switching
@@ -258,6 +258,7 @@ internal fun SecurityAnalysisDesign(
                     if (isEmpty) {
                         AnalysisEmptyCard(
                             isAnalyzing = state.isAnalyzing,
+                            motionEnabled = motionEnabled,
                             onRefresh = onRefresh,
                         )
                     } else {
@@ -267,6 +268,7 @@ internal fun SecurityAnalysisDesign(
                             strength = state.strength,
                             selectedScopeCount = selectedScopeCount,
                             selectedTier = selectedTier,
+                            isAnalyzing = state.isAnalyzing,
                             motionEnabled = motionEnabled,
                             onTierToggled = { tier ->
                                 selectedTier = if (selectedTier == tier) null else tier
@@ -370,75 +372,6 @@ private fun AnalysisErrorBanner(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun AnalysisLoadingBanner(
-    progress: Int,
-    motionEnabled: Boolean,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val clampedProgress = progress.coerceIn(0, 100)
-    val animatedFraction by animateFloatAsState(
-        targetValue = clampedProgress / 100f,
-        animationSpec = if (motionEnabled) tween(durationMillis = 280) else snap(),
-        label = "analysisProgress",
-    )
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = colorScheme.primaryContainer.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.2f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("analysis_loading"),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.sec_design_analyzing_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colorScheme.onPrimaryContainer,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (clampedProgress > 0) {
-                    Text(
-                        text = stringResource(R.string.sec_design_analyzing_percent, clampedProgress),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colorScheme.onPrimaryContainer,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-            }
-            if (motionEnabled) {
-                LinearWavyProgressIndicator(
-                    progress = { animatedFraction },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = colorScheme.primary,
-                    trackColor = colorScheme.onPrimaryContainer.copy(alpha = 0.14f),
-                )
-            } else {
-                LinearWavyProgressIndicator(
-                    progress = { animatedFraction },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = colorScheme.primary,
-                    trackColor = colorScheme.onPrimaryContainer.copy(alpha = 0.14f),
-                    waveSpeed = 0.dp,
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun AnalysisScopeSection(
     scopes: List<AnalysisScopeOption>,
@@ -460,7 +393,7 @@ private fun AnalysisScopeSection(
             else rowState.scrollToItem(index)
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionEyebrow(text = stringResource(R.string.sec_design_scope_section))
         LazyRow(
             modifier = Modifier
@@ -470,7 +403,7 @@ private fun AnalysisScopeSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(scopes, key = { it.key }) { scope ->
-                ScopeOptionPill(
+                ScopeOptionChip(
                     option = scope,
                     isSelected = scope.key == selectedScopeKey,
                     motionEnabled = motionEnabled,
@@ -482,77 +415,140 @@ private fun AnalysisScopeSection(
 }
 
 @Composable
-private fun ScopeOptionPill(
+private fun ScopeOptionChip(
     option: AnalysisScopeOption,
     isSelected: Boolean,
     motionEnabled: Boolean,
     onClick: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalAnalysisStrengthPalette.current
     val colorSpec = if (motionEnabled) tween<Color>(durationMillis = 200) else snap()
+    val cornerSpec = if (motionEnabled) {
+        spring<Dp>(dampingRatio = 0.82f, stiffness = 420f)
+    } else {
+        snap()
+    }
     val containerColor by animateColorAsState(
-        targetValue = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerHigh,
+        targetValue = if (isSelected) colorScheme.primaryContainer else palette.cardSurface,
         animationSpec = colorSpec,
-        label = "scopePillBg",
+        label = "scopeChipBg",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (isSelected) colorScheme.onPrimary else colorScheme.onSurface,
+        targetValue = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
         animationSpec = colorSpec,
-        label = "scopePillFg",
+        label = "scopeChipFg",
     )
-    val countBg = if (isSelected) {
-        colorScheme.onPrimary.copy(alpha = 0.18f)
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            colorScheme.primaryContainer
+        } else {
+            colorScheme.outlineVariant.copy(alpha = 0.6f)
+        },
+        animationSpec = colorSpec,
+        label = "scopeChipBorder",
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isSelected) 20.dp else 12.dp,
+        animationSpec = cornerSpec,
+        label = "scopeChipRadius",
+    )
+    val countColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            colorScheme.onPrimaryContainer.copy(alpha = 0.76f)
+        } else {
+            colorScheme.onSurfaceVariant
+        },
+        animationSpec = colorSpec,
+        label = "scopeChipCountFg",
+    )
+    val checkEnter = if (motionEnabled) {
+        fadeIn(tween(150)) + expandHorizontally(tween(180))
     } else {
-        colorScheme.surfaceContainerHighest
+        EnterTransition.None
     }
-    val countFg = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant
+    val checkExit = if (motionEnabled) {
+        fadeOut(tween(120)) + shrinkHorizontally(tween(160))
+    } else {
+        ExitTransition.None
+    }
 
     Surface(
         selected = isSelected,
         onClick = onClick,
-        shape = CircleShape,
+        shape = RoundedCornerShape(cornerRadius),
         color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
             .heightIn(min = 40.dp)
             .testTag("analysis_scope_${option.key}"),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+            modifier = Modifier.padding(
+                start = if (isSelected) 12.dp else 14.dp,
+                end = 14.dp,
+                top = 9.dp,
+                bottom = 9.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(15.dp).graphicsLayer { alpha = if (isSelected) 1f else 0f },
-            )
+            AnimatedVisibility(
+                visible = isSelected,
+                enter = checkEnter,
+                exit = checkExit,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .size(16.dp),
+                )
+            }
             Text(
                 text = option.label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(countBg)
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = option.itemCount.toString(),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = countFg,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = option.itemCount.toString(),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = countColor,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private class ScoreSealMorphShape(
+    private val morph: Morph,
+    private val progress: Float,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val path = morph.toPath(progress.coerceIn(0f, 1f))
+        val scale = minOf(size.width, size.height)
+        path.transform(Matrix().apply { scale(scale, scale) })
+        path.translate(size.center - path.getBounds().center)
+        return Outline.Generic(path)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VaultHealthAndSpectrumCard(
     score: Int?,
@@ -560,6 +556,7 @@ private fun VaultHealthAndSpectrumCard(
     strength: AnalysisStrength,
     selectedScopeCount: Int?,
     selectedTier: StrengthTier?,
+    isAnalyzing: Boolean,
     motionEnabled: Boolean,
     onTierToggled: (StrengthTier) -> Unit,
 ) {
@@ -577,6 +574,7 @@ private fun VaultHealthAndSpectrumCard(
         else -> palette.weak
     }
     val verdictText = when {
+        isAnalyzing -> stringResource(R.string.sec_design_analyzing_title)
         score == null -> ""
         score >= 80 -> stringResource(R.string.sec_design_score_good)
         score >= 55 -> stringResource(R.string.sec_design_score_fair)
@@ -584,30 +582,36 @@ private fun VaultHealthAndSpectrumCard(
     }
 
     val colorSpec = if (motionEnabled) tween<Color>(durationMillis = 280) else snap()
-    val scoreBackground by animateColorAsState(bandColor.container, colorSpec, label = "scoreBackground")
-    val scoreForeground by animateColorAsState(bandColor.onContainer, colorSpec, label = "scoreForeground")
+    val animatedSealBg by animateColorAsState(bandColor.container, colorSpec, label = "scoreSealBg")
+    val animatedSealFg by animateColorAsState(bandColor.onContainer, colorSpec, label = "scoreSealFg")
     val showDistinctScoredCount = strength.total > 0 && selectedScopeCount != strength.total
 
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = palette.cardSurface,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.42f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Expressive sculpted score seal paired with a concise verdict & affected count
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val stackHeader = maxWidth < 236.dp || LocalDensity.current.fontScale >= 1.8f
+                val fontScale = LocalDensity.current.fontScale
+                val stackHeader = maxWidth < (236f + 72f * (fontScale - 1f).coerceAtLeast(0f)).dp
                 if (stackHeader) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ScoreTile(
+                        ScoreSealBadge(
                             score = score,
-                            containerColor = scoreBackground,
-                            contentColor = scoreForeground,
+                            isAnalyzing = isAnalyzing,
+                            motionEnabled = motionEnabled,
+                            containerColor = animatedSealBg,
+                            contentColor = animatedSealFg,
                         )
                         ScoreSummaryText(
                             verdictText = verdictText,
+                            isAnalyzing = isAnalyzing,
                             affectedCount = affectedCount,
                             scoredTotal = if (showDistinctScoredCount) strength.total else null,
                         )
@@ -615,15 +619,18 @@ private fun VaultHealthAndSpectrumCard(
                 } else {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        ScoreTile(
+                        ScoreSealBadge(
                             score = score,
-                            containerColor = scoreBackground,
-                            contentColor = scoreForeground,
+                            isAnalyzing = isAnalyzing,
+                            motionEnabled = motionEnabled,
+                            containerColor = animatedSealBg,
+                            contentColor = animatedSealFg,
                         )
                         ScoreSummaryText(
                             verdictText = verdictText,
+                            isAnalyzing = isAnalyzing,
                             affectedCount = affectedCount,
                             scoredTotal = if (showDistinctScoredCount) strength.total else null,
                             modifier = Modifier.weight(1f),
@@ -645,51 +652,93 @@ private fun VaultHealthAndSpectrumCard(
             SecurityStrengthDistribution(
                 strength = strength,
                 selectedTier = selectedTier,
-                motionEnabled = motionEnabled,
+                motionEnabled = motionEnabled && !isAnalyzing,
                 onTierSelected = onTierToggled,
             )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ScoreTile(
+private fun ScoreSealBadge(
     score: Int?,
+    isAnalyzing: Boolean,
+    motionEnabled: Boolean,
     containerColor: Color,
     contentColor: Color,
+    baseSize: Dp = 84.dp,
 ) {
     val displayScore = score?.coerceIn(0, 100)
-    val a11yLabel = if (displayScore != null) {
-        stringResource(R.string.sec_design_score_out_of_100, displayScore)
-    } else {
-        stringResource(R.string.sec_design_score_label)
-    }
-    Column(
-        modifier = Modifier
-            .widthIn(min = 68.dp)
-            .heightIn(min = 68.dp)
-            .clip(MaterialTheme.shapes.large)
-            .background(containerColor)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-            .clearAndSetSemantics { contentDescription = a11yLabel },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = displayScore?.toString() ?: "—",
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontSize = 26.sp,
-                lineHeight = 28.sp,
-                fontFeatureSettings = "tnum",
-            ),
-            color = contentColor,
-        )
-        if (displayScore != null) {
-            Text(
-                text = stringResource(R.string.sec_design_score_denom),
-                style = MaterialTheme.typography.labelSmall,
-                color = contentColor,
+    val fontScale = LocalDensity.current.fontScale
+    val sealSize = baseSize + (28f * (fontScale - 1f).coerceIn(0f, 1.2f)).dp
+    val a11yLabel = displayScore?.let { stringResource(R.string.sec_design_score_out_of_100, it) }
+    val denom = stringResource(R.string.sec_design_score_denom)
+    val restingShape = if (displayScore != null && displayScore >= 80) 1f else 0f
+    val morph = remember { Morph(MaterialShapes.Cookie9Sided, MaterialShapes.SoftBurst) }
+    val shapeProgress = remember { Animatable(restingShape) }
+    LaunchedEffect(isAnalyzing, motionEnabled, restingShape) {
+        val durationScale = coroutineContext[MotionDurationScale]
+        when {
+            !motionEnabled || durationScale?.scaleFactor == 0f -> shapeProgress.snapTo(restingShape)
+            isAnalyzing -> {
+                val pulse = tween<Float>(durationMillis = 660, easing = FastOutSlowInEasing)
+                var target = if (shapeProgress.value <= 0.5f) 1f else 0f
+                while (isActive && durationScale?.scaleFactor != 0f) {
+                    shapeProgress.animateTo(target, pulse)
+                    target = 1f - target
+                }
+                if (isActive) shapeProgress.snapTo(restingShape)
+            }
+            else -> shapeProgress.animateTo(
+                restingShape,
+                spring(dampingRatio = 0.86f, stiffness = 260f, visibilityThreshold = 0.001f),
             )
+        }
+    }
+    Box(
+        modifier = Modifier
+            .size(sealSize)
+            .testTag("analysis_score")
+            .graphicsLayer {
+                shape = ScoreSealMorphShape(morph, if (motionEnabled) shapeProgress.value else restingShape)
+                clip = true
+            }
+            .background(containerColor)
+            .clearAndSetSemantics { if (a11yLabel != null) contentDescription = a11yLabel },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (displayScore == null) {
+            Icon(
+                imageVector = Icons.Rounded.Shield,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(30.dp),
+            )
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = displayScore.toString(),
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontSize = 31.sp,
+                        lineHeight = 33.sp,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = contentColor,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Text(
+                    text = denom,
+                    style = MaterialTheme.typography.labelSmall.copy(lineHeight = 13.sp),
+                    color = contentColor.copy(alpha = 0.74f),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }
@@ -697,6 +746,7 @@ private fun ScoreTile(
 @Composable
 private fun ScoreSummaryText(
     verdictText: String,
+    isAnalyzing: Boolean,
     affectedCount: Int,
     scoredTotal: Int?,
     modifier: Modifier = Modifier,
@@ -704,17 +754,13 @@ private fun ScoreSummaryText(
     val colorScheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            text = stringResource(R.string.sec_design_score_label),
-            style = MaterialTheme.typography.labelMedium,
-            color = colorScheme.onSurfaceVariant,
-        )
         if (verdictText.isNotEmpty()) {
             Text(
                 text = verdictText,
-                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.analysisStatus(isAnalyzing),
+                style = MaterialTheme.typography.headlineSmall,
                 color = colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -743,10 +789,16 @@ private fun ScoreSummaryText(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun Modifier.analysisStatus(isAnalyzing: Boolean): Modifier = if (isAnalyzing) {
+    testTag("analysis_loading").semantics { liveRegion = LiveRegionMode.Polite }
+} else {
+    this
+}
+
 @Composable
 private fun AnalysisEmptyCard(
     isAnalyzing: Boolean,
+    motionEnabled: Boolean,
     onRefresh: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -766,22 +818,19 @@ private fun AnalysisEmptyCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(MaterialShapes.Cookie9Sided.toShape())
-                    .background(colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Shield,
-                    contentDescription = null,
-                    tint = colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(30.dp),
-                )
-            }
+            ScoreSealBadge(
+                score = null,
+                isAnalyzing = isAnalyzing,
+                motionEnabled = motionEnabled,
+                containerColor = colorScheme.primaryContainer,
+                contentColor = colorScheme.onPrimaryContainer,
+                baseSize = 64.dp,
+            )
             Text(
-                text = stringResource(R.string.sec_design_empty_title),
+                text = stringResource(
+                    if (isAnalyzing) R.string.sec_design_analyzing_title else R.string.sec_design_empty_title,
+                ),
+                modifier = Modifier.analysisStatus(isAnalyzing),
                 style = MaterialTheme.typography.titleMedium,
                 color = colorScheme.onSurface,
             )
