@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,10 +37,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -52,9 +55,14 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 
@@ -95,7 +103,6 @@ fun SecurityAnalysisPullCard(
     val expandedContentAlpha = ((progress - 0.18f) / 0.82f).coerceIn(0f, 1f)
     val compactHeight = 88.dp
     val expandedHeight = 236.dp
-    val cardHeight = compactHeight + (expandedHeight - compactHeight) * progress
 
     val restingCornerRadius by animateDpAsState(
         targetValue = if (isPressed && motionEnabled) 22.dp else 28.dp,
@@ -139,13 +146,9 @@ fun SecurityAnalysisPullCard(
 
     val securityTitle = stringResource(R.string.security_analysis)
     val securityDescription = stringResource(R.string.security_analysis_description)
-    val hintText = stringResource(
-        if (isArmed) {
-            R.string.security_analysis_pull_release
-        } else {
-            R.string.security_analysis_pull_hint
-        }
-    )
+    val pullHint = stringResource(R.string.security_analysis_pull_hint)
+    val releaseHint = stringResource(R.string.security_analysis_pull_release)
+    val hintText = if (isArmed) releaseHint else pullHint
 
     Card(
         onClick = onOpen,
@@ -171,45 +174,48 @@ fun SecurityAnalysisPullCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         interactionSource = interactionSource
     ) {
-        Box(
+        SecurityAnalysisPullLayout(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = cardHeight)
                 .background(Brush.horizontalGradient(gradientColors)),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(modifier = Modifier.matchParentSize()) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .graphicsLayer {
-                            translationX = rtlSign * 24.dp.toPx()
-                            translationY = 14.dp.toPx()
-                            rotationZ = 14f * rtlSign
-                        }
-                        .size(116.dp)
-                        .background(
-                            color = colors.primary.copy(alpha = if (isDark) 0.14f else 0.08f),
-                            shape = primaryBackdropShape,
-                        ),
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .graphicsLayer {
-                            translationX = rtlSign * (-46).dp.toPx()
-                            translationY = (-18).dp.toPx()
-                            rotationZ = -12f * rtlSign
-                        }
-                        .size(46.dp)
-                        .background(
-                            color = colors.secondary.copy(alpha = if (isDark) 0.12f else 0.07f),
-                            shape = secondaryBackdropShape,
-                        ),
-                )
-            }
-
-            if (compactContentAlpha > 0.01f) {
+            progress = progress,
+            compactHeight = compactHeight,
+            expandedHeight = expandedHeight,
+            showCompact = compactContentAlpha > 0.01f,
+            showExpanded = expandedContentAlpha > 0f,
+            backdrop = {
+                Box(Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .graphicsLayer {
+                                translationX = rtlSign * 24.dp.toPx()
+                                translationY = 14.dp.toPx()
+                                rotationZ = 14f * rtlSign
+                            }
+                            .size(116.dp)
+                            .background(
+                                color = colors.primary.copy(alpha = if (isDark) 0.14f else 0.08f),
+                                shape = primaryBackdropShape,
+                            ),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .graphicsLayer {
+                                translationX = rtlSign * (-46).dp.toPx()
+                                translationY = (-18).dp.toPx()
+                                rotationZ = -12f * rtlSign
+                            }
+                            .size(46.dp)
+                            .background(
+                                color = colors.secondary.copy(alpha = if (isDark) 0.12f else 0.07f),
+                                shape = secondaryBackdropShape,
+                            ),
+                    )
+                }
+            },
+            compact = {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -282,9 +288,8 @@ fun SecurityAnalysisPullCard(
                         }
                     }
                 }
-            }
-
-            if (progress > 0.01f) {
+            },
+            expanded = {
                 Column(
                     modifier = Modifier
                         .padding(horizontal = 20.dp, vertical = 16.dp)
@@ -321,16 +326,89 @@ fun SecurityAnalysisPullCard(
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = hintText,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            letterSpacing = 0.1.sp
-                        ),
+                    SecurityAnalysisPullHint(
+                        pullHint = pullHint,
+                        releaseHint = releaseHint,
+                        isArmed = isArmed,
                         color = foregroundColor.copy(alpha = 0.78f),
-                        textAlign = TextAlign.Center
                     )
                 }
+            },
+        )
+    }
+}
+
+/**
+ * Measure both endpoints before laying out the current height. Fading in the
+ * expanded content must never make its full measurement the current height.
+ */
+@Composable
+private fun SecurityAnalysisPullLayout(
+    progress: Float,
+    compactHeight: Dp,
+    expandedHeight: Dp,
+    showCompact: Boolean,
+    showExpanded: Boolean,
+    modifier: Modifier,
+    backdrop: @Composable () -> Unit,
+    compact: @Composable () -> Unit,
+    expanded: @Composable () -> Unit,
+) {
+    Layout(
+        contents = listOf(backdrop, compact, expanded),
+        modifier = modifier.clipToBounds(),
+    ) { (backdropMeasurables, compactMeasurables, expandedMeasurables), constraints ->
+        val naturalHeightConstraints = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        val compactPlaceable = compactMeasurables.single().measure(naturalHeightConstraints)
+        val expandedPlaceable = expandedMeasurables.single().measure(naturalHeightConstraints)
+        val width = constraints.constrainWidth(maxOf(compactPlaceable.width, expandedPlaceable.width))
+        val collapsed = constraints.constrainHeight(maxOf(compactHeight.roundToPx(), compactPlaceable.height))
+        val fullyExpanded = constraints.constrainHeight(
+            maxOf(collapsed, expandedHeight.roundToPx(), expandedPlaceable.height)
+        )
+        val height = collapsed + ((fullyExpanded - collapsed) * progress).roundToInt()
+        val backdropPlaceable = backdropMeasurables.single().measure(Constraints.fixed(width, height))
+
+        layout(width, height) {
+            backdropPlaceable.placeRelative(0, 0)
+            if (showCompact) {
+                compactPlaceable.placeRelative(
+                    (width - compactPlaceable.width) / 2,
+                    (height - compactPlaceable.height) / 2,
+                )
             }
+            if (showExpanded) {
+                expandedPlaceable.placeRelative(
+                    (width - expandedPlaceable.width) / 2,
+                    (height - expandedPlaceable.height) / 2,
+                )
+            }
+        }
+    }
+}
+
+/** Keep the measured height steady when the release hint wraps differently. */
+@Composable
+private fun SecurityAnalysisPullHint(
+    pullHint: String,
+    releaseHint: String,
+    isArmed: Boolean,
+    color: Color,
+) {
+    val style = MaterialTheme.typography.bodyLarge.copy(letterSpacing = 0.1.sp)
+    Layout(
+        content = {
+            Text(pullHint, style = style, color = color, textAlign = TextAlign.Center)
+            Text(releaseHint, style = style, color = color, textAlign = TextAlign.Center)
+        },
+    ) { (pullMeasurable, releaseMeasurable), constraints ->
+        val pull = pullMeasurable.measure(constraints)
+        val release = releaseMeasurable.measure(constraints)
+        val width = maxOf(pull.width, release.width)
+        val height = maxOf(pull.height, release.height)
+        val visible = if (isArmed) release else pull
+        layout(width, height) {
+            visible.placeRelative((width - visible.width) / 2, 0)
         }
     }
 }
