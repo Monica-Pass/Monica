@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_page_title">Support the author</string>
+    <string name="support_nav_back_cd">Back</string>
+
+    <string name="support_hero_headline">Thank you for using Monica</string>
+    <string name="support_hero_body">Free and open source. Your support is always optional. Thank you.</string>
+
+    <string name="support_qr_section_title">Scan to support</string>
+    <string name="support_qr_caption_channels">WeChat Pay (left) · Alipay (right)</string>
+    <string name="support_qr_image_cd_suggested">WeChat Pay and Alipay QR codes with suggested amount. Tap to enlarge.</string>
+    <string name="support_qr_image_cd_free">WeChat Pay and Alipay QR codes with open amount. Tap to enlarge.</string>
+    <string name="support_qr_action_enlarge">Enlarge QR</string>
+    <string name="support_qr_action_save">Save QR code</string>
+
+    <string name="support_free_amount_title">Custom amount</string>
+    <string name="support_free_amount_state_on">On, showing open-amount QR code</string>
+    <string name="support_free_amount_state_off">Off, showing suggested-amount QR code</string>
+
+    <string name="support_qr_zoom_title_suggested">WeChat Pay / Alipay</string>
+    <string name="support_qr_zoom_title_free">Open-amount QR code</string>
+    <string name="support_qr_zoom_subtitle">Scan with WeChat Pay or Alipay, or save the image to scan from your gallery.</string>
+    <string name="support_qr_zoom_close_cd">Close enlarged QR view</string>
+    <string name="support_qr_zoom_close_button">Close</string>
+
+    <string name="support_platforms_section_title">Online platforms</string>
+    <string name="support_platform_kofi_name">Ko-fi</string>
+    <string name="support_platform_afdian_name">Afdian</string>
+    <string name="support_platform_paypal_name">PayPal</string>
+    <string name="support_platform_liberapay_name">Liberapay · EUR</string>
+    <string name="support_platform_open_cd">View %1$s support link</string>
+
+    <string name="support_link_sheet_title">%1$s support link</string>
+    <string name="support_link_sheet_url_label">Destination address</string>
+    <string name="support_link_sheet_preview_notice">Design preview. Payment links are not opened.</string>
+    <string name="support_link_sheet_close">Got it</string>
+
+    <string name="support_plus_title">Monica Plus</string>
+    <string name="support_plus_status_inactive">Not activated</string>
+    <string name="support_plus_status_state_cd">Monica Plus status: not activated</string>
+    <string name="support_plus_body">Already donated? Thank you. You can confirm your Plus status here.</string>
+    <string name="support_plus_activate_button">I\'ve paid, activate Plus</string>
+
+    <string name="support_plus_confirm_title">Confirm Monica Plus</string>
+    <string name="support_plus_confirm_body">I have donated and want to activate Monica Plus.</string>
+    <string name="support_plus_confirm_cancel">Cancel</string>
+    <string name="support_plus_confirm_proceed">Confirm</string>
+
+    <string name="support_feedback_save_preview">Design preview: image not saved.</string>
+    <string name="support_feedback_plus_preview">Design preview: Plus status unchanged.</string>
+
+    <string name="support_footer_note">Thank you for using, testing, and sharing Monica.</string>
+</resources>
