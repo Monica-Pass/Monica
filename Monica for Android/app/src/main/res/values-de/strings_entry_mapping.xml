@@ -49,4 +49,11 @@
     <string name="entry_mapping_role_entry_uuid">Eintrags-ID (UUID)</string>
     <string name="entry_mapping_role_link_refs">Eintrags-Links</string>
     <string name="entry_mapping_role_bound_relations">Verknüpfte Elemente</string>
+    <string name="transfer_note_include">Verknüpfte Notiz einschließen</string>
+    <string name="transfer_note_snapshot">Bitwarden erhält eine verschlüsselte Kopie. Das Original bleibt in Monica. Spätere Änderungen sind unabhängig.</string>
+    <string name="transfer_note_unavailable">Diese Notiz passt nicht in ein Feld, enthält Dateien oder ist nicht verfügbar. Das Original bleibt erhalten.</string>
+    <string name="transfer_note_omit">Nur das Passwort übertragen, ohne Kopie der verknüpften Notiz.</string>
+    <string name="transfer_sync_before_return">Diesen Bitwarden-Tresor synchronisieren und erneut versuchen. Die aktuelle Version ist noch nicht bestätigt.</string>
+    <string name="transfer_binding_changed">Der Eintrag oder die Notiz wurde geändert. Die Übertragung erneut starten.</string>
+    <string name="transfer_binding_unresolved">Diese Verknüpfungen lassen sich nicht zusammen übertragen. Im Quelltresor prüfen.</string>
 </resources>

@@ -53,4 +53,11 @@
     <string name="entry_mapping_role_entry_uuid">Identifiant d\u2019entrée (UUID)</string>
     <string name="entry_mapping_role_link_refs">Liens d\u2019entrée</string>
     <string name="entry_mapping_role_bound_relations">Éléments liés</string>
+    <string name="transfer_note_include">Inclure la note liée</string>
+    <string name="transfer_note_snapshot">Bitwarden reçoit une copie chiffrée. La note originale reste dans Monica. Les modifications ultérieures sont indépendantes.</string>
+    <string name="transfer_note_unavailable">La note est trop longue, contient des fichiers ou est indisponible. L’original est conservé.</string>
+    <string name="transfer_note_omit">Transférer uniquement le mot de passe, sans copie de la note liée.</string>
+    <string name="transfer_sync_before_return">Synchronisez ce coffre Bitwarden et réessayez. La version actuelle n’a pas été vérifiée.</string>
+    <string name="transfer_binding_changed">L’élément ou sa note a changé. Relancez le transfert.</string>
+    <string name="transfer_binding_unresolved">Ces liens ne peuvent pas être transférés ensemble. Vérifiez-les dans le coffre source.</string>
 </resources>

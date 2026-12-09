@@ -581,6 +581,9 @@ internal suspend fun executePasswordBatchCopy(
                 check(copiedCount == expectedCount) {
                     "Attachment copy incomplete for password $sourceId"
                 }
+                if (targetRouting.isMonicaCopyTarget && selectedEntries.any { it.id == sourceId && it.bitwardenVaultId != null }) {
+                    takagi.ru.monica.repository.ReviewedBitwardenNotes.restoreReturnedLink(context, newId)
+                }
             }.isSuccess
             if (!attachmentCopied) {
                 runCatching { rollbackCopiedEntry(newId) }
@@ -900,7 +903,8 @@ internal fun PasswordBatchMoveSheet(
                     // needs an existing, fixed target; it cannot create a reviewed folder tree.
                     val fixedHistoryTarget = !preserveSourceCategories || selectedEntries.all { it.categoryId == null }
                     if (reviewPasswordTransferBeforeWrite(context, viewModel, sourceDeleteGate, target, emptyMap(),
-                            selectedEntries, effectiveAction, passwordOnly = !hasMixedSelection && fixedHistoryTarget)) {
+                            selectedEntries, effectiveAction, passwordOnly = !hasMixedSelection && fixedHistoryTarget,
+                            movingNoteIds = if (effectiveAction == UnifiedMoveAction.MOVE) aggregateSelection.notes.map { it.id }.toSet() else emptySet())) {
                         onProgressUpdate(totalCount, totalCount)
                         PasswordBatchTransferNotificationHelper.showCompleted(context, notificationId, effectiveAction, totalCount, 0)
                         PasswordBatchTransferProgressTracker.complete(effectiveAction, targetLabel, totalCount)
@@ -1026,7 +1030,10 @@ internal fun PasswordBatchMoveSheet(
                                                 targetOverrides = passwordTargetOverrides
                                             )
                                         )
-                                        viewModel.addPasswordEntryWithResultAwait(copied) { persistedId ->
+                                        if (sourceDeleteGate.reviewedNotes?.covers(entry.id) == true) {
+                                            checkNotNull(viewModel.copyPasswordForBatch(entry,
+                                                passwordBatchTargetForEntry(entry, target, passwordTargetOverrides), sourceDeleteGate))
+                                        } else viewModel.addPasswordEntryWithResultAwait(copied) { persistedId ->
                                             // U6/KTD-5：附件拆分的复制分支与内联分支同口径，
                                             // 在 Room 提交相位内物化源侧字段行/历史行（R13）。
                                             viewModel.materializeEntryCopySideTables(entry.id, persistedId)
@@ -1307,7 +1314,9 @@ internal fun PasswordBatchMoveSheet(
                                                 // U6/KTD-5：Bitwarden 等云/库目标的单条复制在
                                                 // Room 提交相位内物化源侧字段行/历史行，
                                                 // 先于 cipher 构建流读取侧表。
-                                                viewModel.addPasswordEntryWithResultAwait(copiedEntry) { persistedId ->
+                                                if (sourceDeleteGate.reviewedNotes?.covers(source.id) == true) {
+                                                    viewModel.copyPasswordForBatch(source, groupTarget, sourceDeleteGate)
+                                                } else viewModel.addPasswordEntryWithResultAwait(copiedEntry) { persistedId ->
                                                     viewModel.materializeEntryCopySideTables(source.id, persistedId)
                                                 }
                                             },

@@ -45,4 +45,11 @@
     <string name="entry_mapping_role_entry_uuid">條目識別碼（UUID）</string>
     <string name="entry_mapping_role_link_refs">條目連結</string>
     <string name="entry_mapping_role_bound_relations">關聯條目</string>
+    <string name="transfer_note_include">附上綁定筆記</string>
+    <string name="transfer_note_snapshot">將筆記副本存入 Bitwarden 的加密欄位。原筆記留在 Monica，之後的編輯互不影響。</string>
+    <string name="transfer_note_unavailable">筆記無法完整存入欄位（可能包含檔案、內容過長或已有同名欄位）。原筆記會保留。</string>
+    <string name="transfer_note_omit">只轉移密碼，不附上綁定筆記的副本。</string>
+    <string name="transfer_sync_before_return">請同步此 Bitwarden 資料庫後重試。目前版本的項目尚未驗證。</string>
+    <string name="transfer_binding_changed">項目或綁定筆記已變更，請重新開始轉移。</string>
+    <string name="transfer_binding_unresolved">這些綁定關係無法一起轉移，請先在來源資料庫檢查綁定。</string>
 </resources>

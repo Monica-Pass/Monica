@@ -231,7 +231,8 @@ internal suspend fun executeMixedPasswordBatchMove(
     val reviewAction = if (shouldForceSupplementaryKeePassCopy(action, aggregateSelection.hasKeePassOwned, target))
         UnifiedMoveAction.COPY else resolvePasswordBatchMoveAction(action, selectedEntries, target).effectiveAction
     if (!alreadyReviewed && reviewPasswordTransferBeforeWrite(context, viewModel, sourceDeleteGate, target,
-            passwordTargetOverrides, selectedEntries, reviewAction, passwordOnly = !aggregateSelection.hasItems)) {
+            passwordTargetOverrides, selectedEntries, reviewAction, passwordOnly = !aggregateSelection.hasItems,
+            movingNoteIds = if (reviewAction == UnifiedMoveAction.MOVE) aggregateSelection.notes.map { it.id }.toSet() else emptySet())) {
         onProgress?.invoke(selectedEntries.size, selectedEntries.size)
         return MixedPasswordBatchMoveResult(selectedEntries.size, 0, 0, emptyList(),
             sourceDeletedCount = if (reviewAction == UnifiedMoveAction.MOVE) selectedEntries.size else 0,
@@ -537,6 +538,7 @@ internal suspend fun executeMixedPasswordBatchMove(
             selectedEntries.forEach { entry ->
                 val createdId = viewModel.copyPasswordToMonicaLocal(entry, targetCategoryId)
                 if (createdId != null && createdId > 0) {
+                    if (entry.bitwardenVaultId != null) takagi.ru.monica.repository.ReviewedBitwardenNotes.restoreReturnedLink(context, createdId)
                     copiedPasswordIds += createdId
                     copiedPasswordIdPairs += entry.id to createdId
                     successCount++
@@ -579,7 +581,7 @@ internal suspend fun executeMixedPasswordBatchMove(
             reportProgress(selectedEntries.size)
         } else {
             selectedEntries.forEach { entry ->
-                val createdId = viewModel.copyPasswordForBatch(entry, target)
+                val createdId = viewModel.copyPasswordForBatch(entry, target, sourceDeleteGate)
                 if (createdId != null && createdId > 0) {
                     copiedPasswordIds += createdId
                     copiedPasswordIdPairs += entry.id to createdId

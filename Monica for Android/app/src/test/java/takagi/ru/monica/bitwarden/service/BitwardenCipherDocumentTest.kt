@@ -16,6 +16,39 @@ import takagi.ru.monica.bitwarden.api.*
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
 @org.robolectric.annotation.Config(sdk = [34], manifest = org.robolectric.annotation.Config.NONE)
 class BitwardenCipherDocumentTest {
+    @Test fun vaultwardenCreateEchoAcceptsOnlyTheSameRootUriAndEmptyTypeSections() {
+        val sent = Json.parseToJsonElement("""{"type":1,"name":"enc","folderId":"","favorite":false,"reprompt":0,"login":{"uris":[{"uri":"first","uriChecksum":"checksum"},{"uri":"second"}]}}""").jsonObject
+        val login = sent.getValue("login").jsonObject
+        val ack = JsonObject(sent + mapOf("folderId" to JsonNull, "bankAccount" to JsonNull,
+            "driversLicense" to JsonNull, "passport" to JsonNull, "collectionIds" to JsonArray(emptyList()),
+            "login" to JsonObject(login + ("uri" to JsonPrimitive("first")))))
+        assertTrue(BitwardenCipherDocument.confirmsCreate(sent, ack))
+        for (different in listOf(
+            ack + ("login" to JsonObject(login + ("uri" to JsonPrimitive("second")))),
+            ack + ("login" to JsonObject(mapOf("uri" to JsonPrimitive("first")))),
+            ack + ("folderId" to JsonPrimitive("different")),
+            ack + ("passport" to JsonObject(emptyMap())),
+            ack + ("unknownType" to JsonNull)
+        )) assertFalse(BitwardenCipherDocument.confirmsCreate(sent, JsonObject(different)))
+        assertFalse(BitwardenCipherDocument.confirmsCreate(JsonObject(sent + ("folderId" to JsonPrimitive("actual-folder"))), ack))
+    }
+
+    @Test fun createAcknowledgmentAllowsOnlyEmptyServerCollectionsAndTheAuthenticatedAccount() {
+        val sent = Json.parseToJsonElement("""{"type":1,"name":"enc","favorite":false,"reprompt":0,"encryptedFor":"account","login":{"username":"user"}}""").jsonObject
+        val empty = JsonArray(emptyList())
+        val login = JsonObject(sent.getValue("login").jsonObject + ("fido2Credentials" to empty))
+        val ack = JsonObject(sent + mapOf("id" to JsonPrimitive("id"), "collectionIds" to empty,
+            "attachments" to empty, "passwordHistory" to empty, "login" to login))
+        assertTrue(BitwardenCipherDocument.confirmsCreate(sent, ack))
+        for ((key, value) in listOf("encryptedFor" to JsonPrimitive("different"), "login" to JsonNull,
+            "attachments" to JsonArray(listOf(JsonObject(mapOf("id" to JsonPrimitive("x"))))),
+            "future" to JsonPrimitive("not-in-projection"))) {
+            assertFalse(key, BitwardenCipherDocument.confirmsCreate(sent, JsonObject(ack + (key to value))))
+        }
+        assertTrue(BitwardenCipherDocument.confirmsCreatedHistory(null, empty))
+        assertFalse(BitwardenCipherDocument.confirmsCreatedHistory(null, JsonArray(listOf(JsonPrimitive("remote row")))))
+    }
+
     private val revision = "2026-11-03T00:00:00Z"
     @Test fun repeatedIdentityUpdatesNormalizeSerializedAddressAliasesAndKeepOpaqueData() {
         val original = Json.parseToJsonElement("""{"id":"identity","type":4,"name":"sealed-name","revisionDate":"$revision","identity":{"firstName":"old","FutureIdentity":{"keep":42}}}""").jsonObject

@@ -57,4 +57,11 @@
     <string name="entry_mapping_role_entry_uuid">Identyfikator wpisu (UUID)</string>
     <string name="entry_mapping_role_link_refs">Łącza wpisu</string>
     <string name="entry_mapping_role_bound_relations">Powiązane elementy</string>
+    <string name="transfer_note_include">Dołącz powiązaną notatkę</string>
+    <string name="transfer_note_snapshot">Bitwarden otrzyma zaszyfrowaną kopię. Oryginał pozostanie w Monica. Późniejsze zmiany są niezależne.</string>
+    <string name="transfer_note_unavailable">Notatka jest za długa, zawiera pliki lub jest niedostępna. Oryginał zostanie zachowany.</string>
+    <string name="transfer_note_omit">Przenieś tylko hasło bez kopii powiązanej notatki.</string>
+    <string name="transfer_sync_before_return">Zsynchronizuj ten sejf Bitwarden i spróbuj ponownie. Bieżąca wersja nie została potwierdzona.</string>
+    <string name="transfer_binding_changed">Wpis lub notatka uległy zmianie. Rozpocznij transfer ponownie.</string>
+    <string name="transfer_binding_unresolved">Nie można razem przenieść tych powiązań. Sprawdź je w sejfie źródłowym.</string>
 </resources>

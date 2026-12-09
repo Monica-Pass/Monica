@@ -45,4 +45,11 @@
     <string name="entry_mapping_role_entry_uuid">条目标识（UUID）</string>
     <string name="entry_mapping_role_link_refs">条目链接</string>
     <string name="entry_mapping_role_bound_relations">关联条目</string>
+    <string name="transfer_note_include">附带绑定笔记</string>
+    <string name="transfer_note_snapshot">将笔记副本存入 Bitwarden 的加密字段。原笔记留在 Monica，之后的编辑互不影响。</string>
+    <string name="transfer_note_unavailable">笔记无法完整存入字段（可能包含文件、内容过长或已有同名字段）。原笔记会保留。</string>
+    <string name="transfer_note_omit">仅转移密码，不附带绑定笔记的副本。</string>
+    <string name="transfer_sync_before_return">请同步此 Bitwarden 库后重试。当前版本的条目尚未核验。</string>
+    <string name="transfer_binding_changed">条目或绑定笔记已变化，请重新发起转移。</string>
+    <string name="transfer_binding_unresolved">这些绑定关系无法一起转移，请先在原库检查绑定。</string>
 </resources>

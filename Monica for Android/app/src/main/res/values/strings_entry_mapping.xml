@@ -53,4 +53,11 @@
     <string name="entry_mapping_role_entry_uuid">Entry identifier (UUID)</string>
     <string name="entry_mapping_role_link_refs">Entry links</string>
     <string name="entry_mapping_role_bound_relations">Linked items</string>
+    <string name="transfer_note_include">Include the linked note</string>
+    <string name="transfer_note_snapshot">Bitwarden gets an encrypted copy. The original note stays in Monica; later edits are independent.</string>
+    <string name="transfer_note_unavailable">This note cannot fit in a field, has files, or is unavailable. Its original stays in Monica.</string>
+    <string name="transfer_note_omit">Transfer only the password. Do not include a copy of the linked note.</string>
+    <string name="transfer_sync_before_return">Sync this Bitwarden vault and retry. The current revision has not been verified.</string>
+    <string name="transfer_binding_changed">The item or its note changed. Open the transfer again.</string>
+    <string name="transfer_binding_unresolved">These links cannot be transferred together. Review the bindings in the source vault first.</string>
 </resources>

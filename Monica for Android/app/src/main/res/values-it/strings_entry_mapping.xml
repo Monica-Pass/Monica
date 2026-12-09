@@ -53,4 +53,11 @@
     <string name="entry_mapping_role_entry_uuid">Identificativo voce (UUID)</string>
     <string name="entry_mapping_role_link_refs">Collegamenti voce</string>
     <string name="entry_mapping_role_bound_relations">Elementi collegati</string>
+    <string name="transfer_note_include">Includi la nota collegata</string>
+    <string name="transfer_note_snapshot">Bitwarden riceve una copia cifrata. La nota originale resta in Monica; le modifiche successive sono indipendenti.</string>
+    <string name="transfer_note_unavailable">La nota è troppo lunga, contiene file o non è disponibile. La nota originale viene conservata.</string>
+    <string name="transfer_note_omit">Trasferisci solo la password, senza copiare la nota collegata.</string>
+    <string name="transfer_sync_before_return">Sincronizza questa cassaforte Bitwarden e riprova. La versione corrente non è stata verificata.</string>
+    <string name="transfer_binding_changed">La voce o la nota è cambiata. Riavvia il trasferimento.</string>
+    <string name="transfer_binding_unresolved">Questi collegamenti non possono essere trasferiti insieme. Controllali nella cassaforte di origine.</string>
 </resources>

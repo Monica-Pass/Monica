@@ -45,6 +45,7 @@ internal object BitwardenCipherUploadProtocol {
     }
 
     fun create(request: CipherCreateRequest, account: String, key: SymmetricCryptoKey): CipherCreateRequest = request.copy(
+        folderId = request.folderId?.takeUnless { it.isEmpty() },
         encryptedFor = requireUserId(account), login = checksums(request.login, key)
     )
 

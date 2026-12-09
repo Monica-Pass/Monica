@@ -49,4 +49,11 @@
     <string name="entry_mapping_role_entry_uuid">Kayıt kimliği (UUID)</string>
     <string name="entry_mapping_role_link_refs">Kayıt bağlantıları</string>
     <string name="entry_mapping_role_bound_relations">Bağlı öğeler</string>
+    <string name="transfer_note_include">Bağlı notu dahil et</string>
+    <string name="transfer_note_snapshot">Bitwarden şifrelenmiş bir kopya alır. Özgün not Monica’da kalır; sonraki değişiklikler bağımsızdır.</string>
+    <string name="transfer_note_unavailable">Not alana sığmıyor, dosya içeriyor veya kullanılamıyor. Özgün not korunur.</string>
+    <string name="transfer_note_omit">Bağlı notu kopyalamadan yalnızca parolayı aktar.</string>
+    <string name="transfer_sync_before_return">Bu Bitwarden kasasını eşitleyip yeniden deneyin. Geçerli sürüm doğrulanmadı.</string>
+    <string name="transfer_binding_changed">Öğe veya notu değişti. Aktarımı yeniden başlatın.</string>
+    <string name="transfer_binding_unresolved">Bu bağlantılar birlikte aktarılamaz. Önce kaynak kasadaki bağlantıları inceleyin.</string>
 </resources>

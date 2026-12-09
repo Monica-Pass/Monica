@@ -1329,10 +1329,14 @@ private fun transferStrings(prompt: MappingDegradationGatePrompt): TransferStrin
         expandedStateDescription = hide, collapsedStateDescription = details,
         overflowNotice = { _, n -> resources.getQuantityString(R.plurals.entry_mapping_degradation_dialog_overflow, n, n) },
         untitledEntry = stringResource(R.string.untitled),
-        preserveTitle = stringResource(R.string.transfer_design_preserve),
-        preserveSubtitle = stringResource(if (prompt.canPreserve) R.string.transfer_design_supported else R.string.transfer_design_unavailable),
-        preserveConsequence = stringResource(if (copy) R.string.transfer_design_copy_kept else R.string.transfer_design_move_verified),
-        discardConsequence = stringResource(if (copy) R.string.transfer_design_copy_omission else R.string.transfer_design_move_loss),
+        preserveTitle = stringResource(if (prompt.reviewingBoundNotes) R.string.transfer_note_include else R.string.transfer_design_preserve),
+        preserveSubtitle = stringResource(when {
+            prompt.reviewingBoundNotes && !prompt.canPreserve -> R.string.transfer_note_unavailable
+            prompt.canPreserve -> R.string.transfer_design_supported
+            else -> R.string.transfer_design_unavailable
+        }),
+        preserveConsequence = stringResource(if (prompt.reviewingBoundNotes) R.string.transfer_note_snapshot else if (copy) R.string.transfer_design_copy_kept else R.string.transfer_design_move_verified),
+        discardConsequence = stringResource(if (prompt.reviewingBoundNotes) R.string.transfer_note_omit else if (copy) R.string.transfer_design_copy_omission else R.string.transfer_design_move_loss),
         cancel = cancel, cancelContentDescription = cancel,
         confirmPreserve = stringResource(if (copy) R.string.transfer_design_preserve_copy else R.string.transfer_design_preserve_move),
         confirmDiscard = stringResource(if (copy) R.string.transfer_design_omit_copy else R.string.transfer_design_omit_move),

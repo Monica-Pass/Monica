@@ -34,6 +34,39 @@ internal object BitwardenCipherDocument {
     internal fun confirmsPasswordHistory(expected: JsonElement?, actual: JsonElement?): Boolean =
         runCatching { equalSection(expected, actual, "passwordHistory") }.getOrDefault(false)
 
+    /** On create the server can populate empty collections. They carry no remote-only data.
+     * Do not apply this rule to updates, where omission can mean "preserve existing". */
+    fun confirmsCreate(request: JsonObject, response: JsonObject): Boolean = runCatching {
+        // Older list moves represent the root by an empty ID. A server returns null for it.
+        val sent = canonical(request)
+        val actual = canonical(response)
+        val expected = if (sent["folderId"] == JsonPrimitive("") && !present(actual["folderId"])) JsonObject(sent - "folderId") else sent
+        fun normalizeEmpty(sent: JsonObject, got: JsonObject, keys: Set<String>) = JsonObject(got.filterNot { (key, value) ->
+            key in keys && !present(sent[key]) && value is JsonArray && value.isEmpty()
+        })
+        val normalized = normalizeEmpty(expected, actual, setOf("collectionIds", "attachments", "passwordHistory")).toMutableMap()
+        // Vaultwarden emits these unused alternate types even for a freshly created login.
+        // Any populated section or unrecognized key still has to match exactly.
+        for (name in listOf("bankAccount", "driversLicense", "passport")) {
+            if (name !in expected && actual[name] === JsonNull) normalized.remove(name)
+        }
+        val sentLogin = expected["login"] as? JsonObject
+        val gotLogin = actual["login"] as? JsonObject
+        if (sentLogin != null && gotLogin != null) {
+            val login = normalizeEmpty(sentLogin, gotLogin, setOf("fido2Credentials", "uris"))
+            val firstUri = ((sentLogin["uris"] as? JsonArray)?.firstOrNull() as? JsonObject)?.get("uri")
+            // Older clients read a scalar mirror of the first URI. Retain the full ordered list
+            // (including match rules and checksums) for the comparison below.
+            normalized["login"] = if (!present(sentLogin["uri"]) && present(firstUri) && login["uri"] == firstUri)
+                JsonObject(login - "uri") else login
+        }
+        (!present(actual["encryptedFor"]) || actual["encryptedFor"] == expected["encryptedFor"]) &&
+            equalSection(expected, JsonObject(normalized), "cipher")
+    }.getOrDefault(false)
+
+    fun confirmsCreatedHistory(expected: JsonElement?, actual: JsonElement?): Boolean =
+        (emptyFields(expected) && emptyFields(actual)) || confirmsPasswordHistory(expected, actual)
+
     private fun equalSection(expected: JsonElement?, actual: JsonElement?, section: String): Boolean {
         val schema = when (section) {
             "cipher" -> topNames

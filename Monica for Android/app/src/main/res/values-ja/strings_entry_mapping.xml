@@ -45,4 +45,11 @@
     <string name="entry_mapping_role_entry_uuid">エントリ識別子 (UUID)</string>
     <string name="entry_mapping_role_link_refs">エントリ リンク</string>
     <string name="entry_mapping_role_bound_relations">リンクされた項目</string>
+    <string name="transfer_note_include">リンクしたノートを含める</string>
+    <string name="transfer_note_snapshot">ノートのコピーを Bitwarden の暗号化フィールドに保存します。元のノートは Monica に残り、その後の編集は連動しません。</string>
+    <string name="transfer_note_unavailable">ファイルを含む、長すぎる、または利用できないノートはフィールドに保存できません。元のノートは残ります。</string>
+    <string name="transfer_note_omit">パスワードのみを転送し、リンクしたノートのコピーは含めません。</string>
+    <string name="transfer_sync_before_return">現在の版を確認できません。この Bitwarden 保管庫を同期して再試行してください。</string>
+    <string name="transfer_binding_changed">項目またはノートが変更されました。転送をやり直してください。</string>
+    <string name="transfer_binding_unresolved">これらのリンクは一緒に転送できません。元の保管庫で確認してください。</string>
 </resources>

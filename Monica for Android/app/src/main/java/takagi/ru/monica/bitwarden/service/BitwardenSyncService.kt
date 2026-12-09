@@ -13,6 +13,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import takagi.ru.monica.attachments.AttachmentContainer
 import takagi.ru.monica.attachments.model.AttachmentOwner
 import takagi.ru.monica.bitwarden.BitwardenVaultPremiumStore
@@ -1327,7 +1329,7 @@ class BitwardenSyncService(
             val vaultApi = apiManager.getVaultApi(vault)
             requireActive(vault, symmetricKey)
             if (historyPlan != null && !passwordHistoryStore.isCurrent(historyPlan)) return UploadAttemptResult(false)
-            val response = vaultApi.createCipher(
+            val response = vaultApi.createCipherSource(
                 authorization = "Bearer $accessToken",
                 cipher = createRequest
             )
@@ -1358,7 +1360,7 @@ class BitwardenSyncService(
                 return UploadAttemptResult(success = false, reason = SyncIssueReason.from(response.code().toString()))
             }
 
-            val createdCipher = response.body()
+            val createdCipher = response.body()?.let { BitwardenCipherDocument.decode(BitwardenCipherDocument.read(it)) }
             if (createdCipher == null) {
                 captureRawExchange(
                     vaultId = vault.id,
@@ -1386,7 +1388,13 @@ class BitwardenSyncService(
             require(createdCipher.id.isNotBlank() && createdCipher.type == createRequest.type && createdCipher.revisionDate.isNotBlank()) {
                 "Unexpected cipher creation acknowledgment"
             }
-            val historyConfirmed = BitwardenCipherDocument.confirmsPasswordHistory(createRequest.passwordHistory, createdCipher.passwordHistory)
+            val historyConfirmed = BitwardenCipherDocument.confirmsCreatedHistory(createRequest.passwordHistory, createdCipher.passwordHistory)
+            // A partial or normalized-away payload can acknowledge the server ID, but cannot
+            // authorize a projection-based transfer. A later accepted pull can establish it.
+            val confirmsSource = createdCipher.deletedDate == null && createdCipher.edit != false &&
+                createdCipher.viewPassword != false && createdCipher.organizationId.isNullOrBlank() &&
+                BitwardenCipherDocument.canProject(createdCipher) &&
+                BitwardenCipherDocument.confirmsCreate(json.encodeToJsonElement(createRequest).jsonObject, requireNotNull(createdCipher.sourceDocument))
             captureRawExchange(
                 vaultId = vault.id,
                 operation = "upload_password_create",
@@ -1414,6 +1422,10 @@ class BitwardenSyncService(
                     if (historyPlan != null) {
                         if (historyConfirmed) passwordHistoryStore.acknowledgeCreate(historyPlan, createdCipher, symmetricKey, unchanged)
                         else passwordHistoryStore.retainUnconfirmedCreate(historyPlan, createdCipher)
+                    }
+                    if (unchanged && confirmsSource) {
+                        cipherSourceStore.accept(vault.copy(userId = requireNotNull(createRequest.encryptedFor)), createdCipher, createdCipher.revisionDate)
+                        requireActive(vault, symmetricKey)
                     }
                 }
             }
@@ -1857,7 +1869,7 @@ class BitwardenSyncService(
                 crypto.encryptString(plainPassword, symmetricKey)
             } else null,
             passwordRevisionDate = if (plainPassword.isNotBlank()) {
-                java.time.Instant.now().toString()
+                java.time.Instant.ofEpochMilli(System.currentTimeMillis()).toString()
             } else null,
             totp = if (entry.authenticatorKey.isNotBlank()) {
                 crypto.encryptString(resolveBitwardenTotpPayload(entry), symmetricKey)

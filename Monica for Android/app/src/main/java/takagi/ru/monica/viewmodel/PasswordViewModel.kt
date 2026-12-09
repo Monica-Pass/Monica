@@ -1,5 +1,7 @@
 package takagi.ru.monica.viewmodel
 
+import takagi.ru.monica.repository.ReviewedBitwardenNotes
+
 import takagi.ru.monica.data.isRemoteSource
 
 import takagi.ru.monica.data.explicitPasswordGroupId
@@ -3521,6 +3523,19 @@ class PasswordViewModel internal constructor(
                 updatedAt = now
             )
         }
+        val reviewedNotes = sourceDeleteGate?.reviewedNotes
+        if (reviewedNotes != null && entries.any { reviewedNotes.covers(it.id) }) {
+            // Only a local rebind (or a folder change in this account). No external source
+            // to delete: commit the reviewed fields and ownership together or neither.
+            check(entries.all { it.isLocalOnlyEntry() || it.bitwardenVaultId == vaultId &&
+                it.keepassDatabaseId == null && it.mdbxDatabaseId == null }) { strings.get(R.string.transfer_binding_changed) }
+            reviewedNotes.write(entries, vaultId) {
+                repository.updatePasswordMoveBindings(targetEntries, entries)
+                entries.map { it.id }
+            }
+            bitwardenRepository?.requestLocalMutationSync(vaultId)
+            return
+        }
         repository.updatePasswordMoveBindings(targetEntries, entries)
         // U7/R-C：删源收尾——再核验 + 按流回滚 + 失败浮现（此前返回值被忽略）。
         val outcome = finishRebindingPasswordMoveWithVerifiedSourceDelete(
@@ -3838,11 +3853,12 @@ class PasswordViewModel internal constructor(
     }
 
     internal suspend fun copyPasswordForBatch(source: PasswordEntry,
-        target: takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget): Long? = withContext(Dispatchers.IO) {
+        target: takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget,
+        gate: PasswordMoveSourceDeleteGate? = null): Long? = withContext(Dispatchers.IO) {
         try {
             val copy = buildEncryptedPasswordCopy(source, target)
             val fields = getCustomFieldsByEntryIdSync(source.id)
-            val id = createPasswordEntryInternal(copy, skipCategoryBinding = true,
+            suspend fun insert() = createPasswordEntryInternal(copy, skipCategoryBinding = true,
                 passwordAlreadyEncrypted = true, customFieldsOverride = fields.map(CustomFieldDraft::fromCustomField),
                 preserveStoredFields = true,
                 onEntryPersisted = { newId ->
@@ -3850,6 +3866,10 @@ class PasswordViewModel internal constructor(
                         mapOf(newId to fields.map { it.copy(id = 0, entryId = newId) }))
                     materializeEntryHistoryRowsCopy(source.id, newId)
                 }, localCommit = true)
+            val notes = gate?.reviewedNotes?.takeIf { it.covers(source.id) }
+            val id = if (notes == null) insert() else notes.write(listOf(source), requireNotNull(copy.bitwardenVaultId)) {
+                listOf(requireNotNull(insert()))
+            }.single()
             if (id != null) copy.bitwardenVaultId?.let { bitwardenRepository?.requestLocalMutationSync(it) }
             id
         } catch (cancelled: CancellationException) {
@@ -3992,7 +4012,10 @@ class PasswordViewModel internal constructor(
         entry: PasswordEntry,
         categoryId: Long?
     ): Result<Long> {
-        val newId = try { copyPasswordToMonicaLocal(entry, categoryId) }
+        val newId = try {
+            takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, entry, copy = false)
+            copyPasswordToMonicaLocal(entry, categoryId)
+        }
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (error: Exception) { return Result.failure(error) }
             ?: return Result.failure(IllegalStateException(strings.get(R.string.entry_message_local_copy_failed)))
@@ -4019,14 +4042,18 @@ class PasswordViewModel internal constructor(
         val vaultId = entry.bitwardenVaultId
         val cipherId = entry.bitwardenCipherId
         if (vaultId != null && !cipherId.isNullOrBlank()) {
-            val queueResult = bitwardenRepository?.queueCipherDelete(
-                vaultId = vaultId,
-                cipherId = cipherId,
-                entryId = entry.id
-            ) ?: Result.failure(IllegalStateException(strings.get(R.string.entry_message_bitwarden_unavailable)))
+            val queueResult = runCatching { repository.commitLocalPasswordSave {
+                val context = requireNotNull(appContext)
+                val current = requireNotNull(repository.getPasswordEntryById(entry.id))
+                check(current == entry) { strings.get(R.string.transfer_binding_changed) }
+                takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, current)
+                ReviewedBitwardenNotes.restoreReturnedLink(context, newId)
+                requireNotNull(bitwardenRepository).queueCipherDelete(vaultId, cipherId, entry.id).getOrThrow()
+            } }
             if (queueResult.isFailure) {
                 if (facade != null) runCatching { facade.purgeByPassword(newId) }
                 repository.deletePasswordEntryById(newId)
+                (queueResult.exceptionOrNull() as? CancellationException)?.let { throw it }
                 return Result.failure(
                     queueResult.exceptionOrNull() ?: IllegalStateException(strings.get(R.string.bitwarden_message_delete_queue_failed))
                 )

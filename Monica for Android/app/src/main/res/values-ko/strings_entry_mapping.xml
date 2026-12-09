@@ -45,4 +45,11 @@
     <string name="entry_mapping_role_entry_uuid">항목 식별자 (UUID)</string>
     <string name="entry_mapping_role_link_refs">항목 링크</string>
     <string name="entry_mapping_role_bound_relations">연결된 항목</string>
+    <string name="transfer_note_include">연결된 메모 포함</string>
+    <string name="transfer_note_snapshot">Bitwarden의 암호화된 필드에 사본을 저장합니다. 원본은 Monica에 남으며 이후 변경은 서로 반영되지 않습니다.</string>
+    <string name="transfer_note_unavailable">파일이 있거나 너무 길거나 사용할 수 없는 메모는 필드에 저장할 수 없습니다. 원본은 유지됩니다.</string>
+    <string name="transfer_note_omit">비밀번호만 전송하고 연결된 메모 사본은 포함하지 않습니다.</string>
+    <string name="transfer_sync_before_return">현재 버전을 확인할 수 없습니다. Bitwarden 보관함을 동기화하고 다시 시도하세요.</string>
+    <string name="transfer_binding_changed">항목 또는 메모가 변경되었습니다. 전송을 다시 시작하세요.</string>
+    <string name="transfer_binding_unresolved">이 연결은 함께 전송할 수 없습니다. 원본 보관함에서 확인하세요.</string>
 </resources>

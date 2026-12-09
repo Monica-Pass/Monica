@@ -57,4 +57,11 @@
     <string name="entry_mapping_role_entry_uuid">Идентификатор записи (UUID)</string>
     <string name="entry_mapping_role_link_refs">Ссылки записи</string>
     <string name="entry_mapping_role_bound_relations">Связанные элементы</string>
+    <string name="transfer_note_include">Включить связанную заметку</string>
+    <string name="transfer_note_snapshot">В Bitwarden будет сохранена зашифрованная копия. Оригинал останется в Monica. Дальнейшие изменения независимы.</string>
+    <string name="transfer_note_unavailable">Заметка не помещается в поле, содержит файлы или недоступна. Оригинал сохранится.</string>
+    <string name="transfer_note_omit">Перенести только пароль без копии связанной заметки.</string>
+    <string name="transfer_sync_before_return">Синхронизируйте это хранилище Bitwarden и повторите попытку. Текущая версия записи не проверена.</string>
+    <string name="transfer_binding_changed">Запись или заметка изменилась. Начните перенос заново.</string>
+    <string name="transfer_binding_unresolved">Эти связи нельзя перенести вместе. Проверьте их в исходном хранилище.</string>
 </resources>

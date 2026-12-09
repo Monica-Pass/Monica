@@ -13,8 +13,14 @@ import takagi.ru.monica.bitwarden.repository.BitwardenRepository
  * Moving the original record between folders in the same account keeps its source and is allowed.
  */
 internal object BitwardenTransferGuard {
-    suspend fun requirePortable(context: Context?, entry: PasswordEntry, targetVaultId: Long? = null, copy: Boolean = true) =
+    suspend fun requirePortable(context: Context?, entry: PasswordEntry, targetVaultId: Long? = null, copy: Boolean = true) {
+        if (!copy && entry.bitwardenVaultId != null && targetVaultId != entry.bitwardenVaultId && entry.bitwardenCipherId.isNullOrBlank()) {
+            // A POST may already be in flight. Without its acknowledgment we cannot remove
+            // the correct cloud source, even if the just-created local projection still exists.
+            throw IllegalStateException(requireNotNull(context).getString(R.string.transfer_sync_before_return))
+        }
         requirePortable(context, entry.bitwardenVaultId, entry.bitwardenCipherId, entry.bitwardenRevisionDate, targetVaultId, copy)
+    }
 
     suspend fun requirePortable(context: Context?, item: SecureItem, targetVaultId: Long? = null, copy: Boolean = true) =
         requirePortable(context, item.bitwardenVaultId, item.bitwardenCipherId, item.bitwardenRevisionDate, targetVaultId, copy)
@@ -41,9 +47,9 @@ internal object BitwardenTransferGuard {
         fun current() = repository.isVaultUnlocked(vaultId) && repository.getVaultSessionGeneration(vaultId) == generation
         check(current()) { app.getString(R.string.exchange_destination_unlock) }
         // An unavailable source cannot prove a modern projection complete.
-        require(!revision.isNullOrBlank()) { app.getString(R.string.transfer_unsupported_records) }
+        require(!revision.isNullOrBlank()) { app.getString(R.string.transfer_sync_before_return) }
         val source = requireNotNull(BitwardenCipherSourceStore(app).read(vault, cipherId, revision, ::current)) {
-            app.getString(R.string.transfer_unsupported_records)
+            app.getString(R.string.transfer_sync_before_return)
         }
         check(!BitwardenSealedCipher.isSealed(source)) { app.getString(R.string.transfer_unsupported_records) }
     }

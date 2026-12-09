@@ -14,7 +14,7 @@ data class MappingDegradation(
     val target: VaultWriteTarget,
 )
 
-data class MappingDegradationReport(val degradations: List<MappingDegradation>) {
+data class MappingDegradationReport(val degradations: List<MappingDegradation>, val reviewingBoundNotes: Boolean = false) {
 
     val isEmpty: Boolean get() = degradations.isEmpty()
 

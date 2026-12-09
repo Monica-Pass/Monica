@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **绑定笔记与 Bitwarden 往返**：移动或复制本地密码时，可以在确认框中选择附带笔记的加密副本，或仅转移密码。原笔记留在本地；含图片、附件或超过字段容量的笔记不会被截断上传。移回本地时可恢复绑定。刚上传的条目在服务器完整确认后即可移回；尚未核验时会提示先同步，并保留来源。
+
 - **跨库移动与复制**：本地密码条目的 emoji 图标现在随 Bitwarden 条目加密同步，在另一台设备上的 Monica 也可还原。上传图片等不支持的图标仍会提示。字段确认弹窗和展开的详情跟随应用的防截图设置。
 
 - **支持作者**：从设置的「关于」或搜索进入，切换建议金额与自由打赏，轻点微信和支付宝收款码可放大并保存原图。也可选择四个线上渠道。此页只提供收款方式，Plus 激活保留在独立的 Monica Plus 入口。
@@ -54,6 +56,8 @@
 - **移动数据保护**（[PR #201](https://github.com/Monica-Pass/Monica/pull/201)）：确认只覆盖已显示的条目、内容类型和目标格式，新出现的降级需要另行确认；取消后中止后续删除。KeePass 跨库操作拒绝无法保留的原生引用，移动前检查字段、历史、自动输入及分组中的引用；复制后来源修订变化或锁定时保留原数据。标准 OTP 缺少 Monica 专用绑定 JSON 不再阻断无关条目移动；损坏的已有绑定信息仍阻止操作。
 
 ## English
+
+- **Linked notes and Bitwarden transfers:** When moving or copying a local login, choose whether to include an encrypted copy of its linked note. The original stays in Monica. Notes with images or attachments and oversized notes are never truncated to fit. Monica can restore the link on return. A complete create response now lets you move the login back immediately; otherwise Monica asks you to sync and keeps the source.
 
 - **Vault moves and copies**: Monica now syncs a local password’s emoji icon in an encrypted Bitwarden field and restores it on another Monica device. Unsupported icons, including uploaded images, still trigger a warning. The field review dialog and its details follow the app’s screenshot setting.
 

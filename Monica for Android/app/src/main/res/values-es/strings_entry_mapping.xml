@@ -53,4 +53,11 @@
     <string name="entry_mapping_role_entry_uuid">Identificador de entrada (UUID)</string>
     <string name="entry_mapping_role_link_refs">Enlaces de entrada</string>
     <string name="entry_mapping_role_bound_relations">Elementos vinculados</string>
+    <string name="transfer_note_include">Incluir la nota vinculada</string>
+    <string name="transfer_note_snapshot">Bitwarden recibe una copia cifrada. La original permanece en Monica y los cambios posteriores son independientes.</string>
+    <string name="transfer_note_unavailable">La nota no cabe en un campo, contiene archivos o no está disponible. Se conservará la original.</string>
+    <string name="transfer_note_omit">Transferir solo la contraseña sin copiar la nota vinculada.</string>
+    <string name="transfer_sync_before_return">Sincroniza esta bóveda de Bitwarden y vuelve a intentarlo. La versión actual no se ha verificado.</string>
+    <string name="transfer_binding_changed">El elemento o su nota ha cambiado. Inicia de nuevo la transferencia.</string>
+    <string name="transfer_binding_unresolved">Estos vínculos no se pueden transferir juntos. Revísalos en la bóveda de origen.</string>
 </resources>

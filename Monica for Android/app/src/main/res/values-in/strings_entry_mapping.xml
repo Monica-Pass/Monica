@@ -45,4 +45,11 @@
     <string name="entry_mapping_role_entry_uuid">Pengidentifikasi entri (UUID)</string>
     <string name="entry_mapping_role_link_refs">Tautan entri</string>
     <string name="entry_mapping_role_bound_relations">Item tertaut</string>
+    <string name="transfer_note_include">Sertakan catatan tertaut</string>
+    <string name="transfer_note_snapshot">Bitwarden menerima salinan terenkripsi. Catatan asli tetap di Monica; perubahan berikutnya tidak saling memengaruhi.</string>
+    <string name="transfer_note_unavailable">Catatan terlalu panjang, berisi berkas, atau tidak tersedia. Catatan asli tetap disimpan.</string>
+    <string name="transfer_note_omit">Transfer kata sandi saja tanpa menyalin catatan tertaut.</string>
+    <string name="transfer_sync_before_return">Sinkronkan brankas Bitwarden ini lalu coba lagi. Revisi saat ini belum diverifikasi.</string>
+    <string name="transfer_binding_changed">Item atau catatannya berubah. Mulai ulang transfer.</string>
+    <string name="transfer_binding_unresolved">Tautan ini tidak dapat ditransfer bersama. Periksa tautan di brankas asal.</string>
 </resources>

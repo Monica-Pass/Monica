@@ -60,6 +60,11 @@ internal class BitwardenAuthenticatedApi(
         cipher: CipherCreateRequest,
     ): Response<CipherApiResponse> = session.execute(authorization) { delegate.createCipher(it, cipher) }
 
+    override suspend fun createCipherSource(
+        authorization: String,
+        cipher: CipherCreateRequest,
+    ): Response<okhttp3.ResponseBody> = session.execute(authorization) { delegate.createCipherSource(it, cipher) }
+
     override suspend fun createCipherDocument(
         authorization: String,
         cipher: kotlinx.serialization.json.JsonObject,

@@ -45,4 +45,11 @@
     <string name="entry_mapping_role_entry_uuid">Định danh mục (UUID)</string>
     <string name="entry_mapping_role_link_refs">Liên kết mục</string>
     <string name="entry_mapping_role_bound_relations">Mục được liên kết</string>
+    <string name="transfer_note_include">Kèm theo ghi chú liên kết</string>
+    <string name="transfer_note_snapshot">Bitwarden sẽ nhận một bản sao mã hóa. Bản gốc vẫn nằm trong Monica; các chỉnh sửa sau đó độc lập với nhau.</string>
+    <string name="transfer_note_unavailable">Ghi chú quá dài, chứa tệp hoặc không khả dụng. Bản gốc vẫn được giữ lại.</string>
+    <string name="transfer_note_omit">Chỉ chuyển mật khẩu, không sao chép ghi chú liên kết.</string>
+    <string name="transfer_sync_before_return">Hãy đồng bộ kho Bitwarden này rồi thử lại. Phiên bản hiện tại chưa được xác minh.</string>
+    <string name="transfer_binding_changed">Mục hoặc ghi chú đã thay đổi. Hãy bắt đầu chuyển lại.</string>
+    <string name="transfer_binding_unresolved">Không thể chuyển các liên kết này cùng nhau. Hãy kiểm tra chúng trong kho nguồn.</string>
 </resources>

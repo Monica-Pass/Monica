@@ -241,6 +241,14 @@ interface BitwardenVaultApi {
         @Body cipher: CipherCreateRequest
     ): Response<CipherApiResponse>
 
+    /** Retain the exact create acknowledgment before projecting it to the local login. */
+    @Streaming
+    @POST("ciphers")
+    suspend fun createCipherSource(
+        @Header("Authorization") authorization: String,
+        @Body cipher: CipherCreateRequest
+    ): Response<okhttp3.ResponseBody>
+
     /** Same-account duplication preserves encrypted fields unknown to this client. */
     @POST("ciphers")
     suspend fun createCipherDocument(

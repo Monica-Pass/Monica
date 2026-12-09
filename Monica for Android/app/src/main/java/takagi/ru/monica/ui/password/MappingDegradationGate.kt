@@ -93,6 +93,7 @@ data class MappingDegradationGatePrompt(
     val isCopy: Boolean,
     val canPreserve: Boolean,
     val response: CompletableDeferred<MappingTransferDecision>,
+    val reviewingBoundNotes: Boolean = false,
 )
 
 /**
@@ -123,6 +124,7 @@ class MappingDegradationGate(private val lockGeneration: StateFlow<Long> = Sessi
                 isCopy = isCopy,
                 canPreserve = canPreserve,
                 response = response,
+                reviewingBoundNotes = report.reviewingBoundNotes,
             )
             try {
                 // A lock can stop Compose frames before the dialog's onDispose is called.
@@ -151,6 +153,7 @@ class PasswordMoveSourceDeleteGate(
     private val reviewDecision: (suspend (MappingDegradationReport, Boolean, Boolean) -> MappingTransferDecision)? = null,
     private val confirmDecision: suspend (MappingDegradationReport) -> Boolean,
 ) {
+    internal var reviewedNotes: takagi.ru.monica.repository.ReviewedBitwardenNotes? = null
     private val mutex = Mutex()
     private val approved = mutableSetOf<Triple<Long, EntryFieldRole, VaultWriteTarget>>()
     private var aborted = false
@@ -166,7 +169,12 @@ class PasswordMoveSourceDeleteGate(
                 MappingTransferDecision.OMIT -> if (!isCopy) report.degradations.forEach {
                     approved += Triple(it.entryId, it.role, it.target)
                 }
-                MappingTransferDecision.PRESERVE -> check(canPreserve)
+                MappingTransferDecision.PRESERVE -> {
+                    check(canPreserve)
+                    if (report.reviewingBoundNotes && !isCopy) report.degradations.forEach {
+                        approved += Triple(it.entryId, it.role, it.target)
+                    }
+                }
             }
             result
         }

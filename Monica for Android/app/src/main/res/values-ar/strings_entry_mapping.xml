@@ -65,4 +65,11 @@
     <string name="entry_mapping_role_entry_uuid">معرف الإدخال (UUID)</string>
     <string name="entry_mapping_role_link_refs">روابط الإدخال</string>
     <string name="entry_mapping_role_bound_relations">العناصر المرتبطة</string>
+    <string name="transfer_note_include">تضمين الملاحظة المرتبطة</string>
+    <string name="transfer_note_snapshot">يحصل Bitwarden على نسخة مشفرة. تبقى الملاحظة الأصلية في Monica ولا تتزامن التعديلات اللاحقة بينهما.</string>
+    <string name="transfer_note_unavailable">الملاحظة أكبر من الحقل أو تحتوي على ملفات أو غير متاحة. ستبقى النسخة الأصلية.</string>
+    <string name="transfer_note_omit">نقل كلمة المرور فقط دون نسخ الملاحظة المرتبطة.</string>
+    <string name="transfer_sync_before_return">زامن خزنة Bitwarden هذه ثم أعد المحاولة. لم يتم التحقق من الإصدار الحالي.</string>
+    <string name="transfer_binding_changed">تغير العنصر أو ملاحظته. ابدأ النقل من جديد.</string>
+    <string name="transfer_binding_unresolved">لا يمكن نقل هذه الروابط معًا. راجعها في الخزنة الأصلية.</string>
 </resources>
