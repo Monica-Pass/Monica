@@ -1,0 +1,1298 @@
+{
+  "main": {
+    "product": "https://github.com/Monica-Pass/Monica/commit/3efadf01e11a53537852d994909eebf5af042e3c",
+    "tree": "6c983e23ea8ec7eb0371205f79e8a072efd2d0f8",
+    "testedBase": "ca71d624761080e5332208eec18ffd8aea255649",
+    "modules": {
+      "app": {
+        "tests": 3945,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 10,
+        "xml": 689,
+        "freshXml": 689
+      },
+      "kotpass": {
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml": 3,
+        "freshXml": 0
+      },
+      "hyperos-hooks": {
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml": 1,
+        "freshXml": 0
+      }
+    },
+    "lint": {
+      "Hint": 2,
+      "Warning": 2041
+    },
+    "skips": [
+      "takagi.ru.monica.lansync.DeviceManualSyncTest#manual_connection_window_expires_when_the_peer_never_connects",
+      "takagi.ru.monica.lansync.DeviceManualSyncTest#receiver_write_failure_reaches_sender_as_rejection_and_retry_completes",
+      "takagi.ru.monica.lansync.DeviceManualSyncTest#manual_send_only_to_receive_only_runs_once_without_enabling_automatic_sync",
+      "takagi.ru.monica.lansync.DeviceManualSyncTest#passkey_diagnostics_do_not_start_sync_or_change_its_phase_and_close_idle_replica",
+      "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#classMethod",
+      "takagi.ru.monica.lansync.DeviceSelectedDatabaseTest#local_default_ignores_other_vaults_and_selected_target_is_isolated",
+      "takagi.ru.monica.lansync.DeviceSteamSyncTest#classMethod",
+      "takagi.ru.monica.lansync.DeviceSyncModeTest#receive_only_native_exchange_needs_no_outgoing_vault_and_sends_no_content_key",
+      "takagi.ru.monica.lansync.DeviceVaultProviderTest#classMethod",
+      "takagi.ru.monica.steam.SteamInventoryLiveTest#realMaFileEligibilityCheckReturnsInventoryOverview"
+    ],
+    "linuxNative": {
+      "tested": 41,
+      "failures": 0,
+      "skips": 0,
+      "methods": [
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#absent_peer_never_prepares_or_probes_and_background_rejects_manual_work",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#automatic_toggle_is_immediate_and_persisted_while_sync_holds_the_gate",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#batch_forget_removes_only_requested_pairs_and_persists_the_rest",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#cancellation_interrupts_a_snapshot_wait_and_does_not_replay_a_queued_sync",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#cancellation_is_visible_without_waiting_for_preparation_gate_and_stale_progress_cannot_restore_it",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#deletion_confirmation_does_not_wait_for_receive_gate_and_ignores_stale_answers",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#manual_connection_window_expires_when_the_peer_never_connects",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#manual_send_only_to_receive_only_runs_once_without_enabling_automatic_sync",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#passkey_diagnostics_do_not_start_sync_or_change_its_phase_and_close_idle_replica",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#passkey_notice_is_remembered_only_after_valid_confirmation_and_can_be_restored",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#receiver_write_failure_reaches_sender_as_rejection_and_retry_completes",
+        "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#native_legacy_cache_is_derived_and_real_mismatch_is_identified",
+        "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#projection_keeps_known_algorithms",
+        "takagi.ru.monica.lansync.DeviceSelectedDatabaseTest#local_default_ignores_other_vaults_and_selected_target_is_isolated",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#activeAccountSelectionDoesNotCreateNewSyncRevision",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#concurrentEditsKeepBothValuesAndConverge",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#invalidSteamPayloadIsRejectedWithoutLeakingInput",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#lockedVaultDoesNotExportSteamSecrets",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#roundTripPreservesSteamFieldsFoldersAndUnknownDataWithoutDuplicating",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#sameSteamIdCopiesRemainIndependentAndRemoteDeletionDoesNotResurrect",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#sharedLocalFolderWithBitwardenLinkCanPrepareAndTransfer",
+        "takagi.ru.monica.lansync.DeviceSyncModeTest#legacy_preferences_default_to_bidirectional_and_unknown_modes_are_rejected",
+        "takagi.ru.monica.lansync.DeviceSyncModeTest#protected_preferences_keep_direction_and_existing_pairing_on_reload",
+        "takagi.ru.monica.lansync.DeviceSyncModeTest#receive_only_native_exchange_needs_no_outgoing_vault_and_sends_no_content_key",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#cancelling_receive_review_does_not_merge_or_delete_and_can_be_retried",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#coordinator_blocks_first_send_for_restricted_room_keys_but_receive_only_skips_local_export",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#copied_protected_reference_reports_missing_key_without_replacing_it",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#external_passkey_copy_does_not_conflict_and_keeps_its_key_after_remote_deletion",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#legacy_passkey_without_cached_public_key_can_prepare_and_sign_on_receiver",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#local_passkey_with_stale_mdbx_folder_does_not_abort_preparation",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#locally_created_spki_passkey_can_prepare",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#metadata_attachment_bytes_survive_room_adoption_and_forwarding",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#mismatched_local_passkey_reports_record_and_reason",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#mixed_bulk_sync_preserves_new_trashed_secure_items_and_retries_without_duplicates",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#nonzero_passkeys_are_omitted_without_deleting_existing_copies_even_after_reopening_replica",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#opaque_extension_paths_do_not_become_replica_references",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#progress_keeps_the_complete_total_across_multiple_native_batches",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#received_notes_keep_plain_item_data_while_wallet_items_stay_sealed",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#receiving_deletions_waits_for_consent_and_keep_accepts_only_live_changes",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#reference_update_in_cose_keeps_the_local_spki_private_key",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#standalone_items_history_links_and_trash_survive_real_native_exchange"
+      ]
+    },
+    "devices": {
+      "26": {
+        "cycle": "Delivery",
+        "groups": {
+          "saf": {
+            "methods": 5,
+            "seconds": 7.69,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "pressure": {
+            "methods": 1,
+            "seconds": 4.96,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "managed": {
+            "methods": 1,
+            "seconds": 12.16,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          }
+        },
+        "distinctMethods": 6,
+        "completedInvocations": 7,
+        "methods": [
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#completionDoesNotLoseMutationThatArrivedDuringBackup",
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#lockedAndBackgroundRequestsNeverCreateDocuments",
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#realEncryptedArchiveRoundTripsWithoutWebDavConfiguration",
+          "takagi.ru.monica.backup.SafBackupChildInstrumentedTest#grantedDirectChildCanBeWrittenAndVerified",
+          "takagi.ru.monica.backup.SafBackupChildInstrumentedTest#uncheckedTargetsAreRejectedBeforeAnyBytesAreWritten",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#managedArgonFallbackHonorsHeapAndNativeRetryPreservesVault"
+        ],
+        "originalMatrixApks": {
+          "takagi.ru.monica.pr201review": "1b3a719471bf7afd8c4720af2898d1e0d62eb8da4ad1ebd3e0af19ff18f756f3",
+          "takagi.ru.monica.pr201review.test": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+        },
+        "settingsAndPackagesRestored": true
+      },
+      "35": {
+        "cycle": "Delivery",
+        "groups": {
+          "saf": {
+            "methods": 5,
+            "seconds": 6.06,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "pressure": {
+            "methods": 1,
+            "seconds": 4.65,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "resources": {
+            "methods": 2,
+            "seconds": 4.32,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "hardware": {
+            "methods": 2,
+            "seconds": 6.46,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "qr-editor": {
+            "methods": 2,
+            "seconds": 21.17,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "ui": {
+            "methods": 72,
+            "seconds": 85.38,
+            "cycle": "FixtureRepair",
+            "testApkSha256": "59905e158bb6899e3d96b077922da3834267fcc2f9e7b0584a3804d9fee637e0"
+          },
+          "card-motion": {
+            "methods": 5,
+            "seconds": 38.65,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "dock-motion": {
+            "methods": 1,
+            "seconds": 4.34,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "list-motion": {
+            "methods": 4,
+            "seconds": 5.01,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "sync": {
+            "methods": 85,
+            "seconds": 52.46,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "storage": {
+            "methods": 19,
+            "seconds": 6.8,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "editor": {
+            "methods": 17,
+            "seconds": 31.52,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "system": {
+            "methods": 24,
+            "seconds": 31.89,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "locale-device": {
+            "methods": 5,
+            "seconds": 6.1,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "kdf-device": {
+            "methods": 6,
+            "seconds": 21.08,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "mdbx-secondary": {
+            "methods": 12,
+            "seconds": 11.97,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          },
+          "native-device": {
+            "methods": 5,
+            "seconds": 6.33,
+            "cycle": "Delivery",
+            "testApkSha256": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+          }
+        },
+        "distinctMethods": 256,
+        "completedInvocations": 267,
+        "methods": [
+          "takagi.ru.monica.attachments.BitwardenAttachmentTransferTest#cancellationReturnsDownloadToPendingInsteadOfLeavingItStuck",
+          "takagi.ru.monica.attachments.BitwardenAttachmentTransferTest#corruptedSecondAttachmentRollsBackPartialCopiesAndPreservesTheSource",
+          "takagi.ru.monica.attachments.BitwardenAttachmentTransferTest#failedMoveRemovesTheIncompleteLocalCopyAndKeepsTheRemoteSource",
+          "takagi.ru.monica.attachments.BitwardenAttachmentTransferTest#officialAttachmentCanBePreviewedAndCopiedWithoutChangingTheSource",
+          "takagi.ru.monica.attachments.BitwardenAttachmentTransferTest#successfulMoveKeepsAttachmentBytesBeforeQueuingSourceDeletion",
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#completionDoesNotLoseMutationThatArrivedDuringBackup",
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#lockedAndBackgroundRequestsNeverCreateDocuments",
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#realEncryptedArchiveRoundTripsWithoutWebDavConfiguration",
+          "takagi.ru.monica.backup.SafBackupChildInstrumentedTest#grantedDirectChildCanBeWrittenAndVerified",
+          "takagi.ru.monica.backup.SafBackupChildInstrumentedTest#uncheckedTargetsAreRejectedBeforeAnyBytesAreWritten",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#aSecondUnauthorizedResponseIsReturnedWithoutAnotherRefreshOrApiReplay",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#anIoFailureAfterReceivingAWriteDoesNotRestartTheOperationOrRefresh",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#attachmentContextCanBePreparedFromMainWithoutQueryingRoomOnMain",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#concurrentOldBearerRequestsShareOneRefreshAndPublishRotatedRoomCredentials",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#lateRefreshCannotPublishAcrossGlobalLockAndUnlockEvenWhenTheRowIsUnchanged",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#lateRefreshCannotReplaceTheLocallyReopenedVaultAfterAnAccountLock",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#modernAccountKeysSurviveLoginStoredRestoreAndPasswordUnlock",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#serviceUnavailableOnAWriteDoesNotRestartTheOperationOrRefresh",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#syncPersistsFallbackIdentityBeforeUploadAndDoesNotMarkIncompletePullSuccessful",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#blobPartialAndFutureTypesNeverReplaceAnExistingProjectionOrCreateEmptyEntries",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#cancelledIdentityPublicationDoesNotCacheAProfile",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#changedTransportRejectsLateProfileWithoutReplacingIdentity",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#corruptEncryptedFieldsCannotReplaceReadableDataOrAcceptTheirRevision",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#explicitArchiveAndUnarchiveUseExistingPendingIntentAndPreserveUnknownFields",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#freshRemoteRevisionDoesNotReplaceOriginalEditAuthorizationAndConflictKeepsUnknownData",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#incompleteLoginAcknowledgmentKeepsPendingArchiveOriginalSourceAndEditUntilRetry",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#incompletePullPersistsVerifiedIdentityButPreservesSuccessTimeDirtyAndUnreadableRows",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#incompleteSecureItemAcknowledgmentKeepsOriginalSourceAndDirtyState",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#invalidOrChangedProfileDoesNotPublishIdentityOrProjectRecords",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#loginEditRetainsArchivedStateHistoryAndUnknownDataThroughColdPull",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#lostCreateRebindsWithoutPostingAgainAndKeepsExplicitHistoryClear",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#malformedSyncNeverTriggersDeletionAndFailedPutKeepsLocalChanges",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#modernFieldAndSealedItemKeysSurviveSyncEditAndFreshServiceRead",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#newLegacyLoginWithWrappingKeyIdAndPerItemKeyIsPulled",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#noteCardAndIdentityEditsUseSameDocumentLayerAndKeepArchiveAndUnknownSections",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#partialCompoundContentRetainsCompleteLocalFieldsAndRevision",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#partialTypeOneSshRetainsTheCompleteLocalCredentialAndOriginalRevision",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#pendingCreateReconciliationValidatesNullBlankAndMalformedCachedIdentity",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#personalItemKeyEditKeepsEnvelopeAndEveryCustomFieldReadable",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#queuedLostCreateCannotBypassReadbackOrReplayInImplicitPass",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#revocationBetweenSourceReadAndPutKeepsLocalEditAndDoesNotSendMutation",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#revokedIdentityPublicationRollsBackBeforeAnyRecordMutation",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#sealedConflictRevocationAndCorruptEnvelopeRetainSourceAndPendingEdit",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#sealedCrossVaultCopiesAreBlockedBeforeDestinationWritesAndSameAccountMoveRemainsAllowed",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#sealedSourcesKeepPendingBaselineAndLatestObservationAndRejectAccountOrEnvelopeSwap",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#serverNormalizingEmptyFieldsAndLegacyPrimaryUriRetiresOnlyConfirmedEdit",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#sessionRevocationAfterPutCannotPublishAcknowledgmentOrRetirePendingEdit",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#staleIdsReuseResolvedAccountForLoginNoteCardAndIdentityAcknowledgments",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#syncIssuesIdentifyBrokenItemsAndVerifiedTitlesThenClearOnSuccessfulRetry",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#syncIssuesIdentifyEachFailedUploadAndKeepPendingEditsUntilRetry",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unauthenticatedOrInvalidTextCoreFieldsNeverReachLocalOrRemoteWrites",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unknownExplicitCreateReceiptIsNeitherReplayedNorConsumedByImplicitUpload",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unreadableCustomFieldBaselineBlocksUploadWithoutChangingLocalOrRemoteData",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unreadableFolderAndSendFieldsReportFailureAndRetainPreviousData",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unreadableOrAmbiguousCreateReadbackNeverSendsAnotherPost",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unsupportedCustomFieldFormatRetainsPreviousRecordAndReportsUnsupported",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#wrongWrappingKeyIdReportsIncompleteSyncAndRetainsReadableLocalData",
+          "takagi.ru.monica.bitwarden.BitwardenOrganizationSyncTest#editsUseOrganizationItemKeyAndPreserveCollectionsWhileReadonlyAndHttpFailuresStayPending",
+          "takagi.ru.monica.bitwarden.BitwardenOrganizationSyncTest#importsPersonalAndTwoTeamsWithAllSupportedCipherTypesAndAttachmentMetadata",
+          "takagi.ru.monica.bitwarden.BitwardenOrganizationSyncTest#missingOrganizationKeysPreserveCachedDataAndPersonalSyncThenRecoverWithoutDuplicates",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#accountAndGlobalLockRejectMutationAndCorruptResponseCannotClearPendingState",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#atomicOfflinePasswordTransitionsKeepAtoBtoAtoBAndDedupeOnlySameTransition",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#clearAfterLostPostSurvivesStoreRecreationAndRebinding",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#clearAfterPasswordChangeCannotResurrectOldPasswordOnNextUpload",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#currentFieldsRetainRawValuesAndRulesWhileHiddenHistoryRequiresMdk",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#delayedOldCleanRefreshCannotReplaceHistoryOfNewRevision",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#dirtyRefreshAndStaleEditorNeverOverwriteHistoryOrPassword",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#exactDuplicateDeleteAndClearRemainDirtyUntilAcknowledged",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#explicitlyHiddenOrganizationHistoryCannotBeImportedOrPrepared",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#freshProjectionPreservesDuplicateIdsAndLateDeleteAcrossAcknowledgment",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#importsAllRemoteOccurrencesAsMdkAndRepeatRefreshDoesNotDuplicateRows",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#lateUploadAcknowledgementPreservesNewerClearAndAdvancesOnlyBaseline",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#migration81To82RetainsOldSecureItemsAndAddsHistoryWithCascade",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#missingCreateHistoryEchoCannotResurrectClearMadeWhilePosting",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#nativeCreateTransmitsOfflineHistoryAndLateClearRemainsPending",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#nativeHistoryComponentShowsHidesCancelsDeletesAndClearsStoredHistory",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#offlineTransitionsRetainOpaqueWireAndRepeatedHiddenOccurrences",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#organizationHistoryUsesCipherVisibilityDefaultsAndStillEnforcesReadOnly",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#swappingSealedHistoryPayloadBetweenEntriesIsRejected",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#unboundHistoryDeletionRetainsOtherOccurrenceAcrossLostPostAndRebind",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#uncertainCreateRebindMergesEveryLocalHistoryOccurrence",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#vaultLockThenUnlockCannotAuthorizeOldUploadOrDelete",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#capturedSendCleanupPreservesDirtyNewAndUnreadableRows",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#cleanupRetirementRollsBackFolderAndCipherDeletesTogether",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#currentFullSyncPublishesFoldersAndReadableEncryptedSend",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#folderMutationRetirementRollsBackAndDoesNotContinueIntoCleanup",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#revokedFolderPublicationCannotInsertOrReportSuccess",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#sendCapturedBeforeTransportChangeCannotPublishUnderNewConfiguration",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#sendCleanupRetirementRestoresOriginalEncryptedEnvelope",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#sendUpsertRetirementRestoresOriginalEncryptedEnvelope",
+          "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#actualQueueLockRemovesPrivateRowsAndIssueSheetAndRejectsLateReports",
+          "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#actualSettingsOpensLiveQueueCountsChangeAndRetryTargetsOnlyItsAccount",
+          "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#durableAttachmentIntentListsOnlyExactLiveOwnerAndDisappearsAfterPromotion",
+          "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#queueResolvesSealedSendTitleAndNeverFallsBackToUnreadableRawName",
+          "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#roomQueueIncludesRealDirtyRowsAndOperationsAndIsolatesCollidingLocalIds",
+          "takagi.ru.monica.credentialexchange.BitwardenUnreadableFieldsInstrumentedTest#badCorePasswordStillFailsAndRetainsThePreviousLocalRecordAndSourceRevision",
+          "takagi.ru.monica.credentialexchange.BitwardenUnreadableFieldsInstrumentedTest#changedRevisionRetainsLocalReadableFieldsAndBlocksAllUploadOfPartialRecord",
+          "takagi.ru.monica.credentialexchange.BitwardenUnreadableFieldsInstrumentedTest#freshAndRepeatedSyncImportReadableLoginAndRetainOriginalCiphertext",
+          "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest#androidUriParserUsesExplicitTypeInsteadOfIssuer",
+          "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest#keepassSaveAndNativeReloadPreserveOrdinaryTotpWithSteamIssuer",
+          "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest#localDisplayDoesNotRewriteAnOrdinarySteamNamedRecord",
+          "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest#nonDefaultTotpRoundTripsThroughBitwardenAndQrPayloads",
+          "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest#realEditorCorrectionSavesAndReopensAsNumericTotp",
+          "takagi.ru.monica.lansync.NearbyMetadataAssetsInstrumentedTest#native_to_room_to_another_native_vault_forwards_real_metadata_files",
+          "takagi.ru.monica.lansync.NearbySyncNativeInstrumentedTest#receiveOnlyDoesNotSendVaultArtifactsOrContentKey",
+          "takagi.ru.monica.lansync.NearbySyncNativeInstrumentedTest#receiveOnlyListenerDoesNotRequireOrSendVaultArtifactsOrContentKey",
+          "takagi.ru.monica.localization.AllLocalesInstrumentedTest#androidCanReadAndFormatEveryStringInEveryLanguage",
+          "takagi.ru.monica.localization.AllLocalesInstrumentedTest#compiledSeparatorsAndAutoTypeTokensArePreservedInEveryLanguage",
+          "takagi.ru.monica.localization.AllLocalesInstrumentedTest#everyLanguageCanBeSelectedPersistedAndResolved",
+          "takagi.ru.monica.localization.AllLocalesInstrumentedTest#russianPluralsFollowAndroidQuantityRules",
+          "takagi.ru.monica.localization.ConfigurationStringsInstrumentedTest#alreadyRegisteredCallbackAndCachedLabelUseTheNewLanguage",
+          "takagi.ru.monica.localization.ConfigurationStringsInstrumentedTest#openQrTemplateErrorRetranslatesWithoutReadingThePasswordAgain",
+          "takagi.ru.monica.localization.TechnicalIdentifiersInstrumentedTest#protocolsTemplatesAndFormatNamesRemainUsableInEveryPackagedLocale",
+          "takagi.ru.monica.passkey.hardware.HardwareBrowserTrustDeviceTest#actualBrowserRowGrantsAndRevokesOnlyHardwareOriginAccess",
+          "takagi.ru.monica.passkey.hardware.HardwareBrowserTrustDeviceTest#returningFromSettingsRevalidatesPreviouslyAcceptedProviderRequest",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#attestationNoneRemovesIdentifyingStatementAndAaguid",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#authenticatorCannotReturnCredentialOutsideAllowList",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#browserSuppliedHashIsUsedUnchangedAndNoFabricatedClientDataReturned",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#cborRejectsDuplicateKeysTruncationOversizedAndDeeplyNestedData",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#ctap20UsesOneUnscopedPinTokenRequestWithoutFallbackRetry",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#digitalAssetLinksRequireBothPackageAndCertificateAndRelation",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#hidReportUsageDoesNotSelectKeyboardOrOtpInterface",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#incorrectPinDoesNotRetryOrReachMakeCredential",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#invalidPinAndUnsupportedRequestsFailBeforeDeviceMutation",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#readOnlyCredentialManagementEnumeratesRpAndAccountsWithoutResetOrDelete",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#realPackedAttestationAndAssertionVerifyForPinProtocolsOneAndTwo",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#requiredVerificationAndResidentKeyAreCheckedBeforeGeneratingCredential",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#setAndChangePinReachPeerOnceAndOldPinStopsWorking",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#trustedWebOriginsRequireHttpsRpRelationshipAndNonPublicSuffix",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#wrongRpHashAndMissingUserVerificationCannotReturnSuccess",
+          "takagi.ru.monica.passkey.hardware.HardwareProviderTest#fakeDelegatedOriginWithMonicaCertificateIsRejected",
+          "takagi.ru.monica.passkey.hardware.HardwareProviderTest#forwardingPreservesFrameworkCallerAndHashAndRejectsPlatformOnlyOrMissingRequests",
+          "takagi.ru.monica.passkey.hardware.HardwareProviderTest#frameworkCreateRequestSuppliesTrustedCallerAndHashRatherThanIntentExtras",
+          "takagi.ru.monica.passkey.hardware.HardwareProviderTest#frameworkResponsesPreserveHardwareWebauthnJsonAndCancellationType",
+          "takagi.ru.monica.passkey.hardware.HardwareRegistrationFlowTest#completedHardwareResponseReturnsToFrameworkWithoutSoftwareWrite",
+          "takagi.ru.monica.passkey.hardware.HardwareRegistrationFlowTest#hardwareSelectionSurvivesRecreationAndCancellationWithoutSoftwareWrite",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#committedCreateReadbackFailureRetriesWithoutDuplicateAndFinalizesSyncStatus",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#editRetainsAttachmentsAndSupportsDeltaSyncRevertAndSnapshotRestore",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#externalCommitRejectsStaleFormAndLeavesRoomAndNativeUntouched",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#groupedSaveUsesOneCommitAndNativeTombstoneForRemovedCredential",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#lockBackgroundAndDisposedScreenCannotSaveLateDraft",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#newCredentialRowsAreCreatedTogetherWithoutRoomAssignedNativeIds",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#newNativeEditorRecordUsesStableIdentityMarkerArchiveAndPreservesPeerExtensions",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#noOpSaveCreatesNoCommitAndUnknownTypeIsRejected",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#regularEditorReadsOriginalAndSavesOneNativeCommitWithOpaqueFields",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#reopenedEditorRecoversCommittedCreateAndKeepsLaterPeerChange",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#repositoryActionsPreserveExtensionsRejectStaleAndRestoreNativeTombstone",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#revocationDuringCommittedReadbackDoesNotRetainOrPublishLatePayload",
+          "takagi.ru.monica.repository.PasskeyMdbxTransferTest#nativeRandomIdentityUnknownExtensionsAndColdReadSurviveMove",
+          "takagi.ru.monica.repository.PasskeyMdbxTransferTest#unavailableMismatchedBoundAndRestrictedKeysLeaveBothStoresUntouched",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#duplicateFieldsAbortCompatibilityKeePassCopyAndRetainSource",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#duplicateFieldsAbortNativeKeePassCopyAndRetainSource",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#localCopyRetainsEmptyFieldsAndHistory",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#mixedCopyToBitwardenMaterializesFieldsAndHistory",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#mixedCopyToKeePassWritesProtectedAndEmptyFieldsToTheFile",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#mixedCopyToNativeKeePassPreservesFieldsAndPlainPassword",
+          "takagi.ru.monica.repository.Pr201TransferSafetyTest#incomingNativeUuidReferenceRetainsSourceAndDoesNotWriteTarget",
+          "takagi.ru.monica.repository.Pr201TransferSafetyTest#lockingAfterPreflightPreservesTheOriginalFile",
+          "takagi.ru.monica.repository.Pr201TransferSafetyTest#nativeHistoryWithoutPasswordStillReportsLossForLocalAndBitwardenCopies",
+          "takagi.ru.monica.repository.Pr201TransferSafetyTest#sourceRevisionChangeAfterCopyRetainsUnchangedSelectedRow",
+          "takagi.ru.monica.repository.Pr201TransferSafetyTest#standardOtpDoesNotBlockAnUnrelatedNativeMove",
+          "takagi.ru.monica.repository.ReviewedKeePassHistoryTransferTest#changingHistoryAfterReviewPreventsAnyWrite",
+          "takagi.ru.monica.repository.ReviewedKeePassHistoryTransferTest#copyKeepsSourceAndRestoresProtectedHistoryFromIndependentTarget",
+          "takagi.ru.monica.repository.ReviewedKeePassHistoryTransferTest#moveRetiresSourceOnlyAfterProtectedHistoryReadback",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#androidAndNativeDerivationsMatchAllIndependentVectorsWithMeasuredDurations",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#argonPasswordResetAndAuthorizedResetAlwaysWrite600k",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#argonWrongPasswordCancellationAndLockKeepOriginalBytes",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#legacyLoginAutomaticallyUpgradesAndFreshManagerReadsTheSameMdkAndCiphertext",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#lockAtTheFinalCommitGatePreventsCredentialAndRecoveryWrites",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#managedArgonFallbackHonorsHeapAndNativeRetryPreservesVault",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#unknownStoredProfileCannotFallBackToLegacyOrWriteReplacement",
+          "takagi.ru.monica.ui.PasswordOtpEditorTest#addContentMenuDoesNotOfferDefaultAuthenticator",
+          "takagi.ru.monica.ui.PasswordOtpEditorTest#qrEditorOffersOptionalContentOnDemandAndReopensSavedContent",
+          "takagi.ru.monica.ui.PasswordQrBarcodeSheetTest#reopeningReadsCurrentTemplateValuesAndMissingSecretsShowError",
+          "takagi.ru.monica.ui.PasswordQrBarcodeSheetTest#savedPasswordCardDirectlyOpensQrAndBarcodeWithoutChangingStoredFields",
+          "takagi.ru.monica.ui.PasswordQrBarcodeSheetTest#unsupportedBarcodeKeepsUnicodeContentAndCanReturnToQrInDarkLargeText",
+          "takagi.ru.monica.ui.ProjectCredentialEditorTest#conflictingUrlRuleCopiesBlockSaveWithoutChangingStoredData",
+          "takagi.ru.monica.ui.ProjectCredentialEditorTest#identicalUrlRuleCopiesRemainEditableAndPreserveCredentials",
+          "takagi.ru.monica.ui.ReviewedTransferDialogTest#backingOutDoesNotCreateATarget",
+          "takagi.ru.monica.ui.ReviewedTransferDialogTest#keepingWritesHistoryAndLeavesOriginal",
+          "takagi.ru.monica.ui.ReviewedTransferDialogTest#omissionDoesNotRunThePreservationWriter",
+          "takagi.ru.monica.ui.ReviewedTransferDialogTest#removingTheLockedHostDoesNotCreateATarget",
+          "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest#authenticatorCardUsesSharedCompactTouchMenuWithLiveActionsAndHotpRule",
+          "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest#codeViewerBottomSheetHandlesMidFlightQrFormatReversalAndActiveFormatSave",
+          "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest#multiAccountPasswordRowsIsolateRevealStateAndClearOnVaultLock",
+          "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest#passwordHideRemovesPlaintextOnFrameZeroWhileMenuNeverExposesSecret",
+          "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest#qrContentBlockSheetHandlesUnsupportedCode128AndDismissesOnVaultLock",
+          "takagi.ru.monica.ui.screens.AutofillSettingsBehaviorDeviceTest#authenticationParentControlsVisibilityWithoutChangingRetentionChoice",
+          "takagi.ru.monica.ui.screens.AutofillSettingsBehaviorDeviceTest#regroupedSwitchesPersistIndependentlyAndDoNotRewriteSourceScopes",
+          "takagi.ru.monica.ui.screens.AutofillSettingsBehaviorDeviceTest#systemAndManagementRowsKeepTheirDestinationsAndCallbacks",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#backAndLockRemoveDraftWithoutRetainingPasswords",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#createPageKeepsOriginalOptionsAndDoesNotSubmitInvalidPassword",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#distinctNamedDatabasesKeepOriginalBytesAndNativeMetadata",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#keepassLongPressReordersWithoutOpeningAndSurvivesRoomReopen",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#keyFileOnlyCreationRequiresOriginalKeyAndKeepsNativeDefaults",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#mdbxLongPressReordersWithoutOpeningAndSurvivesRoomReopen",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#wrongExternalPasswordStaysOnFormThenCorrectPasswordOpensOriginalFile",
+          "takagi.ru.monica.ui.screens.KeePassManagementUiTest#hubKeepsSupportedSourcesAndHidesUnsupportedGoogleDrive",
+          "takagi.ru.monica.ui.screens.KeePassManagementUiTest#realManagerRoutesToLocalCreateAndBothCloudForms",
+          "takagi.ru.monica.ui.screens.MdbxExpressiveUiTest#unlockMethodSelectionRetainsAccessibleSelectedState",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#clickRendersIntermediateThumbPositionsBeforeSettling",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#discreteSelectionDoesNotRepeatHapticsAndHonorsTheGlobalSwitch",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#externallyLoadedModeKeepsItsMeaningAndCorrectPosition",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#heldDragMovesWithinADetentReversesAndAnimatesRelease",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#keyboardMovesBetweenDetents",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#physicalDragSelectsAllThreeDetents",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#reducedMotionKeepsSparklesStatic",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#reducedMotionStillFollowsFingerAndCancelSnapsWithoutExtraFeedback",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#remoteCreationKeepsOnlyThreeModesDuringDragAndAccessibilitySelection",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#rtlMirrorsTheSliderWithoutChangingModeMeaning",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#sparkleFramesChangeOnlyOnTheFilledSide",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#threeModeColorsAndLargeTextRenderInBothThemes",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#verticalSwipeScrollsTheFormWithoutChangingSecurityMode",
+          "takagi.ru.monica.ui.screens.SettingsSearchDockInsetsTest#dockUsesEveryCurrentImeInsetThroughOpenCloseAndReopen",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#backClosesSearchBeforeDelegatingToTheParentPage",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#bottomSearchExpandsThroughAnIntermediateWidthInTheProductionHostPolicy",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#compactResultsOmitSummaryAndRedundantPrefixAndScrimDismissesSearch",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#destructiveResultOnlyLocatesTheOriginalEntry",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#emptyFocusedSearchAndWhitespaceCanBeClosedWithoutLeavingSettings",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#licenseSearchOpensRealSubpageAndReturnsToQuery",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#ordinaryUserShowsPlusHeroAndGatesPaidSecurityOverviewAcrossEntries",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#plusUserSwapsHeroToSecurityAnalysisAndAllowsSearchNavigation",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#searchBackArrowRemainsReachableInDarkNarrowLargeText",
+          "takagi.ru.monica.ui.screens.SettingsSearchListMotionTest#firstQueryMovesThePanelInAndClearingItImmediatelyRetiresItsControls",
+          "takagi.ru.monica.ui.screens.SettingsSearchListMotionTest#rapidTypingUsesTheLatestResultsInsteadOfQueuingOldQueries",
+          "takagi.ru.monica.ui.screens.SettingsSearchListMotionTest#reducedMotionPlacesTheSurvivingResultImmediately",
+          "takagi.ru.monica.ui.screens.SettingsSearchListMotionTest#retainedResultMovesThroughAnIntermediatePositionAndKeepsItsIdentity",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#keePassAdvancedCryptoExpansionRevealsRealOptionsAndShieldsCollapse",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#keePassCreateRisingSheetEntersThroughIntermediateFramesAndUnmountsFormImmediatelyOnBack",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#keePassCreateRisingSheetSnapsImmediatelyWithoutVeilOnLockAndReducedMotion",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#keePassManagementCardExpansionMovesSiblingInLockstepAndShieldsCollapse",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#keePassSourceSheetOverlayHandoffFiresCreateAndBlocksClicksWhenNonInteractive",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#localVaultSpringsAnimateEvenWhenGlobalLookaheadReduceAnimationsIsTrue",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#mdbxManagementCardExpansionMovesSiblingInLockstepAndShieldsCollapse",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#mdbxUnlockMethodExpansionAnimatesSelectsAndCollapsesCleanly",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#tigaSelectorRemovesBottomDescriptionAndAnimatesPaletteUnderMainActivityLocals",
+          "takagi.ru.monica.ui.screens.VaultManagementMotionDeviceTest#disablingMotionDuringExpansionSettlesWithoutLeavingHiddenControls",
+          "takagi.ru.monica.ui.screens.VaultManagementMotionDeviceTest#expansionAndReversalMoveFollowingContentThroughIntermediateFrames",
+          "takagi.ru.monica.ui.screens.VaultManagementMotionDeviceTest#landscapeRtlLargeTextKeepsBothSourceListsAndActionsReachable",
+          "takagi.ru.monica.ui.screens.VaultManagementMotionDeviceTest#tigaSelectedModeRetainsOriginalLightAndDarkPalette",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#changingCredentialsBackDoesNotRestoreOldConnection",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#dismissedPendingConnectionCannotPublishOrBrowse",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#endpointEditRevokesStaleActionsAndReconnectsAtRoot",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#inFlightFolderCreationStaysOnOriginalServerAndCannotPublishAfterEdit",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#lateConnectionFailureCannotOverwriteReconnectionWithSameCredentials",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#lateDirectoryListingCannotRestoreOldPathAfterEndpointEdit",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#passwordEditRequiresRootReconnect",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#staleAttachConfirmationCannotUseEditedConnection",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#staleDatabaseCreationConfirmationCannotUseEditedConnection",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#usernameEditRequiresRootReconnect",
+          "takagi.ru.monica.ui.settings.SettingsSecurityPullCardMotionTest#largeTextInANarrowColumnStillGrowsFromItsMeasuredRestingHeight",
+          "takagi.ru.monica.ui.settings.SettingsSecurityPullCardMotionTest#tinyPullAndReverseFollowTheFingerWithoutAnInitialHeightJump",
+          "takagi.ru.monica.ui.settings.SettingsSecurityPullSharedMotionTest#sharedShieldAndTitleStayVisibleInANarrowRtlCardAtDoubleFontSize",
+          "takagi.ru.monica.ui.settings.SettingsSecurityPullSharedMotionTest#singleShieldAndTitleTravelThroughIntermediatePositionsAndRetrace",
+          "takagi.ru.monica.ui.settings.SettingsSecurityPullSharedMotionTest#traditionalChineseTwoLineTitleClearsTheShieldThroughTheWholePull"
+        ],
+        "originalMatrixApks": {
+          "takagi.ru.monica.pr201review": "1b3a719471bf7afd8c4720af2898d1e0d62eb8da4ad1ebd3e0af19ff18f756f3",
+          "takagi.ru.monica.pr201review.test": "ee4b6a456d238cefddfc82309645e7cb50bb43269949ae755e84c70d23ab9c9f"
+        },
+        "settingsAndPackagesRestored": true
+      }
+    },
+    "referenceMatrix": "Delivery",
+    "uiFixtureRepair": {
+      "passed": true,
+      "appUnchanged": true,
+      "appSha256": "1b3a719471bf7afd8c4720af2898d1e0d62eb8da4ad1ebd3e0af19ff18f756f3",
+      "singleAndroidTestSourceChanged": true,
+      "sourcePath": "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt",
+      "sourceSha256": "dd804b35f0e36e84b3356b7b2b366ce0f5e3fe952961952df2a7fae1fbd21636",
+      "originalSourceSha256": "71b2d21385b9963324dcc52a3f0aa2c84295eca8a506799e4141834ad68cf1cd",
+      "runtimeTree": "6c983e23ea8ec7eb0371205f79e8a072efd2d0f8",
+      "buildSeconds": 94.8,
+      "testApkSha256": "59905e158bb6899e3d96b077922da3834267fcc2f9e7b0584a3804d9fee637e0",
+      "commit": "https://github.com/Monica-Pass/Monica/commit/042a60dca4ea133406f745e5e836fa7d7ebf8fba"
+    },
+    "largestTestedUiSet": 72,
+    "images": {
+      "qr-sheet.png": {
+        "sha256": "fa71a3c51a65b7da025ecfca4a1ecbbc68bb0d1ede8e41c0906c79b4fb924892",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "format": "QR Code",
+        "exactFixtureBytesIncludingSpaces": true
+      },
+      "barcode-sheet.png": {
+        "sha256": "0627e454ce2334dafed69f7521de20f5f2ac9cf1692a75e6e653d88506c79100",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "format": "Code 128",
+        "exactFixtureBytesIncludingSpaces": true
+      },
+      "settings-search-back-dark-large.png": {
+        "sha256": "1596f54d120cf5bc8caef7b7713fa934ff77ec5b43dbcefca43c5a979f552a18",
+        "pixels": [
+          560,
+          1038
+        ]
+      },
+      "tiga-dark-large-POWER.png": {
+        "sha256": "c2952dc3c6f7625ee3047e04ae6f5f5707ec8b16e045da052f1c6e0a0dbe6bc0",
+        "pixels": [
+          560,
+          547
+        ]
+      }
+    },
+    "upgrade": {
+      "identity": "Published ordinary release signer",
+      "versions": [
+        "1.0.333-26120412-01",
+        "1.0.334-26120912-01"
+      ],
+      "codes": [
+        "12",
+        "12"
+      ],
+      "signer": "ee18951f09e806c104dd85548d777176ae2bec0b202a0d44bc49b9fe3e0b33c1",
+      "r8": true,
+      "sha256": [
+        "802830286a5ecda2bfa736dc03fd12ee1397c6c5a86782bf1df90ebe693160e0",
+        "551ba6c38774ed4b2dbfcf866700bd0a11f97d05075a301e83c65b05af33d40f"
+      ],
+      "mappingSha256": "2c5cc19916620e5ea3b3155bf00593db57050f624cae32ecb567f3065ca19ced",
+      "sameInstallAndUid": true,
+      "backupOnlyRecordRemovedOn333": true,
+      "oldPasswordAndOldEditAndNewWrite": true,
+      "imported": 1,
+      "skipped": 0,
+      "failed": 0,
+      "newProcessReadAllThree": true,
+      "ci": "https://github.com/Monica-Pass/Monica/actions/runs/48243102915"
+    }
+  },
+  "fd": {
+    "product": "https://github.com/Monica-Pass/Monica-Fdroid/commit/c952dedad680869b45b1e3e97393a148a8a63cbf",
+    "tree": "bd43ef1d8debc57b6176c514df7214f8c7a0290c",
+    "testedBase": "b989613a0d68263148dad69243acb2f6b7c3a647",
+    "modules": {
+      "app": {
+        "tests": 3943,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 10,
+        "xml": 688,
+        "freshXml": 688
+      },
+      "kotpass": {
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml": 3,
+        "freshXml": 3
+      },
+      "hyperos-hooks": {
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xml": 1,
+        "freshXml": 1
+      }
+    },
+    "lint": {
+      "Hint": 2,
+      "Warning": 2065
+    },
+    "skips": [
+      "takagi.ru.monica.lansync.DeviceManualSyncTest#manual_connection_window_expires_when_the_peer_never_connects",
+      "takagi.ru.monica.lansync.DeviceManualSyncTest#receiver_write_failure_reaches_sender_as_rejection_and_retry_completes",
+      "takagi.ru.monica.lansync.DeviceManualSyncTest#manual_send_only_to_receive_only_runs_once_without_enabling_automatic_sync",
+      "takagi.ru.monica.lansync.DeviceManualSyncTest#passkey_diagnostics_do_not_start_sync_or_change_its_phase_and_close_idle_replica",
+      "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#classMethod",
+      "takagi.ru.monica.lansync.DeviceSelectedDatabaseTest#local_default_ignores_other_vaults_and_selected_target_is_isolated",
+      "takagi.ru.monica.lansync.DeviceSteamSyncTest#classMethod",
+      "takagi.ru.monica.lansync.DeviceSyncModeTest#receive_only_native_exchange_needs_no_outgoing_vault_and_sends_no_content_key",
+      "takagi.ru.monica.lansync.DeviceVaultProviderTest#classMethod",
+      "takagi.ru.monica.steam.SteamInventoryLiveTest#realMaFileEligibilityCheckReturnsInventoryOverview"
+    ],
+    "linuxNative": {
+      "tested": 41,
+      "failures": 0,
+      "skips": 0,
+      "methods": [
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#absent_peer_never_prepares_or_probes_and_background_rejects_manual_work",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#automatic_toggle_is_immediate_and_persisted_while_sync_holds_the_gate",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#batch_forget_removes_only_requested_pairs_and_persists_the_rest",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#cancellation_interrupts_a_snapshot_wait_and_does_not_replay_a_queued_sync",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#cancellation_is_visible_without_waiting_for_preparation_gate_and_stale_progress_cannot_restore_it",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#deletion_confirmation_does_not_wait_for_receive_gate_and_ignores_stale_answers",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#manual_connection_window_expires_when_the_peer_never_connects",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#manual_send_only_to_receive_only_runs_once_without_enabling_automatic_sync",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#passkey_diagnostics_do_not_start_sync_or_change_its_phase_and_close_idle_replica",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#passkey_notice_is_remembered_only_after_valid_confirmation_and_can_be_restored",
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#receiver_write_failure_reaches_sender_as_rejection_and_retry_completes",
+        "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#native_legacy_cache_is_derived_and_real_mismatch_is_identified",
+        "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#projection_keeps_known_algorithms",
+        "takagi.ru.monica.lansync.DeviceSelectedDatabaseTest#local_default_ignores_other_vaults_and_selected_target_is_isolated",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#activeAccountSelectionDoesNotCreateNewSyncRevision",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#concurrentEditsKeepBothValuesAndConverge",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#invalidSteamPayloadIsRejectedWithoutLeakingInput",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#lockedVaultDoesNotExportSteamSecrets",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#roundTripPreservesSteamFieldsFoldersAndUnknownDataWithoutDuplicating",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#sameSteamIdCopiesRemainIndependentAndRemoteDeletionDoesNotResurrect",
+        "takagi.ru.monica.lansync.DeviceSteamSyncTest#sharedLocalFolderWithBitwardenLinkCanPrepareAndTransfer",
+        "takagi.ru.monica.lansync.DeviceSyncModeTest#legacy_preferences_default_to_bidirectional_and_unknown_modes_are_rejected",
+        "takagi.ru.monica.lansync.DeviceSyncModeTest#protected_preferences_keep_direction_and_existing_pairing_on_reload",
+        "takagi.ru.monica.lansync.DeviceSyncModeTest#receive_only_native_exchange_needs_no_outgoing_vault_and_sends_no_content_key",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#cancelling_receive_review_does_not_merge_or_delete_and_can_be_retried",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#coordinator_blocks_first_send_for_restricted_room_keys_but_receive_only_skips_local_export",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#copied_protected_reference_reports_missing_key_without_replacing_it",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#external_passkey_copy_does_not_conflict_and_keeps_its_key_after_remote_deletion",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#legacy_passkey_without_cached_public_key_can_prepare_and_sign_on_receiver",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#local_passkey_with_stale_mdbx_folder_does_not_abort_preparation",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#locally_created_spki_passkey_can_prepare",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#metadata_attachment_bytes_survive_room_adoption_and_forwarding",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#mismatched_local_passkey_reports_record_and_reason",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#mixed_bulk_sync_preserves_new_trashed_secure_items_and_retries_without_duplicates",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#nonzero_passkeys_are_omitted_without_deleting_existing_copies_even_after_reopening_replica",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#opaque_extension_paths_do_not_become_replica_references",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#progress_keeps_the_complete_total_across_multiple_native_batches",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#received_notes_keep_plain_item_data_while_wallet_items_stay_sealed",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#receiving_deletions_waits_for_consent_and_keep_accepts_only_live_changes",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#reference_update_in_cose_keeps_the_local_spki_private_key",
+        "takagi.ru.monica.lansync.DeviceVaultProviderTest#standalone_items_history_links_and_trash_survive_real_native_exchange"
+      ]
+    },
+    "devices": {
+      "26": {
+        "cycle": "Delivery",
+        "groups": {
+          "saf": {
+            "methods": 5,
+            "seconds": 6.63,
+            "cycle": "Delivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "pressure": {
+            "methods": 1,
+            "seconds": 4.79,
+            "cycle": "Delivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "managed": {
+            "methods": 1,
+            "seconds": 10.75,
+            "cycle": "Delivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          }
+        },
+        "distinctMethods": 6,
+        "completedInvocations": 7,
+        "methods": [
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#completionDoesNotLoseMutationThatArrivedDuringBackup",
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#lockedAndBackgroundRequestsNeverCreateDocuments",
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#realEncryptedArchiveRoundTripsWithoutWebDavConfiguration",
+          "takagi.ru.monica.backup.SafBackupChildInstrumentedTest#grantedDirectChildCanBeWrittenAndVerified",
+          "takagi.ru.monica.backup.SafBackupChildInstrumentedTest#uncheckedTargetsAreRejectedBeforeAnyBytesAreWritten",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#managedArgonFallbackHonorsHeapAndNativeRetryPreservesVault"
+        ],
+        "originalMatrixApks": {
+          "takagi.ru.monica.modernformatfd": "e0469a3df888910514af0b994fd12b22e49be94f7ad4eb50c83c806c8062b52d",
+          "takagi.ru.monica.modernformatfd.test": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+        },
+        "settingsAndPackagesRestored": true
+      },
+      "35": {
+        "cycle": "IsolatedDelivery",
+        "groups": {
+          "saf": {
+            "methods": 5,
+            "seconds": 6.3,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "pressure": {
+            "methods": 1,
+            "seconds": 4.82,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "resources": {
+            "methods": 2,
+            "seconds": 5.15,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "hardware": {
+            "methods": 2,
+            "seconds": 52.71,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "qr-editor": {
+            "methods": 2,
+            "seconds": 22.07,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "ui": {
+            "methods": 72,
+            "seconds": 79.1,
+            "cycle": "FixtureRepair",
+            "testApkSha256": "581793e77cf053ac1e89fdeff521c9bde052cb1bc4df3aeb8423db1b44f00ecf"
+          },
+          "card-motion": {
+            "methods": 5,
+            "seconds": 38.37,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "dock-motion": {
+            "methods": 1,
+            "seconds": 4.34,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "list-motion": {
+            "methods": 4,
+            "seconds": 5.23,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "sync": {
+            "methods": 85,
+            "seconds": 54.8,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "storage": {
+            "methods": 19,
+            "seconds": 6.87,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "editor": {
+            "methods": 17,
+            "seconds": 36.86,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "system": {
+            "methods": 24,
+            "seconds": 38.45,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "locale-device": {
+            "methods": 5,
+            "seconds": 6.52,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "kdf-device": {
+            "methods": 6,
+            "seconds": 21.71,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "mdbx-secondary": {
+            "methods": 12,
+            "seconds": 11.11,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          },
+          "native-device": {
+            "methods": 5,
+            "seconds": 5.68,
+            "cycle": "IsolatedDelivery",
+            "testApkSha256": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+          }
+        },
+        "distinctMethods": 256,
+        "completedInvocations": 267,
+        "methods": [
+          "takagi.ru.monica.attachments.BitwardenAttachmentTransferTest#cancellationReturnsDownloadToPendingInsteadOfLeavingItStuck",
+          "takagi.ru.monica.attachments.BitwardenAttachmentTransferTest#corruptedSecondAttachmentRollsBackPartialCopiesAndPreservesTheSource",
+          "takagi.ru.monica.attachments.BitwardenAttachmentTransferTest#failedMoveRemovesTheIncompleteLocalCopyAndKeepsTheRemoteSource",
+          "takagi.ru.monica.attachments.BitwardenAttachmentTransferTest#officialAttachmentCanBePreviewedAndCopiedWithoutChangingTheSource",
+          "takagi.ru.monica.attachments.BitwardenAttachmentTransferTest#successfulMoveKeepsAttachmentBytesBeforeQueuingSourceDeletion",
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#completionDoesNotLoseMutationThatArrivedDuringBackup",
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#lockedAndBackgroundRequestsNeverCreateDocuments",
+          "takagi.ru.monica.backup.FolderBackupInstrumentedTest#realEncryptedArchiveRoundTripsWithoutWebDavConfiguration",
+          "takagi.ru.monica.backup.SafBackupChildInstrumentedTest#grantedDirectChildCanBeWrittenAndVerified",
+          "takagi.ru.monica.backup.SafBackupChildInstrumentedTest#uncheckedTargetsAreRejectedBeforeAnyBytesAreWritten",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#aSecondUnauthorizedResponseIsReturnedWithoutAnotherRefreshOrApiReplay",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#anIoFailureAfterReceivingAWriteDoesNotRestartTheOperationOrRefresh",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#attachmentContextCanBePreparedFromMainWithoutQueryingRoomOnMain",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#concurrentOldBearerRequestsShareOneRefreshAndPublishRotatedRoomCredentials",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#lateRefreshCannotPublishAcrossGlobalLockAndUnlockEvenWhenTheRowIsUnchanged",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#lateRefreshCannotReplaceTheLocallyReopenedVaultAfterAnAccountLock",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#modernAccountKeysSurviveLoginStoredRestoreAndPasswordUnlock",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#serviceUnavailableOnAWriteDoesNotRestartTheOperationOrRefresh",
+          "takagi.ru.monica.bitwarden.BitwardenAuthenticatedRepositoryInstrumentedTest#syncPersistsFallbackIdentityBeforeUploadAndDoesNotMarkIncompletePullSuccessful",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#blobPartialAndFutureTypesNeverReplaceAnExistingProjectionOrCreateEmptyEntries",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#cancelledIdentityPublicationDoesNotCacheAProfile",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#changedTransportRejectsLateProfileWithoutReplacingIdentity",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#corruptEncryptedFieldsCannotReplaceReadableDataOrAcceptTheirRevision",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#explicitArchiveAndUnarchiveUseExistingPendingIntentAndPreserveUnknownFields",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#freshRemoteRevisionDoesNotReplaceOriginalEditAuthorizationAndConflictKeepsUnknownData",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#incompleteLoginAcknowledgmentKeepsPendingArchiveOriginalSourceAndEditUntilRetry",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#incompletePullPersistsVerifiedIdentityButPreservesSuccessTimeDirtyAndUnreadableRows",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#incompleteSecureItemAcknowledgmentKeepsOriginalSourceAndDirtyState",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#invalidOrChangedProfileDoesNotPublishIdentityOrProjectRecords",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#loginEditRetainsArchivedStateHistoryAndUnknownDataThroughColdPull",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#lostCreateRebindsWithoutPostingAgainAndKeepsExplicitHistoryClear",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#malformedSyncNeverTriggersDeletionAndFailedPutKeepsLocalChanges",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#modernFieldAndSealedItemKeysSurviveSyncEditAndFreshServiceRead",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#newLegacyLoginWithWrappingKeyIdAndPerItemKeyIsPulled",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#noteCardAndIdentityEditsUseSameDocumentLayerAndKeepArchiveAndUnknownSections",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#partialCompoundContentRetainsCompleteLocalFieldsAndRevision",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#partialTypeOneSshRetainsTheCompleteLocalCredentialAndOriginalRevision",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#pendingCreateReconciliationValidatesNullBlankAndMalformedCachedIdentity",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#personalItemKeyEditKeepsEnvelopeAndEveryCustomFieldReadable",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#queuedLostCreateCannotBypassReadbackOrReplayInImplicitPass",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#revocationBetweenSourceReadAndPutKeepsLocalEditAndDoesNotSendMutation",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#revokedIdentityPublicationRollsBackBeforeAnyRecordMutation",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#sealedConflictRevocationAndCorruptEnvelopeRetainSourceAndPendingEdit",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#sealedCrossVaultCopiesAreBlockedBeforeDestinationWritesAndSameAccountMoveRemainsAllowed",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#sealedSourcesKeepPendingBaselineAndLatestObservationAndRejectAccountOrEnvelopeSwap",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#serverNormalizingEmptyFieldsAndLegacyPrimaryUriRetiresOnlyConfirmedEdit",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#sessionRevocationAfterPutCannotPublishAcknowledgmentOrRetirePendingEdit",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#staleIdsReuseResolvedAccountForLoginNoteCardAndIdentityAcknowledgments",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#syncIssuesIdentifyBrokenItemsAndVerifiedTitlesThenClearOnSuccessfulRetry",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#syncIssuesIdentifyEachFailedUploadAndKeepPendingEditsUntilRetry",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unauthenticatedOrInvalidTextCoreFieldsNeverReachLocalOrRemoteWrites",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unknownExplicitCreateReceiptIsNeitherReplayedNorConsumedByImplicitUpload",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unreadableCustomFieldBaselineBlocksUploadWithoutChangingLocalOrRemoteData",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unreadableFolderAndSendFieldsReportFailureAndRetainPreviousData",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unreadableOrAmbiguousCreateReadbackNeverSendsAnotherPost",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#unsupportedCustomFieldFormatRetainsPreviousRecordAndReportsUnsupported",
+          "takagi.ru.monica.bitwarden.BitwardenCipherDocumentInstrumentedTest#wrongWrappingKeyIdReportsIncompleteSyncAndRetainsReadableLocalData",
+          "takagi.ru.monica.bitwarden.BitwardenOrganizationSyncTest#editsUseOrganizationItemKeyAndPreserveCollectionsWhileReadonlyAndHttpFailuresStayPending",
+          "takagi.ru.monica.bitwarden.BitwardenOrganizationSyncTest#importsPersonalAndTwoTeamsWithAllSupportedCipherTypesAndAttachmentMetadata",
+          "takagi.ru.monica.bitwarden.BitwardenOrganizationSyncTest#missingOrganizationKeysPreserveCachedDataAndPersonalSyncThenRecoverWithoutDuplicates",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#accountAndGlobalLockRejectMutationAndCorruptResponseCannotClearPendingState",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#atomicOfflinePasswordTransitionsKeepAtoBtoAtoBAndDedupeOnlySameTransition",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#clearAfterLostPostSurvivesStoreRecreationAndRebinding",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#clearAfterPasswordChangeCannotResurrectOldPasswordOnNextUpload",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#currentFieldsRetainRawValuesAndRulesWhileHiddenHistoryRequiresMdk",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#delayedOldCleanRefreshCannotReplaceHistoryOfNewRevision",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#dirtyRefreshAndStaleEditorNeverOverwriteHistoryOrPassword",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#exactDuplicateDeleteAndClearRemainDirtyUntilAcknowledged",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#explicitlyHiddenOrganizationHistoryCannotBeImportedOrPrepared",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#freshProjectionPreservesDuplicateIdsAndLateDeleteAcrossAcknowledgment",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#importsAllRemoteOccurrencesAsMdkAndRepeatRefreshDoesNotDuplicateRows",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#lateUploadAcknowledgementPreservesNewerClearAndAdvancesOnlyBaseline",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#migration81To82RetainsOldSecureItemsAndAddsHistoryWithCascade",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#missingCreateHistoryEchoCannotResurrectClearMadeWhilePosting",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#nativeCreateTransmitsOfflineHistoryAndLateClearRemainsPending",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#nativeHistoryComponentShowsHidesCancelsDeletesAndClearsStoredHistory",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#offlineTransitionsRetainOpaqueWireAndRepeatedHiddenOccurrences",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#organizationHistoryUsesCipherVisibilityDefaultsAndStillEnforcesReadOnly",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#swappingSealedHistoryPayloadBetweenEntriesIsRejected",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#unboundHistoryDeletionRetainsOtherOccurrenceAcrossLostPostAndRebind",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#uncertainCreateRebindMergesEveryLocalHistoryOccurrence",
+          "takagi.ru.monica.bitwarden.BitwardenPasswordHistoryStoreInstrumentedTest#vaultLockThenUnlockCannotAuthorizeOldUploadOrDelete",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#capturedSendCleanupPreservesDirtyNewAndUnreadableRows",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#cleanupRetirementRollsBackFolderAndCipherDeletesTogether",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#currentFullSyncPublishesFoldersAndReadableEncryptedSend",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#folderMutationRetirementRollsBackAndDoesNotContinueIntoCleanup",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#revokedFolderPublicationCannotInsertOrReportSuccess",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#sendCapturedBeforeTransportChangeCannotPublishUnderNewConfiguration",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#sendCleanupRetirementRestoresOriginalEncryptedEnvelope",
+          "takagi.ru.monica.bitwarden.BitwardenSyncPublicationInstrumentedTest#sendUpsertRetirementRestoresOriginalEncryptedEnvelope",
+          "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#actualQueueLockRemovesPrivateRowsAndIssueSheetAndRejectsLateReports",
+          "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#actualSettingsOpensLiveQueueCountsChangeAndRetryTargetsOnlyItsAccount",
+          "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#durableAttachmentIntentListsOnlyExactLiveOwnerAndDisappearsAfterPromotion",
+          "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#queueResolvesSealedSendTitleAndNeverFallsBackToUnreadableRawName",
+          "takagi.ru.monica.bitwarden.BitwardenSyncQueueInstrumentedTest#roomQueueIncludesRealDirtyRowsAndOperationsAndIsolatesCollidingLocalIds",
+          "takagi.ru.monica.credentialexchange.BitwardenUnreadableFieldsInstrumentedTest#badCorePasswordStillFailsAndRetainsThePreviousLocalRecordAndSourceRevision",
+          "takagi.ru.monica.credentialexchange.BitwardenUnreadableFieldsInstrumentedTest#changedRevisionRetainsLocalReadableFieldsAndBlocksAllUploadOfPartialRecord",
+          "takagi.ru.monica.credentialexchange.BitwardenUnreadableFieldsInstrumentedTest#freshAndRepeatedSyncImportReadableLoginAndRetainOriginalCiphertext",
+          "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest#androidUriParserUsesExplicitTypeInsteadOfIssuer",
+          "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest#keepassSaveAndNativeReloadPreserveOrdinaryTotpWithSteamIssuer",
+          "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest#localDisplayDoesNotRewriteAnOrdinarySteamNamedRecord",
+          "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest#nonDefaultTotpRoundTripsThroughBitwardenAndQrPayloads",
+          "takagi.ru.monica.credentialexchange.OtpTypeAuthorityDeviceTest#realEditorCorrectionSavesAndReopensAsNumericTotp",
+          "takagi.ru.monica.lansync.NearbyMetadataAssetsInstrumentedTest#native_to_room_to_another_native_vault_forwards_real_metadata_files",
+          "takagi.ru.monica.lansync.NearbySyncNativeInstrumentedTest#receiveOnlyDoesNotSendVaultArtifactsOrContentKey",
+          "takagi.ru.monica.lansync.NearbySyncNativeInstrumentedTest#receiveOnlyListenerDoesNotRequireOrSendVaultArtifactsOrContentKey",
+          "takagi.ru.monica.localization.AllLocalesInstrumentedTest#androidCanReadAndFormatEveryStringInEveryLanguage",
+          "takagi.ru.monica.localization.AllLocalesInstrumentedTest#compiledSeparatorsAndAutoTypeTokensArePreservedInEveryLanguage",
+          "takagi.ru.monica.localization.AllLocalesInstrumentedTest#everyLanguageCanBeSelectedPersistedAndResolved",
+          "takagi.ru.monica.localization.AllLocalesInstrumentedTest#russianPluralsFollowAndroidQuantityRules",
+          "takagi.ru.monica.localization.ConfigurationStringsInstrumentedTest#alreadyRegisteredCallbackAndCachedLabelUseTheNewLanguage",
+          "takagi.ru.monica.localization.ConfigurationStringsInstrumentedTest#openQrTemplateErrorRetranslatesWithoutReadingThePasswordAgain",
+          "takagi.ru.monica.localization.TechnicalIdentifiersInstrumentedTest#protocolsTemplatesAndFormatNamesRemainUsableInEveryPackagedLocale",
+          "takagi.ru.monica.passkey.hardware.HardwareBrowserTrustDeviceTest#actualBrowserRowGrantsAndRevokesOnlyHardwareOriginAccess",
+          "takagi.ru.monica.passkey.hardware.HardwareBrowserTrustDeviceTest#returningFromSettingsRevalidatesPreviouslyAcceptedProviderRequest",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#attestationNoneRemovesIdentifyingStatementAndAaguid",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#authenticatorCannotReturnCredentialOutsideAllowList",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#browserSuppliedHashIsUsedUnchangedAndNoFabricatedClientDataReturned",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#cborRejectsDuplicateKeysTruncationOversizedAndDeeplyNestedData",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#ctap20UsesOneUnscopedPinTokenRequestWithoutFallbackRetry",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#digitalAssetLinksRequireBothPackageAndCertificateAndRelation",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#hidReportUsageDoesNotSelectKeyboardOrOtpInterface",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#incorrectPinDoesNotRetryOrReachMakeCredential",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#invalidPinAndUnsupportedRequestsFailBeforeDeviceMutation",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#readOnlyCredentialManagementEnumeratesRpAndAccountsWithoutResetOrDelete",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#realPackedAttestationAndAssertionVerifyForPinProtocolsOneAndTwo",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#requiredVerificationAndResidentKeyAreCheckedBeforeGeneratingCredential",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#setAndChangePinReachPeerOnceAndOldPinStopsWorking",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#trustedWebOriginsRequireHttpsRpRelationshipAndNonPublicSuffix",
+          "takagi.ru.monica.passkey.hardware.HardwareProtocolTest#wrongRpHashAndMissingUserVerificationCannotReturnSuccess",
+          "takagi.ru.monica.passkey.hardware.HardwareProviderTest#fakeDelegatedOriginWithMonicaCertificateIsRejected",
+          "takagi.ru.monica.passkey.hardware.HardwareProviderTest#forwardingPreservesFrameworkCallerAndHashAndRejectsPlatformOnlyOrMissingRequests",
+          "takagi.ru.monica.passkey.hardware.HardwareProviderTest#frameworkCreateRequestSuppliesTrustedCallerAndHashRatherThanIntentExtras",
+          "takagi.ru.monica.passkey.hardware.HardwareProviderTest#frameworkResponsesPreserveHardwareWebauthnJsonAndCancellationType",
+          "takagi.ru.monica.passkey.hardware.HardwareRegistrationFlowTest#completedHardwareResponseReturnsToFrameworkWithoutSoftwareWrite",
+          "takagi.ru.monica.passkey.hardware.HardwareRegistrationFlowTest#hardwareSelectionSurvivesRecreationAndCancellationWithoutSoftwareWrite",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#committedCreateReadbackFailureRetriesWithoutDuplicateAndFinalizesSyncStatus",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#editRetainsAttachmentsAndSupportsDeltaSyncRevertAndSnapshotRestore",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#externalCommitRejectsStaleFormAndLeavesRoomAndNativeUntouched",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#groupedSaveUsesOneCommitAndNativeTombstoneForRemovedCredential",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#lockBackgroundAndDisposedScreenCannotSaveLateDraft",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#newCredentialRowsAreCreatedTogetherWithoutRoomAssignedNativeIds",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#newNativeEditorRecordUsesStableIdentityMarkerArchiveAndPreservesPeerExtensions",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#noOpSaveCreatesNoCommitAndUnknownTypeIsRejected",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#regularEditorReadsOriginalAndSavesOneNativeCommitWithOpaqueFields",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#reopenedEditorRecoversCommittedCreateAndKeepsLaterPeerChange",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#repositoryActionsPreserveExtensionsRejectStaleAndRestoreNativeTombstone",
+          "takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest#revocationDuringCommittedReadbackDoesNotRetainOrPublishLatePayload",
+          "takagi.ru.monica.repository.PasskeyMdbxTransferTest#nativeRandomIdentityUnknownExtensionsAndColdReadSurviveMove",
+          "takagi.ru.monica.repository.PasskeyMdbxTransferTest#unavailableMismatchedBoundAndRestrictedKeysLeaveBothStoresUntouched",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#duplicateFieldsAbortCompatibilityKeePassCopyAndRetainSource",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#duplicateFieldsAbortNativeKeePassCopyAndRetainSource",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#localCopyRetainsEmptyFieldsAndHistory",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#mixedCopyToBitwardenMaterializesFieldsAndHistory",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#mixedCopyToKeePassWritesProtectedAndEmptyFieldsToTheFile",
+          "takagi.ru.monica.repository.Pr201CopyFieldsTest#mixedCopyToNativeKeePassPreservesFieldsAndPlainPassword",
+          "takagi.ru.monica.repository.Pr201TransferSafetyTest#incomingNativeUuidReferenceRetainsSourceAndDoesNotWriteTarget",
+          "takagi.ru.monica.repository.Pr201TransferSafetyTest#lockingAfterPreflightPreservesTheOriginalFile",
+          "takagi.ru.monica.repository.Pr201TransferSafetyTest#nativeHistoryWithoutPasswordStillReportsLossForLocalAndBitwardenCopies",
+          "takagi.ru.monica.repository.Pr201TransferSafetyTest#sourceRevisionChangeAfterCopyRetainsUnchangedSelectedRow",
+          "takagi.ru.monica.repository.Pr201TransferSafetyTest#standardOtpDoesNotBlockAnUnrelatedNativeMove",
+          "takagi.ru.monica.repository.ReviewedKeePassHistoryTransferTest#changingHistoryAfterReviewPreventsAnyWrite",
+          "takagi.ru.monica.repository.ReviewedKeePassHistoryTransferTest#copyKeepsSourceAndRestoresProtectedHistoryFromIndependentTarget",
+          "takagi.ru.monica.repository.ReviewedKeePassHistoryTransferTest#moveRetiresSourceOnlyAfterProtectedHistoryReadback",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#androidAndNativeDerivationsMatchAllIndependentVectorsWithMeasuredDurations",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#argonPasswordResetAndAuthorizedResetAlwaysWrite600k",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#argonWrongPasswordCancellationAndLockKeepOriginalBytes",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#legacyLoginAutomaticallyUpgradesAndFreshManagerReadsTheSameMdkAndCiphertext",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#lockAtTheFinalCommitGatePreventsCredentialAndRecoveryWrites",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#managedArgonFallbackHonorsHeapAndNativeRetryPreservesVault",
+          "takagi.ru.monica.security.LocalPasswordUpgradeInstrumentedTest#unknownStoredProfileCannotFallBackToLegacyOrWriteReplacement",
+          "takagi.ru.monica.ui.PasswordOtpEditorTest#addContentMenuDoesNotOfferDefaultAuthenticator",
+          "takagi.ru.monica.ui.PasswordOtpEditorTest#qrEditorOffersOptionalContentOnDemandAndReopensSavedContent",
+          "takagi.ru.monica.ui.PasswordQrBarcodeSheetTest#reopeningReadsCurrentTemplateValuesAndMissingSecretsShowError",
+          "takagi.ru.monica.ui.PasswordQrBarcodeSheetTest#savedPasswordCardDirectlyOpensQrAndBarcodeWithoutChangingStoredFields",
+          "takagi.ru.monica.ui.PasswordQrBarcodeSheetTest#unsupportedBarcodeKeepsUnicodeContentAndCanReturnToQrInDarkLargeText",
+          "takagi.ru.monica.ui.ProjectCredentialEditorTest#conflictingUrlRuleCopiesBlockSaveWithoutChangingStoredData",
+          "takagi.ru.monica.ui.ProjectCredentialEditorTest#identicalUrlRuleCopiesRemainEditableAndPreserveCredentials",
+          "takagi.ru.monica.ui.ReviewedTransferDialogTest#backingOutDoesNotCreateATarget",
+          "takagi.ru.monica.ui.ReviewedTransferDialogTest#keepingWritesHistoryAndLeavesOriginal",
+          "takagi.ru.monica.ui.ReviewedTransferDialogTest#omissionDoesNotRunThePreservationWriter",
+          "takagi.ru.monica.ui.ReviewedTransferDialogTest#removingTheLockedHostDoesNotCreateATarget",
+          "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest#authenticatorCardUsesSharedCompactTouchMenuWithLiveActionsAndHotpRule",
+          "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest#codeViewerBottomSheetHandlesMidFlightQrFormatReversalAndActiveFormatSave",
+          "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest#multiAccountPasswordRowsIsolateRevealStateAndClearOnVaultLock",
+          "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest#passwordHideRemovesPlaintextOnFrameZeroWhileMenuNeverExposesSecret",
+          "takagi.ru.monica.ui.components.DetailDesignMotionAndCodeSheetTest#qrContentBlockSheetHandlesUnsupportedCode128AndDismissesOnVaultLock",
+          "takagi.ru.monica.ui.screens.AutofillSettingsBehaviorDeviceTest#authenticationParentControlsVisibilityWithoutChangingRetentionChoice",
+          "takagi.ru.monica.ui.screens.AutofillSettingsBehaviorDeviceTest#regroupedSwitchesPersistIndependentlyAndDoNotRewriteSourceScopes",
+          "takagi.ru.monica.ui.screens.AutofillSettingsBehaviorDeviceTest#systemAndManagementRowsKeepTheirDestinationsAndCallbacks",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#backAndLockRemoveDraftWithoutRetainingPasswords",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#createPageKeepsOriginalOptionsAndDoesNotSubmitInvalidPassword",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#distinctNamedDatabasesKeepOriginalBytesAndNativeMetadata",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#keepassLongPressReordersWithoutOpeningAndSurvivesRoomReopen",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#keyFileOnlyCreationRequiresOriginalKeyAndKeepsNativeDefaults",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#mdbxLongPressReordersWithoutOpeningAndSurvivesRoomReopen",
+          "takagi.ru.monica.ui.screens.DatabaseFormPagesTest#wrongExternalPasswordStaysOnFormThenCorrectPasswordOpensOriginalFile",
+          "takagi.ru.monica.ui.screens.KeePassManagementUiTest#hubKeepsSupportedSourcesAndHidesUnsupportedGoogleDrive",
+          "takagi.ru.monica.ui.screens.KeePassManagementUiTest#realManagerRoutesToLocalCreateAndBothCloudForms",
+          "takagi.ru.monica.ui.screens.MdbxExpressiveUiTest#unlockMethodSelectionRetainsAccessibleSelectedState",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#clickRendersIntermediateThumbPositionsBeforeSettling",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#discreteSelectionDoesNotRepeatHapticsAndHonorsTheGlobalSwitch",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#externallyLoadedModeKeepsItsMeaningAndCorrectPosition",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#heldDragMovesWithinADetentReversesAndAnimatesRelease",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#keyboardMovesBetweenDetents",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#physicalDragSelectsAllThreeDetents",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#reducedMotionKeepsSparklesStatic",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#reducedMotionStillFollowsFingerAndCancelSnapsWithoutExtraFeedback",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#remoteCreationKeepsOnlyThreeModesDuringDragAndAccessibilitySelection",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#rtlMirrorsTheSliderWithoutChangingModeMeaning",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#sparkleFramesChangeOnlyOnTheFilledSide",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#threeModeColorsAndLargeTextRenderInBothThemes",
+          "takagi.ru.monica.ui.screens.MdbxTigaSliderTest#verticalSwipeScrollsTheFormWithoutChangingSecurityMode",
+          "takagi.ru.monica.ui.screens.SettingsSearchDockInsetsTest#dockUsesEveryCurrentImeInsetThroughOpenCloseAndReopen",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#backClosesSearchBeforeDelegatingToTheParentPage",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#bottomSearchExpandsThroughAnIntermediateWidthInTheProductionHostPolicy",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#compactResultsOmitSummaryAndRedundantPrefixAndScrimDismissesSearch",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#destructiveResultOnlyLocatesTheOriginalEntry",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#emptyFocusedSearchAndWhitespaceCanBeClosedWithoutLeavingSettings",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#everyDefinitionIsSearchableInEverySupportedLanguageWithoutReadingUserData",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#licenseSearchOpensRealSubpageAndReturnsToQuery",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#ordinaryUserShowsPlusHeroAndGatesPaidSecurityOverviewAcrossEntries",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#plusUserSwapsHeroToSecurityAnalysisAndAllowsSearchNavigation",
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#searchBackArrowRemainsReachableInDarkNarrowLargeText",
+          "takagi.ru.monica.ui.screens.SettingsSearchListMotionTest#firstQueryMovesThePanelInAndClearingItImmediatelyRetiresItsControls",
+          "takagi.ru.monica.ui.screens.SettingsSearchListMotionTest#rapidTypingUsesTheLatestResultsInsteadOfQueuingOldQueries",
+          "takagi.ru.monica.ui.screens.SettingsSearchListMotionTest#reducedMotionPlacesTheSurvivingResultImmediately",
+          "takagi.ru.monica.ui.screens.SettingsSearchListMotionTest#retainedResultMovesThroughAnIntermediatePositionAndKeepsItsIdentity",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#keePassAdvancedCryptoExpansionRevealsRealOptionsAndShieldsCollapse",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#keePassCreateRisingSheetEntersThroughIntermediateFramesAndUnmountsFormImmediatelyOnBack",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#keePassCreateRisingSheetSnapsImmediatelyWithoutVeilOnLockAndReducedMotion",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#keePassManagementCardExpansionMovesSiblingInLockstepAndShieldsCollapse",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#keePassSourceSheetOverlayHandoffFiresCreateAndBlocksClicksWhenNonInteractive",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#localVaultSpringsAnimateEvenWhenGlobalLookaheadReduceAnimationsIsTrue",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#mdbxManagementCardExpansionMovesSiblingInLockstepAndShieldsCollapse",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#mdbxUnlockMethodExpansionAnimatesSelectsAndCollapsesCleanly",
+          "takagi.ru.monica.ui.screens.VaultGroups237MotionTest#tigaSelectorRemovesBottomDescriptionAndAnimatesPaletteUnderMainActivityLocals",
+          "takagi.ru.monica.ui.screens.VaultManagementMotionDeviceTest#disablingMotionDuringExpansionSettlesWithoutLeavingHiddenControls",
+          "takagi.ru.monica.ui.screens.VaultManagementMotionDeviceTest#expansionAndReversalMoveFollowingContentThroughIntermediateFrames",
+          "takagi.ru.monica.ui.screens.VaultManagementMotionDeviceTest#landscapeRtlLargeTextKeepsBothSourceListsAndActionsReachable",
+          "takagi.ru.monica.ui.screens.VaultManagementMotionDeviceTest#tigaSelectedModeRetainsOriginalLightAndDarkPalette",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#changingCredentialsBackDoesNotRestoreOldConnection",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#dismissedPendingConnectionCannotPublishOrBrowse",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#endpointEditRevokesStaleActionsAndReconnectsAtRoot",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#inFlightFolderCreationStaysOnOriginalServerAndCannotPublishAfterEdit",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#lateConnectionFailureCannotOverwriteReconnectionWithSameCredentials",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#lateDirectoryListingCannotRestoreOldPathAfterEndpointEdit",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#passwordEditRequiresRootReconnect",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#staleAttachConfirmationCannotUseEditedConnection",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#staleDatabaseCreationConfirmationCannotUseEditedConnection",
+          "takagi.ru.monica.ui.screens.WebDavBrowserConnectionTest#usernameEditRequiresRootReconnect",
+          "takagi.ru.monica.ui.settings.SettingsSecurityPullCardMotionTest#largeTextInANarrowColumnStillGrowsFromItsMeasuredRestingHeight",
+          "takagi.ru.monica.ui.settings.SettingsSecurityPullCardMotionTest#tinyPullAndReverseFollowTheFingerWithoutAnInitialHeightJump",
+          "takagi.ru.monica.ui.settings.SettingsSecurityPullSharedMotionTest#sharedShieldAndTitleStayVisibleInANarrowRtlCardAtDoubleFontSize",
+          "takagi.ru.monica.ui.settings.SettingsSecurityPullSharedMotionTest#singleShieldAndTitleTravelThroughIntermediatePositionsAndRetrace",
+          "takagi.ru.monica.ui.settings.SettingsSecurityPullSharedMotionTest#traditionalChineseTwoLineTitleClearsTheShieldThroughTheWholePull"
+        ],
+        "originalMatrixApks": {
+          "takagi.ru.monica.modernformatfd": "e0469a3df888910514af0b994fd12b22e49be94f7ad4eb50c83c806c8062b52d",
+          "takagi.ru.monica.modernformatfd.test": "63b36cb5bcabbcad53aab3c026743a399ed61e12114ea21a15d98450995231f0"
+        },
+        "settingsAndPackagesRestored": true
+      }
+    },
+    "referenceMatrix": "IsolatedDelivery",
+    "uiFixtureRepair": {
+      "passed": true,
+      "appUnchanged": true,
+      "appSha256": "e0469a3df888910514af0b994fd12b22e49be94f7ad4eb50c83c806c8062b52d",
+      "singleAndroidTestSourceChanged": true,
+      "sourcePath": "app/src/androidTest/java/takagi/ru/monica/ui/screens/SettingsSearchInstrumentedTest.kt",
+      "sourceSha256": "c9eecfdf31b06f1a8eb85bc039067b755bfed3b406ec90661e6c9a64ff3d6133",
+      "originalSourceSha256": "3eed20a1bd4b84315444582be75fa324a04f72a36a0257fb185aa411fbaa1eb6",
+      "runtimeTree": "bd43ef1d8debc57b6176c514df7214f8c7a0290c",
+      "buildSeconds": 81.6,
+      "testApkSha256": "581793e77cf053ac1e89fdeff521c9bde052cb1bc4df3aeb8423db1b44f00ecf",
+      "commit": "https://github.com/Monica-Pass/Monica-Fdroid/commit/ffc05979b01507f361c8285aa0c7fbda4cbaf99b"
+    },
+    "largestTestedUiSet": 72,
+    "images": {
+      "qr-sheet.png": {
+        "sha256": "8ac15339ad64cf5d99ca28d9901c98bc271a4bc5a5589ceea4e1720fd57cde5f",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "format": "QR Code",
+        "exactFixtureBytesIncludingSpaces": true
+      },
+      "barcode-sheet.png": {
+        "sha256": "968d01933bfef7a4dc8b234617a5bdce070b2b3475cd131cebc240a8ac62b4be",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "format": "Code 128",
+        "exactFixtureBytesIncludingSpaces": true
+      },
+      "settings-search-back-dark-large.png": {
+        "sha256": "1596f54d120cf5bc8caef7b7713fa934ff77ec5b43dbcefca43c5a979f552a18",
+        "pixels": [
+          560,
+          1038
+        ]
+      },
+      "tiga-dark-large-POWER.png": {
+        "sha256": "c2952dc3c6f7625ee3047e04ae6f5f5707ec8b16e045da052f1c6e0a0dbe6bc0",
+        "pixels": [
+          560,
+          547
+        ]
+      }
+    },
+    "upgrade": {
+      "identity": "Local control pair, not the F-Droid store signer",
+      "versions": [
+        "1.0.333",
+        "1.0.334"
+      ],
+      "codes": [
+        "41",
+        "42"
+      ],
+      "signer": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+      "r8": true,
+      "sha256": [
+        "e6122c617cd03659503c0b5ea6ea74b12f9a837fb75db059735240b83004976f",
+        "692f945cc7b5173c9ddd2406952f23a330d0fcbcd9f25138d7e1e4f4426e8f6c"
+      ],
+      "mappingSha256": "8bddd8bbef06a49ac3fef88b92fb9eda5fc96193dbc1d00eba04eb45fb571c52",
+      "sameInstallAndUid": true,
+      "backupOnlyRecordRemovedOn333": true,
+      "oldPasswordAndOldEditAndNewWrite": true,
+      "imported": 1,
+      "skipped": 0,
+      "failed": 0,
+      "newProcessReadAllThree": true,
+      "ci": null
+    },
+    "metadataReadiness": {
+      "ci": "https://github.com/Monica-Pass/Monica-Fdroid/actions/runs/48246811032",
+      "localScripts": [
+        "scripts/check-fdroid-release.py",
+        "scripts/test_fdroid_release.py"
+      ],
+      "localTests": 6
+    },
+    "initialIntegratedBatch": {
+      "matrix": {
+        "26": 0,
+        "35": 1
+      },
+      "failures": {
+        "hardware": [
+          [
+            "takagi.ru.monica.passkey.hardware.HardwareRegistrationFlowTest#hardwareSelectionSurvivesRecreationAndCancellationWithoutSoftwareWrite",
+            -2
+          ]
+        ],
+        "list-motion": [
+          [
+            "takagi.ru.monica.ui.screens.SettingsSearchListMotionTest#reducedMotionPlacesTheSurvivingResultImmediately",
+            -2
+          ]
+        ]
+      },
+      "environment": "Concurrent independent preview launch, rotation changes and preview uninstall on the same device; subsequent tests use separate devices and a dedicated ADB server.",
+      "unchangedApkComparisons": [
+        {
+          "cycle": "RootProbe1",
+          "exit": 0,
+          "groups": [
+            [
+              "saf",
+              true
+            ],
+            [
+              "pressure",
+              true
+            ],
+            [
+              "resources",
+              true
+            ],
+            [
+              "hardware",
+              true
+            ],
+            [
+              "list-motion",
+              true
+            ]
+          ],
+          "logBytes": 62736,
+          "settingsAndPackagesRestored": true
+        },
+        {
+          "cycle": "RootProbe2",
+          "exit": 0,
+          "groups": [
+            [
+              "saf",
+              true
+            ],
+            [
+              "pressure",
+              true
+            ],
+            [
+              "resources",
+              true
+            ],
+            [
+              "hardware",
+              true
+            ],
+            [
+              "list-motion",
+              true
+            ]
+          ],
+          "logBytes": 63397,
+          "settingsAndPackagesRestored": true
+        },
+        {
+          "cycle": "RootProbe4",
+          "exit": 0,
+          "groups": [
+            [
+              "saf",
+              true
+            ],
+            [
+              "pressure",
+              true
+            ],
+            [
+              "resources",
+              true
+            ],
+            [
+              "hardware",
+              true
+            ],
+            [
+              "list-motion",
+              true
+            ]
+          ],
+          "logBytes": 63652,
+          "settingsAndPackagesRestored": true
+        }
+      ],
+      "abortedBeforeInstrumentation": 1,
+      "retryScope": "Full API 35 matrix isolated from the preview; see isolatedMatrix for its remaining failure. API 26 retains its original tested pair."
+    },
+    "isolatedMatrix": {
+      "exitByDevice": {
+        "26": 0,
+        "35": 1
+      },
+      "uiStarted": 72,
+      "uiPassed": 71,
+      "uiFailures": [
+        [
+          "takagi.ru.monica.ui.screens.SettingsSearchInstrumentedTest#backClosesSearchBeforeDelegatingToTheParentPage",
+          -2
+        ]
+      ],
+      "allOtherGroupsPassed": true
+    }
+  }
+}

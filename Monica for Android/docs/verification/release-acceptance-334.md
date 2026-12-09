@@ -1,5 +1,7 @@
 # Monica Android 1.0.334 候选版本验收
 
+> 后续：[保留新 UI 的修复验收](release-gate-repairs-334.md)记录了后续候选的完整 JVM、lint、设备及 333 覆盖升级。本页保留旧候选和当时的失败。
+
 **结论：普通版从已发布的 333 直接升级到正式签名的 334 通过。F-Droid 从 333 源码标签构建的同签名本地升级通过。两版整版不予放行：完整 JVM 和 lint 门禁均失败。** 没有更改产品、原有测试断言或 lint baseline 来获得通过，也没有创建发布或标签。
 
 验收对象是已经接入七组正式 UI 和动效的[普通版提交](https://github.com/Monica-Pass/Monica/commit/8e2ffb96d26323eb97bbcf269bbdc5a91c873ab4)及 [canonical F-Droid 提交](https://github.com/Monica-Pass/Monica-Fdroid/commit/96b8b7c769f7620c3fafdd9b578e6dd277d68e81)。对照 [普通版 V1.0.333](https://github.com/Monica-Pass/Monica/releases/tag/V1.0.333) 和 [F-Droid v1.0.333](https://github.com/Monica-Pass/Monica-Fdroid/releases/tag/v1.0.333)；相对旧版两仓分别有 579、575 个应用源码/资源/测试路径变动。
