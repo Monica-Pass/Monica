@@ -795,7 +795,7 @@ fun SettingsScreen(
                             subtitle = if (isCheckingUpdate) {
                                 screenStrings.get(R.string.update_check_checking)
                             } else {
-                                screenStrings.get(R.string.update_check_subtitle)
+                                null
                             },
                             onClick = startUpdateCheck,
                             trailingContent = {
@@ -821,6 +821,7 @@ fun SettingsScreen(
                     SettingsItemWithSwitch(
                         icon = Icons.Default.Update,
                         setting = Setting.UPDATE_AUTO_CHECK,
+                        subtitle = null,
                         checked = updateState.preferences.autoCheckEnabled,
                         enabled = updateState.loaded,
                         onCheckedChange = { updateController?.setAutoCheckEnabled(it) },
@@ -1253,7 +1254,7 @@ internal fun ScreenshotProtectionSettingsItem(
 fun SettingsItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     setting: Setting,
-    subtitle: String = setting.summary(),
+    subtitle: String? = setting.summary(),
     onClick: () -> Unit,
     iconTint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
     trailingContent: (@Composable () -> Unit)? = null,
@@ -1297,11 +1298,13 @@ fun SettingsItem(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = subtitleColor
-                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = subtitleColor
+                    )
+                }
             }
             
             if (trailingContent != null) {
@@ -1324,7 +1327,7 @@ fun SettingsItem(
 fun SettingsItemWithSwitch(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     setting: Setting,
-    subtitle: String = setting.summary(),
+    subtitle: String? = setting.summary(),
     checked: Boolean,
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
@@ -1374,15 +1377,17 @@ fun SettingsItemWithSwitch(
                         LocalContentColor.current.copy(alpha = 0.38f)
                     }
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (enabled) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                    }
-                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (enabled) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                        }
+                    )
+                }
             }
             
             Switch(
