@@ -3150,7 +3150,7 @@
     "name": "bitwarden_sync_issues_title",
     "type": "string",
     "values": {
-      "text": "未能同步的項目"
+      "text": "存在同步問題的項目"
     },
     "arguments": []
   },
@@ -4458,7 +4458,7 @@
     "name": "exchange_skip_hint",
     "type": "string",
     "values": {
-      "text": "所選資料庫不支援的金鑰類型、Passkey 擴展，以及缺少私鑰的憑證將被跳過。來源應用程式中的原件會保留。"
+      "text": "原件仍保留在來源應用程式中。"
     },
     "arguments": []
   },
@@ -4715,36 +4715,6 @@
     "type": "string",
     "values": {
       "text": "%d 項 · 憑證資料缺失或無效"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_extension",
-    "type": "string",
-    "values": {
-      "text": "%d 項 · Passkey 含未知或格式無效的擴充功能"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_prf",
-    "type": "string",
-    "values": {
-      "text": "%d 項 · Passkey 含暫不支援的加密衍生擴充功能（PRF / hmac-secret）"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_blob",
-    "type": "string",
-    "values": {
-      "text": "%d 項 · Passkey 含暫不支援的附加資料（credBlob / largeBlob）"
     },
     "arguments": [
       "integer"
@@ -21472,7 +21442,7 @@
     "name": "group_mode_smart",
     "type": "string",
     "values": {
-      "text": "智慧堆疊（備註>網站>應用程式>標題）"
+      "text": "智慧堆疊"
     },
     "arguments": []
   },
@@ -37469,7 +37439,7 @@
     "name": "generator_history_description",
     "type": "string",
     "values": {
-      "text": "通過自動填入產生並使用的密碼將顯示在這裡"
+      "text": "每次產生的密碼都會保留。「僅產生」保留最近 50 筆未使用結果；已複製、已使用和舊紀錄另保留 50 筆。複製或儲存會更新同一筆紀錄。"
     },
     "arguments": []
   },
@@ -54399,7 +54369,7 @@
     "name": "wallet_stack_manage_hint",
     "type": "string",
     "values": {
-      "text": "調整卡片順序，或將卡片移出卡疊。移出的卡片會在卡包中單獨顯示。"
+      "text": "長按拖曳調整順序。移出的卡片仍會在卡包中單獨顯示。"
     },
     "arguments": []
   },
@@ -58839,14 +58809,6 @@
     "type": "string",
     "values": {
       "text": "預設 · 600,000 次迭代"
-    },
-    "arguments": []
-  },
-  {
-    "name": "local_password_protection_argon_description",
-    "type": "string",
-    "values": {
-      "text": "使用更多記憶體，提高離線猜測密碼的成本"
     },
     "arguments": []
   },

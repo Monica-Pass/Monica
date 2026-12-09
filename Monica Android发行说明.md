@@ -4,7 +4,7 @@
 
 ## 中文
 
-- **文件夹备份与解锁**：Android 8 和 9 在所选目录中核实新建文件后再写入备份。使用本地主密码解锁时，如果 Argon2 的备用实现因内存不足而拒绝验证，界面会提示重试，不再误报密码错误；验证失败不会降低派生参数或改写凭据。
+- **文件夹备份与解锁**：Android 8 和 9 在所选目录中核实新建文件后再写入备份。本地主密码使用 PBKDF2-SHA256（60 万次）；旧版 10 万次凭据在成功解锁后升级，原数据密钥和记录密文保持不变。移除未发布的本地 Argon2id 格式；备份、KeePass 和 Bitwarden 的加密格式不变。
 
 - **语言与智能复制**：切换语言后，设置、详情和操作反馈使用当前语言。Android 13 及以上未授予通知权限时，智能复制仍可复制第一项，不再排入无法通过通知访问的后续项目。
 
@@ -51,7 +51,7 @@
 
 ## English
 
-- **Folder backups and unlock:** Android 8 and 9 verify the new file in the selected folder before writing a backup. If the fallback for a local Argon2 password cannot run with the available memory, unlock asks you to retry instead of reporting a wrong password. A failed attempt does not weaken the derivation or replace saved credentials.
+- **Folder backups and unlock:** Android 8 and 9 verify the new file in the selected folder before writing a backup. Local master passwords use PBKDF2-SHA256 (600,000 iterations). Older 100,000-iteration credentials upgrade after a successful unlock without changing the data key or record ciphertext. The unreleased local Argon2id format has been removed; backup, KeePass and Bitwarden formats are unchanged.
 
 - **Language and Smart Copy:** Settings, details and action feedback follow the current language. On Android 13 and later, denying notification permission still allows the first copy without queuing items that cannot be reached through a notification.
 

@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Independent Python hashlib/argon2-cffi vectors, not expected values derived by production helpers. */
+/** Independent Python hashlib vectors, not expected values derived by production helpers. */
 class LocalPasswordKdfTest {
     private val vectors = Json.parseToJsonElement(checkNotNull(javaClass.getResourceAsStream(
         "/local-password-kdf-vectors.json")).bufferedReader().use { it.readText() })
@@ -55,9 +55,7 @@ class LocalPasswordKdfTest {
 
     @Test fun exactParserRejectsUnknownTruncatedNonStringAndUnboundedProfiles() {
         assertEquals(PasswordKdf.LEGACY, PasswordKdf.fromValues(emptyMap<String, Any>()))
-        assertEquals(PasswordKdf.PBKDF2_600K, PasswordKdf.forAlgorithm(LocalPasswordAlgorithm.PBKDF2_SHA256))
-        assertEquals(PasswordKdf.ARGON2ID, PasswordKdf.forAlgorithm(LocalPasswordAlgorithm.ARGON2ID))
-        val invalid = listOf("", "1", "1|pbkdf2-sha256", "1|pbkdf2-sha256|100000",
+        val invalid = listOf("1|argon2id|65536|3|1", "", "1", "1|pbkdf2-sha256", "1|pbkdf2-sha256|100000",
             "1|pbkdf2-sha256|0", "1|pbkdf2-sha256|2147483647", "1|pbkdf2-sha256|0600000",
             "1|pbkdf2-sha256|600000 ", "2|pbkdf2-sha256|600000", "1|argon2id|65536|3",
             "1|argon2id|2147483647|3|1", "1|argon2id|65536|2147483647|1",
@@ -89,7 +87,7 @@ class LocalPasswordKdfTest {
         assertFalse(legacy.containsKey(PasswordKdf.METADATA_KEY))
     }
 
-    @Test fun bothNewProfilesRewrapTheSameMdkAndKeepExistingRecordCiphertextUsable() {
+    @Test fun pbkdf600kRewrapsTheSameMdkAndKeepsExistingRecordCiphertextUsable() {
         val legacy = legacyCredentials()
         val originalCredentials = legacy.toMap()
         val originalMdk = mdk.copyOf()
@@ -97,19 +95,18 @@ class LocalPasswordKdfTest {
         val recordPlaintext = "Synthetic existing secret\u0000内容".toByteArray()
         val recordCiphertext = aes(Cipher.ENCRYPT_MODE, mdk, recordNonce, recordPlaintext)
         val originalCiphertext = recordCiphertext.copyOf()
-        for (profile in listOf(PasswordKdf.PBKDF2_600K, PasswordKdf.ARGON2ID)) {
-            val replacement = LocalPasswordCredentials.create(password, mdk, profile)
-            assertEquals(profile.encoded, replacement[PasswordKdf.METADATA_KEY])
-            assertTrue(LocalPasswordCredentials.verify(password, replacement))
-            val opened = LocalPasswordCredentials.unwrap(password, replacement)
-            try {
-                assertArrayEquals(originalMdk, opened)
-                assertArrayEquals(recordPlaintext, aes(Cipher.DECRYPT_MODE, opened, recordNonce, recordCiphertext))
-            } finally { opened.fill(0) }
-            assertArrayEquals(originalMdk, mdk)
-            assertArrayEquals(originalCiphertext, recordCiphertext)
-            assertEquals(originalCredentials, legacy)
-        }
+        val profile = PasswordKdf.PBKDF2_600K
+        val replacement = LocalPasswordCredentials.create(password, mdk, profile)
+        assertEquals(profile.encoded, replacement[PasswordKdf.METADATA_KEY])
+        assertTrue(LocalPasswordCredentials.verify(password, replacement))
+        val opened = LocalPasswordCredentials.unwrap(password, replacement)
+        try {
+            assertArrayEquals(originalMdk, opened)
+            assertArrayEquals(recordPlaintext, aes(Cipher.DECRYPT_MODE, opened, recordNonce, recordCiphertext))
+        } finally { opened.fill(0) }
+        assertArrayEquals(originalMdk, mdk)
+        assertArrayEquals(originalCiphertext, recordCiphertext)
+        assertEquals(originalCredentials, legacy)
     }
 
     @Test fun aadMismatchWrongPasswordAndChangedMetadataRejectTheWrapper() {

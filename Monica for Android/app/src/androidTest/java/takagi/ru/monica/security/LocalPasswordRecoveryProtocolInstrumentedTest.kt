@@ -129,8 +129,9 @@ class LocalPasswordRecoveryProtocolInstrumentedTest {
         }
     }
 
-    @Test fun bothNewProfilesRecoverTheOriginalPasswordWrappedMdk() {
-        for (profile in listOf(PasswordKdf.PBKDF2_600K, PasswordKdf.ARGON2ID)) Fixture().use { f ->
+    @Test fun pbkdf600kRecoversTheOriginalPasswordWrappedMdk() {
+        Fixture().use { f ->
+            val profile = PasswordKdf.PBKDF2_600K
             f.enroll(profile)
             val before = f.prefs.all.toMap()
             val doc = JSONObject(f.envelope.readText())
@@ -152,6 +153,19 @@ class LocalPasswordRecoveryProtocolInstrumentedTest {
         }
     }
 
+    @Test fun removedRecoveryProfileCannotSelectAStoreOrRewriteItsEnvelope() = Fixture().use { f ->
+        f.enroll()
+        val doc = JSONObject(f.envelope.readText()).put("kdf", "1|argon2id|65536|3|1")
+        f.envelope.writeText(doc.toString())
+        val before = f.envelope.readBytes()
+        val values = f.prefs.all.toMap()
+        assertFalse(f.recovery.recover(f.password))
+        assertFalse(f.recovery.recoverWithoutKeystore(f.password))
+        assertNull(f.recovery.activeStore())
+        assertArrayEquals(before, f.envelope.readBytes())
+        assertEquals(values, f.prefs.all)
+    }
+
     @Test fun genuineVersionOneRecoveryRetainsLegacyKdfAndOldApkProtectedValues() = Fixture().use { f ->
         f.writeLegacyEnvelope()
         assertTrue(f.prefs.edit().putString("legacy-added-setting", "preserved").commit())
@@ -168,7 +182,7 @@ class LocalPasswordRecoveryProtocolInstrumentedTest {
         val before = f.prefs.all.toMap()
         val envelope = f.envelope.readBytes()
         val result = runCatching {
-            f.recovery.enroll(f.prefs, f.password, f.credentials(PasswordKdf.ARGON2ID), before) {
+            f.recovery.enroll(f.prefs, f.password, f.credentials(PasswordKdf.PBKDF2_600K), before) {
                 throw kotlinx.coroutines.CancellationException("Synthetic revoked credential request")
             }
         }
@@ -221,7 +235,7 @@ class LocalPasswordRecoveryProtocolInstrumentedTest {
             override fun getString(key: String?, defValue: String?): String? = old[key] as? String ?: defValue
         }
         val staleMirror = f.recovery.wrap(stale)
-        f.recovery.enroll(f.prefs, f.password, f.credentials(PasswordKdf.ARGON2ID), old)
+        f.recovery.enroll(f.prefs, f.password, f.credentials(PasswordKdf.PBKDF2_600K), old)
         val current = f.prefs.all.toMap()
         val envelope = f.envelope.readBytes()
         assertFalse(staleMirror.edit().putString("stale-process-value", "must-not-write").commit())
@@ -369,7 +383,6 @@ class LocalPasswordRecoveryProtocolInstrumentedTest {
         private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
         private fun unhex(value: String) = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         private fun derive(password: String, salt: ByteArray, profile: PasswordKdf.Profile): ByteArray {
-            if (profile.algorithm == LocalPasswordAlgorithm.ARGON2ID) return PasswordKdf.derive(password, salt, profile)
             val spec = PBEKeySpec(password.toCharArray(), salt, if (profile.encoded == null) 100_000 else 600_000, 256)
             return try { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded }
             finally { spec.clearPassword() }

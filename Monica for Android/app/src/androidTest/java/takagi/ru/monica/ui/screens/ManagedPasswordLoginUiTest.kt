@@ -26,7 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import takagi.ru.monica.R
-import takagi.ru.monica.security.LocalPasswordAlgorithm
+import takagi.ru.monica.security.PasswordKdf
 import takagi.ru.monica.security.LocalVaultRecovery
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SecurePreferencesStore
@@ -67,7 +67,7 @@ class ManagedPasswordLoginUiTest {
         compose.onNode(hasSetTextAction()).performImeAction()
         compose.waitUntil(20_000) { successes == 1 }
         assertTrue(manager.isMasterPasswordSet())
-        assertEquals(LocalPasswordAlgorithm.PBKDF2_SHA256, manager.getLocalPasswordAlgorithm())
+        assertEquals(PasswordKdf.PBKDF2_600K.encoded, manager.getProtectedString(PasswordKdf.METADATA_KEY))
         SecurityManager.clearRuntimeUnlockCache()
         assertTrue(f.manager().verifyMasterPassword(PASSWORD))
     }

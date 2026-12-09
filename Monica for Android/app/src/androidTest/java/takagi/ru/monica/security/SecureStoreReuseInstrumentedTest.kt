@@ -54,7 +54,7 @@ class SecureStoreReuseInstrumentedTest {
             val filesBefore = directory.walkTopDown().filter { it.isFile }
                 .associate { it.relativeTo(directory).path to it.readBytes().toList() }
             assertTrue("Unknown storage must remain password-protected", initial.manager.isMasterPasswordSet())
-            val failure = runCatching { initial.manager.getLocalPasswordAlgorithm() }.exceptionOrNull()
+            val failure = runCatching { initial.manager.getProtectedString(PasswordKdf.METADATA_KEY) }.exceptionOrNull()
             assertTrue("A live manager must reject actual credential reads after another selector", failure is SecureStorageUnavailableException)
             assertFalse(SessionManager.isUnlocked.value)
             assertNull(PreparedSecureStore.cached(context))

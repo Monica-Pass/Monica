@@ -3158,7 +3158,7 @@
     "name": "bitwarden_sync_issues_title",
     "type": "string",
     "values": {
-      "text": "العناصر التي لا يمكن مزامنتها"
+      "text": "عناصر بها مشكلات مزامنة"
     },
     "arguments": []
   },
@@ -4466,7 +4466,7 @@
     "name": "exchange_skip_hint",
     "type": "string",
     "values": {
-      "text": "يتم تخطي أنواع المفاتيح غير المدعومة من قبل قاعدة البيانات المحددة، وملحقات مفتاح المرور والمفاتيح الخاصة غير المتوفرة. يحتفظ تطبيقك المصدر بالنسخ الأصلية."
+      "text": "تبقى النسخ الأصلية في التطبيق المصدر."
     },
     "arguments": []
   },
@@ -4723,36 +4723,6 @@
     "type": "string",
     "values": {
       "text": "%d × بيانات الاعتماد مفقودة أو غير صالحة"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_extension",
-    "type": "string",
-    "values": {
-      "text": "%d × مفتاح المرور له امتداد غير معروف أو غير صالح"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_prf",
-    "type": "string",
-    "values": {
-      "text": "%d × يتطلب مفتاح المرور امتداد تشفير غير مدعوم (PRF / hmac-secret)"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_blob",
-    "type": "string",
-    "values": {
-      "text": "%d × يحتوي مفتاح المرور على بيانات إضافية غير مدعومة (credBlob/largeBlob)"
     },
     "arguments": [
       "integer"
@@ -21552,7 +21522,7 @@
     "name": "group_mode_smart",
     "type": "string",
     "values": {
-      "text": "ذكي (يلاحظ عنوان تطبيق > web > >)"
+      "text": "ذكي"
     },
     "arguments": []
   },
@@ -37095,7 +37065,7 @@
     "name": "strength_fair",
     "type": "string",
     "values": {
-      "text": "عادل"
+      "text": "متوسط"
     },
     "arguments": []
   },
@@ -37549,7 +37519,7 @@
     "name": "generator_history_description",
     "type": "string",
     "values": {
-      "text": "ستظهر هنا كلمات المرور التي تم إنشاؤها واستخدامها من خلال الملء التلقائي"
+      "text": "تُحفظ كل كلمة مرور يتم إنشاؤها. تحتفظ فئة «تم إنشاؤها فقط» بآخر 50 نتيجة غير مستخدمة، وتُحفظ 50 نتيجة أخرى من السجل المنسوخ والمستخدم والسابق. يؤدي النسخ أو الحفظ إلى تحديث السجل نفسه."
     },
     "arguments": []
   },
@@ -54484,7 +54454,7 @@
     "name": "wallet_stack_manage_hint",
     "type": "string",
     "values": {
-      "text": "أعد ترتيب البطاقات أو قم بإزالتها من هذه المجموعة. تظهر البطاقات التي تمت إزالتها بشكل فردي في محفظتك."
+      "text": "اضغط مطولاً واسحب لتغيير الترتيب. تظل البطاقات المُخرجة من المجموعة ظاهرة بشكل منفرد في محفظتك."
     },
     "arguments": []
   },
@@ -58956,14 +58926,6 @@
     "type": "string",
     "values": {
       "text": "الافتراضي · 600000 تكرار"
-    },
-    "arguments": []
-  },
-  {
-    "name": "local_password_protection_argon_description",
-    "type": "string",
-    "values": {
-      "text": "يستخدم المزيد من الذاكرة لزيادة تكلفة تخمين كلمة المرور دون الاتصال بالإنترنت"
     },
     "arguments": []
   },

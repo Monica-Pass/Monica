@@ -185,7 +185,6 @@ fun PasswordVerificationContent(
                 }
                 else errorMessage = screenStrings.get(when {
                     setup -> R.string.local_password_protection_reset_failed
-                    verifyAttempt?.insufficientMemory == true -> R.string.local_password_verify_low_memory
                     accepted == null -> R.string.secure_startup_title
                     else -> R.string.error_invalid_password
                 })

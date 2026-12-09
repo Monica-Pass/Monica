@@ -3150,7 +3150,7 @@
     "name": "bitwarden_sync_issues_title",
     "type": "string",
     "values": {
-      "text": "Senkronize edilemeyen öğeler"
+      "text": "Senkronizasyon sorunu olan öğeler"
     },
     "arguments": []
   },
@@ -4458,7 +4458,7 @@
     "name": "exchange_skip_hint",
     "type": "string",
     "values": {
-      "text": "Seçilen veritabanı tarafından desteklenmeyen anahtar türleri, Geçiş Anahtarı uzantıları ve kullanılamayan özel anahtarlar atlanır. Kaynak uygulamanız orijinalleri korur."
+      "text": "Orijinaller kaynak uygulamada kalır."
     },
     "arguments": []
   },
@@ -4715,36 +4715,6 @@
     "type": "string",
     "values": {
       "text": "%d × Kimlik bilgisi verileri eksik veya geçersiz"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_extension",
-    "type": "string",
-    "values": {
-      "text": "%d × Şifre anahtarının bilinmeyen veya geçersiz bir uzantısı var"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_prf",
-    "type": "string",
-    "values": {
-      "text": "%d × Şifre, desteklenmeyen bir şifreleme uzantısı gerektiriyor (PRF / hmac-secret)"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_blob",
-    "type": "string",
-    "values": {
-      "text": "%d × Geçiş Anahtarı desteklenmeyen ekstra veriler içeriyor (credBlob / LargeBlob)"
     },
     "arguments": [
       "integer"
@@ -21472,7 +21442,7 @@
     "name": "group_mode_smart",
     "type": "string",
     "values": {
-      "text": "Akıllı (> web > uygulaması > başlığını not eder)"
+      "text": "Akıllı"
     },
     "arguments": []
   },
@@ -37015,7 +36985,7 @@
     "name": "strength_fair",
     "type": "string",
     "values": {
-      "text": "Fuar"
+      "text": "Orta"
     },
     "arguments": []
   },
@@ -37469,7 +37439,7 @@
     "name": "generator_history_description",
     "type": "string",
     "values": {
-      "text": "Otomatik doldurma yoluyla oluşturulan ve kullanılan şifreler burada görünecek"
+      "text": "Üretilen her parola saklanır. “Yalnızca üretilenler” kullanılmamış son 50 sonucu; kopyalanan, kullanılan ve eski geçmiş ise ayrıca 50 kaydı tutar. Kopyalama veya kaydetme aynı kaydı günceller."
     },
     "arguments": []
   },
@@ -54400,7 +54370,7 @@
     "name": "wallet_stack_manage_hint",
     "type": "string",
     "values": {
-      "text": "Kartları yeniden sıralayın veya bu yığından çıkarın. Kaldırılan kartlar cüzdanınızda ayrı ayrı görünür."
+      "text": "Sıralamayı değiştirmek için basılı tutup sürükleyin. Yığından çıkarılan kartlar cüzdanınızda ayrı ayrı görünmeye devam eder."
     },
     "arguments": []
   },
@@ -58840,14 +58810,6 @@
     "type": "string",
     "values": {
       "text": "Varsayılan · 600.000 yineleme"
-    },
-    "arguments": []
-  },
-  {
-    "name": "local_password_protection_argon_description",
-    "type": "string",
-    "values": {
-      "text": "Çevrimdışı şifre tahmin etme maliyetini artırmak için daha fazla bellek kullanır"
     },
     "arguments": []
   },

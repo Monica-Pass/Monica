@@ -3150,7 +3150,7 @@
     "name": "bitwarden_sync_issues_title",
     "type": "string",
     "values": {
-      "text": "Item yang tidak dapat disinkronkan"
+      "text": "Item dengan masalah sinkronisasi"
     },
     "arguments": []
   },
@@ -4458,7 +4458,7 @@
     "name": "exchange_skip_hint",
     "type": "string",
     "values": {
-      "text": "Jenis kunci yang tidak didukung oleh database yang dipilih, ekstensi Kunci Sandi, dan kunci pribadi yang tidak tersedia dilewati. Aplikasi sumber Anda menyimpan yang asli."
+      "text": "Data asli tetap tersimpan di aplikasi sumber."
     },
     "arguments": []
   },
@@ -4715,36 +4715,6 @@
     "type": "string",
     "values": {
       "text": "%d × Data kredensial hilang atau tidak valid"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_extension",
-    "type": "string",
-    "values": {
-      "text": "%d × Kunci sandi memiliki ekstensi yang tidak diketahui atau tidak valid"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_prf",
-    "type": "string",
-    "values": {
-      "text": "%d × Kunci sandi memerlukan ekstensi enkripsi yang tidak didukung (PRF / hmac-secret)"
-    },
-    "arguments": [
-      "integer"
-    ]
-  },
-  {
-    "name": "exchange_skip_blob",
-    "type": "string",
-    "values": {
-      "text": "%d × Kunci Sandi berisi data tambahan yang tidak didukung (credBlob / largeBlob)"
     },
     "arguments": [
       "integer"
@@ -21472,7 +21442,7 @@
     "name": "group_mode_smart",
     "type": "string",
     "values": {
-      "text": "Cerdas (catatan > web > aplikasi > judul)"
+      "text": "Cerdas"
     },
     "arguments": []
   },
@@ -37015,7 +36985,7 @@
     "name": "strength_fair",
     "type": "string",
     "values": {
-      "text": "Adil"
+      "text": "Sedang"
     },
     "arguments": []
   },
@@ -37469,7 +37439,7 @@
     "name": "generator_history_description",
     "type": "string",
     "values": {
-      "text": "Kata sandi yang dibuat dan digunakan melalui pengisian otomatis akan muncul di sini"
+      "text": "Setiap kata sandi yang dibuat disimpan. “Hanya dibuat” menyimpan 50 hasil terakhir yang belum digunakan; hasil yang disalin, digunakan, dan riwayat lama menyimpan 50 lainnya. Menyalin atau menyimpan memperbarui entri yang sama."
     },
     "arguments": []
   },
@@ -54399,7 +54369,7 @@
     "name": "wallet_stack_manage_hint",
     "type": "string",
     "values": {
-      "text": "Susun ulang kartu atau keluarkan dari tumpukan ini. Kartu yang dihapus akan muncul satu per satu di dompet Anda."
+      "text": "Tekan lama dan seret untuk mengubah urutan. Kartu yang dikeluarkan dari tumpukan tetap ditampilkan satu per satu di dompet Anda."
     },
     "arguments": []
   },
@@ -58839,14 +58809,6 @@
     "type": "string",
     "values": {
       "text": "Default · 600.000 iterasi"
-    },
-    "arguments": []
-  },
-  {
-    "name": "local_password_protection_argon_description",
-    "type": "string",
-    "values": {
-      "text": "Menggunakan lebih banyak memori untuk meningkatkan biaya tebakan kata sandi offline"
     },
     "arguments": []
   },

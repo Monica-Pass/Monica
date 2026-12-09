@@ -38,7 +38,7 @@ internal object LocalPasswordCredentials {
     }
 
     fun create(password: String, mdk: ByteArray, profile: PasswordKdf.Profile): Map<String, Any> {
-        require(mdk.size == 32 && profile != PasswordKdf.LEGACY)
+        require(mdk.size == 32 && profile == PasswordKdf.PBKDF2_600K)
         val salt = ByteArray(32).also(SecureRandom()::nextBytes)
         val hashSalt = ByteArray(16).also(SecureRandom()::nextBytes)
         val key = PasswordKdf.derive(password, salt, profile)

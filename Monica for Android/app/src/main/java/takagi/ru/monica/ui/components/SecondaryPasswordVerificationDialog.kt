@@ -133,7 +133,6 @@ internal fun SecondaryPasswordVerificationDialog(
                             ended = true
                             success.value(entryGeneration)
                         } else failureText = when {
-                            attempt.insufficientMemory -> R.string.local_password_verify_low_memory
                             verified == false -> R.string.current_password_incorrect
                             else -> R.string.secure_startup_title
                         }

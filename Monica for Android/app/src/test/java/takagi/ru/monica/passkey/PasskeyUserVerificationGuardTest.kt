@@ -65,9 +65,8 @@ class PasskeyUserVerificationGuardTest {
         val rejected = worker.substringAfter(split, missingDelimiterValue = "").substringBefore("} finally")
         assertTrue(verified.contains("success.value(entryGeneration)"))
         assertTrue(verified.indexOf("active.set(false)") < verified.indexOf("success.value(entryGeneration)"))
-        assertTrue("Refused memory, wrong password and unavailable verification must each surface an error",
-            rejected.contains("attempt.insufficientMemory -> R.string.local_password_verify_low_memory") &&
-                rejected.contains("verified == false -> R.string.current_password_incorrect") &&
+        assertTrue("Wrong password and unavailable verification must each surface an error",
+            rejected.contains("verified == false -> R.string.current_password_incorrect") &&
                 rejected.contains("else -> R.string.secure_startup_title"))
         assertFalse("No failure can authorize", rejected.contains("success.value(") || rejected.contains("attempt.commit()"))
         assertEquals("There must be exactly one success call in the password worker", 1,

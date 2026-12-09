@@ -38,7 +38,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import takagi.ru.monica.R
-import takagi.ru.monica.security.LocalPasswordAlgorithm
 import takagi.ru.monica.security.SecurityManager
 
 @RunWith(AndroidJUnit4::class)
@@ -73,7 +72,6 @@ class LocalPasswordProtectionUiTest {
         awaitTag("reset-password-success")
         assertEquals(1, f.resets.get())
         assertEquals(0, f.authorizedResets.get())
-        assertEquals(0, f.reads.get())
         for (tag in listOf("current", "new", "confirm"))
             compose.onNodeWithTag("reset-password-$tag").assertDoesNotExist()
         compose.onNodeWithTag("reset-password-success").performClick()
@@ -89,7 +87,6 @@ class LocalPasswordProtectionUiTest {
         awaitTag("reset-password-success")
         assertEquals(0, f.resets.get())
         assertEquals(1, f.authorizedResets.get())
-        assertEquals(0, f.reads.get())
     }
 
     @Test fun resetBackRevokesWorkerBeforeCommit() {
@@ -185,24 +182,15 @@ class LocalPasswordProtectionUiTest {
         var skipCurrent = false
         lateinit var lifecycle: TestLifecycle
         @Volatile var blocked = false
-        @Volatile var readFails = false
         @Volatile var returnUnconfirmed = false
-        val actual = AtomicReference(LocalPasswordAlgorithm.PBKDF2_SHA256)
         val attempt = AtomicReference<SecurityManager.LocalPasswordChangeAttempt?>()
-        val reads = AtomicInteger()
         val writes = AtomicInteger()
         val resets = AtomicInteger()
         val authorizedResets = AtomicInteger()
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
         val finished = CountDownLatch(1)
-        fun read(): LocalPasswordAlgorithm {
-            check(Looper.myLooper() != Looper.getMainLooper())
-            reads.incrementAndGet()
-            check(!readFails)
-            return actual.get()
-        }
-        fun change(password: String, algorithm: LocalPasswordAlgorithm,
+        fun change(password: String,
             changeAttempt: SecurityManager.LocalPasswordChangeAttempt, ensureActive: () -> Unit): Boolean {
             try {
                 check(Looper.myLooper() != Looper.getMainLooper())
@@ -212,7 +200,6 @@ class LocalPasswordProtectionUiTest {
                 if (blocked) check(release.await(5, TimeUnit.SECONDS))
                 ensureActive()
                 changeAttempt.ensureCurrent()
-                actual.set(algorithm)
                 writes.incrementAndGet()
                 return !returnUnconfirmed
             } finally { finished.countDown() }
@@ -222,13 +209,13 @@ class LocalPasswordProtectionUiTest {
             check(old == SYNTHETIC_PASSWORD)
             check(replacement == REPLACEMENT_PASSWORD)
             resets.incrementAndGet()
-            return change(old, LocalPasswordAlgorithm.PBKDF2_SHA256, changeAttempt, ensureActive)
+            return change(old, changeAttempt, ensureActive)
         }
         fun authorizedReset(replacement: String, changeAttempt: SecurityManager.LocalPasswordChangeAttempt,
             ensureActive: () -> Unit): Boolean {
             check(replacement == REPLACEMENT_PASSWORD)
             authorizedResets.incrementAndGet()
-            return change(SYNTHETIC_PASSWORD, LocalPasswordAlgorithm.PBKDF2_SHA256, changeAttempt, ensureActive)
+            return change(SYNTHETIC_PASSWORD, changeAttempt, ensureActive)
         }
     }
 

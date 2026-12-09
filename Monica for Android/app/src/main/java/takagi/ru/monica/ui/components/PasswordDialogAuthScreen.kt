@@ -293,7 +293,6 @@ private fun MonicaPasswordDialogAuthCard(
                                         success.value(pending.generation)
                                     } else {
                                         errorMessage = when {
-                                            pending.insufficientMemory -> screenStrings.get(R.string.local_password_verify_low_memory)
                                             verified == false && pending.isCurrent() -> incorrectError
                                             else -> screenStrings.get(R.string.secure_startup_title)
                                         }

@@ -249,14 +249,6 @@ class SecurityManager private constructor(
         @Volatile internal var credentialEpoch = passwordCredentialEpoch.get()
             private set
         private var active = true
-        @Volatile internal var insufficientMemory = false
-            private set
-
-        internal fun rejectForInsufficientMemory() = synchronized(runtimeKeyLock) {
-            cancel()
-            insufficientMemory = true
-        }
-
         private var candidate: ByteArray? = null
         private var manager: SecurityManager? = null
         private var credentials: Map<String, Any?>? = null
@@ -357,9 +349,6 @@ class SecurityManager private constructor(
             if (!LocalPasswordCredentials.verify(inputPassword, original)) return false
             ensureMdkInitializedWithPassword(inputPassword, original, generation, credentialEpoch, attempt, ensureActive)
             true
-        } catch (_: LocalPasswordMemoryUnavailable) {
-            attempt?.rejectForInsufficientMemory()
-            false
         } catch (_: Exception) {
             android.util.Log.w(logTag, "Password authentication unavailable or rejected")
             false
@@ -375,8 +364,6 @@ class SecurityManager private constructor(
         if (!isMasterPasswordSet()) return true
         return verifyMasterPassword(inputPassword, attempt, ensureActive)
     }
-
-    fun getLocalPasswordAlgorithm(): LocalPasswordAlgorithm = PasswordKdf.fromValues(sharedPreferences.all).algorithm
 
     internal fun recoveryProtectionStatus(): RecoveryProtectionStatus =
         localRecovery.protectionStatus(runtimeKeyGeneration.get())
@@ -1431,8 +1418,8 @@ class SecurityManager private constructor(
         val mdk = readPasswordAuthenticatedMdk(password, original)
         try {
             val oldProfile = PasswordKdf.fromValues(original)
-            // Historical Argon2id is read-only compatibility, like the legacy 100k profile.
-            val upgrading = oldProfile != PasswordKdf.PBKDF2_600K
+            // Upgrade the historical 100k PBKDF2 wrapper only after successful authentication.
+            val upgrading = oldProfile == PasswordKdf.LEGACY
             val values = if (upgrading) credentialUpdates(password, mdk)
                 else emptyMap()
             fun ensureCurrent() {
