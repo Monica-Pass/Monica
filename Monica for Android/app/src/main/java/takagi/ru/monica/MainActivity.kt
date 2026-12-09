@@ -43,13 +43,11 @@ import takagi.ru.monica.ui.navigation.parallaxEnterFromLeft
 import takagi.ru.monica.ui.navigation.slideOutToRight
 import takagi.ru.monica.ui.navigation.easyNotesScreenEnter
 import takagi.ru.monica.ui.navigation.easyNotesScreenExit
+import takagi.ru.monica.ui.navigation.passwordPageEnter
+import takagi.ru.monica.ui.navigation.passwordPageExit
 import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -1314,6 +1312,7 @@ fun MonicaContent(
     // "Placement happened before lookahead" crashes on affected devices/builds.
     @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
     androidx.compose.runtime.CompositionLocalProvider(
+        takagi.ru.monica.ui.screens.LocalPasswordEditorOpenings provides takagi.ru.monica.ui.screens.rememberPasswordEditorOpenings(),
         takagi.ru.monica.ui.screens.LocalSettingsSearchNavigation provides settingsSearchNavigation,
         takagi.ru.monica.update.LocalAppUpdateController provides appUpdateController,
         takagi.ru.monica.ui.password.LocalNearbySyncMenu provides
@@ -1662,10 +1661,10 @@ fun MonicaContent(
                     defaultValue = null
                 }
             ),
-            enterTransition = { easyNotesScreenEnter() },
-            exitTransition = { easyNotesScreenExit() },
-            popEnterTransition = { easyNotesScreenEnter() },
-            popExitTransition = { easyNotesScreenExit() }
+            enterTransition = { passwordPageEnter() },
+            exitTransition = { passwordPageExit() },
+            popEnterTransition = { passwordPageEnter() },
+            popExitTransition = { passwordPageExit() }
         ) { backStackEntry ->
             AddEditRouteContent {
             val passwordId = backStackEntry.arguments?.getString("passwordId")?.toLongOrNull() ?: -1L
@@ -2583,10 +2582,10 @@ fun MonicaContent(
 
         composable(
             route = Screen.PasswordDetail.route,
-            enterTransition = { easyNotesScreenEnter() },
-            exitTransition = { easyNotesScreenExit() },
-            popEnterTransition = { easyNotesScreenEnter() },
-            popExitTransition = { easyNotesScreenExit() }
+            enterTransition = { passwordPageEnter() },
+            exitTransition = { passwordPageExit() },
+            popEnterTransition = { passwordPageEnter() },
+            popExitTransition = { passwordPageExit() }
         ) { backStackEntry ->
             val passwordId = backStackEntry.arguments?.getString("passwordId")?.toLongOrNull() ?: -1L
             val scope = rememberCoroutineScope()
@@ -2652,13 +2651,7 @@ fun MonicaContent(
                     }
                     redirectChecked = true
                 }
-                AnimatedVisibility(
-                    visible = redirectChecked && !redirectedToSpecialized,
-                    enter = slideInHorizontally(
-                        animationSpec = tween(durationMillis = 260),
-                        initialOffsetX = { fullWidth -> fullWidth / 8 }
-                    ) + fadeIn(animationSpec = tween(durationMillis = 220))
-                ) {
+                if (redirectChecked && !redirectedToSpecialized) {
                     androidx.compose.runtime.CompositionLocalProvider(
                         takagi.ru.monica.ui.LocalAnimatedVisibilityScope provides this
                     ) {

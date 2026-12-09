@@ -52,6 +52,21 @@ class PasswordAttachmentEditorRouteDeviceTest {
 
     @Before fun setup() {
         fixture = TransferFixture()
+        // The create acknowledgement also writes encrypted history. Use a real unlocked
+        // synthetic master key in this fixture, just as the signed-in app would.
+        val security = fixture.security
+        if (!security.isMasterPasswordSet() || !security.isVaultRuntimeUnlocked()) {
+            val args = InstrumentationRegistry.getArguments()
+            val isolatedOwner = args.getString("isolatedPackage") == fixture.context.packageName &&
+                fixture.context.packageName in setOf("takagi.ru.monica.autofilllandscapemain334.scrollfix",
+                    "takagi.ru.monica.autofilllandscapefd334.scrollfix")
+            val user = android.os.Process.myUid() / 100000
+            check(isolatedOwner || (user > 0 && args.getString("autofillBatchUser") == user.toString()))
+            val password = args.getString("syntheticMasterPassword") ?: "Batch328-synthetic-master!"
+            if (!security.isMasterPasswordSet()) check(security.setMasterPassword(password))
+            check(security.unlockVaultWithPassword(password))
+        }
+        check(security.encryptData("synthetic history probe").startsWith("MDK|"))
         model = PasswordViewModel(fixture.passwords, fixture.security,
             customFieldRepository = CustomFieldRepository(fixture.db.customFieldDao()), context = fixture.context,
             localKeePassDatabaseDao = fixture.db.localKeePassDatabaseDao(), strings = AppLocaleStringResolver(fixture.context))
@@ -66,11 +81,11 @@ class PasswordAttachmentEditorRouteDeviceTest {
     @After fun cleanup() {
         compose.runOnIdle { visible = false }
         compose.waitForIdle()
-        InstrumentationRegistry.getInstrumentation().removeMonitor(monitor)
-        file.delete()
-        notes.viewModelScope.cancel()
-        model.viewModelScope.cancel()
-        runBlocking { fixture.close() }
+        if (::monitor.isInitialized) InstrumentationRegistry.getInstrumentation().removeMonitor(monitor)
+        if (::file.isInitialized) file.delete()
+        if (::notes.isInitialized) notes.viewModelScope.cancel()
+        if (::model.isInitialized) model.viewModelScope.cancel()
+        if (::fixture.isInitialized) runBlocking { fixture.close() }
     }
 
     private fun open(vaultId: Long, id: Long? = null, saved: (Long?) -> Unit = {}) {
@@ -116,10 +131,7 @@ class PasswordAttachmentEditorRouteDeviceTest {
             assertArrayEquals(payload, facade.readAttachmentBytes(attachment.id, 8192))
             assertEquals(setOf(attachment.id.toString()), fixture.context.getSharedPreferences("credential_import_attachments_v1", 0)
                 .getStringSet("vault:$vaultId", emptySet()))
-            val vault = fixture.db.bitwardenVaultDao().getVaultById(vaultId)!!
-            val sync = BitwardenSyncService(fixture.context)
-            assertEquals(0, (sync.uploadLocalEntries(vault, fixture.accessToken, fixture.vaultKey) as UploadResult.Success).failed)
-            sync.uploadModifiedEntries(vault, fixture.accessToken, fixture.vaultKey)
+            syncParentAndAttachments(vaultId)
             assertEquals(AttachmentSource.BITWARDEN, facade.getById(attachment.id)!!.sourceEnum)
         }
     }
@@ -145,15 +157,28 @@ class PasswordAttachmentEditorRouteDeviceTest {
         val owner = AttachmentOwner.password(id)
         compose.waitUntil(15_000) { runBlocking { facade.list(owner).size == 1 } }
         val uploaded = runBlocking {
-            val vault = fixture.db.bitwardenVaultDao().getVaultById(vaultId)!!
-            val sync = BitwardenSyncService(fixture.context)
-            assertEquals(0, (sync.uploadLocalEntries(vault, fixture.accessToken, fixture.vaultKey) as UploadResult.Success).failed)
-            sync.uploadModifiedEntries(vault, fixture.accessToken, fixture.vaultKey)
+            syncParentAndAttachments(vaultId)
             facade.list(owner).single().also { assertEquals(AttachmentSource.BITWARDEN, it.sourceEnum) }
         }
         compose.onNodeWithTag("attachment_remove_saved:${uploaded.id}").performScrollTo().performClick()
         compose.waitUntil(15_000) { runBlocking { facade.list(owner).isEmpty() } }
         val cipherId = runBlocking { fixture.db.passwordEntryDao().getPasswordEntryById(id)!!.bitwardenCipherId }
         assertEquals(listOf("/ciphers/$cipherId/attachment/${uploaded.bitwardenAttachmentId}"), deleted.toList())
+    }
+
+    private suspend fun syncParentAndAttachments(vaultId: Long) {
+        val dao = fixture.db.bitwardenVaultDao()
+        val vault = requireNotNull(dao.getVaultById(vaultId))
+        val sync = BitwardenSyncService(fixture.context)
+        val parent = sync.uploadLocalEntries(vault, fixture.accessToken, fixture.vaultKey) as UploadResult.Success
+        assertEquals(0, parent.failed)
+        // Parent creation validates the profile and replaces the fixture's provisional account key.
+        // Normal sync passes this identified account to the attachment phase.
+        val identified = requireNotNull(dao.getVaultById(vaultId))
+        assertEquals(vault.userId, identified.userId)
+        assertEquals(vault.serverUrl, identified.serverUrl)
+        val uploads = sync.uploadModifiedEntries(identified, fixture.accessToken, fixture.vaultKey) as UploadResult.Success
+        assertEquals("Attachment flush: allocations=${fixture.remote.attachmentCreates.size}, blobs=${fixture.remote.attachmentUploads.size}",
+            0, uploads.failed)
     }
 }

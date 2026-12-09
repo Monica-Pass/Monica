@@ -36,6 +36,12 @@ import takagi.ru.monica.viewmodel.PasswordViewModel
 import java.io.File
 import kotlinx.serialization.json.*
 import takagi.ru.monica.data.model.EntryContentFields
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import takagi.ru.monica.navigation.Screen
+import takagi.ru.monica.ui.navigation.passwordPageEnter
+import takagi.ru.monica.ui.navigation.passwordPageExit
 
 class ProjectCredentialEditorTest {
     @get:Rule val compose = createComposeRule()
@@ -664,7 +670,30 @@ class ProjectCredentialEditorTest {
         compose.onNodeWithTag("auth_qr_migrate").assertIsDisplayed()
     }
 
-    @Test fun openingEditorFromSecondaryDetailNeverPreviewsItsCodeInPrimaryAccount() {
+    @Test fun openingEditorFromSecondaryDetailNeverPreviewsItsCodeInPrimaryAccount() = openSecondaryDetail()
+
+    @Test fun changedFieldsCannotAuthorizeTheDraftFromDetails() = openSecondaryDetail(changeFields = true)
+
+    @Test fun lockWhileVerifyingDetailDraftCannotReviveIt() = openSecondaryDetail(lock = true)
+
+    @Test fun legacySecondaryDetailKeepsItsCodeAndCanSaveTheSameRows() = openSecondaryDetail(legacy = true)
+
+    @Test fun editingFromAnotherAccountsCodeMenuShowsTheCorrectFormImmediately() = openSecondaryDetail(fromCodeMenu = true)
+
+    @Test fun lockingOnlyTheBitwardenVaultRevokesTheVisibleDetailDraft() {
+        val fixture = takagi.ru.monica.credentialexchange.TransferFixture()
+        try {
+            val id = runBlocking {
+                val id = fixture.bitwarden().databaseId
+                db.bitwardenVaultDao().insert(requireNotNull(fixture.db.bitwardenVaultDao().getVaultById(id)))
+                id
+            }
+            openSecondaryDetail(lockVault = id)
+        } finally { runBlocking { fixture.close() } }
+    }
+
+    private fun openSecondaryDetail(changeFields: Boolean = false, lock: Boolean = false, legacy: Boolean = false,
+        fromCodeMenu: Boolean = false, lockVault: Long? = null) {
         val project = java.util.UUID.randomUUID().toString()
         val secret = "JBSWY3DPEHPK3PXP"
         val primary = ProjectCredentialGroup.Group(username = "synthetic-primary")
@@ -673,15 +702,26 @@ class ProjectCredentialEditorTest {
         val ids = runBlocking { ProjectCredentialGroup.rows(listOf(primary, secondary)).map { row ->
             val id = db.passwordEntryDao().insertPasswordEntry(PasswordEntry(title = "Grouped editor fixture",
                 website = "", username = row.username, password = security.encryptData("fixture-password"),
+                bitwardenVaultId = lockVault, bitwardenCipherId = lockVault?.let { java.util.UUID.randomUUID().toString() },
                 passwordGroupId = project, authenticatorKey = row.otp.takeIf(String::isNotEmpty)?.let(security::encryptData).orEmpty()))
-            fields.insert(CustomField(entryId = id, title = ProjectCredentialGroup.FIELD,
+            if (!legacy) fields.insert(CustomField(entryId = id, title = ProjectCredentialGroup.FIELD,
                 value = row.metadata.forProject(project).raw.toString()))
             id
         } }
+        val secondId = if (legacy) ProjectCredentialGroup.rowGroupId(listOf(runBlocking {
+            requireNotNull(db.passwordEntryDao().getPasswordEntryById(ids.last()))
+        }), emptyMap()) else secondary.id
         val editing = java.util.concurrent.atomic.AtomicBoolean()
         val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
         val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val firstSiblingRead = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val allowSibling = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val editorComposed = java.util.concurrent.atomic.AtomicBoolean()
         val delayedFields = object : CustomFieldDao by fields {
+            override suspend fun getFieldsByEntryIdSync(entryId: Long): List<CustomField> {
+                if (legacy && entryId == ids.first() && !editing.get()) { firstSiblingRead.complete(Unit); allowSibling.await() }
+                return fields.getFieldsByEntryIdSync(entryId)
+            }
             override suspend fun getFieldsByEntryIds(entryIds: List<Long>): List<CustomField> {
                 if (editing.get() && entryIds.containsAll(ids)) { entered.complete(Unit); release.await() }
                 return fields.getFieldsByEntryIds(entryIds)
@@ -689,31 +729,137 @@ class ProjectCredentialEditorTest {
         }
         val editor = PasswordViewModel(PasswordRepository(db.passwordEntryDao(), categoryDao = db.categoryDao()), security,
             customFieldRepository = CustomFieldRepository(delayedFields), strings = AppLocaleStringResolver(context))
+        val session = takagi.ru.monica.security.SessionManager
+        val wasUnlocked = session.isUnlocked.value
+        session.markUnlocked()
         try {
-            compose.setContent { CompositionLocalProvider(LocalUiSecurityManager provides security) {
+            compose.setContent { CompositionLocalProvider(LocalUiSecurityManager provides security,
+                LocalPasswordEditorOpenings provides rememberPasswordEditorOpenings()) {
                 MaterialTheme {
-                    if (editId == null) PasswordDetailScreen(model, passwordId = ids.last(), biometricEnabled = false,
+                    if (fromCodeMenu) {
+                        val nav = rememberNavController()
+                        NavHost(nav, startDestination = Screen.PasswordDetail.createRoute(ids.first())) {
+                            composable(Screen.PasswordDetail.route, enterTransition = { passwordPageEnter() },
+                                exitTransition = { passwordPageExit() }) {
+                                PasswordDetailScreen(editor, passwordId = ids.first(), biometricEnabled = false,
+                                    onNavigateBack = {}, onEditPassword = { id ->
+                                        editing.set(true); editId = id
+                                        nav.navigate(Screen.AddEditPassword.createRoute(id))
+                                    })
+                            }
+                            composable(Screen.AddEditPassword.route, arguments = listOf(androidx.navigation.navArgument("initialType") {
+                                type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null
+                            }), enterTransition = { passwordPageEnter() }, exitTransition = { passwordPageExit() }) {
+                                AddEditPasswordScreen(editor, passwordId = editId, onNavigateBack = { nav.popBackStack() })
+                                SideEffect { editorComposed.set(true) }
+                            }
+                        }
+                    } else if (editId == null) PasswordDetailScreen(editor, passwordId = ids.last(), biometricEnabled = false,
                         onNavigateBack = {}, onEditPassword = { editing.set(true); editId = it })
                     else AddEditPasswordScreen(editor, passwordId = editId, onNavigateBack = { editId = null })
                 }
             } }
-            compose.waitUntil(20000) { compose.onAllNodesWithText(primary.username).fetchSemanticsNodes().isNotEmpty() }
-            compose.onAllNodesWithContentDescription(context.getString(R.string.edit)).onFirst().performClick()
-            compose.waitUntil(20000) { entered.isCompleted }
-            // Hold the actual group lookup. A primary preview on this frame belongs to the wrong account.
-            if (compose.onAllNodesWithTag("password_content_editor").fetchSemanticsNodes().isNotEmpty()) {
-                scroll(hasTestTag("password_otp_secret"))
+            if (legacy) {
+                compose.waitUntil(20000) { firstSiblingRead.isCompleted }
+                compose.onAllNodesWithText("Grouped editor fixture").onFirst().assertIsDisplayed()
+                compose.onNodeWithTag("password_authenticator_card").assertDoesNotExist()
+                allowSibling.complete(Unit)
             }
+            compose.waitUntil(20000) { compose.onAllNodesWithText(primary.username).fetchSemanticsNodes().isNotEmpty() }
+            val menuEdit = hasText(context.getString(R.string.edit)) and hasAnyAncestor(hasTestTag("password_field_action_popup"))
+            if (fromCodeMenu || legacy) {
+                compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(secondary.username))
+                compose.waitUntil(10000) { compose.onAllNodesWithTag("password_authenticator_card").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNode(hasTestTag("password_authenticator_card") and hasAnyAncestor(hasTestTag("detail_account_${ids.last()}"))).assertExists()
+                compose.onNode(hasTestTag("password_authenticator_card") and hasAnyAncestor(hasTestTag("detail_account_${ids.first()}"))).assertDoesNotExist()
+            }
+            if (fromCodeMenu) {
+                compose.onNodeWithTag("password_authenticator_card").performScrollTo().performClick()
+                compose.onNode(menuEdit).assertIsDisplayed()
+            }
+            compose.mainClock.autoAdvance = false
+            try {
+                if (fromCodeMenu) compose.onNode(menuEdit).performClick()
+                else compose.onAllNodesWithContentDescription(context.getString(R.string.edit)).onFirst().performClick()
+                compose.mainClock.advanceTimeByFrame()
+                if (fromCodeMenu) {
+                    // NavHost can still compose the outgoing route on the tap's next clock tick.
+                    // Inspect every tick through the FIRST editor composition, never wait for its data.
+                    var beforeDestination = 0
+                    while (!editorComposed.get() && beforeDestination++ < 4) {
+                        compose.onNodeWithTag("password_authenticator_card").assertIsDisplayed()
+                        compose.onNodeWithTag("password_editor_loading").assertDoesNotExist()
+                        compose.mainClock.advanceTimeByFrame()
+                    }
+                    assertTrue("Edit destination composed while its source is held", editorComposed.get())
+                }
+                compose.onNodeWithTag("password_content_editor").assertIsDisplayed()
+                compose.onNodeWithTag("password_editor_loading").assertDoesNotExist()
+            } finally { compose.mainClock.autoAdvance = true }
+            compose.waitUntil(20000) { entered.isCompleted }
+            // A blank page used to pass the negative OTP assertion. Exercise the visible form
+            // while the fresh editor read is held, including the correct owner of this code.
+            compose.onNodeWithTag("password_content_editor").assertIsDisplayed()
+            compose.onNodeWithTag("password_editor_loading").assertDoesNotExist()
+            fun capture(label: String) {
+                if (InstrumentationRegistry.getArguments().getString("captureEditor") != "true" || changeFields || lock || legacy || fromCodeMenu || lockVault != null) return
+                File(context.filesDir, "editor-opening-" + label + ".png").outputStream().use {
+                    compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+            capture("form")
+            scroll(hasTestTag("password_editor_title")).assertTextContains("Grouped editor fixture")
+                .performTextReplacement("Edited while reading")
+            scroll(hasText(primary.username)).assertIsDisplayed()
+            scroll(hasTestTag("password_otp_secret"))
             compose.onNodeWithTag("password_otp_inline_preview").assertDoesNotExist()
             compose.onNode(hasTestTag("password_otp_secret") and hasText(secret)).assertDoesNotExist()
+            scroll(hasTestTag("credential_otp_$secondId")).assertTextContains(secret)
+            scroll(hasTestTag("credential_otp_preview")).assertIsDisplayed()
+            val pendingTop = compose.onNodeWithTag("credential_otp_preview").fetchSemanticsNode().boundsInRoot.top
+            capture("secondary")
+            compose.onNodeWithTag("password_editor_save").assertIsNotEnabled()
+            if (lockVault != null) {
+                runBlocking { takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context).forceLock(lockVault) }
+                assertTrue("App session still unlocked", session.isUnlocked.value)
+                compose.waitUntil(10000) { compose.onAllNodesWithTag("password_content_editor").fetchSemanticsNodes().isEmpty() }
+                compose.onNodeWithTag("password_editor_unavailable").assertIsDisplayed()
+            }
+            if (lock) compose.runOnIdle { session.markLocked() }
+            if (changeFields) runBlocking {
+                fields.insert(CustomField(entryId = ids.first(), title = "Concurrent field", value = "Preserve me"))
+            }
             release.complete(Unit)
+            if (lock || changeFields || lockVault != null) {
+                compose.waitUntil(20000) { compose.onAllNodesWithTag("password_content_editor").fetchSemanticsNodes().isEmpty() }
+                if (lock) compose.runOnIdle { session.markUnlocked() }
+                else compose.onNodeWithTag("password_editor_unavailable").assertIsDisplayed()
+                compose.onNodeWithTag("password_editor_save").assertDoesNotExist()
+                assertEquals("Grouped editor fixture", runBlocking { db.passwordEntryDao().getPasswordEntryById(ids.first()) }?.title)
+                if (changeFields) assertTrue(runBlocking { fields.getFieldsByEntryIdSync(ids.first()) }.any { it.value == "Preserve me" })
+                return
+            }
             compose.waitUntil(20000) { compose.onAllNodes(hasTestTag("password_editor_save") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(pendingTop, compose.onNodeWithTag("credential_otp_preview").fetchSemanticsNode().boundsInRoot.top, 1f)
+            scroll(hasTestTag("password_editor_title")).assertTextContains("Edited while reading")
             scroll(hasText(primary.username)).assertIsDisplayed()
             compose.onNodeWithTag("password_otp_inline_preview").assertDoesNotExist()
-            scroll(hasTestTag("credential_otp_${secondary.id}")).assertTextContains(secret)
+            scroll(hasTestTag("credential_otp_$secondId")).assertTextContains(secret)
             scroll(hasTestTag("credential_otp_preview")).assertIsDisplayed()
             assertEquals(ids.last(), editId)
-        } finally { release.complete(Unit); editor.viewModelScope.cancel() }
+            if (legacy) {
+                compose.onNodeWithTag("password_editor_save").performClick()
+                compose.waitUntil(20000) { editId == null }
+                val rows = runBlocking { db.passwordEntryDao().getAllPasswordEntriesSync() }.sortedBy { it.id }
+                assertEquals(ids, rows.map { it.id })
+                assertEquals(listOf("Edited while reading", "Edited while reading"), rows.map { it.title })
+                assertEquals("", rows.first().authenticatorKey)
+                assertEquals(secret, security.decryptDataIfMonicaCiphertext(rows.last().authenticatorKey))
+            }
+        } finally {
+            allowSibling.complete(Unit); release.complete(Unit); editor.viewModelScope.cancel()
+            if (!wasUnlocked) session.markLocked()
+        }
     }
 
     @Test fun passwordDeleteSharesStrengthRowAndSurvivesDisabledAnalysis() {

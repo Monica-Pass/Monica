@@ -10,6 +10,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.navigation.NavBackStackEntry
+import takagi.ru.monica.navigation.Screen
 
 /**
  * Monica Android 导航过渡动画。短过渡让复杂编辑页先显示首帧，避免新建操作出现明显停顿。
@@ -29,6 +32,19 @@ internal const val EASY_NOTES_SCALE_DURATION = 180
 internal const val EASY_NOTES_INITIAL_SCALE = 0.98f
 
 private val navEasing = CubicBezierEasing(0.6f, 0.0f, 0.4f, 1.0f)
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isDetailEditorSwitch(): Boolean {
+    val from = initialState.destination.route
+    val to = targetState.destination.route
+    return (from == Screen.PasswordDetail.route && to == Screen.AddEditPassword.route) ||
+        (from == Screen.AddEditPassword.route && to == Screen.PasswordDetail.route)
+}
+
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.passwordPageEnter() =
+    if (isDetailEditorSwitch()) EnterTransition.None else easyNotesScreenEnter()
+
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.passwordPageExit() =
+    if (isDetailEditorSwitch()) ExitTransition.None else easyNotesScreenExit()
 
 private fun <T> tweenForward() = tween<T>(durationMillis = DURATION_FORWARD, easing = navEasing)
 private fun <T> tweenBack() = tween<T>(durationMillis = DURATION_BACK, easing = navEasing)

@@ -4,7 +4,7 @@
 
 ## 中文
 
-- **多账号密码编辑**：从详情进入编辑时，等账号分组、字段和保存位置读完再显示表单。附加账号的验证码不会先出现在主账号下；读取期间可以返回。
+- **多账号密码编辑**：在已读完整的本地或已解锁 Bitwarden 项目详情点编辑，首帧直接显示表单，验证码跟随所属账号。可立即修改字段；复核通过后才能保存，不会覆盖刚输入的内容。需要重新读库时，标题栏使用 Material 3 Expressive 变形指示器。
 
 - **跨库批量操作**：移动到免费 Bitwarden 账号时，带附件的密码改为不含附件的副本，原件和附件留在源库；同批其他可转移项目继续处理。独立笔记若含图片或附件，列表会在写入前说明原因，避免只转出正文。笔记和验证码等待目标写入后才计数；复制验证码到 KeePass 会保留所选分组。尚未核验的 Bitwarden 项目需先同步；两个账号之间请先复制并核对同步，再删除原件。
 
@@ -63,7 +63,7 @@
 
 ## English
 
-- **Editing multi-account logins:** Opening the editor from details waits for account groups, fields and storage targets before showing the form. A secondary account’s verification code no longer flashes under the primary account. You can go back while the entry loads.
+- **Editing multi-account logins:** Open Edit from a fully loaded local or unlocked Bitwarden item to see the form immediately, with each code under its own account. You can type while the source is checked; Save becomes available afterward without replacing your edits. When a fresh read is needed, a Material 3 Expressive indicator appears in the toolbar.
 
 - **Batch vault transfers:** When moving to a free Bitwarden account, passwords with attachments are copied without their files; the originals and files stay in the source vault. Other eligible items in the batch are processed. The list stops before writing if a standalone note’s files cannot travel with it, and explains why. Note and authenticator copies count only after the destination write. Authenticator copies to KeePass respect the selected group. Sync unverified Bitwarden items before moving them out. Between accounts, copy first and verify sync before deleting the original.
 

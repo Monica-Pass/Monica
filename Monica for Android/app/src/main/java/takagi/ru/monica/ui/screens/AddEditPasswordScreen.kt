@@ -218,7 +218,52 @@ private const val MONICA_USERNAME_ALIAS_META_FIELD_TITLE = "__monica_username_al
 private const val MONICA_USERNAME_ALIAS_META_VALUE = "migrated_v1"
 private const val ICON_PICKER_PAGE_SIZE = 120
 
-private enum class EditorSourceState { LOADING, READY, UNAVAILABLE }
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PasswordEditorSourceStatus(isEditing: Boolean, failed: Boolean, back: () -> Unit) {
+    Scaffold(topBar = {
+        PasswordEditorTopBar(stringResource(if (isEditing) R.string.edit_password_title else R.string.add_password_title), back) {
+            if (!failed) androidx.compose.material3.LoadingIndicator(
+                modifier = Modifier.padding(horizontal = 12.dp).size(32.dp).testTag("password_editor_loading"))
+        }
+    }) { insets ->
+        if (failed) Text(stringResource(R.string.legacy_ui_view_load_failed),
+            Modifier.padding(insets).padding(16.dp).testTag("password_editor_unavailable"))
+    }
+}
+
+private class EditorFieldDefaults(val fields: List<CustomFieldDraft>, val alias: String, val urls: List<PasswordUrlRules.Rule>,
+    val urlRulesFailed: Boolean)
+
+private fun editorFieldDefaults(source: PasswordEditorSource?, presets: List<PresetCustomField>, usernameLabel: String): EditorFieldDefaults {
+    val stored = source?.ownerFields.orEmpty().map(CustomFieldDraft::fromCustomField)
+    val migrated = stored.any { it.title == MONICA_USERNAME_ALIAS_META_FIELD_TITLE && it.value == MONICA_USERNAME_ALIAS_META_VALUE }
+    val alias = stored.firstOrNull { it.title == MONICA_USERNAME_ALIAS_FIELD_TITLE || (migrated && it.title == usernameLabel) }
+    val available = stored.filterNot { it.title == MONICA_USERNAME_ALIAS_FIELD_TITLE || it.title == MONICA_USERNAME_ALIAS_META_FIELD_TITLE }
+    val fields = applyEditorPresets(available, presets)
+    val hasRules = stored.any { it.title == PasswordUrlRules.FIELD }
+    val rules = if (hasRules) PasswordUrlRules.read(stored) else null
+    if (hasRules && rules == null) {
+        val copies = stored.filter { it.title == PasswordUrlRules.FIELD }
+        val stage = if (copies.size > 1 && copies.all { PasswordUrlRules.decode(it.value) != null })
+            takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.URL_RULES_CONFLICT
+        else takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.URL_RULES_FORMAT
+        takagi.ru.monica.security.RuntimeDiagnostics.credentialLoadFailure(stage)
+    }
+    return EditorFieldDefaults(fields, alias?.value.orEmpty(), rules ?: parsePasswordWebsiteUrls(source?.entry?.website.orEmpty())
+        .map { PasswordUrlRules.Rule(it, PasswordUrlRules.Mode.DEFAULT) }, hasRules && rules == null)
+}
+
+private fun applyEditorPresets(fields: List<CustomFieldDraft>, presets: List<PresetCustomField>,
+    removedTitles: Set<String> = emptySet()): List<CustomFieldDraft> {
+    val ordered = presets.filter { it.fieldName.isNotBlank() }.sortedBy { it.order }
+    return fields.map { draft ->
+        val preset = ordered.firstOrNull { it.fieldName.equals(draft.title, ignoreCase = true) }
+        if (preset == null) draft else draft.copy(isPreset = true, isRequired = preset.isRequired, presetId = preset.id, placeholder = preset.placeholder)
+    } + ordered.filter { preset -> preset.fieldName.lowercase() !in removedTitles &&
+        fields.none { it.title.equals(preset.fieldName, ignoreCase = true) } }.map(CustomFieldDraft::fromPreset)
+}
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -383,7 +428,9 @@ fun AddEditPasswordScreen(
             wasUnlocked = unlocked
         }
     }
-    if (sessionRevoked) return
+    val generation = remember { takagi.ru.monica.security.SessionManager.lockGeneration.value }
+    val currentGeneration by takagi.ru.monica.security.SessionManager.lockGeneration.collectAsState()
+    if (sessionRevoked || generation != currentGeneration) return
     val creationFilter by viewModel.categoryFilter.collectAsState()
     val inheritedCreationTargets = takagi.ru.monica.ui.components.LocalTemplateTargets.current
     val creationTargets = remember(passwordId, initialStorageExplicit, initialCategoryId,
@@ -423,8 +470,46 @@ fun AddEditPasswordScreen(
             nativeCreationTarget?.let { viewModel.refreshKeePassOverviewAfterNativeRead(it.databaseId) }
         }
     }
+    val openings = LocalPasswordEditorOpenings.current
+    val opening = remember(viewModel, passwordId) { openings?.take(viewModel, passwordId)?.takeIf { autofillPasswordUpdate == null } }
+    var source by remember(viewModel, passwordId) { mutableStateOf(opening?.source) }
+    var sourceVerified by remember(viewModel, passwordId) { mutableStateOf(passwordId == null) }
+    var sourceFailed by remember(viewModel, passwordId) { mutableStateOf(false) }
+    LaunchedEffect(viewModel, passwordId) {
+        val id = passwordId ?: return@LaunchedEffect
+        try {
+            val fresh = readPasswordEditorSource(viewModel, security, id, autofillPasswordUpdate != null)
+            if (generation != takagi.ru.monica.security.SessionManager.lockGeneration.value) return@LaunchedEffect
+            if (opening != null) {
+                val sameSource = withContext(Dispatchers.Default) { opening.source.inputs == fresh.inputs }
+                check(opening.access.current() && !fresh.groupsFailed && !fresh.templateFailed && sameSource && fresh.unreadable.isEmpty()) {
+                    "Entry changed while opening the editor"
+                }
+            } else source = fresh
+            sourceVerified = true
+        } catch (e: CancellationException) { throw e }
+          catch (e: Exception) {
+            takagi.ru.monica.security.RuntimeDiagnostics.credentialLoadFailure(
+                takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.RESTORE, e)
+            source = null
+            sourceFailed = true
+        }
+    }
+    val settingsManager = remember(context) { takagi.ru.monica.utils.SettingsManager(context) }
+    val settings by settingsManager.settingsFlow.collectAsState(initial = opening?.settings)
+    val presentation = settings
+    val accessRevoked = opening != null && !opening.access.currentInEditor()
+    if (sourceFailed || accessRevoked || presentation == null || (passwordId != null && source == null)) {
+        PasswordEditorSourceStatus(passwordId != null && passwordId > 0, sourceFailed || accessRevoked, onNavigateBack)
+        return
+    }
+    // Only fresh entry fields may seed a reopened edit. A saved Android Bundle has no vault revision.
+    val draftRegistry = androidx.compose.runtime.saveable.LocalSaveableStateRegistry.current
+    CompositionLocalProvider(androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides
+        if (passwordId != null) null else draftRegistry) {
     key(passwordId, selectedTemplate) {
     PasswordEntryEditor(
+        source = source, sourceVerified = sourceVerified, settings = presentation, settingsManager = settingsManager,
         viewModel = viewModel,
         totpViewModel = totpViewModel,
         bankCardViewModel = banks,
@@ -459,11 +544,16 @@ fun AddEditPasswordScreen(
         onSwitchToApiKey = { selectedTemplate = "API_KEY" }
     )
     }
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PasswordEntryEditor(
+    source: PasswordEditorSource?,
+    sourceVerified: Boolean,
+    settings: takagi.ru.monica.data.AppSettings,
+    settingsManager: takagi.ru.monica.utils.SettingsManager,
     viewModel: PasswordViewModel,
     totpViewModel: TotpViewModel? = null,
     bankCardViewModel: BankCardViewModel? = null,
@@ -505,16 +595,14 @@ private fun PasswordEntryEditor(
     val database = remember { PasswordDatabase.getDatabase(context) }
     val securityManager = takagi.ru.monica.ui.rememberUiSecurityManager()
 
-    // 获取设置以读取进度条样式
-    val settingsManager = remember { takagi.ru.monica.utils.SettingsManager(context) }
-    val loadedSettings by settingsManager.settingsFlow.collectAsState(initial = null)
-    val settings = loadedSettings ?: run {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        return
+    val entry = source?.entry
+    val usernameLabel = stringResource(R.string.autofill_username)
+    val presetCustomFields by settingsManager.presetCustomFieldsFlow.collectAsState(initial = emptyList())
+    val defaults = remember(source, usernameLabel, presetCustomFields) {
+        editorFieldDefaults(source, if (isEditing) presetCustomFields else emptyList(), usernameLabel)
     }
-    // Snapshot the presentation preference for this edit session, including configuration changes.
     val requestedContentSections = rememberSaveable(passwordId, saver = takagi.ru.monica.utils.StringListSaver) {
-        mutableStateListOf<String>()
+        EntryContentFields.order(defaults.fields).toMutableStateList()
     }
     var showContentMenu by remember { mutableStateOf(false) }
     var editingContentSection by rememberSaveable { mutableStateOf<String?>(null) }
@@ -528,9 +616,6 @@ private fun PasswordEntryEditor(
     val generatorPasswordOptions = remember(generatorPreferences) {
         generatorPreferences.toSymbolPasswordGeneratorOptions()
     }
-    
-    // 获取预设自定义字段列表
-    val presetCustomFields by settingsManager.presetCustomFieldsFlow.collectAsState(initial = emptyList())
     
     // 常用账号信息
     val commonAccountPreferences = remember(context, securityManager) { takagi.ru.monica.data.CommonAccountPreferences(context, securityManager) }
@@ -555,36 +640,33 @@ private fun PasswordEntryEditor(
     val credentialUsernameFocusRequesters = remember { mutableMapOf<Int, FocusRequester>() }
     val credentialBringIntoViewRequesters = remember { mutableMapOf<Int, BringIntoViewRequester>() }
 
-    var title by rememberSaveable { mutableStateOf("") }
-    var website by rememberSaveable { mutableStateOf("") }
+    var title by rememberSaveable { mutableStateOf(entry?.title.orEmpty()) }
+    var website by rememberSaveable { mutableStateOf(encodePasswordWebsiteUrls(defaults.urls.map { it.url })) }
     val websiteUrls = rememberSaveable(saver = takagi.ru.monica.utils.StringListSaver) {
-        mutableStateListOf("")
+        defaults.urls.map { it.url }.toMutableStateList()
     }
     val websiteMatchModes = rememberSaveable(saver = takagi.ru.monica.utils.StringListSaver) {
-        mutableStateListOf(PasswordUrlRules.Mode.DEFAULT.name)
+        defaults.urls.map { it.mode.name }.toMutableStateList()
     }
-    var urlRulesLoadFailed by remember { mutableStateOf(false) }
+    var urlRulesLoadFailed by remember { mutableStateOf(defaults.urlRulesFailed) }
     fun currentUrlRules() = websiteUrls.mapIndexed { index, url ->
         PasswordUrlRules.Rule(url, PasswordUrlRules.Mode.valueOf(websiteMatchModes.getOrElse(index) { "DEFAULT" }))
     }
-    var username by rememberSaveable { mutableStateOf("") }
+    var username by rememberSaveable { mutableStateOf(source?.primary?.username.orEmpty()) }
     // CHANGE: Support multiple passwords
-    val passwords = rememberSaveable(saver = takagi.ru.monica.utils.StringListSaver) { mutableStateListOf("") }
+    val passwords = rememberSaveable(saver = takagi.ru.monica.utils.StringListSaver) { (if (isEditing) source?.primary?.passwords.orEmpty().map { it.value } else emptyList()).ifEmpty { listOf("") }.toMutableStateList() }
     val credentialUsernames = rememberSaveable(saver = takagi.ru.monica.utils.StringListSaver) {
-        mutableStateListOf("")
+        mutableStateListOf(source?.primary?.username.orEmpty())
     }
-    var originalIds by remember { mutableStateOf<List<Long>>(emptyList()) }
-    // Identity alone is insufficient: later reads restore fields and native save baselines.
-    // Never restore this flag with the form after Activity recreation.
-    var sourceState by remember(passwordId) { mutableStateOf(EditorSourceState.LOADING) }
-    var allProjectOriginalIds by remember { mutableStateOf<List<Long>>(emptyList()) }
-    var primaryProjectGroup by remember { mutableStateOf(ProjectCredentialGroup.Group()) }
-    val extraCredentialGroups = remember { mutableStateListOf<ProjectCredentialGroup.Group>() }
-    var hasProjectCredentialMetadata by remember { mutableStateOf(false) }
-    var projectCredentialLoadFailed by remember { mutableStateOf(false) }
+    var originalIds by remember { mutableStateOf<List<Long>>(if (isEditing) source?.primaryIds.orEmpty() else emptyList()) }
+    var allProjectOriginalIds by remember { mutableStateOf<List<Long>>(source?.inputs?.members.orEmpty().map { it.id }) }
+    var primaryProjectGroup by remember { mutableStateOf(source?.primary ?: ProjectCredentialGroup.Group()) }
+    val extraCredentialGroups = remember { source?.otherAccounts.orEmpty().toMutableStateList() }
+    var hasProjectCredentialMetadata by remember { mutableStateOf(source?.hasMetadata == true) }
+    var projectCredentialLoadFailed by remember { mutableStateOf(source?.groupsFailed == true) }
 
-    var unreadablePasswordIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    var hasOwnershipConflict by remember { mutableStateOf(false) }
+    var unreadablePasswordIds by remember { mutableStateOf<Set<Long>>(source?.unreadable.orEmpty()) }
+    var hasOwnershipConflict by remember { mutableStateOf(entry?.hasOwnershipConflict() == true) }
 
     // 新建密码阶段按凭据维护附件草稿。单凭据时始终只使用第 1 组，进入批量模式后
     // 每个凭据页继续使用原附件组件，但不会把附件错误地挂到其他独立条目。
@@ -597,22 +679,22 @@ private fun PasswordEntryEditor(
         mutableStateListOf(CredentialMetadataDraft())
     }
     
-    var authenticatorParametersJson by rememberSaveable { mutableStateOf(OtpParametersDraft().encode()) }
+    var authenticatorParametersJson by rememberSaveable { mutableStateOf((source?.otp?.parameters ?: OtpParametersDraft()).encode()) }
     val authenticatorParameters = remember(authenticatorParametersJson) { OtpParametersDraft.decode(authenticatorParametersJson) }
     var showInlineOtpSettings by rememberSaveable { mutableStateOf(false) }
     var showAuthenticatorParameters by rememberSaveable { mutableStateOf(false) }
-    var authenticatorSecret by rememberSaveable { mutableStateOf("") }
-    var selectedAuthenticatorOtpTypeName by rememberSaveable { mutableStateOf(OtpType.TOTP.name) }
-    var passkeyBindings by rememberSaveable { mutableStateOf("") }
-    var originalAuthenticatorKey by rememberSaveable { mutableStateOf("") }
-    var existingSshKeyData by rememberSaveable { mutableStateOf("") }
+    var authenticatorSecret by rememberSaveable { mutableStateOf(source?.otp?.secret.orEmpty()) }
+    var selectedAuthenticatorOtpTypeName by rememberSaveable { mutableStateOf((source?.otp?.otpType ?: OtpType.TOTP).name) }
+    var passkeyBindings by rememberSaveable { mutableStateOf(entry?.passkeyBindings.orEmpty()) }
+    var originalAuthenticatorKey by rememberSaveable { mutableStateOf(source?.primary?.otp.orEmpty()) }
+    var existingSshKeyData by rememberSaveable { mutableStateOf(entry?.sshKeyData.orEmpty()) }
     var existingTotpId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedExistingTotpTitle by rememberSaveable { mutableStateOf("") }
-    var authenticatorPayloadOverride by rememberSaveable { mutableStateOf<String?>(null) }
+    var authenticatorPayloadOverride by rememberSaveable { mutableStateOf<String?>(source?.primary?.otp?.takeIf { it.isNotBlank() && (source.grouped || it != source.otp.secret) }) }
     var authenticatorEditedByUser by rememberSaveable(passwordId) { mutableStateOf(false) }
-    var notes by rememberSaveable { mutableStateOf("") }
-    var boundNoteId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var isFavorite by rememberSaveable { mutableStateOf(false) }
+    var notes by rememberSaveable { mutableStateOf(entry?.notes.orEmpty()) }
+    var boundNoteId by rememberSaveable { mutableStateOf<Long?>(entry?.boundNoteId) }
+    var isFavorite by rememberSaveable { mutableStateOf(isEditing && entry?.isFavorite == true) }
     // 每个密码条目维护独立可见状态，避免一个小眼睛影响全部条目
     val passwordVisibilityStates = remember { mutableStateMapOf<Int, Boolean>() }
     var projectGeneratorTarget by remember { mutableStateOf<Pair<String, String?>?>(null) }
@@ -652,8 +734,8 @@ private fun PasswordEntryEditor(
     // 防止重复点击保存按钮
     var isSaving by remember { mutableStateOf(false) }
 
-    var appPackageName by rememberSaveable { mutableStateOf("") }
-    var appName by rememberSaveable { mutableStateOf("") }
+    var appPackageName by rememberSaveable { mutableStateOf(entry?.appPackageName.orEmpty()) }
+    var appName by rememberSaveable { mutableStateOf(entry?.appName.orEmpty()) }
 
     fun replaceWebsiteUrlsFromRaw(rawValue: String) {
         websiteUrls.clear()
@@ -672,13 +754,13 @@ private fun PasswordEntryEditor(
     var bindWebsite by rememberSaveable { mutableStateOf(false) }
 
     // 新增字段状态 - 支持多个邮箱和电话
-    val emails = rememberSaveable(saver = takagi.ru.monica.utils.StringListSaver) { mutableStateListOf("") }
-    val phones = rememberSaveable(saver = takagi.ru.monica.utils.StringListSaver) { mutableStateListOf("") }
-    var addressLine by rememberSaveable { mutableStateOf("") }
-    var city by rememberSaveable { mutableStateOf("") }
-    var state by rememberSaveable { mutableStateOf("") }
-    var zipCode by rememberSaveable { mutableStateOf("") }
-    var country by rememberSaveable { mutableStateOf("") }
+    val emails = rememberSaveable(saver = takagi.ru.monica.utils.StringListSaver) { entry?.email?.split("|").orEmpty().filter(String::isNotBlank).ifEmpty { listOf("") }.toMutableStateList() }
+    val phones = rememberSaveable(saver = takagi.ru.monica.utils.StringListSaver) { entry?.phone?.split("|").orEmpty().filter(String::isNotBlank).ifEmpty { listOf("") }.toMutableStateList() }
+    var addressLine by rememberSaveable { mutableStateOf(entry?.addressLine.orEmpty()) }
+    var city by rememberSaveable { mutableStateOf(entry?.city.orEmpty()) }
+    var state by rememberSaveable { mutableStateOf(entry?.state.orEmpty()) }
+    var zipCode by rememberSaveable { mutableStateOf(entry?.zipCode.orEmpty()) }
+    var country by rememberSaveable { mutableStateOf(entry?.country.orEmpty()) }
 
     fun applyCommonBillingAddress(
         address: BillingAddress,
@@ -703,50 +785,57 @@ private fun PasswordEntryEditor(
         }
     }
 
-    var creditCardNumber by rememberSaveable { mutableStateOf("") }
-    var creditCardHolder by rememberSaveable { mutableStateOf("") }
-    var creditCardExpiry by rememberSaveable { mutableStateOf("") }
-    var creditCardCVV by rememberSaveable { mutableStateOf("") }
+    var creditCardNumber by rememberSaveable { mutableStateOf(entry?.creditCardNumber.orEmpty()) }
+    var creditCardHolder by rememberSaveable { mutableStateOf(entry?.creditCardHolder.orEmpty()) }
+    var creditCardExpiry by rememberSaveable { mutableStateOf(entry?.creditCardExpiry.orEmpty()) }
+    var creditCardCVV by rememberSaveable { mutableStateOf(entry?.creditCardCVV.orEmpty()) }
 
-    var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var categoryId by rememberSaveable { mutableStateOf<Long?>(entry?.categoryId) }
     val categories by viewModel.categories.collectAsState()
     val currentFilter by viewModel.categoryFilter.collectAsState()
     
     // KeePass 数据库选择
-    var keepassDatabaseId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var keepassGroupPath by rememberSaveable { mutableStateOf<String?>(null) }
-    var editingKeePassEntryUuid by rememberSaveable { mutableStateOf<String?>(null) }
+    var keepassDatabaseId by rememberSaveable { mutableStateOf<Long?>(entry?.keepassDatabaseId) }
+    var keepassGroupPath by rememberSaveable { mutableStateOf<String?>(entry?.keepassGroupPath) }
+    var editingKeePassEntryUuid by rememberSaveable { mutableStateOf<String?>(entry?.keepassEntryUuid) }
     val keepassDatabases by (localKeePassViewModel?.allDatabases ?: kotlinx.coroutines.flow.flowOf(emptyList())).collectAsState(initial = emptyList())
 
     // MDBX 数据库选择
-    var mdbxDatabaseId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var mdbxFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var mdbxDatabaseId by rememberSaveable { mutableStateOf<Long?>(entry?.mdbxDatabaseId) }
+    var mdbxFolderId by rememberSaveable { mutableStateOf<String?>(entry?.mdbxFolderId) }
     val mdbxDatabases by (localMdbxViewModel?.allDatabases
         ?: database.localMdbxDatabaseDao().getAvailableDatabases()
     ).collectAsState(initial = mdbxDatabasesFallback)
 
     // Bitwarden Vault 选择
-    var bitwardenVaultId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var bitwardenFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var bitwardenVaultId by rememberSaveable { mutableStateOf<Long?>(entry?.bitwardenVaultId) }
+    var bitwardenFolderId by rememberSaveable { mutableStateOf<String?>(entry?.bitwardenFolderId) }
     val bitwardenRepository = remember { BitwardenRepository.getInstance(context) }
     val passwordAttachmentEdits = remember(context) { takagi.ru.monica.attachments.ui.PasswordAttachmentEdits(context) }
-    var originalAttachmentVaultId by remember(passwordId) { mutableStateOf<Long?>(null) }
+    var originalAttachmentVaultId by remember(passwordId) { mutableStateOf<Long?>(entry?.bitwardenVaultId) }
     val bitwardenVaults by bitwardenRepository.getAllVaultsFlow().collectAsState(initial = emptyList())
-    val selectedStorageTargets = remember { mutableStateListOf<StorageTarget>() }
-    var existingReplicaTargetKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var currentReplicaGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedStorageTargets = remember {
+        (if (isEditing) source?.inputs?.targets.orEmpty().normalizedStorageTargets() else emptyList()).toMutableStateList()
+    }
+    var existingReplicaTargetKeys by remember { mutableStateOf<Set<String>>(source?.inputs?.targets.orEmpty().map(StorageTarget::stableKey).toSet()) }
+    var currentReplicaGroupId by rememberSaveable { mutableStateOf<String?>(entry?.replicaGroupId) }
     var showStorageTargetSheet by remember { mutableStateOf(false) }
     
     // SSO 登录方式字段
     val defaultLoginType = initialLoginType?.uppercase(Locale.ROOT)?.takeIf { it == LOGIN_TYPE_BARCODE || it in takagi.ru.monica.data.model.TemplateCredentialDraft.types } ?: "PASSWORD"
-    var loginType by rememberSaveable { mutableStateOf(defaultLoginType) }
-    var templateDraft by remember { mutableStateOf(takagi.ru.monica.data.model.TemplateCredentialDraft.load(
+    var loginType by rememberSaveable { mutableStateOf(source?.template?.type ?: when {
+        entry == null -> defaultLoginType
+        entry.isBarcodeEntry() -> LOGIN_TYPE_BARCODE
+        entry.loginType.equals("SSO", ignoreCase = true) -> "SSO"
+        else -> "PASSWORD"
+    }) }
+    var templateDraft by remember { mutableStateOf(if (source != null) source.template else takagi.ru.monica.data.model.TemplateCredentialDraft.load(
         PasswordEntry(title = "", website = "", username = "", password = "", loginType = defaultLoginType), emptyList())) }
-    var templateLoadFailed by remember { mutableStateOf(false) }
-    var preservedWifiMetadata by remember { mutableStateOf("") }
-    var ssoProvider by rememberSaveable { mutableStateOf("") }
-    var ssoRefEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var barcodePayload by rememberSaveable { mutableStateOf("") }
+    var templateLoadFailed by remember { mutableStateOf(source?.templateFailed == true) }
+    var preservedWifiMetadata by remember { mutableStateOf(entry?.wifiMetadata.orEmpty()) }
+    var ssoProvider by rememberSaveable { mutableStateOf(entry?.ssoProvider.orEmpty()) }
+    var ssoRefEntryId by rememberSaveable { mutableStateOf<Long?>(entry?.ssoRefEntryId) }
+    var barcodePayload by rememberSaveable { mutableStateOf(entry?.takeIf { it.isBarcodeEntry() }?.password.orEmpty()) }
     val isPasswordCredentialMode = loginType.equals("PASSWORD", ignoreCase = true) &&
         !loginType.equals(LOGIN_TYPE_BARCODE, ignoreCase = true)
     val canAddIndependentCredential = isPasswordCredentialMode && extraCredentialGroups.isEmpty() && !hasProjectCredentialMetadata &&
@@ -831,9 +920,20 @@ private fun PasswordEntryEditor(
     }
     
     // 自定义字段状态
-    val customFields = remember { mutableStateListOf<CustomFieldDraft>() }
-    var customFieldsExpanded by remember { mutableStateOf(false) }
-    var separatedUsername by rememberSaveable { mutableStateOf("") }
+    val customFields = remember { defaults.fields.toMutableStateList() }
+    var customFieldsExpanded by remember { mutableStateOf(defaults.fields.isNotEmpty()) }
+    var presetsMerged by remember { mutableStateOf(presetCustomFields.isNotEmpty()) }
+    LaunchedEffect(isEditing, presetCustomFields) {
+        if (isEditing && !presetsMerged && presetCustomFields.isNotEmpty()) {
+            val removed = source?.ownerFields.orEmpty().map { it.title.lowercase() }.toSet() -
+                customFields.map { it.title.lowercase() }.toSet()
+            val updated = applyEditorPresets(customFields, presetCustomFields, removed)
+            customFields.clear(); customFields.addAll(updated)
+            if (updated.isNotEmpty()) customFieldsExpanded = true
+            presetsMerged = true
+        }
+    }
+    var separatedUsername by rememberSaveable { mutableStateOf(defaults.alias) }
     val inlineGeneratedPasswords = remember { mutableStateMapOf<Int, String>() }
     val selectedAuthenticatorOtpType = remember(selectedAuthenticatorOtpTypeName) {
         runCatching { OtpType.valueOf(selectedAuthenticatorOtpTypeName) }.getOrDefault(OtpType.TOTP)
@@ -898,11 +998,11 @@ private fun PasswordEntryEditor(
     }
 
     // 自定义图标状态
-    var customIconType by rememberSaveable(passwordId) { mutableStateOf(PASSWORD_ICON_TYPE_NONE) }
-    var customIconValue by rememberSaveable(passwordId) { mutableStateOf<String?>(null) }
-    var customIconUpdatedAt by rememberSaveable(passwordId) { mutableStateOf(0L) }
-    var originalCustomIconType by rememberSaveable(passwordId) { mutableStateOf(PASSWORD_ICON_TYPE_NONE) }
-    var originalCustomIconValue by rememberSaveable(passwordId) { mutableStateOf<String?>(null) }
+    var customIconType by rememberSaveable(passwordId) { mutableStateOf(entry?.customIconType ?: PASSWORD_ICON_TYPE_NONE) }
+    var customIconValue by rememberSaveable(passwordId) { mutableStateOf<String?>(entry?.customIconValue?.takeIf(String::isNotBlank)?.let { File(it).name }) }
+    var customIconUpdatedAt by rememberSaveable(passwordId) { mutableStateOf(entry?.customIconUpdatedAt ?: 0L) }
+    var originalCustomIconType by rememberSaveable(passwordId) { mutableStateOf(entry?.customIconType ?: PASSWORD_ICON_TYPE_NONE) }
+    var originalCustomIconValue by rememberSaveable(passwordId) { mutableStateOf<String?>(entry?.customIconValue?.takeIf(String::isNotBlank)?.let { File(it).name }) }
     var customIconEditedByUser by rememberSaveable(passwordId) { mutableStateOf(false) }
     var hasSavedSuccessfully by rememberSaveable(passwordId) { mutableStateOf(false) }
 
@@ -917,7 +1017,6 @@ private fun PasswordEntryEditor(
     var addressInfoExpanded by remember { mutableStateOf(false) }
     var paymentInfoExpanded by remember { mutableStateOf(false) }
 
-    val usernameLabel = stringResource(R.string.autofill_username)
     val selectedSimpleIconBitmap = rememberSimpleIconBitmap(
         slug = if (customIconType == PASSWORD_ICON_TYPE_SIMPLE) customIconValue else null,
         tintColor = MaterialTheme.colorScheme.primary,
@@ -2296,357 +2395,27 @@ private fun PasswordEntryEditor(
         }
     }
 
-    // Load existing password data (including siblings)
     LaunchedEffect(passwordId) {
         resetPasswordFieldTransientState()
-        if (passwordId != null) {
-            try {
-                val actualId = if (passwordId < 0) -passwordId else passwordId
-                withContext(Dispatchers.IO) {
-                    viewModel.getRawPasswordEntryById(actualId, forEdit = true)
-                }?.let { rawEntry ->
-                    originalAttachmentVaultId = rawEntry.bitwardenVaultId
-                    hasOwnershipConflict = viewModel.hasOwnershipConflict(rawEntry)
-                    val secretState = withContext(Dispatchers.Default) {
-                        viewModel.inspectSecretState(rawEntry)
+        if (isEditing) {
+            val actualId = requireNotNull(passwordId)
+            // Apply only the explicitly reviewed credential, after restoring all
+            // project groups and storage metadata. Saving still uses the ordinary editor.
+            if (!initialDraftApplied && !autofillPasswordUpdate.isNullOrBlank() &&
+                !hasOwnershipConflict && !projectCredentialLoadFailed && !templateLoadFailed) {
+                val selectedIndex = originalIds.indexOf(actualId)
+                if (selectedIndex in passwords.indices && actualId !in unreadablePasswordIds) {
+                    passwords[selectedIndex] = autofillPasswordUpdate
+                } else {
+                    extraCredentialGroups.replaceAll { group ->
+                        group.copy(passwords = group.passwords.map { value ->
+                            if (value.originalEntryId == actualId) value.copy(value = autofillPasswordUpdate) else value
+                        })
                     }
-                    val entry = rawEntry.copy(
-                        password = secretState.plainValueOrEmpty(),
-                        username = if (autofillPasswordUpdate != null) {
-                            takagi.ru.monica.autofill_ng.AutofillSecretResolver.decryptPasswordOrNull(securityManager, rawEntry.username) ?: rawEntry.username
-                        } else rawEntry.username,
-                    )
-                    title = entry.title
-                    replaceWebsiteUrlsFromRaw(entry.website)
-                    username = entry.username
-                    credentialUsernames.clear()
-                    credentialUsernames.add(entry.username)
-                    notes = entry.notes
-                    boundNoteId = entry.boundNoteId
-                    appPackageName = entry.appPackageName
-                    appName = entry.appName
-                    
-                    // Load emails (stored as pipe-separated)
-                    emails.clear()
-                    if (entry.email.isNotEmpty()) {
-                        emails.addAll(entry.email.split("|").filter { it.isNotBlank() })
-                    }
-                    if (emails.isEmpty()) emails.add("")
-                    
-                    // Load phones (stored as pipe-separated)
-                    phones.clear()
-                    if (entry.phone.isNotEmpty()) {
-                        phones.addAll(entry.phone.split("|").filter { it.isNotBlank() })
-                    }
-                    if (phones.isEmpty()) phones.add("")
-                    addressLine = entry.addressLine
-                    city = entry.city
-                    state = entry.state
-                    zipCode = entry.zipCode
-                    country = entry.country
-                    creditCardNumber = entry.creditCardNumber
-                    creditCardHolder = entry.creditCardHolder
-                    creditCardExpiry = entry.creditCardExpiry
-                    creditCardCVV = entry.creditCardCVV
-                    categoryId = entry.categoryId
-                    keepassDatabaseId = entry.keepassDatabaseId
-                    keepassGroupPath = entry.keepassGroupPath
-                    editingKeePassEntryUuid = entry.keepassEntryUuid
-                    mdbxDatabaseId = entry.mdbxDatabaseId
-                    mdbxFolderId = entry.mdbxFolderId
-                    bitwardenVaultId = entry.bitwardenVaultId
-                    bitwardenFolderId = entry.bitwardenFolderId
-                    currentReplicaGroupId = entry.replicaGroupId
-                    if (!authenticatorEditedByUser) {
-                        val resolvedAuthenticatorKey = withContext(Dispatchers.Default) {
-                            runCatching {
-                                securityManager.decryptDataIfMonicaCiphertext(entry.authenticatorKey)
-                            }.getOrDefault(entry.authenticatorKey)
-                        }
-                        val authenticatorDraft = withContext(Dispatchers.Default) {
-                            resolvePasswordScreenAuthenticatorDraft(
-                                rawKey = resolvedAuthenticatorKey,
-                                fallbackIssuer = entry.title,
-                                fallbackAccountName = entry.username
-                            )
-                        }
-                        authenticatorSecret = authenticatorDraft.secret
-                        selectedAuthenticatorOtpTypeName = authenticatorDraft.otpType.name
-                        authenticatorParametersJson = authenticatorDraft.parameters.encode()
-                        originalAuthenticatorKey = resolvedAuthenticatorKey
-                        authenticatorPayloadOverride = resolvedAuthenticatorKey
-                            .takeIf { it.isNotBlank() && it != authenticatorDraft.secret }
-                        existingTotpId = null
-                        selectedExistingTotpTitle = ""
-                    }
-                    passkeyBindings = entry.passkeyBindings
-                    existingSshKeyData = entry.sshKeyData
-                    preservedWifiMetadata = entry.wifiMetadata
-                    if (secretState is SecretValueState.Unreadable || secretState is SecretValueState.Hidden) templateLoadFailed = true
-                    try {
-                        templateDraft = withContext(Dispatchers.IO) {
-                            takagi.ru.monica.data.model.TemplateCredentialDraft.load(entry,
-                                viewModel.getCustomFieldsByEntryIdSync(actualId).map(CustomFieldDraft::fromCustomField))
-                        }
-                    } catch (cancelled: CancellationException) { throw cancelled
-                    } catch (_: Exception) { templateLoadFailed = true }
-                    
-                    // 加载SSO登录方式字段
-                    loginType = when {
-                        templateDraft != null -> templateDraft!!.type
-                        entry.isBarcodeEntry() -> LOGIN_TYPE_BARCODE
-                        entry.loginType.equals("SSO", ignoreCase = true) -> "SSO"
-                        else -> "PASSWORD"
-                    }
-                    barcodePayload = if (entry.isBarcodeEntry()) entry.password else ""
-                    ssoProvider = entry.ssoProvider
-                    ssoRefEntryId = entry.ssoRefEntryId
-                    if (!customIconEditedByUser) {
-                        customIconType = entry.customIconType
-                        customIconValue = normalizedIconFileName(entry.customIconValue)
-                        customIconUpdatedAt = entry.customIconUpdatedAt
-                    }
-                    originalCustomIconType = entry.customIconType
-                    originalCustomIconValue = normalizedIconFileName(entry.customIconValue)
-
-                    if (isEditing) {
-                        isFavorite = entry.isFavorite
-                        
-                        // Fetch all passwords in the group
-                        val allEntries = withContext(Dispatchers.IO) {
-                            viewModel.getRawActivePasswordEntries()
-                        }
-                        val key = withContext(Dispatchers.Default) {
-                            buildPasswordSiblingGroupKey(rawEntry)
-                        }
-                        val siblings = withContext(Dispatchers.Default) {
-                            allEntries.filter { item: PasswordEntry ->
-                                val itKey = buildPasswordSiblingGroupKey(item)
-                                itKey == key
-                            }.sortedBy { it.id }
-                        }
-                        
-                        allProjectOriginalIds = siblings.map { it.id }
-                        if (!viewModel.prepareNativeEditorSiblings(actualId, allProjectOriginalIds)) {
-                            projectCredentialLoadFailed = true
-                            takagi.ru.monica.security.RuntimeDiagnostics.credentialLoadFailure(
-                                takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.NATIVE_BASELINE)
-                        }
-                        val projectFields = withContext(Dispatchers.IO) {
-                            viewModel.getCustomFieldsByEntryIds(siblings.map { it.id }).mapValues { (_, fields) -> fields.map(CustomFieldDraft::fromCustomField) }
-                        }
-                        hasProjectCredentialMetadata = projectFields.values.any { fields -> fields.any { it.title == ProjectCredentialGroup.FIELD } }
-                        val needsLegacyAccountGroups = isPasswordCredentialMode &&
-                            ProjectCredentialGroup.rowGroups(siblings, emptyMap()).size > 1
-                        val restoredGroups = if (hasProjectCredentialMetadata || needsLegacyAccountGroups) try {
-                            withContext(Dispatchers.IO) { ProjectCredentialGroup.restoreForEditing(siblings.map { sibling ->
-                                val state = viewModel.inspectSecretState(sibling)
-                                check(state is SecretValueState.Available || state == SecretValueState.Empty)
-                                sibling.copy(password = state.plainValueOrEmpty(), authenticatorKey = securityManager.decryptDataIfMonicaCiphertext(sibling.authenticatorKey),
-                                    username = if (autofillPasswordUpdate != null) takagi.ru.monica.autofill_ng.AutofillSecretResolver.decryptPasswordOrNull(securityManager, sibling.username) ?: sibling.username else sibling.username)
-                            }, projectFields) }
-                        } catch (cancelled: CancellationException) { throw cancelled
-                        } catch (error: Exception) {
-                            projectCredentialLoadFailed = true
-                            takagi.ru.monica.security.RuntimeDiagnostics.credentialLoadFailure(
-                                takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.RESTORE, error)
-                            emptyList()
-                        } else emptyList()
-                        if (restoredGroups.isNotEmpty()) {
-                            primaryProjectGroup = restoredGroups.first()
-                            extraCredentialGroups.clear(); extraCredentialGroups.addAll(restoredGroups.drop(1))
-                            username = primaryProjectGroup.username
-                            credentialUsernames.clear(); credentialUsernames.add(username)
-                            applyAuthenticatorInput(primaryProjectGroup.otp)
-                            // Loading is not a user edit. Preserve the original payload representation,
-                            // including sparse legacy rows, until the OTP control is actually changed.
-                            authenticatorPayloadOverride = primaryProjectGroup.otp.takeIf { it.isNotEmpty() }
-                            originalAuthenticatorKey = primaryProjectGroup.otp
-                            authenticatorEditedByUser = false
-                        }
-                        val primarySiblings = if (restoredGroups.isNotEmpty()) siblings.filter { sibling ->
-                            primaryProjectGroup.passwords.any { it.originalEntryId == sibling.id }
-                        }.sortedBy { sibling -> primaryProjectGroup.passwords.indexOfFirst { it.originalEntryId == sibling.id } } else siblings
-                        passwords.clear()
-                        if (primarySiblings.isNotEmpty()) {
-                            val siblingSecretStates = withContext(Dispatchers.Default) {
-                                primarySiblings.map { sibling ->
-                                    val secretState = viewModel.inspectSecretState(sibling)
-                                    sibling to secretState
-                                }
-                            }
-                            val unreadableIds = mutableSetOf<Long>()
-                            passwords.addAll(
-                                siblingSecretStates.map { (sibling, secretState) ->
-                                    if (
-                                        secretState is SecretValueState.Unreadable &&
-                                        secretState.source is PasswordSource.Bitwarden
-                                    ) {
-                                        unreadableIds += sibling.id
-                                    }
-                                    secretState.plainValueOrEmpty()
-                                }
-                            )
-                            originalIds = primarySiblings.map { s: PasswordEntry -> s.id }
-                            if (restoredGroups.isEmpty()) primaryProjectGroup = primaryProjectGroup.copy(
-                                username = username, passwords = primarySiblings.mapIndexed { index, sibling ->
-                                    ProjectCredentialGroup.Password(value = passwords[index], originalEntryId = sibling.id)
-                                })
-                            unreadablePasswordIds = unreadableIds
-                        } else {
-                            passwords.add(entry.password)
-                            originalIds = listOf(entry.id)
-                            unreadablePasswordIds = if (
-                                secretState is SecretValueState.Unreadable &&
-                                secretState.source is PasswordSource.Bitwarden
-                            ) {
-                                setOf(entry.id)
-                            } else {
-                                emptySet()
-                            }
-                        }
-
-                        val currentTarget = rawEntry.toStorageTarget()
-                        val replicaTargets = if (!entry.replicaGroupId.isNullOrBlank()) {
-                            allEntries
-                                .filter {
-                                    it.replicaGroupId == entry.replicaGroupId &&
-                                        !it.isDeleted &&
-                                        !it.isArchived
-                                }
-                                .map(PasswordEntry::toStorageTarget)
-                                .distinctBy(StorageTarget::stableKey)
-                        } else {
-                            listOf(currentTarget)
-                        }
-                        val selectedTargets = buildList {
-                            add(currentTarget)
-                            addAll(
-                                replicaTargets.filter {
-                                    it.stableKey != currentTarget.stableKey
-                                }.sortedBy(StorageTarget::stableKey)
-                            )
-                        }
-                        setSelectedStorageTargets(selectedTargets)
-                        existingReplicaTargetKeys = selectedTargets
-                            .map(StorageTarget::stableKey)
-                            .toSet()
-                        
-                        // 加载自定义字段
-                        val existingFields = withContext(Dispatchers.IO) {
-                            viewModel.getCustomFieldsByEntryIdSync(originalIds.firstOrNull() ?: actualId)
-                        }
-                        customFields.clear()
-                        
-                        // 将现有字段转换为Draft
-                        val existingDrafts = existingFields.map { field ->
-                            CustomFieldDraft.fromCustomField(field)
-                        }.toMutableList()
-
-                        val hasAliasMeta = existingDrafts.any {
-                            it.title == MONICA_USERNAME_ALIAS_META_FIELD_TITLE &&
-                                it.value == MONICA_USERNAME_ALIAS_META_VALUE
-                        }
-                        val aliasDraft = existingDrafts.firstOrNull {
-                            it.title == MONICA_USERNAME_ALIAS_FIELD_TITLE ||
-                                (hasAliasMeta && it.title == usernameLabel)
-                        }
-                        if (aliasDraft != null) {
-                            separatedUsername = aliasDraft.value
-                        }
-
-                        // 内部转换字段始终不在普通自定义字段列表中显示
-                        existingDrafts.removeAll {
-                            it.title == MONICA_USERNAME_ALIAS_FIELD_TITLE ||
-                                it.title == MONICA_USERNAME_ALIAS_META_FIELD_TITLE
-                        }
-                        
-                        // 获取预设字段并标记
-                        // 检查现有字段是否匹配预设（按标题匹配）
-                        val currentPresets = presetCustomFields
-                            .filter { it.fieldName.trim().isNotEmpty() }
-                            .sortedBy { it.order }
-                        val existingTitles = existingDrafts.map { it.title.lowercase() }.toSet()
-                        
-                        // 为匹配预设的现有字段添加预设标记
-                        existingDrafts.replaceAll { draft ->
-                            val matchingPreset = currentPresets.find { 
-                                it.fieldName.lowercase() == draft.title.lowercase() 
-                            }
-                            if (matchingPreset != null) {
-                                draft.copy(
-                                    isPreset = true,
-                                    isRequired = matchingPreset.isRequired,
-                                    presetId = matchingPreset.id,
-                                    placeholder = matchingPreset.placeholder
-                                )
-                            } else {
-                                draft
-                            }
-                        }
-                        
-                        // 添加未在现有字段中出现的预设字段
-                        currentPresets.forEach { preset ->
-                            if (preset.fieldName.lowercase() !in existingTitles) {
-                                existingDrafts.add(CustomFieldDraft.fromPreset(preset))
-                            }
-                        }
-                        
-                        if (existingDrafts.any { it.title == PasswordUrlRules.FIELD }) {
-                            val rules = PasswordUrlRules.read(existingDrafts)
-                            urlRulesLoadFailed = rules == null
-                            if (rules == null) {
-                                val copies = existingDrafts.filter { it.title == PasswordUrlRules.FIELD }
-                                val stage = if (copies.size > 1 && copies.all { PasswordUrlRules.decode(it.value) != null }) {
-                                    takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.URL_RULES_CONFLICT
-                                } else {
-                                    takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.URL_RULES_FORMAT
-                                }
-                                takagi.ru.monica.security.RuntimeDiagnostics.credentialLoadFailure(stage)
-                            }
-                            if (rules != null) {
-                                websiteUrls.clear(); websiteUrls.addAll(rules.map { it.url })
-                                websiteMatchModes.clear(); websiteMatchModes.addAll(rules.map { it.mode.name })
-                                syncWebsiteFromUrlRows()
-                            }
-                        }
-                        customFields.addAll(existingDrafts)
-                        if (requestedContentSections.isEmpty()) requestedContentSections.addAll(EntryContentFields.order(existingDrafts))
-                        if (existingDrafts.isNotEmpty()) {
-                            customFieldsExpanded = true
-                        }
-                        // Apply only the explicitly reviewed credential, after restoring all
-                        // project groups and storage metadata. Saving still uses the ordinary editor.
-                        if (!initialDraftApplied && !autofillPasswordUpdate.isNullOrBlank() &&
-                            !hasOwnershipConflict && !projectCredentialLoadFailed && !templateLoadFailed) {
-                            val selectedIndex = originalIds.indexOf(actualId)
-                            if (selectedIndex in passwords.indices && actualId !in unreadablePasswordIds) {
-                                passwords[selectedIndex] = autofillPasswordUpdate
-                            } else {
-                                extraCredentialGroups.replaceAll { group ->
-                                    group.copy(passwords = group.passwords.map { value ->
-                                        if (value.originalEntryId == actualId) value.copy(value = autofillPasswordUpdate) else value
-                                    })
-                                }
-                            }
-                            initialDraftApplied = true
-                        }
-                        Unit
-                    } else {
-                        passwords.add("")
-                        Unit
-                    }
-                } ?: error("Password editor source is unavailable")
-                sourceState = EditorSourceState.READY
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                // Keep the draft unsaveable; missing/failed edits must never become creates.
-                takagi.ru.monica.security.RuntimeDiagnostics.credentialLoadFailure(
-                    takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.RESTORE, error)
-                sourceState = EditorSourceState.UNAVAILABLE
+                }
+                initialDraftApplied = true
             }
-        } else {
+        } else if (passwordId == null) {
               // A reused editor must never carry an ID from the previous edit
               // session into a new item. saveGroupedPasswordsInternal treats
               // every ID as an update target.
@@ -2675,31 +2444,13 @@ private fun PasswordEntryEditor(
                  initialDraftApplied = true
              }
              username = credentialUsernames.firstOrNull().orEmpty()
-             sourceState = EditorSourceState.READY
         }
-    }
-
-    // A selected row can be a secondary account. Its initial draft is not the primary
-    // credential until the group, field order and destination have all been restored.
-    if (passwordId != null && sourceState != EditorSourceState.READY) {
-        Scaffold(topBar = {
-            PasswordEditorTopBar(stringResource(if (isEditing) R.string.edit_password_title else R.string.add_password_title), onNavigateBack)
-        }) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                if (sourceState == EditorSourceState.UNAVAILABLE) {
-                    Text(stringResource(R.string.legacy_ui_view_load_failed), Modifier.testTag("password_editor_unavailable"))
-                } else {
-                    CircularProgressIndicator(Modifier.testTag("password_editor_loading"))
-                }
-            }
-        }
-        return
     }
 
     val hasLoadedEditIdentity = !isEditing ||
         (originalIds.isNotEmpty() && passwordId in
-            (if (hasProjectCredentialMetadata) allProjectOriginalIds else originalIds))
-    val canSave = sourceState == EditorSourceState.READY && hasLoadedEditIdentity && !projectCredentialLoadFailed &&
+            (if (source?.grouped == true) allProjectOriginalIds else originalIds))
+    val canSave = sourceVerified && hasLoadedEditIdentity && !projectCredentialLoadFailed &&
         !urlRulesLoadFailed && !templateLoadFailed && (templateDraft?.valid() != false) && title.isNotEmpty() &&
         (!isBarcodeMode || barcodePayload.isNotBlank()) &&
         !isSaving &&
@@ -3658,7 +3409,7 @@ private fun PasswordEntryEditor(
                         modifier = Modifier.testTag("password_editor_save").semantics { if (!canSave) disabled() },
                         text = { Text(stringResource(R.string.save)) },
                         icon = {
-                            if (isSaving) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                            if (isSaving) androidx.compose.material3.LoadingIndicator(Modifier.size(22.dp))
                             else Icon(Icons.Default.Save, contentDescription = stringResource(R.string.save))
                         },
                         containerColor = if (canSave) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
@@ -4752,7 +4503,9 @@ private fun PasswordEntryEditor(
                         contentMode = contentMode, section = PasswordContentSection.ATTACHMENTS, summary = "",
                         open = editingContentSection == "ATTACHMENTS",
                         onOpenChange = { editingContentSection = if (it) "ATTACHMENTS" else null }) {
-                    takagi.ru.monica.attachments.ui.AttachmentsEditSection(
+                    // Editing an existing attachment writes immediately, independently of Save.
+                    if (!sourceVerified) androidx.compose.material3.LoadingIndicator(Modifier.size(24.dp))
+                    else takagi.ru.monica.attachments.ui.AttachmentsEditSection(
                         passwordId = if (editsExistingCredential) passwordId ?: -1L else -1L,
                         isPlusActivated = settings.isPlusActivated,
                         attachmentSource = if (attachmentVaultId != null) {
@@ -6575,8 +6328,6 @@ private fun getSsoProviderIcon(providerName: String): ImageVector {
         else -> Icons.Default.Login
     }
 }
-
-private fun buildPasswordSiblingGroupKey(entry: PasswordEntry): String = entry.passwordProjectKey()
 
 private fun parsePasswordWebsiteUrls(rawValue: String): List<String> {
     return PasswordWebsiteCodec.parse(rawValue)

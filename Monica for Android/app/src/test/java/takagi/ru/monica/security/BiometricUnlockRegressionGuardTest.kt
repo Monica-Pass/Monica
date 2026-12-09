@@ -802,7 +802,7 @@ class BiometricUnlockRegressionGuardTest {
         )
         assertTrue(
             "Password detail must render the base entry before attachment reconcile, sibling grouping, password decrypt, and custom field loading finish.",
-            passwordDetailScreenSource.indexOf("publishDetailSnapshots(listOf(snapshot))") in 1 until
+            passwordDetailScreenSource.indexOf("publishDetailSnapshots(listOf(snapshot), allPasswords)") in 1 until
                 passwordDetailScreenSource.indexOf("AttachmentContainer.keepassReconciler") &&
                 passwordDetailScreenSource.contains("initialDetailDataLoaded = false") &&
                 passwordDetailScreenSource.contains("passwordEntry = selected.entry") &&
@@ -840,14 +840,12 @@ class BiometricUnlockRegressionGuardTest {
         )
         assertTrue(
             "Password editor load must move entry lookup, sibling scan, secret inspection, and custom fields off the main thread.",
-            addEditPasswordScreenSource.contains("withContext(Dispatchers.IO) {\n                    viewModel.getRawPasswordEntryById(actualId, forEdit = true)") &&
-                addEditPasswordScreenSource.contains("withContext(Dispatchers.Default) {\n                        viewModel.inspectSecretState(rawEntry)") &&
-                addEditPasswordScreenSource.contains("withContext(Dispatchers.IO) {\n                            viewModel.getRawActivePasswordEntries()") &&
-                addEditPasswordScreenSource.substringAfter("templateDraft = withContext(Dispatchers.IO) {")
-                    .substringBefore("} catch").let { block ->
-                        block.contains("TemplateCredentialDraft.load(entry,") &&
-                            block.contains("viewModel.getCustomFieldsByEntryIdSync(actualId).map(CustomFieldDraft::fromCustomField)")
-                    }
+            projectFile("app/src/main/java/takagi/ru/monica/ui/screens/PasswordEditorSource.kt").readSourceText()
+                .substringAfter("internal suspend fun readPasswordEditorSource(").substringAfter("= withContext(Dispatchers.IO) {")
+                .let { worker -> listOf("model.getRawPasswordEntryById(", "model.getRawActivePasswordEntries()",
+                    "model.inspectSecretState(", "model.getCustomFieldsByEntryIdSync(", "preparePasswordEditorSource(").all(worker::contains) } &&
+                addEditPasswordScreenSource.contains("val fresh = readPasswordEditorSource(") &&
+                !addEditPasswordScreenSource.contains("viewModel.inspectSecretState(")
         )
         assertTrue(
             "Card-wallet editors must parse encrypted itemData on a background dispatcher before filling form state.",
