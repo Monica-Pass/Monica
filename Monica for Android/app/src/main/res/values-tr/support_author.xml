@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_hero_headline">Monica’yı kullandığınız için teşekkürler</string>
+    <string name="support_hero_body">Monica ücretsiz ve açık kaynaklıdır. Bağış yapmak isteğe bağlıdır. Desteğiniz için teşekkürler.</string>
+    <string name="support_qr_section_title">Destek olmak için tarayın</string>
+    <string name="support_qr_zoom_subtitle">WeChat Pay veya Alipay ile tarayın ya da görseli kaydedip galeriden tarayın.</string>
+    <string name="support_platforms_section_title">Çevrimiçi platformlar</string>
+    <string name="support_platform_open_cd">%1$s destek bağlantısını aç</string>
+</resources>

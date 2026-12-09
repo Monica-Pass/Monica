@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_hero_headline">Thank you for using Monica</string>
+    <string name="support_hero_body">Free and open source. Your support is always optional. Thank you.</string>
+    <string name="support_qr_section_title">Scan to support</string>
+    <string name="support_qr_zoom_subtitle">Scan with WeChat Pay or Alipay, or save the image to scan from your gallery.</string>
+    <string name="support_platforms_section_title">Online platforms</string>
+    <string name="support_platform_open_cd">View %1$s support link</string>
+    <string name="support_platform_kofi_name" translatable="false">Ko-fi</string>
+</resources>

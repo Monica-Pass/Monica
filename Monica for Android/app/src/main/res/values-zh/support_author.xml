@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_hero_headline">谢谢你使用 Monica</string>
+    <string name="support_hero_body">免费开源，打赏随心。感谢你的支持。</string>
+    <string name="support_qr_section_title">扫码支持</string>
+    <string name="support_qr_zoom_subtitle">使用微信或支付宝扫码，也可保存后从相册识别。</string>
+    <string name="support_platforms_section_title">线上支持平台</string>
+    <string name="support_platform_open_cd">查看 %1$s 支持链接</string>
+</resources>

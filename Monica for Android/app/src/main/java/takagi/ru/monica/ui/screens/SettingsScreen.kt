@@ -147,6 +147,7 @@ fun SettingsScreen(
     onNavigateToDeveloperSettings: () -> Unit = {},
     onNavigateToPermissionManagement: () -> Unit = {},
     onNavigateToOpenSourceLicenses: () -> Unit = {},
+    onNavigateToSupportAuthor: () -> Unit = {},
     onNavigateToMonicaPlus: () -> Unit = {},
     onNavigateToExtensions: () -> Unit = {},
     onNavigateToPageCustomization: () -> Unit = {},
@@ -402,7 +403,7 @@ fun SettingsScreen(
     val securityItemCount = 3
     val dataManagementItemCount = 4
     val appearanceItemCount = 7
-    val aboutItemCount = 3
+    val aboutItemCount = 4
     val developerItemCount = 2
     val density = LocalDensity.current
     val securityPullTriggerDistance = remember(density) {
@@ -826,6 +827,12 @@ fun SettingsScreen(
                         enabled = updateState.loaded,
                         onCheckedChange = { updateController?.setAutoCheckEnabled(it) },
                         sectionShape = settingsSectionItemShape(2, aboutItemCount),
+                    )
+                    SettingsItem(
+                        icon = Icons.Default.Favorite,
+                        setting = Setting.SUPPORT_AUTHOR,
+                        onClick = onNavigateToSupportAuthor,
+                        sectionShape = settingsSectionItemShape(3, aboutItemCount),
                     )
                 }
             }

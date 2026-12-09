@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_hero_headline">Cảm ơn bạn đã sử dụng Monica</string>
+    <string name="support_hero_body">Monica miễn phí và có mã nguồn mở. Việc ủng hộ là hoàn toàn tự nguyện. Cảm ơn bạn.</string>
+    <string name="support_qr_section_title">Quét mã để ủng hộ</string>
+    <string name="support_qr_zoom_subtitle">Quét bằng WeChat Pay hoặc Alipay, hoặc lưu ảnh rồi quét từ thư viện.</string>
+    <string name="support_platforms_section_title">Nền tảng trực tuyến</string>
+    <string name="support_platform_open_cd">Mở liên kết ủng hộ trên %1$s</string>
+</resources>

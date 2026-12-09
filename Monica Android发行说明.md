@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **支持作者**：从设置的「关于」或搜索进入，切换建议金额与自由打赏，轻点微信和支付宝收款码可放大并保存原图。也可选择四个线上渠道。此页只提供收款方式，Plus 激活保留在独立的 Monica Plus 入口。
+
 - **文件夹备份与解锁**：Android 8 和 9 在所选目录中核实新建文件后再写入备份。本地主密码使用 PBKDF2-SHA256（60 万次）；旧版 10 万次凭据在成功解锁后升级，原数据密钥和记录密文保持不变。移除未发布的本地 Argon2id 格式；备份、KeePass 和 Bitwarden 的加密格式不变。
 
 - **语言与智能复制**：切换语言后，设置、详情和操作反馈使用当前语言。Android 13 及以上未授予通知权限时，智能复制仍可复制第一项，不再排入无法通过通知访问的后续项目。
@@ -50,6 +52,8 @@
 - **移动数据保护**（[PR #201](https://github.com/Monica-Pass/Monica/pull/201)）：确认只覆盖已显示的条目、内容类型和目标格式，新出现的降级需要另行确认；取消后中止后续删除。KeePass 跨库操作拒绝无法保留的原生引用，移动前检查字段、历史、自动输入及分组中的引用；复制后来源修订变化或锁定时保留原数据。标准 OTP 缺少 Monica 专用绑定 JSON 不再阻断无关条目移动；损坏的已有绑定信息仍阻止操作。
 
 ## English
+
+- **Support the author**: Open the page from Settings → About or settings search. Switch between suggested and custom amounts, then tap the WeChat Pay and Alipay codes to enlarge or save the original image. Four online platforms are also available. Plus activation stays in the separate Monica Plus screen.
 
 - **Folder backups and unlock:** Android 8 and 9 verify the new file in the selected folder before writing a backup. Local master passwords use PBKDF2-SHA256 (600,000 iterations). Older 100,000-iteration credentials upgrade after a successful unlock without changing the data key or record ciphertext. The unreleased local Argon2id format has been removed; backup, KeePass and Bitwarden formats are unchanged.
 

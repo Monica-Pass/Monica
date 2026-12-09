@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AdminPanelSettings
@@ -166,6 +167,7 @@ internal fun SettingsSearchEntry.isDestructiveResult(): Boolean =
 internal fun SettingsSearchEntry.searchResultIcon(): ImageVector = when (setting) {
     Setting.SECURITY_ANALYSIS,
     Setting.PASSWORD_DETAIL_SECURITY_ANALYSIS_TITLE -> Icons.Rounded.Shield
+    Setting.SUPPORT_AUTHOR -> Icons.Rounded.VolunteerActivism
     Setting.MONICA_PLUS_TITLE -> Icons.Rounded.AutoAwesome
     Setting.MASTER_PASSWORD_AND_LOCKING,
     Setting.RESET_MASTER_PASSWORD -> Icons.Rounded.Lock

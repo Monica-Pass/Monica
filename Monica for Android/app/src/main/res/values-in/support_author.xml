@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_hero_headline">Terima kasih telah menggunakan Monica</string>
+    <string name="support_hero_body">Monica gratis dan bersumber terbuka. Donasi bersifat sukarela. Terima kasih atas dukungan Anda.</string>
+    <string name="support_qr_section_title">Pindai untuk berdonasi</string>
+    <string name="support_qr_zoom_subtitle">Pindai dengan WeChat Pay atau Alipay, atau simpan gambar lalu pindai dari galeri.</string>
+    <string name="support_platforms_section_title">Platform daring</string>
+    <string name="support_platform_open_cd">Buka tautan donasi di %1$s</string>
+</resources>

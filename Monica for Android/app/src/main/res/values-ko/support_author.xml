@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_hero_headline">Monica를 사용해 주셔서 감사합니다</string>
+    <string name="support_hero_body">Monica는 무료 오픈 소스 앱입니다. 후원은 선택 사항입니다. 마음을 보태 주셔서 감사합니다.</string>
+    <string name="support_qr_section_title">스캔하여 후원하기</string>
+    <string name="support_qr_zoom_subtitle">WeChat Pay 또는 Alipay로 스캔하세요. 이미지를 저장한 후 갤러리에서 스캔할 수도 있습니다.</string>
+    <string name="support_platforms_section_title">온라인 후원 플랫폼</string>
+    <string name="support_platform_open_cd">%1$s 후원 링크 열기</string>
+</resources>

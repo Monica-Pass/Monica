@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_hero_headline">Gracias por usar Monica</string>
+    <string name="support_hero_body">Monica es gratis y de código abierto. Tu apoyo es voluntario. Gracias.</string>
+    <string name="support_qr_section_title">Escanea para apoyar</string>
+    <string name="support_qr_zoom_subtitle">Escanea con WeChat Pay o Alipay, o guarda la imagen para escanearla desde la galería.</string>
+    <string name="support_platforms_section_title">Plataformas en línea</string>
+    <string name="support_platform_open_cd">Abrir el enlace de donación de %1$s</string>
+</resources>

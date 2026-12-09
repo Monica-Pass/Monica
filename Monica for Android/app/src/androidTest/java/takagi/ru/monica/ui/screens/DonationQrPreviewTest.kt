@@ -33,7 +33,7 @@ class DonationQrPreviewTest {
         }.orEmpty()
     }
 
-    private fun verifyPreviewAndSave(imageDescription: Int, expectedDrawable: Int) {
+    private fun verifyPreviewAndSave(imageDescription: Int, expectedDrawable: Int, capture: String? = null) {
         val before = savedImages()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithContentDescription(label(imageDescription)).fetchSemanticsNodes().isNotEmpty()
@@ -54,6 +54,11 @@ class DonationQrPreviewTest {
             val actual = context.contentResolver.openInputStream(uri)!!.use(BitmapFactory::decodeStream)
             assertNotNull("Saved image must be readable", actual)
             assertTrue("Save must preserve the selected original QR image", expected.sameAs(actual))
+            if (capture != null && InstrumentationRegistry.getArguments().getString("supportCapture") == "true") {
+                java.io.File(context.filesDir, "support-saved-$capture.png").outputStream().use { out ->
+                    context.contentResolver.openInputStream(uri)!!.use { it.copyTo(out) }
+                }
+            }
             expected.recycle()
             actual?.recycle()
         } finally {
@@ -87,9 +92,21 @@ class DonationQrPreviewTest {
     }
 
     @Test fun supportPageUsesTheSamePreviewAndSaveFlow() {
-        compose.setContent { MaterialTheme { SupportAuthorScreen(onNavigateBack = {},
-            onRequestPermission = { _, _ -> fail("Saving owned images needs no storage permission on Android 10+") }) } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(label(R.string.qr_code_description)).fetchSemanticsNodes().isNotEmpty() }
-        verifyPreviewAndSave(R.string.qr_code_description, R.drawable.support_author_qr)
+        compose.setContent {
+            MaterialTheme {
+                SupportAuthorScreen(
+                    onNavigateBack = { fail("Closing the image must stay on the page") },
+                    onRequestPermission = { _, _ -> fail("An owned image needs no permission on Android 10+") },
+                )
+            }
+        }
+        val switch = compose.onNodeWithTag("support_free_amount_switch")
+        switch.assertIsOff()
+        verifyPreviewAndSave(R.string.qr_code_description, R.drawable.support_author_qr, "suggested")
+        switch.performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("support_free_amount_switch") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        switch.assertIsOn()
+        verifyPreviewAndSave(R.string.qr_code_description, R.drawable.support_author_qr_free, "free")
+        switch.assertIsOn()
     }
 }

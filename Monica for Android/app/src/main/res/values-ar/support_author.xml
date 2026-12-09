@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_hero_headline">شكرًا لاستخدامك Monica</string>
+    <string name="support_hero_body">تطبيق Monica مجاني ومفتوح المصدر. التبرع اختياري. شكرًا لدعمك.</string>
+    <string name="support_qr_section_title">امسح الرمز للتبرع</string>
+    <string name="support_qr_zoom_subtitle">امسح الرمز باستخدام WeChat Pay أو Alipay، أو احفظ الصورة وامسحها من المعرض.</string>
+    <string name="support_platforms_section_title">منصات الدعم عبر الإنترنت</string>
+    <string name="support_platform_open_cd">فتح رابط الدعم عبر %1$s</string>
+</resources>
