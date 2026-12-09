@@ -218,6 +218,33 @@ private const val MONICA_USERNAME_ALIAS_META_FIELD_TITLE = "__monica_username_al
 private const val MONICA_USERNAME_ALIAS_META_VALUE = "migrated_v1"
 private const val ICON_PICKER_PAGE_SIZE = 120
 
+private enum class EditorSourceState { LOADING, READY, UNAVAILABLE }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PasswordEditorTopBar(title: String, onNavigateBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+    TopAppBar(
+        title = {
+            androidx.compose.foundation.text.BasicText(
+                title,
+                style = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                maxLines = 1,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                    minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize),
+                modifier = Modifier.testTag("password_editor_heading"),
+            )
+        },
+        navigationIcon = {
+            IconButton(onClick = onNavigateBack) {
+                Icon(MonicaIcons.Navigation.back, contentDescription = stringResource(R.string.back))
+            }
+        },
+        actions = actions,
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent, titleContentColor = MaterialTheme.colorScheme.onSurface),
+    )
+}
+
 private enum class MultiCredentialEditorSection {
     COMMON,
     CREDENTIAL
@@ -549,7 +576,7 @@ private fun PasswordEntryEditor(
     var originalIds by remember { mutableStateOf<List<Long>>(emptyList()) }
     // Identity alone is insufficient: later reads restore fields and native save baselines.
     // Never restore this flag with the form after Activity recreation.
-    var sourceLoadComplete by remember(passwordId) { mutableStateOf(false) }
+    var sourceState by remember(passwordId) { mutableStateOf(EditorSourceState.LOADING) }
     var allProjectOriginalIds by remember { mutableStateOf<List<Long>>(emptyList()) }
     var primaryProjectGroup by remember { mutableStateOf(ProjectCredentialGroup.Group()) }
     val extraCredentialGroups = remember { mutableStateListOf<ProjectCredentialGroup.Group>() }
@@ -2271,7 +2298,6 @@ private fun PasswordEntryEditor(
 
     // Load existing password data (including siblings)
     LaunchedEffect(passwordId) {
-        sourceLoadComplete = false
         resetPasswordFieldTransientState()
         if (passwordId != null) {
             try {
@@ -2611,16 +2637,14 @@ private fun PasswordEntryEditor(
                         Unit
                     }
                 } ?: error("Password editor source is unavailable")
-                sourceLoadComplete = true
+                sourceState = EditorSourceState.READY
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 // Keep the draft unsaveable; missing/failed edits must never become creates.
                 takagi.ru.monica.security.RuntimeDiagnostics.credentialLoadFailure(
                     takagi.ru.monica.security.RuntimeDiagnostics.CredentialLoadStage.RESTORE, error)
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(context, R.string.save_failed, Toast.LENGTH_LONG).show()
-                }
+                sourceState = EditorSourceState.UNAVAILABLE
             }
         } else {
               // A reused editor must never carry an ID from the previous edit
@@ -2651,14 +2675,31 @@ private fun PasswordEntryEditor(
                  initialDraftApplied = true
              }
              username = credentialUsernames.firstOrNull().orEmpty()
-             sourceLoadComplete = true
+             sourceState = EditorSourceState.READY
         }
+    }
+
+    // A selected row can be a secondary account. Its initial draft is not the primary
+    // credential until the group, field order and destination have all been restored.
+    if (passwordId != null && sourceState != EditorSourceState.READY) {
+        Scaffold(topBar = {
+            PasswordEditorTopBar(stringResource(if (isEditing) R.string.edit_password_title else R.string.add_password_title), onNavigateBack)
+        }) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                if (sourceState == EditorSourceState.UNAVAILABLE) {
+                    Text(stringResource(R.string.legacy_ui_view_load_failed), Modifier.testTag("password_editor_unavailable"))
+                } else {
+                    CircularProgressIndicator(Modifier.testTag("password_editor_loading"))
+                }
+            }
+        }
+        return
     }
 
     val hasLoadedEditIdentity = !isEditing ||
         (originalIds.isNotEmpty() && passwordId in
             (if (hasProjectCredentialMetadata) allProjectOriginalIds else originalIds))
-    val canSave = sourceLoadComplete && hasLoadedEditIdentity && !projectCredentialLoadFailed &&
+    val canSave = sourceState == EditorSourceState.READY && hasLoadedEditIdentity && !projectCredentialLoadFailed &&
         !urlRulesLoadFailed && !templateLoadFailed && (templateDraft?.valid() != false) && title.isNotEmpty() &&
         (!isBarcodeMode || barcodePayload.isNotBlank()) &&
         !isSaving &&
@@ -3439,11 +3480,6 @@ private fun PasswordEntryEditor(
                             )
                         }
     }
-    val editorNavigation: @Composable () -> Unit = {
-        IconButton(onClick = onNavigateBack) {
-            Icon(MonicaIcons.Navigation.back, contentDescription = stringResource(R.string.back))
-        }
-    }
     val primaryCredentialNoteField: @Composable () -> Unit = {
         val noteIndex = if (isMultiCredentialMode) selectedCredentialEditorIndex else 0
         CredentialNoteField(
@@ -3584,23 +3620,7 @@ private fun PasswordEntryEditor(
                     }
     }
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    androidx.compose.foundation.text.BasicText(
-                        topBarTitle,
-                        style = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                        maxLines = 1,
-                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                            minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize),
-                        modifier = Modifier.testTag("password_editor_heading"),
-                    )
-                },
-                navigationIcon = editorNavigation, actions = editorActions,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent, titleContentColor = MaterialTheme.colorScheme.onSurface),
-            )
-        },
+        topBar = { PasswordEditorTopBar(topBarTitle, onNavigateBack, editorActions) },
         floatingActionButton = {
             if (isMultiCredentialMode) {
                 PasswordCredentialEditorBar(

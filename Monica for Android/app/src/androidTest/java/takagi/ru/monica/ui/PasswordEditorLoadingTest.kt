@@ -29,9 +29,8 @@ class PasswordEditorLoadingTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun partialEditCannotCreateDuplicateAndLoadedEditKeepsIdentity() = fixture(blockSiblings = true) { h ->
-        h.waitForTitle()
-        h.replacePassword()
-        h.attemptBlockedSave()
+        h.waitForSourceRead()
+        h.assertNoForm("password_editor_loading")
         h.assertUnchanged()
         h.readGate.complete(Unit)
         h.waitForSave()
@@ -40,8 +39,7 @@ class PasswordEditorLoadingTest {
 
     @Test fun saveWaitsForLateFieldsAndPreservesTheirValues() = fixture(blockFields = true) { h ->
         h.waitForLateFields()
-        h.replacePassword()
-        h.attemptBlockedSave()
+        h.assertNoForm("password_editor_loading")
         h.assertUnchanged()
         h.fieldGate.complete(Unit)
         h.waitForSave()
@@ -52,17 +50,13 @@ class PasswordEditorLoadingTest {
         h.waitForLateFields()
         h.fieldGate.complete(Unit)
         compose.waitUntil(15000) { h.failedReads.get() > 0 }
-        compose.waitForIdle()
-        h.replacePassword()
-        h.attemptBlockedSave()
+        h.assertNoForm("password_editor_unavailable")
         h.assertUnchanged()
     }
 
     @Test fun missingEditCannotBecomeNewItem() = fixture(missing = true) { h ->
-        compose.waitUntil(15000) { h.idReads.get() > 0 && compose.onAllNodesWithTag("password_editor_title").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("password_editor_title").performTextReplacement("Synthetic missing source")
-        h.replacePassword()
-        h.attemptBlockedSave()
+        h.assertNoForm("password_editor_unavailable")
+        assertTrue(h.idReads.get() > 0)
         h.assertUnchanged()
     }
 
@@ -70,9 +64,7 @@ class PasswordEditorLoadingTest {
         h.waitForSave()
         h.readGate = CompletableDeferred()
         h.restoration.emulateSavedInstanceStateRestore()
-        h.waitForTitle()
-        h.replacePassword()
-        h.attemptBlockedSave()
+        h.assertNoForm("password_editor_loading")
         h.assertUnchanged()
         h.readGate.complete(Unit)
         h.waitForSave()
@@ -80,18 +72,21 @@ class PasswordEditorLoadingTest {
     }
 
     @Test fun cancellingWhileLoadingLeavesOriginalUntouched() = fixture(blockSiblings = true) { h ->
-        h.waitForTitle()
-        compose.runOnIdle { h.visible.value = false }
+        h.waitForSourceRead()
+        h.assertNoForm("password_editor_loading")
+        compose.onNodeWithContentDescription(h.context.getString(takagi.ru.monica.R.string.back)).performClick()
         h.readGate.complete(Unit)
         compose.waitForIdle()
-        assertEquals(0, h.returned.get())
+        assertEquals(1, h.returned.get())
+        compose.onNodeWithTag("password_editor_save").assertDoesNotExist()
         h.assertUnchanged()
     }
 
     @Test fun lockDuringLoadDisposesEditorAndCannotReviveDraft() = fixture(blockSiblings = true) { h ->
-        h.waitForTitle()
+        h.waitForSourceRead()
+        h.assertNoForm("password_editor_loading")
         compose.runOnIdle { SessionManager.markLocked() }
-        compose.waitUntil(15000) { compose.onAllNodesWithTag("password_editor_title").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(15000) { compose.onAllNodesWithTag("password_editor_heading").fetchSemanticsNodes().isEmpty() }
         h.readGate.complete(Unit)
         compose.runOnIdle { SessionManager.markUnlocked() }
         compose.waitForIdle()
@@ -214,17 +209,17 @@ class PasswordEditorLoadingTest {
             mounted = true
         }
 
-        fun waitForTitle() = compose.waitUntil(15000) {
-            compose.onAllNodes(hasTestTag("password_editor_title") and hasText(original.title)).fetchSemanticsNodes().isNotEmpty()
-        }
+        fun waitForSourceRead() = compose.waitUntil(15000) { syncFieldReads.get() > 0 }
         fun waitForLateFields() = compose.waitUntil(15000) { lateFields.get() > 0 }
         fun waitForSave() = compose.waitUntil(15000) {
             compose.onAllNodes(hasTestTag("password_editor_save") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }
         fun replacePassword() { compose.onNodeWithTag("password_editor_value_0").performTextReplacement("synthetic-new-password") }
-        fun attemptBlockedSave() {
-            compose.onNodeWithTag("password_editor_save").assertIsNotEnabled().performClick()
-            compose.waitForIdle()
+        fun assertNoForm(stateTag: String) {
+            compose.waitUntil(15000) { compose.onAllNodesWithTag(stateTag).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("password_editor_title").assertDoesNotExist()
+            compose.onNodeWithTag("password_editor_value_0").assertDoesNotExist()
+            compose.onNodeWithTag("password_editor_save").assertDoesNotExist()
             assertEquals(0, returned.get())
         }
         suspend fun assertUnchanged() {

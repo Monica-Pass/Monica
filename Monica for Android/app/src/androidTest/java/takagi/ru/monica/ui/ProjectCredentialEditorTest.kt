@@ -664,6 +664,58 @@ class ProjectCredentialEditorTest {
         compose.onNodeWithTag("auth_qr_migrate").assertIsDisplayed()
     }
 
+    @Test fun openingEditorFromSecondaryDetailNeverPreviewsItsCodeInPrimaryAccount() {
+        val project = java.util.UUID.randomUUID().toString()
+        val secret = "JBSWY3DPEHPK3PXP"
+        val primary = ProjectCredentialGroup.Group(username = "synthetic-primary")
+        val secondary = ProjectCredentialGroup.Group(username = "synthetic-secondary", otp = secret)
+        val fields = db.customFieldDao()
+        val ids = runBlocking { ProjectCredentialGroup.rows(listOf(primary, secondary)).map { row ->
+            val id = db.passwordEntryDao().insertPasswordEntry(PasswordEntry(title = "Grouped editor fixture",
+                website = "", username = row.username, password = security.encryptData("fixture-password"),
+                passwordGroupId = project, authenticatorKey = row.otp.takeIf(String::isNotEmpty)?.let(security::encryptData).orEmpty()))
+            fields.insert(CustomField(entryId = id, title = ProjectCredentialGroup.FIELD,
+                value = row.metadata.forProject(project).raw.toString()))
+            id
+        } }
+        val editing = java.util.concurrent.atomic.AtomicBoolean()
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val delayedFields = object : CustomFieldDao by fields {
+            override suspend fun getFieldsByEntryIds(entryIds: List<Long>): List<CustomField> {
+                if (editing.get() && entryIds.containsAll(ids)) { entered.complete(Unit); release.await() }
+                return fields.getFieldsByEntryIds(entryIds)
+            }
+        }
+        val editor = PasswordViewModel(PasswordRepository(db.passwordEntryDao(), categoryDao = db.categoryDao()), security,
+            customFieldRepository = CustomFieldRepository(delayedFields), strings = AppLocaleStringResolver(context))
+        try {
+            compose.setContent { CompositionLocalProvider(LocalUiSecurityManager provides security) {
+                MaterialTheme {
+                    if (editId == null) PasswordDetailScreen(model, passwordId = ids.last(), biometricEnabled = false,
+                        onNavigateBack = {}, onEditPassword = { editing.set(true); editId = it })
+                    else AddEditPasswordScreen(editor, passwordId = editId, onNavigateBack = { editId = null })
+                }
+            } }
+            compose.waitUntil(20000) { compose.onAllNodesWithText(primary.username).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodesWithContentDescription(context.getString(R.string.edit)).onFirst().performClick()
+            compose.waitUntil(20000) { entered.isCompleted }
+            // Hold the actual group lookup. A primary preview on this frame belongs to the wrong account.
+            if (compose.onAllNodesWithTag("password_content_editor").fetchSemanticsNodes().isNotEmpty()) {
+                scroll(hasTestTag("password_otp_secret"))
+            }
+            compose.onNodeWithTag("password_otp_inline_preview").assertDoesNotExist()
+            compose.onNode(hasTestTag("password_otp_secret") and hasText(secret)).assertDoesNotExist()
+            release.complete(Unit)
+            compose.waitUntil(20000) { compose.onAllNodes(hasTestTag("password_editor_save") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            scroll(hasText(primary.username)).assertIsDisplayed()
+            compose.onNodeWithTag("password_otp_inline_preview").assertDoesNotExist()
+            scroll(hasTestTag("credential_otp_${secondary.id}")).assertTextContains(secret)
+            scroll(hasTestTag("credential_otp_preview")).assertIsDisplayed()
+            assertEquals(ids.last(), editId)
+        } finally { release.complete(Unit); editor.viewModelScope.cancel() }
+    }
+
     @Test fun passwordDeleteSharesStrengthRowAndSurvivesDisabledAnalysis() {
         var analysis by mutableStateOf(true)
         var deleted = false
