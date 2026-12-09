@@ -165,6 +165,7 @@ fun MultiStorageTargetSelectorCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .animateMonicaContentSize()
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
