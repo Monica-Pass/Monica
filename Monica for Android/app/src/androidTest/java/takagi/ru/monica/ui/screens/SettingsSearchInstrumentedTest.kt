@@ -159,6 +159,14 @@ class SettingsSearchInstrumentedTest {
     }
 
     private fun openSearch() {
+        // A resumed Activity can precede registration of its first Compose root.
+        // Wait for an actual search control before querying the new hierarchy.
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("settings_search_fab")
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() ||
+                compose.onAllNodesWithTag("settings_search_input")
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
         if (compose.onAllNodesWithTag("settings_search_input").fetchSemanticsNodes().isEmpty()) {
             compose.onNodeWithTag("settings_search_fab").assertIsDisplayed().performClick()
             compose.waitUntil(5_000) {
