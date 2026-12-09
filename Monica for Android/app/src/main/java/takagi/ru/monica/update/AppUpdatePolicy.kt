@@ -11,10 +11,19 @@ enum class UpdateChannel {
     }
 }
 
+/** A completed version comparison for display only; never an install or download source. */
+sealed interface UpdateCheckSummary {
+    data object Unchecked : UpdateCheckSummary
+    data object Current : UpdateCheckSummary
+    data class Available(val version: String) : UpdateCheckSummary
+    data object Failed : UpdateCheckSummary
+}
+
 data class UpdatePreferencesState(
     val autoCheckEnabled: Boolean = true,
     val lastAttemptAtMillis: Long = 0L,
     val skippedReleaseIdentity: String? = null,
+    val lastCheck: UpdateCheckSummary = UpdateCheckSummary.Unchecked,
 )
 
 /** Foreground checks only. The caller records an attempt before starting network work. */

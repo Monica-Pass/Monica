@@ -11,4 +11,7 @@
     <string name="update_fdroid_source">يتم فحص التحديثات وتثبيتها من خلال مستودع F-Droid الرسمي.</string>
     <string name="update_notes_unavailable">ملاحظات الإصدار غير متوفرة. عرض التفاصيل لمزيد من المعلومات.</string>
     <string name="update_notes_truncated">هذه الملاحظات طويلة. عرض التفاصيل لقراءة ملاحظات الإصدار الكاملة.</string>
+    <string name="update_status_unchecked">انقر للتحقق</string>
+    <string name="update_status_current">لديك أحدث إصدار</string>
+    <string name="update_status_available">يتوفر الإصدار %1$s</string>
 </resources>

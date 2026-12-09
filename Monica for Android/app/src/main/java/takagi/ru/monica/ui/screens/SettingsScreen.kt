@@ -5,6 +5,8 @@ import takagi.ru.monica.ui.components.animateMonicaContentSize
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import takagi.ru.monica.ui.haptic.switchClick
+import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
+import takagi.ru.monica.update.updateCheckSubtitle
 
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 
@@ -793,11 +795,7 @@ fun SettingsScreen(
                         SettingsItem(
                             icon = Icons.Default.Update,
                             setting = Setting.UPDATE_CHECK_TITLE,
-                            subtitle = if (isCheckingUpdate) {
-                                screenStrings.get(R.string.update_check_checking)
-                            } else {
-                                null
-                            },
+                            subtitle = updateCheckSubtitle(updateState),
                             onClick = startUpdateCheck,
                             trailingContent = {
                                 if (isCheckingUpdate) {
@@ -831,6 +829,7 @@ fun SettingsScreen(
                     SettingsItem(
                         icon = Icons.Default.Favorite,
                         setting = Setting.SUPPORT_AUTHOR,
+                        subtitle = null,
                         onClick = onNavigateToSupportAuthor,
                         sectionShape = settingsSectionItemShape(3, aboutItemCount),
                     )
@@ -1343,6 +1342,7 @@ fun SettingsItemWithSwitch(
 ) {
     val title = setting.title()
     val isInSection = LocalSettingsSectionContent.current
+    val singleLine = subtitle == null
     Card(
         modifier = Modifier
             .fillMaxWidth().settingsSearchAnchor(title)
@@ -1362,7 +1362,11 @@ fun SettingsItemWithSwitch(
             modifier = Modifier
                 .fillMaxWidth()
                 .animateMonicaContentSize()
-                .padding(16.dp),
+                .then(if (singleLine) Modifier
+                    .hapticSwitchToggleable(checked, enabled = enabled, onValueChange = onCheckedChange)
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                else Modifier.padding(16.dp)),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -1399,7 +1403,7 @@ fun SettingsItemWithSwitch(
             
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = if (singleLine) null else onCheckedChange,
                 enabled = enabled
             )
         }

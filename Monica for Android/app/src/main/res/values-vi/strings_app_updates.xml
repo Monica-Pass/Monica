@@ -11,4 +11,7 @@
     <string name="update_fdroid_source">Các bản cập nhật được kiểm tra và cài đặt qua kho lưu trữ chính thức của F-Droid.</string>
     <string name="update_notes_unavailable">Chưa có ghi chú phát hành. Xem chi tiết để biết thêm thông tin.</string>
     <string name="update_notes_truncated">Ghi chú này khá dài. Xem chi tiết để đọc toàn bộ ghi chú phát hành.</string>
+    <string name="update_status_unchecked">Nhấn để kiểm tra</string>
+    <string name="update_status_current">Bạn đang dùng phiên bản mới nhất</string>
+    <string name="update_status_available">Đã có phiên bản %1$s</string>
 </resources>

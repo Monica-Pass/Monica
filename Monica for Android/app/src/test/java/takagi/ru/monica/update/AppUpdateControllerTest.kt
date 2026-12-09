@@ -24,10 +24,14 @@ class AppUpdateControllerTest {
         controller.setEnvironment(true, true, true)
         runCurrent()
         assertEquals(0, requests)
+        assertEquals(UpdateCheckSummary.Unchecked, controller.state.value.preferences.lastCheck)
         controller.checkManually()
         runCurrent()
         assertEquals(1, requests)
         assertTrue(controller.state.value.dialogVisible)
+        controller.dismiss()
+        assertNull(controller.state.value.result)
+        assertEquals(UpdateCheckSummary.Available("1.0.328"), controller.state.value.preferences.lastCheck)
     }
 
     @Test fun foregroundChangesCannotDuplicateInFlightOrDailyRequests() = runTest {
@@ -63,11 +67,14 @@ class AppUpdateControllerTest {
         assertFalse(controller.state.value.dialogVisible)
         assertNull(controller.state.value.result)
         fail = true
+        assertEquals(UpdateCheckSummary.Unchecked, controller.state.value.preferences.lastCheck)
         controller.setEnvironment(true, true, false)
         controller.checkManually()
         runCurrent()
         assertTrue(controller.state.value.dialogVisible)
         assertEquals("Synthetic failure", controller.state.value.error)
+        controller.dismiss()
+        assertEquals(UpdateCheckSummary.Failed, controller.state.value.preferences.lastCheck)
     }
 
     @Test fun disablingAutomaticChecksRevokesLateAutomaticResult() = runTest {

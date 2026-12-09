@@ -11,4 +11,7 @@
     <string name="update_fdroid_source">Pembaruan diperiksa dan diinstal melalui repositori resmi F-Droid.</string>
     <string name="update_notes_unavailable">Catatan rilis tidak tersedia. Lihat detail untuk informasi lebih lanjut.</string>
     <string name="update_notes_truncated">Catatan ini panjang. Lihat detailnya untuk membaca catatan rilis lengkap.</string>
+    <string name="update_status_unchecked">Ketuk untuk memeriksa</string>
+    <string name="update_status_current">Anda menggunakan versi terbaru</string>
+    <string name="update_status_available">Versi %1$s tersedia</string>
 </resources>

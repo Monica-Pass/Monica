@@ -4,6 +4,9 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
+import androidx.test.espresso.action.ViewActions
+import androidx.test.espresso.matcher.RootMatchers
+import androidx.test.espresso.matcher.ViewMatchers
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -102,7 +105,9 @@ class SupportAuthorNavigationTest {
             waitFor(hasTestTag("support_qr_image_button") and hasClickAction())
             support("qr_image_button").performClick()
             support("qr_zoom_image").assertIsDisplayed()
-            Espresso.pressBack()
+            // The zoom dialog owns focus; the activity underneath cannot receive Back.
+            Espresso.onView(ViewMatchers.isRoot()).inRoot(RootMatchers.isDialog()).perform(ViewActions.pressBack())
+            support("qr_zoom_image").assertDoesNotExist()
             support("free_amount_switch").assertIsOn()
             support("platform_liberapay").performScrollTo()
             assertMethodsOnly()

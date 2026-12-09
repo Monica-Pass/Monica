@@ -11,4 +11,7 @@
     <string name="update_fdroid_source">Проверка и установка обновлений выполняются через официальный репозиторий F-Droid.</string>
     <string name="update_notes_unavailable">Примечания к выпуску недоступны. Откройте подробности для получения дополнительной информации.</string>
     <string name="update_notes_truncated">Примечания слишком длинные. Откройте подробности, чтобы прочитать их полностью.</string>
+    <string name="update_status_unchecked">Нажмите, чтобы проверить</string>
+    <string name="update_status_current">У вас последняя версия</string>
+    <string name="update_status_available">Доступна версия %1$s</string>
 </resources>

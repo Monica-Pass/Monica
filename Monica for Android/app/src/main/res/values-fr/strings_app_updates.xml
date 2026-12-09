@@ -11,4 +11,7 @@
     <string name="update_fdroid_source">Les mises à jour sont recherchées et installées via le dépôt officiel de F-Droid.</string>
     <string name="update_notes_unavailable">Les notes de version ne sont pas disponibles. Consultez les détails pour en savoir plus.</string>
     <string name="update_notes_truncated">Ces notes sont longues. Consultez les détails pour lire les notes de version complètes.</string>
+    <string name="update_status_unchecked">Appuyez pour vérifier</string>
+    <string name="update_status_current">Vous avez la dernière version</string>
+    <string name="update_status_available">La version %1$s est disponible</string>
 </resources>

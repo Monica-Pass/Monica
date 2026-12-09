@@ -11,4 +11,7 @@
     <string name="update_fdroid_source">经 F-Droid 官方库查验并安装新版。</string>
     <string name="update_notes_unavailable">暂无更新说明，可览详情。</string>
     <string name="update_notes_truncated">说明较长，请览详情以观全文。</string>
+    <string name="update_status_unchecked">點此查新</string>
+    <string name="update_status_current">已為最新</string>
+    <string name="update_status_available">有新本 %1$s</string>
 </resources>

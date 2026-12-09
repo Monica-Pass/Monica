@@ -11,4 +11,7 @@
     <string name="update_fdroid_source">Updates werden über die offizielle F-Droid-Paketquelle geprüft und installiert.</string>
     <string name="update_notes_unavailable">Versionshinweise sind nicht verfügbar. Weitere Informationen finden Sie unter Details.</string>
     <string name="update_notes_truncated">Diese Hinweise sind lang. Öffnen Sie die Details, um die vollständigen Versionshinweise zu lesen.</string>
+    <string name="update_status_unchecked">Zum Prüfen tippen</string>
+    <string name="update_status_current">Du bist auf dem neuesten Stand</string>
+    <string name="update_status_available">Version %1$s ist verfügbar</string>
 </resources>

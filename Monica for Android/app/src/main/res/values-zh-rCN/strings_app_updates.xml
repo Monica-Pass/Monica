@@ -11,4 +11,7 @@
     <string name="update_fdroid_source">通过 F-Droid 官方仓库检查和安装更新。</string>
     <string name="update_notes_unavailable">暂无更新说明，可查看详情。</string>
     <string name="update_notes_truncated">说明较长，请查看详情阅读完整内容。</string>
+    <string name="update_status_unchecked">点按检查更新</string>
+    <string name="update_status_current">当前为最新版本</string>
+    <string name="update_status_available">发现新版本 %1$s</string>
 </resources>

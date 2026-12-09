@@ -11,4 +11,7 @@
     <string name="update_fdroid_source">F-Droid の公式リポジトリを通じて更新の確認とインストールを行います。</string>
     <string name="update_notes_unavailable">リリースノートはありません。詳しくは詳細をご覧ください。</string>
     <string name="update_notes_truncated">リリースノートが長いため、全文は詳細をご覧ください。</string>
+    <string name="update_status_unchecked">タップして確認</string>
+    <string name="update_status_current">最新バージョンです</string>
+    <string name="update_status_available">新しいバージョン %1$s があります</string>
 </resources>

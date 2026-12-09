@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -23,6 +24,17 @@ import takagi.ru.monica.utils.UpdateChecker
 val LocalAppUpdateController = staticCompositionLocalOf<AppUpdateController?> { null }
 
 @Composable
+internal fun updateCheckSubtitle(state: AppUpdateState): String {
+    if (state.checking) return stringResource(R.string.update_check_checking)
+    return when (val summary = state.preferences.lastCheck) {
+        UpdateCheckSummary.Unchecked -> stringResource(R.string.update_status_unchecked)
+        UpdateCheckSummary.Failed -> stringResource(R.string.update_check_failed_title)
+        UpdateCheckSummary.Current -> stringResource(R.string.update_status_current)
+        is UpdateCheckSummary.Available -> stringResource(R.string.update_status_available, summary.version)
+    }
+}
+
+@Composable
 fun rememberAppUpdateController(canInstall: () -> Boolean): AppUpdateController {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
@@ -35,6 +47,7 @@ fun rememberAppUpdateController(canInstall: () -> Boolean): AppUpdateController 
             writeEnabled = preferences::setAutoCheckEnabled,
             writeAttempt = preferences::recordAttempt,
             writeSkipped = preferences::skipRelease,
+            writeSummary = preferences::recordSummary,
             fetch = { UpdateChecker.checkLatestRelease(BuildConfig.BASE_VERSION_NAME.ifBlank { BuildConfig.VERSION_NAME }) },
             download = { result, onProgress ->
                 var file: File? = null

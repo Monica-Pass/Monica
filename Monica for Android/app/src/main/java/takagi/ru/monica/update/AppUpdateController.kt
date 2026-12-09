@@ -33,6 +33,7 @@ class AppUpdateController(
     private val download: suspend (UpdateCheckResult, suspend (UpdateDownloadProgress) -> Unit) -> Result<File>,
     private val install: (File) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
+    private val writeSummary: suspend (Long, UpdateCheckSummary) -> Unit = { _, _ -> },
 ) {
     private val mutableState = MutableStateFlow(AppUpdateState())
     val state: StateFlow<AppUpdateState> = mutableState
@@ -116,22 +117,39 @@ class AppUpdateController(
                 val result = fetch().getOrThrow()
                 ensureActive()
                 if (!isCurrent(token)) return@launch
+                val summary = if (result.isUpdateAvailable) {
+                    UpdateCheckSummary.Available(result.latestVersion.trim().removePrefix("v").removePrefix("V"))
+                } else UpdateCheckSummary.Current
                 mutableState.value = state.value.copy(
                     checking = false, result = result,
+                    preferences = state.value.preferences.copy(lastCheck = summary),
                     dialogVisible = AppUpdatePolicy.shouldPresent(result, state.value.preferences, manual),
                 )
+                rememberSummary(attempt, summary)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                if (isCurrent(token)) mutableState.value = state.value.copy(
-                    checking = false, error = error.message ?: error.javaClass.simpleName, dialogVisible = manual,
-                )
+                if (isCurrent(token)) {
+                    mutableState.value = state.value.copy(
+                        checking = false, error = error.message ?: error.javaClass.simpleName, dialogVisible = manual,
+                        preferences = state.value.preferences.copy(lastCheck = UpdateCheckSummary.Failed),
+                    )
+                    rememberSummary(attempt, UpdateCheckSummary.Failed)
+                }
             } finally {
                 if (generation == token) {
                     mutableState.value = state.value.copy(checking = false)
                     automaticOperation = false
                 }
             }
+        }
+    }
+
+    private fun rememberSummary(attempt: Long, summary: UpdateCheckSummary) {
+        scope.launch {
+            try { writeSummary(attempt, summary) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { /* A display cache must not affect the update action. */ }
         }
     }
 
