@@ -75,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -435,6 +436,8 @@ private fun SettingsSearchResultRow(
     index: Int,
     totalItems: Int,
     onSelect: (SettingsSearchEntry) -> Unit,
+    modifier: Modifier = Modifier,
+    interactive: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
@@ -470,7 +473,8 @@ private fun SettingsSearchResultRow(
 
     Surface(
         onClick = { onSelect(result) },
-        modifier = Modifier
+        enabled = interactive,
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(bottom = if (index < totalItems - 1) 2.dp else 0.dp)
@@ -540,7 +544,7 @@ private fun SettingsSearchResultRow(
 
 /**
  * Full-bleed compact search results overlay for [SettingsScreen], grouped in original Monica
- * category order and backed by a [Surface] so touches never leak through to the home list.
+ * category order. The active panel blocks touches from reaching the home list.
  */
 @Composable
 internal fun SettingsSearchResultsOverlay(
@@ -550,18 +554,25 @@ internal fun SettingsSearchResultsOverlay(
     topContentPadding: Dp,
     dockPadding: PaddingValues,
     onSelectResult: (SettingsSearchEntry) -> Unit,
+    motionEnabled: Boolean,
+    interactive: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val totalCount = remember(groupedSections) { groupedSections.sumOf { it.items.size } }
+    val fadeIn = SettingsSearchListMotion.itemEnter.takeIf { motionEnabled }
+    val fadeOut = SettingsSearchListMotion.itemExit.takeIf { motionEnabled }
+    val placement = SettingsSearchListMotion.itemPlacement.takeIf { motionEnabled }
 
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = colors.surface,
-        tonalElevation = 0.dp,
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.surface)
+            .then(if (interactive) Modifier.pointerInput(Unit) { } else Modifier),
     ) {
         LazyColumn(
             state = listState,
+            userScrollEnabled = interactive,
             modifier = Modifier
                 .fillMaxSize()
                 .readableWidth()
@@ -573,27 +584,32 @@ internal fun SettingsSearchResultsOverlay(
             },
         ) {
             if (groupedSections.isEmpty()) {
-                item(key = "empty_state") {
-                    SettingsSearchEmptyState()
+                item(key = "empty_state", contentType = "empty") {
+                    SettingsSearchEmptyState(Modifier.animateItem(fadeIn, placement, fadeOut))
                 }
             } else {
-                item(key = "result_count_header") {
+                item(key = "result_count_header", contentType = "count") {
                     Text(
                         text = stringResource(R.string.settings_search_result_count, totalCount),
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
+                        modifier = Modifier.animateItem(fadeIn, placement, fadeOut)
+                            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
                     )
                 }
 
                 groupedSections.forEach { section ->
-                    item(key = "search_section_${section.category.name}") {
-                        SettingsSearchCategoryHeader(title = stringResource(section.category.titleRes))
+                    item(key = "search_section_${section.category.name}", contentType = "section") {
+                        SettingsSearchCategoryHeader(
+                            title = stringResource(section.category.titleRes),
+                            modifier = Modifier.animateItem(fadeIn, placement, fadeOut),
+                        )
                     }
 
                     itemsIndexed(
                         items = section.items,
                         key = { _, item -> "search_result_${item.id}" },
+                        contentType = { _, _ -> "result" },
                     ) { index, item ->
                         SettingsSearchResultRow(
                             result = item,
@@ -601,6 +617,8 @@ internal fun SettingsSearchResultsOverlay(
                             index = index,
                             totalItems = section.items.size,
                             onSelect = onSelectResult,
+                            modifier = Modifier.animateItem(fadeIn, placement, fadeOut),
+                            interactive = interactive,
                         )
                     }
                 }

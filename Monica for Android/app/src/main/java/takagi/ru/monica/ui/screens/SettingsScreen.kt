@@ -31,7 +31,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -433,8 +432,6 @@ fun SettingsScreen(
             with(density) { remainingPx.toDp() }
         }
     }
-    val searchStillVisible by remember(expandProgress) { derivedStateOf { expandProgress.value > 0.01f } }
-    val showResultsLayer = settingsSearchQuery.isNotBlank() && (settingsSearchOpen || searchStillVisible)
     val blurInvalidationRead: () -> Int = {
         val homeTick = scrollState.value
         val resultsTick = resultsListState.firstVisibleItemIndex * 100_000 + resultsListState.firstVisibleItemScrollOffset
@@ -926,28 +923,25 @@ fun SettingsScreen(
                     )
                 }
 
-                // Compact search results overlay (recorded into blurState so results blur behind the dock).
-                if (showResultsLayer) {
-                    SettingsSearchResultsOverlay(
-                        query = settingsSearchQuery,
-                        groupedSections = groupedSearchResults,
-                        listState = resultsListState,
-                        topContentPadding = topInset,
-                        dockPadding = dockPadding,
-                        onSelectResult = select@{ result ->
-                            if (!settingsSearchOpen) return@select
-                            if (result.setting == Setting.SECURITY_ANALYSIS && !settings.isPlusActivated) {
-                                return@select
-                            }
-                            searchFocusManager.clearFocus(force = true)
-                            searchKeyboard?.hide()
-                            checkNotNull(searchNavigation) { "Settings search requires navigation" }.open(result)
-                        },
-                        modifier = Modifier
-                            .graphicsLayer { alpha = expandProgress.value.coerceIn(0f, 1f) }
-                            .then(if (!settingsSearchOpen) Modifier.clearAndSetSemantics { } else Modifier),
-                    )
-                }
+                // Record the moving results into the same backdrop sampled by the search dock.
+                SettingsSearchResultsPanel(
+                    searchOpen = settingsSearchOpen,
+                    query = settingsSearchQuery,
+                    groupedSections = groupedSearchResults,
+                    listState = resultsListState,
+                    topContentPadding = topInset,
+                    dockPadding = dockPadding,
+                    motionEnabled = motionEnabled,
+                    onSelectResult = select@{ result ->
+                        if (!settingsSearchOpen) return@select
+                        if (result.setting == Setting.SECURITY_ANALYSIS && !settings.isPlusActivated) {
+                            return@select
+                        }
+                        searchFocusManager.clearFocus(force = true)
+                        searchKeyboard?.hide()
+                        checkNotNull(searchNavigation) { "Settings search requires navigation" }.open(result)
+                    },
+                )
             }
 
             // Layer 2: Floating Search FAB <-> Gaussian-Blurred Bottom Search Dock.
