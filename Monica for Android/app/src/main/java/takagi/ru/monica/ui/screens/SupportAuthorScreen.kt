@@ -42,6 +42,7 @@ fun SupportAuthorScreen(
     onRequestPermission: (String, (Boolean) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val originalBitmap = rememberDonationQrBitmap(R.drawable.support_author_qr)
     val imageBitmap = remember(originalBitmap) { originalBitmap?.asImageBitmap() }
     var showQrPreview by remember { mutableStateOf(false) }
@@ -58,7 +59,7 @@ fun SupportAuthorScreen(
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             context.startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(context, context.getString(R.string.error_opening_link), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, screenStrings.get(R.string.error_opening_link), Toast.LENGTH_SHORT).show()
         }
     }
 

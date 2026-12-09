@@ -59,10 +59,17 @@ class PasskeyUserVerificationGuardTest {
         assertTrue(worker.contains("manager.verifyMasterPassword(submitted, attempt) { ensureActive() }"))
         assertTrue(worker.contains("if (!current() || pending !== attempt) return@launch"))
         assertTrue(worker.contains("if (!foreground() || !requestCurrent.value()) { close(); return@launch }"))
-        val verified = worker.substringAfter("if (verified == true && attempt.commit()) {").substringBefore("} else failed = true")
+        val split = "} else failureText = when {"
+        val verified = worker.substringAfter("if (verified == true && attempt.commit()) {", missingDelimiterValue = "")
+            .substringBefore(split, missingDelimiterValue = "")
+        val rejected = worker.substringAfter(split, missingDelimiterValue = "").substringBefore("} finally")
         assertTrue(verified.contains("success.value(entryGeneration)"))
         assertTrue(verified.indexOf("active.set(false)") < verified.indexOf("success.value(entryGeneration)"))
-        assertTrue("Failed or timed-out verification cannot authorize", worker.contains("} else failed = true"))
+        assertTrue("Refused memory, wrong password and unavailable verification must each surface an error",
+            rejected.contains("attempt.insufficientMemory -> R.string.local_password_verify_low_memory") &&
+                rejected.contains("verified == false -> R.string.current_password_incorrect") &&
+                rejected.contains("else -> R.string.secure_startup_title"))
+        assertFalse("No failure can authorize", rejected.contains("success.value(") || rejected.contains("attempt.commit()"))
         assertEquals("There must be exactly one success call in the password worker", 1,
             Regex("success\\.value\\(entryGeneration\\)").findAll(worker).count())
         assertTrue(worker.contains("finally {") && worker.contains("attempt.cancel()"))

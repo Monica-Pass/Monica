@@ -45,6 +45,7 @@ fun PermissionManagementScreen(
     viewModel: PermissionViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val permissionsByCategory by viewModel.permissionsByCategory.collectAsState()
     val permissionStats by viewModel.permissionStats.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -69,11 +70,11 @@ fun PermissionManagementScreen(
         if (permission != null) {
             val grantedPermission = runtimeGrantedPermission(permission,grants)
             val name = if(grantedPermission==android.Manifest.permission.ACCESS_COARSE_LOCATION)
-                context.getString(R.string.pm_location_approximate) else permission.systemLabel ?: context.getString(permission.nameResId)
+                screenStrings.get(R.string.pm_location_approximate) else permission.systemLabel ?: screenStrings.get(permission.nameResId)
             if (grantedPermission != null) {
                 Toast.makeText(
                     context,
-                    context.getString(R.string.permission_request_granted, name),
+                    screenStrings.get(R.string.permission_request_granted, name),
                     Toast.LENGTH_SHORT
                 ).show()
             } else {
@@ -92,7 +93,7 @@ fun PermissionManagementScreen(
             } catch (_: RuntimeException) { /* Report below. */ }
             Toast.makeText(
                 context,
-                context.getString(R.string.cannot_open_settings),
+                screenStrings.get(R.string.cannot_open_settings),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -113,9 +114,9 @@ fun PermissionManagementScreen(
             PermissionClickAction.OPEN_APP_SETTINGS -> launchPermissionSettings(current)
             PermissionClickAction.SHOW_GRANTED -> Toast.makeText(
                 context,
-                context.getString(
+                screenStrings.get(
                     R.string.permission_already_granted,
-                    context.getString(permission.nameResId)
+                    screenStrings.get(permission.nameResId)
                 ),
                 Toast.LENGTH_SHORT
             ).show()

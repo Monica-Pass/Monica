@@ -31,6 +31,14 @@ import java.util.UUID
 @Config(sdk = [28], application = Application::class,
     shadows = [DeviceVaultProviderTest.SecureStoreShadow::class, DeviceVaultProviderTest.PreparedStoreShadow::class, DeviceVaultProviderTest.SecurityShadow::class])
 class DeviceNativePasskeyPreparationTest {
+    @org.junit.Before fun enterForeground() {
+        takagi.ru.monica.repository.Mdbx2NativeReadSessions.updateForeground(true)
+    }
+
+    @org.junit.After fun leaveForeground() {
+        takagi.ru.monica.repository.Mdbx2NativeReadSessions.updateForeground(false)
+    }
+
     companion object {
         @JvmStatic @BeforeClass fun hostEngine() {
             val platform = System.getProperty("os.name").lowercase().let { name ->

@@ -19,9 +19,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.security.MasterPasswordPolicy
@@ -69,7 +69,7 @@ internal fun ResetPasswordScreenContent(
     onResetSuccess: () -> Unit,
     skipCurrentPassword: Boolean = false,
 ) {
-    val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val currentPasswordImeModifier = rememberBringIntoViewOnFocusModifier()
@@ -165,10 +165,10 @@ internal fun ResetPasswordScreenContent(
         modifier = sharedModifier,
         topBar = {
             TopAppBar(
-                title = { Text(context.getString(R.string.reset_password_title)) },
+                title = { Text(stringResource(R.string.reset_password_title)) },
                 navigationIcon = {
                     IconButton(onClick = ::leave, modifier = Modifier.testTag("reset-password-back")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = context.getString(R.string.back))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 }
             )
@@ -202,9 +202,9 @@ internal fun ResetPasswordScreenContent(
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = if (skipCurrentPassword) 
-                            context.getString(R.string.reset_password_verified_description)
+                            screenStrings.get(R.string.reset_password_verified_description)
                         else 
-                            context.getString(R.string.reset_password_description),
+                            screenStrings.get(R.string.reset_password_description),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
@@ -222,12 +222,12 @@ internal fun ResetPasswordScreenContent(
                     },
                     label = { 
                         Text(
-                            text = context.getString(R.string.current_password),
+                            text = stringResource(R.string.current_password),
                             maxLines = 2,
                             style = MaterialTheme.typography.bodySmall
                         ) 
                     },
-                    placeholder = { Text(context.getString(R.string.enter_current_password)) },
+                    placeholder = { Text(stringResource(R.string.enter_current_password)) },
                     leadingIcon = {
                         Icon(Icons.Default.Lock, contentDescription = null)
                     },
@@ -252,16 +252,16 @@ internal fun ResetPasswordScreenContent(
                     errorMessage = ""
                 },
                 onUnsupportedCharacterAttempt = {
-                    errorMessage = context.getString(R.string.error_password_contains_unsupported_characters)
+                    errorMessage = screenStrings.get(R.string.error_password_contains_unsupported_characters)
                 },
                 label = { 
                     Text(
-                        text = context.getString(R.string.new_password),
+                        text = stringResource(R.string.new_password),
                         maxLines = 2,
                         style = MaterialTheme.typography.bodySmall
                     ) 
                 },
-                placeholder = { Text(context.getString(R.string.enter_new_password)) },
+                placeholder = { Text(stringResource(R.string.enter_new_password)) },
                 leadingIcon = {
                     Icon(Icons.Default.VpnKey, contentDescription = null)
                 },
@@ -278,7 +278,7 @@ internal fun ResetPasswordScreenContent(
             
             if (newPassword.isNotEmpty() && !MasterPasswordPolicy.meetsMinLength(newPassword)) {
                 Text(
-                    text = context.getString(R.string.password_too_short),
+                    text = stringResource(R.string.password_too_short),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(start = 16.dp)
@@ -293,16 +293,16 @@ internal fun ResetPasswordScreenContent(
                     errorMessage = ""
                 },
                 onUnsupportedCharacterAttempt = {
-                    errorMessage = context.getString(R.string.error_password_contains_unsupported_characters)
+                    errorMessage = screenStrings.get(R.string.error_password_contains_unsupported_characters)
                 },
                 label = { 
                     Text(
-                        text = context.getString(R.string.confirm_new_password),
+                        text = stringResource(R.string.confirm_new_password),
                         maxLines = 2,
                         style = MaterialTheme.typography.bodySmall
                     ) 
                 },
-                placeholder = { Text(context.getString(R.string.enter_confirm_password)) },
+                placeholder = { Text(stringResource(R.string.enter_confirm_password)) },
                 leadingIcon = {
                     Icon(Icons.Default.VpnKey, contentDescription = null)
                 },
@@ -319,7 +319,7 @@ internal fun ResetPasswordScreenContent(
             
             if (confirmPassword.isNotEmpty() && newPassword != confirmPassword) {
                 Text(
-                    text = context.getString(R.string.passwords_do_not_match),
+                    text = stringResource(R.string.passwords_do_not_match),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(start = 16.dp)
@@ -360,16 +360,16 @@ internal fun ResetPasswordScreenContent(
                 onClick = {
                     when {
                         !skipCurrentPassword && currentPassword.isEmpty() -> {
-                            errorMessage = context.getString(R.string.current_password_required)
+                            errorMessage = screenStrings.get(R.string.current_password_required)
                         }
                         newPassword.isEmpty() -> {
-                            errorMessage = context.getString(R.string.new_password_required)
+                            errorMessage = screenStrings.get(R.string.new_password_required)
                         }
                         !MasterPasswordPolicy.meetsMinLength(newPassword) -> {
-                            errorMessage = context.getString(R.string.password_too_short)
+                            errorMessage = screenStrings.get(R.string.password_too_short)
                         }
                         newPassword != confirmPassword -> {
-                            errorMessage = context.getString(R.string.passwords_do_not_match)
+                            errorMessage = screenStrings.get(R.string.passwords_do_not_match)
                         }
                         else -> {
                             if (!sessionCurrent()) return@Button
@@ -392,7 +392,7 @@ internal fun ResetPasswordScreenContent(
                                     }
                                     if (!sessionCurrent()) return@launch
                                     if (saved == true) showSuccessDialog = true
-                                    else errorMessage = context.getString(R.string.local_password_protection_reset_failed)
+                                    else errorMessage = screenStrings.get(R.string.local_password_protection_reset_failed)
                                 } finally {
                                     submittedAttempt.cancel()
                                     if (attempt === submittedAttempt) attempt = null
@@ -415,7 +415,7 @@ internal fun ResetPasswordScreenContent(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(context.getString(R.string.reset_password))
+                Text(stringResource(R.string.reset_password))
             }
         }
     }
@@ -432,17 +432,17 @@ internal fun ResetPasswordScreenContent(
                 )
             },
             title = {
-                Text(context.getString(R.string.password_reset_success))
+                Text(stringResource(R.string.password_reset_success))
             },
             text = {
-                Text(context.getString(R.string.password_reset_success_message))
+                Text(stringResource(R.string.password_reset_success_message))
             },
             confirmButton = {
                 TextButton(
                     onClick = ::finish,
                     modifier = Modifier.testTag("reset-password-success"),
                 ) {
-                    Text(context.getString(R.string.ok))
+                    Text(stringResource(R.string.ok))
                 }
             }
         )

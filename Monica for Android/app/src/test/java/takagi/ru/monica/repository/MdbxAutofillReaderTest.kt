@@ -107,7 +107,12 @@ class MdbxAutofillReaderTest {
         }.toString()
         assertEquals(PasswordUrlRules.Mode.EXACT, checkNotNull(parse(payload(listOf(rule)))).urlRules!!.single().mode)
         assertEquals(emptyList<PasswordUrlRules.Rule>(), checkNotNull(parse(payload(listOf("future")))).urlRules)
-        assertEquals(emptyList<PasswordUrlRules.Rule>(), checkNotNull(parse(payload(listOf(rule, rule)))).urlRules)
+        val expected = listOf(PasswordUrlRules.Rule("https://only.test", PasswordUrlRules.Mode.EXACT))
+        assertEquals(expected, checkNotNull(parse(payload(listOf(rule, rule)))).urlRules)
+        val other = PasswordUrlRules.encode(listOf(PasswordUrlRules.Rule("https://other.test", PasswordUrlRules.Mode.EXACT)))
+        for (ambiguous in listOf(listOf(rule, other), listOf(other, rule), listOf("future", rule), listOf(rule, "future"))) {
+            assertEquals(emptyList<PasswordUrlRules.Rule>(), checkNotNull(parse(payload(ambiguous))).urlRules)
+        }
         val invalidDuplicate = """{"version":1,"urls":[],"native":true,"native":false}"""
         assertTrue(checkNotNull(parse(payload(listOf(invalidDuplicate)))).urlRules!!.isEmpty())
     }

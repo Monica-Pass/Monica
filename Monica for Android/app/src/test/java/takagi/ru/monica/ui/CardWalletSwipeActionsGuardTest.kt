@@ -22,8 +22,9 @@ class CardWalletSwipeActionsGuardTest {
         assertTrue(swipeActionsCall.contains("enabled = !isDragging"))
         assertTrue(swipeActionsCall.contains("allowSwipeLeft = !isSelectionMode"))
         assertTrue(swipeActionsCall.contains("allowSwipeRight = true"))
-        assertTrue(swipeActionsCall.contains("cardShape = if (walletItem.type == WalletListItemType.BANK_CARD)"))
-        assertTrue(swipeActionsCall.contains("BankCardShape else MonicaItemCardShape"))
+        assertTrue(source.contains("val shape = if (walletItem.type == WalletListItemType.BANK_CARD)") &&
+            source.contains("BankCardShape else MonicaItemCardShape"))
+        assertTrue(swipeActionsCall.contains("cardShape = shape"))
     }
 
     @Test

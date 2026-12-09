@@ -33,7 +33,7 @@ class PasswordEditorIdentityRegressionGuardTest {
         assertTrue(
             "New password mode must clear remembered update IDs before saving.",
             source.contains("originalIds = emptyList()") &&
-                source.contains("originalIds = originalIds.takeIf { isEditing }.orEmpty()")
+                source.contains("originalIds = (if (usesProjectCredentialSave) allProjectOriginalIds else originalIds).takeIf { isEditing }.orEmpty()")
         )
         assertTrue(
             "New password mode must not reuse the previous replica group when resolving target rows.",

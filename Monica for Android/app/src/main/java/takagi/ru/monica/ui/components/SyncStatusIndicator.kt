@@ -12,10 +12,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.sync.SyncStatus
 
@@ -304,7 +306,7 @@ private fun formatSyncRelativeTime(timestamp: Long): String {
         diff < 86400_000 -> stringResource(R.string.time_hours_ago, diff / 3600_000)
         diff < 604800_000 -> stringResource(R.string.time_days_ago, diff / 86400_000)
         else -> {
-            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", LocalConfiguration.current.locales[0] ?: Locale.ROOT)
             sdf.format(java.util.Date(timestamp))
         }
     }

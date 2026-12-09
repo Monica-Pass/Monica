@@ -255,6 +255,68 @@ class LocalPasswordUpgradeInstrumentedTest {
         }
     }
 
+    /** Exercise the packaged native path, and the real managed fallback in its absence, on a disposable install. */
+    @Test fun managedArgonFallbackHonorsHeapAndNativeRetryPreservesVault() {
+        val args = InstrumentationRegistry.getArguments()
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+        org.junit.Assume.assumeTrue("requires an explicitly isolated test install",
+            args.getString("isolatedPackage") == app && app !in setOf("takagi.ru.monica", "takagi.ru.monica.fdroid"))
+        Fixture(PasswordKdf.ARGON2ID).use { f ->
+            val manager = f.manager()
+            val before = f.bytesSnapshot()
+            val attempt = SecurityManager.PasswordVerificationAttempt()
+            val runtime = Runtime.getRuntime()
+            val mib = 1024L * 1024L
+            fun remainingMiB() = (runtime.maxMemory() - runtime.totalMemory() + runtime.freeMemory()) / mib
+            val maxHeapMiB = runtime.maxMemory() / mib
+            val pressure = mutableListOf<ByteArray>()
+            val requested = args.getString("managedKdfExpectation")
+            // Simulate the optional JNI primitive being unavailable, only in this instrumentation process.
+            // Keep the actual Java KDF, memory guard, credentials and secure store unchanged.
+            val available = RustBitwardenKdfCore::class.java.getDeclaredField("nativeAvailable").apply { isAccessible = true }
+            val hadNative = available.getBoolean(null)
+            assertTrue("fixture must be created by the shipped JNI implementation", hadNative)
+            try {
+                available.setBoolean(null, false)
+                if (requested == "denied") {
+                    // Bound the retained fixture bytes and leave at least 128 MiB on roomy test devices.
+                    // With <160 MiB available, the real 64 MiB KDF cannot retain its 96 MiB reserve.
+                    check(maxHeapMiB <= 512) { "Use a bounded heap for the forced pressure scenario" }
+                    while (remainingMiB() > 144) pressure.add(ByteArray(2 * 1024 * 1024))
+                }
+                val headroom = remainingMiB()
+                val accepted = manager.unlockVaultWithPassword(f.password, attempt)
+                if (requested == "denied" || maxHeapMiB <= 160) {
+                    assertTrue("limited memory fixture: max=$maxHeapMiB, available=$headroom MiB", headroom < 160)
+                    assertFalse("must not lower Argon2 parameters to fit", accepted)
+                } else if (requested == "accepted") {
+                    assertTrue("correct password must open the vault with sufficient JVM memory", accepted)
+                }
+                if (!accepted) {
+                    assertTrue("memory refusal must be distinct from an incorrect password", attempt.insufficientMemory)
+                    assertFalse(attempt.commit())
+                    assertFalse(SecurityManager.hasRuntimeUnlockCache())
+                    assertEquals(PasswordKdf.ARGON2ID, PasswordKdf.fromValues(f.originalPlain.all))
+                    assertEquals(before, f.bytesSnapshot())
+                } else {
+                    assertFalse(attempt.insufficientMemory)
+                    assertTrue(attempt.commit())
+                }
+            } finally {
+                // Keep the buffers reachable through the derivation, then release only our fixture.
+                pressure.clear()
+                available.setBoolean(null, hadNative)
+                attempt.cancel()
+                SecurityManager.clearRuntimeUnlockCache()
+            }
+            val retry = f.manager()
+            assertTrue(retry.unlockVaultWithPassword(f.password))
+            f.assertRecordAndMdk(retry)
+            // The existing successful-login migration runs only after authentication.
+            assertEquals(PasswordKdf.PBKDF2_600K, PasswordKdf.fromValues(f.originalPlain.all))
+        }
+    }
+
     @Test fun argonWrongPasswordCancellationAndLockKeepOriginalBytes() {
         for (mode in listOf("wrong", "cancel", "lock")) Fixture(PasswordKdf.ARGON2ID).use { f ->
             val manager = f.manager()

@@ -30,7 +30,7 @@ class LandscapeSafeAreaRegressionGuardTest {
 
         assertTrue(source.contains("val railTopInset = WindowInsets.statusBars"))
         assertTrue(source.contains("val railBottomInset = WindowInsets.navigationBars"))
-        assertTrue(source.contains(".windowInsetsPadding(WindowInsets.statusBars)"))
+        assertTrue(source.contains(".windowInsetsPadding(if (useNavigationRail) WindowInsets.statusBars else WindowInsets(0, 0, 0, 0))"))
     }
 
     private fun projectFile(relativePath: String): File {

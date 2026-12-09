@@ -120,6 +120,7 @@ import takagi.ru.monica.ui.screens.AddEditBankCardScreen
 import takagi.ru.monica.ui.screens.AddEditDocumentScreen
 import takagi.ru.monica.ui.screens.AddEditNoteScreen
 import takagi.ru.monica.ui.screens.AddEditSendScreen
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.theme.MonicaTheme
 import kotlin.math.PI
 import kotlin.math.cos
@@ -231,6 +232,7 @@ fun TotpListContent(
     onOpenStandaloneSettings: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiSecurityManager = rememberUiSecurityManager()
@@ -478,7 +480,7 @@ fun TotpListContent(
         return items.mapNotNull { item ->
             val passwordId = boundPasswordIdFor(item) ?: return@mapNotNull null
             val passwordTitle = passwordMap[passwordId]?.title
-                ?: context.getString(R.string.bound_totp_delete_missing_password, passwordId)
+                ?: screenStrings.get(R.string.bound_totp_delete_missing_password, passwordId)
             BoundTotpDeleteImpact(
                 authenticatorTitle = item.title,
                 passwordTitle = passwordTitle
@@ -548,7 +550,7 @@ fun TotpListContent(
             val effectiveAction = if (action == UnifiedMoveAction.MOVE && selectedTotpItems.any { it.isKeePassOwned() }) {
                 Toast.makeText(
                     context,
-                    context.getString(R.string.keepass_copy_only_hint),
+                    screenStrings.get(R.string.keepass_copy_only_hint),
                     Toast.LENGTH_SHORT
                 ).show()
                 UnifiedMoveAction.COPY
@@ -616,7 +618,7 @@ fun TotpListContent(
                     }
                     Toast.makeText(
                         context,
-                        context.getString(R.string.selected_items, copiedCount),
+                        screenStrings.get(R.string.selected_items, copiedCount),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -634,7 +636,7 @@ fun TotpListContent(
                         }
                         Toast.makeText(
                             context,
-                            context.getString(R.string.selected_items, movedCount),
+                            screenStrings.get(R.string.selected_items, movedCount),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -642,40 +644,40 @@ fun TotpListContent(
                     when (target) {
                         UnifiedMoveCategoryTarget.Uncategorized -> {
                             viewModel.moveToCategory(movableIds, null)
-                            Toast.makeText(context, context.getString(R.string.category_none), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, screenStrings.get(R.string.category_none), Toast.LENGTH_SHORT).show()
                         }
                         is UnifiedMoveCategoryTarget.MonicaCategory -> {
                             viewModel.moveToCategory(movableIds, target.categoryId)
                             val name = categories.find { it.id == target.categoryId }?.name ?: ""
-                            Toast.makeText(context, "${context.getString(R.string.move_to_category)} $name", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "${screenStrings.get(R.string.move_to_category)} $name", Toast.LENGTH_SHORT).show()
                         }
                         is UnifiedMoveCategoryTarget.BitwardenVaultTarget -> {
                             viewModel.moveToBitwardenFolder(movableIds, target.vaultId, "")
-                            Toast.makeText(context, context.getString(R.string.filter_bitwarden), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, screenStrings.get(R.string.filter_bitwarden), Toast.LENGTH_SHORT).show()
                         }
                         is UnifiedMoveCategoryTarget.BitwardenFolderTarget -> {
                             viewModel.moveToBitwardenFolder(movableIds, target.vaultId, target.folderId)
-                            Toast.makeText(context, context.getString(R.string.filter_bitwarden), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, screenStrings.get(R.string.filter_bitwarden), Toast.LENGTH_SHORT).show()
                         }
                         is UnifiedMoveCategoryTarget.KeePassDatabaseTarget -> {
                             viewModel.moveToKeePassDatabase(movableIds, target.databaseId)
                             val name = keepassDatabases.find { it.id == target.databaseId }?.name ?: "KeePass"
-                            Toast.makeText(context, "${context.getString(R.string.move_to_category)} $name", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "${screenStrings.get(R.string.move_to_category)} $name", Toast.LENGTH_SHORT).show()
                         }
                         is UnifiedMoveCategoryTarget.KeePassGroupTarget -> {
                             viewModel.moveToKeePassGroup(movableIds, target.databaseId, target.groupPath)
                             val groupName = decodeKeePassPathForDisplay(target.groupPath)
-                            Toast.makeText(context, "${context.getString(R.string.move_to_category)} $groupName", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "${screenStrings.get(R.string.move_to_category)} $groupName", Toast.LENGTH_SHORT).show()
                         }
                         is UnifiedMoveCategoryTarget.MdbxDatabaseTarget -> {
                             viewModel.moveToMdbxDatabase(movableIds, target.databaseId)
                             val name = mdbxDatabases.find { it.id == target.databaseId }?.name ?: "MDBX"
-                            Toast.makeText(context, "${context.getString(R.string.move_to_category)} $name", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "${screenStrings.get(R.string.move_to_category)} $name", Toast.LENGTH_SHORT).show()
                         }
                         is UnifiedMoveCategoryTarget.MdbxFolderTarget -> {
                             viewModel.moveToMdbxDatabase(movableIds, target.databaseId, target.folderId)
                             val name = mdbxDatabases.find { it.id == target.databaseId }?.name ?: "MDBX"
-                            Toast.makeText(context, "${context.getString(R.string.move_to_category)} $name", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "${screenStrings.get(R.string.move_to_category)} $name", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -879,7 +881,7 @@ fun TotpListContent(
                                                     bitwardenViewModel.requestManualSync(vaultId)
                                                     Toast.makeText(
                                                         context,
-                                                        context.getString(
+                                                        screenStrings.get(
                                                             R.string.repair_bitwarden_totp_result_sync,
                                                             result.normalizedCount,
                                                             result.queuedForSyncCount,
@@ -890,7 +892,7 @@ fun TotpListContent(
                                                 } else if (result.normalizedCount > 0) {
                                                     Toast.makeText(
                                                         context,
-                                                        context.getString(
+                                                        screenStrings.get(
                                                             R.string.repair_bitwarden_totp_result_local,
                                                             result.normalizedCount,
                                                             result.skippedItems
@@ -900,16 +902,16 @@ fun TotpListContent(
                                                 } else {
                                                     Toast.makeText(
                                                         context,
-                                                        context.getString(R.string.repair_bitwarden_totp_nothing_to_fix),
+                                                        screenStrings.get(R.string.repair_bitwarden_totp_nothing_to_fix),
                                                         Toast.LENGTH_SHORT
                                                     ).show()
                                                 }
                                             } catch (e: Exception) {
                                                 Toast.makeText(
                                                     context,
-                                                    context.getString(
+                                                    screenStrings.get(
                                                         R.string.repair_bitwarden_totp_failed,
-                                                        e.message ?: context.getString(R.string.repair_bitwarden_totp_failed_unknown)
+                                                        e.message ?: screenStrings.get(R.string.repair_bitwarden_totp_failed_unknown)
                                                     ),
                                                     Toast.LENGTH_LONG
                                                 ).show()

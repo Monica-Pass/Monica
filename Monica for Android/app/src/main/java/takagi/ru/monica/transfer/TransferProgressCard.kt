@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,6 +46,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.util.Locale
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
@@ -150,7 +152,7 @@ fun TransferProgressCard(progress: TransferProgress, background: Boolean = false
                             }
                             if (fraction != null) {
                                 Text(
-                                    text = java.text.NumberFormat.getPercentInstance(context.resources.configuration.locales[0]).format(fraction.coerceIn(0f, 1f)),
+                                    text = java.text.NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0] ?: Locale.ROOT).format(fraction.coerceIn(0f, 1f)),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,

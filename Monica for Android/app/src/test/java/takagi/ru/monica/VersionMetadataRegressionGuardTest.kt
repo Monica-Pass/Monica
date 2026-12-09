@@ -12,7 +12,11 @@ class VersionMetadataRegressionGuardTest {
         val buildScript = projectFile("app/build.gradle").readText()
 
         assertTrue(buildScript.contains("def appVersionCode = 12"))
-        assertTrue(buildScript.contains("\"1.0.317-\${previewVersionSuffix}\" : \"1.0.317\""))
+        val release = BuildConfig.BASE_VERSION_NAME.substringBefore('-')
+        assertTrue(release.matches(Regex("""\d+\.\d+\.\d+""")))
+        assertTrue(buildScript.contains("\"$release-\${previewVersionSuffix}\" : \"$release\""))
+        org.junit.Assert.assertEquals(12, BuildConfig.VERSION_CODE)
+        assertTrue(BuildConfig.FULL_VERSION_NAME.startsWith(BuildConfig.BASE_VERSION_NAME + "-"))
         assertTrue(buildScript.contains("versionName fullVersionName"))
         assertTrue(buildScript.contains("'BASE_VERSION_NAME', \"\\\"\${baseVersionName}\\\"\""))
         assertTrue(buildScript.contains("'FULL_VERSION_NAME', \"\\\"\${fullVersionName}\\\"\""))

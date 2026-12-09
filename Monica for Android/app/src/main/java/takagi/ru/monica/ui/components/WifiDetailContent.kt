@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.model.*
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.*
 
 internal fun WifiSecurity.labelRes(): Int = when (this) {
@@ -29,6 +30,7 @@ internal fun WifiSecurity.labelRes(): Int = when (this) {
 @Composable
 internal fun WifiDetailContent(entry: PasswordEntry, password: String?) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val details = remember(entry.wifiMetadata, entry.title) { WifiEntryDetails.from(entry) }
     val wifi = details.qrData()
     val canUseSecret = password != null || details.security == WifiSecurity.NONE
@@ -53,7 +55,7 @@ internal fun WifiDetailContent(entry: PasswordEntry, password: String?) {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
                             DropdownMenu(menu, { menu = false }) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = {
-                                    ClipboardUtils.copyToClipboard(context, details.ssid, context.getString(R.string.wifi_ssid_label)); menu = false
+                                    ClipboardUtils.copyToClipboard(context, details.ssid, screenStrings.get(R.string.wifi_ssid_label)); menu = false
                                 })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.wifi_connect_button)) }, enabled = canConnect,
                                     onClick = { menu = false; connect() })

@@ -32,6 +32,9 @@ class SmartCopyNotificationTest {
     private fun queue() = SmartCopyNotificationHelper.copyAndQueueNext(context, "fixture-user", "Username", "fixture-password", "Password")
     @Before fun before() {
         shadowOf(context.getSystemService(KeyguardManager::class.java)).setIsDeviceLocked(false)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
     @After fun after() {
         SmartCopyNotificationHelper.dismissNotification(context)
@@ -50,6 +53,14 @@ class SmartCopyNotificationTest {
         assertTrue(manager.activeNotifications.isEmpty())
         assertFalse(SmartCopyNotificationHelper.isCurrentSession(context, copy))
         assertTrue(shadowOf(n.contentIntent).isCanceled)
+    }
+    @Test @Config(sdk = [34]) fun deniedRuntimePermissionKeepsFirstCopyAndNeverQueuesSecond() {
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(permission)
+        assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED, context.checkSelfPermission(permission))
+        assertFalse(queue())
+        assertEquals("fixture-user", text())
+        assertTrue(manager.activeNotifications.isEmpty())
     }
     @Test fun disabledNotificationStillCopiesFirstValue() {
         shadowOf(manager).setNotificationsEnabled(false)

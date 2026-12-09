@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.steam.token.identity.domain.SteamIdentityConverter
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.ClipboardUtils
 
 @Composable
@@ -57,6 +58,7 @@ internal fun SteamIdentityInfoCard(
     } ?: return
     var detailsVisible by rememberSaveable(steamId64) { mutableStateOf(false) }
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val uriHandler = LocalUriHandler.current
     val openFailedMessage = stringResource(R.string.steam_identity_open_failed)
 
@@ -151,7 +153,7 @@ internal fun SteamIdentityInfoCard(
                                 )
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.copied_text, label),
+                                    screenStrings.get(R.string.copied_text, label),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             },

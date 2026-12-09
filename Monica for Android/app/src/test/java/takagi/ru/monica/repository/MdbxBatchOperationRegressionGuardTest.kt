@@ -34,7 +34,8 @@ class MdbxBatchOperationRegressionGuardTest {
 
         assertTrue(mixedMoveSource.contains("viewModel.copySecureItemsToMdbxBatch("))
         assertTrue(mixedMoveSource.contains("viewModel.moveSecureItemsToMdbxBatch("))
-        assertTrue(mixedMoveSource.contains("passkeyViewModel?.updateMdbxDatabaseForPasskeys("))
+        assertTrue(mixedMoveSource.contains("passkeyViewModel?.transferPasskey(") &&
+            mixedMoveSource.contains("updated, copy = effectiveAction == UnifiedMoveAction.COPY"))
         assertTrue(passwordViewModelSource.contains("secureRepository.insertItems(pendingCopies.map"))
         assertTrue(passwordViewModelSource.contains("transfer.item(source, target, folderId, copy)"))
         assertTrue(passwordViewModelSource.contains("secureRepository.updateItems(current.map"))

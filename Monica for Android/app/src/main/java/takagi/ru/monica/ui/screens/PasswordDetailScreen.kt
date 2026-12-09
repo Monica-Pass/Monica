@@ -211,6 +211,7 @@ fun PasswordDetailScreen(
 ) {
     val vaultRemarks = rememberBitwardenVaultRemarks()
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val securityManager = takagi.ru.monica.ui.rememberUiSecurityManager()
     DisposableEffect(passwordId) {
         val nativeRead = viewModel.holdNativeKeePassEntryRead(passwordId)
@@ -411,7 +412,7 @@ fun PasswordDetailScreen(
             (context as? FragmentActivity)?.let { activity ->
                 biometricHelper.authenticate(
                     activity = activity,
-                    title = context.getString(R.string.verify_identity_to_delete),
+                    title = screenStrings.get(R.string.verify_identity_to_delete),
                     onSuccess = { executeDeletion() },
                     onError = {
                         // If error is not user cancellation, show password dialog
@@ -474,11 +475,11 @@ fun PasswordDetailScreen(
                                     val result = viewModel.recoverUnreadableBitwardenEntry(targetEntry.id)
                                     val message = when (result) {
                                         BitwardenRecoveryResult.Success ->
-                                            context.getString(R.string.bitwarden_password_resync_success)
+                                            screenStrings.get(R.string.bitwarden_password_resync_success)
                                         is BitwardenRecoveryResult.Error ->
-                                            context.getString(R.string.bitwarden_password_resync_failed, result.message)
+                                            screenStrings.get(R.string.bitwarden_password_resync_failed, result.message)
                                         is BitwardenRecoveryResult.EmptyVaultBlocked ->
-                                            context.getString(R.string.bitwarden_password_resync_blocked, result.reason)
+                                            screenStrings.get(R.string.bitwarden_password_resync_blocked, result.reason)
                                     }
                                     Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                                     isResyncingUnreadablePassword = false
@@ -774,7 +775,7 @@ fun PasswordDetailScreen(
                 bitwardenVaults,
                 bitwardenFoldersByVault,
                 settings,
-                context
+                screenStrings
             ) {
                 val entries = groupPasswords.ifEmpty { listOf(entry) }
                 val infos = entries.map { candidate ->
@@ -786,14 +787,14 @@ fun PasswordDetailScreen(
                         mdbxDatabases = mdbxDatabases,
                         bitwardenVaults = bitwardenVaults,
                         bitwardenFoldersByVault = bitwardenFoldersByVault,
-                        localSourceLabel = context.getString(R.string.database_source_local),
-                        keepassSourceLabel = context.getString(R.string.database_source_keepass),
+                        localSourceLabel = screenStrings.get(R.string.database_source_local),
+                        keepassSourceLabel = screenStrings.get(R.string.database_source_keepass),
                         mdbxSourceLabel = "MDBX",
-                        bitwardenSourceLabel = context.getString(R.string.filter_bitwarden),
-                        passwordOwnerConflictShortLabel = context.getString(R.string.password_owner_conflict_short),
-                        passwordOwnerConflictDatabaseLabel = context.getString(R.string.password_owner_conflict_database),
-                        passwordOwnerConflictDisplayLabel = context.getString(R.string.password_owner_conflict_display),
-                        rootLabel = context.getString(R.string.folder_no_folder_root)
+                        bitwardenSourceLabel = screenStrings.get(R.string.filter_bitwarden),
+                        passwordOwnerConflictShortLabel = screenStrings.get(R.string.password_owner_conflict_short),
+                        passwordOwnerConflictDatabaseLabel = screenStrings.get(R.string.password_owner_conflict_database),
+                        passwordOwnerConflictDisplayLabel = screenStrings.get(R.string.password_owner_conflict_display),
+                        rootLabel = screenStrings.get(R.string.folder_no_folder_root)
                     )
                 }
                 val currentInfo = infos.firstOrNull { it.entryId == entry.id }
@@ -805,14 +806,14 @@ fun PasswordDetailScreen(
                         mdbxDatabases = mdbxDatabases,
                         bitwardenVaults = bitwardenVaults,
                         bitwardenFoldersByVault = bitwardenFoldersByVault,
-                        localSourceLabel = context.getString(R.string.database_source_local),
-                        keepassSourceLabel = context.getString(R.string.database_source_keepass),
+                        localSourceLabel = screenStrings.get(R.string.database_source_local),
+                        keepassSourceLabel = screenStrings.get(R.string.database_source_keepass),
                         mdbxSourceLabel = "MDBX",
-                        bitwardenSourceLabel = context.getString(R.string.filter_bitwarden),
-                        passwordOwnerConflictShortLabel = context.getString(R.string.password_owner_conflict_short),
-                        passwordOwnerConflictDatabaseLabel = context.getString(R.string.password_owner_conflict_database),
-                        passwordOwnerConflictDisplayLabel = context.getString(R.string.password_owner_conflict_display),
-                        rootLabel = context.getString(R.string.folder_no_folder_root)
+                        bitwardenSourceLabel = screenStrings.get(R.string.filter_bitwarden),
+                        passwordOwnerConflictShortLabel = screenStrings.get(R.string.password_owner_conflict_short),
+                        passwordOwnerConflictDatabaseLabel = screenStrings.get(R.string.password_owner_conflict_database),
+                        passwordOwnerConflictDisplayLabel = screenStrings.get(R.string.password_owner_conflict_display),
+                        rootLabel = screenStrings.get(R.string.folder_no_folder_root)
                     )
                 listOf(currentInfo) + infos
                     .filterNot { it.entryId == entry.id }
@@ -1315,7 +1316,7 @@ fun PasswordDetailScreen(
             {
                 biometricHelper.authenticate(
                     activity = activity,
-                    title = context.getString(R.string.verify_identity_to_delete),
+                    title = screenStrings.get(R.string.verify_identity_to_delete),
                     onSuccess = {
                         showMasterPasswordDialog = false
                         executeDeletion()

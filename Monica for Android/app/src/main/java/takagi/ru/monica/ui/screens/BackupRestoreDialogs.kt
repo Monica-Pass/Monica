@@ -64,6 +64,7 @@ internal fun BackupRestoreDialogs(
     val unlocked by takagi.ru.monica.security.SessionManager.isUnlocked.collectAsState()
     if (!unlocked) return
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val coroutineScope = rememberCoroutineScope()
     val generation = remember { takagi.ru.monica.security.SessionManager.lockGeneration.value }
     fun checkSession() {
@@ -120,16 +121,16 @@ internal fun BackupRestoreDialogs(
                 // 无问题，显示简洁消息
                 buildString {
                     val summaryParts = mutableListOf<String>()
-                    summaryParts += context.getString(R.string.webdav_restore_summary_part_passwords, stats.passwordImported)
-                    summaryParts += context.getString(R.string.webdav_restore_summary_part_other_data, stats.secureItemImported)
+                    summaryParts += screenStrings.get(R.string.webdav_restore_summary_part_passwords, stats.passwordImported)
+                    summaryParts += screenStrings.get(R.string.webdav_restore_summary_part_other_data, stats.secureItemImported)
                     if (stats.passkeyImported > 0) {
-                        summaryParts += context.getString(R.string.legacy_ui_restore_passkey_count, stats.passkeyImported)
+                        summaryParts += screenStrings.get(R.string.legacy_ui_restore_passkey_count, stats.passkeyImported)
                     }
                     if (stats.steamAccountImported > 0) {
                         summaryParts += "Steam maFile ${stats.steamAccountImported}"
                     }
                     append(
-                        context.getString(
+                        screenStrings.get(
                             R.string.webdav_restore_summary_success,
                             summaryParts.joinToString(", ")
                         )
@@ -137,39 +138,39 @@ internal fun BackupRestoreDialogs(
 
                     val issuesParts = mutableListOf<String>()
                     if (stats.passwordSkipped > 0) {
-                        issuesParts += context.getString(
+                        issuesParts += screenStrings.get(
                             R.string.webdav_restore_summary_part_duplicate_passwords,
                             stats.passwordSkipped
                         )
                     }
                     if (stats.secureItemSkipped > 0) {
-                        issuesParts += context.getString(
+                        issuesParts += screenStrings.get(
                             R.string.webdav_restore_summary_part_duplicate_data,
                             stats.secureItemSkipped
                         )
                     }
                     if (stats.passwordFailed > 0) {
-                        issuesParts += context.getString(
+                        issuesParts += screenStrings.get(
                             R.string.webdav_restore_summary_part_password_failed,
                             stats.passwordFailed
                         )
                     }
                     if (stats.secureItemFailed > 0) {
-                        issuesParts += context.getString(
+                        issuesParts += screenStrings.get(
                             R.string.webdav_restore_summary_part_data_failed,
                             stats.secureItemFailed
                         )
                     }
                     if (stats.passkeySkipped > 0) {
-                        issuesParts += context.getString(R.string.legacy_ui_restore_passkey_duplicate_count, stats.passkeySkipped)
+                        issuesParts += screenStrings.get(R.string.legacy_ui_restore_passkey_duplicate_count, stats.passkeySkipped)
                     }
                     if (stats.passkeyFailed > 0) {
-                        issuesParts += context.getString(R.string.legacy_ui_restore_passkey_failed_count, stats.passkeyFailed)
+                        issuesParts += screenStrings.get(R.string.legacy_ui_restore_passkey_failed_count, stats.passkeyFailed)
                     }
 
                     if (issuesParts.isNotEmpty()) {
                         append(
-                            "\n" + context.getString(
+                            "\n" + screenStrings.get(
                                 R.string.webdav_restore_summary_issues_prefix,
                                 issuesParts.joinToString(", ")
                             )
@@ -178,11 +179,11 @@ internal fun BackupRestoreDialogs(
 
                     // 如果有导入失败，显示详细信息
                     if (stats.passwordFailed > 0 || stats.secureItemFailed > 0) {
-                        append("\n\n${context.getString(R.string.webdav_restore_summary_failed_details)}")
+                        append("\n\n${screenStrings.get(R.string.webdav_restore_summary_failed_details)}")
                         stats.failedPasswordDetails.take(5).forEach { append("\n• $it") }
                         stats.failedSecureItemDetails.take(5).forEach { append("\n• $it") }
                         if (stats.passwordFailed + stats.secureItemFailed > 10) {
-                            append("\n${context.getString(R.string.webdav_restore_summary_more_logs)}")
+                            append("\n${screenStrings.get(R.string.webdav_restore_summary_more_logs)}")
                         }
                     }
                 }
@@ -209,10 +210,10 @@ internal fun BackupRestoreDialogs(
                 pendingMonicaConfigEntries = exception.configEntries
                 showMonicaConfigOverwriteDialog = true
             } else {
-                val error = exception?.message ?: context.getString(R.string.import_data_unknown_error)
+                val error = exception?.message ?: screenStrings.get(R.string.import_data_unknown_error)
                 Toast.makeText(
                     context,
-                    context.getString(R.string.webdav_restore_failed, error),
+                    screenStrings.get(R.string.webdav_restore_failed, error),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -243,7 +244,7 @@ internal fun BackupRestoreDialogs(
                 isRestoring = false
                 Toast.makeText(
                     context,
-                    context.getString(R.string.webdav_restore_failed, e.message),
+                    screenStrings.get(R.string.webdav_restore_failed, e.message ?: screenStrings.get(R.string.import_data_unknown_error)),
                     Toast.LENGTH_LONG
                 ).show()
             } finally {
@@ -435,12 +436,12 @@ internal fun BackupRestoreDialogs(
                         )
                         Text(
                             text = if (restartCountdownSeconds > 0) {
-                                context.getString(
+                                screenStrings.get(
                                     R.string.webdav_restore_restart_countdown,
                                     restartCountdownSeconds,
                                 )
                             } else {
-                                context.getString(R.string.webdav_restore_restart_ready)
+                                screenStrings.get(R.string.webdav_restore_restart_ready)
                             },
                             style = MaterialTheme.typography.labelLarge,
                         )
@@ -463,12 +464,12 @@ internal fun BackupRestoreDialogs(
                 ) {
                     Text(
                         if (restartCountdownSeconds > 0) {
-                            context.getString(
+                            screenStrings.get(
                                 R.string.webdav_restore_restart_wait_action,
                                 restartCountdownSeconds,
                             )
                         } else {
-                            context.getString(R.string.confirm)
+                            screenStrings.get(R.string.confirm)
                         }
                     )
                 }

@@ -4,7 +4,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.res.stringResource
 import takagi.ru.monica.R
-import androidx.compose.ui.platform.LocalContext
 import takagi.ru.monica.bitwarden.service.BitwardenTwoFactorPolicy
 import androidx.compose.ui.platform.testTag
 import android.annotation.SuppressLint
@@ -47,6 +46,7 @@ import takagi.ru.monica.bitwarden.viewmodel.NewDeviceOtpResendOutcome
 import takagi.ru.monica.bitwarden.viewmodel.NewDeviceOtpResendState
 import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.ui.components.rememberBringIntoViewOnFocusModifier
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.viewmodel.ParsedTotpItem
 import takagi.ru.monica.util.TotpGenerator
 
@@ -75,7 +75,7 @@ fun BitwardenLoginScreen(
     val sendingEmail by viewModel.sendingTwoFactorEmail.collectAsState()
     val newDeviceResend by viewModel.newDeviceOtpResend.collectAsState()
     val focusManager = LocalFocusManager.current
-    val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     
     // Credentials and connection drafts never enter saved instance state.
     var environmentDraft by remember { mutableStateOf(initialEnvironmentDraft ?: BitwardenEnvironmentDraft(BitwardenEnvironmentPreset.US)) }
@@ -102,7 +102,7 @@ fun BitwardenLoginScreen(
     var twoFactorStatusMessage by remember { mutableStateOf<String?>(null) }
     var showCaptchaDialog by remember { mutableStateOf(false) }
     var captchaResponse by remember { mutableStateOf("") }
-    var captchaMessage by remember { mutableStateOf(context.getString(R.string.legacy_ui_captcha_needed)) }
+    var captchaMessage by remember { mutableStateOf<String?>(null) }
     var captchaForTwoFactor by remember { mutableStateOf(false) }
     var captchaSiteKey by remember { mutableStateOf<String?>(null) }
     var showCaptchaWebView by remember { mutableStateOf(false) }
@@ -507,7 +507,7 @@ fun BitwardenLoginScreen(
             statusMessage = twoFactorStatusMessage,
             onSendEmailCode = {
                 if (loginContextCurrent()) {
-                    twoFactorStatusMessage = context.getString(R.string.legacy_ui_email_code_requesting)
+                    twoFactorStatusMessage = screenStrings.get(R.string.legacy_ui_email_code_requesting)
                     viewModel.sendTwoFactorEmailLogin()
                 }
             },
@@ -545,7 +545,7 @@ fun BitwardenLoginScreen(
             text = {
                 Column {
                     Text(
-                        text = captchaMessage,
+                        text = captchaMessage ?: stringResource(R.string.legacy_ui_captcha_needed),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     if (!captchaSiteKey.isNullOrBlank()) {
@@ -629,7 +629,7 @@ fun BitwardenLoginScreen(
                 }
             },
             onError = { message ->
-                captchaMessage = context.getString(R.string.legacy_ui_captcha_auto_failed, message)
+                captchaMessage = screenStrings.get(R.string.legacy_ui_captcha_auto_failed, message)
                 showCaptchaWebView = false
             },
             onDismiss = { showCaptchaWebView = false }

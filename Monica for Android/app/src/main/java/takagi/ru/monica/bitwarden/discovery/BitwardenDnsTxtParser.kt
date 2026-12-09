@@ -34,6 +34,20 @@ internal object BitwardenDnsTxtParser {
     const val MAX_CNAME_HOPS = 8
     const val TYPE_TXT = 16
 
+    /** Build one recursive Internet TXT question for Android's raw packet resolver. */
+    fun queryPacket(canonicalName: String, id: Int): ByteArray {
+        require(id in 0..0xffff && canonicalQueryName(canonicalName) == canonicalName)
+        return ByteBuffer.allocate(12 + canonicalName.length + 2 + 4).apply {
+            putShort(id.toShort()); putShort(0x0100); putShort(1)
+            putShort(0); putShort(0); putShort(0)
+            for (label in canonicalName.split('.')) {
+                put(label.length.toByte())
+                put(label.toByteArray(Charsets.US_ASCII))
+            }
+            put(0); putShort(TYPE_TXT.toShort()); putShort(1)
+        }.array()
+    }
+
     fun parse(expectedQuestionName: String, packet: ByteArray): BitwardenTxtLookup {
         val expected = canonicalQueryName(expectedQuestionName)
             ?: return BitwardenTxtLookup.Failure(BitwardenTxtFailure.INVALID_QUERY)

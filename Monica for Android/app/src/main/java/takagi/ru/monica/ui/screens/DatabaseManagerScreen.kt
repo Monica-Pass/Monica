@@ -62,6 +62,7 @@ internal fun DatabaseManagerScreen(initialDatabaseKey: String?, mdbxViewModel: M
     onManageDatabase: (ImportDestination) -> Unit = {},
     onNativeEntry: (takagi.ru.monica.keepass.KeePassNativeResolvedRoute) -> Unit = {}) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val mdbxDatabases by mdbxViewModel.allDatabases.collectAsState()
     val mdbxDatabasesLoaded by mdbxViewModel.allDatabasesLoaded.collectAsState()
     val repo = remember { DatabaseManagerRepository(context) }
@@ -296,7 +297,7 @@ internal fun DatabaseManagerScreen(initialDatabaseKey: String?, mdbxViewModel: M
                             deleteRequest = null
                             refreshDatabases(request.location.database)
                         } catch (cancelled: CancellationException) { throw cancelled }
-                        catch (error: Exception) { deleteError = context.getString(R.string.save_failed_with_error, error.message.orEmpty()) }
+                        catch (error: Exception) { deleteError = screenStrings.get(R.string.save_failed_with_error, error.message.orEmpty()) }
                         finally { busy = false; revision++ }
                     }
                 }

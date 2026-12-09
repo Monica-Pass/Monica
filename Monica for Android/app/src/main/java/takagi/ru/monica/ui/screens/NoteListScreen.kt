@@ -183,6 +183,7 @@ fun NoteListScreen(
     }
 
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = context as? FragmentActivity
     val database = remember { PasswordDatabase.getDatabase(context) }
     val settingsManager = remember { SettingsManager(context) }
@@ -496,8 +497,8 @@ fun NoteListScreen(
                 }
             }
 
-            val baseMessage = context.getString(R.string.selected_items, movedCount)
-            val toastMessage = if (failedCount > 0) context.getString(R.string.legacy_ui_result_with_failed, baseMessage, failedCount) else baseMessage
+            val baseMessage = screenStrings.get(R.string.selected_items, movedCount)
+            val toastMessage = if (failedCount > 0) screenStrings.get(R.string.legacy_ui_result_with_failed, baseMessage, failedCount) else baseMessage
             android.widget.Toast.makeText(context, toastMessage, android.widget.Toast.LENGTH_SHORT).show()
 
             showBatchMoveCategoryDialog = false
@@ -783,8 +784,8 @@ fun NoteListScreen(
                 {
                     biometricHelper.authenticate(
                         activity = activity,
-                        title = context.getString(R.string.verify_identity),
-                        subtitle = context.getString(R.string.verify_to_delete),
+                        title = screenStrings.get(R.string.verify_identity),
+                        subtitle = screenStrings.get(R.string.verify_to_delete),
                         onSuccess = { performDelete() },
                         onError = { error ->
                             android.widget.Toast.makeText(
@@ -848,7 +849,7 @@ fun NoteListScreen(
                 val effectiveAction = if (action == UnifiedMoveAction.MOVE && selectedItems.any { it.isKeePassOwned() }) {
                     android.widget.Toast.makeText(
                         context,
-                        context.getString(R.string.keepass_copy_only_hint),
+                        screenStrings.get(R.string.keepass_copy_only_hint),
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                     UnifiedMoveAction.COPY

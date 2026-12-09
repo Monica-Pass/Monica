@@ -4,6 +4,10 @@
 
 ## 中文
 
+- **文件夹备份与解锁**：Android 8 和 9 在所选目录中核实新建文件后再写入备份。使用本地主密码解锁时，如果 Argon2 的备用实现因内存不足而拒绝验证，界面会提示重试，不再误报密码错误；验证失败不会降低派生参数或改写凭据。
+
+- **语言与智能复制**：切换语言后，设置、详情和操作反馈使用当前语言。Android 13 及以上未授予通知权限时，智能复制仍可复制第一项，不再排入无法通过通知访问的后续项目。
+
 - **二维码编辑**：新建或编辑二维码时，从「添加内容」加入笔记／备注、证件和账单地址，已保存的内容仍直接显示。
 
 - **设置与选库动效**：安全分析卡随下拉连续展开和收起；设置搜索结果切换时平滑过渡；多数据库存储卡片平滑调整到所选位置所需的高度。
@@ -46,6 +50,10 @@
 - **移动数据保护**（[PR #201](https://github.com/Monica-Pass/Monica/pull/201)）：确认只覆盖已显示的条目、内容类型和目标格式，新出现的降级需要另行确认；取消后中止后续删除。KeePass 跨库操作拒绝无法保留的原生引用，移动前检查字段、历史、自动输入及分组中的引用；复制后来源修订变化或锁定时保留原数据。标准 OTP 缺少 Monica 专用绑定 JSON 不再阻断无关条目移动；损坏的已有绑定信息仍阻止操作。
 
 ## English
+
+- **Folder backups and unlock:** Android 8 and 9 verify the new file in the selected folder before writing a backup. If the fallback for a local Argon2 password cannot run with the available memory, unlock asks you to retry instead of reporting a wrong password. A failed attempt does not weaken the derivation or replace saved credentials.
+
+- **Language and Smart Copy:** Settings, details and action feedback follow the current language. On Android 13 and later, denying notification permission still allows the first copy without queuing items that cannot be reached through a notification.
 
 - **QR editor:** Use Add content to add notes, documents or a billing address when creating or editing a QR entry. Saved content remains visible in the editor.
 

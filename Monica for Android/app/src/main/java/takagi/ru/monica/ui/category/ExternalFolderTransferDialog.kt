@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -19,6 +18,7 @@ import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.repository.DatabaseManagerLocation
 import takagi.ru.monica.repository.DatabaseManagerStore
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 /** One centered dialog, bounded and scrollable at large font and display sizes. */
 @Composable
@@ -37,7 +37,7 @@ internal fun ExternalFolderTransferDialog(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
-    val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     LaunchedEffect(store, reload) {
         selected = null
@@ -69,7 +69,7 @@ internal fun ExternalFolderTransferDialog(
                         modifier = Modifier.testTag("external-folder-store-${option.key.key}")
                             .clickable(enabled = !busy && !loading) { store = option })
                 } else if (!loading && (error == null || selected != null)) {
-                    val locations = listOf(DatabaseManagerLocation(current.key) to context.getString(R.string.external_folder_root)) + folders
+                    val locations = listOf(DatabaseManagerLocation(current.key) to screenStrings.get(R.string.external_folder_root)) + folders
                     items(locations, key = { it.first.folderId.orEmpty() }) { (location, label) ->
                         ListItem(headlineContent = { Text(label) },
                             leadingContent = { RadioButton(selected == location, onClick = null, enabled = !busy) },
@@ -93,7 +93,7 @@ internal fun ExternalFolderTransferDialog(
             scope.launch {
                 try { onConfirm(destination); onDismiss() }
                 catch (cancel: CancellationException) { throw cancel }
-                catch (failure: Exception) { error = context.getString(R.string.save_failed_with_error, failure.message.orEmpty()) }
+                catch (failure: Exception) { error = screenStrings.get(R.string.save_failed_with_error, failure.message.orEmpty()) }
                 finally { busy = false }
             }
         }) { Text(stringResource(if (copy) R.string.copy else R.string.move)) } },

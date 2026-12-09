@@ -196,6 +196,7 @@ import takagi.ru.monica.ui.password.*
 import takagi.ru.monica.ui.password.rememberKeePassFileActions
 import takagi.ru.monica.ui.screens.NativeTokenListUi
 import takagi.ru.monica.ui.screens.rememberNativeTokenList
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 
 import android.content.Context
@@ -719,6 +720,7 @@ fun PasswordListContent(
         selectedPasswordForDetail = null
     }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = context as? FragmentActivity
     val biometricHelper = remember { BiometricHelper(context) }
     val canUseBiometric = activity != null && appSettings.biometricEnabled && biometricHelper.isBiometricAvailable()
@@ -743,7 +745,7 @@ fun PasswordListContent(
         if (categoryFolderTransferMutex.isLocked) {
             Toast.makeText(
                 context,
-                context.getString(R.string.category_folder_transfer_running),
+                screenStrings.get(R.string.category_folder_transfer_running),
                 Toast.LENGTH_SHORT,
             ).show()
             return
@@ -793,7 +795,7 @@ fun PasswordListContent(
                         )
                         Toast.makeText(
                             context,
-                            context.getString(
+                            screenStrings.get(
                                 R.string.category_folder_transfer_success,
                                 result.folderCount,
                                 result.successCount,
@@ -1132,7 +1134,7 @@ fun PasswordListContent(
         appSettings.passwordWebsiteStackMatchMode,
         effectiveNoStackEntryIds,
         effectiveManualStackGroupByEntryId,
-        context
+        screenStrings
     ) {
         PasswordGroupingConfig(
             isLocalOnlyView = isLocalOnlyView,
@@ -1141,7 +1143,7 @@ fun PasswordListContent(
             websiteStackMatchMode = appSettings.passwordWebsiteStackMatchMode,
             effectiveNoStackEntryIds = effectiveNoStackEntryIds,
             effectiveManualStackGroupByEntryId = effectiveManualStackGroupByEntryId,
-            untitledLabel = context.getString(R.string.untitled)
+            untitledLabel = screenStrings.get(R.string.untitled)
         )
     }
     
@@ -1909,7 +1911,7 @@ fun PasswordListContent(
                 }.onFailure { error ->
                     Toast.makeText(
                         context,
-                        context.getString(R.string.save_failed_with_error, error.message ?: ""),
+                        screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }

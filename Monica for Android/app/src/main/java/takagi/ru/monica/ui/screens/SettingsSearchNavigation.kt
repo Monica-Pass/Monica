@@ -17,7 +17,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -52,8 +51,8 @@ internal fun rememberSettingsSearchNavigation(navController: NavHostController):
 
 internal fun Modifier.settingsSearchAnchor(title: String): Modifier = composed {
     val focus = LocalSettingsSearchNavigation.current?.focusTitleRes ?: 0
-    val context = LocalContext.current
-    val matches = focus != 0 && title == context.getString(focus)
+    val screenStrings = rememberScreenStrings()
+    val matches = focus != 0 && title == screenStrings.get(focus)
     if (!matches) return@composed this
     val requester = remember { BringIntoViewRequester() }
     var placed by remember(focus) { mutableStateOf(false) }

@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.data.model.PasswordContentBlocks
 import takagi.ru.monica.data.model.PasswordQrTemplate
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 class QrTemplateActions(
     val read: suspend () -> PasswordQrTemplate.Values,
@@ -73,7 +74,7 @@ fun PasswordQrContentEditor(
     val latestRead by rememberUpdatedState(readValues)
     val latestSave by rememberUpdatedState(onSave)
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val fieldColors = TextFieldDefaults.colors(
         focusedIndicatorColor = Color.Transparent,
         unfocusedIndicatorColor = Color.Transparent,
@@ -84,8 +85,8 @@ fun PasswordQrContentEditor(
         "mode" to if (template) "template" else "literal", "templateVersion" to "1"))
     fun failed(cause: Throwable) {
         if (cause is CancellationException) throw cause
-        error = if (cause is PasswordQrTemplate.Invalid) context.getString(R.string.qr_template_field_error, cause.field)
-            else context.getString(R.string.qr_template_error)
+        error = if (cause is PasswordQrTemplate.Invalid) screenStrings.get(R.string.qr_template_field_error, cause.field)
+            else screenStrings.get(R.string.qr_template_error)
     }
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

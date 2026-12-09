@@ -65,6 +65,7 @@ import takagi.ru.monica.ui.icons.UnmatchedIconFallback
 import takagi.ru.monica.ui.icons.shouldShowFallbackSlot
 import takagi.ru.monica.ui.nextSmoothTotpProgressTarget
 import takagi.ru.monica.ui.rememberTotpTickerMillis
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.shouldResetSmoothTotpProgress
 
 /**
@@ -110,6 +111,7 @@ fun TotpCodeCard(
     progressSectionSpacing: Dp = 4.dp
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     
     // 使用传入的设置或默认值，避免创建多个 SettingsManager 实例
     val settings = appSettings ?: AppSettings()
@@ -126,7 +128,7 @@ fun TotpCodeCard(
     val hasReadableSecret = totpData.secret.isNotBlank()
     fun withReadableTotp(action: () -> Unit) {
         if (hasReadableSecret) action() else android.widget.Toast.makeText(
-            context, context.getString(R.string.totp_temporarily_unavailable), android.widget.Toast.LENGTH_LONG
+            context, screenStrings.get(R.string.totp_temporarily_unavailable), android.widget.Toast.LENGTH_LONG
         ).show()
     }
     var showContentDetail by remember(item.id) { mutableStateOf(false) }

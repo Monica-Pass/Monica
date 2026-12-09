@@ -92,6 +92,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -121,6 +122,7 @@ import takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel
 import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.ui.screens.Setting
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 /**
  * Bitwarden 设置界面（Material 3 Expressive）
@@ -154,6 +156,7 @@ fun BitwardenSettingsScreen(
     val isSyncOnWifiOnly by viewModel.isSyncOnWifiOnlyFlow.collectAsState()
     val queueSummary by viewModel.syncQueueSummary.collectAsState()
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val hasUnlockedVault = vaults.any { vault ->
         (unlockStateByVault[vault.id] ?: BitwardenViewModel.UnlockState.Locked) ==
             BitwardenViewModel.UnlockState.Unlocked || viewModel.isVaultUnlocked(vault.id)
@@ -272,7 +275,7 @@ fun BitwardenSettingsScreen(
                                 if (isAnyVaultSyncing) {
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.legacy_ui_sync_wait),
+                                        screenStrings.get(R.string.legacy_ui_sync_wait),
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 }
@@ -1469,7 +1472,7 @@ private fun formatTime(timestamp: Long): String {
         diff < 3600_000 -> stringResource(R.string.legacy_ui_minutes_ago, diff / 60_000)
         diff < 86400_000 -> stringResource(R.string.legacy_ui_hours_ago, diff / 3600_000)
         else -> {
-            val sdf = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+            val sdf = SimpleDateFormat("MM-dd HH:mm", LocalConfiguration.current.locales[0] ?: Locale.ROOT)
             sdf.format(Date(timestamp))
         }
     }

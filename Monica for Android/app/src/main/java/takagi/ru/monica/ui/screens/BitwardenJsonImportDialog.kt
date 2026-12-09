@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +47,7 @@ internal fun BitwardenJsonImportDialog(
     onDismiss: () -> Unit,
     onImported: (Int) -> Unit,
 ) {
-    val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     val alive = remember { AtomicBoolean(true) }
@@ -84,7 +83,7 @@ internal fun BitwardenJsonImportDialog(
                 val result = onPreview(uri, secret)
                 currentCoroutineContext().ensureActive()
                 if (current(request)) result.onSuccess { preview = it; checkedPassword = secret }.onFailure {
-                    failure = context.getString(R.string.bw_json_reason_invalid)
+                    failure = screenStrings.get(R.string.bw_json_reason_invalid)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             finally { if (current(request)) busy = false }
@@ -165,7 +164,7 @@ internal fun BitwardenJsonImportDialog(
                             currentCoroutineContext().ensureActive()
                             if (current(request)) result.onSuccess { count -> cancel(); onImported(count) }.onFailure { error ->
                                 if (error is BitwardenJsonRejected) preview = BitwardenJsonPreview(0, 0, secret != null, error.issues)
-                                else failure = context.getString(R.string.bw_json_reason_invalid)
+                                else failure = screenStrings.get(R.string.bw_json_reason_invalid)
                             }
                         } catch (cancelled: CancellationException) { throw cancelled }
                         finally { if (current(request)) busy = false }

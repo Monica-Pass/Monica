@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.autofill_ng.core.AutofillLogger
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 /**
  * 自动填充布局骨架
@@ -366,6 +367,7 @@ fun AppInfo(
     compact: Boolean = false,
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val fontScale = LocalDensity.current.fontScale
 
     val appContext = context.applicationContext
@@ -396,7 +398,7 @@ fun AppInfo(
     val resolvedMainTitle = (webDomain
         ?: resolvedName
         ?: packageName?.substringAfterLast('.')?.replaceFirstChar { it.uppercaseChar() }
-        ?: context.getString(R.string.app_name))
+        ?: screenStrings.get(R.string.app_name))
     LaunchedEffect(packageName, webDomain, appName, resolvedName, resolvedIcon, resolvedMainTitle) {
         AutofillLogger.i(
             "PICKER_UI",

@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import com.google.android.material.color.utilities.Hct
+import com.materialkolor.hct.Hct
 import takagi.ru.monica.data.PaletteStyle
 import takagi.ru.monica.data.PaletteTuning
 
@@ -15,7 +15,7 @@ internal fun tunePalette(base: ColorScheme, tuning: PaletteTuning): ColorScheme 
     val level = tuning.contrast.coerceIn(-100, 100) / 100.0
     val paper = Hct.fromInt(base.surface.toArgb()).tone
     val direction = if (paper < 50) 1 else -1
-    val primarySeed = tuning.primary?.let(Hct::fromInt)
+    val primarySeed = tuning.primary?.let { Hct.fromInt(it) }
 
     fun pigment(color: Color, delta: Double = 0.0, primary: Boolean = false): Color {
         if (delta == 0.0 && tuning.style == PaletteStyle.ORIGINAL && !tuning.invert && !(primary && primarySeed != null)) return color

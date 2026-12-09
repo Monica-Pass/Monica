@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -247,7 +248,7 @@ fun ExpressiveNoteCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(note.updatedAt),
+                    text = SimpleDateFormat("yyyy-MM-dd", LocalConfiguration.current.locales[0] ?: Locale.ROOT).format(note.updatedAt),
                     style = MaterialTheme.typography.labelSmall,
                     color = secondaryContentColor.copy(alpha = 0.8f)
                 )

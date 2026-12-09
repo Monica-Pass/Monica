@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import takagi.ru.monica.ui.common.layout.readableWidth
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fingerprint
@@ -60,6 +61,7 @@ fun PasswordVerificationContent(
     passwordSecurityManager: SecurityManager? = null,
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = context as? FragmentActivity
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -181,8 +183,12 @@ fun PasswordVerificationContent(
                         takagi.ru.monica.security.BackgroundRecoveryVerification.start(manager, submittedPassword, passwordLifecycle)
                     }
                 }
-                else errorMessage = context.getString(if (setup)
-                    R.string.local_password_protection_reset_failed else R.string.error_invalid_password)
+                else errorMessage = screenStrings.get(when {
+                    setup -> R.string.local_password_protection_reset_failed
+                    verifyAttempt?.insufficientMemory == true -> R.string.local_password_verify_low_memory
+                    accepted == null -> R.string.secure_startup_title
+                    else -> R.string.error_invalid_password
+                })
             } finally {
                 verifyAttempt?.cancel()
                 createAttempt?.cancel()
@@ -208,27 +214,27 @@ fun PasswordVerificationContent(
                 internalIsConfirming = true
             } else {
                 if (!MasterPasswordPolicy.meetsMinLength(masterPassword)) {
-                    errorMessage = context.getString(R.string.password_too_short)
+                    errorMessage = screenStrings.get(R.string.password_too_short)
                     confirmPassword = ""
                     internalIsConfirming = false
                     return
                 }
                 if (masterPassword != confirmPassword) {
-                    errorMessage = context.getString(R.string.error_passwords_not_match)
+                    errorMessage = screenStrings.get(R.string.error_passwords_not_match)
                     confirmPassword = ""
                     internalIsConfirming = false
                     return
                 }
                 if (passwordSecurityManager != null) submitManagedPassword(setup = true)
                 else if (onSetPassword(masterPassword)) completeAuthentication()
-                else errorMessage = context.getString(R.string.local_recovery_save_failed)
+                else errorMessage = screenStrings.get(R.string.local_recovery_save_failed)
             }
         } else {
             if (passwordSecurityManager != null) submitManagedPassword(setup = false)
             else if (onVerifyPassword(masterPassword)) {
                 completeAuthentication()
             } else {
-                errorMessage = context.getString(R.string.error_invalid_password)
+                errorMessage = screenStrings.get(R.string.error_invalid_password)
             }
         }
     }
@@ -236,10 +242,10 @@ fun PasswordVerificationContent(
     fun updateBiometricFailureMessage(result: PasswordVerificationBiometricAccessResult) {
         errorMessage = when (result) {
             PasswordVerificationBiometricAccessResult.REQUIRE_PASSWORD_REENTRY -> {
-                context.getString(R.string.biometric_requires_password_reentry)
+                screenStrings.get(R.string.biometric_requires_password_reentry)
             }
             PasswordVerificationBiometricAccessResult.LOCKED -> {
-                context.getString(R.string.ime_unlock_required)
+                screenStrings.get(R.string.ime_unlock_required)
             }
             PasswordVerificationBiometricAccessResult.PROCEED -> {
                 ""
@@ -290,7 +296,7 @@ fun PasswordVerificationContent(
                 activity = activity,
                 onSuccess = { finishBiometricAuthentication() },
                 onError = { _, errorMsg ->
-                    errorMessage = context.getString(R.string.biometric_error, errorMsg)
+                    errorMessage = screenStrings.get(R.string.biometric_error, errorMsg)
                 },
                 onCancel = {
                     // 用户主动取消，不显示错误，停留在密码输入界面
@@ -368,7 +374,7 @@ fun PasswordVerificationContent(
                 errorMessage = ""
             },
             onUnsupportedCharacterAttempt = {
-                errorMessage = context.getString(R.string.error_password_contains_unsupported_characters)
+                errorMessage = screenStrings.get(R.string.error_password_contains_unsupported_characters)
             },
             label = { 
                 Text(
@@ -435,7 +441,7 @@ fun PasswordVerificationContent(
                         activity = activity,
                         onSuccess = { finishBiometricAuthentication() },
                         onError = { _, errorMsg ->
-                            errorMessage = context.getString(R.string.biometric_error, errorMsg)
+                            errorMessage = screenStrings.get(R.string.biometric_error, errorMsg)
                         },
                         onCancel = {
                             // 用户取消

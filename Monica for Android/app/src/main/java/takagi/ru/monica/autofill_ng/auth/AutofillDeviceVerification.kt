@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.FragmentActivity
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.first
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.components.MonicaPasswordDialogAuthScreen
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.BiometricAuthHelper
 import takagi.ru.monica.utils.SettingsManager
 
@@ -35,6 +37,7 @@ internal fun AutofillDeviceVerification(
     onCancel: () -> Unit,
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = remember(context) { context.fragmentActivity() }
     val success = rememberUpdatedState(onSuccess)
     val cancel = rememberUpdatedState(onCancel)
@@ -74,7 +77,7 @@ internal fun AutofillDeviceVerification(
         if (runCatching { security.value.isMasterPasswordSet() }.getOrDefault(false)) {
             showPassword = true
         } else {
-            cancelOnce(context.getString(R.string.autofill_device_auth_unavailable))
+            cancelOnce(screenStrings.get(R.string.autofill_device_auth_unavailable))
         }
     }
 
@@ -93,10 +96,10 @@ internal fun AutofillDeviceVerification(
             runCatching {
                 helper.authenticate(
                     activity = activity,
-                    title = context.getString(R.string.autofill_auth_title),
+                    title = screenStrings.get(R.string.autofill_auth_title),
                     subtitle = null,
-                    description = context.getString(R.string.autofill_device_auth_description),
-                    negativeButtonText = context.getString(R.string.use_password),
+                    description = screenStrings.get(R.string.autofill_device_auth_description),
+                    negativeButtonText = screenStrings.get(R.string.use_password),
                     onSuccess = {
                         verificationScope.launch {
                             if (!canComplete()) { cancelOnce(); return@launch }
@@ -124,17 +127,17 @@ internal fun AutofillDeviceVerification(
     if (showPassword) {
         MonicaPasswordDialogAuthScreen(
             settingsFlow = settingsManager.settingsFlow,
-            appName = context.getString(R.string.app_name),
-            title = context.getString(R.string.verify_identity),
-            subtitle = context.getString(R.string.autofill_auth_subtitle),
-            passwordLabel = context.getString(R.string.master_password),
-            description = context.getString(R.string.enter_master_password),
-            confirmText = context.getString(R.string.confirm),
-            cancelText = context.getString(R.string.cancel),
-            emptyError = context.getString(R.string.current_password_required),
-            unsupportedCharacterError = context.getString(R.string.error_password_contains_unsupported_characters),
-            minLengthError = context.getString(R.string.error_password_too_short),
-            incorrectError = context.getString(R.string.password_incorrect),
+            appName = stringResource(R.string.app_name),
+            title = stringResource(R.string.verify_identity),
+            subtitle = stringResource(R.string.autofill_auth_subtitle),
+            passwordLabel = stringResource(R.string.master_password),
+            description = stringResource(R.string.enter_master_password),
+            confirmText = stringResource(R.string.confirm),
+            cancelText = stringResource(R.string.cancel),
+            emptyError = stringResource(R.string.current_password_required),
+            unsupportedCharacterError = stringResource(R.string.error_password_contains_unsupported_characters),
+            minLengthError = stringResource(R.string.error_password_too_short),
+            incorrectError = stringResource(R.string.password_incorrect),
             verifyPassword = { input, attempt ->
                 canComplete() && runCatching {
                     security.value.isDataReadCurrent(authorizationGeneration) &&

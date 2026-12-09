@@ -33,8 +33,10 @@ class AppCompilationPerformanceGuardTest {
 
         assertTrue(generator.contains("includeInStartupProfile = true"))
         assertTrue(generator.contains("startActivityAndWait()"))
-        assertTrue(generator.contains("exercisePrimarySurface()"))
-        assertTrue(generator.contains("openSettingsWhenAvailable()"))
+        val journey = generator.substringAfter("fun generateBaselineProfile()").substringBefore("fun generateStartupProfile()")
+        val stops = listOf("unlockSyntheticVault()", "requireRecord()", "requireAction(\"Search\"", "requireAction(\"Close search\"", "requireAction(\"Settings\"", "Settings was not reached")
+        val offsets = stops.map(journey::indexOf)
+        assertTrue("Profile generation must authenticate, visit the seeded list and search, then reach Settings", offsets.all { it >= 0 } && offsets.zipWithNext().all { (a, b) -> a < b })
     }
 
     private fun projectFile(relativePath: String): File {

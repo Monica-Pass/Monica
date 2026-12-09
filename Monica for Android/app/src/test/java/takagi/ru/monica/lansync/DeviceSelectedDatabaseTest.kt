@@ -28,6 +28,14 @@ import java.util.UUID
     shadows = [DeviceVaultProviderTest.SecureStoreShadow::class, DeviceVaultProviderTest.PreparedStoreShadow::class, DeviceVaultProviderTest.SecurityShadow::class])
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceSelectedDatabaseTest {
+    @org.junit.Before fun enterForeground() {
+        takagi.ru.monica.repository.Mdbx2NativeReadSessions.updateForeground(true)
+    }
+
+    @org.junit.After fun leaveForeground() {
+        takagi.ru.monica.repository.Mdbx2NativeReadSessions.updateForeground(false)
+    }
+
     @Test fun local_default_ignores_other_vaults_and_selected_target_is_isolated() = runBlocking { withTimeout(90_000) {
         DeviceNativePasskeyPreparationTest.hostEngine(); DeviceVaultProviderTest.loadNative()
         Dispatchers.setMain(Dispatchers.Unconfined); SessionManager.markUnlocked()

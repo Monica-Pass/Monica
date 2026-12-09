@@ -7,6 +7,9 @@ import takagi.ru.monica.rustcore.RustBitwardenKdfCore
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
+internal class LocalPasswordMemoryUnavailable(cause: Throwable) :
+    IllegalStateException("Insufficient memory for local password verification", cause)
+
 /** The application's local password protection; independent of backup and provider formats. */
 enum class LocalPasswordAlgorithm { PBKDF2_SHA256, ARGON2ID }
 
@@ -85,7 +88,11 @@ internal object PasswordKdf {
                 native.fill(0)
                 error("Invalid Argon2 result")
             }
-            BitwardenArgon2MemoryGuard.requireCanRun(profile.memoryKiB / 1024)
+            try {
+                BitwardenArgon2MemoryGuard.requireCanRun(profile.memoryKiB / 1024)
+            } catch (error: takagi.ru.monica.bitwarden.crypto.BitwardenKdfMemoryException) {
+                throw LocalPasswordMemoryUnavailable(error)
+            }
             val parameters = Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
                 .withVersion(Argon2Parameters.ARGON2_VERSION_13)
                 .withSalt(salt).withIterations(profile.iterations)
@@ -98,7 +105,7 @@ internal object PasswordKdf {
                 return output
             } catch (error: OutOfMemoryError) {
                 output.fill(0)
-                throw IllegalStateException("Insufficient memory for local password protection", error)
+                throw LocalPasswordMemoryUnavailable(error)
             } finally { parameters.clear() }
         } finally { bytes.fill(0) }
     }

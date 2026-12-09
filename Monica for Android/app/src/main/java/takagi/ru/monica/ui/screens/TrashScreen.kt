@@ -213,6 +213,7 @@ private fun TrashContent(
     onSelectionModeChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val database = remember(context) { PasswordDatabase.getDatabase(context.applicationContext) }
     val bitwardenVaults by database.bitwardenVaultDao().getAllVaultsFlow().collectAsState(initial = emptyList())
     val keepassDatabases by database.localKeePassDatabaseDao().getAllDatabases().collectAsState(initial = emptyList())
@@ -339,8 +340,8 @@ private fun TrashContent(
     fun showDeleteFailure(result: Result<Unit>) {
         val failure = result.exceptionOrNull() ?: return
         val reason = failure.localizedMessage?.takeIf { it.isNotBlank() }
-            ?: context.getString(R.string.timeline_trash_delete_unknown_error)
-        Toast.makeText(context, context.getString(R.string.delete_failed, reason), Toast.LENGTH_LONG).show()
+            ?: screenStrings.get(R.string.timeline_trash_delete_unknown_error)
+        Toast.makeText(context, screenStrings.get(R.string.delete_failed, reason), Toast.LENGTH_LONG).show()
     }
 
     fun deleteSelectedItems() {

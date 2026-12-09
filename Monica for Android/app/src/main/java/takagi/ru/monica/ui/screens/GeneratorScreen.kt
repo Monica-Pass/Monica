@@ -146,6 +146,7 @@ fun GeneratorScreen(
     viewModel: GeneratorViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     
@@ -360,7 +361,7 @@ fun GeneratorScreen(
                     }.onFailure {
                         Toast.makeText(
                             context,
-                            context.getString(R.string.ssh_key_generate_failed),
+                            screenStrings.get(R.string.ssh_key_generate_failed),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -516,7 +517,7 @@ fun GeneratorScreen(
                 generatorTypeTitle(selectedGenerator, context),
                 selectedGenerator.name
             )
-            Toast.makeText(context, context.getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, screenStrings.get(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
         }
         // SSH_KEY 的结果卡片不参与 sticky compact 模式：指纹文本短，不需要收缩，
         // 且 compact 切换会导致高度跳变影响滚动体验。

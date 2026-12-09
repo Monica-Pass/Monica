@@ -181,10 +181,11 @@ class DatabaseCompareUiTest {
         }
         compose.setContent {
             val activity = LocalContext.current
-            val configuration = remember {
-                Configuration(activity.resources.configuration).apply { setLocale(Locale.ENGLISH); this.fontScale = fontScale }
+            val baseConfiguration = LocalConfiguration.current
+            val configuration = remember(baseConfiguration, fontScale) {
+                Configuration(baseConfiguration).apply { setLocale(Locale.ENGLISH); this.fontScale = fontScale }
             }
-            val localized = remember { ContextThemeWrapper(activity, 0).apply { applyOverrideConfiguration(configuration) } }
+            val localized = remember(activity, configuration) { ContextThemeWrapper(activity, 0).apply { applyOverrideConfiguration(configuration) } }
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration,
                 LocalResources provides localized.resources, LocalDensity provides Density(LocalDensity.current.density, fontScale),
                 LocalLifecycleOwner provides lifecycle, LocalActivityResultRegistryOwner provides picker) {

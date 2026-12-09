@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.utils.PasswordStrengthAnalyzer
@@ -96,7 +97,7 @@ fun PasswordStrengthIndicator(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = context.getString(takagi.ru.monica.R.string.password_strength),
+                    text = stringResource(takagi.ru.monica.R.string.password_strength),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -245,14 +246,13 @@ fun PasswordSuggestionsList(
 ) {
     if (suggestions.isEmpty()) return
     
-    val context = androidx.compose.ui.platform.LocalContext.current
     
     Column(
         modifier = modifier.padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
-            text = context.getString(takagi.ru.monica.R.string.improvement_suggestions),
+            text = stringResource(takagi.ru.monica.R.string.improvement_suggestions),
             style = MaterialTheme.typography.bodySmall.copy(
                 fontWeight = FontWeight.Bold
             ),

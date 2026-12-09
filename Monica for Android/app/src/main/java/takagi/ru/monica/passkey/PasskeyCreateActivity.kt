@@ -15,6 +15,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.service.credentials.CredentialProviderService
 import android.util.Base64
 import android.util.Log
 import androidx.activity.compose.setContent
@@ -111,11 +112,12 @@ class PasskeyCreateActivity : FragmentActivity() {
     private val hardwareRegistration = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         hardwareBusy = false
         // A cancelled hardware operation returns to the chooser; no software key is generated.
-        val cancelled = result.data?.let {
-            PendingIntentHandler.retrieveCreateCredentialException(it) is CreateCredentialCancellationException
-        } == true
-        if (HardwarePasskeyPreferences.isEnabled(this) && result.resultCode == Activity.RESULT_OK && result.data != null && !cancelled) {
-            setResult(Activity.RESULT_OK, result.data)
+        val data = result.data
+        if (HardwarePasskeyPreferences.isEnabled(this) && result.resultCode == Activity.RESULT_OK && data != null &&
+            !data.hasExtra(CredentialProviderService.EXTRA_CREATE_CREDENTIAL_EXCEPTION) &&
+            data.getParcelableExtra(CredentialProviderService.EXTRA_CREATE_CREDENTIAL_RESPONSE,
+                android.credentials.CreateCredentialResponse::class.java) != null) {
+            setResult(Activity.RESULT_OK, data)
             finish()
         }
     }

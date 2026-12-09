@@ -3,6 +3,7 @@ package takagi.ru.monica.backup
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
+import androidx.room.InvalidationTracker
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -25,19 +26,27 @@ class FolderBackupInstrumentedTest {
     private val destination get() = SafBackupDestination(context, tree)
     private val password = "Synthetic folder archive 332!"
     private var entryId = 0L
+    private var ownsFixture = false
     private lateinit var security: SecurityManager
     private lateinit var db: PasswordDatabase
 
     private fun fixture(fault: String = "", reset: Boolean = false, grant: Boolean = false) {
+        if (grant) context.contentResolver.call(Uri.parse("content://$authority-grant"), "grant", null, null)
         context.contentResolver.call(Uri.parse("content://$authority"), "fixture", null, Bundle().apply {
             putString("fault", fault); putBoolean("reset", reset)
-            if (grant) putString("target", context.packageName)
         })
         if (grant) context.contentResolver.takePersistableUriPermission(tree, SafBackupDestination.GRANTS)
     }
 
     @Before fun setup() = runBlocking {
-        check(context.packageName.contains("folderbackup")) { "Isolated task package required" }
+        val pkg = context.packageName
+        check(instrumentation.context.packageName == "$pkg.test" &&
+            (pkg.contains("folderbackup") ||
+                (pkg in setOf("takagi.ru.monica.pr201review", "takagi.ru.monica.modernformatfd") &&
+                    InstrumentationRegistry.getArguments().getString("isolatedPackage") == pkg))) {
+            "Isolated task package required"
+        }
+        ownsFixture = true
         withContext(Dispatchers.IO) {
             security = SecurityManager(context)
             if (!security.isMasterPasswordSet()) assertTrue(security.setMasterPassword("Synthetic local master 332!"))
@@ -50,13 +59,30 @@ class FolderBackupInstrumentedTest {
             FolderBackupStore(context).configure(tree.toString(), "Synthetic backup folder", password, false, true, 2)
             FolderBackupScheduler.configure(context, FolderBackupStore(context).config())
             db = PasswordDatabase.getDatabase(context)
-            entryId = db.passwordEntryDao().insertPasswordEntry(PasswordEntry(title = "Folder fixture",
-                username = "synthetic", password = security.encryptData("Synthetic record secret"),
-                website = "https://example.invalid"))
+            // The fixture write is committed before Room necessarily delivers its invalidation.
+            // Start the stable-vault case only after the backup observer has recorded that write.
+            val beforeSeed = FolderBackupScheduler.currentRevision(context)
+            val seedInvalidated = CompletableDeferred<Unit>()
+            val observer = object : InvalidationTracker.Observer("password_entries") {
+                override fun onInvalidated(tables: Set<String>) { seedInvalidated.complete(Unit) }
+            }
+            db.invalidationTracker.addObserver(observer)
+            try {
+                entryId = db.passwordEntryDao().insertPasswordEntry(PasswordEntry(title = "Folder fixture",
+                    username = "synthetic", password = security.encryptData("Synthetic record secret"),
+                    website = "https://example.invalid"))
+                withTimeout(10_000) {
+                    seedInvalidated.await()
+                    while (FolderBackupScheduler.revision(context) <= beforeSeed) delay(10)
+                }
+            } finally {
+                db.invalidationTracker.removeObserver(observer)
+            }
         }
     }
 
     @After fun cleanup(): Unit = runBlocking {
+        if (!ownsFixture) return@runBlocking
         withContext(Dispatchers.IO) {
             if (entryId != 0L) db.passwordEntryDao().getPasswordEntryById(entryId)?.let { db.passwordEntryDao().deletePasswordEntry(it) }
             fixture(reset = true)

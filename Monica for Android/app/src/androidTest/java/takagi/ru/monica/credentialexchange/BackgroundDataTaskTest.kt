@@ -4,9 +4,9 @@ import android.app.Activity
 import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -56,7 +56,7 @@ class BackgroundDataTaskTest {
         DatabaseExportJobs.dismiss()
         try {
             compose.setContent {
-                activity = LocalContext.current as Activity
+                activity = checkNotNull(LocalActivity.current)
                 MonicaTheme {
                     if (visible.value) ImportDataScreen(initialApplicationSource = false,
                         onNavigateBack = { visible.value = false }, onImport = { Result.success(0) },

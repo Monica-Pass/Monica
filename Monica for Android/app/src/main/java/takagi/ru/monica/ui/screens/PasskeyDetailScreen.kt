@@ -63,6 +63,7 @@ fun PasskeyDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val passkeys by passkeyViewModel.allPasskeys.collectAsState()
     val passwords by passwordViewModel.allPasswordsForUi.collectAsState()
     val scope = rememberCoroutineScope()
@@ -253,13 +254,13 @@ fun PasskeyDetailScreen(
                     )
                 ) {
                     PasskeyBindResult.DeleteQueueFailed -> {
-                        Toast.makeText(context, context.getString(R.string.legacy_ui_operation_failed), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, screenStrings.get(R.string.legacy_ui_operation_failed), Toast.LENGTH_SHORT).show()
                     }
 
                     PasskeyBindResult.UpdateFailed -> {
                         Toast.makeText(
                             context,
-                            context.getString(R.string.passkey_update_failed),
+                            screenStrings.get(R.string.passkey_update_failed),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -268,7 +269,7 @@ fun PasskeyDetailScreen(
                         if (result.showLegacyHint) {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.passkey_bitwarden_legacy_hint),
+                                screenStrings.get(R.string.passkey_bitwarden_legacy_hint),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }

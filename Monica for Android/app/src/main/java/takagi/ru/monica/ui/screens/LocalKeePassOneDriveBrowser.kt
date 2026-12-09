@@ -83,6 +83,7 @@ fun KeepassOneDriveBrowserBottomSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = remember(context) { context.findActivity() }
     val coroutineScope = rememberCoroutineScope()
     val authManager = remember { OneDriveAuthManager(context) }
@@ -125,7 +126,7 @@ fun KeepassOneDriveBrowserBottomSheet(
                 onFailure = { error ->
                     browserError = error.toOneDriveUserMessage(
                         AppLocaleStringResolver(context),
-                        context.getString(R.string.keepass_onedrive_load_files_failed)
+                        screenStrings.get(R.string.keepass_onedrive_load_files_failed)
                     )
                     connectionState = KeepassOneDriveConnectionState.Failed
                 }
@@ -153,7 +154,7 @@ fun KeepassOneDriveBrowserBottomSheet(
 
     fun signInOrSwitchAccount() {
         if (activity == null) {
-            browserError = context.getString(R.string.keepass_onedrive_activity_missing)
+            browserError = screenStrings.get(R.string.keepass_onedrive_activity_missing)
             connectionState = KeepassOneDriveConnectionState.Failed
             return
         }
@@ -172,7 +173,7 @@ fun KeepassOneDriveBrowserBottomSheet(
                     connectionState = KeepassOneDriveConnectionState.Failed
                     browserError = error.toOneDriveUserMessage(
                         AppLocaleStringResolver(context),
-                        context.getString(R.string.keepass_onedrive_sign_in_failed)
+                        screenStrings.get(R.string.keepass_onedrive_sign_in_failed)
                     )
                 }
         }
@@ -285,7 +286,7 @@ fun KeepassOneDriveBrowserBottomSheet(
                         onFailure = { error ->
                             browserError = error.toOneDriveUserMessage(
                                 AppLocaleStringResolver(context),
-                                context.getString(R.string.keepass_webdav_create_folder_failed)
+                                screenStrings.get(R.string.keepass_webdav_create_folder_failed)
                             )
                         }
                     )

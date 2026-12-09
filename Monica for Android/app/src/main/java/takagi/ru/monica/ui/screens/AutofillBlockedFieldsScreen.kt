@@ -68,6 +68,7 @@ fun AutofillBlockedFieldsScreen(
     onNavigateBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val preferences = remember { AutofillPreferences(context) }
     val records by preferences.blockedFieldSignatureRecords.collectAsState(initial = emptyList())
@@ -112,13 +113,13 @@ fun AutofillBlockedFieldsScreen(
                                         context.startActivity(
                                             Intent.createChooser(
                                                 shareIntent,
-                                                context.getString(R.string.autofill_blocked_fields_share_title),
+                                                screenStrings.get(R.string.autofill_blocked_fields_share_title),
                                             ),
                                         )
                                     }.onFailure { error ->
                                         Toast.makeText(
                                             context,
-                                            context.getString(
+                                            screenStrings.get(
                                                 R.string.autofill_blocked_fields_share_failed,
                                                 error.message ?: error.javaClass.simpleName,
                                             ),

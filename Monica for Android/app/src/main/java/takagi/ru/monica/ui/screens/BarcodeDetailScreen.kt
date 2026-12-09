@@ -70,6 +70,7 @@ fun BarcodeDetailScreen(
     onEdit: (Long) -> Unit
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     var entry by remember { mutableStateOf<PasswordEntry?>(null) }
     var mode by remember { mutableStateOf(BarcodeRenderMode.QR_CODE) }
 
@@ -222,10 +223,10 @@ fun BarcodeDetailScreen(
                                 ClipboardUtils.copyToClipboard(
                                     context = context,
                                     text = payload,
-                                    label = context.getString(R.string.barcode_payload_label),
+                                    label = screenStrings.get(R.string.barcode_payload_label),
                                     sensitive = true
                                 )
-                                Toast.makeText(context, context.getString(R.string.copied), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, screenStrings.get(R.string.copied), Toast.LENGTH_SHORT).show()
                             }
                         ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.copy))

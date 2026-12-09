@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.util.ImageManager
 
 private enum class DualPhotoSlot {
@@ -70,6 +71,7 @@ fun DualPhotoPicker(
     imageLoader: (suspend (String) -> Bitmap?)? = null
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val imageManager = remember { ImageManager(context) }
     val scope = rememberCoroutineScope()
     
@@ -104,13 +106,13 @@ fun DualPhotoPicker(
                 )
             } else {
                 Log.w(DUAL_PHOTO_PICKER_TAG, "Photo prepare returned null for slot=$slot")
-                Toast.makeText(context, context.getString(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, screenStrings.get(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
             Log.e(DUAL_PHOTO_PICKER_TAG, "Photo prepare failed for slot=$slot", e)
             Toast.makeText(
                 context,
-                context.getString(R.string.photo_process_failed, e.message ?: e.javaClass.simpleName),
+                screenStrings.get(R.string.photo_process_failed, e.message ?: e.javaClass.simpleName),
                 Toast.LENGTH_SHORT
             ).show()
         } finally {
@@ -143,7 +145,7 @@ fun DualPhotoPicker(
                     "confirmPendingPhotoImport returned null for slot=${importRequest.slot}"
                 )
                 isSavingPendingPhoto = false
-                Toast.makeText(context, context.getString(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, screenStrings.get(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
             isSavingPendingPhoto = false
@@ -154,7 +156,7 @@ fun DualPhotoPicker(
             )
             Toast.makeText(
                 context,
-                context.getString(R.string.photo_process_failed, e.message ?: e.javaClass.simpleName),
+                screenStrings.get(R.string.photo_process_failed, e.message ?: e.javaClass.simpleName),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -208,7 +210,7 @@ fun DualPhotoPicker(
             val tempFile = java.io.File(resolvedTempPath)
             try {
                 if (!tempFile.exists() || tempFile.length() == 0L) {
-                    Toast.makeText(context, context.getString(R.string.photo_file_missing_or_empty), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, screenStrings.get(R.string.photo_file_missing_or_empty), Toast.LENGTH_SHORT).show()
                     pendingSlot = null
                     return@launch
                 }
@@ -233,7 +235,7 @@ fun DualPhotoPicker(
             Log.e(DUAL_PHOTO_PICKER_TAG, "Camera launch failed", error)
             Toast.makeText(
                 context,
-                context.getString(R.string.photo_process_failed, error.message ?: error.javaClass.simpleName),
+                screenStrings.get(R.string.photo_process_failed, error.message ?: error.javaClass.simpleName),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -249,7 +251,7 @@ fun DualPhotoPicker(
             pendingSlot = null
             pendingCameraImagePath = null
             pendingCameraImageUri = null
-            Toast.makeText(context, context.getString(R.string.camera_permission_required), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, screenStrings.get(R.string.camera_permission_required), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -270,7 +272,7 @@ fun DualPhotoPicker(
                     pendingSlot = null
                     Toast.makeText(
                         context,
-                        context.getString(R.string.photo_process_failed, fallbackError.message ?: fallbackError.javaClass.simpleName),
+                        screenStrings.get(R.string.photo_process_failed, fallbackError.message ?: fallbackError.javaClass.simpleName),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -279,7 +281,7 @@ fun DualPhotoPicker(
                 pendingSlot = null
                 Toast.makeText(
                     context,
-                    context.getString(R.string.photo_process_failed, error.message ?: error.javaClass.simpleName),
+                    screenStrings.get(R.string.photo_process_failed, error.message ?: error.javaClass.simpleName),
                     Toast.LENGTH_SHORT
                 ).show()
             }

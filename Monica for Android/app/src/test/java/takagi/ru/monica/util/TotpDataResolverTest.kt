@@ -9,6 +9,18 @@ import takagi.ru.monica.data.model.TotpData
 class TotpDataResolverTest {
 
     @Test
+    fun nativeWriteDistinguishesUnboundFromMalformedStoredProjects() {
+        assertEquals(19L, TotpDataResolver.storedProjectBinding("""{"secret":"A","boundPasswordId":19,"future":true}"""))
+        org.junit.Assert.assertNull(TotpDataResolver.storedProjectBinding("""{"secret":"A"}"""))
+        org.junit.Assert.assertNull(TotpDataResolver.storedProjectBinding("""{"secret":"A","boundPasswordId":null}"""))
+        for (damaged in listOf("not JSON", """{"boundPasswordId":19}""", """{"secret":"A","boundPasswordId":{}}""")) {
+            org.junit.Assert.assertThrows(kotlinx.serialization.SerializationException::class.java) {
+                TotpDataResolver.storedProjectBinding(damaged)
+            }
+        }
+    }
+
+    @Test
     fun bitwardenSteamUriIsParsedAsSteamGuardToken() {
         val rawSteamSharedSecret = "QUJDREVGR0hJSktMTU5PUFFSU1Q="
 

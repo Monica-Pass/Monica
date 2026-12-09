@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -104,7 +105,7 @@ internal fun NativeEntryPropertiesEditorCard(
                             }, current.hour, current.minute, DateFormat.is24HourFormat(context)).show()
                         }, current.year, current.monthValue - 1, current.dayOfMonth).show()
                     },
-                ) { Text(formatNativeEntryTime(expiryTime, context.resources.configuration.locales[0])) }
+                ) { Text(formatNativeEntryTime(expiryTime, LocalConfiguration.current.locales[0] ?: Locale.ROOT)) }
             } else {
                 Text(stringResource(R.string.keepass_entry_never_expires),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

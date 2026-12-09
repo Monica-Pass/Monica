@@ -77,6 +77,7 @@ fun BillingAddressDetailScreen(
     embeddedAccess: takagi.ru.monica.attachments.EmbeddedWalletAccess? = null,
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val allAddresses by viewModel.allBillingAddresses.collectAsState(initial = emptyList())
     var addressItem by remember { mutableStateOf<SecureItem?>(null) }
@@ -297,9 +298,9 @@ fun BillingAddressDetailScreen(
 
     if (showDeleteDialog) {
         val deleteMessage = if (replicaTargets.size > 1) {
-            context.getString(R.string.delete_current_replica_only_message, replicaTargets.size - 1)
+            screenStrings.get(R.string.delete_current_replica_only_message, replicaTargets.size - 1)
         } else {
-            context.getString(R.string.delete_billing_address_message)
+            screenStrings.get(R.string.delete_billing_address_message)
         }
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },

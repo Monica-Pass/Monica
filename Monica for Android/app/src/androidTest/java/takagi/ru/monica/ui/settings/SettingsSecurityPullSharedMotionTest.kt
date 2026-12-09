@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -42,11 +45,26 @@ class SettingsSecurityPullSharedMotionTest {
         verifyMotion(width = 224.dp, fontScale = 2f, direction = LayoutDirection.Rtl)
     }
 
-    private fun verifyMotion(width: Dp, fontScale: Float, direction: LayoutDirection) {
+    @Test
+    fun traditionalChineseTwoLineTitleClearsTheShieldThroughTheWholePull() {
+        verifyMotion(224.dp, 2f, LayoutDirection.Rtl, "zh-Hant-TW")
+    }
+
+    private fun verifyMotion(width: Dp, fontScale: Float, direction: LayoutDirection, language: String? = null) {
         val progress = mutableFloatStateOf(0f)
         compose.setContent {
             MaterialTheme {
+                val context = LocalContext.current
+                val original = LocalResources.current
+                val resources = remember(original, language) {
+                    if (language == null) original else {
+                        val config = android.content.res.Configuration(original.configuration)
+                        config.setLocale(java.util.Locale.forLanguageTag(language))
+                        context.createConfigurationContext(config).resources
+                    }
+                }
                 CompositionLocalProvider(
+                    LocalResources provides resources,
                     LocalDensity provides Density(LocalDensity.current.density, fontScale),
                     LocalLayoutDirection provides direction,
                 ) {

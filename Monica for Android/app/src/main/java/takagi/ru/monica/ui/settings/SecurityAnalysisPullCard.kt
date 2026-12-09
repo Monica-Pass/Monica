@@ -440,7 +440,9 @@ private fun SecurityAnalysisPullLayout(
             style = compactTitleStyle,
             constraints = Constraints(maxWidth = rowTextMaxWidth),
         )
-        val stackedCompact = hasBoundedWidth && rowTitle.lineCount > 2
+        // At large type, even a two-line row title can cross the shield as its width changes.
+        // Start with the title below the shield so both can travel to the centered stack.
+        val stackedCompact = hasBoundedWidth && rowTitle.lineCount > (if (compactLayout) 1 else 2)
         val compactTextColumnMaxWidth = if (stackedCompact) {
             (constraints.maxWidth - compactHorizontalPaddingPx * 2).coerceAtLeast(1)
         } else {

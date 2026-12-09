@@ -3,6 +3,7 @@ package takagi.ru.monica.bitwarden.ui
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.ui.navigation.MonicaPageContent
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 import android.content.Intent
 import android.net.Uri
@@ -48,6 +49,7 @@ fun BitwardenAccountScreen(viewModel: BitwardenViewModel, vaultId: Long, onNavig
     val loginState by viewModel.loginState.collectAsState()
     val vault = vaults.firstOrNull { it.id == vaultId }
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val repository = remember(context) { BitwardenRepository.getInstance(context) }
     val generationFlow = remember(repository, vaultId) { repository.getVaultSessionGenerationFlow(vaultId) }
@@ -197,7 +199,7 @@ fun BitwardenAccountScreen(viewModel: BitwardenViewModel, vaultId: Long, onNavig
                 val phrase = fingerprint
                 if (phrase != null && showFingerprint && fingerprintSessionCurrent()) {
                     takagi.ru.monica.utils.ClipboardUtils.copyToClipboard(context, phrase,
-                        label = context.getString(R.string.bitwarden_account_fingerprint), sensitive = true)
+                        label = screenStrings.get(R.string.bitwarden_account_fingerprint), sensitive = true)
                 }
             },
         )

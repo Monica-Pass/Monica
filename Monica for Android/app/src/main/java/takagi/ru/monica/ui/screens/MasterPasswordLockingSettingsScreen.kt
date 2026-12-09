@@ -65,13 +65,14 @@ fun MasterPasswordLockingSettingsScreen(
     onBackup: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = context as? FragmentActivity
     val settings by viewModel.settings.collectAsState()
     val biometricHelper = remember(context) { BiometricAuthHelper(context) }
     val isBiometricAvailable = remember(biometricHelper) { biometricHelper.isBiometricAvailable() }
     val biometricSubtitle = if (isBiometricAvailable) {
-        if (settings.biometricEnabled) context.getString(R.string.biometric_unlock_enabled)
-        else context.getString(R.string.biometric_unlock_disabled)
+        if (settings.biometricEnabled) screenStrings.get(R.string.biometric_unlock_enabled)
+        else screenStrings.get(R.string.biometric_unlock_disabled)
     } else {
         biometricHelper.getBiometricStatusMessage()
     }
@@ -113,10 +114,10 @@ fun MasterPasswordLockingSettingsScreen(
             busy = true
             biometricHelper.authenticate(
                 activity = activity,
-                title = context.getString(R.string.biometric_login_title),
-                subtitle = context.getString(R.string.biometric_subtitle),
-                description = context.getString(R.string.biometric_login_description),
-                negativeButtonText = context.getString(R.string.cancel),
+                title = screenStrings.get(R.string.biometric_login_title),
+                subtitle = screenStrings.get(R.string.biometric_subtitle),
+                description = screenStrings.get(R.string.biometric_login_description),
+                negativeButtonText = screenStrings.get(R.string.cancel),
                 onSuccess = {
                     if (request == id && foreground()) scope.launch {
                         val health = BoundedSecureDataRead.read(manager, startedGeneration) {
@@ -130,7 +131,7 @@ fun MasterPasswordLockingSettingsScreen(
                             } else {
                                 biometricSwitchState = false
                                 if (health == SecurityManager.BiometricBindingHealth.REPAIR_REQUIRED) showRepair = true
-                                else Toast.makeText(context, context.getString(
+                                else Toast.makeText(context, screenStrings.get(
                                     if (health == SecurityManager.BiometricBindingHealth.DEVICE_AUTH_REQUIRED)
                                         R.string.biometric_repair_device_auth else R.string.biometric_repair_failed), Toast.LENGTH_LONG).show()
                             }
@@ -140,7 +141,7 @@ fun MasterPasswordLockingSettingsScreen(
                 onError = { _, errorMsg ->
                     if (request == id && foreground()) {
                         busy = false; biometricSwitchState = false
-                        Toast.makeText(context, context.getString(R.string.biometric_auth_error, errorMsg), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, screenStrings.get(R.string.biometric_auth_error, errorMsg), Toast.LENGTH_SHORT).show()
                     }
                 },
                 onCancel = { if (request == id) { busy = false; biometricSwitchState = false } }
@@ -202,7 +203,7 @@ fun MasterPasswordLockingSettingsScreen(
                             viewModel.updateBiometricEnabled(false)
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.biometric_unlock_disabled),
+                                screenStrings.get(R.string.biometric_unlock_disabled),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }

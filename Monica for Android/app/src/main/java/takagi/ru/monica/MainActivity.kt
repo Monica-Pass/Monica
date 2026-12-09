@@ -152,6 +152,7 @@ import takagi.ru.monica.ui.screens.MdbxOneDriveOpenScreen
 import takagi.ru.monica.ui.screens.MdbxWebDavCreateScreen
 import takagi.ru.monica.ui.screens.MdbxWebDavOpenScreen
 import takagi.ru.monica.ui.screens.KeePassKdbxViewModel
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.ui.scale.ProvideMonicaInterfaceScale
 import takagi.ru.monica.steam.ui.SteamQrScannerScreen
@@ -2771,6 +2772,7 @@ fun MonicaContent(
         // 快速扫码添加验证器：单条直接保存，迁移二维码先预览再批量保存
         composable(Screen.QuickTotpScan.route) {
             val context = LocalContext.current
+            val screenStrings = rememberScreenStrings()
             var pendingMigrationItems by remember {
                 mutableStateOf<List<takagi.ru.monica.util.TotpParseResult>?>(null)
             }
@@ -2801,7 +2803,7 @@ fun MonicaContent(
                 takagi.ru.monica.ui.scanner.UnifiedQrScannerScreen(
                     onAuthenticatorScanned = onQrCodeScanned@{ qrData ->
                     fun resolveTitle(item: takagi.ru.monica.util.TotpParseResult): String {
-                        return item.suggestedTitle.ifBlank { context.getString(R.string.untitled) }
+                        return item.suggestedTitle.ifBlank { screenStrings.get(R.string.untitled) }
                     }
 
                     fun saveScannedTotp(
@@ -2829,7 +2831,7 @@ fun MonicaContent(
                             if (existingItem != null) {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.qr_authenticator_duplicate, existingItem.title),
+                                    screenStrings.get(R.string.qr_authenticator_duplicate, existingItem.title),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             } else {
@@ -2837,10 +2839,10 @@ fun MonicaContent(
                                     Toast.makeText(
                                         context,
                                         if (saved) {
-                                            context.getString(R.string.qr_authenticator_added, title)
+                                            screenStrings.get(R.string.qr_authenticator_added, title)
                                         } else {
                                             failureMessage
-                                                ?: context.getString(R.string.save_failed_with_error, title)
+                                                ?: screenStrings.get(R.string.save_failed_with_error, title)
                                         },
                                         Toast.LENGTH_SHORT
                                     ).show()
@@ -2854,7 +2856,7 @@ fun MonicaContent(
                         is takagi.ru.monica.util.TotpScanParseResult.MigrationFailure -> {
                             Toast.makeText(
                                 context,
-                                context.getString(
+                                screenStrings.get(
                                     takagi.ru.monica.ui.components.migrationFailureMessageRes(scanResult.reason)
                                 ),
                                 Toast.LENGTH_LONG
@@ -2863,14 +2865,14 @@ fun MonicaContent(
                         takagi.ru.monica.util.TotpScanParseResult.UnsupportedPhoneFactor -> {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.qr_phonefactor_not_supported),
+                                screenStrings.get(R.string.qr_phonefactor_not_supported),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
                         takagi.ru.monica.util.TotpScanParseResult.InvalidFormat -> {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.qr_invalid_authenticator),
+                                screenStrings.get(R.string.qr_invalid_authenticator),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -2910,7 +2912,7 @@ fun MonicaContent(
                                 isMigrationSaving = false
                                 Toast.makeText(
                                     context,
-                                    context.getString(
+                                    screenStrings.get(
                                         R.string.qr_authenticator_migration_result,
                                         result.importedCount,
                                         result.duplicateCount,

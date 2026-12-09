@@ -73,6 +73,7 @@ fun BankCardDetailScreen(
     embeddedAccess: takagi.ru.monica.attachments.EmbeddedWalletAccess? = null
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val database = remember { PasswordDatabase.getDatabase(context) }
     val scrollState = rememberScrollState()
     val allCards by viewModel.allCards.collectAsState(initial = emptyList())
@@ -673,9 +674,9 @@ fun BankCardDetailScreen(
     
     if (showDeleteDialog) {
         val deleteMessage = if (replicaTargets.size > 1) {
-            context.getString(R.string.delete_current_replica_only_message, replicaTargets.size - 1)
+            screenStrings.get(R.string.delete_current_replica_only_message, replicaTargets.size - 1)
         } else {
-            context.getString(R.string.delete_card_message)
+            screenStrings.get(R.string.delete_card_message)
         }
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },

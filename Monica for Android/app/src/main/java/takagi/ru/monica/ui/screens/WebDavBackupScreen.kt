@@ -318,6 +318,7 @@ fun WebDavBackupScreen(
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val coroutineScope = rememberCoroutineScope()
 
     val webDavHelper = remember { WebDavHelper(context) }
@@ -644,7 +645,7 @@ fun WebDavBackupScreen(
                             if (!enabled) ChangeTriggeredBackupScheduler.cancel(context)
                             Toast.makeText(
                                 context,
-                                context.getString(
+                                screenStrings.get(
                                     if (enabled) R.string.webdav_auto_backup_enabled
                                     else R.string.webdav_auto_backup_disabled
                                 ),
@@ -727,9 +728,9 @@ fun WebDavBackupScreen(
                                 Toast.makeText(
                                     context,
                                     if (backup.isPermanent) {
-                                        context.getString(R.string.webdav_unmark_permanent_success)
+                                        screenStrings.get(R.string.webdav_unmark_permanent_success)
                                     } else {
-                                        context.getString(R.string.webdav_mark_permanent_success)
+                                        screenStrings.get(R.string.webdav_mark_permanent_success)
                                     },
                                     Toast.LENGTH_SHORT
                                 ).show()
@@ -737,7 +738,7 @@ fun WebDavBackupScreen(
                             }.onFailure { e ->
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.webdav_operation_failed, e.message),
+                                    screenStrings.get(R.string.webdav_operation_failed, e.message ?: screenStrings.get(R.string.import_data_unknown_error)),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -757,7 +758,7 @@ fun WebDavBackupScreen(
                     },
                     passwordRepository = passwordRepository, secureItemRepository = secureItemRepository,
                     onDismiss = { restoreBackup = null }, onBusyChanged = { restoreBusy = it },
-                    onRestoreSuccess = { Toast.makeText(context, context.getString(R.string.webdav_restore_success), Toast.LENGTH_SHORT).show() },
+                    onRestoreSuccess = { Toast.makeText(context, screenStrings.get(R.string.webdav_restore_success), Toast.LENGTH_SHORT).show() },
                 )
             }
         }
@@ -775,14 +776,14 @@ fun WebDavBackupScreen(
                                     backupList = backupList - backup
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.backup_deleted),
+                                        screenStrings.get(R.string.backup_deleted),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 },
                                 onFailure = { e ->
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.delete_failed, e.message),
+                                        screenStrings.get(R.string.delete_failed, e.message ?: screenStrings.get(R.string.import_data_unknown_error)),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -823,7 +824,7 @@ fun WebDavBackupScreen(
                     showPasswordPicker = false
                     Toast.makeText(
                         context,
-                        context.getString(R.string.webdav_fill_from_password_applied),
+                        screenStrings.get(R.string.webdav_fill_from_password_applied),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -859,7 +860,7 @@ fun WebDavBackupScreen(
                                 },
                                 onFailure = { retryError ->
                                     isTesting = false
-                                    errorMessage = retryError.message ?: context.getString(R.string.webdav_connection_failed, "")
+                                    errorMessage = retryError.message ?: screenStrings.get(R.string.webdav_connection_failed, "")
                                 }
                             )
                         }
@@ -884,7 +885,7 @@ fun WebDavBackupScreen(
                     showSyncSettings = false
                     Toast.makeText(
                         context,
-                        context.getString(R.string.webdav_sync_settings_saved),
+                        screenStrings.get(R.string.webdav_sync_settings_saved),
                         Toast.LENGTH_SHORT
                     ).show()
                 }

@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import com.google.zxing.BarcodeFormat
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.screens.QrScannerScreen
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 /** A null authenticator callback keeps dedicated passkey shortcuts limited to FIDO. */
 @Composable
@@ -20,13 +21,14 @@ internal fun UnifiedQrScannerScreen(
     onDiagnostic: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     QrScannerScreen(
         onQrCodeScanned = { value ->
             when (UnifiedQrRouter.classify(value)) {
                 CredentialQrKind.AUTHENTICATOR -> onAuthenticatorScanned?.invoke(value)
                 CredentialQrKind.PASSKEY -> {
                     launchSystemFidoQrIntent(context, value)?.let {
-                        Toast.makeText(context, context.getString(it), Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, screenStrings.get(it), Toast.LENGTH_LONG).show()
                     }
                     onNavigateBack()
                 }

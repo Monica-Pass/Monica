@@ -262,6 +262,7 @@ fun CardWalletScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = context as? FragmentActivity
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -529,7 +530,7 @@ fun CardWalletScreen(
             val effectiveAction = if (action == UnifiedMoveAction.MOVE && selectedItems.any { it.isKeePassOwned() }) {
                 android.widget.Toast.makeText(
                     context,
-                    context.getString(R.string.keepass_copy_only_hint),
+                    screenStrings.get(R.string.keepass_copy_only_hint),
                     android.widget.Toast.LENGTH_SHORT
                 ).show()
                 UnifiedMoveAction.COPY
@@ -688,8 +689,8 @@ fun CardWalletScreen(
                 targetBitwardenVaultId?.let { add(it) }
             }.forEach(bitwardenRepository::requestLocalMutationSync)
 
-            val baseMessage = context.getString(R.string.selected_items, successCount)
-            val toastMessage = if (failedCount > 0) context.getString(R.string.legacy_ui_result_with_failed, baseMessage, failedCount) else baseMessage
+            val baseMessage = screenStrings.get(R.string.selected_items, successCount)
+            val toastMessage = if (failedCount > 0) screenStrings.get(R.string.legacy_ui_result_with_failed, baseMessage, failedCount) else baseMessage
             android.widget.Toast.makeText(
                 context,
                 toastMessage,
@@ -1696,8 +1697,8 @@ fun CardWalletScreen(
             {
                 biometricHelper.authenticate(
                     activity = activity,
-                    title = context.getString(R.string.verify_identity),
-                    subtitle = context.getString(R.string.verify_to_delete),
+                    title = screenStrings.get(R.string.verify_identity),
+                    subtitle = screenStrings.get(R.string.verify_to_delete),
                     onSuccess = {
                         performDelete(verifyDeleteIds)
                         verifyDeleteIds = emptySet()

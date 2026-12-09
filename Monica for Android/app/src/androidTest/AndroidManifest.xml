@@ -12,6 +12,8 @@
         <activity android:name="takagi.ru.monica.ime.ImeClipboardFixtureActivity"
             android:exported="true" android:process=":clipboard_fixture"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <provider android:name="takagi.ru.monica.backup.FolderBackupFixtureGrant"
+            android:authorities="${applicationId}.folder-backups-grant" android:exported="true" />
         <provider android:name="takagi.ru.monica.backup.FolderBackupTestProvider"
             android:authorities="${applicationId}.folder-backups" android:exported="true"
             android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">

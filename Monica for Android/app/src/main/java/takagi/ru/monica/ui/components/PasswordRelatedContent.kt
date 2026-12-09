@@ -32,6 +32,7 @@ import takagi.ru.monica.ui.cardwallet.CardFaceArtwork
 import takagi.ru.monica.ui.cardwallet.CardFaceImageProcessor
 import takagi.ru.monica.ui.cardwallet.bankCardFacePreviewData
 import takagi.ru.monica.ui.icons.MonicaIcons
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.ClipboardUtils
 
 /** A view of the existing payment fields; no second wallet item is created. */
@@ -90,6 +91,7 @@ fun PasswordAuthenticatorCard(
     hasFollowingContent: Boolean = false,
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     // This item only supplies display identity to the existing renderer. It is never persisted.
     val displayItem = remember(entry.id, entry.title, data.issuer) {
         SecureItem(id = entry.id, itemType = ItemType.TOTP,
@@ -112,9 +114,9 @@ fun PasswordAuthenticatorCard(
 
     fun copyCode(next: Boolean) {
         val code = passwordAuthenticatorActionCode(data, settings.totpTimeOffset, next)
-        ClipboardUtils.copyToClipboard(context, code, context.getString(R.string.verification_code), sensitive = true)
-        Toast.makeText(context, context.getString(R.string.copied,
-            context.getString(R.string.verification_code)), Toast.LENGTH_SHORT).show()
+        ClipboardUtils.copyToClipboard(context, code, screenStrings.get(R.string.verification_code), sensitive = true)
+        Toast.makeText(context, screenStrings.get(R.string.copied,
+            screenStrings.get(R.string.verification_code)), Toast.LENGTH_SHORT).show()
     }
 
     Box {

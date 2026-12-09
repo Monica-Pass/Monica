@@ -111,8 +111,11 @@ class SteamLoginImportServiceGuardTest {
             "app/src/main/java/takagi/ru/monica/steam/data/SteamAccountRepository.kt"
         ).readText()
         assertTrue(repositorySource.contains("suspend fun replaceAccount(account: SteamAccount): Long"))
-        assertTrue(repositorySource.contains("findExistingBySteamId(account.steamId)"))
-        assertTrue(repositorySource.contains("require(duplicate == null)"))
+        // Independent encrypted copies of one Steam ID have separate Room identities.
+        val replace = repositorySource.substringAfter("suspend fun replaceAccount(").substringBefore("\n    }")
+        assertTrue(replace.contains("val existing = dao.getById(account.id) ?: return 0L") &&
+            replace.contains("dao.update(") && replace.contains("id = existing.id"))
+        assertFalse(replace.contains("findExistingBySteamId(") || replace.contains("dao.insert("))
     }
 
     @Test

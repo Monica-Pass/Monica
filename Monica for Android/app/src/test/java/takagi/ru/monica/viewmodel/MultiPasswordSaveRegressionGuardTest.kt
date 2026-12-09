@@ -37,18 +37,18 @@ class MultiPasswordSaveRegressionGuardTest {
             "app/src/main/java/takagi/ru/monica/ui/screens/PasswordDetailScreen.kt"
         ).readSourceText()
 
-        assertFalse(
-            "Detail screen must not collapse replicaGroupId entries to only the current entry; multi-password rows can share the same replica group.",
-            source.contains("if (!entry.replicaGroupId.isNullOrBlank()) {\n            listOf(entry)")
-        )
-        assertFalse(
-            "Detail screen must not collapse replicaGroupId entries to only the current entry; multi-password rows can share the same replica group.",
-            source.contains("if (!entry.replicaGroupId.isNullOrBlank()) {\r\n            listOf(entry)")
-        )
-        assertTrue(
-            "Detail screen should use resolved group members for the password card.",
-            source.contains("val detailPasswords = resolvedGroupPasswords.ifEmpty { listOf(entry) }")
-        )
+        val entry = takagi.ru.monica.data.PasswordEntry(id = 11L, title = "current", username = "", password = "",
+            website = "", replicaGroupId = "shared-replica", passwordGroupId = "credential-group")
+        val sibling = entry.copy(id = 12L, title = "sibling")
+        val unrelated = entry.copy(id = 13L, passwordGroupId = "another-group")
+        val otherVault = sibling.copy(id = 14L, mdbxDatabaseId = 17)
+        val grouped = takagi.ru.monica.ui.screens.resolvePasswordDetailGroupPasswords(entry,
+            listOf(otherVault, sibling, unrelated, entry.copy(title = "old")))
+        org.junit.Assert.assertEquals(listOf(entry, sibling), grouped)
+        org.junit.Assert.assertEquals(listOf(entry), takagi.ru.monica.ui.screens.resolvePasswordDetailGroupPasswords(entry, emptyList()))
+        assertTrue(source.contains("publishDetailSnapshots(resolveDetailSnapshots(rows))") &&
+            source.contains("groupPasswords = snapshots.map { it.entry }") &&
+            source.contains("val detailPasswords = remember(entry, groupPasswords)"))
         assertTrue(
             "Detail screen should use groupPasswords when rendering the password card.",
             source.contains("groupPasswords.ifEmpty { listOf(entry) }")
@@ -134,10 +134,10 @@ class MultiPasswordSaveRegressionGuardTest {
                 previewSource.contains("modifier = Modifier.size(60.dp)") &&
                 previewSource.contains("color = if (isHotp) containerColor else contentColor") &&
                 previewSource.contains("LoadingIndicatorDefaults.IndeterminateIndicatorPolygons") &&
-                addTotpSource.contains("showHeader = false") &&
-                addTotpSource.contains("showProgress = false") &&
-                addPasswordSource.contains("showHeader = false") &&
-                addPasswordSource.contains("showProgress = false")
+                addTotpSource.contains("progressTimeMillis = inlinePreviewProgressTimeMillis") &&
+                addPasswordSource.contains("progressTimeMillis = authenticatorPreviewProgressTimeMillis") &&
+                previewSource.contains("currentSeconds = synchronizedSeconds") &&
+                previewSource.contains("val remainingSeconds = remember(synchronizedRemainingSeconds, totpData.otpType)")
         )
         assertFalse(
             "Inline TOTP preview must not bring back the visible TOTP/Steam header, shield icon, bottom progress bar, circular progress-ring badge, or determinate LoadingIndicator that freezes into one rotating shape.",
@@ -171,10 +171,10 @@ class MultiPasswordSaveRegressionGuardTest {
         val mainScreenFabSource = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/MainScreenFab.kt"
         ).readSourceText()
-        val securitySection = source.substringAfter("// Security Card (TOTP)")
-            .substringBefore("// Organization Card")
-        val authenticatorKeyField = securitySection.substringAfter("value = authenticatorSecret")
-            .substringBefore("ExposedDropdownMenuBox(")
+        val securitySection = source.substringAfter("val primaryAuthenticatorField: @Composable () -> Unit = {",
+            missingDelimiterValue = "").substringBefore("InlineTotpPreviewCard(")
+        val authenticatorKeyField = securitySection.substringAfter("value = authenticatorSecret", missingDelimiterValue = "")
+            .substringBefore("EditorAdvancedMenuButton(")
 
         assertTrue(
             "The Add Password authenticator key field should expose QR scanning as the field trailing action so scanned secrets fill the same form directly.",
@@ -473,16 +473,17 @@ class MultiPasswordSaveRegressionGuardTest {
                 batchedMutationBody.contains("markWorkingCopyDirtyAndFlushLocked(dbInfo, file)")
         )
 
-        assertTrue(
-            "Password MDBX bulk moves should use the batch repository path.",
-            passwordRepositorySource.contains("mdbxRepository?.upsertPasswords(entriesForMdbx)") &&
-                passwordRepositorySource.contains("mdbxRepository?.deletePasswords(")
-        )
-        assertTrue(
-            "Passkey MDBX bulk writes should use the batch repository path.",
-            passkeyRepositorySource.contains("mdbxRepository?.upsertPasskeys(passkeysForMdbx)") &&
-                passkeyRepositorySource.contains("mdbxRepository?.deletePasskeys(")
-        )
+        val passwordBatch = passwordRepositorySource.substringAfter("suspend fun updatePasswordEntries(")
+            .substringBefore("Use a verified copy for cross-vault moves")
+        assertTrue("Validate the full native group before its single repository write",
+            passwordBatch.indexOf("requireNativeMdbxEditorWriteWithinLimit(group.size, 0)") in 0 until
+                passwordBatch.indexOf("requireNotNull(mdbxRepository).saveNativePasswords(group)") &&
+                passwordBatch.contains("require(group.all { passwordEntryDao.getPasswordEntryById(it.id)?.mdbxDatabaseId == databaseId })"))
+        val passkeyBatch = passkeyRepositorySource.substringAfter("suspend fun saveAllPasskeys(").substringBefore("val protected =")
+        assertTrue("Native Passkeys must be grouped by owning vault and saved together",
+            passkeyBatch.contains("passkeys.groupBy { it.mdbxDatabaseId }") &&
+                passkeyBatch.contains("if (databaseId == null) saveAllPasskeys(rows) else requireNotNull(mdbxRepository).saveNativePasskeys(rows)") &&
+                !passkeyBatch.contains("passkeyDao.insert"))
     }
 
     @Test
@@ -503,15 +504,16 @@ class MultiPasswordSaveRegressionGuardTest {
                 insertBody.contains("mdbxRepository?.upsertSecureItem(persistedItem)")
         )
 
-        val importBody = mdbxViewModelSource.substringAfter("private suspend fun importEntriesFromVault(databaseId: Long)")
-            .substringBefore("private suspend fun clearImportedEntries(databaseId: Long)")
-        assertTrue(
-            "MDBX refresh must also match legacy secure-item rows by prefix:id, so users who already created TOTP before this fix do not get duplicates.",
-            importBody.contains(".mapNotNull { item -> item.mdbxPrimaryImportEntryId()?.let { entryId -> entryId to item } }") &&
+        val importBody = mdbxViewModelSource.substringAfter("private suspend fun importEntriesFromVault(")
+            .substringBefore("private suspend fun clearImportedEntries(")
+        assertTrue("Prefer an authenticated native object ID, or a unique legacy alias for a previously imported TOTP",
+            importBody.contains("values.singleOrNull()?.let { alias to nativeKey(it) }") &&
+                importBody.contains("MdbxNativeReference.decode(item.mdbxNativeRef)?.objectId") &&
+                importBody.contains("?: item.mdbxPrimaryImportEntryId()?.let { nativeKeyByAlias[it] ?: it }") &&
+                importBody.contains(".groupBy(::secureKey)") &&
                 mdbxViewModelSource.contains("private fun SecureItem.mdbxLegacyEntryId(): String?") &&
                 mdbxViewModelSource.contains("ItemType.TOTP -> \"totp\"") &&
-                mdbxViewModelSource.contains("private fun SecureItem.mdbxPrimaryImportEntryId(): String?")
-        )
+                mdbxViewModelSource.contains("private fun SecureItem.mdbxPrimaryImportEntryId(): String?"))
     }
 
     @Test
@@ -566,10 +568,9 @@ class MultiPasswordSaveRegressionGuardTest {
         )
         assertTrue(
             "ViewModel must expose revert and rebuild the Room mirror from the reverted MDBX state without rescuing deleted rows.",
-            viewModelSource.contains("fun revertCommit(") &&
-                revertCommitBody.contains("importEntriesFromVault(") &&
-                revertCommitBody.contains("databaseId,") &&
-                revertCommitBody.contains("orphanPolicy = MdbxImportOrphanPolicy.APPLY_REMOTE_STATE")
+            revertCommitBody.indexOf("val count = vaultStore.revertCommit(databaseId, commitId)") in 0 until
+                revertCommitBody.indexOf("importEntriesFromVault(") &&
+                !revertCommitBody.contains("upsertPassword")
         )
         assertTrue(
             "History UI must expose Diff and Revert controls.",
@@ -735,7 +736,7 @@ class MultiPasswordSaveRegressionGuardTest {
             "MDBX password imports must preserve the existing Room row identity and sort metadata when refreshing an already imported entry.",
             importPasswordBody.contains("existing: PasswordEntry?") &&
                 importPasswordBody.contains("id = existing?.id ?: 0L") &&
-                importPasswordBody.contains("createdAt = existing?.createdAt ?: Date()") &&
+                importPasswordBody.contains("createdAt = Date(payload.optLong(\"created_at\", existing?.createdAt?.time ?: System.currentTimeMillis()))") &&
                 importPasswordBody.contains("updatedAt = existing?.updatedAt ?: Date()") &&
                 importPasswordBody.contains("payload.optInt(\"sort_order\", existing?.sortOrder ?: 0)")
         )
@@ -1307,8 +1308,9 @@ class MultiPasswordSaveRegressionGuardTest {
             .substringBefore("fun pruneAutomaticSnapshots(")
         assertTrue(
             "Rollback imports must apply the snapshot state instead of rescuing local active orphan rows back into MDBX.",
-            rollbackViewModelBody.contains("MdbxImportOrphanPolicy.APPLY_REMOTE_STATE") &&
-                viewModelSource.contains("MdbxImportOrphanPolicy.RESCUE_LOCAL_ACTIVE") &&
+            rollbackViewModelBody.indexOf("val count = vaultStore.revertToSnapshot(databaseId, snapshotId)") in 0 until
+                rollbackViewModelBody.indexOf("importEntriesFromVault(databaseId)") &&
+                !rollbackViewModelBody.contains("upsertPassword") &&
                 viewModelSource.contains("applyRemoteStateToOrphanedMdbxPasswordRows(") &&
                 viewModelSource.contains("applyRemoteStateToOrphanedMdbxSecureItemRows(") &&
                 viewModelSource.contains("applyRemoteStateToOrphanedMdbxPasskeys(")
@@ -1328,10 +1330,10 @@ class MultiPasswordSaveRegressionGuardTest {
         ).readSourceText()
 
         assertTrue(
-            "Database and backup settings must expose MDBX as its own category.",
-            syncBackupSource.contains("onNavigateToMdbx") &&
-                syncBackupSource.contains("SyncBackupSection(title = \"MDBX\")") &&
-                syncBackupSource.contains("R.string.mdbx_ui_manager_entry_title") &&
+            "Database and backup settings must expose the MDBX manager under database tools.",
+            syncBackupSource.contains("SyncBackupSection(title = stringResource(R.string.sync_backup_database_tools))") &&
+                syncBackupSource.contains("SyncBackupItem(Icons.Default.Storage, Setting.MDBX_UI_MANAGER_ENTRY_TITLE,") &&
+                syncBackupSource.contains("Setting.MDBX_UI_MANAGER_ENTRY_TITLE.summary(), onNavigateToMdbx)") &&
                 mainActivitySource.contains("onNavigateToMdbx = {") &&
                 mainActivitySource.contains("navController.navigate(Screen.MdbxManager.createRoute())")
         )
@@ -1536,7 +1538,7 @@ class MultiPasswordSaveRegressionGuardTest {
                 quickStatusBarSource.contains("indicator: @Composable RowScope.() -> Unit") &&
                 quickStatusBarSource.contains("breadcrumb: @Composable RowScope.() -> Unit") &&
                 quickStatusBarSource.contains("actions: @Composable RowScope.() -> Unit") &&
-                vaultV2Source.contains("private fun VaultV2QuickStatusBar(") &&
+                vaultV2Source.contains("fun VaultV2QuickStatusBar(") &&
                 vaultV2Source.contains("QuickStatusBar(") &&
                 vaultV2Source.contains("VaultV2BreadcrumbPath(") &&
                 vaultV2Source.contains("MdbxPathSyncActions(state = state)") &&
@@ -1880,17 +1882,17 @@ class MultiPasswordSaveRegressionGuardTest {
                 moveSheetSource.contains("collectAsState(initial = emptyList())") &&
                 moveSheetSource.contains("UnifiedMoveCategoryTarget.MdbxFolderTarget(")
         )
-        val moveTargetListBody = moveSheetSource.substringAfter("LazyColumn(")
-            .substringBefore("Surface(\n                modifier = Modifier\n                    .fillMaxWidth()\n                    .padding(top = 8.dp)")
+        val moveTargetListBody = moveSheetSource.substringAfter("LazyColumn(", missingDelimiterValue = "")
+            .substringBefore("onClick = ::confirmSelectedTarget")
         assertTrue(
             "Move/copy sheet must follow Add Password's picker model: choose a database/source first, then show only that source's folders.",
             moveSheetSource.contains("sealed interface MovePickerSource") &&
                 moveSheetSource.contains("val activeSourceKey") &&
-                moveSheetSource.contains("FlowRow(") &&
-                moveSheetSource.contains("category_selection_menu_databases") &&
-                moveSheetSource.contains("category_selection_menu_folders") &&
-                moveSheetSource.contains("MoveSelectorSectionTitle(") &&
-                moveSheetSource.contains("sources.forEach { source ->") &&
+                moveTargetListBody.contains("if (browsingSources)") &&
+                moveTargetListBody.contains("StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_databases))") &&
+                moveTargetListBody.contains("itemsIndexed(matchingSources,") &&
+                moveTargetListBody.contains("activeSourceKey.value = source.key") &&
+                moveTargetListBody.contains("StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_folders))") &&
                 moveSheetSource.contains("activeSource is MovePickerSource.MdbxDatabase") &&
                 moveSheetSource.contains("if (activeSource is MovePickerSource.KeePassDatabase)")
         )
@@ -1899,10 +1901,12 @@ class MultiPasswordSaveRegressionGuardTest {
             moveSheetSource.contains("val selectedTarget = remember { mutableStateOf<UnifiedMoveCategoryTarget?>(null) }") &&
                 moveSheetSource.contains("fun stageTarget(") &&
                 moveSheetSource.contains("fun confirmSelectedTarget()") &&
-                moveSheetSource.contains("FilledTonalButton(") &&
+                moveTargetListBody.contains("stageTarget(target.target, target.label)") &&
                 moveSheetSource.contains("onClick = ::confirmSelectedTarget") &&
-                moveSheetSource.contains("selected = selectedTarget.value == target.target") &&
-                moveSheetSource.contains("Text(\"${'$'}confirmLabel${'$'}actionLabel\")")
+                moveSheetSource.contains("enabled = selectedTarget.value in availableTargets") &&
+                moveSheetSource.contains("pendingConfirmation.value === request") &&
+                moveSheetSource.contains("canConfirmTarget(target)") &&
+                moveSheetSource.contains("confirmedOnTargetSelected(target, action)")
         )
         assertFalse(
             "Rows inside the move/copy target list must not execute the operation directly; only the confirm button may call onTargetSelected.",
@@ -2146,19 +2150,18 @@ class MultiPasswordSaveRegressionGuardTest {
         val markLegacyEntryDeletedBody = mdbxStoreSource
             .substringAfter("private fun markLegacyEntryDeleted(")
             .substringBefore("private fun writeEntryDeleteMutation(")
-        val mdbxRepositoryFactorySource = projectFile(
-            "app/src/main/java/takagi/ru/monica/repository/MdbxRepositoryFactory.kt"
-        ).readSourceText()
+        val row = takagi.ru.monica.data.PasswordEntry(id = 87, title = "", website = "", username = "", password = "")
+        val uuid = "06ce1884-8f0e-4f21-82f9-a7a144e47571"
+        for ((replica, expected) in listOf(null to "password:87", "" to "password:87", "password:" to "password:87",
+            "not-an-object" to "password:87", "password:legacy" to "password:legacy", uuid to uuid)) {
+            org.junit.Assert.assertEquals(expected, takagi.ru.monica.repository.mdbxPasswordObjectId(row.copy(replicaGroupId = replica)))
+        }
         val mdbx2RepositorySource = projectFile(
             "app/src/main/java/takagi/ru/monica/repository/Mdbx2Repository.kt"
         ).readSourceText()
         assertTrue(
             "MDBX password object ids must reuse imported MDBX entry ids across clients, while tombstoning the broken local Room-id object written by older builds.",
-            mdbxRepositoryFactorySource.contains("fun mdbxPasswordObjectId(entry: PasswordEntry): String") &&
-                mdbxRepositoryFactorySource.contains("it.startsWith(\"password:\")") &&
-                mdbxRepositoryFactorySource.contains("UUID.fromString(it).toString() == it") &&
-                mdbxRepositoryFactorySource.contains("?: \"password:${'$'}{entry.id}\"") &&
-                mdbxStoreSource.contains("mdbxPasswordObjectId(entry)") &&
+            mdbxStoreSource.contains("mdbxPasswordObjectId(entry)") &&
                 mdbx2RepositorySource.contains("mdbxPasswordObjectId(entry)") &&
                 mdbxStoreSource.contains("private fun legacyPasswordObjectId(entry: PasswordEntry): String?") &&
                 mdbxStoreSource.contains("?.let { \"password:${'$'}{entry.id}\" }") &&
@@ -2174,8 +2177,9 @@ class MultiPasswordSaveRegressionGuardTest {
                 markLegacyEntryDeletedBody.contains("UPDATE entries SET deleted = 1") &&
                 markLegacyEntryDeletedBody.contains("object_clock = object_clock + 1") &&
                 markLegacyEntryDeletedBody.contains("head_commit_id = ?") &&
-                passwordRepositorySource.contains("replicaGroupId = entry.mdbxPasswordObjectId()") &&
-                passwordRepositorySource.contains("passwordEntryDao.updatePasswordEntries(entriesForMdbx)") &&
+                passwordRepositorySource.contains("candidate.copy(replicaGroupId = candidate.mdbxPasswordObjectId()") &&
+                passwordRepositorySource.contains("require(!source.deleted && source.entryType == \"login\")") &&
+                passwordRepositorySource.contains("requireNotNull(mdbxRepository).saveNativePasswords(group)") &&
                 passwordRepositorySource.contains("private suspend fun PasswordEntry.mdbxPasswordObjectId(): String") &&
                 passwordRepositorySource.contains("?.takeIf { it.isMdbxPasswordObjectId() }") &&
                 passwordRepositorySource.contains("?: id.takeIf { it > 0 }?.let { \"password:${'$'}it\" }") &&
@@ -2290,9 +2294,10 @@ class MultiPasswordSaveRegressionGuardTest {
             dialogsSource.contains("onBatchDeleteStarted: () -> Unit = {}") &&
                 dialogsSource.contains("onShowBatchDeleteDialogChange(false)") &&
                 dialogsSource.contains("PasswordBatchDeleteProgressTracker.complete(successCount)") &&
-                listContentSource.contains("val selectedPasswordIdsSnapshot = selectedPasswords.toSet()") &&
-                listContentSource.contains("val selectedSupplementaryItemsSnapshot = selectedSupplementaryItems.toList()") &&
-                listContentSource.contains("val selectedItemKeysSnapshot = selectedItemKeys.toList()") &&
+                listContentSource.contains("check(selectedItemKeys == targetKeys)") &&
+                listContentSource.contains("val selectedPasswordIdsSnapshot = targetPasswordIds") &&
+                listContentSource.contains("val selectedSupplementaryItemsSnapshot = targetCards.mapNotNull { it.toSelectedSupplementaryItemOrNull() }") &&
+                listContentSource.contains("val selectedItemKeysSnapshot = targetKeys.toList()") &&
                 listContentSource.contains("onBatchDeleteStarted = {") &&
                 listContentSource.contains("selectedItemKeys = emptySet()")
         )
@@ -2383,9 +2388,10 @@ class MultiPasswordSaveRegressionGuardTest {
             .substringBefore("// =============== 自定义字段相关方法 ===============")
 
         assertTrue(
-            "Moving existing passwords into MDBX must update the local Room rows as one batch after the single MDBX upsert, otherwise observers can fan the operation back out into per-item work.",
-            repositorySource.contains("mdbxRepository?.upsertPasswords(entriesForMdbx)") &&
-                repositorySource.contains("passwordEntryDao.updatePasswordEntries(entriesForMdbx)") &&
+            "A same-vault folder move must commit a group natively before updating that group's Room projections.",
+            repositorySource.contains("groups.forEach { (folderId, group) ->") &&
+                repositorySource.indexOf("requireNotNull(mdbxRepository).moveNativePasswordsToFolder(group, folderId)") in 0 until
+                    repositorySource.indexOf("passwordEntryDao.updateMdbxFolderForPasswords(group.map { it.id }, databaseId, folderId)") &&
                 !repositorySource.contains("entriesForMdbx.forEach { passwordEntryDao.updatePasswordEntry(it) }")
         )
         assertTrue(
@@ -2547,7 +2553,9 @@ class MultiPasswordSaveRegressionGuardTest {
             totpListContentSource.contains("BoundTotpDeleteWarningDialog(") &&
                 totpListContentSource.contains("pendingBoundSingleDelete") &&
                 totpListContentSource.contains("pendingBoundBatchDelete") &&
-                totpListContentSource.contains("viewModel.deleteTotpItems(toDelete)")
+                totpListContentSource.contains("val targetIds = remember { selectedItemsState.value.toSet() }") &&
+                totpListContentSource.contains("val targetItems = remember { totpItems.filter { it.id in targetIds } }") &&
+                totpListContentSource.contains("viewModel.deleteTotpItems(targetItems)")
         )
     }
 
@@ -2680,7 +2688,7 @@ class MultiPasswordSaveRegressionGuardTest {
     }
 
     @Test
-    fun mdbxPasswordRefreshRescuesLocalRowsInsteadOfDeletingThem() {
+    fun mdbxRefreshPreservesUnconfirmedRowsWithoutResurrectingTombstones() {
         val daoSource = projectFile(
             "app/src/main/java/takagi/ru/monica/data/PasswordEntryDao.kt"
         ).readSourceText()
@@ -2696,23 +2704,19 @@ class MultiPasswordSaveRegressionGuardTest {
             daoSource.contains("SELECT * FROM password_entries WHERE mdbx_database_id = :databaseId AND isDeleted = 0 AND isArchived = 0")
         )
         assertTrue(
-            "MDBX import must classify vault-missing rows and write active local rows back to MDBX instead of deleting them.",
-            importBody.contains("deletedPasswordEntryIds") &&
-                importBody.contains("[MDBX][orphan-classify] type=password") &&
-                importBody.contains("rescueMissingRemoteMdbxPasswordRows(") &&
-                importBody.contains("rescueRemoteDeletedMdbxPasswordRows(") &&
-                importBody.contains("rescueMissingRemoteMdbxSecureItemRows(") &&
-                importBody.contains("rescueRemoteDeletedMdbxSecureItemRows(") &&
-                importBody.contains("rescueMissingRemoteMdbxPasskeyRows(") &&
-                importBody.contains("rescueRemoteDeletedMdbxPasskeyRows(")
+            "Missing projections must remain intact. Only authenticated native tombstones can mark legacy rows deleted.",
+            importBody.contains("it.replicaGroupId in deletedPasswordEntryIds") &&
+                importBody.contains("applyRemoteStateToOrphanedMdbxPasswordRows(database, remoteDeletedRows, \"native_tombstone\")") &&
+                importBody.contains("applyRemoteStateToOrphanedMdbxSecureItemRows(database, remoteDeletedItems, \"native_tombstone\")") &&
+                importBody.contains("applyRemoteStateToOrphanedMdbxPasskeys(database, remoteDeletedPasskeys, \"native_tombstone\")")
         )
-        assertTrue(
-            "MDBX rescue must use the repository boundary so tombstones are cleared in the vault file.",
-            mdbxViewModelSource.contains("vaultStore.upsertPasswords(rowsToRescue)") &&
-                mdbxViewModelSource.contains("vaultStore.upsertSecureItems(itemsToRescue)") &&
-                mdbxViewModelSource.contains("vaultStore.upsertPasskeys(passkeysToRescue)") &&
-                mdbxViewModelSource.contains("[MDBX][orphan-rescue]")
-        )
+        for (missing in listOf("missingRemoteRows", "missingRemoteItems", "missingRemotePasskeys")) {
+            assertFalse("Absence is not a delete or a request to resurrect a native object",
+                Regex("applyRemoteStateToOrphaned[^\\n]+database,[ ]*" + missing).containsMatchIn(importBody))
+        }
+        assertFalse("Refresh cannot replace the source with stale Room payloads",
+            listOf("vaultStore.upsertPasswords(", "vaultStore.upsertSecureItems(", "vaultStore.upsertPasskeys(",
+                "rescueMissingRemoteMdbx", "rescueRemoteDeletedMdbx").any(importBody::contains))
         assertFalse(
             "Do not bring back orphan soft-delete cleanup; it deletes autofill-created/restored MDBX rows after sync.",
             mdbxViewModelSource.contains("reason = \"orphaned_remote_entry\"") ||
@@ -2929,9 +2933,6 @@ class MultiPasswordSaveRegressionGuardTest {
         val settingsSource = projectFile(
             "app/src/main/java/takagi/ru/monica/utils/SettingsManager.kt"
         ).readSourceText()
-        val backupScreenSource = projectFile(
-            "app/src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt"
-        ).readSourceText()
 
         assertTrue(
             "Page-adjustment backup must include the user-facing security/autofill switches, otherwise WebDAV config restore silently loses them.",
@@ -2971,7 +2972,8 @@ class MultiPasswordSaveRegressionGuardTest {
                 webDavSource.contains("normalizedEntryName == \"monica_config/autofill_blacklist.json\"") &&
                 webDavSource.contains("setBlacklistEnabled(autofillBlacklistBackup.enabled)") &&
                 webDavSource.contains("setBlacklistPackages(normalizedPackages)") &&
-                backupScreenSource.contains("\"autofill_blacklist.json\" -> context.getString(R.string.legacy_ui_config_autofill_blocklist)")
+                projectFile("app/src/main/java/takagi/ru/monica/ui/screens/BackupRestoreDialogs.kt")
+                    .readSourceText().contains("\"autofill_blacklist.json\" -> context.getString(R.string.legacy_ui_config_autofill_blocklist)")
         )
         assertTrue(
             "Legacy aggregate Monica config restore should understand blacklist fields when older backups carry them there.",
@@ -3007,8 +3009,9 @@ class MultiPasswordSaveRegressionGuardTest {
         )
         assertTrue(
             "Manual WebDAV backup must use the Monica-local scope so external caches are not exported as Monica-local entries.",
-            webDavScreenSource.contains("import takagi.ru.monica.utils.BackupContentScope") &&
-                webDavScreenSource.contains("contentScope = BackupContentScope.MONICA_LOCAL_ONLY")
+            webDavScreenSource.contains("startWebDavBackup(context.applicationContext, backupPreferences.copy(), skippedPasskeys.toList()") &&
+                projectFile("app/src/main/java/takagi/ru/monica/transfer/WebDavBackupTask.kt")
+                    .readSourceText().contains("contentScope = BackupContentScope.MONICA_LOCAL_ONLY")
         )
         assertTrue(
             "Automatic WebDAV backup must use the same Monica-local scope as manual WebDAV backup.",
@@ -3089,18 +3092,20 @@ class MultiPasswordSaveRegressionGuardTest {
         val webDavScreenSource = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt"
         ).readSourceText()
-        val manualCreateBody = webDavScreenSource
-            .substringAfter("val backupTarget = SyncTarget.Backup(SyncBackupProvider.WEBDAV)")
-            .substringBefore("Text(stringResource(R.string.webdav_create_new_backup))")
+        val manualCreateBody = projectFile("app/src/main/java/takagi/ru/monica/transfer/WebDavBackupTask.kt")
+            .readSourceText().substringAfter("fun startWebDavBackup(", missingDelimiterValue = "")
 
         assertTrue(
             "WebDAV screen manual create must share the same backup:webdav coordinator queue as AutoBackupWorker.",
-            webDavScreenSource.contains("val backupTarget = SyncTarget.Backup(SyncBackupProvider.WEBDAV)") &&
+            webDavScreenSource.contains("startWebDavBackup(context.applicationContext, backupPreferences.copy(), skippedPasskeys.toList()") &&
+                manualCreateBody.contains("val backupTarget = SyncTarget.Backup(SyncBackupProvider.WEBDAV)") &&
                 manualCreateBody.contains("SyncTaskRunner.requestAndAwait(") &&
                 manualCreateBody.contains("trigger = SyncTrigger.MANUAL") &&
                 manualCreateBody.contains("networkPolicy = SyncNetworkPolicy.REQUIRED") &&
                 manualCreateBody.contains("WEBDAV_SCREEN_MANUAL") &&
-                manualCreateBody.contains("merged_with_running_backup")
+                manualCreateBody.contains("target = backupTarget,") &&
+                manualCreateBody.contains("is SyncTaskAwaitResult.Completed -> Result.success(syncResult.value)") &&
+                manualCreateBody.contains("else -> Result.failure(IllegalStateException(context.getString(R.string.webdav_backup_in_progress)))")
         )
         assertTrue(
             "WebDAV screen manual create should keep existing permanent Monica-local backup behavior while moving scheduling into the coordinator.",
@@ -3111,9 +3116,9 @@ class MultiPasswordSaveRegressionGuardTest {
         )
         assertTrue(
             "WebDAV screen manual create must release UI loading state even when coordinator skips, blocks, or fails.",
-            manualCreateBody.contains("finally") &&
-                manualCreateBody.contains("isLoading = false") &&
-                manualCreateBody.contains("isBackupInProgress = false")
+            webDavScreenSource.contains("if (!started) {") && webDavScreenSource.contains("isLoading = false") &&
+                webDavScreenSource.contains("screenState.isBackupInProgress = dataJob?.status == ExportJobStatus.RUNNING") &&
+                webDavScreenSource.contains("screenState.isLoading = backupJob.status == ExportJobStatus.RUNNING")
         )
     }
 

@@ -199,9 +199,11 @@ class SteamBoundaryGuardTest {
         assertTrue(exportScreenSource.contains("onExportSteamMaFile"))
         assertTrue(exportScreenSource.contains("SteamMaFileExportOptionsContent("))
         assertTrue(exportScreenSource.contains("showSteamRisk"))
-        assertTrue(exportScreenSource.contains("M3IdentityVerifyDialog("))
-        assertTrue(exportScreenSource.contains("security.verifyMasterPassword(identityPassword)"))
-        assertTrue(exportScreenSource.contains("biometric.authenticate("))
+        val verification = projectFile("app/src/main/java/takagi/ru/monica/ui/components/SecondaryPasswordVerificationDialog.kt").readSourceText()
+        assertTrue(exportScreenSource.contains("SecondaryPasswordVerificationDialog(") &&
+            exportScreenSource.contains("isRequestCurrent = { currentSteam(steamRequest) }") &&
+            exportScreenSource.contains("onSuccess = { verifiedSteam(steamRequest) }"))
+        assertTrue(verification.contains("manager.verifyMasterPassword(submitted, attempt)") && exportScreenSource.contains("prompt.authenticate("))
 
         assertTrue(exportViewModelSource.contains("loadSteamMaFileExportCandidates"))
         assertTrue(exportViewModelSource.contains("prepareSteamMaFileExport"))
@@ -471,7 +473,7 @@ class SteamBoundaryGuardTest {
             .substringBefore("@Composable\nprivate fun SteamTopActionsMenu(")
         assertTrue(detailTopBar.contains("TopAppBar("))
         assertTrue(detailTopBar.contains("IconButton(onClick = onNavigateBack)"))
-        assertTrue(detailTopBar.contains("Icons.Default.ArrowBack"))
+        assertTrue(detailTopBar.contains("Icons.AutoMirrored.Filled.ArrowBack"))
         assertTrue(detailTopBar.contains("onRemoveAuthenticator: (() -> Unit)? = null"))
         assertTrue(detailTopBar.contains("actions = {"))
         assertTrue(detailTopBar.contains("Icons.Default.Delete"))
@@ -797,26 +799,28 @@ class SteamBoundaryGuardTest {
         assertTrue(steamQrScannerSource.contains("navigationBarsPadding()"))
         assertTrue(steamQrScannerSource.contains("LazyColumn("))
         assertTrue(steamQrScannerSource.contains("SteamQrAccountOptionRow("))
-        assertTrue(steamQrScannerSource.contains("heightIn(max = 360.dp)"))
-        assertTrue(steamQrScannerSource.contains(".height(58.dp)"))
+        assertTrue("The picker must be bounded and permit large text to grow", steamQrScannerSource.contains("heightIn(max = 380.dp)") &&
+            steamQrScannerSource.contains(".heightIn(min = if (compact) 48.dp else 52.dp)"))
         assertFalse(steamQrScannerSource.contains("DialogProperties"))
         assertFalse(steamQrScannerSource.contains("AlertDialog("))
         assertFalse(steamQrScannerSource.contains("OutlinedButton("))
         assertFalse(steamQrScannerSource.contains("TextButton("))
         assertTrue(steamQrScannerSource.contains(".weight(1f)"))
-        assertTrue(steamQrScannerSource.contains(".height(72.dp)"))
-        assertTrue(steamQrScannerSource.contains(".size(72.dp)"))
-        assertTrue(steamQrScannerSource.contains(".clip(albumShape)"))
-        assertTrue(steamQrScannerSource.contains(".background(albumContainerColor)"))
-        assertTrue(steamQrScannerSource.contains("contentAlignment = Alignment.Center"))
-        assertTrue(steamQrScannerSource.contains("modifier = Modifier.align(Alignment.BottomCenter)"))
-        assertTrue(steamQrScannerSource.contains("indication = null"))
+        val album = steamQrScannerSource.substringAfter("fun SteamQrAlbumTrigger(")
+            .substringBefore("fun SteamQrAccountOptionRow(")
+        assertTrue(album.contains(".heightIn(min = if (compact) 48.dp else 52.dp)") &&
+            album.contains(".clip(albumShape)") && album.contains("color = albumContainerColor,"))
+        assertTrue(album.contains("interactionSource = interactionSource") && album.contains("indication = ripple(bounded = true)") &&
+            album.contains("onClick = onClick"))
+        assertTrue(steamQrScannerSource.contains("bottomContent = bottomContent") &&
+            steamQrScannerSource.contains("onClick = onPickFromGallery"))
         assertTrue(steamQrScannerSource.contains("collectIsPressedAsState()"))
         assertTrue(steamQrScannerSource.contains("R.string.steam_qr_album_select"))
 
         assertTrue(qrScannerSource.contains("allowedFormats: Collection<BarcodeFormat> = DEFAULT_SCANNER_FORMATS"))
         assertTrue(qrScannerSource.contains("resultValidator: (String) -> Boolean = { true }"))
-        assertTrue(qrScannerSource.contains("ZxingBarcodeDecoder(allowedFormats)"))
+        assertTrue(qrScannerSource.contains("ZxingBarcodeDecoder(allowedFormats, preserveWhitespace)") &&
+            qrCameraSessionSource.contains("ZxingBarcodeDecoder(allowedFormats, preserveWhitespace, confirmBothPolarities)"))
         assertTrue(zxingDecoderSource.contains("MultiFormatReader"))
         assertTrue(zxingDecoderSource.contains("DecodeHintType.POSSIBLE_FORMATS"))
         assertFalse(zxingDecoderSource.contains("com.google.mlkit"))
@@ -1166,8 +1170,10 @@ class SteamBoundaryGuardTest {
         assertTrue(source.contains("SteamAuthenticatorRemovalMode.LOCAL_ONLY"))
         assertTrue(source.contains("SteamDetailTopBar("))
         assertTrue(source.contains("onRemoveAuthenticator = animatedDetailAccount?.let"))
-        assertTrue(source.contains("M3IdentityVerifyDialog("))
-        assertTrue(source.contains("securityManager.verifyMasterPassword(removeAuthenticatorPasswordInput)"))
+        assertTrue(source.contains("SecondaryPasswordVerificationDialog(") &&
+            source.contains("manager = securityManager") &&
+            source.contains("onSuccess = { confirmRemoveAuthenticator(verificationAccount, verificationMode) }") &&
+            source.contains("removeAuthenticatorVerifyAccount === verificationAccount && removeAuthenticatorVerifyMode == verificationMode"))
         assertTrue(source.contains("viewModel.removeAuthenticator(account.id)"))
         assertTrue(source.contains("viewModel.deleteLocalAuthenticator(account.id)"))
         assertTrue(source.contains("R.string.steam_remove_authenticator_remote_action"))
@@ -1191,7 +1197,7 @@ class SteamBoundaryGuardTest {
             .substringAfter("private suspend fun deleteAccountByActiveSource(accountId: Long)")
             .substringBefore("private suspend fun reloadMdbxAccounts(")
         assertTrue(activeDeleteBlock.contains("repository.delete(accountId)"))
-        assertTrue(activeDeleteBlock.contains("store.deleteAccount(source.databaseId, entryId)"))
+        assertTrue(activeDeleteBlock.contains("store.deleteAccount(source.databaseId, record)"))
 
         val authenticatorServiceSource = projectFile(
             "app/src/main/java/takagi/ru/monica/steam/network/SteamAuthenticatorService.kt"

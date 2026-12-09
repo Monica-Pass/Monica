@@ -57,7 +57,7 @@ internal fun SecondaryPasswordVerificationDialog(
     val success = rememberUpdatedState(onSuccess)
     var password by remember(manager) { mutableStateOf("") }
     var busy by remember(manager) { mutableStateOf(false) }
-    var failed by remember(manager) { mutableStateOf(false) }
+    var failureText by remember(manager) { mutableStateOf<Int?>(null) }
     var ended by remember(manager) { mutableStateOf(false) }
     var pending by remember(manager) { mutableStateOf<SecurityManager.PasswordVerificationAttempt?>(null) }
     var work by remember(manager) { mutableStateOf<Job?>(null) }
@@ -98,7 +98,7 @@ internal fun SecondaryPasswordVerificationDialog(
         title = title,
         message = if (busy) stringResource(R.string.loading) else message,
         passwordValue = password,
-        onPasswordChange = { password = it; failed = false },
+        onPasswordChange = { password = it; failureText = null },
         onDismiss = ::close,
         onConfirm = {
             if (confirmEnabled && !busy && (!requirePassword || password.isNotEmpty()) && current() && foreground() && requestCurrent.value()) {
@@ -115,7 +115,7 @@ internal fun SecondaryPasswordVerificationDialog(
                 pending = attempt
                 password = ""
                 busy = true
-                failed = false
+                failureText = null
                 keyboard?.hide()
                 work = scope.launch {
                     try {
@@ -132,7 +132,11 @@ internal fun SecondaryPasswordVerificationDialog(
                             active.set(false)
                             ended = true
                             success.value(entryGeneration)
-                        } else failed = true
+                        } else failureText = when {
+                            attempt.insufficientMemory -> R.string.local_password_verify_low_memory
+                            verified == false -> R.string.current_password_incorrect
+                            else -> R.string.secure_startup_title
+                        }
                     } finally {
                         attempt.cancel()
                         if (pending === attempt) pending = null
@@ -147,8 +151,8 @@ internal fun SecondaryPasswordVerificationDialog(
         confirmEnabled = confirmEnabled && !busy && (!requirePassword || password.isNotEmpty()),
         requireIdentityVerification = requirePassword && !busy,
         destructiveConfirm = destructiveConfirm,
-        isPasswordError = failed,
-        passwordErrorText = stringResource(R.string.current_password_incorrect),
+        isPasswordError = failureText != null,
+        passwordErrorText = failureText?.let { stringResource(it) },
         showBiometricSlot = onBiometricClick != null,
         onBiometricClick = if (!busy) onBiometricClick else null,
         biometricHintText = biometricHintText,

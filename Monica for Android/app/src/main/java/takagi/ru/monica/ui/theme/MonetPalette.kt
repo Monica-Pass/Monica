@@ -2,8 +2,7 @@ package takagi.ru.monica.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
-import com.google.android.material.color.utilities.Hct
-import com.google.android.material.color.utilities.TonalPalette
+import com.materialkolor.hct.Hct
 import takagi.ru.monica.R
 import takagi.ru.monica.data.ColorScheme as Preset
 
@@ -36,9 +35,10 @@ internal enum class MonetPalette(
     private fun build(dark: Boolean, oled: Boolean): ColorScheme {
         val pigment = Hct.fromInt(canvas.toInt())
         // Pale surfaces take less pigment; shadows can carry more without looking saturated.
-        val paper = TonalPalette.fromHueAndChroma(pigment.hue, pigment.chroma * if (dark) 1.0 else 0.62)
-        fun tone(value: Int) = Color(paper.tone(value))
-        val neutral = paper.tone(50).toLong() and 0xFFFFFFFFL
+        val chroma = pigment.chroma * if (dark) 1.0 else 0.62
+        fun paperArgb(tone: Int) = Hct.from(pigment.hue, chroma, tone.toDouble()).toInt()
+        fun tone(value: Int) = Color(paperArgb(value))
+        val neutral = paperArgb(50).toLong() and 0xFFFFFFFFL
         val base = generateCustomMaterialColorScheme(dark, primary, secondary, tertiary, neutral, canvas)
         if (oled) return base.withPureBlackSurfaces(::tone)
         val background = tone(if (dark) 9 else 95)

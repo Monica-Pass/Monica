@@ -336,14 +336,13 @@ class MdbxAndroidIntegrationGuardTest {
                 daoSource.contains("category_id = NULL") &&
                 daoSource.contains("updateMdbxDatabaseForPasskeys(recordIds: List<Long>, databaseId: Long?, folderId: String?)")
         )
-        assertTrue(
-            "The repository batch MDBX binding must mirror the same folder target into the MDBX file and Room row.",
-            repositorySource.contains("folderId: String? = null") &&
-                repositorySource.contains("categoryId = null") &&
-                repositorySource.contains("mdbxFolderId = folderId") &&
-                repositorySource.contains("passkeyDao.updateMdbxDatabaseForPasskeys(") &&
-                repositorySource.contains("folderId.takeIf { databaseId != null }")
-        )
+        val batch = repositorySource.substringAfter("suspend fun updateMdbxDatabaseForPasskeys(")
+            .substringBefore("suspend fun syncKeePassPasskeys(")
+        assertTrue("Batch binding must preserve the selected folder through the durable native transfer",
+            batch.contains("for (id in recordIds.distinct())") &&
+                batch.contains("transferToMdbx(id, databaseId, folderId, copy = false, acknowledgeResult = true)") &&
+                repositorySource.contains(".transfer(recordId, databaseId, folderId, copy,") &&
+                !batch.contains("passkeyDao.updateMdbxDatabaseForPasskeys("))
     }
 
     @Test
@@ -382,7 +381,8 @@ class MdbxAndroidIntegrationGuardTest {
                 listSource.contains("mdbxFolderId = target.folderId") &&
                 persistence.contains("val updateResult = applyStorageTarget(passkey, target)") &&
                 persistence.contains("val moved = updateResult.getOrThrow()") &&
-                persistence.contains("val persisted = if (action == UnifiedMoveAction.COPY) viewModel.copyPasskey(moved) else viewModel.updatePasskey(moved)")
+                persistence.contains("val persisted = viewModel.transferPasskey(moved, copy = action == UnifiedMoveAction.COPY)") &&
+                viewModelSource.contains("repository.transferToMdbx(passkey.id, passkey.mdbxDatabaseId, passkey.mdbxFolderId, copy,")
         )
         val persistenceFailure = persistence.substringAfter("if (persisted.isFailure) {", missingDelimiterValue = "")
             .substringBefore("if (action == UnifiedMoveAction.COPY) return Result.success(Unit)")
@@ -462,8 +462,9 @@ class MdbxAndroidIntegrationGuardTest {
             vaultV2Source.contains("executeMixedPasswordBatchMove(") &&
                 vaultV2Source.contains("passkeyViewModel = passkeyViewModel") &&
                 moveSource.contains("applyPasswordPagePasskeyStorageTarget(") &&
-                moveSource.contains("aggregateViewModels.passkeyViewModel?.updatePasskey(updatedPasskey)") &&
-                moveSource.contains("aggregateViewModels.passkeyViewModel?.updateMdbxDatabaseForPasskeys(")
+                moveSource.contains("aggregateViewModels.passkeyViewModel?.transferPasskey(") &&
+                moveSource.contains("updated, copy = effectiveAction == UnifiedMoveAction.COPY") &&
+                moveSource.contains("if (result.isSuccess) successCount++ else")
         )
     }
 

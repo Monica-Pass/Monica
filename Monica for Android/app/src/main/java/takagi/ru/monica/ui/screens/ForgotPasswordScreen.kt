@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
@@ -39,10 +40,10 @@ fun ForgotPasswordScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(context.getString(R.string.forgot_password_title)) },
+                title = { Text(stringResource(R.string.forgot_password_title)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = context.getString(R.string.back))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 }
             )
@@ -69,7 +70,7 @@ fun ForgotPasswordScreen(
             
             // Title
             Text(
-                text = context.getString(R.string.forgot_password_title),
+                text = stringResource(R.string.forgot_password_title),
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center
             )
@@ -84,7 +85,7 @@ fun ForgotPasswordScreen(
                     modifier = Modifier.padding(20.dp)
                 ) {
                     Text(
-                        text = context.getString(R.string.forgot_password_warning),
+                        text = stringResource(R.string.forgot_password_warning),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         textAlign = TextAlign.Center
@@ -105,7 +106,7 @@ fun ForgotPasswordScreen(
                         .padding(16.dp)
                 ) {
                     Text(
-                        text = context.getString(R.string.select_data_types_to_clear),
+                        text = stringResource(R.string.select_data_types_to_clear),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
@@ -120,7 +121,7 @@ fun ForgotPasswordScreen(
                             onCheckedChange = { clearPasswords = it }
                         )
                         Text(
-                            text = context.getString(R.string.clear_passwords),
+                            text = stringResource(R.string.clear_passwords),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(start = 8.dp)
                         )
@@ -136,7 +137,7 @@ fun ForgotPasswordScreen(
                             onCheckedChange = { clearAuthenticators = it }
                         )
                         Text(
-                            text = context.getString(R.string.clear_authenticators),
+                            text = stringResource(R.string.clear_authenticators),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(start = 8.dp)
                         )
@@ -152,7 +153,7 @@ fun ForgotPasswordScreen(
                             onCheckedChange = { clearDocuments = it }
                         )
                         Text(
-                            text = context.getString(R.string.clear_documents),
+                            text = stringResource(R.string.clear_documents),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(start = 8.dp)
                         )
@@ -168,7 +169,7 @@ fun ForgotPasswordScreen(
                             onCheckedChange = { clearBankCards = it }
                         )
                         Text(
-                            text = context.getString(R.string.clear_bank_cards),
+                            text = stringResource(R.string.clear_bank_cards),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(start = 8.dp)
                         )
@@ -184,7 +185,7 @@ fun ForgotPasswordScreen(
                             onCheckedChange = { clearGeneratorHistory = it }
                         )
                         Text(
-                            text = context.getString(R.string.clear_generator_history),
+                            text = stringResource(R.string.clear_generator_history),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(start = 8.dp)
                         )
@@ -196,7 +197,7 @@ fun ForgotPasswordScreen(
             val hasSelection = clearPasswords || clearAuthenticators || clearDocuments || 
                               clearBankCards || clearGeneratorHistory
             
-            if (passwordRecovery) Text(context.getString(R.string.password_recovery_reset_unavailable),
+            if (passwordRecovery) Text(stringResource(R.string.password_recovery_reset_unavailable),
                 style = MaterialTheme.typography.bodyMedium)
             // Reset Button
             Button(
@@ -216,7 +217,7 @@ fun ForgotPasswordScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
-                    text = context.getString(R.string.reset_all_data),
+                    text = stringResource(R.string.reset_all_data),
                     color = MaterialTheme.colorScheme.onError
                 )
             }
@@ -227,7 +228,7 @@ fun ForgotPasswordScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !isResetting
             ) {
-                Text(context.getString(R.string.cancel))
+                Text(stringResource(R.string.cancel))
             }
             
             Spacer(modifier = Modifier.weight(1f))
@@ -239,9 +240,9 @@ fun ForgotPasswordScreen(
         val manager = remember(context) { takagi.ru.monica.security.SecurityManager(context) }
         takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog(
             manager = manager,
-            title = context.getString(R.string.forgot_password_confirm),
-            message = context.getString(R.string.forgot_password_warning),
-            confirmText = context.getString(R.string.reset_all_data),
+            title = stringResource(R.string.forgot_password_confirm),
+            message = stringResource(R.string.forgot_password_warning),
+            confirmText = stringResource(R.string.reset_all_data),
             destructiveConfirm = true,
             isRequestCurrent = { showConfirmDialog && !isResetting },
             onDismiss = { showConfirmDialog = false },

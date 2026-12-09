@@ -825,6 +825,7 @@ internal fun CloudBackupConnectionSettings(
     actions: List<DatabaseManagementAction>,
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val clipboard = remember(context) { context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
     val count = fields.size + actions.size
     Column(verticalArrangement = Arrangement.spacedBy(CloudBackupGroupGap)) {
@@ -858,7 +859,7 @@ internal fun CloudBackupConnectionSettings(
                     FilledTonalIconButton(
                         onClick = {
                             clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
-                            Toast.makeText(context, context.getString(R.string.copied_field_name, label), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, screenStrings.get(R.string.copied_field_name, label), Toast.LENGTH_SHORT).show()
                         },
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(

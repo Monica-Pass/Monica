@@ -11,6 +11,7 @@ import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.ui.components.TotpCodeCard
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 @Composable
 internal fun TotpItemCard(
@@ -35,6 +36,7 @@ internal fun TotpItemCard(
     compactTile: Boolean = false
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
 
     TotpCodeCard(
         item = item,
@@ -43,7 +45,7 @@ internal fun TotpItemCard(
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val clip = ClipData.newPlainText("TOTP Code", code)
             clipboard.setPrimaryClip(clip)
-            Toast.makeText(context, context.getString(R.string.verification_code_copied), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, screenStrings.get(R.string.verification_code_copied), Toast.LENGTH_SHORT).show()
         },
         onToggleSelect = onToggleSelect,
         onDelete = onDelete,

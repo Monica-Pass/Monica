@@ -249,6 +249,14 @@ class SecurityManager private constructor(
         @Volatile internal var credentialEpoch = passwordCredentialEpoch.get()
             private set
         private var active = true
+        @Volatile internal var insufficientMemory = false
+            private set
+
+        internal fun rejectForInsufficientMemory() = synchronized(runtimeKeyLock) {
+            cancel()
+            insufficientMemory = true
+        }
+
         private var candidate: ByteArray? = null
         private var manager: SecurityManager? = null
         private var credentials: Map<String, Any?>? = null
@@ -349,6 +357,9 @@ class SecurityManager private constructor(
             if (!LocalPasswordCredentials.verify(inputPassword, original)) return false
             ensureMdkInitializedWithPassword(inputPassword, original, generation, credentialEpoch, attempt, ensureActive)
             true
+        } catch (_: LocalPasswordMemoryUnavailable) {
+            attempt?.rejectForInsufficientMemory()
+            false
         } catch (_: Exception) {
             android.util.Log.w(logTag, "Password authentication unavailable or rejected")
             false

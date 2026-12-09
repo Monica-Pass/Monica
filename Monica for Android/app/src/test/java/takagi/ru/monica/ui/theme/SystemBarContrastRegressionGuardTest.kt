@@ -39,7 +39,8 @@ class SystemBarContrastRegressionGuardTest {
                 "window.navigationBarColor = android.graphics.Color.TRANSPARENT"
             )
         )
-        assertTrue(source.contains("isAppearanceLightNavigationBars = !darkTheme"))
+        assertTrue(source.contains("val lightBars = finalColorScheme.background.luminance() >") &&
+            source.contains("isAppearanceLightNavigationBars = lightBars"))
         assertTrue(source.contains("window.isNavigationBarContrastEnforced = false"))
     }
 

@@ -995,6 +995,7 @@ internal fun AddEditSendForm(
     var submitStarted by rememberSaveable { mutableStateOf(false) }
     var submitSuccessBaseline by rememberSaveable { mutableStateOf(sendCreateSuccessVersion) }
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val draftStore = remember(context) { BitwardenSendDraftStore(context) }
     var authMode by remember { mutableStateOf(restored?.authAction ?: if (sourceSend == null) SendAuthAction.NONE else SendAuthAction.KEEP) }
     var recipients by remember { mutableStateOf(restored?.recipientEmails?.takeIf { it.isNotEmpty() }
@@ -1200,7 +1201,7 @@ internal fun AddEditSendForm(
                             catch (cancelled: CancellationException) { throw cancelled }
                             catch (_: Exception) {
                                 submitRequested = false
-                                snackbar.showSnackbar(context.getString(R.string.bw_send_draft_failed))
+                                snackbar.showSnackbar(screenStrings.get(R.string.bw_send_draft_failed))
                             } finally { draftSaving = false }
                         }
                     } else if (onSaveDraft != null) {
@@ -1456,9 +1457,9 @@ internal fun AddEditSendForm(
                             scope.launch {
                                 val message = try {
                                     persistDraft()
-                                    context.getString(R.string.bw_send_draft_saved)
+                                    screenStrings.get(R.string.bw_send_draft_saved)
                                 } catch (cancelled: CancellationException) { throw cancelled }
-                                catch (_: Exception) { context.getString(R.string.bw_send_draft_failed) }
+                                catch (_: Exception) { screenStrings.get(R.string.bw_send_draft_failed) }
                                 finally { draftSaving = false }
                                 // Persistence has finished; a transient notice must not block Back or Submit.
                                 snackbar.showSnackbar(message)

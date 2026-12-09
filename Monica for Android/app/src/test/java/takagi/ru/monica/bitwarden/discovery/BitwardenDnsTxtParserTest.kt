@@ -5,6 +5,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BitwardenDnsTxtParserTest {
+    @Test fun rawResolverQueryIsOneRecursiveInternetTxtQuestion() {
+        val expected = byteArrayOf(
+            0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0,
+            10, 95, 98, 105, 116, 119, 97, 114, 100, 101, 110,
+            7, 101, 120, 97, 109, 112, 108, 101, 3, 99, 111, 109, 0, 0, 16, 0, 1,
+        )
+        assertArrayEquals(expected, BitwardenDnsTxtParser.queryPacket("_bitwarden.example.com", 0x1234))
+        assertThrows(IllegalArgumentException::class.java) { BitwardenDnsTxtParser.queryPacket("unapproved.example.com", 0) }
+    }
+
     @Test fun joinsStringsWithinEachRecordButNeverAcrossRecords() {
         val response = packet(listOf(txt("https://", "vault.example.com/"), txt("https://second.example.com/")))
         assertEquals(listOf("https://vault.example.com/", "https://second.example.com/"), records(response))

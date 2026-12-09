@@ -83,6 +83,7 @@ fun SecurityQuestionsVerificationScreen(
     onVerificationSuccess: (RecoveryPermit) -> Unit,
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = context.recoveryActivity()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
@@ -155,7 +156,7 @@ fun SecurityQuestionsVerificationScreen(
                 // change and backup recovery; a biometric fallback cannot silently replace this proof.
                 val available = android.os.Build.VERSION.SDK_INT >= 30 &&
                     BiometricManager.from(activity).canAuthenticate(BiometricManager.Authenticators.DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
-                if (!available) { errorMessage = context.getString(R.string.recovery_device_unavailable); return@Button }
+                if (!available) { errorMessage = screenStrings.get(R.string.recovery_device_unavailable); return@Button }
                 val first = answer1; val second = answer2
                 answer1 = ""; answer2 = ""; errorMessage = ""; isLoading = true
                 scope.launch {
@@ -167,7 +168,7 @@ fun SecurityQuestionsVerificationScreen(
                         retryAfter = BoundedSecureDataRead.readChecked(isCurrent = ::current) {
                             securityManager.recoveryAttemptStatus().retryAfterMillis
                         } ?: RecoveryAttemptLimiter.COOLDOWN
-                        errorMessage = context.getString(R.string.incorrect_answers)
+                        errorMessage = screenStrings.get(R.string.incorrect_answers)
                         isLoading = false
                         return@launch
                     }
@@ -183,7 +184,7 @@ fun SecurityQuestionsVerificationScreen(
                                 }
                                 val permit = securityManager.completeRecoveryDeviceCredential(candidate)
                                 challenge = null; prompt = null; isLoading = false
-                                if (permit == null) { errorMessage = context.getString(R.string.recovery_authorization_expired); return }
+                                if (permit == null) { errorMessage = screenStrings.get(R.string.recovery_authorization_expired); return }
                                 // Ownership transfers to the destination, then this screen is disposed.
                                 active.set(false)
                                 success.value(permit)
@@ -192,13 +193,13 @@ fun SecurityQuestionsVerificationScreen(
                                 securityManager.cancelRecovery(candidate)
                                 if (challenge !== candidate || !current()) return
                                 challenge = null; prompt = null; isLoading = false
-                                errorMessage = context.getString(R.string.recovery_authorization_expired)
+                                errorMessage = screenStrings.get(R.string.recovery_authorization_expired)
                             }
                         })
                     prompt = nativePrompt
                     nativePrompt.authenticate(BiometricPrompt.PromptInfo.Builder()
-                        .setTitle(context.getString(R.string.recovery_device_title))
-                        .setSubtitle(context.getString(R.string.recovery_device_required))
+                        .setTitle(screenStrings.get(R.string.recovery_device_title))
+                        .setSubtitle(screenStrings.get(R.string.recovery_device_required))
                         .setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL).build())
                 }
             }, modifier = Modifier.fillMaxWidth().testTag("recovery-verify-submit"),

@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -80,6 +81,7 @@ import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.ui.components.TotpCodeCard
 import takagi.ru.monica.utils.SettingsManager
 import java.time.Instant
+import java.util.Locale
 import takagi.ru.monica.keepass.KeePassFieldChange
 import takagi.ru.monica.keepass.KeePassNativeAttachmentRecord
 import takagi.ru.monica.keepass.KeePassNativeEntryRecord
@@ -309,7 +311,7 @@ internal fun NativeEntryDetailScreen(
                                 val expired = !expiry.isAfter(Instant.now())
                                 Text(stringResource(
                                     if (expired) R.string.keepass_entry_expired_at else R.string.keepass_entry_expires_at,
-                                    formatNativeEntryTime(expiry, context.resources.configuration.locales[0]),
+                                    formatNativeEntryTime(expiry, LocalConfiguration.current.locales[0] ?: Locale.ROOT),
                                 ), color = if (expired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }

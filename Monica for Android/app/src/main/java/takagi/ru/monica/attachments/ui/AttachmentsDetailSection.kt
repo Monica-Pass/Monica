@@ -26,6 +26,7 @@ import takagi.ru.monica.attachments.model.AttachmentError
 import takagi.ru.monica.attachments.model.AttachmentOwner
 import takagi.ru.monica.attachments.model.AttachmentSource
 import takagi.ru.monica.data.model.CardFaceAttachment
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 /**
  * 密码详情页的附件区块（只读 + 下载/预览/保存）。
@@ -62,6 +63,7 @@ fun AttachmentsDetailSection(
     hideManagedCardFaces: Boolean = false
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val facade = remember(context) { AttachmentContainer.facade(context) }
     val allAttachments by facade.observe(owner).collectAsState(initial = emptyList())
@@ -92,7 +94,7 @@ fun AttachmentsDetailSection(
                 }
                 Toast.makeText(
                     context,
-                    context.getString(R.string.attachment_save_to_device) + " OK",
+                    screenStrings.get(R.string.attachment_save_to_device) + " OK",
                     Toast.LENGTH_SHORT
                 ).show()
             }.onFailure { e ->

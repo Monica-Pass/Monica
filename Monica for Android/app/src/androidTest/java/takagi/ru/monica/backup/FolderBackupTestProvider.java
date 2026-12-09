@@ -1,6 +1,5 @@
 package takagi.ru.monica.backup;
 
-import android.content.Intent;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
@@ -15,6 +14,8 @@ import java.io.*;
 public final class FolderBackupTestProvider extends DocumentsProvider {
     private static final String ROOT = "folder332";
     private String fault = "";
+    private String createdId;
+    private int writes;
     private File root() { File f = new File(getContext().getFilesDir(), ROOT); f.mkdirs(); return f; }
     private File file(String id) throws FileNotFoundException {
         if (ROOT.equals(id)) return root();
@@ -25,14 +26,15 @@ public final class FolderBackupTestProvider extends DocumentsProvider {
     @Override public Bundle call(String method, String arg, Bundle extras) {
         if (method.equals("fixture")) {
             fault = extras.getString("fault", "");
+            createdId = null;
+            writes = 0;
             if (extras.getBoolean("reset")) { for (File f : root().listFiles()) if (f.isFile()) f.delete(); }
-            String target = extras.getString("target");
-            if (target != null) {
-                Uri tree = DocumentsContract.buildTreeDocumentUri(getContext().getPackageName() + ".folder-backups", ROOT);
-                getContext().grantUriPermission(target, tree, Intent.FLAG_GRANT_READ_URI_PERMISSION |
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-            }
             return Bundle.EMPTY;
+        }
+        if (method.equals("writeCount")) {
+            Bundle result = new Bundle();
+            result.putInt("count", writes);
+            return result;
         }
         return super.call(method, arg, extras);
     }
@@ -56,16 +58,27 @@ public final class FolderBackupTestProvider extends DocumentsProvider {
     @Override public Cursor queryChildDocuments(String id, String[] p, String sort) throws FileNotFoundException {
         if (fault.equals("null-list")) return null;
         MatrixCursor c = new MatrixCursor(p == null ? C : p);
-        for (File f : file(id).listFiles()) add(c,f.getName());
+        for (File f : file(id).listFiles()) {
+            if (f.getName().equals(createdId) && fault.equals("unlisted-child")) continue;
+            add(c,f.getName());
+            if (f.getName().equals(createdId) && fault.equals("duplicate-child")) add(c,f.getName());
+        }
+        if (createdId != null && fault.equals("loading-after-create")) {
+            Bundle e = new Bundle(); e.putBoolean(DocumentsContract.EXTRA_LOADING, true); c.setExtras(e);
+        }
         if (fault.equals("partial-list")) { Bundle e = new Bundle(); e.putBoolean(DocumentsContract.EXTRA_LOADING, true); c.setExtras(e); }
         return c;
     }
     @Override public String createDocument(String parent, String mime, String name) throws FileNotFoundException {
         if (!ROOT.equals(parent)) throw new FileNotFoundException();
+        if (fault.equals("existing-document")) return "previous.enc.zip";
+        if (fault.equals("tree-root")) return ROOT;
         try { if (!file(name).createNewFile()) throw new IOException(); } catch (IOException e) { throw new FileNotFoundException(); }
+        createdId = name;
         return name;
     }
     @Override public ParcelFileDescriptor openDocument(String id, String mode, CancellationSignal signal) throws FileNotFoundException {
+        if (mode.contains("w")) writes++;
         if (fault.equals("write-denied") && mode.contains("w")) throw new FileNotFoundException("Synthetic write failure");
         if (fault.equals("read-corrupt") && mode.equals("r")) {
             try (FileOutputStream out = new FileOutputStream(file(id))) { out.write(new byte[]{7}); }

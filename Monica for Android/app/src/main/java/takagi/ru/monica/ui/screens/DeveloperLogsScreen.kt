@@ -78,6 +78,7 @@ fun DeveloperLogsScreen(onNavigateBack: () -> Unit) {
     val model: DeveloperLogsViewModel = viewModel()
     val state by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var sharing by remember { mutableStateOf(false) }
@@ -89,11 +90,11 @@ fun DeveloperLogsScreen(onNavigateBack: () -> Unit) {
                 sharing = true
                 try {
                     val intent = DeveloperLogDebugHelper.createShareIntent(context, state.snapshot.report)
-                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.developer_share_title)))
+                    context.startActivity(Intent.createChooser(intent, screenStrings.get(R.string.developer_share_title)))
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    snackbar.showSnackbar(context.getString(R.string.developer_share_failed, error.message.orEmpty()))
+                    snackbar.showSnackbar(screenStrings.get(R.string.developer_share_failed, error.message.orEmpty()))
                 } finally { sharing = false }
             }
         },
@@ -101,9 +102,9 @@ fun DeveloperLogsScreen(onNavigateBack: () -> Unit) {
             // Keep large forensics payloads out of the clipboard Binder transaction.
             val copied = event.text.length <= 200_000 && runCatching {
                 ClipboardUtils.copyToClipboard(context, event.text,
-                    context.getString(R.string.developer_logs_title), sensitive = true)
+                    screenStrings.get(R.string.developer_logs_title), sensitive = true)
             }.isSuccess
-            scope.launch { snackbar.showSnackbar(context.getString(
+            scope.launch { snackbar.showSnackbar(screenStrings.get(
                 if (copied) R.string.copied_to_clipboard else R.string.developer_logs_copy_failed)) }
         })
 }

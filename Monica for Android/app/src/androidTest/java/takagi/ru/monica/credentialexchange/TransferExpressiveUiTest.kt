@@ -43,10 +43,11 @@ class TransferExpressiveUiTest {
     private fun screen(dark: Boolean, large: Boolean, content: @Composable () -> Unit) {
         compose.setContent {
             val activity = LocalContext.current
-            val configuration = remember { Configuration(activity.resources.configuration).apply {
+            val baseConfiguration = LocalConfiguration.current
+            val configuration = remember(baseConfiguration, large) { Configuration(baseConfiguration).apply {
                 setLocale(Locale.ENGLISH); fontScale = if (large) 1.5f else 1f
             } }
-            val localized = remember { ContextThemeWrapper(activity, 0).apply { applyOverrideConfiguration(configuration) } }
+            val localized = remember(activity, configuration) { ContextThemeWrapper(activity, 0).apply { applyOverrideConfiguration(configuration) } }
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides configuration,
                 LocalResources provides localized.resources,
                 LocalDensity provides Density(LocalDensity.current.density, configuration.fontScale)) {

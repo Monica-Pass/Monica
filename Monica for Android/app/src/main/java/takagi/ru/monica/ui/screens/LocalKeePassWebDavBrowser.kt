@@ -108,6 +108,7 @@ fun KeepassWebDavBrowserBottomSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val coroutineScope = rememberCoroutineScope()
     val webDavHelper = remember { WebDavHelper(context) }
     val colors = MaterialTheme.colorScheme
@@ -197,7 +198,7 @@ fun KeepassWebDavBrowserBottomSheet(
                 connectionState = KeepassWebDavConnectionState.Connected
             },
             onFailure = { error ->
-                browserError = error.message ?: context.getString(R.string.keepass_webdav_load_files_failed)
+                browserError = error.message ?: screenStrings.get(R.string.keepass_webdav_load_files_failed)
                 connectionState = KeepassWebDavConnectionState.Failed
             }
         )
@@ -230,7 +231,7 @@ fun KeepassWebDavBrowserBottomSheet(
                 onFailure = { error ->
                     isConnecting = false
                     connectionState = KeepassWebDavConnectionState.Failed
-                    browserError = error.message ?: context.getString(R.string.keepass_webdav_connection_test_failed)
+                    browserError = error.message ?: screenStrings.get(R.string.keepass_webdav_connection_test_failed)
                 }
             )
         }
@@ -677,7 +678,7 @@ fun KeepassWebDavBrowserBottomSheet(
                                 showCreateFolderDialog = false
                             },
                             onFailure = { error ->
-                                browserError = error.message ?: context.getString(R.string.keepass_webdav_create_folder_failed)
+                                browserError = error.message ?: screenStrings.get(R.string.keepass_webdav_create_folder_failed)
                             }
                         )
                     }

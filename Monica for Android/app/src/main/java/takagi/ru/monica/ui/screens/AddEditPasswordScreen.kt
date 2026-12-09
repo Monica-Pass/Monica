@@ -471,6 +471,7 @@ private fun PasswordEntryEditor(
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = remember(context) { context.findPasswordEditorActivity() }
     val isEditing = passwordId != null && passwordId > 0
     val coroutineScope = rememberCoroutineScope()
@@ -1025,7 +1026,7 @@ private fun PasswordEntryEditor(
                 }
                 Toast.makeText(
                     context,
-                    context.getString(R.string.qr_migration_multiple_fill_first, scanResult.items.size),
+                    screenStrings.get(R.string.qr_migration_multiple_fill_first, scanResult.items.size),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -1033,7 +1034,7 @@ private fun PasswordEntryEditor(
                 authenticatorPayloadOverride = null
                 Toast.makeText(
                     context,
-                    context.getString(
+                    screenStrings.get(
                         takagi.ru.monica.ui.components.migrationFailureMessageRes(scanResult.reason)
                     ),
                     Toast.LENGTH_LONG
@@ -1043,7 +1044,7 @@ private fun PasswordEntryEditor(
                 authenticatorPayloadOverride = null
                 Toast.makeText(
                     context,
-                    context.getString(R.string.qr_phonefactor_not_supported),
+                    screenStrings.get(R.string.qr_phonefactor_not_supported),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -1051,7 +1052,7 @@ private fun PasswordEntryEditor(
                 authenticatorPayloadOverride = null
                 Toast.makeText(
                     context,
-                    context.getString(R.string.qr_invalid_authenticator),
+                    screenStrings.get(R.string.qr_invalid_authenticator),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -1097,7 +1098,7 @@ private fun PasswordEntryEditor(
             } else if (isBarcodeMode) {
                 barcodePayload = qrValue
                 if (title.isBlank()) {
-                    title = context.getString(R.string.entry_type_barcode)
+                    title = screenStrings.get(R.string.entry_type_barcode)
                 }
             } else {
                 applyScannedAuthenticator(qrValue)
@@ -1337,7 +1338,7 @@ private fun PasswordEntryEditor(
             presets.mapTo(hashSetOf()) { it.content }
         )
         return presets + frequent.mapIndexed { index, value ->
-            CommonAccountFillOption("frequent_${field}_$index", context.getString(R.string.cg_vault_frequent), value)
+            CommonAccountFillOption("frequent_${field}_$index", screenStrings.get(R.string.cg_vault_frequent), value)
         }
     }
 
@@ -1919,10 +1920,10 @@ private fun PasswordEntryEditor(
         PasswordEntry(title = title, username = username, password = "", website = "",
             email = credentialScopedEmails.joinToString("|"), phone = credentialScopedPhones.joinToString("|"),
             addressLine = credentialScopedAddressLine, city = credentialScopedCity, state = credentialScopedState,
-            zipCode = credentialScopedZipCode, country = credentialScopedCountry), contentExtraFields.toList(), context.getString(R.string.billing_address))
+            zipCode = credentialScopedZipCode, country = credentialScopedCountry), contentExtraFields.toList(), screenStrings.get(R.string.billing_address))
     fun openAddressEditor() {
         try { editingWallet = addressProjection() }
-        catch (_: Exception) { walletCopyError = context.getString(R.string.billing_address) }
+        catch (_: Exception) { walletCopyError = screenStrings.get(R.string.billing_address) }
     }
     fun openPaymentEditor() {
         editingWallet = copiedContent(EmbeddedWalletContent.Kind.BANK_CARD) ?: run {
@@ -1930,7 +1931,7 @@ private fun PasswordEntryEditor(
             val card = takagi.ru.monica.data.model.BankCardData(cardNumber = credentialScopedCreditCardNumber,
                 cardholderName = credentialScopedCreditCardHolder, expiryMonth = month, expiryYear = year, cvv = credentialScopedCreditCardCVV)
             EmbeddedWalletContent.create(takagi.ru.monica.data.SecureItem(itemType = takagi.ru.monica.data.ItemType.BANK_CARD,
-                title = context.getString(R.string.payment_info), itemData = kotlinx.serialization.json.JsonObject(
+                title = screenStrings.get(R.string.payment_info), itemData = kotlinx.serialization.json.JsonObject(
                     kotlinx.serialization.json.Json.parseToJsonElement(takagi.ru.monica.data.model.CardWalletDataCodec.encodeBankCardData(card)).jsonObject +
                     EntrySupplementalSpecs.forSection("PAYMENT").mapNotNull { spec ->
                         EntryContentFields.value(contentExtraFields, "PAYMENT", spec.key).takeIf { it.isNotBlank() }
@@ -1944,10 +1945,10 @@ private fun PasswordEntryEditor(
         }?.value)
         when (stored) {
             is EmbeddedWalletContent.ReadResult.Available -> editingWallet = stored.snapshot
-            is EmbeddedWalletContent.ReadResult.Unavailable -> walletCopyError = context.getString(R.string.password_content_document)
+            is EmbeddedWalletContent.ReadResult.Unavailable -> walletCopyError = screenStrings.get(R.string.password_content_document)
             EmbeddedWalletContent.ReadResult.Missing -> editingWallet = EmbeddedWalletContent.create(
                 takagi.ru.monica.data.SecureItem(itemType = takagi.ru.monica.data.ItemType.DOCUMENT,
-                    title = context.getString(R.string.password_content_document),
+                    title = screenStrings.get(R.string.password_content_document),
                     itemData = takagi.ru.monica.data.model.CardWalletDataCodec.encodeDocumentData(
                         takagi.ru.monica.data.model.DocumentData(takagi.ru.monica.data.model.DocumentType.ID_CARD, "", ""))))
         }
@@ -2156,11 +2157,11 @@ private fun PasswordEntryEditor(
             val imported = PasswordCustomIconStore.importAndCompress(context, uri)
             imported.onSuccess { fileName ->
                 applyUploadedIcon(fileName)
-                Toast.makeText(context, context.getString(R.string.custom_icon_upload_success), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, screenStrings.get(R.string.custom_icon_upload_success), Toast.LENGTH_SHORT).show()
             }.onFailure { error ->
                 Toast.makeText(
                     context,
-                    context.getString(R.string.custom_icon_upload_failed, error.message ?: ""),
+                    screenStrings.get(R.string.custom_icon_upload_failed, error.message ?: ""),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -2668,7 +2669,7 @@ private fun PasswordEntryEditor(
             val database = keepassDatabases.firstOrNull { it.id == keepassTarget.databaseId }
             if (database == null) {
                 return KeePassOperationBlockUiState(
-                    databaseName = context.getString(R.string.create_target_keepass),
+                    databaseName = screenStrings.get(R.string.create_target_keepass),
                     reason = KeePassOperationBlockReason.MISSING_DATABASE
                 )
             }
@@ -2690,7 +2691,7 @@ private fun PasswordEntryEditor(
             if (hasOwnershipConflict) {
                 Toast.makeText(
                     context,
-                    context.getString(R.string.password_owner_conflict_display),
+                    screenStrings.get(R.string.password_owner_conflict_display),
                     Toast.LENGTH_SHORT
                 ).show()
                 return@handleSave
@@ -2833,7 +2834,7 @@ private fun PasswordEntryEditor(
                 if (primaryPasswordId == null) {
                     failedIconCopies.forEach { PasswordCustomIconStore.deleteIconFile(context, it) }
                     isSaving = false
-                    Toast.makeText(context, context.getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, screenStrings.get(R.string.save_failed), Toast.LENGTH_SHORT).show()
                     return@finishSave
                 }
                 val firstPasswordId = totpPasswordId ?: primaryPasswordId
@@ -2935,7 +2936,7 @@ private fun PasswordEntryEditor(
                             retryWalletSave = null
                             if (awaitingBitwardenUnlock) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
                                 runCatching { Toast.makeText(context,
-                                    context.getString(R.string.mdbx_saved_pending_sync), Toast.LENGTH_LONG).show() }
+                                    screenStrings.get(R.string.mdbx_saved_pending_sync), Toast.LENGTH_LONG).show() }
                             }
                             // Navigation and its saved-state callbacks must run on the Android UI thread.
                             withContext(Dispatchers.Main.immediate) {
@@ -3021,7 +3022,7 @@ private fun PasswordEntryEditor(
                         copiedIconFiles.forEach { file -> PasswordCustomIconStore.deleteIconFile(context, file) }
                         if (error is CancellationException) throw error
                         isSaving = false
-                        Toast.makeText(context, context.getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, screenStrings.get(R.string.save_failed), Toast.LENGTH_SHORT).show()
                         return@launch
                     }
                     val credentialAuthKeys = credentialUsernames.indices.map(::credentialAuthenticatorKeyAt)
@@ -3092,7 +3093,7 @@ private fun PasswordEntryEditor(
                         if (editedCredentialSavePlan == null) {
                             copiedIconFiles.forEach { file -> PasswordCustomIconStore.deleteIconFile(context, file) }
                             isSaving = false
-                            Toast.makeText(context, context.getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, screenStrings.get(R.string.save_failed), Toast.LENGTH_SHORT).show()
                             return@launch
                         }
 
@@ -3143,7 +3144,7 @@ private fun PasswordEntryEditor(
                                     isSaving = false
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.save_failed),
+                                        screenStrings.get(R.string.save_failed),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     return@existingSave
@@ -3176,7 +3177,7 @@ private fun PasswordEntryEditor(
                                             isSaving = false
                                             Toast.makeText(
                                                 context,
-                                                context.getString(R.string.save_failed),
+                                                screenStrings.get(R.string.save_failed),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                             return@newCredentialsSave
@@ -4079,7 +4080,7 @@ private fun PasswordEntryEditor(
                                             username = value
                                         }
                                     },
-                                    label = { Text(stringResource(R.string.username)) },
+                                    label = { Text(fieldAccountLabel) },
                                     leadingIcon = { Icon(Icons.Default.Person, null) },
                                     trailingIcon = {
                                         Row {
@@ -4108,12 +4109,12 @@ private fun PasswordEntryEditor(
                                                     ClipboardUtils.copyToClipboard(
                                                         context = context,
                                                         text = activeUsername,
-                                                        label = context.getString(R.string.username),
+                                                        label = screenStrings.get(R.string.username),
                                                         sensitive = true
                                                     )
                                                     Toast.makeText(
                                                         context,
-                                                        context.getString(R.string.username_copied),
+                                                        screenStrings.get(R.string.username_copied),
                                                         Toast.LENGTH_SHORT
                                                     ).show()
                                                 }) {
@@ -5008,7 +5009,7 @@ if (!contentMode && hasExtraSection("PAYMENT")) {
         val card = takagi.ru.monica.data.model.BankCardData(cardNumber = credentialScopedCreditCardNumber,
             cardholderName = credentialScopedCreditCardHolder, expiryMonth = month, expiryYear = year, cvv = credentialScopedCreditCardCVV)
         editingWallet = EmbeddedWalletContent.create(takagi.ru.monica.data.SecureItem(itemType = takagi.ru.monica.data.ItemType.BANK_CARD,
-            title = context.getString(R.string.payment_info), itemData = kotlinx.serialization.json.JsonObject(
+            title = screenStrings.get(R.string.payment_info), itemData = kotlinx.serialization.json.JsonObject(
                 kotlinx.serialization.json.Json.parseToJsonElement(takagi.ru.monica.data.model.CardWalletDataCodec.encodeBankCardData(card)).jsonObject +
                     EntrySupplementalSpecs.forSection("PAYMENT").mapNotNull { spec ->
                         EntryContentFields.value(contentExtraFields, "PAYMENT", spec.key).takeIf { it.isNotBlank() }
@@ -6387,7 +6388,7 @@ private fun LoginTypeSelector(
     onSsoProviderChange: (String) -> Unit,
     onSsoRefEntryIdChange: (Long?) -> Unit
 ) {
-    val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     var showProviderMenu by remember { mutableStateOf(false) }
     var showRefEntryPicker by remember { mutableStateOf(false) }
     
@@ -6399,7 +6400,7 @@ private fun LoginTypeSelector(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // 登录方式标签
         Text(
-            text = context.getString(R.string.login_type_label),
+            text = stringResource(R.string.login_type_label),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -6420,14 +6421,14 @@ private fun LoginTypeSelector(
                     val providerDisplayName = if (ssoProvider.isNotEmpty()) {
                         takagi.ru.monica.data.SsoProvider.fromName(ssoProvider).localizedName()
                     } else {
-                        context.getString(R.string.sso_provider_select)
+                        screenStrings.get(R.string.sso_provider_select)
                     }
                     
                     OutlinedTextField(
                         value = providerDisplayName,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text(context.getString(R.string.sso_provider_label)) },
+                        label = { Text(stringResource(R.string.sso_provider_label)) },
                         leadingIcon = { 
                             Icon(
                                 imageVector = getSsoProviderIcon(ssoProvider),
@@ -6469,11 +6470,11 @@ private fun LoginTypeSelector(
                 ) {
                     OutlinedTextField(
                         value = refEntry?.let { "${it.title} (${it.username})" } 
-                            ?: context.getString(R.string.sso_ref_entry_none),
+                            ?: screenStrings.get(R.string.sso_ref_entry_none),
                         onValueChange = {},
                         readOnly = true,
                         enabled = false,
-                        label = { Text(context.getString(R.string.sso_ref_entry_label)) },
+                        label = { Text(stringResource(R.string.sso_ref_entry_label)) },
                         leadingIcon = { Icon(Icons.Default.Link, null) },
                         trailingIcon = {
                             Row {
@@ -6505,11 +6506,11 @@ private fun LoginTypeSelector(
                 val displayProvider = if (ssoProvider.isNotEmpty()) {
                     takagi.ru.monica.data.SsoProvider.fromName(ssoProvider).localizedName()
                 } else {
-                    context.getString(R.string.sso_provider_select)
+                    screenStrings.get(R.string.sso_provider_select)
                 }
 
                 Text(
-                    text = context.getString(R.string.sso_description, displayProvider),
+                    text = stringResource(R.string.sso_description, displayProvider),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

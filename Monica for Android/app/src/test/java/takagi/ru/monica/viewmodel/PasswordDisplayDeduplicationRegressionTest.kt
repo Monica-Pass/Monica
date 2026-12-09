@@ -82,8 +82,10 @@ class PasswordDisplayDeduplicationRegressionTest {
     fun generatorDoesNotBlockSavingAnIdenticalPassword() {
         val source = projectFile("app/src/main/java/takagi/ru/monica/ui/screens/GeneratorScreen.kt").readText()
 
-        assertTrue(source.contains("enabled = !saved"))
-        assertTrue(source.contains("passwordViewModel.addPasswordEntry(entry)"))
+        val open = source.indexOf("generatedDraft = AddEditPasswordInitialDraft(password = it)")
+        assertTrue("Generated passwords can always open a fresh draft", open >= 0)
+        assertTrue(source.contains("AddEditPasswordScreen(viewModel = passwordViewModel, passwordId = null, initialDraft = draft,"))
+        assertTrue(source.contains("onSaveCompleted = {") && source.contains("viewModel.recordHistoryUsed(historyManager, draftHistoryId)"))
         assertTrue(!source.contains("if (!alreadyExists)"))
     }
 

@@ -170,6 +170,7 @@ private fun QrCodeScanner(
     bottomContent: @Composable (launchGallery: () -> Unit) -> Unit
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val lifecycleOwner = LocalLifecycleOwner.current
     val galleryDecoder = remember(allowedFormats, preserveWhitespace) {
         ZxingBarcodeDecoder(allowedFormats, preserveWhitespace)
@@ -293,21 +294,21 @@ private fun QrCodeScanner(
                     onMultiple = {
                         multipleCandidatesSeen = true
                         invalidCandidateSeen = false
-                        Toast.makeText(context, context.getString(R.string.qr_multiple_codes), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, screenStrings.get(R.string.qr_multiple_codes), Toast.LENGTH_SHORT).show()
                     },
                     onInvalid = {
                         multipleCandidatesSeen = false
                         invalidCandidateSeen = true
                         Toast.makeText(
                             context,
-                            currentInvalidResultMessage.value ?: context.getString(R.string.qr_not_found),
+                            currentInvalidResultMessage.value ?: screenStrings.get(R.string.qr_not_found),
                             Toast.LENGTH_SHORT
                         ).show()
                     },
                     onNotFound = {
                         multipleCandidatesSeen = false
                         invalidCandidateSeen = false
-                        Toast.makeText(context, context.getString(R.string.qr_not_found), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, screenStrings.get(R.string.qr_not_found), Toast.LENGTH_SHORT).show()
                     }
                 )
             }

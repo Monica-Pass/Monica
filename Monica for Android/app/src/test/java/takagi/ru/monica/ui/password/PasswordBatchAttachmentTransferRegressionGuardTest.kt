@@ -47,8 +47,19 @@ class PasswordBatchAttachmentTransferRegressionGuardTest {
             "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt"
         ).readText()
 
-        assertTrue(viewModelSource.contains("facade.relocateMdbxAttachments(sourceEntry, targetEntry)"))
-        assertTrue(viewModelSource.contains("suspend fun movePasswordsToMdbxFoldersAwait("))
+        val portable = projectFile("app/src/main/java/takagi/ru/monica/repository/DatabaseManagerPortable.kt").readText()
+            .substringAfter("suspend fun managerTransferPortable(", missingDelimiterValue = "")
+        val listTransfer = projectFile("app/src/main/java/takagi/ru/monica/viewmodel/MdbxListTransfer.kt").readText()
+        val moves = viewModelSource.substringAfter("suspend fun movePasswordsToMdbxFoldersAwait(")
+        val confirmed = moves.indexOf("confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, crossStore")
+        assertTrue(confirmed >= 0 && moves.indexOf("transfer.transfer(crossStore, target, folderIdsByPasswordId") > confirmed)
+        assertTrue(listTransfer.contains("repo.transfer(DatabaseManagerLocation(from), DatabaseManagerLocation(target)") &&
+            listTransfer.contains("it.sourceRetainedAfterCopy"))
+        val checks = listOf("check(copiedAssets.size == assets.size)", "NativeApiTokenAssets.digest(bytes)",
+            "val bytes = actual.read()", "check(expectedAssets == actualAssets)", "check(SessionManager.isUnlocked.value)", "if (!copy)")
+        val offsets = checks.map(portable::indexOf)
+        assertTrue("Destination attachment count, digest and contents must be verified before source removal",
+            offsets.all { it >= 0 } && offsets.zipWithNext().all { (a, b) -> a < b })
         assertTrue(viewModelSource.contains("facade.cloneAttachmentsToNewParent(entry.id, newId)"))
         assertTrue(viewModelSource.contains("facade.purgeByPassword(entry.id)"))
         assertTrue(viewModelSource.contains("attachmentRepository.convertSourceToLocal("))

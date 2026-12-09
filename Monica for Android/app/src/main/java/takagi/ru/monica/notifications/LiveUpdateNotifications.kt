@@ -31,8 +31,10 @@ object LiveUpdateNotifications {
 
     /** The original standard notification remains fully usable if an OEM declines promotion. */
     fun enhance(context: Context, notification: Notification, statusText: String): Notification {
-        if (!canPostPromotedNotifications(context)) return notification
-        return runCatching { Api36.enhance(context, notification, statusText) }.getOrDefault(notification)
+        if (!isSupported()) return notification
+        return runCatching {
+            if (Api36.canPost(context)) Api36.enhance(context, notification, statusText) else notification
+        }.getOrDefault(notification)
     }
 
     fun settingsIntent(context: Context): Intent {

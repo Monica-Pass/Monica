@@ -155,6 +155,7 @@ fun SettingsScreen(
     showTopBar: Boolean = true  // 添加参数控制是否显示顶栏
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val openExternalLink: (String) -> Unit = { url ->
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
@@ -162,7 +163,7 @@ fun SettingsScreen(
         } catch (e: Exception) {
             Toast.makeText(
                 context,
-                context.getString(R.string.cannot_open_browser),
+                screenStrings.get(R.string.cannot_open_browser),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -240,10 +241,10 @@ fun SettingsScreen(
         developerBiometric = prompt
         prompt.authenticate(
             activity = owner,
-            title = context.getString(R.string.biometric_login_title),
-            subtitle = context.getString(R.string.biometric_login_subtitle),
-            description = context.getString(R.string.biometric_login_description),
-            negativeButtonText = context.getString(R.string.use_master_password),
+            title = screenStrings.get(R.string.biometric_login_title),
+            subtitle = screenStrings.get(R.string.biometric_login_subtitle),
+            description = screenStrings.get(R.string.biometric_login_description),
+            negativeButtonText = screenStrings.get(R.string.use_master_password),
             onSuccess = {
                 if (developerBiometric === prompt) completeDeveloperVerification(request)
             },
@@ -251,14 +252,14 @@ fun SettingsScreen(
                 if (developerBiometric === prompt && currentDeveloperRequest(request)) {
                     developerBiometric = null
                     showDeveloperVerifyDialog = true
-                    Toast.makeText(context, context.getString(R.string.biometric_auth_error, errorMessage), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, screenStrings.get(R.string.biometric_auth_error, errorMessage), Toast.LENGTH_SHORT).show()
                 }
             },
             onCancel = {
                 if (developerBiometric === prompt && currentDeveloperRequest(request)) {
                     developerBiometric = null
                     showDeveloperVerifyDialog = true
-                    Toast.makeText(context, context.getString(R.string.use_master_password), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, screenStrings.get(R.string.use_master_password), Toast.LENGTH_SHORT).show()
                 }
             },
         )
@@ -290,13 +291,13 @@ fun SettingsScreen(
         return Modifier
     }
 
-    val securityTitle = context.getString(R.string.security)
-    val masterPasswordLockingTitle = context.getString(R.string.master_password_and_locking)
-    val masterPasswordLockingDescription = context.getString(R.string.master_password_and_locking_description)
-    val dataManagementTitle = context.getString(R.string.data_management)
-    val appearanceTitle = context.getString(R.string.theme)
-    val aboutTitle = context.getString(R.string.about)
-    val developerTitle = context.getString(R.string.developer_settings)
+    val securityTitle = screenStrings.get(R.string.security)
+    val masterPasswordLockingTitle = screenStrings.get(R.string.master_password_and_locking)
+    val masterPasswordLockingDescription = screenStrings.get(R.string.master_password_and_locking_description)
+    val dataManagementTitle = screenStrings.get(R.string.data_management)
+    val appearanceTitle = screenStrings.get(R.string.theme)
+    val aboutTitle = screenStrings.get(R.string.about)
+    val developerTitle = screenStrings.get(R.string.developer_settings)
     val installedVersion = BuildConfig.VERSION_NAME
         .ifBlank { BuildConfig.FULL_VERSION_NAME }
         .let { version ->
@@ -306,21 +307,21 @@ fun SettingsScreen(
     val autoLockSubtitle = getAutoLockDisplayName(settings.autoLockMinutes, context)
     val trashSubtitle = if (settings.trashEnabled) {
         if (settings.trashAutoDeleteDays > 0) {
-            context.getString(R.string.trash_status_enabled_auto_clear, settings.trashAutoDeleteDays)
+            screenStrings.get(R.string.trash_status_enabled_auto_clear, settings.trashAutoDeleteDays)
         } else {
-            context.getString(R.string.trash_status_enabled_no_auto_clear)
+            screenStrings.get(R.string.trash_status_enabled_no_auto_clear)
         }
     } else {
-        context.getString(R.string.trash_status_disabled_permanent_delete)
+        screenStrings.get(R.string.trash_status_disabled_permanent_delete)
     }
     val themeSubtitle = getAppearanceDisplayName(
         theme = settings.themeMode,
         oledPureBlackEnabled = settings.oledPureBlackEnabled,
         context = context
     )
-    val colorSchemeSubtitle = context.getString(settings.colorScheme.titleResource)
+    val colorSchemeSubtitle = screenStrings.get(settings.colorScheme.titleResource)
     val normalizedInterfaceScalePercent = InterfaceScale.resolveSystemPercent(settings.interfaceScalePercent, settings.interfaceScaleDisplayPercent)
-    val interfaceScaleSubtitle = context.getString(
+    val interfaceScaleSubtitle = screenStrings.get(
         R.string.interface_scale_current,
         InterfaceScale.displayPercent(normalizedInterfaceScalePercent).roundToInt(),
         InterfaceScale.calculateEffectiveDpi(
@@ -465,11 +466,11 @@ fun SettingsScreen(
                         IconButton(onClick = {
                             if (settingsSearchOpen) closeSettingsSearch() else onNavigateBack()
                         }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = context.getString(R.string.back))
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
 
                         Text(
-                            text = context.getString(R.string.settings_title),
+                            text = stringResource(R.string.settings_title),
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier
                                 .weight(1f)
@@ -484,7 +485,7 @@ fun SettingsScreen(
                             ) {
                                 Icon(
                                     Icons.Default.Shield,
-                                    contentDescription = context.getString(R.string.security_analysis),
+                                    contentDescription = stringResource(R.string.security_analysis),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -792,9 +793,9 @@ fun SettingsScreen(
                             icon = Icons.Default.Update,
                             setting = Setting.UPDATE_CHECK_TITLE,
                             subtitle = if (isCheckingUpdate) {
-                                context.getString(R.string.update_check_checking)
+                                screenStrings.get(R.string.update_check_checking)
                             } else {
-                                context.getString(R.string.update_check_subtitle)
+                                screenStrings.get(R.string.update_check_subtitle)
                             },
                             onClick = startUpdateCheck,
                             trailingContent = {
@@ -874,7 +875,7 @@ fun SettingsScreen(
                                         )
                                         Toast.makeText(
                                             context,
-                                            context.getString(R.string.use_master_password),
+                                            screenStrings.get(R.string.use_master_password),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                         showDeveloperVerifyDialog = true
@@ -890,7 +891,7 @@ fun SettingsScreen(
                                         if (biometricEnabled) {
                                             Toast.makeText(
                                                 context,
-                                                context.getString(R.string.biometric_not_available),
+                                                screenStrings.get(R.string.biometric_not_available),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         }
@@ -1087,7 +1088,7 @@ fun SettingsScreen(
             manager = manager,
             requirePassword = !settings.disablePasswordVerification,
             destructiveConfirm = true,
-            confirmText = context.getString(R.string.reset_all_data),
+            confirmText = stringResource(R.string.reset_all_data),
             isRequestCurrent = { showClearDataDialog && verifying },
             onDismiss = { verifying = false },
             onSuccess = { clearSelectedData() },
@@ -1470,11 +1471,11 @@ fun AppearanceSelectionSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = context.getString(R.string.theme),
+                text = stringResource(R.string.theme),
                 style = MaterialTheme.typography.headlineSmall
             )
             Text(
-                text = context.getString(R.string.appearance_sheet_description),
+                text = stringResource(R.string.appearance_sheet_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1507,7 +1508,7 @@ fun AppearanceSelectionSheet(
                                 Text(getThemeDisplayName(theme, context))
                                 if (theme == ThemeMode.DARK) {
                                     Text(
-                                        text = context.getString(R.string.oled_pure_black_dark_mode_hint),
+                                        text = stringResource(R.string.oled_pure_black_dark_mode_hint),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1534,12 +1535,12 @@ fun AppearanceSelectionSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = context.getString(R.string.oled_pure_black),
+                            text = stringResource(R.string.oled_pure_black),
                             style = MaterialTheme.typography.titleMedium
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = context.getString(R.string.oled_pure_black_description),
+                            text = stringResource(R.string.oled_pure_black_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1557,7 +1558,7 @@ fun AppearanceSelectionSheet(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp)
             ) {
-                Text(context.getString(R.string.close))
+                Text(stringResource(R.string.close))
             }
         }
     }
@@ -1586,7 +1587,7 @@ fun AutoLockSelectionSheet(
                 .padding(bottom = 32.dp)
         ) {
             Text(
-                text = context.getString(R.string.auto_lock),
+                text = stringResource(R.string.auto_lock),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
                 color = MaterialTheme.colorScheme.onSurface
@@ -1701,7 +1702,6 @@ fun BottomNavSettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateBack: () -> Unit
 ) {
-    val context = LocalContext.current
     val settings by viewModel.settings.collectAsState()
     val bottomNavVisibility = settings.bottomNavVisibility
     val listState = rememberLazyListState()
@@ -1734,12 +1734,12 @@ fun BottomNavSettingsScreen(
         modifier = sharedModifier,
         topBar = {
             TopAppBar(
-                title = { Text(text = context.getString(R.string.bottom_nav_settings)) },
+                title = { Text(text = stringResource(R.string.bottom_nav_settings)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = context.getString(R.string.back)
+                            contentDescription = stringResource(R.string.back)
                         )
                     }
                 }
@@ -1752,7 +1752,7 @@ fun BottomNavSettingsScreen(
                 .padding(paddingValues)
         ) {
             Text(
-                text = context.getString(R.string.bottom_nav_reorder_hint),
+                text = stringResource(R.string.bottom_nav_reorder_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -1791,7 +1791,7 @@ fun BottomNavSettingsScreen(
                         BottomNavConfigRow(
                             icon = tab.toIcon(),
                             setting = bottomNavSetting(tab),
-                            subtitle = context.getString(R.string.bottom_nav_toggle_subtitle),
+                            subtitle = stringResource(R.string.bottom_nav_toggle_subtitle),
                             checked = isVisible,
                             switchEnabled = switchEnabled,
                             onCheckedChange = { checked ->
@@ -1829,7 +1829,7 @@ fun ProgressBarStyleDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(context.getString(R.string.validator_progress_bar_style)) },
+        title = { Text(stringResource(R.string.validator_progress_bar_style)) },
         text = {
             Column {
                 takagi.ru.monica.data.ProgressBarStyle.values().forEach { style ->
@@ -1854,7 +1854,7 @@ fun ProgressBarStyleDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(context.getString(R.string.ok))
+                Text(stringResource(R.string.ok))
             }
         }
     )
@@ -2027,6 +2027,7 @@ private fun SettingsItemWithTrashConfig(
 @Composable
 private fun CommonAccountCard() {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val coroutineScope = rememberCoroutineScope()
     val commonAccountPreferences = remember { takagi.ru.monica.data.CommonAccountPreferences(context) }
     
@@ -2068,14 +2069,14 @@ private fun CommonAccountCard() {
                 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = context.getString(R.string.common_account_title),
+                        text = stringResource(R.string.common_account_title),
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Text(
                         text = if (commonInfo.hasAnyInfo()) 
-                            context.getString(R.string.common_account_configured) 
+                            screenStrings.get(R.string.common_account_configured)
                         else 
-                            context.getString(R.string.common_account_not_configured),
+                            screenStrings.get(R.string.common_account_not_configured),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2098,7 +2099,7 @@ private fun CommonAccountCard() {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = context.getString(R.string.common_account_description),
+                            text = stringResource(R.string.common_account_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2107,7 +2108,7 @@ private fun CommonAccountCard() {
                         OutlinedTextField(
                             value = email,
                             onValueChange = { email = it },
-                            label = { Text(context.getString(R.string.common_account_email)) },
+                            label = { Text(stringResource(R.string.common_account_email)) },
                             placeholder = { Text("name@example.com") },
                             leadingIcon = { Icon(Icons.Default.Email, null) },
                             modifier = Modifier.fillMaxWidth(),
@@ -2119,7 +2120,7 @@ private fun CommonAccountCard() {
                         OutlinedTextField(
                             value = phone,
                             onValueChange = { if (it.all { c -> c.isDigit() } && it.length <= 15) phone = it },
-                            label = { Text(context.getString(R.string.common_account_phone)) },
+                            label = { Text(stringResource(R.string.common_account_phone)) },
                             placeholder = { Text("13800000000") },
                             leadingIcon = { Icon(Icons.Default.Phone, null) },
                             modifier = Modifier.fillMaxWidth(),
@@ -2132,8 +2133,8 @@ private fun CommonAccountCard() {
                         OutlinedTextField(
                             value = username,
                             onValueChange = { username = it },
-                            label = { Text(context.getString(R.string.common_account_username)) },
-                            placeholder = { Text(context.getString(R.string.common_account_username_hint)) },
+                            label = { Text(stringResource(R.string.common_account_username)) },
+                            placeholder = { Text(stringResource(R.string.common_account_username_hint)) },
                             leadingIcon = { Icon(Icons.Default.AccountCircle, null) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
@@ -2154,11 +2155,11 @@ private fun CommonAccountCard() {
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = context.getString(R.string.common_account_auto_fill),
+                                    text = stringResource(R.string.common_account_auto_fill),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Text(
-                                    text = context.getString(R.string.common_account_auto_fill_desc),
+                                    text = stringResource(R.string.common_account_auto_fill_desc),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -2173,13 +2174,13 @@ private fun CommonAccountCard() {
                                     commonAccountPreferences.setDefaultPhone(phone)
                                     commonAccountPreferences.setDefaultUsername(username)
                                     commonAccountPreferences.setAutoFillEnabled(autoFillEnabled)
-                                    Toast.makeText(context, context.getString(R.string.common_account_saved), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, screenStrings.get(R.string.common_account_saved), Toast.LENGTH_SHORT).show()
                                 }
                             },
                             modifier = Modifier.align(Alignment.End),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text(context.getString(R.string.save))
+                            Text(stringResource(R.string.save))
                         }
                     }
                 }

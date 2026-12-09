@@ -132,6 +132,7 @@ fun AddEditBankCardScreen(
     onEmbeddedSave: (suspend (takagi.ru.monica.attachments.EmbeddedWalletEditorResult) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     takagi.ru.monica.lansync.DeviceSyncEditorLease()
     val coroutineScope = rememberCoroutineScope()
     val database = remember { PasswordDatabase.getDatabase(context) }
@@ -670,7 +671,7 @@ fun AddEditBankCardScreen(
             isSaving = false
             Toast.makeText(
                 context,
-                context.getString(R.string.card_face_bitwarden_premium_required),
+                screenStrings.get(R.string.card_face_bitwarden_premium_required),
                 Toast.LENGTH_LONG
             ).show()
             return@saveAction
@@ -688,7 +689,7 @@ fun AddEditBankCardScreen(
         viewModel.saveCardAcrossTargets(
             expectedMdbxRef = existingCardItem?.mdbxNativeRef,
             id = workingCardId,
-            title = title.ifBlank { context.getString(R.string.bank_card_default_title) },
+            title = title.ifBlank { screenStrings.get(R.string.bank_card_default_title) },
             cardData = cardData,
             notes = notes,
             isFavorite = isFavorite,

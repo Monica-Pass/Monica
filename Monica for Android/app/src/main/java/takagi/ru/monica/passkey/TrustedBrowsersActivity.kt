@@ -64,6 +64,7 @@ import androidx.fragment.app.FragmentActivity
 import takagi.ru.monica.R
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.ThemeMode
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.utils.LocaleHelper
 import takagi.ru.monica.utils.SettingsManager
@@ -111,6 +112,7 @@ class TrustedBrowsersActivity : FragmentActivity() {
 @Composable
 private fun TrustedBrowsersScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     var browsers by remember { mutableStateOf(emptyList<TrustedBrowsers.Item>()) }
     var others by remember { mutableStateOf(emptyList<TrustedBrowsers.Item>()) }
     val scope = rememberCoroutineScope()
@@ -135,7 +137,7 @@ private fun TrustedBrowsersScreen(onBack: () -> Unit) {
             try {
                 val saved = withContext(Dispatchers.IO) { TrustedBrowsers.setTrusted(context, browser, trusted) }
                 revision++
-                if (!saved) snackbar.showSnackbar(context.getString(R.string.save_failed))
+                if (!saved) snackbar.showSnackbar(screenStrings.get(R.string.save_failed))
             } finally { saving = false }
         }
     }

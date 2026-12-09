@@ -92,6 +92,7 @@ fun DeveloperSettingsScreen(
     onNavigateToLogs: () -> Unit
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val securityManager = remember(context) { SecurityManager(context.applicationContext) }
     val settings by viewModel.settings.collectAsState()
     val scrollState = rememberScrollState()
@@ -155,9 +156,9 @@ fun DeveloperSettingsScreen(
             viewModel.updateBitwardenSyncForensicsDirectoryUri(uriString)
 
             val toastMessage = if (permissionsResult.isSuccess) {
-                context.getString(R.string.developer_bitwarden_forensics_dir_saved)
+                screenStrings.get(R.string.developer_bitwarden_forensics_dir_saved)
             } else {
-                context.getString(R.string.developer_bitwarden_forensics_dir_permission_warning)
+                screenStrings.get(R.string.developer_bitwarden_forensics_dir_permission_warning)
             }
             Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
         }
@@ -178,13 +179,13 @@ fun DeveloperSettingsScreen(
             scope.launch {
                 try {
                     val result = DeveloperLogDebugHelper.clearLogs(context)
-                    Toast.makeText(context, context.getString(
+                    Toast.makeText(context, screenStrings.get(
                         if (result.logcatCleared) R.string.developer_log_buffer_cleared
                         else R.string.developer_clear_failed, result.reason.orEmpty()), Toast.LENGTH_LONG).show()
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    Toast.makeText(context, context.getString(R.string.developer_clear_failed,
+                    Toast.makeText(context, screenStrings.get(R.string.developer_clear_failed,
                         error.message.orEmpty()), Toast.LENGTH_LONG).show()
                 } finally { clearingLogs = false }
             }
@@ -228,7 +229,7 @@ fun DeveloperSettingsScreen(
                                 disablePasswordVerification = settings.disablePasswordVerification
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.developer_disable_password_verification_failed),
+                                    screenStrings.get(R.string.developer_disable_password_verification_failed),
                                     Toast.LENGTH_LONG
                                 ).show()
                             }
@@ -270,7 +271,7 @@ fun DeveloperSettingsScreen(
                 val directorySubtitle = bitwardenSyncForensicsDirectoryUri
                     ?.takeIf { it.isNotBlank() }
                     ?.let { rawUri ->
-                        context.getString(
+                        screenStrings.get(
                             R.string.developer_bitwarden_forensics_dir_selected,
                             summarizeDocumentTreeUri(rawUri)
                         )
@@ -299,7 +300,7 @@ fun DeveloperSettingsScreen(
                         }
                         Toast.makeText(
                             context,
-                            context.getString(R.string.developer_bitwarden_forensics_dir_cleared),
+                            screenStrings.get(R.string.developer_bitwarden_forensics_dir_cleared),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -351,14 +352,14 @@ fun DeveloperSettingsScreen(
                                 SessionManager.markLocked()
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.developer_session_locked_toast),
+                                    screenStrings.get(R.string.developer_session_locked_toast),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             } else {
                                 SessionManager.markUnlocked()
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.developer_session_unlocked_toast),
+                                    screenStrings.get(R.string.developer_session_unlocked_toast),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }

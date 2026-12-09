@@ -121,6 +121,7 @@ fun AddEditDocumentScreen(
     onEmbeddedSave: (suspend (EmbeddedWalletEditorResult) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     takagi.ru.monica.lansync.DeviceSyncEditorLease()
     val coroutineScope = rememberCoroutineScope()
     val database = remember { PasswordDatabase.getDatabase(context) }
@@ -658,12 +659,12 @@ fun AddEditDocumentScreen(
             expectedMdbxRef = existingDocumentItem?.mdbxNativeRef,
             id = workingDocumentId,
             title = title.ifBlank {
-                passTemplate?.let { context.getString(it.labelRes()) } ?: when (documentType) {
-                    DocumentType.ID_CARD -> context.getString(R.string.id_card)
-                    DocumentType.PASSPORT -> context.getString(R.string.passport)
-                    DocumentType.DRIVER_LICENSE -> context.getString(R.string.drivers_license)
-                    DocumentType.SOCIAL_SECURITY -> context.getString(R.string.social_security_card)
-                    DocumentType.OTHER -> context.getString(R.string.other_document)
+                passTemplate?.let { screenStrings.get(it.labelRes()) } ?: when (documentType) {
+                    DocumentType.ID_CARD -> screenStrings.get(R.string.id_card)
+                    DocumentType.PASSPORT -> screenStrings.get(R.string.passport)
+                    DocumentType.DRIVER_LICENSE -> screenStrings.get(R.string.drivers_license)
+                    DocumentType.SOCIAL_SECURITY -> screenStrings.get(R.string.social_security_card)
+                    DocumentType.OTHER -> screenStrings.get(R.string.other_document)
                 }
             },
             documentData = documentData,
@@ -973,7 +974,7 @@ fun AddEditDocumentScreen(
                                 "destination" to pass.destination, "departure" to pass.departure,
                                 "seat" to pass.seat, "travelClass" to pass.compartment
                             ).filter { it.second.isNotBlank() })
-                            Toast.makeText(context, context.getString(R.string.wallet_pass_boarding_pass_filled), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, screenStrings.get(R.string.wallet_pass_boarding_pass_filled), Toast.LENGTH_SHORT).show()
                         }
                     }
                     WalletPassFields(passTemplate, documentNumber, { documentNumber = it }, fullName, { fullName = it },

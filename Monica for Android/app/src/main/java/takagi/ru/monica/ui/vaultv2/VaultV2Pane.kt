@@ -131,6 +131,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.screens.key
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.screens.toTrashScopeFilter
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.bitwarden.sync.isUserVisibleSyncInProgress
@@ -1689,6 +1690,7 @@ fun VaultV2Pane(
 		initialFirstVisibleItemScrollOffset = state.scrollOffset
 	)
 	val context = LocalContext.current
+	val screenStrings = rememberScreenStrings()
 	val quickStatusTransferState by PasswordBatchTransferProgressTracker.progress.collectAsState()
 	val quickStatusDeleteState by PasswordBatchDeleteProgressTracker.progress.collectAsState()
 	val database = remember(context) { PasswordDatabase.getDatabase(context) }
@@ -1775,7 +1777,7 @@ fun VaultV2Pane(
 		if (categoryFolderTransferRunning) {
 			Toast.makeText(
 				context,
-				context.getString(R.string.category_folder_transfer_running),
+				screenStrings.get(R.string.category_folder_transfer_running),
 				Toast.LENGTH_SHORT,
 			).show()
 			return
@@ -1832,7 +1834,7 @@ fun VaultV2Pane(
 					)
 					Toast.makeText(
 						context,
-						context.getString(
+						screenStrings.get(
 							R.string.category_folder_transfer_success,
 							result.folderCount,
 							result.successCount,
@@ -3560,7 +3562,7 @@ fun VaultV2Pane(
 										}.onFailure { error ->
 											Toast.makeText(
 												context,
-												context.getString(R.string.save_failed_with_error, error.message ?: ""),
+												screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
 												Toast.LENGTH_SHORT
 											).show()
 										}
@@ -3580,7 +3582,7 @@ fun VaultV2Pane(
 												}.onFailure { error ->
 													Toast.makeText(
 														context,
-														context.getString(R.string.save_failed_with_error, error.message ?: ""),
+														screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
 														Toast.LENGTH_SHORT
 													).show()
 												}
@@ -3596,14 +3598,14 @@ fun VaultV2Pane(
 											is StorageTarget.KeePass -> {
 												Toast.makeText(
 													context,
-													context.getString(R.string.save_failed_with_error, context.getString(R.string.legacy_ui_move_category_keepass_unsupported)),
+													screenStrings.get(R.string.save_failed_with_error, screenStrings.get(R.string.legacy_ui_move_category_keepass_unsupported)),
 													Toast.LENGTH_SHORT
 												).show()
 											}
 											is StorageTarget.Mdbx -> {
 												Toast.makeText(
 													context,
-													context.getString(R.string.save_failed_with_error, context.getString(R.string.legacy_ui_move_category_mdbx_unsupported)),
+													screenStrings.get(R.string.save_failed_with_error, screenStrings.get(R.string.legacy_ui_move_category_mdbx_unsupported)),
 													Toast.LENGTH_SHORT
 												).show()
 											}
@@ -3623,7 +3625,7 @@ fun VaultV2Pane(
 										}.onFailure { error ->
 											Toast.makeText(
 												context,
-												context.getString(R.string.save_failed_with_error, error.message ?: ""),
+												screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
 												Toast.LENGTH_SHORT,
 											).show()
 										}
@@ -3700,15 +3702,15 @@ fun VaultV2Pane(
 										mdbxViewModel.createQuickSnapshot(selectedMdbxDatabaseId) { result ->
 											val message = result.fold(
 												onSuccess = { snapshot ->
-													context.getString(
+													screenStrings.get(
 														R.string.mdbx_quick_snapshot_created,
 														snapshot.name
 													)
 												},
 												onFailure = { error ->
-													context.getString(
+													screenStrings.get(
 														R.string.mdbx_quick_snapshot_failed,
-														error.message ?: context.getString(R.string.mdbx_snapshot_unavailable)
+														error.message ?: screenStrings.get(R.string.mdbx_snapshot_unavailable)
 													)
 												}
 											)
@@ -3755,13 +3757,13 @@ fun VaultV2Pane(
 											}.onSuccess {
 												Toast.makeText(
 													context,
-													context.getString(R.string.current_database_locked),
+													screenStrings.get(R.string.current_database_locked),
 													Toast.LENGTH_SHORT
 												).show()
 											}.onFailure { error ->
 												Toast.makeText(
 													context,
-													context.getString(
+													screenStrings.get(
 														R.string.save_failed_with_error,
 														error.message ?: ""
 													),
@@ -3803,7 +3805,7 @@ fun VaultV2Pane(
 											}.onFailure { error ->
 												Toast.makeText(
 													context,
-													context.getString(
+													screenStrings.get(
 														R.string.save_failed_with_error,
 														error.message ?: ""
 													),
@@ -3994,7 +3996,7 @@ fun VaultV2Pane(
 							result.exceptionOrNull()?.let { error ->
 								Toast.makeText(
 									context,
-									context.getString(R.string.save_failed_with_error, error.message ?: ""),
+									screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
 									Toast.LENGTH_SHORT
 								).show()
 							}
@@ -4024,7 +4026,7 @@ fun VaultV2Pane(
 							is BitwardenRepository.UnlockResult.Success -> {
 								Toast.makeText(
 									context,
-									context.getString(R.string.current_database_unlocked),
+									screenStrings.get(R.string.current_database_unlocked),
 									Toast.LENGTH_SHORT
 								).show()
 							}
@@ -4062,7 +4064,7 @@ fun VaultV2Pane(
 				text = {
 					Text(
 						if (hasRisk) {
-							context.getString(
+							screenStrings.get(
 								R.string.bitwarden_clear_cache_confirm_message_with_risk,
 								riskSummary.pendingOperationCount,
 								riskSummary.passwordLocalModifiedCount,
@@ -4070,7 +4072,7 @@ fun VaultV2Pane(
 								riskSummary.unresolvedConflictCount
 							)
 						} else {
-							context.getString(R.string.bitwarden_clear_cache_confirm_message)
+							screenStrings.get(R.string.bitwarden_clear_cache_confirm_message)
 						}
 					)
 				},
@@ -4091,13 +4093,13 @@ fun VaultV2Pane(
 									)
 								}.onSuccess { result ->
 									val message = if (hasRisk) {
-										context.getString(
+										screenStrings.get(
 											R.string.bitwarden_clear_cache_success_safe,
 											result.totalClearedCount,
 											result.protectedCipherCount
 										)
 									} else {
-										context.getString(
+										screenStrings.get(
 											R.string.bitwarden_clear_cache_success,
 											result.totalClearedCount
 										)
@@ -4107,7 +4109,7 @@ fun VaultV2Pane(
 								}.onFailure { error ->
 									Toast.makeText(
 										context,
-										context.getString(
+										screenStrings.get(
 											R.string.bitwarden_clear_cache_failed,
 											error.message ?: ""
 										),
@@ -4142,7 +4144,7 @@ fun VaultV2Pane(
 										}.onSuccess { result ->
 											Toast.makeText(
 												context,
-												context.getString(
+												screenStrings.get(
 													R.string.bitwarden_clear_cache_force_success,
 													result.totalClearedCount
 												),
@@ -4152,7 +4154,7 @@ fun VaultV2Pane(
 										}.onFailure { error ->
 											Toast.makeText(
 												context,
-												context.getString(
+												screenStrings.get(
 													R.string.bitwarden_clear_cache_failed,
 													error.message ?: ""
 												),
@@ -4635,7 +4637,7 @@ fun VaultV2Pane(
 									val sourceOutcomeText = takagi.ru.monica.ui.mixedPasswordBatchMoveSourceOutcomeText(context, result)
 									val resultMessage = buildString {
 										append(
-											context.getString(
+											screenStrings.get(
 												R.string.password_batch_transfer_partial_result,
 												result.successCount,
 												result.failedCount,
@@ -4681,7 +4683,7 @@ fun VaultV2Pane(
 											is takagi.ru.monica.ui.password.PasswordMoveSourceStateUnknownException,
 											is takagi.ru.monica.repository.MdbxNativeCommitStateUnknownException ->
 												passwordMoveFailureDetail(context, error)
-											else -> context.getString(
+											else -> screenStrings.get(
 											R.string.webdav_operation_failed,
 											error.message.orEmpty(),
 										)
@@ -4734,7 +4736,7 @@ fun VaultV2Pane(
 					result.exceptionOrNull()?.let { error ->
 						Toast.makeText(
 							context,
-							context.getString(R.string.save_failed_with_error, error.message ?: ""),
+							screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
 							Toast.LENGTH_SHORT
 						).show()
 					}
@@ -4749,7 +4751,7 @@ fun VaultV2Pane(
 					result.exceptionOrNull()?.let { error ->
 						Toast.makeText(
 							context,
-							context.getString(R.string.save_failed_with_error, error.message ?: ""),
+							screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
 							Toast.LENGTH_SHORT
 						).show()
 					}
@@ -4762,7 +4764,7 @@ fun VaultV2Pane(
 						result.exceptionOrNull()?.let { error ->
 							Toast.makeText(
 								context,
-								context.getString(R.string.save_failed_with_error, error.message ?: ""),
+								screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
 								Toast.LENGTH_SHORT
 							).show()
 						}

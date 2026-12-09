@@ -11,10 +11,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.autofill_ng.core.AutofillServiceChecker
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 /**
  * 自动填充状态卡片
@@ -34,6 +36,7 @@ fun AutofillStatusCard(
     compact: Boolean = false
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     
     if (compact) {
         var details by rememberSaveable { mutableStateOf(false) }
@@ -44,9 +47,9 @@ fun AutofillStatusCard(
                     if (status.isSystemEnabled) Icons.Default.CheckCircle else Icons.Default.Warning,
                     status.getSummary(context),
                     when {
-                        !status.isSystemEnabled -> context.getString(R.string.autofill_status_enable_prompt)
-                        status.isFullyOperational() -> context.getString(R.string.autofill_status_all_functional)
-                        status.compatibilityIssues.isNotEmpty() -> context.getString(R.string.autofill_status_compatibility_issues)
+                        !status.isSystemEnabled -> screenStrings.get(R.string.autofill_status_enable_prompt)
+                        status.isFullyOperational() -> screenStrings.get(R.string.autofill_status_all_functional)
+                        status.compatibilityIssues.isNotEmpty() -> screenStrings.get(R.string.autofill_status_compatibility_issues)
                         else -> status.recommendations.firstOrNull().orEmpty()
                     },
                     onClick = { details = !details })
@@ -57,12 +60,12 @@ fun AutofillStatusCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     onTroubleshootClick?.let { action -> TextButton(onClick = action) {
-                        Text(context.getString(R.string.autofill_status_troubleshoot))
+                        Text(stringResource(R.string.autofill_status_troubleshoot))
                     } }
                 }
                 if (!status.isSystemEnabled) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onEnableClick) { Text(context.getString(R.string.autofill_status_go_to_settings)) }
+                    TextButton(onClick = onEnableClick) { Text(stringResource(R.string.autofill_status_go_to_settings)) }
                 }
             }
         }
@@ -117,7 +120,7 @@ fun AutofillStatusCard(
                     
                     if (status.isFullyOperational()) {
                         Text(
-                            text = context.getString(R.string.autofill_status_all_functional),
+                            text = stringResource(R.string.autofill_status_all_functional),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                         )
@@ -130,7 +133,7 @@ fun AutofillStatusCard(
                 HorizontalDivider()
                 
                 Text(
-                    text = context.getString(R.string.autofill_status_enable_prompt),
+                    text = stringResource(R.string.autofill_status_enable_prompt),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
@@ -143,7 +146,7 @@ fun AutofillStatusCard(
                         contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
-                    Text(context.getString(R.string.autofill_status_go_to_settings))
+                    Text(stringResource(R.string.autofill_status_go_to_settings))
                 }
             }
             
@@ -152,7 +155,7 @@ fun AutofillStatusCard(
                 HorizontalDivider()
                 
                 Text(
-                    text = context.getString(R.string.autofill_status_compatibility_issues),
+                    text = stringResource(R.string.autofill_status_compatibility_issues),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = if (status.isSystemEnabled) {
@@ -179,7 +182,7 @@ fun AutofillStatusCard(
                     
                     if (status.compatibilityIssues.size > 3) {
                         Text(
-                            text = context.getString(R.string.autofill_status_more_issues, status.compatibilityIssues.size - 3),
+                            text = stringResource(R.string.autofill_status_more_issues, status.compatibilityIssues.size - 3),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (status.isSystemEnabled) {
                                 MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
@@ -201,7 +204,7 @@ fun AutofillStatusCard(
                         onClick = onTroubleshootClick
                     ) {
                         Text(
-                            context.getString(R.string.autofill_status_troubleshoot),
+                            stringResource(R.string.autofill_status_troubleshoot),
                             color = if (status.isSystemEnabled) {
                                 MaterialTheme.colorScheme.primary
                             } else {

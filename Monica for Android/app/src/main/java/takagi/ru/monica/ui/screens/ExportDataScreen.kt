@@ -90,6 +90,7 @@ fun ExportDataScreen(
     biometricEnabled: Boolean = false,
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var sourceKey by rememberSaveable { mutableStateOf(ImportDestination.Local.key) }
@@ -218,7 +219,7 @@ fun ExportDataScreen(
             if (ImportDestination.fromKey(sourceKey) == requestedSource) result.onSuccess {
                 steamCandidates = it
                 selectedSteamIds = it.map { account -> account.id }.toSet()
-            }.onFailure { snackbar.showSnackbar(it.message ?: context.getString(R.string.export_data_error)) }
+            }.onFailure { snackbar.showSnackbar(it.message ?: screenStrings.get(R.string.export_data_error)) }
             loadingSteam = false
         }
     }
@@ -251,7 +252,7 @@ fun ExportDataScreen(
             if ((grantedModes and requiredModes) != requiredModes) {
                 request.jsonPermit?.clear()
                 request.jsonRequest?.revoke()
-                scope.launch { snackbar.showSnackbar(context.getString(R.string.export_document_permission_missing), duration = SnackbarDuration.Long) }
+                scope.launch { snackbar.showSnackbar(screenStrings.get(R.string.export_document_permission_missing), duration = SnackbarDuration.Long) }
                 return@rememberLauncherForActivityResult
             }
             val uriGrantFlags = (result.data?.flags ?: 0) and accessModes and grantedModes
@@ -268,7 +269,7 @@ fun ExportDataScreen(
                             if (error is BitwardenJsonRejected) withContext(Dispatchers.Main) {
                                 if (sourceKey == request.source.key && formatKey == request.option.name && jsonAlive.get() && jsonLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation) jsonIssues = error.issues
                             }
-                            if (error == null) result else Result.failure(IllegalStateException(context.getString(
+                            if (error == null) result else Result.failure(IllegalStateException(screenStrings.get(
                                 if (error is BitwardenJsonRejected) R.string.bw_json_blocked else R.string.bw_json_reason_unavailable)))
                         }
                     }
@@ -283,7 +284,7 @@ fun ExportDataScreen(
                         }
                     }
                 }
-                snackbar.showSnackbar(context.getString(R.string.transfer_background_start_failed))
+                snackbar.showSnackbar(screenStrings.get(R.string.transfer_background_start_failed))
             }
         } else request?.jsonPermit?.clear()
     }
@@ -312,7 +313,7 @@ fun ExportDataScreen(
         } catch (error: Exception) {
             pending?.jsonPermit?.clear(); pending = null
             if (expectedJson != null) cancelJson()
-            scope.launch { snackbar.showSnackbar(if (expectedJson != null) context.getString(R.string.bw_json_reason_unavailable) else context.getString(R.string.error_launch_export, error.message.orEmpty())) }
+            scope.launch { snackbar.showSnackbar(if (expectedJson != null) screenStrings.get(R.string.bw_json_reason_unavailable) else screenStrings.get(R.string.error_launch_export, error.message.orEmpty())) }
         }
         password = ""; confirmation = ""
     }
@@ -337,7 +338,7 @@ fun ExportDataScreen(
                 } else chooseLocation(expectedJson = request)
             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (error: Exception) {
-                if (currentJson(request)) { cancelJson(); snackbar.showSnackbar(context.getString(R.string.bw_json_reason_unavailable)) }
+                if (currentJson(request)) { cancelJson(); snackbar.showSnackbar(screenStrings.get(R.string.bw_json_reason_unavailable)) }
             } finally { granted?.clear() }
         }
     }
@@ -754,8 +755,8 @@ fun ExportDataScreen(
         onDismiss = { showPassword = false; password = ""; confirmation = ""; if (jsonOption) cancelJson() },
         onConfirm = {
             passwordError = when {
-                password.isEmpty() -> context.getString(R.string.import_data_password_cannot_be_empty)
-                password != confirmation -> context.getString(R.string.transfer_password_mismatch)
+                password.isEmpty() -> screenStrings.get(R.string.import_data_password_cannot_be_empty)
+                password != confirmation -> screenStrings.get(R.string.transfer_password_mismatch)
                 else -> null
             }
             if (passwordError == null) { showPassword = false; chooseLocation(password) }
@@ -771,7 +772,7 @@ fun ExportDataScreen(
         onDismiss = { cancelJson() },
         onSuccess = { verifiedJson(request) },
         onBiometricClick = if (context is FragmentActivity && biometricEnabled && biometric.isBiometricAvailable()) ({
-            biometric.authenticate(context, context.getString(R.string.verify_identity), context.getString(R.string.bw_json_title),
+            biometric.authenticate(context, screenStrings.get(R.string.verify_identity), screenStrings.get(R.string.bw_json_title),
                 onSuccess = { verifiedJson(request) }, onError = { if (currentJson(request)) scope.launch { snackbar.showSnackbar(it) } }, onFailed = {})
         }) else null,
     )
@@ -801,7 +802,7 @@ fun ExportDataScreen(
                     steamBiometric?.cancelAuthentication()
                     val prompt = takagi.ru.monica.utils.BiometricAuthHelper(context)
                     steamBiometric = prompt
-                    prompt.authenticate(context, context.getString(R.string.verify_identity), context.getString(R.string.steam_mafile_export_verify_subtitle),
+                    prompt.authenticate(context, screenStrings.get(R.string.verify_identity), screenStrings.get(R.string.steam_mafile_export_verify_subtitle),
                         onSuccess = { if (steamBiometric === prompt) verifiedSteam(steamRequest) },
                         onError = { _, message ->
                             if (steamBiometric === prompt && currentSteam(steamRequest)) {

@@ -15,7 +15,7 @@ internal class AppLocaleStringResolver(context: Context) : StringResolver {
     @Volatile
     private var cachedResources: LocalizedResources? = null
 
-    override fun get(@StringRes resourceId: Int, vararg arguments: Any): String {
+    override fun get(@StringRes resourceId: Int, vararg arguments: Any?): String {
         val locale = Locale.getDefault()
         val resources = cachedResources?.takeIf { it.locale == locale }?.resources
             ?: applicationContext.createConfigurationContext(

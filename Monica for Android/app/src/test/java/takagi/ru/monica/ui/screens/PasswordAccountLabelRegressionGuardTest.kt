@@ -15,30 +15,17 @@ class PasswordAccountLabelRegressionGuardTest {
         val detailSource = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/screens/PasswordDetailScreen.kt"
         ).readText()
-        val basicInfoBody = detailSource
-            .substringAfter("private fun BasicInfoCard(")
-            .substringBefore("private fun SsoLoginCard(")
-        val separationDisabledBranch = basicInfoBody
-            .substringAfter("} else {")
-            .substringBefore("}\n            }")
-
-        assertTrue(
-            "The add/edit page must label the primary account identifier as Account.",
-            addEditSource.contains("label = { Text(stringResource(R.string.field_account)) }")
-        )
-        assertTrue(
-            "The detail page must use the same Account label when username separation is disabled.",
-            separationDisabledBranch.contains("label = stringResource(R.string.field_account)")
-        )
-        assertFalse(
-            "The disabled-separation branch must not rename the same value to Username.",
-            separationDisabledBranch.contains("label = stringResource(R.string.username)")
-        )
-        assertTrue(
-            "When separation is enabled, the detail page must still expose both Account and Username labels.",
-            basicInfoBody.contains("label = stringResource(R.string.field_account)") &&
-                basicInfoBody.contains("label = stringResource(R.string.autofill_username)")
-        )
+        val basicInfo = detailSource.substringAfter("fun BasicInfoCard(")
+            .substringBefore("fields.forEachIndexed")
+        val account = "add(stringResource(R.string.field_account) to entry.username)"
+        val separation = "if (separateUsernameAccountEnabled && separatedUsername.isNotEmpty())"
+        val username = "add(stringResource(R.string.autofill_username) to separatedUsername)"
+        assertTrue(addEditSource.contains("val fieldAccountLabel = stringResource(R.string.field_account)") &&
+            addEditSource.contains("label = { Text(fieldAccountLabel) }"))
+        val order = listOf(account, separation, username).map(basicInfo::indexOf)
+        assertTrue("The account label is unconditional and distinct from the optional username",
+            order.all { it >= 0 } && order.zipWithNext().all { (a, b) -> a < b })
+        assertFalse(basicInfo.contains("R.string.autofill_username) to entry.username"))
     }
 
     private fun projectFile(relativePath: String): File {

@@ -61,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -77,7 +76,7 @@ fun ChangePasswordScreen(
     onNavigateBack: () -> Unit,
     securityManager: SecurityManager
 ) {
-    val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
 
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
@@ -136,7 +135,7 @@ fun ChangePasswordScreen(
                 if (!active.get() || !securityManager.isDataReadCurrent(entryGeneration) ||
                     request !== attempt || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
                 if (accepted == true) showSuccessDialog = true
-                else errorMessage = context.getString(R.string.local_password_protection_reset_failed)
+                else errorMessage = screenStrings.get(R.string.local_password_protection_reset_failed)
             } finally {
                 attempt.cancel()
                 if (request === attempt) request = null

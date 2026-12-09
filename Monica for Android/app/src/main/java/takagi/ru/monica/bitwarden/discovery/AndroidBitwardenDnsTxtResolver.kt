@@ -4,6 +4,7 @@ import android.annotation.TargetApi
 import android.net.DnsResolver
 import android.os.Build
 import android.os.CancellationSignal
+import java.security.SecureRandom
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -34,8 +35,9 @@ internal class AndroidBitwardenDnsTxtResolver(
         }
         if (!continuation.isActive) return@suspendCancellableCoroutine
         try {
+            val packet = BitwardenDnsTxtParser.queryPacket(name, transactionIds.nextInt(0x10000))
             DnsResolver.getInstance().rawQuery(
-                null, name, 1, BitwardenDnsTxtParser.TYPE_TXT, DnsResolver.FLAG_EMPTY,
+                null, packet, DnsResolver.FLAG_EMPTY,
                 executor, cancellation, object : DnsResolver.Callback<ByteArray> {
                     override fun onAnswer(answer: ByteArray, rcode: Int) {
                         if (completed.get()) return
@@ -55,6 +57,7 @@ internal class AndroidBitwardenDnsTxtResolver(
     }
 
     private companion object {
+        val transactionIds = SecureRandom()
         val CallbackExecutor: Executor = Executors.newSingleThreadExecutor { task ->
             Thread(task, "Monica-Dns-Txt").apply { isDaemon = true }
         }

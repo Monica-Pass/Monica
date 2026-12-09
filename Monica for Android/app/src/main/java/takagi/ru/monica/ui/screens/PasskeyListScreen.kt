@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import java.util.Locale
 import takagi.ru.monica.ui.password.TopMenuQuickAction
 import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -36,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -156,6 +158,7 @@ fun PasskeyListScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val database = remember(context) { PasswordDatabase.getDatabase(context) }
@@ -416,7 +419,7 @@ fun PasskeyListScreen(
     var lastShownFailedPasskeyCount by remember { mutableIntStateOf(0) }
     LaunchedEffect(failedPasskeyCount) {
         if (failedPasskeyCount > 0 && failedPasskeyCount != lastShownFailedPasskeyCount) {
-            val message = context.getString(R.string.sync_status_failed_short) + " ($failedPasskeyCount)"
+            val message = screenStrings.get(R.string.sync_status_failed_short) + " ($failedPasskeyCount)"
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
         lastShownFailedPasskeyCount = failedPasskeyCount
@@ -705,7 +708,7 @@ fun PasskeyListScreen(
                 selectionMode = false
                 selectedPasskeys = emptySet()
                 if (report.issues.isNotEmpty()) moveReport = report
-                else Toast.makeText(context, context.getString(
+                else Toast.makeText(context, screenStrings.get(
                     if (action == UnifiedMoveAction.COPY) R.string.passkey_copy_success_count else R.string.passkey_move_success_count,
                     report.movedCount), Toast.LENGTH_SHORT).show()
             } finally { moveInProgress = false }
@@ -780,9 +783,9 @@ fun PasskeyListScreen(
                 showDeleteConfirmDialog = false
 
                 val msg = if (failedCount == 0) {
-                    context.getString(R.string.deleted_items, deletedCount)
+                    screenStrings.get(R.string.deleted_items, deletedCount)
                 } else {
-                    context.getString(R.string.legacy_ui_result_with_failed, context.getString(R.string.deleted_items, deletedCount), failedCount)
+                    screenStrings.get(R.string.legacy_ui_result_with_failed, screenStrings.get(R.string.deleted_items, deletedCount), failedCount)
                 }
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             } else {
@@ -1057,7 +1060,7 @@ fun PasskeyListScreen(
                                 val currentCategoryId = effectiveCategoryId(passkey)
                                 val categoryName = currentCategoryId
                                     ?.let { categoryMap[it]?.name }
-                                    ?: context.getString(R.string.category_none)
+                                    ?: screenStrings.get(R.string.category_none)
                                 val isSelected = selectedPasskeys.contains(passkeyKey)
                                 val isPendingDelete = pendingDeletePasskey?.managementKey() == passkeyKey
 
@@ -1283,7 +1286,7 @@ fun PasskeyListScreen(
                             itemType = BitwardenPendingOperation.ITEM_TYPE_PASSKEY
                         )
                         if (queueResult.isFailure) {
-                            Toast.makeText(context, context.getString(R.string.legacy_ui_operation_failed), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, screenStrings.get(R.string.legacy_ui_operation_failed), Toast.LENGTH_SHORT).show()
                             return@launch
                         }
                     }
@@ -1319,12 +1322,12 @@ fun PasskeyListScreen(
                         )
                     )
                     if (updateResult.isFailure) {
-                        Toast.makeText(context, context.getString(R.string.passkey_update_failed), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, screenStrings.get(R.string.passkey_update_failed), Toast.LENGTH_SHORT).show()
                         return@launch
                     }
                 }
                 if (nonMigratableForBitwarden) {
-                    Toast.makeText(context, context.getString(R.string.passkey_bitwarden_legacy_hint), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, screenStrings.get(R.string.passkey_bitwarden_legacy_hint), Toast.LENGTH_SHORT).show()
                 }
                 passkeyToBind = null
             }
@@ -1923,7 +1926,7 @@ private fun PasskeyListItem(
                     // 创建时间
                     DetailRow(
                         label = stringResource(R.string.passkey_created_at),
-                        value = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                        value = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", LocalConfiguration.current.locales[0] ?: Locale.ROOT)
                             .format(java.util.Date(passkey.createdAt)),
                         icon = Icons.Default.Schedule
                     )
@@ -1934,7 +1937,7 @@ private fun PasskeyListItem(
                         // 最后使用时间
                         DetailRow(
                             label = stringResource(R.string.passkey_last_used),
-                            value = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                            value = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", LocalConfiguration.current.locales[0] ?: Locale.ROOT)
                                 .format(java.util.Date(passkey.lastUsedAt)),
                             icon = Icons.Default.History
                         )

@@ -1,5 +1,8 @@
 package takagi.ru.monica.autofill_ng.utils
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -94,7 +97,8 @@ object SmartCopyNotificationHelper {
         if (nativeAction != null && !nativeAction.isCurrent(context)) return false
         createNotificationChannel(context)
 
-        if (!canPostSmartCopyNotification(context)) {
+        if ((Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) || !canPostSmartCopyNotification(context)) {
             android.util.Log.w("SmartCopy", "Notifications unavailable, skip queued smart copy")
             return false
         }

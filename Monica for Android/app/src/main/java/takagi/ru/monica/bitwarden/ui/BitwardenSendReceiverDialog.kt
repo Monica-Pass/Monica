@@ -64,6 +64,7 @@ import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.components.ExpressiveTopBar
 import takagi.ru.monica.ui.components.LocalFilledEntryForm
 import takagi.ru.monica.ui.components.OutlinedTextField as MonicaTextField
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.ClipboardUtils
 import java.io.File
 import java.util.UUID
@@ -92,6 +93,7 @@ internal fun BitwardenSendReceiverDialog(
     sessionFactory: (BitwardenSendReceiverLink, BitwardenSendReceiverTarget, () -> Unit) -> BitwardenSendReceiverSession,
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val ui = remember { ReceiverDialogState(SessionManager.lockGeneration.value) }
     val scope = rememberCoroutineScope()
@@ -380,7 +382,7 @@ internal fun BitwardenSendReceiverDialog(
                                         ui.touch()
                                         SessionManager.publishAtGeneration(ui.generation) {
                                             if (ui.canUseIo(ui.lease)) {
-                                                ClipboardUtils.copyToClipboard(context, value.text, context.getString(R.string.bitwarden_receiver_text),
+                                                ClipboardUtils.copyToClipboard(context, value.text, screenStrings.get(R.string.bitwarden_receiver_text),
                                                     autoClearSeconds = 60, sensitive = true)
                                                 ui.notice = R.string.bitwarden_receiver_copied
                                             }

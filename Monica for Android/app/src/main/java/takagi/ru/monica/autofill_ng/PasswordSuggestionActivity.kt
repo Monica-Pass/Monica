@@ -38,6 +38,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import takagi.ru.monica.autofill_ng.core.AutofillLogger
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.utils.ClipboardUtils
 import takagi.ru.monica.utils.PasswordGenerator
@@ -216,6 +217,7 @@ fun PasswordSuggestionDialog(
     var showCopiedSnackbar by remember { mutableStateOf(false) }
     
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     
     // 计算密码强度
     val passwordStrength = remember(currentPassword) {
@@ -377,7 +379,7 @@ fun PasswordSuggestionDialog(
                                             ClipboardUtils.copyToClipboard(
                                                 context = context,
                                                 text = currentPassword,
-                                                label = context.getString(R.string.password),
+                                                label = screenStrings.get(R.string.password),
                                                 sensitive = true
                                             )
                                             onCopied(currentPassword)

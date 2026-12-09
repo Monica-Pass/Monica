@@ -28,8 +28,10 @@ class SteamMarketSensitiveActionGuardTest {
             "app/src/main/java/takagi/ru/monica/steam/ui/SteamScreen.kt"
         ).readText()
 
-        assertTrue(source.contains("M3IdentityVerifyDialog("))
-        assertTrue(source.contains("securityManager.verifyMasterPassword("))
+        val dialog = projectFile("app/src/main/java/takagi/ru/monica/ui/components/SecondaryPasswordVerificationDialog.kt").readText()
+        assertTrue(source.contains("SecondaryPasswordVerificationDialog(") &&
+            source.contains("isRequestCurrent = { masterPasswordAvailable && pendingProtectedMarketAction === verificationAction }"))
+        assertTrue(dialog.contains("manager.verifyMasterPassword(submitted, attempt)") && source.contains("manager = securityManager"))
         assertTrue(source.contains("biometricHelper.authenticate("))
         assertTrue(source.contains("appSettings.biometricEnabled"))
         assertTrue(source.contains("onSuccess = { executeProtectedMarketAction(action) }"))
@@ -47,7 +49,10 @@ class SteamMarketSensitiveActionGuardTest {
             .substringBefore("LaunchedEffect(steamIdCompletionAccount?.id")
 
         assertTrue(lifecycleCleanup.contains("pendingProtectedMarketAction = null"))
-        assertTrue(lifecycleCleanup.contains("protectedMarketPasswordInput = \"\""))
+        val dialog = projectFile("app/src/main/java/takagi/ru/monica/ui/components/SecondaryPasswordVerificationDialog.kt").readText()
+        assertTrue(source.contains("pendingProtectedMarketAction?.let") &&
+            dialog.contains("DisposableEffect(manager, lifecycle)") && dialog.contains("work?.cancel()") &&
+            dialog.contains("password = \"\""))
         assertTrue(lifecycleCleanup.contains("LaunchedEffect(selectedAccount?.id)"))
     }
 

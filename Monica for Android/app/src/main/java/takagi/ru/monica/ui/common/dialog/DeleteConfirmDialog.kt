@@ -17,6 +17,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog
 import takagi.ru.monica.ui.rememberUiSecurityManager
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.BiometricHelper
 
 /**
@@ -43,6 +44,7 @@ fun DeleteConfirmDialog(
     message: String = stringResource(R.string.delete_item_message, itemType, itemTitle),
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = context as? FragmentActivity
     val manager = rememberUiSecurityManager()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -68,9 +70,9 @@ fun DeleteConfirmDialog(
         {
             biometricHelper.authenticate(
                 activity = activity,
-                title = context.getString(R.string.verify_identity),
-                subtitle = context.getString(R.string.verify_to_delete),
-                description = context.getString(R.string.biometric_login_description),
+                title = screenStrings.get(R.string.verify_identity),
+                subtitle = screenStrings.get(R.string.verify_to_delete),
+                description = screenStrings.get(R.string.biometric_login_description),
                 onSuccess = {
                     accept(onConfirmWithBiometric)
                 },
@@ -95,6 +97,6 @@ fun DeleteConfirmDialog(
         icon = Icons.Default.Warning,
         destructiveConfirm = true,
         onBiometricClick = biometricAction,
-        biometricHintText = if (biometricAction == null) context.getString(R.string.biometric_not_available) else null,
+        biometricHintText = if (biometricAction == null) screenStrings.get(R.string.biometric_not_available) else null,
     )
 }

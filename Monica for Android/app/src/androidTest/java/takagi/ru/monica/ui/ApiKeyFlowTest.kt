@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -218,8 +219,9 @@ class ApiKeyFlowTest {
         val shown = WindowInsets.isImeVisible
         SideEffect { imeVisible = shown; hideIme = { focusManager.clearFocus(); keyboard?.hide() } }
         val host = LocalContext.current
-        val localized = remember(host) {
-            val config = android.content.res.Configuration(host.resources.configuration).apply {
+        val baseConfiguration = LocalConfiguration.current
+        val localized = remember(host, baseConfiguration) {
+            val config = android.content.res.Configuration(baseConfiguration).apply {
                 setLocale(Locale.SIMPLIFIED_CHINESE)
             }
             val res = host.createConfigurationContext(config).resources

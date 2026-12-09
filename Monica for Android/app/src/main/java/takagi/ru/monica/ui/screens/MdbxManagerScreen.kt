@@ -4945,7 +4945,7 @@ private fun MdbxHistoryAction?.historyContentColor(): Color = when (this) {
 
 @Composable
 private fun formatMdbxHistoryTime(value: String): String {
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
     val zone = ZoneId.systemDefault()
     val formatter = remember(locale, zone) {
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)

@@ -71,6 +71,7 @@ fun DocumentDetailScreen(
     embeddedAccess: takagi.ru.monica.attachments.EmbeddedWalletAccess? = null
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val database = remember { PasswordDatabase.getDatabase(context) }
     val imageManager = remember { ImageManager(context) }
     val scope = rememberCoroutineScope()
@@ -582,13 +583,13 @@ fun DocumentDetailScreen(
                             if (paths.isNotEmpty() && paths[0].isNotBlank()) {
                                 val success = imageManager.saveImageToGallery(paths[0], "Document_${item.title}_Front")
                                 if (success) {
-                                    Toast.makeText(context, context.getString(R.string.saved_to_gallery), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, screenStrings.get(R.string.saved_to_gallery), Toast.LENGTH_SHORT).show()
                                 } else {
-                                    Toast.makeText(context, context.getString(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, screenStrings.get(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
                                 }
                             }
                         } catch (e: Exception) {
-                            Toast.makeText(context, context.getString(R.string.photo_process_failed, e.message ?: ""), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, screenStrings.get(R.string.photo_process_failed, e.message ?: ""), Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -615,13 +616,13 @@ fun DocumentDetailScreen(
                             if (paths.size > 1 && paths[1].isNotBlank()) {
                                 val success = imageManager.saveImageToGallery(paths[1], "Document_${item.title}_Back")
                                 if (success) {
-                                    Toast.makeText(context, context.getString(R.string.saved_to_gallery), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, screenStrings.get(R.string.saved_to_gallery), Toast.LENGTH_SHORT).show()
                                 } else {
-                                    Toast.makeText(context, context.getString(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, screenStrings.get(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
                                 }
                             }
                         } catch (e: Exception) {
-                            Toast.makeText(context, context.getString(R.string.photo_process_failed, e.message ?: ""), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, screenStrings.get(R.string.photo_process_failed, e.message ?: ""), Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -631,9 +632,9 @@ fun DocumentDetailScreen(
     
     if (showDeleteDialog) {
         val deleteMessage = if (replicaTargets.size > 1) {
-            context.getString(R.string.delete_current_replica_only_message, replicaTargets.size - 1)
+            screenStrings.get(R.string.delete_current_replica_only_message, replicaTargets.size - 1)
         } else {
-            context.getString(R.string.delete_document_message)
+            screenStrings.get(R.string.delete_document_message)
         }
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },

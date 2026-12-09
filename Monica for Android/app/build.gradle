@@ -197,6 +197,8 @@ android {
 
     testOptions {
         unitTests.includeAndroidResources = true
+        // Release old Robolectric sandboxes between groups; keep production KDF headroom checks intact.
+        unitTests.all { forkEvery = 64 }
     }
 
     sourceSets {
@@ -316,6 +318,7 @@ dependencies {
     // Fragment and Material Components (for BottomSheet)
     implementation libs.androidx.fragment.ktx
     implementation libs.material
+    implementation libs.materialkolor.utilities
     
     // Autofill and Slice (for InlinePresentation)
     implementation libs.androidx.autofill

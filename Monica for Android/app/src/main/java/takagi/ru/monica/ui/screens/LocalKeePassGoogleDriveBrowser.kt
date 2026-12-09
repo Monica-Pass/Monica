@@ -92,6 +92,7 @@ fun KeepassGoogleDriveBrowserBottomSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = remember(context) { context.findActivity() }
     val coroutineScope = rememberCoroutineScope()
     val authManager = remember { GoogleDriveAuthManager(context) }
@@ -137,7 +138,7 @@ fun KeepassGoogleDriveBrowserBottomSheet(
                     connectionState = KeepassGoogleDriveConnectionState.Connected
                 },
                 onFailure = { error ->
-                    browserError = error.message ?: context.getString(R.string.keepass_gdrive_load_files_failed)
+                    browserError = error.message ?: screenStrings.get(R.string.keepass_gdrive_load_files_failed)
                     connectionState = KeepassGoogleDriveConnectionState.Failed
                 }
             )
@@ -162,14 +163,14 @@ fun KeepassGoogleDriveBrowserBottomSheet(
             }.onFailure { error ->
                 isConnecting = false
                 connectionState = KeepassGoogleDriveConnectionState.Failed
-                browserError = error.message ?: context.getString(R.string.keepass_gdrive_sign_in_failed)
+                browserError = error.message ?: screenStrings.get(R.string.keepass_gdrive_sign_in_failed)
             }
         }
     }
 
     fun beginAuthorization(forceSwitch: Boolean) {
         if (activity == null) {
-            browserError = context.getString(R.string.keepass_gdrive_activity_missing)
+            browserError = screenStrings.get(R.string.keepass_gdrive_activity_missing)
             connectionState = KeepassGoogleDriveConnectionState.Failed
             return
         }
@@ -208,7 +209,7 @@ fun KeepassGoogleDriveBrowserBottomSheet(
                 .onFailure { error ->
                     isConnecting = false
                     connectionState = KeepassGoogleDriveConnectionState.Failed
-                    browserError = error.message ?: context.getString(R.string.keepass_gdrive_sign_in_failed)
+                    browserError = error.message ?: screenStrings.get(R.string.keepass_gdrive_sign_in_failed)
                 }
         }
     }
@@ -483,7 +484,7 @@ fun KeepassGoogleDriveBrowserBottomSheet(
                         showCreateFolderDialog = false
                         browserError = null
                     }.onFailure { error ->
-                        browserError = error.message ?: context.getString(R.string.keepass_webdav_create_folder_failed)
+                        browserError = error.message ?: screenStrings.get(R.string.keepass_webdav_create_folder_failed)
                     }
                 }
             }
@@ -497,7 +498,7 @@ fun KeepassGoogleDriveBrowserBottomSheet(
                 onDismiss = { selectedDatabaseEntry = null },
                 onAttach = { displayName, databasePassword, keyFileUri, description ->
                     val fileId = entry.id ?: run {
-                        browserError = context.getString(R.string.legacy_ui_gdrive_file_id_missing)
+                        browserError = screenStrings.get(R.string.legacy_ui_gdrive_file_id_missing)
                         selectedDatabaseEntry = null
                         return@AttachExistingGoogleDriveDatabaseDialog
                     }

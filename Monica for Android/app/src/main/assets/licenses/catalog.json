@@ -194,6 +194,19 @@
     ]
   },
   {
+    "id": "com.materialkolor:material-color-utilities",
+    "name": "MaterialKolor – Material Color Utilities",
+    "version": "5.0.1",
+    "author": "Jordon de Hoog and Google LLC",
+    "description": "Material HCT color arithmetic for authored and customized palettes.",
+    "url": "https://github.com/jordond/MaterialKolor/tree/5.0.1/material-color-utilities",
+    "license": "MIT, Apache-2.0",
+    "texts": [
+      "licenses/third-party/materialkolor.txt",
+      "licenses/ImageToolbox-Apache-2.0.txt"
+    ]
+  },
+  {
     "id": "com.microsoft.identity.client:msal",
     "name": "Microsoft Authentication Library",
     "version": "8.3.2",

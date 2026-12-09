@@ -62,7 +62,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -78,7 +77,7 @@ fun SecurityQuestionsSetupScreen(
     onNavigateBack: () -> Unit,
     onSetupComplete: () -> Unit
 ) {
-    val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val active = remember { AtomicBoolean(true) }
@@ -259,18 +258,18 @@ fun SecurityQuestionsSetupScreen(
                     val customQuestion2 = customQuestion2Text.trim()
                     when {
                         selectedQuestion1 == null -> {
-                            errorMessage = context.getString(R.string.select_first_question)
+                            errorMessage = screenStrings.get(R.string.select_first_question)
                         }
                         selectedQuestion2 == null -> {
-                            errorMessage = context.getString(R.string.select_second_question)
+                            errorMessage = screenStrings.get(R.string.select_second_question)
                         }
                         PredefinedSecurityQuestions.isCustomQuestion(selectedQuestion1!!.id) &&
                             customQuestion1.isEmpty() -> {
-                            errorMessage = context.getString(R.string.first_custom_question_required)
+                            errorMessage = screenStrings.get(R.string.first_custom_question_required)
                         }
                         PredefinedSecurityQuestions.isCustomQuestion(selectedQuestion2!!.id) &&
                             customQuestion2.isEmpty() -> {
-                            errorMessage = context.getString(R.string.second_custom_question_required)
+                            errorMessage = screenStrings.get(R.string.second_custom_question_required)
                         }
                         areSecurityQuestionsDuplicated(
                             question1 = selectedQuestion1,
@@ -282,16 +281,16 @@ fun SecurityQuestionsSetupScreen(
                                 PredefinedSecurityQuestions.isCustomQuestion(selectedQuestion1!!.id) &&
                                 PredefinedSecurityQuestions.isCustomQuestion(selectedQuestion2!!.id)
                             ) {
-                                context.getString(R.string.custom_questions_must_be_different)
+                                screenStrings.get(R.string.custom_questions_must_be_different)
                             } else {
-                                context.getString(R.string.questions_must_be_different)
+                                screenStrings.get(R.string.questions_must_be_different)
                             }
                         }
                         answer1.trim().isEmpty() -> {
-                            errorMessage = context.getString(R.string.first_answer_required)
+                            errorMessage = screenStrings.get(R.string.first_answer_required)
                         }
                         answer2.trim().isEmpty() -> {
-                            errorMessage = context.getString(R.string.second_answer_required)
+                            errorMessage = screenStrings.get(R.string.second_answer_required)
                         }
                         else -> {
                             isLoading = true
@@ -325,7 +324,7 @@ fun SecurityQuestionsSetupScreen(
                                         cancel()
                                         complete.value()
                                     }
-                                    else errorMessage = context.getString(R.string.recovery_authorization_expired)
+                                    else errorMessage = screenStrings.get(R.string.recovery_authorization_expired)
                                 } finally {
                                     isLoading = false
                                 }

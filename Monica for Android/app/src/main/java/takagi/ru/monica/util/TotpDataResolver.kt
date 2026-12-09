@@ -20,6 +20,10 @@ object TotpDataResolver {
     private const val DEFAULT_ALGORITHM = "SHA1"
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** A native write must distinguish an absent binding from a malformed stored project payload. */
+    internal fun storedProjectBinding(plaintext: String): Long? =
+        json.decodeFromString<TotpData>(plaintext).boundPasswordId
+
     fun fromAuthenticatorKey(
         rawKey: String,
         fallbackIssuer: String = "",

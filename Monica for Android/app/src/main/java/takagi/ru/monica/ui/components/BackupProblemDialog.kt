@@ -8,7 +8,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -16,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.BackupReport
 import takagi.ru.monica.data.FailedItem
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,9 +26,9 @@ fun BackupProblemDialog(
     onSkipPasskeys: (List<FailedItem>) -> Unit,
     partialSaved: Boolean = false,
 ) {
-    val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val items = if (partialSaved) report.skippedItems else report.failedItems
-    val skippable = report.failedItems.filter { it.type == context.getString(R.string.backup_content_passkeys) }
+    val skippable = report.failedItems.filter { it.type == screenStrings.get(R.string.backup_content_passkeys) }
     BasicAlertDialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * .85f).dp)
@@ -51,7 +51,7 @@ fun BackupProblemDialog(
                                     Text(item.type, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                                     Text(item.reason, style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (item.reason == context.getString(R.string.backup_passkey_device_bound)) {
+                                    if (item.reason == screenStrings.get(R.string.backup_passkey_device_bound)) {
                                         Text(stringResource(R.string.passkey_device_bound_solution), style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }

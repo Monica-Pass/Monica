@@ -17,6 +17,7 @@ import takagi.ru.monica.repository.DatabaseManagerStore
 import takagi.ru.monica.ui.FolderActionsDialog
 import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.ui.components.UnifiedCategoryFilterSelection
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.decodeKeePassPathForDisplay
 import takagi.ru.monica.viewmodel.CategoryFilter
 
@@ -67,7 +68,7 @@ internal fun ExternalFolderActionDialogs(target: ExternalFolderTarget, onDismiss
         var busy by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
-        val context = LocalContext.current
+        val screenStrings = rememberScreenStrings()
         fun submit(block: suspend () -> Unit) {
             if (busy) return
             busy = true
@@ -75,7 +76,7 @@ internal fun ExternalFolderActionDialogs(target: ExternalFolderTarget, onDismiss
             scope.launch {
                 try { block(); onDismiss() }
                 catch (cancel: CancellationException) { throw cancel }
-                catch (failure: Exception) { error = context.getString(R.string.save_failed_with_error, failure.message.orEmpty()) }
+                catch (failure: Exception) { error = screenStrings.get(R.string.save_failed_with_error, failure.message.orEmpty()) }
                 finally { busy = false }
             }
         }

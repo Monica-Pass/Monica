@@ -3,7 +3,10 @@ package takagi.ru.monica.viewmodel
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -242,9 +245,14 @@ internal class MdbxListTransfer(context: Context) {
         val store = ViewModelStore()
         try {
             val vm = withContext(Dispatchers.Main) {
-                MdbxViewModel(app, repo.db.localMdbxDatabaseDao(), repo.db.mdbxRemoteSourceDao(), repo.db.passwordEntryDao(),
-                    repo.db.secureItemDao(), repo.db.passkeyDao(), repo.db.attachmentDao(), repo.db.customFieldDao(),
-                    repo.security, backgroundOnly = true).also { store.put("projection", it) }
+                val factory = viewModelFactory {
+                    initializer {
+                        MdbxViewModel(app, repo.db.localMdbxDatabaseDao(), repo.db.mdbxRemoteSourceDao(), repo.db.passwordEntryDao(),
+                            repo.db.secureItemDao(), repo.db.passkeyDao(), repo.db.attachmentDao(), repo.db.customFieldDao(),
+                            repo.security, backgroundOnly = true)
+                    }
+                }
+                ViewModelProvider.create(store, factory)[MdbxViewModel::class]
             }
             vm.refreshManagerProjection(databaseId)
         } finally { withContext(NonCancellable + Dispatchers.Main) { store.clear() } }

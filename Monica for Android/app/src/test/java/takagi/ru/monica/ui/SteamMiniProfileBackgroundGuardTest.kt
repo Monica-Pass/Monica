@@ -25,7 +25,9 @@ class SteamMiniProfileBackgroundGuardTest {
                 "preferences[STEAM_MINI_PROFILE_BACKGROUND_ENABLED_KEY] ?: false"
             )
         )
-        assertTrue(extensions.contains("steam_mini_profile_background_title"))
+        val setting = projectFile("app/src/main/java/takagi/ru/monica/ui/screens/Setting.kt").readText()
+        assertTrue(extensions.contains("setting = Setting.STEAM_MINI_PROFILE_BACKGROUND_TITLE") &&
+            setting.contains("STEAM_MINI_PROFILE_BACKGROUND_TITLE(R.string.steam_mini_profile_background_title, Screen.Extensions.route"))
         assertTrue(extensions.contains("onSteamMiniProfileBackgroundEnabledChange"))
     }
 

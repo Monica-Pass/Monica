@@ -38,6 +38,7 @@ import takagi.ru.monica.ui.components.SettingsContentRow
 @Composable
 internal fun DefaultPasswordManagerSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val lifecycle = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val accessFlow = remember { ShizukuDefaultManager.observeAccess() }
@@ -85,7 +86,7 @@ internal fun DefaultPasswordManagerSheet(onDismiss: () -> Unit) {
     }
 
     fun serviceLabel(value: String?): String {
-        if (value.isNullOrEmpty()) return context.getString(R.string.default_manager_unset)
+        if (value.isNullOrEmpty()) return screenStrings.get(R.string.default_manager_unset)
         return components(value).joinToString(" · ") { component ->
             val packageName = requireNotNull(ComponentName.unflattenFromString(component)).packageName
             if (packageName == context.packageName) "Monica"

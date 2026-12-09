@@ -24,6 +24,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.bitwarden.sync.syncForUserVisibleRequest
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 
@@ -77,6 +78,7 @@ fun rememberPullActionState(
         )
     }
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val onSearchTriggeredState by rememberUpdatedState(onSearchTriggered)
     val syncHoldMillis = 500L
@@ -188,7 +190,7 @@ fun rememberPullActionState(
                 if (vaultId == null) {
                     Toast.makeText(
                         context,
-                        context.getString(R.string.pull_sync_requires_bitwarden_login),
+                        screenStrings.get(R.string.pull_sync_requires_bitwarden_login),
                         Toast.LENGTH_SHORT
                     ).show()
                     isBitwardenSyncing = false
@@ -206,31 +208,31 @@ fun rememberPullActionState(
                 when (syncResult) {
                     is BitwardenRepository.SyncResult.Success -> {
                         syncFeedbackIsSuccess = true
-                        syncFeedbackMessage = context.getString(R.string.pull_sync_success)
+                        syncFeedbackMessage = screenStrings.get(R.string.pull_sync_success)
                         showSyncFeedback = true
                         Toast.makeText(
                             context,
-                            context.getString(R.string.pull_sync_success),
+                            screenStrings.get(R.string.pull_sync_success),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
                     is BitwardenRepository.SyncResult.Error -> {
                         syncFeedbackIsSuccess = false
-                        syncFeedbackMessage = context.getString(R.string.sync_status_failed_full)
+                        syncFeedbackMessage = screenStrings.get(R.string.sync_status_failed_full)
                         showSyncFeedback = true
                         Toast.makeText(
                             context,
-                            context.getString(R.string.sync_status_failed_full) + ": " + syncResult.message,
+                            screenStrings.get(R.string.sync_status_failed_full) + ": " + syncResult.message,
                             Toast.LENGTH_SHORT
                         ).show()
                     }
                     is BitwardenRepository.SyncResult.EmptyVaultBlocked -> {
                         syncFeedbackIsSuccess = false
-                        syncFeedbackMessage = context.getString(R.string.sync_status_failed_full)
+                        syncFeedbackMessage = screenStrings.get(R.string.sync_status_failed_full)
                         showSyncFeedback = true
                         Toast.makeText(
                             context,
-                            context.getString(R.string.sync_status_failed_full) + ": " + syncResult.reason,
+                            screenStrings.get(R.string.sync_status_failed_full) + ": " + syncResult.reason,
                             Toast.LENGTH_SHORT
                         ).show()
                     }

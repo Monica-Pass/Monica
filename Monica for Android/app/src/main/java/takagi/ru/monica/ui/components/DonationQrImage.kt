@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 @Composable
 internal fun rememberDonationQrBitmap(@DrawableRes resource: Int): Bitmap? {
@@ -41,6 +42,7 @@ internal fun rememberDonationQrSaver(
     onRequestPermission: ((String, (Boolean) -> Unit) -> Unit)? = null,
 ): (Bitmap) -> Unit {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var pendingBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -51,8 +53,8 @@ internal fun rememberDonationQrSaver(
             try {
                 val result = withContext(Dispatchers.IO) { runCatching { saveDonationQrToGallery(context, bitmap) } }
                 val message = result.fold(
-                    onSuccess = { context.getString(R.string.qr_code_saved) },
-                    onFailure = { context.getString(R.string.save_failed_with_error, it.localizedMessage.orEmpty()) },
+                    onSuccess = { screenStrings.get(R.string.qr_code_saved) },
+                    onFailure = { screenStrings.get(R.string.save_failed_with_error, it.localizedMessage.orEmpty()) },
                 )
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             } finally {

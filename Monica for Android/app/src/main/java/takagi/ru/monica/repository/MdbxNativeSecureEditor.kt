@@ -6,7 +6,7 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import takagi.ru.monica.data.*
-import takagi.ru.monica.data.model.TotpData
+import takagi.ru.monica.util.TotpDataResolver
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import uniffi.mdbx_ffi.*
@@ -18,7 +18,6 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
     private val security: SecurityManager) {
     private val sessions = Mdbx2VaultSessionExecutor(context, db.localMdbxDatabaseDao(), security)
     private val journal = MdbxOperationJournal(context, security)
-    private val codec = Json { ignoreUnknownKeys = true }
     private fun decrypt(value: String) = security.decryptDataIfMonicaCiphertext(value)
     private fun authorization(): () -> Unit {
         val generation = SecurityManager.dataReadGeneration.value
@@ -190,7 +189,7 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
                 put("id", item.id); put("ref", item.mdbxNativeRef); put("title", item.title)
                 put("folder", item.mdbxFolderId); put("deleted", item.isDeleted)
                 put("payload", Json.parseToJsonElement(MdbxSecurePayload.encode(null, null, item, ::decrypt)))
-                if (item.itemType == ItemType.TOTP) put("local_binding", codec.decodeFromString<TotpData>(decrypt(item.itemData)).boundPasswordId)
+                if (item.itemType == ItemType.TOTP) put("local_binding", TotpDataResolver.storedProjectBinding(decrypt(item.itemData)))
             } }).toString())
             val previous = journal.readForWrite(databaseId)
             if (previous != null) {
@@ -243,8 +242,8 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
                 if (vault.getCollectionSummary(folder) == null && folder == root) {
                     if (commands.none { it is MdbxWriteCommand.CreateProject }) commands += MdbxWriteCommand.CreateProject(root, Mdbx2VaultSessionExecutor.ROOT_PROJECT_TITLE)
                 } else check(vault.getCollectionSummary(folder)?.deleted == false) { "MDBX destination is unavailable" }
-                val oldBinding = baseline?.takeIf { it.itemType == ItemType.TOTP }?.let { codec.decodeFromString<TotpData>(decrypt(it.itemData)).boundPasswordId }
-                val newBinding = item.takeIf { it.itemType == ItemType.TOTP }?.let { codec.decodeFromString<TotpData>(decrypt(it.itemData)).boundPasswordId }
+                val oldBinding = baseline?.takeIf { it.itemType == ItemType.TOTP }?.let { TotpDataResolver.storedProjectBinding(decrypt(it.itemData)) }
+                val newBinding = item.takeIf { it.itemType == ItemType.TOTP }?.let { TotpDataResolver.storedProjectBinding(decrypt(it.itemData)) }
                 val bindingChanged = oldBinding != newBinding
                 val target = if (newBinding != null && (baseline == null || bindingChanged)) {
                     val password = requireNotNull(db.passwordEntryDao().getPasswordEntryById(newBinding))

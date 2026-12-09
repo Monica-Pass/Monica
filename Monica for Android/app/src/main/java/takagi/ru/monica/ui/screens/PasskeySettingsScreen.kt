@@ -55,6 +55,7 @@ fun PasskeySettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val database = remember { PasswordDatabase.getDatabase(context) }
     var shadowValidationEnabled by remember {
         mutableStateOf(PasskeyValidationFlags.isShadowValidationEnabled(context))
@@ -152,12 +153,12 @@ fun PasskeySettingsScreen(
                         val report = PasskeyValidationDiagnostics.buildReport(context)
                         val clipboard = context.getSystemService(ClipboardManager::class.java)
                         clipboard?.setPrimaryClip(ClipData.newPlainText("passkey_diagnostics", report))
-                        Toast.makeText(context, context.getString(R.string.passkey_diagnostics_copied), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, screenStrings.get(R.string.passkey_diagnostics_copied), Toast.LENGTH_SHORT).show()
                     },
                     onClear = {
                         PasskeyValidationDiagnostics.clear(context)
                         diagnosticsSummary = PasskeyValidationDiagnostics.readSummary(context)
-                        Toast.makeText(context, context.getString(R.string.passkey_diagnostics_cleared), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, screenStrings.get(R.string.passkey_diagnostics_cleared), Toast.LENGTH_SHORT).show()
                     }
                 )
                 

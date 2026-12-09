@@ -29,6 +29,7 @@ internal fun NativeTokenBatchMoveSheet(
     val databases by viewModel.allDatabases.collectAsStateWithLifecycle()
     val folders = remember { mutableStateMapOf<Long, List<takagi.ru.monica.repository.MdbxStoredFolderEntry>>() }
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     var transferring by remember { mutableStateOf(false) }
     val sourceId = entries.firstOrNull()?.databaseId
@@ -78,7 +79,7 @@ internal fun NativeTokenBatchMoveSheet(
                     if (failure != null) {
                         Toast.makeText(context, passwordMoveFailureDetail(context, failure), Toast.LENGTH_LONG).show()
                     } else {
-                        Toast.makeText(context, context.getString(R.string.password_batch_transfer_partial_result, succeeded, failed), Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, screenStrings.get(R.string.password_batch_transfer_partial_result, succeeded, failed), Toast.LENGTH_LONG).show()
                         if (failed == 0) onCompleted()
                     }
                     onDismiss()

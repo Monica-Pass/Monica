@@ -27,6 +27,7 @@ splashscreen = "1.0.1"  # 添加splashscreen版本
 scrypt = "1.4.0"
 fragment = "1.6.2"  # Fragment for BottomSheetDialogFragment
 material = "1.11.0"  # Google Material Components
+materialKolorUtilities = "5.0.1"
 autofill = "1.2.0-beta01"  # Autofill framework for InlinePresentation
 slice = "1.1.0-alpha02"  # Slice for inline UI
 playServicesAuth = "21.5.1"  # Google Play Services Auth for SMS Retriever API and Google authorization
@@ -110,6 +111,7 @@ scrypt = { group = "com.lambdaworks", name = "scrypt", version.ref = "scrypt" }
 # Fragment and Material Components for BottomSheet
 androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+materialkolor-utilities = { group = "com.materialkolor", name = "material-color-utilities", version.ref = "materialKolorUtilities" }
 
 # Autofill and Slice for InlinePresentation
 androidx-autofill = { group = "androidx.autofill", name = "autofill", version.ref = "autofill" }

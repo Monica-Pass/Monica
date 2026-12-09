@@ -55,7 +55,9 @@ class SteamExternalVaultStorageGuardTest {
         val repository = projectFile(
             "app/src/main/java/takagi/ru/monica/bitwarden/repository/BitwardenRepository.kt"
         ).readSourceText()
-        assertTrue(repository.contains("BitwardenAttachmentKeyResolver.resolve(cipher, vaultKey)"))
+        assertTrue(repository.contains("BitwardenAttachmentKeyResolver.resolve(") &&
+            repository.contains("vaultApi, accessToken, cipherId, wrappingKey)") &&
+            repository.contains("catch (error: Exception) { resolved.clear(); throw error }"))
         assertTrue(repository.contains("BitwardenAttachmentMetadataDecoder.decodeForStorage("))
         val attachmentExecutor = projectFile(
             "app/src/main/java/takagi/ru/monica/attachments/executor/BitwardenAttachmentExecutor.kt"

@@ -21,7 +21,10 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.model.PasswordContentBlocks
 import takagi.ru.monica.data.model.PasswordQrTemplate
 import takagi.ru.monica.ui.icons.MonicaIcons
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.ClipboardUtils
+
+private data class QrResolutionError(val field: String?)
 
 /**
  * Expressive bottom-anchored QR / Code 128 sheet for QR content blocks.
@@ -34,9 +37,10 @@ internal fun PasswordQrCodeDetailSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val readValues by rememberUpdatedState(LocalQrTemplateActions.current?.read)
     var resolvedValue by remember(stored.token, block.raw) { mutableStateOf<String?>(null) }
-    var resolutionError by remember(stored.token, block.raw) { mutableStateOf<String?>(null) }
+    var resolutionError by remember(stored.token, block.raw) { mutableStateOf<QrResolutionError?>(null) }
 
     LaunchedEffect(stored.token, block.raw) {
         resolvedValue = null
@@ -51,11 +55,7 @@ internal fun PasswordQrCodeDetailSheet(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (cause: Exception) {
-            resolutionError = if (cause is PasswordQrTemplate.Invalid) {
-                context.getString(R.string.qr_template_field_error, cause.field)
-            } else {
-                context.getString(R.string.qr_template_error)
-            }
+            resolutionError = QrResolutionError((cause as? PasswordQrTemplate.Invalid)?.field)
         }
     }
 
@@ -70,7 +70,10 @@ internal fun PasswordQrCodeDetailSheet(
         sessionKey = stored.token to block.raw,
         title = title,
         value = resolvedValue,
-        resolutionError = resolutionError,
+        resolutionError = resolutionError?.let { error ->
+            if (error.field != null) stringResource(R.string.qr_template_field_error, error.field)
+            else stringResource(R.string.qr_template_error)
+        },
         onDismiss = {
             revealedFields.clear()
             activeFieldMenu = null
@@ -182,7 +185,7 @@ internal fun PasswordQrCodeDetailSheet(
                                         ClipboardUtils.copyToClipboard(context, rawValue, label, sensitive = true)
                                         Toast.makeText(
                                             context,
-                                            context.getString(R.string.copied, label),
+                                            screenStrings.get(R.string.copied, label),
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                     },

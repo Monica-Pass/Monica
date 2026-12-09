@@ -100,6 +100,7 @@ internal sealed interface ProtectionEvent {
 @Composable
 fun AutofillProtectionScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -114,7 +115,7 @@ fun AutofillProtectionScreen(onNavigateBack: () -> Unit) {
         AutofillProtection.refresh()
     }
 
-    fun message(resource: Int) { scope.launch { snackbar.showSnackbar(context.getString(resource)) } }
+    fun message(resource: Int) { scope.launch { snackbar.showSnackbar(screenStrings.get(resource)) } }
     fun openSettings(destination: ProtectionSettingsDestination) {
         if (!AutofillProtectionSettings.open(context, destination)) message(R.string.autofill_protection_settings_unavailable)
     }

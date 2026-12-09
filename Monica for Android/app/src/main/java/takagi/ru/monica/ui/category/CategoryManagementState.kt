@@ -27,6 +27,7 @@ import takagi.ru.monica.ui.PasswordListCategoryChipMenuBottomActions
 import takagi.ru.monica.ui.components.CreateCategoryDialog
 import takagi.ru.monica.ui.components.CreateDialogTarget
 import takagi.ru.monica.ui.components.UnifiedCategoryFilterSelection
+import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.KeePassGroupInfo
 import takagi.ru.monica.utils.planLocalCategoryMove
 import takagi.ru.monica.utils.planLocalCategoryRename
@@ -133,6 +134,7 @@ fun CategoryManagementCreateDialog(
 ) {
     if (!state.showCreateCategoryDialog) return
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
 
     val initialLocalParentPath = (currentFilter as? UnifiedCategoryFilterSelection.Custom)?.let { filter ->
         categories.firstOrNull { it.id == filter.categoryId }?.name
@@ -156,7 +158,7 @@ fun CategoryManagementCreateDialog(
                 result.exceptionOrNull()?.let { error ->
                     Toast.makeText(
                         context,
-                        context.getString(R.string.save_failed_with_error, error.message ?: ""),
+                        screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -169,7 +171,7 @@ fun CategoryManagementCreateDialog(
                     result.exceptionOrNull()?.let { error ->
                         Toast.makeText(
                             context,
-                            context.getString(R.string.save_failed_with_error, error.message ?: ""),
+                            screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -184,7 +186,7 @@ fun CategoryManagementCreateDialog(
                     result.exceptionOrNull()?.let { error ->
                         Toast.makeText(
                             context,
-                            context.getString(R.string.save_failed_with_error, error.message ?: ""),
+                            screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
                             Toast.LENGTH_SHORT
                         ).show()
                     }

@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -114,9 +115,10 @@ class NoteEditorExpressiveTest {
             val density = LocalDensity.current
             val activityContext = LocalContext.current
             hostView = LocalView.current
-            val localized = remember(activityContext, chinese) {
+            val baseConfiguration = LocalConfiguration.current
+            val localized = remember(activityContext, baseConfiguration, chinese) {
                 if (chinese) android.view.ContextThemeWrapper(activityContext, 0).apply {
-                    applyOverrideConfiguration(Configuration(activityContext.resources.configuration).apply {
+                    applyOverrideConfiguration(Configuration(baseConfiguration).apply {
                         setLocale(Locale.SIMPLIFIED_CHINESE)
                     })
                 } else activityContext

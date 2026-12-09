@@ -3,6 +3,7 @@ package takagi.ru.monica.backup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import java.io.File
@@ -55,8 +56,16 @@ internal class SafBackupDestination(context: Context, val tree: Uri) {
         val name = "monica_backup_${System.currentTimeMillis()}_${UUID.randomUUID()}${if (permanent) "_permanent" else ""}.enc.zip"
         val uri = DocumentsContract.createDocument(resolver, parent, "application/zip", name)
             ?: throw IOException("Provider did not create a backup")
-        if (uri.toString() in existing || uri.authority != tree.authority ||
-            !DocumentsContract.isChildDocument(resolver, parent, uri)) throw IOException("Provider did not create a new child document")
+        if (uri == parent || uri.toString() in existing || uri.scheme != "content" || uri.authority != tree.authority) {
+            throw IOException("Provider did not create a new child document")
+        }
+        // Document IDs are opaque. Only a complete listing of this directory identifies
+        // its direct children, including on API 26–28 where isChildDocument is not public.
+        val child = list().singleOrNull { it.uri == uri.toString() }
+        if (child == null || child.name != name || child.size > 0L ||
+            (Build.VERSION.SDK_INT >= 29 && !DocumentsContract.isChildDocument(resolver, parent, uri))) {
+            throw IOException("New backup could not be verified in the selected folder")
+        }
         return uri to name
     }
 

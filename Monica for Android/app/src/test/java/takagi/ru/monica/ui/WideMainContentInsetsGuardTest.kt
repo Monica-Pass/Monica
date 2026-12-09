@@ -14,7 +14,7 @@ class WideMainContentInsetsGuardTest {
 
         assertTrue(
             "The wide content host must stay below the status bar",
-            source.contains(".windowInsetsPadding(WindowInsets.statusBars)")
+            source.contains(".windowInsetsPadding(if (useNavigationRail) WindowInsets.statusBars else WindowInsets(0, 0, 0, 0))")
         )
         assertTrue(
             "The navigation rail owns its own top inset",

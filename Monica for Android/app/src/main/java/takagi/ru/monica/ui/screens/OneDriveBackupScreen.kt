@@ -484,6 +484,7 @@ fun OneDriveBackupScreen(
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val activity = remember(context) { context.findActivity() }
     val coroutineScope = rememberCoroutineScope()
     val backupHelper = remember { OneDriveBackupHelper(context) }
@@ -531,7 +532,7 @@ fun OneDriveBackupScreen(
                     error
                 )
                 browserError = configuredSessionResult.exceptionOrNull()
-                    ?.toOneDriveUserMessage(AppLocaleStringResolver(context), context.getString(R.string.keepass_onedrive_load_files_failed))
+                    ?.toOneDriveUserMessage(AppLocaleStringResolver(context), screenStrings.get(R.string.keepass_onedrive_load_files_failed))
                 browserEntries = emptyList()
                 backupList = emptyList()
                 loadingEntries = false
@@ -676,7 +677,7 @@ fun OneDriveBackupScreen(
                                 onFailure = { error ->
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.webdav_operation_failed, error.toOneDriveUserMessage(AppLocaleStringResolver(context), "")),
+                                        screenStrings.get(R.string.webdav_operation_failed, error.toOneDriveUserMessage(AppLocaleStringResolver(context), "")),
                                         Toast.LENGTH_LONG
                                     ).show()
                                 }
@@ -727,7 +728,7 @@ fun OneDriveBackupScreen(
                                 }.onSuccess {
                                     loadDirectory(currentPath)
                                 }.onFailure { error ->
-                                    Toast.makeText(context, error.toOneDriveUserMessage(AppLocaleStringResolver(context), context.getString(R.string.webdav_operation_failed, "")), Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, error.toOneDriveUserMessage(AppLocaleStringResolver(context), screenStrings.get(R.string.webdav_operation_failed, "")), Toast.LENGTH_LONG).show()
                                 }
                                 creatingFolder = false
                             }
@@ -757,11 +758,11 @@ fun OneDriveBackupScreen(
                             coroutineScope.launch {
                                 backupHelper.deleteBackup(backup).fold(
                                     onSuccess = {
-                                        Toast.makeText(context, context.getString(R.string.backup_deleted), Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, screenStrings.get(R.string.backup_deleted), Toast.LENGTH_SHORT).show()
                                         refreshBackups()
                                     },
                                     onFailure = { error ->
-                                        Toast.makeText(context, context.getString(R.string.delete_failed, error.toOneDriveUserMessage(AppLocaleStringResolver(context), "")), Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, screenStrings.get(R.string.delete_failed, error.toOneDriveUserMessage(AppLocaleStringResolver(context), "")), Toast.LENGTH_LONG).show()
                                     }
                                 )
                             }

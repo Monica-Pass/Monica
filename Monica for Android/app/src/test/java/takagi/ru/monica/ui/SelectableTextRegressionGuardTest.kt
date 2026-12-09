@@ -25,15 +25,12 @@ class SelectableTextRegressionGuardTest {
         val source = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/screens/PasswordDetailScreen.kt"
         ).readText()
-        val notesCard = source.substringAfter("private fun NotesCard(notes: String)")
-            .substringBefore("private fun BoundNoteCard(")
-
-        assertTrue(
-            Regex(
-                "SelectionContainer\\s*\\{\\s*Text\\(\\s*text\\s*=\\s*notes",
-                RegexOption.DOT_MATCHES_ALL
-            ).containsMatchIn(notesCard)
-        )
+        for ((name, field) in listOf("NotesCard" to "notes", "CredentialDetailNoteContent" to "note")) {
+            val body = source.substringAfter("fun $name(", missingDelimiterValue = "").substringBefore("\n}")
+            assertTrue("Notes in $name must be selectable", Regex(
+                """SelectionContainer\s*\{\s*Text\(\s*(?:text\s*=\s*)?$field\s*,"""
+            ).containsMatchIn(body))
+        }
     }
 
     private fun projectFile(relativePath: String): File {

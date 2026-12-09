@@ -766,6 +766,7 @@ fun BlacklistManagementDialog(
     onPackageToggle: (String, Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val screenStrings = rememberScreenStrings()
     val coroutineScope = rememberCoroutineScope()
 
     var searchQuery by remember { mutableStateOf("") }
@@ -804,7 +805,7 @@ fun BlacklistManagementDialog(
         },
         title = {
             Text(
-                context.getString(R.string.autofill_blacklist_dialog_title),
+                stringResource(R.string.autofill_blacklist_dialog_title),
                 fontWeight = FontWeight.Bold
             )
         },
@@ -816,7 +817,7 @@ fun BlacklistManagementDialog(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = context.getString(R.string.autofill_blacklist_dialog_desc),
+                    text = stringResource(R.string.autofill_blacklist_dialog_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -826,7 +827,7 @@ fun BlacklistManagementDialog(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(context.getString(R.string.search_apps)) },
+                    placeholder = { Text(stringResource(R.string.search_apps)) },
                     leadingIcon = {
                         Icon(Icons.Filled.Search, contentDescription = null)
                     },
@@ -858,9 +859,9 @@ fun BlacklistManagementDialog(
                     ) {
                         Text(
                             text = if (searchQuery.isBlank()) {
-                                context.getString(R.string.autofill_blacklist_no_apps)
+                                screenStrings.get(R.string.autofill_blacklist_no_apps)
                             } else {
-                                context.getString(R.string.autofill_blacklist_no_match, searchQuery)
+                                screenStrings.get(R.string.autofill_blacklist_no_match, searchQuery)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -934,7 +935,7 @@ fun BlacklistManagementDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(context.getString(R.string.autofill_blacklist_dialog_done))
+                Text(stringResource(R.string.autofill_blacklist_dialog_done))
             }
         },
         shape = RoundedCornerShape(24.dp)
