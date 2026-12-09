@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.settings
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -7,17 +8,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,27 +34,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.lerp
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import takagi.ru.monica.R
@@ -68,6 +67,21 @@ import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 
 internal val SecurityAnalysisPullTriggerDistance = 72.dp
 internal val SecurityAnalysisPullMaxDistance = 112.dp
+
+private const val SecurityAnalysisPullEmblemTag = "settings_analysis_pull_emblem"
+private const val SecurityAnalysisPullTitleTag = "settings_analysis_pull_title"
+
+// Material 3 Expressive arc & spatial curves for reversible pull choreography.
+private val EmblemSizeEasing = CubicBezierEasing(0.40f, 0.0f, 0.30f, 1.0f)
+private val TitleArcXEasing = CubicBezierEasing(0.36f, 0.0f, 0.20f, 1.0f)
+private val TitleArcYEasing = CubicBezierEasing(0.27f, 0.38f, 0.30f, 1.0f)
+
+private const val SlotBackdrop = 0
+private const val SlotEmblem = 1
+private const val SlotTitle = 2
+private const val SlotCompactDescription = 3
+private const val SlotCompactChevron = 4
+private const val SlotExpandedHint = 5
 
 internal fun calculateSecurityAnalysisPullProgress(
     currentOffset: Float,
@@ -99,10 +113,19 @@ fun SecurityAnalysisPullCard(
         currentOffset = pullOffset,
         triggerDistance = triggerDistance
     )
-    val compactContentAlpha = (1f - progress * 1.8f).coerceIn(0f, 1f)
-    val expandedContentAlpha = ((progress - 0.18f) / 0.82f).coerceIn(0f, 1f)
-    val compactHeight = 88.dp
-    val expandedHeight = 236.dp
+    val compactIconSize = if (compactLayout) 22.dp else 25.dp
+
+    // Pure stateless functions of progress guarantee an identical reversible path on pull-up.
+    // Start moving immediately, but let the title leave the row before the shield crosses it.
+    val emblemXProgress = 0.08f * progress + 0.92f * smoothstep(0.25f, 1f, progress)
+    val emblemSizeProgress = if (motionEnabled) EmblemSizeEasing.transform(progress) else progress
+    val titleXProgress = if (motionEnabled) TitleArcXEasing.transform(progress) else progress
+    val titleYProgress = TitleArcYEasing.transform(progress)
+
+    val compactDescExit = smoothstep(0.0f, 0.24f, progress)
+    val compactDescAlpha = (1f - compactDescExit).coerceIn(0f, 1f)
+    val compactChevronExit = smoothstep(0.0f, 0.28f, progress)
+    val compactChevronAlpha = (1f - compactChevronExit).coerceIn(0f, 1f)
 
     val restingCornerRadius by animateDpAsState(
         targetValue = if (isPressed && motionEnabled) 22.dp else 28.dp,
@@ -114,8 +137,8 @@ fun SecurityAnalysisPullCard(
         animationSpec = if (motionEnabled) spring(dampingRatio = 0.75f, stiffness = 600f) else snap(),
         label = "analysisCardScale",
     )
-    val emblemRotation by animateFloatAsState(
-        targetValue = if (isPressed && motionEnabled) 8f else 0f,
+    val emblemPressRotation by animateFloatAsState(
+        targetValue = if (isPressed && motionEnabled && progress <= 0.001f) 8f else 0f,
         animationSpec = if (motionEnabled) spring(dampingRatio = 0.70f, stiffness = 520f) else snap(),
         label = "analysisEmblemRotation",
     )
@@ -138,6 +161,22 @@ fun SecurityAnalysisPullCard(
         colors.onPrimaryContainer,
         progress
     )
+    val emblemContainerColor = lerp(
+        colors.primaryContainer,
+        colors.primary.copy(alpha = 0.14f),
+        emblemSizeProgress
+    )
+
+    val compactTitleStyle = MaterialTheme.typography.titleLarge.copy(
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.2).sp,
+        textAlign = TextAlign.Center,
+    )
+    val expandedTitleStyle = MaterialTheme.typography.headlineSmall.copy(
+        fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center,
+    )
+    val currentIconSize = lerp(compactIconSize, 40.dp, emblemSizeProgress)
 
     val emblemShape = MaterialShapes.Sunny.toShape()
     val primaryBackdropShape = MaterialShapes.Clover4Leaf.toShape()
@@ -179,19 +218,29 @@ fun SecurityAnalysisPullCard(
                 .fillMaxWidth()
                 .background(Brush.horizontalGradient(gradientColors)),
             progress = progress,
-            compactHeight = compactHeight,
-            expandedHeight = expandedHeight,
-            showCompact = compactContentAlpha > 0.01f,
-            showExpanded = expandedContentAlpha > 0f,
+            emblemXProgress = emblemXProgress,
+            emblemSizeProgress = emblemSizeProgress,
+            titleXProgress = titleXProgress,
+            titleYProgress = titleYProgress,
+            compactLayout = compactLayout,
+            titleText = securityTitle,
+            compactTitleStyle = compactTitleStyle,
+            expandedTitleStyle = expandedTitleStyle,
+            showCompactDescription = compactDescAlpha > 0.005f,
+            showCompactChevron = compactChevronAlpha > 0.005f,
             backdrop = {
                 Box(Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .graphicsLayer {
-                                translationX = rtlSign * 24.dp.toPx()
-                                translationY = 14.dp.toPx()
-                                rotationZ = 14f * rtlSign
+                                val drift = if (motionEnabled) progress else 0f
+                                translationX = rtlSign * (24.dp.toPx() - 4.dp.toPx() * drift)
+                                translationY = 14.dp.toPx() + 6.dp.toPx() * drift
+                                rotationZ = (14f + 12f * drift) * rtlSign
+                                val scale = 1f + 0.08f * drift
+                                scaleX = scale
+                                scaleY = scale
                             }
                             .size(116.dp)
                             .background(
@@ -203,9 +252,10 @@ fun SecurityAnalysisPullCard(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .graphicsLayer {
-                                translationX = rtlSign * (-46).dp.toPx()
-                                translationY = (-18).dp.toPx()
-                                rotationZ = -12f * rtlSign
+                                val drift = if (motionEnabled) progress else 0f
+                                translationX = rtlSign * ((-46).dp.toPx() + 6.dp.toPx() * drift)
+                                translationY = (-18).dp.toPx() + 8.dp.toPx() * drift
+                                rotationZ = (-12f - 18f * drift) * rtlSign
                             }
                             .size(46.dp)
                             .background(
@@ -215,174 +265,347 @@ fun SecurityAnalysisPullCard(
                     )
                 }
             },
-            compact = {
-                Row(
+            emblem = {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = if (compactLayout) 14.dp else 18.dp,
-                            vertical = if (compactLayout) 16.dp else 18.dp,
-                        )
-                        .graphicsLayer {
-                            alpha = compactContentAlpha
-                            translationY = progress * -8.dp.toPx()
-                        },
-                    verticalAlignment = Alignment.CenterVertically
+                        .fillMaxSize()
+                        .testTag(SecurityAnalysisPullEmblemTag),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Surface(
+                    // Rotating the 12-petal Sunny halo by one 30-degree pitch keeps endpoint orientation identical.
+                    Box(
                         modifier = Modifier
-                            .size(if (compactLayout) 46.dp else 52.dp)
-                            .graphicsLayer { rotationZ = emblemRotation },
-                        shape = emblemShape,
-                        color = colors.primaryContainer,
-                        contentColor = colors.primary,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Shield,
-                                contentDescription = null,
-                                tint = colors.primary,
-                                modifier = Modifier.size(if (compactLayout) 22.dp else 25.dp),
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(if (compactLayout) 12.dp else 14.dp))
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Text(
-                            text = securityTitle,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.2).sp,
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val pullSpin = if (motionEnabled) 30f * emblemXProgress else 0f
+                                rotationZ = (emblemPressRotation + pullSpin) * rtlSign
+                            }
+                            .background(
+                                color = emblemContainerColor,
+                                shape = emblemShape,
                             ),
-                            color = foregroundColor,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier
+                            .size(currentIconSize)
+                            .graphicsLayer { rotationZ = emblemPressRotation * rtlSign },
+                    )
+                }
+            },
+            title = {
+                Text(
+                    text = securityTitle,
+                    style = lerp(compactTitleStyle, expandedTitleStyle, emblemSizeProgress),
+                    color = foregroundColor,
+                    modifier = Modifier.testTag(SecurityAnalysisPullTitleTag),
+                )
+            },
+            compactDescription = {
+                Text(
+                    text = securityDescription,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = compactDescAlpha
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    },
+                )
+            },
+            compactChevron = {
+                Surface(
+                    modifier = Modifier
+                        .size(if (compactLayout) 30.dp else 34.dp)
+                        .graphicsLayer {
+                            alpha = compactChevronAlpha
+                            if (motionEnabled) {
+                                val scale = lerpFloat(1f, 0.82f, compactChevronExit)
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = rtlSign * 8.dp.toPx() * compactChevronExit
+                            }
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        },
+                    shape = CircleShape,
+                    color = colors.onSurface.copy(alpha = if (isDark) 0.10f else 0.07f),
+                    contentColor = colors.onSurfaceVariant,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = colors.onSurfaceVariant,
                         )
-                        Text(
-                            text = securityDescription,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    Surface(
-                        modifier = Modifier.size(if (compactLayout) 30.dp else 34.dp),
-                        shape = CircleShape,
-                        color = colors.onSurface.copy(alpha = if (isDark) 0.10f else 0.07f),
-                        contentColor = colors.onSurfaceVariant,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = colors.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
             },
-            expanded = {
-                Column(
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
-                        .graphicsLayer {
-                            alpha = expandedContentAlpha
-                            val contentScale = 0.9f + 0.1f * progress
-                            scaleX = contentScale
-                            scaleY = contentScale
-                            translationY = (1f - progress) * 18.dp.toPx()
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Surface(
-                        modifier = Modifier.size(72.dp),
-                        shape = emblemShape,
-                        color = colors.primary.copy(alpha = 0.14f),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Shield,
-                                contentDescription = null,
-                                tint = colors.primary,
-                                modifier = Modifier.size(40.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = securityTitle,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = foregroundColor,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    SecurityAnalysisPullHint(
-                        pullHint = pullHint,
-                        releaseHint = releaseHint,
-                        isArmed = isArmed,
-                        color = foregroundColor.copy(alpha = 0.78f),
-                    )
-                }
+            expandedHint = {
+                SecurityAnalysisPullHint(
+                    pullHint = pullHint,
+                    releaseHint = releaseHint,
+                    isArmed = isArmed,
+                    color = foregroundColor.copy(alpha = 0.78f),
+                )
             },
         )
     }
 }
 
 /**
- * Measure both endpoints before laying out the current height. Fading in the
- * expanded content must never make its full measurement the current height.
+ * Measures both endpoints before laying out the current height, while driving a single shared
+ * emblem and single shared title continuously between their compact and expanded coordinates.
  */
 @Composable
 private fun SecurityAnalysisPullLayout(
     progress: Float,
-    compactHeight: Dp,
-    expandedHeight: Dp,
-    showCompact: Boolean,
-    showExpanded: Boolean,
+    emblemXProgress: Float,
+    emblemSizeProgress: Float,
+    titleXProgress: Float,
+    titleYProgress: Float,
+    compactLayout: Boolean,
+    titleText: String,
+    compactTitleStyle: TextStyle,
+    expandedTitleStyle: TextStyle,
+    showCompactDescription: Boolean,
+    showCompactChevron: Boolean,
     modifier: Modifier,
     backdrop: @Composable () -> Unit,
-    compact: @Composable () -> Unit,
-    expanded: @Composable () -> Unit,
+    emblem: @Composable () -> Unit,
+    title: @Composable () -> Unit,
+    compactDescription: @Composable () -> Unit,
+    compactChevron: @Composable () -> Unit,
+    expandedHint: @Composable () -> Unit,
 ) {
+    val textMeasurer = rememberTextMeasurer()
     Layout(
-        contents = listOf(backdrop, compact, expanded),
+        contents = listOf(
+            backdrop,
+            emblem,
+            title,
+            compactDescription,
+            compactChevron,
+            expandedHint,
+        ),
         modifier = modifier.clipToBounds(),
-    ) { (backdropMeasurables, compactMeasurables, expandedMeasurables), constraints ->
-        val naturalHeightConstraints = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
-        val compactPlaceable = compactMeasurables.single().measure(naturalHeightConstraints)
-        val expandedPlaceable = expandedMeasurables.single().measure(naturalHeightConstraints)
-        val width = constraints.constrainWidth(maxOf(compactPlaceable.width, expandedPlaceable.width))
-        val collapsed = constraints.constrainHeight(maxOf(compactHeight.roundToPx(), compactPlaceable.height))
+    ) { measurables, constraints ->
+        val hasBoundedWidth = constraints.hasBoundedWidth
+        val availableWidth = if (hasBoundedWidth) constraints.maxWidth else Constraints.Infinity
+
+        val compactHorizontalPaddingPx = (if (compactLayout) 14.dp else 18.dp).roundToPx()
+        val compactVerticalPaddingPx = (if (compactLayout) 16.dp else 18.dp).roundToPx()
+        val compactEmblemSizePx = (if (compactLayout) 46.dp else 52.dp).roundToPx()
+        val expandedEmblemSizePx = 72.dp.roundToPx()
+        val compactEmblemTextGapPx = (if (compactLayout) 12.dp else 14.dp).roundToPx()
+        val compactTitleDescGapPx = 3.dp.roundToPx()
+        val compactChevronGapPx = 10.dp.roundToPx()
+        val expandedHorizontalPaddingPx = 20.dp.roundToPx()
+        val expandedVerticalPaddingPx = 16.dp.roundToPx()
+        val expandedEmblemTitleGapPx = 16.dp.roundToPx()
+        val expandedTitleHintGapPx = 8.dp.roundToPx()
+
+        val chevronPlaceable = measurables[SlotCompactChevron].single().measure(
+            Constraints(
+                minWidth = 0,
+                maxWidth = availableWidth,
+                minHeight = 0,
+                maxHeight = Constraints.Infinity,
+            )
+        )
+
+        val rowTextMaxWidth = if (hasBoundedWidth) {
+            (
+                constraints.maxWidth -
+                    compactHorizontalPaddingPx * 2 -
+                    compactEmblemSizePx -
+                    compactEmblemTextGapPx -
+                    compactChevronGapPx -
+                    chevronPlaceable.width
+                ).coerceAtLeast(1)
+        } else {
+            Constraints.Infinity
+        }
+        val expandedContentMaxWidth = if (hasBoundedWidth) {
+            (constraints.maxWidth - expandedHorizontalPaddingPx * 2).coerceAtLeast(1)
+        } else {
+            Constraints.Infinity
+        }
+        // Give long titles more width when a narrow row would split them across several lines.
+        val rowTitle = textMeasurer.measure(
+            text = titleText,
+            style = compactTitleStyle,
+            constraints = Constraints(maxWidth = rowTextMaxWidth),
+        )
+        val stackedCompact = hasBoundedWidth && rowTitle.lineCount > 2
+        val compactTextColumnMaxWidth = if (stackedCompact) {
+            (constraints.maxWidth - compactHorizontalPaddingPx * 2).coerceAtLeast(1)
+        } else {
+            rowTextMaxWidth
+        }
+        val compactTitleSize = if (stackedCompact) {
+            textMeasurer.measure(
+                text = titleText,
+                style = compactTitleStyle,
+                constraints = Constraints(maxWidth = compactTextColumnMaxWidth),
+            ).size
+        } else {
+            rowTitle.size
+        }
+        // These endpoint measurements do not render another title. The shared node reflows
+        // into the expanded width without making the card's height depend on an intermediate wrap.
+        val expandedTitleSize = textMeasurer.measure(
+            text = titleText,
+            style = expandedTitleStyle,
+            constraints = Constraints(maxWidth = expandedContentMaxWidth),
+        ).size
+        val descriptionPlaceable = measurables[SlotCompactDescription].single().measure(
+            Constraints(
+                minWidth = 0,
+                maxWidth = compactTextColumnMaxWidth,
+                minHeight = 0,
+                maxHeight = Constraints.Infinity,
+            )
+        )
+        val hintPlaceable = measurables[SlotExpandedHint].single().measure(
+            Constraints(
+                minWidth = 0,
+                maxWidth = expandedContentMaxWidth,
+                minHeight = 0,
+                maxHeight = Constraints.Infinity,
+            )
+        )
+
+        val currentEmblemSizePx = lerpFloat(
+            compactEmblemSizePx.toFloat(),
+            expandedEmblemSizePx.toFloat(),
+            emblemSizeProgress
+        ).roundToInt().coerceAtLeast(1)
+        val emblemPlaceable = measurables[SlotEmblem].single().measure(
+            Constraints.fixed(currentEmblemSizePx, currentEmblemSizePx)
+        )
+
+        val compactTextBlockWidth = maxOf(compactTitleSize.width, descriptionPlaceable.width)
+        val compactNaturalWidth = compactHorizontalPaddingPx * 2 + compactEmblemSizePx +
+            compactEmblemTextGapPx + compactTextBlockWidth + compactChevronGapPx + chevronPlaceable.width
+        val expandedNaturalWidth = expandedHorizontalPaddingPx * 2 +
+            maxOf(expandedEmblemSizePx, expandedTitleSize.width, hintPlaceable.width)
+        val width = constraints.constrainWidth(
+            if (hasBoundedWidth) constraints.maxWidth else maxOf(compactNaturalWidth, expandedNaturalWidth)
+        )
+
+        val compactTextColumnHeight = compactTitleSize.height +
+            compactTitleDescGapPx +
+            descriptionPlaceable.height
+        val compactHeaderHeight = maxOf(compactEmblemSizePx, chevronPlaceable.height)
+        val compactStackGap = 8.dp.roundToPx()
+        val compactContentHeight = if (stackedCompact) {
+            compactHeaderHeight + compactStackGap + compactTextColumnHeight
+        } else {
+            maxOf(compactHeaderHeight, compactTextColumnHeight)
+        }
+        val compactNaturalHeight = compactContentHeight + compactVerticalPaddingPx * 2
+
+        val expandedStackHeight = expandedEmblemSizePx +
+            expandedEmblemTitleGapPx +
+            expandedTitleSize.height +
+            expandedTitleHintGapPx +
+            hintPlaceable.height
+        val expandedNaturalHeight = expandedStackHeight + expandedVerticalPaddingPx * 2
+
+        val collapsed = constraints.constrainHeight(maxOf(88.dp.roundToPx(), compactNaturalHeight))
         val fullyExpanded = constraints.constrainHeight(
-            maxOf(collapsed, expandedHeight.roundToPx(), expandedPlaceable.height)
+            maxOf(collapsed, 236.dp.roundToPx(), expandedNaturalHeight)
         )
         val height = collapsed + ((fullyExpanded - collapsed) * progress).roundToInt()
-        val backdropPlaceable = backdropMeasurables.single().measure(Constraints.fixed(width, height))
+        val backdropPlaceable = measurables[SlotBackdrop].single().measure(Constraints.fixed(width, height))
+        val titleMaxWidth = if (hasBoundedWidth) {
+            lerpFloat(compactTextColumnMaxWidth.toFloat(), expandedContentMaxWidth.toFloat(), progress).roundToInt()
+        } else {
+            Constraints.Infinity
+        }
+        val titlePlaceable = measurables[SlotTitle].single().measure(Constraints(maxWidth = titleMaxWidth))
+
+        // Compact endpoint coordinates (Start-relative; placeRelative handles RTL automatically).
+        val compactEmblemCenterX = compactHorizontalPaddingPx + compactEmblemSizePx / 2f
+        val compactContentTop = (collapsed - compactContentHeight) / 2f
+        val compactEmblemCenterY = if (stackedCompact) compactContentTop + compactHeaderHeight / 2f else collapsed / 2f
+        val compactTextStartX = if (stackedCompact) {
+            compactHorizontalPaddingPx
+        } else {
+            compactHorizontalPaddingPx + compactEmblemSizePx + compactEmblemTextGapPx
+        }
+        val compactTextColumnTop = if (stackedCompact) {
+            compactContentTop + compactHeaderHeight + compactStackGap
+        } else {
+            (collapsed - compactTextColumnHeight) / 2f
+        }
+        val compactTitleCenterX = compactTextStartX + compactTitleSize.width / 2f
+        val compactTitleCenterY = compactTextColumnTop + compactTitleSize.height / 2f
+        val compactChevronX = width - compactHorizontalPaddingPx - chevronPlaceable.width
+        val compactChevronY = (compactEmblemCenterY - chevronPlaceable.height / 2f).roundToInt()
+
+        // Expanded endpoint coordinates.
+        val expandedStackTop = (fullyExpanded - expandedStackHeight) / 2f
+        val expandedEmblemCenterX = width / 2f
+        val expandedEmblemCenterY = expandedStackTop + expandedEmblemSizePx / 2f
+        val expandedTitleTop = expandedStackTop + expandedEmblemSizePx + expandedEmblemTitleGapPx
+        val expandedTitleCenterX = width / 2f
+        val expandedTitleCenterY = expandedTitleTop + expandedTitleSize.height / 2f
+        val expandedHintX = ((width - hintPlaceable.width) / 2f).roundToInt()
+
+        // Shared emblem trajectory: when large fonts place compact emblem lower than expanded, lift early.
+        val emblemYProgress = if (expandedEmblemCenterY < compactEmblemCenterY) {
+            titleYProgress
+        } else {
+            progress
+        }
+        val emblemCenterX = lerpFloat(compactEmblemCenterX, expandedEmblemCenterX, emblemXProgress)
+        // A shallow lift keeps the shield clear of the title as the compact row becomes a stack.
+        val emblemLift = if (stackedCompact) 0f else 4f * progress * (1f - progress) * 8.dp.toPx()
+        val emblemCenterY = (lerpFloat(compactEmblemCenterY, expandedEmblemCenterY, emblemYProgress) - emblemLift)
+            .coerceAtLeast(emblemPlaceable.height / 2f)
+
+        // The measured box can change at a word wrap, but its center stays on the same path.
+        val titleHalfWidth = titlePlaceable.width / 2f
+        val titleHalfHeight = titlePlaceable.height / 2f
+        val titleCenterX = lerpFloat(compactTitleCenterX, expandedTitleCenterX, titleXProgress)
+            .coerceIn(titleHalfWidth, (width - titleHalfWidth).coerceAtLeast(titleHalfWidth))
+        val rawTitleCenterY = lerpFloat(compactTitleCenterY, expandedTitleCenterY, titleYProgress)
+        val titleCenterY = rawTitleCenterY.coerceIn(
+            titleHalfHeight, (height - titleHalfHeight).coerceAtLeast(titleHalfHeight),
+        )
+        val titleBottom = (titleCenterY + titleHalfHeight).roundToInt()
+        val hintY = titleBottom + expandedTitleHintGapPx
+        val hintRoom = height - hintY - hintPlaceable.height
+        val hintAlpha = smoothstep(0.42f, 0.92f, progress) *
+            smoothstep(0f, 12.dp.toPx(), hintRoom.toFloat())
 
         layout(width, height) {
             backdropPlaceable.placeRelative(0, 0)
-            if (showCompact) {
-                compactPlaceable.placeRelative(
-                    (width - compactPlaceable.width) / 2,
-                    (height - compactPlaceable.height) / 2,
-                )
+
+            if (showCompactDescription) {
+                descriptionPlaceable.placeRelative(compactTextStartX, titleBottom + compactTitleDescGapPx)
             }
-            if (showExpanded) {
-                expandedPlaceable.placeRelative(
-                    (width - expandedPlaceable.width) / 2,
-                    (height - expandedPlaceable.height) / 2,
-                )
+            if (showCompactChevron) {
+                chevronPlaceable.placeRelative(compactChevronX, compactChevronY)
             }
+            if (hintAlpha > 0f) {
+                hintPlaceable.placeRelativeWithLayer(expandedHintX, hintY) { alpha = hintAlpha }
+            }
+
+            // Place the single shared emblem and shared title on top of auxiliary copy.
+            emblemPlaceable.placeRelative(
+                (emblemCenterX - emblemPlaceable.width / 2f).roundToInt(),
+                (emblemCenterY - emblemPlaceable.height / 2f).roundToInt(),
+            )
+            titlePlaceable.placeRelative(
+                (titleCenterX - titlePlaceable.width / 2f).roundToInt(),
+                (titleCenterY - titlePlaceable.height / 2f).roundToInt(),
+            )
         }
     }
 }
@@ -401,14 +624,20 @@ private fun SecurityAnalysisPullHint(
             Text(pullHint, style = style, color = color, textAlign = TextAlign.Center)
             Text(releaseHint, style = style, color = color, textAlign = TextAlign.Center)
         },
-    ) { (pullMeasurable, releaseMeasurable), constraints ->
-        val pull = pullMeasurable.measure(constraints)
-        val release = releaseMeasurable.measure(constraints)
+    ) { measurables, constraints ->
+        val pull = measurables[0].measure(constraints)
+        val release = measurables[1].measure(constraints)
         val width = maxOf(pull.width, release.width)
         val height = maxOf(pull.height, release.height)
         val visible = if (isArmed) release else pull
-        layout(width, height) {
-            visible.placeRelative((width - visible.width) / 2, 0)
-        }
+        layout(width, height) { visible.placeRelative((width - visible.width) / 2, 0) }
     }
+}
+
+private fun lerpFloat(start: Float, stop: Float, fraction: Float): Float =
+    start + (stop - start) * fraction
+
+private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
