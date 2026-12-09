@@ -1,0 +1,1311 @@
+{
+  "verdict": "HOLD: whole release gates are red. Tested user workflows and documented upgrade pairs passed.",
+  "ordinaryCI": "https://github.com/Monica-Pass/Monica/actions/runs/48184345477",
+  "ordinaryTagLintCI": "https://github.com/Monica-Pass/Monica/actions/runs/48188061034",
+  "fdMetadataCI": "https://github.com/Monica-Pass/Monica-Fdroid/actions/runs/48183189452",
+  "fdStoreIndex": {
+    "url": "https://f-droid.org/api/v1/packages/takagi.ru.monica.fdroid",
+    "status": 200,
+    "suggested": 40,
+    "available": [
+      40,
+      38,
+      37
+    ]
+  },
+  "verifiedWith": "MuMu API 35 / x86_64, synthetic data. Ordinary ARM64 via native bridge; F-Droid local test R8 pair x86_64.",
+  "sources": {
+    "main": {
+      "source": "8e2ffb96d26323eb97bbcf269bbdc5a91c873ab4",
+      "tag": "93b6a36638526efa17c380cc0f2213ec190f2411",
+      "appTree": "7451b8d9578c54cbee21ad1430d1ae69e5b1bb71",
+      "changedSinceTag": 579,
+      "releaseTagURL": "https://github.com/Monica-Pass/Monica/releases/tag/V1.0.333",
+      "assetId": 832090553,
+      "publishedSha": "802830286a5ecda2bfa736dc03fd12ee1397c6c5a86782bf1df90ebe693160e0",
+      "candidateCIArtifact": 16229946707,
+      "candidateCIDigest": "sha256:9f8b9224be2db46bd3623123ccb581f030222115f6a3975d611d9534cb31325d",
+      "ciSha": "3701cf4813f1b0945b70146a795dcf95b11edd25f7bbb80821f14e64fd201018",
+      "signer": "ee18951f09e806c104dd85548d777176ae2bec0b202a0d44bc49b9fe3e0b33c1",
+      "bundledRuntimeProvenancePassed": true
+    },
+    "fd": {
+      "source": "96b8b7c769f7620c3fafdd9b578e6dd277d68e81",
+      "tag": "f8a60c4d9b25862348740650827c7f01ce707dd2",
+      "appTree": "714c4a475d1164f2cbc1c155f824e80ea7250568",
+      "changedSinceTag": 575,
+      "releaseTagURL": "https://github.com/Monica-Pass/Monica-Fdroid/releases/tag/v1.0.333",
+      "upstreamReleaseAssets": 0,
+      "metadataScriptTests": 6,
+      "fossGuardInspection": {
+        "sourceCoordinatesChecked": [
+          "com.google.android.gms:play-services-auth",
+          "com.google.mlkit:barcode-scanning",
+          "credentials-play-services-auth",
+          "androidx.credentials.providerevents",
+          "com.microsoft.identity.client:msal",
+          "com.google.firebase",
+          "com.microsoft.appcenter"
+        ],
+        "excludedManifestBridges": 2,
+        "cloudUnsupportedStubsPresent": true,
+        "decoder": "ZXing with current three-argument constructor",
+        "prebuiltFilesInNativeSourceSets": 0,
+        "verifiedVendoredBuildInputs": 185,
+        "sourceManifestSHA256": "26186c1f49a80abf7824cd8433c5ee871503aadada9569ab476fe4f47f6d1c49",
+        "scope": "Selected source, binding and packaging boundaries; not a full transitive license audit."
+      }
+    }
+  },
+  "editions": {
+    "main": {
+      "repo": "Monica",
+      "head": "8e2ffb96d26323eb97bbcf269bbdc5a91c873ab4",
+      "link": "https://github.com/Monica-Pass/Monica/commit/8e2ffb96d26323eb97bbcf269bbdc5a91c873ab4",
+      "upgrade": {
+        "original": {
+          "package": "takagi.ru.monica",
+          "code": "12",
+          "version": "1.0.333-26120412-01",
+          "abis": [
+            "arm64-v8a"
+          ],
+          "sha256": "802830286a5ecda2bfa736dc03fd12ee1397c6c5a86782bf1df90ebe693160e0",
+          "signer": "ee18951f09e806c104dd85548d777176ae2bec0b202a0d44bc49b9fe3e0b33c1",
+          "r8": true
+        },
+        "candidate": {
+          "package": "takagi.ru.monica",
+          "code": "12",
+          "version": "1.0.334-26120912-01",
+          "abis": [
+            "arm64-v8a"
+          ],
+          "sha256": "3701cf4813f1b0945b70146a795dcf95b11edd25f7bbb80821f14e64fd201018",
+          "signer": "ee18951f09e806c104dd85548d777176ae2bec0b202a0d44bc49b9fe3e0b33c1",
+          "r8": true
+        },
+        "inPlace": true,
+        "installedIdentityAndFirstInstallTimeRetained": true,
+        "oldMasterPassword": true,
+        "oldRecordReadModifiedAndReread": true,
+        "newRecordWrittenAndReread": true,
+        "backupOnlyRecordConfirmedAbsentBeforeReplacement": true,
+        "oldEncryptedBackupSuccessfullyImported": true,
+        "threeRecordContentsVerifiedInNewProcess": true,
+        "originalDeviceStateRestored": true,
+        "storeOrDistributionIdentityVerified": true
+      },
+      "applicationJVM": {
+        "passed": 3873,
+        "failed": 59,
+        "skipped": 10,
+        "total": 3942,
+        "freshXML": 689
+      },
+      "modules": {
+        "kotpass": {
+          "tests": 11,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "hyperos-hooks": {
+          "tests": 9,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "mdbx-engine": {}
+      },
+      "baselineJVM": {
+        "tests": 3554,
+        "failures": 60,
+        "errors": 0,
+        "skipped": 10
+      },
+      "baselineOutcomeOfEveryCurrentFailure": [
+        {
+          "test": "takagi.ru.monica.localization.ClassicalChineseResourceCoverageTest#technicalIdentifiersUrlsAndNumbersRemainIntact",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.localization.ClassicalChineseResourceCoverageTest#everyTranslatableResourceHasTheSameStructureAndArguments",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.localization.LocaleResourceCoverageTest#protocolsAndTechnicalNamesMustNotBeTranslated",
+          "tagStatus": "failed",
+          "category": "NoSuchElementException"
+        },
+        {
+          "test": "takagi.ru.monica.localization.LocaleResourceCoverageTest#taiwanIncludesEveryCurrentResourceWithItsOriginalFormatContract",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.localization.LocaleResourceCoverageTest#everyLocaleIncludesEveryTranslatableResourceAcrossAllModules",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.perf.AppCompilationPerformanceGuardTest#generatorCoversStartupAndPrimaryAuthenticatedSurfaces",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.repository.MdbxAndroidIntegrationGuardTest#passkeyCreateAndMoveUseMdbxAwarePersistencePaths",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.repository.MdbxAndroidIntegrationGuardTest#vaultV2MoveSheetPersistsPasskeysThroughRepositoryAwareUpdate",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.repository.MdbxAndroidIntegrationGuardTest#passkeyBatchMdbxBindingPreservesFolderId",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.repository.MdbxAutofillReaderTest#urlRulesDistinguishMissingFromInvalidAndDuplicateMetadata",
+          "tagStatus": "passed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.repository.MdbxBatchOperationRegressionGuardTest#mixedPasswordPageRoutesSupportedMdbxItemsThroughBatchEntryPoints",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.security.BiometricUnlockRegressionGuardTest#compatDataEncryptionDoesNotUsePredictableMasterKeyString",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.security.BiometricUnlockRegressionGuardTest#monicaCiphertextDetectionRequiresExplicitPrefix",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.security.BiometricUnlockRegressionGuardTest#productionTotpItemDataParsingIsCentralizedInResolver",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.security.BiometricUnlockRegressionGuardTest#pageSwitchHotPathsDoNotRunAuthOrBitwardenSyncWorkOnMainThread",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.security.LocalPasswordKdfTest#bothNewProfilesRewrapTheSameMdkAndKeepExistingRecordCiphertextUsable",
+          "tagStatus": "failed",
+          "category": "BitwardenKdfMemoryException"
+        },
+        {
+          "test": "takagi.ru.monica.security.LocalPasswordKdfTest#allProfilesMatchIndependentUnicodeWhitespaceAndBothSaltLengthVectors",
+          "tagStatus": "failed",
+          "category": "BitwardenKdfMemoryException"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamBoundaryGuardTest#steamPageSupportsQrScanSmoothProgressAndBulkSelection",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamBoundaryGuardTest#steamPageUsesMonicaTopBarAndLocalizedMenuInsteadOfWideTabs",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamBoundaryGuardTest#steamConfirmationPageUsesSlimSwipeSelectionLayout",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamBoundaryGuardTest#exportDataPageCanExportPlainSteamMaFiles",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamExternalVaultStorageGuardTest#externalStoresUseMarkerAndRealMaFileAttachments",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamLoginImportServiceGuardTest#steamLoginImportAllowsCodeOrApprovalAndOptionalRemark",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.CardWalletSwipeActionsGuardTest#walletCardsReuseSwipeDeleteAndSelectionWithoutConflictingWithReorder",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.icons.InstalledIconPackParserTest#malformedCatalogDoesNotReturnAPartialSuccess",
+          "tagStatus": "failed",
+          "category": "Exception"
+        },
+        {
+          "test": "takagi.ru.monica.ui.icons.InstalledIconPackParserTest#readsAppFilterFallbackWithoutTreatingDecorationAsAnIcon",
+          "tagStatus": "failed",
+          "category": "RuntimeException"
+        },
+        {
+          "test": "takagi.ru.monica.ui.icons.InstalledIconPackParserTest#readsDrawableCatalogAndIgnoresCategoriesAndDuplicates",
+          "tagStatus": "failed",
+          "category": "RuntimeException"
+        },
+        {
+          "test": "takagi.ru.monica.ui.LandscapeSafeAreaRegressionGuardTest#existingTopAndBottomInsetsRemainOwnedByWideNavigationRailAndContent",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.PasswordBatchAttachmentTransferRegressionGuardTest#movingPasswordsKeepsAttachmentsBeforeRemovingRemoteSources",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.PasswordAccountLabelRegressionGuardTest#accountLabelStaysConsistentWhenUsernameSeparationIsDisabled",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.PasswordEditorIdentityRegressionGuardTest#newModeNeverPassesRememberedIdsToTheSavePipeline",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.SelectableTextRegressionGuardTest#passwordDetailNotesAreSelectableInViewMode",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.SteamMarketSensitiveActionGuardTest#protectedExecutorRequiresMasterPasswordOrStrongBiometricSuccess",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.SteamMarketSensitiveActionGuardTest#accountOrSectionChangesDiscardPendingAuthorization",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.SteamMiniProfileBackgroundGuardTest#featureIsOffByDefaultAndWiredThroughExtensions",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.theme.SystemBarContrastRegressionGuardTest#composeThemeKeepsTransparentNavigationBarAcrossThemeChanges",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.TotpSwipeSelectionRegressionGuardTest#swipeActionsSupportsIndependentSwipeDirections",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.WideMainContentInsetsGuardTest#wideContentHostConsumesTopSystemInsetWithoutMovingNavigationRail",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.VersionMetadataRegressionGuardTest#system version uses complete build while version code remains frozen",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxGitHistoryHasObjectVersionsDiffAndRevert",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxDatabaseViewsExposePathNavigationAndSyncAction",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#webDavBackupScreenManualCreateSharesCoordinatorQueue",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxManagerLivesUnderDatabaseBackupAndUsesStandalonePages",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#addPasswordAuthenticatorKeyFieldHasInlineScanAction",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#detailScreenUsesResolvedGroupMembersEvenWhenReplicaGroupIdExists",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#inlineTotpPreviewMatchesSimplePasswordPreviewAndKeepsCountdownInSync",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#normalPasswordPageShowsBatchTransferInQuickStatusBar",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxPasswordRefreshRescuesLocalRowsInsteadOfDeletingThem",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#deletingPasswordBoundAuthenticatorWarnsAndStillDeletesPersistedTotp",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#webDavBackupsUseMonicaLocalContentScope",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxHistoryAndSnapshotViewsUseStaleWhileRevalidateCache",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxBatchMutationsKeepDirectLocalWriteContract",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxMoveAndCopySurfacesExposeAndPersistFolderTargets",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#normalPasswordPageRunsBatchDeleteThroughQuickStatusBar",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxSnapshotRollbackAppliesExactSnapshotStateWithoutOrphanRescue",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxSecureItemsKeepStableReplicaIdsAcrossRefresh",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxBatchMoveAndCopyUseSingleCommitBatchPaths",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#webDavMonicaConfigBackupIncludesSecurityAutofillAndBlacklistSettings",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.PasswordDisplayDeduplicationRegressionTest#generatorDoesNotBlockSavingAnIdenticalPassword",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        }
+      ],
+      "currentFailuresByBaselineOutcome": {
+        "failed": 58,
+        "passed": 1
+      },
+      "newFailingMethodsSinceUIIntegration": [],
+      "beforeUIFailuresNoLongerFailing": [
+        "takagi.ru.monica.lansync.DeviceManualSyncTest#cancellation_interrupts_a_snapshot_wait_and_does_not_replay_a_queued_sync"
+      ],
+      "devices": {
+        "repeatedCore": {
+          "sync": 85,
+          "storage": 19,
+          "editor": 17,
+          "system": 24,
+          "mdbx-secondary": 12
+        },
+        "currentCoreDistinct": 157,
+        "priorUIOnSameApplicationAndTestAPKs": 72,
+        "additionalCryptoAndLocale": 11,
+        "supplementaryNativeMethods": [
+          "takagi.ru.monica.lansync.NearbyMetadataAssetsInstrumentedTest#native_to_room_to_another_native_vault_forwards_real_metadata_files",
+          "takagi.ru.monica.lansync.NearbySyncNativeInstrumentedTest#receiveOnlyDoesNotSendVaultArtifactsOrContentKey",
+          "takagi.ru.monica.lansync.NearbySyncNativeInstrumentedTest#receiveOnlyListenerDoesNotRequireOrSendVaultArtifactsOrContentKey",
+          "takagi.ru.monica.repository.PasskeyMdbxTransferTest#nativeRandomIdentityUnknownExtensionsAndColdReadSurviveMove",
+          "takagi.ru.monica.repository.PasskeyMdbxTransferTest#unavailableMismatchedBoundAndRestrictedKeysLeaveBothStoresUntouched"
+        ],
+        "coreOverlappingUI": 11,
+        "distinctMethods": 234
+      },
+      "supplementaryHostJVM": {
+        "lanNativeJNI": {
+          "selected": 38,
+          "passed": 38,
+          "sha256": "f0028ce93d93b4a15539e8be86706e72eb68a60966e19d0f0c19a828186c1732"
+        },
+        "nativeMDBX": {
+          "selected": 3,
+          "passed": 0,
+          "skipped": 0,
+          "failures": [
+            [
+              "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#projection_keeps_known_algorithms",
+              "java.lang.IllegalStateException"
+            ],
+            [
+              "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#native_legacy_cache_is_derived_and_real_mismatch_is_identified",
+              "java.lang.IllegalStateException"
+            ],
+            [
+              "takagi.ru.monica.lansync.DeviceSelectedDatabaseTest#local_default_ignores_other_vaults_and_selected_target_is_isolated",
+              "takagi.ru.monica.lansync.LanSyncException"
+            ]
+          ],
+          "sha256": "e21653cd6421487fe69d5f672839ce6082e87f6e0eded172f74c51adab9c889d",
+          "selectedDatabaseDiagnostic": {
+            "operation": "mdbx_revision_2",
+            "underlyingExceptionType": "IllegalStateException",
+            "observedThrowSite": "takagi.ru.monica.repository.MdbxOperationJournal$Companion#source:140"
+          }
+        },
+        "windowsFileIdentityProbe": "sun.nio.fs.WindowsFileSystemProvider fileKeyIsNull=true",
+        "linuxFileIdentityProbe": "sun.nio.fs.LinuxFileSystemProvider fileKeyIsNull=false",
+        "linuxMDBX": {
+          "selected": 3,
+          "originalPassed": [
+            "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#projection_keeps_known_algorithms"
+          ],
+          "originalFailed": [
+            [
+              "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#native_legacy_cache_is_derived_and_real_mismatch_is_identified",
+              "java.lang.IllegalStateException"
+            ],
+            [
+              "takagi.ru.monica.lansync.DeviceSelectedDatabaseTest#local_default_ignores_other_vaults_and_selected_target_is_isolated",
+              "java.lang.IllegalStateException"
+            ]
+          ],
+          "withForegroundPassed": [
+            "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#projection_keeps_known_algorithms",
+            "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#native_legacy_cache_is_derived_and_real_mismatch_is_identified",
+            "takagi.ru.monica.lansync.DeviceSelectedDatabaseTest#local_default_ignores_other_vaults_and_selected_target_is_isolated"
+          ],
+          "withForegroundFailed": [],
+          "withForegroundSkipped": [],
+          "engineSHA256": "a982aca6dd885800199ced089e7b790ab0604a8ae6dbd12f480ab0ba7f7efd34",
+          "jniSHA256": "ad5b9cb205e38695a265067d42f8a7b1da5d243e3bf79a78854c1f7a058a0920",
+          "jdk": "openjdk version \"17.0.21.1\" 2026-11-17",
+          "sameCandidateWorkerClasspathSHA256": "1f460d32a31960d6de6a456f8c3d320886c282fad391fe4f79b23c83f1305d2c"
+        }
+      },
+      "unchangedHeapKdfRechecks": 2,
+      "nativePayloadRuleProbe": 11,
+      "lint": {
+        "counts": {
+          "Hint": 2,
+          "Warning": 2040,
+          "Error": 651
+        },
+        "rules": {
+          "MissingPermission": 1,
+          "NewApi": 5,
+          "WrongConstant": 1,
+          "NonObservableLocale": 7,
+          "RestrictedApi": 36,
+          "ContextCastToActivity": 1,
+          "LocalContextConfigurationRead": 7,
+          "LocalContextGetResourceValueCall": 593
+        },
+        "candidateSourceLocationsChangedSince333": [
+          {
+            "path": "src/main/java/takagi/ru/monica/viewmodel/MdbxListTransfer.kt",
+            "line": 247,
+            "rule": "RestrictedApi"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSettingsScreen.kt",
+            "line": 275,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/CloudBackupComponents.kt",
+            "line": 861,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/LocalKeePassOneDriveBrowser.kt",
+            "line": 128,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/LocalKeePassOneDriveBrowser.kt",
+            "line": 288,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/LocalKeePassWebDavBrowser.kt",
+            "line": 200,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/LocalKeePassWebDavBrowser.kt",
+            "line": 233,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/LocalKeePassWebDavBrowser.kt",
+            "line": 680,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/NativeTokenBatchMoveSheet.kt",
+            "line": 81,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 57,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 185,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/SettingsScreen.kt",
+            "line": 527,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/passkey/TrustedBrowsersActivity.kt",
+            "line": 138,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt",
+            "line": 4638,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt",
+            "line": 4684,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt",
+            "line": 647,
+            "rule": "LocalContextGetResourceValueCall"
+          }
+        ],
+        "candidateSourceLocationsChangedByUI": [
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 57,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 185,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/SettingsScreen.kt",
+            "line": 527,
+            "rule": "LocalContextGetResourceValueCall"
+          }
+        ],
+        "referenceErrorsParsed": 651,
+        "exactPriorDiagnosticCount": 642,
+        "changedExpressions": [
+          {
+            "path": "src/main/java/takagi/ru/monica/viewmodel/MdbxListTransfer.kt",
+            "line": 247,
+            "rule": "RestrictedApi"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSettingsScreen.kt",
+            "line": 275,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/LocalKeePassOneDriveBrowser.kt",
+            "line": 128,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/LocalKeePassOneDriveBrowser.kt",
+            "line": 288,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 57,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt",
+            "line": 4684,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt",
+            "line": 647,
+            "rule": "LocalContextGetResourceValueCall"
+          }
+        ],
+        "unmatchedInTagReport": [
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 185,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/passkey/TrustedBrowsersActivity.kt",
+            "line": 138,
+            "rule": "LocalContextGetResourceValueCall"
+          }
+        ]
+      },
+      "localizationContract": {
+        "newMissingOrFormatDifferences": [],
+        "unchangedDifferences": 3
+      }
+    },
+    "fd": {
+      "repo": "Monica-Fdroid",
+      "head": "96b8b7c769f7620c3fafdd9b578e6dd277d68e81",
+      "link": "https://github.com/Monica-Pass/Monica-Fdroid/commit/96b8b7c769f7620c3fafdd9b578e6dd277d68e81",
+      "upgrade": {
+        "original": {
+          "package": "takagi.ru.monica.folderbackupreleasefd20261126",
+          "code": "41",
+          "version": "1.0.333",
+          "abis": [
+            "x86_64"
+          ],
+          "sha256": "e6122c617cd03659503c0b5ea6ea74b12f9a837fb75db059735240b83004976f",
+          "signer": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+          "r8": true
+        },
+        "candidate": {
+          "package": "takagi.ru.monica.folderbackupreleasefd20261126",
+          "code": "42",
+          "version": "1.0.334",
+          "abis": [
+            "x86_64"
+          ],
+          "sha256": "2c38657b1a81adc1c7577b35e6f5fc9d9ebc49f856bd59f6f1d658735ed85e95",
+          "signer": "6e1c4c795d062b74c28c3d4fa13833a71deef19f6501e917ee6b3df60797a4b0",
+          "r8": true
+        },
+        "inPlace": true,
+        "installedIdentityAndFirstInstallTimeRetained": true,
+        "oldMasterPassword": true,
+        "oldRecordReadModifiedAndReread": true,
+        "newRecordWrittenAndReread": true,
+        "backupOnlyRecordConfirmedAbsentBeforeReplacement": true,
+        "oldEncryptedBackupSuccessfullyImported": true,
+        "threeRecordContentsVerifiedInNewProcess": true,
+        "originalDeviceStateRestored": true,
+        "storeOrDistributionIdentityVerified": false
+      },
+      "applicationJVM": {
+        "passed": 3868,
+        "failed": 62,
+        "skipped": 10,
+        "total": 3940,
+        "freshXML": 688
+      },
+      "modules": {
+        "kotpass": {
+          "tests": 11,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "hyperos-hooks": {
+          "tests": 9,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "mdbx-engine": {}
+      },
+      "baselineJVM": {
+        "tests": 3558,
+        "failures": 63,
+        "errors": 0,
+        "skipped": 10
+      },
+      "baselineOutcomeOfEveryCurrentFailure": [
+        {
+          "test": "takagi.ru.monica.fdroid.FossBuildBoundaryGuardTest#native runtimes are built from vendored source",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.fdroid.FossBuildBoundaryGuardTest#proprietary service bridges stay outside the fdroid build",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.localization.ClassicalChineseResourceCoverageTest#technicalIdentifiersUrlsAndNumbersRemainIntact",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.localization.ClassicalChineseResourceCoverageTest#everyTranslatableResourceHasTheSameStructureAndArguments",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.localization.LocaleResourceCoverageTest#protocolsAndTechnicalNamesMustNotBeTranslated",
+          "tagStatus": "failed",
+          "category": "NoSuchElementException"
+        },
+        {
+          "test": "takagi.ru.monica.localization.LocaleResourceCoverageTest#taiwanIncludesEveryCurrentResourceWithItsOriginalFormatContract",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.localization.LocaleResourceCoverageTest#everyLocaleIncludesEveryTranslatableResourceAcrossAllModules",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.perf.AppCompilationPerformanceGuardTest#generatorCoversStartupAndPrimaryAuthenticatedSurfaces",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.repository.MdbxAndroidIntegrationGuardTest#passkeyCreateAndMoveUseMdbxAwarePersistencePaths",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.repository.MdbxAndroidIntegrationGuardTest#vaultV2MoveSheetPersistsPasskeysThroughRepositoryAwareUpdate",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.repository.MdbxAndroidIntegrationGuardTest#passkeyBatchMdbxBindingPreservesFolderId",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.repository.MdbxAutofillReaderTest#urlRulesDistinguishMissingFromInvalidAndDuplicateMetadata",
+          "tagStatus": "passed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.repository.MdbxBatchOperationRegressionGuardTest#mixedPasswordPageRoutesSupportedMdbxItemsThroughBatchEntryPoints",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.security.BiometricUnlockRegressionGuardTest#compatDataEncryptionDoesNotUsePredictableMasterKeyString",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.security.BiometricUnlockRegressionGuardTest#monicaCiphertextDetectionRequiresExplicitPrefix",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.security.BiometricUnlockRegressionGuardTest#productionTotpItemDataParsingIsCentralizedInResolver",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.security.BiometricUnlockRegressionGuardTest#pageSwitchHotPathsDoNotRunAuthOrBitwardenSyncWorkOnMainThread",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.security.LocalPasswordKdfTest#bothNewProfilesRewrapTheSameMdkAndKeepExistingRecordCiphertextUsable",
+          "tagStatus": "failed",
+          "category": "BitwardenKdfMemoryException"
+        },
+        {
+          "test": "takagi.ru.monica.security.LocalPasswordKdfTest#allProfilesMatchIndependentUnicodeWhitespaceAndBothSaltLengthVectors",
+          "tagStatus": "failed",
+          "category": "BitwardenKdfMemoryException"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamBoundaryGuardTest#steamPageSupportsQrScanSmoothProgressAndBulkSelection",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamBoundaryGuardTest#steamPageUsesMonicaTopBarAndLocalizedMenuInsteadOfWideTabs",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamBoundaryGuardTest#steamConfirmationPageUsesSlimSwipeSelectionLayout",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamBoundaryGuardTest#exportDataPageCanExportPlainSteamMaFiles",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamExternalVaultStorageGuardTest#externalStoresUseMarkerAndRealMaFileAttachments",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.steam.SteamLoginImportServiceGuardTest#steamLoginImportAllowsCodeOrApprovalAndOptionalRemark",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.CardWalletSwipeActionsGuardTest#walletCardsReuseSwipeDeleteAndSelectionWithoutConflictingWithReorder",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.icons.InstalledIconPackParserTest#malformedCatalogDoesNotReturnAPartialSuccess",
+          "tagStatus": "failed",
+          "category": "Exception"
+        },
+        {
+          "test": "takagi.ru.monica.ui.icons.InstalledIconPackParserTest#readsAppFilterFallbackWithoutTreatingDecorationAsAnIcon",
+          "tagStatus": "failed",
+          "category": "RuntimeException"
+        },
+        {
+          "test": "takagi.ru.monica.ui.icons.InstalledIconPackParserTest#readsDrawableCatalogAndIgnoresCategoriesAndDuplicates",
+          "tagStatus": "failed",
+          "category": "RuntimeException"
+        },
+        {
+          "test": "takagi.ru.monica.ui.LandscapeSafeAreaRegressionGuardTest#existingTopAndBottomInsetsRemainOwnedByWideNavigationRailAndContent",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.PasswordBatchAttachmentTransferRegressionGuardTest#movingPasswordsKeepsAttachmentsBeforeRemovingRemoteSources",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.PasswordAccountLabelRegressionGuardTest#accountLabelStaysConsistentWhenUsernameSeparationIsDisabled",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.screens.PasswordEditorIdentityRegressionGuardTest#newModeNeverPassesRememberedIdsToTheSavePipeline",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.SelectableTextRegressionGuardTest#passwordDetailNotesAreSelectableInViewMode",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.SteamMarketSensitiveActionGuardTest#protectedExecutorRequiresMasterPasswordOrStrongBiometricSuccess",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.SteamMarketSensitiveActionGuardTest#accountOrSectionChangesDiscardPendingAuthorization",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.SteamMiniProfileBackgroundGuardTest#featureIsOffByDefaultAndWiredThroughExtensions",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.theme.SystemBarContrastRegressionGuardTest#composeThemeKeepsTransparentNavigationBarAcrossThemeChanges",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.TotpSwipeSelectionRegressionGuardTest#swipeActionsSupportsIndependentSwipeDirections",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.ui.WideMainContentInsetsGuardTest#wideContentHostConsumesTopSystemInsetWithoutMovingNavigationRail",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.versioning.FrozenVersionCodeGuardTest#fdroid version code matches synchronized release",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.VersionMetadataRegressionGuardTest#fdroid version metadata remains static and reproducible",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxGitHistoryHasObjectVersionsDiffAndRevert",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxDatabaseViewsExposePathNavigationAndSyncAction",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#webDavBackupScreenManualCreateSharesCoordinatorQueue",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxManagerLivesUnderDatabaseBackupAndUsesStandalonePages",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#addPasswordAuthenticatorKeyFieldHasInlineScanAction",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#detailScreenUsesResolvedGroupMembersEvenWhenReplicaGroupIdExists",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#inlineTotpPreviewMatchesSimplePasswordPreviewAndKeepsCountdownInSync",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#normalPasswordPageShowsBatchTransferInQuickStatusBar",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxPasswordRefreshRescuesLocalRowsInsteadOfDeletingThem",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#deletingPasswordBoundAuthenticatorWarnsAndStillDeletesPersistedTotp",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#webDavBackupsUseMonicaLocalContentScope",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxHistoryAndSnapshotViewsUseStaleWhileRevalidateCache",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxBatchMutationsKeepDirectLocalWriteContract",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxMoveAndCopySurfacesExposeAndPersistFolderTargets",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#normalPasswordPageRunsBatchDeleteThroughQuickStatusBar",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxSnapshotRollbackAppliesExactSnapshotStateWithoutOrphanRescue",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxSecureItemsKeepStableReplicaIdsAcrossRefresh",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#mdbxBatchMoveAndCopyUseSingleCommitBatchPaths",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.MultiPasswordSaveRegressionGuardTest#webDavMonicaConfigBackupIncludesSecurityAutofillAndBlacklistSettings",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        },
+        {
+          "test": "takagi.ru.monica.viewmodel.PasswordDisplayDeduplicationRegressionTest#generatorDoesNotBlockSavingAnIdenticalPassword",
+          "tagStatus": "failed",
+          "category": "AssertionError"
+        }
+      ],
+      "currentFailuresByBaselineOutcome": {
+        "failed": 61,
+        "passed": 1
+      },
+      "newFailingMethodsSinceUIIntegration": [],
+      "beforeUIFailuresNoLongerFailing": [],
+      "devices": {
+        "repeatedCore": {
+          "sync": 85,
+          "storage": 19,
+          "editor": 17,
+          "system": 24,
+          "mdbx-secondary": 12
+        },
+        "currentCoreDistinct": 157,
+        "priorUIOnSameApplicationAndTestAPKs": 72,
+        "additionalCryptoAndLocale": 11,
+        "supplementaryNativeMethods": [
+          "takagi.ru.monica.lansync.NearbyMetadataAssetsInstrumentedTest#native_to_room_to_another_native_vault_forwards_real_metadata_files",
+          "takagi.ru.monica.lansync.NearbySyncNativeInstrumentedTest#receiveOnlyDoesNotSendVaultArtifactsOrContentKey",
+          "takagi.ru.monica.lansync.NearbySyncNativeInstrumentedTest#receiveOnlyListenerDoesNotRequireOrSendVaultArtifactsOrContentKey",
+          "takagi.ru.monica.repository.PasskeyMdbxTransferTest#nativeRandomIdentityUnknownExtensionsAndColdReadSurviveMove",
+          "takagi.ru.monica.repository.PasskeyMdbxTransferTest#unavailableMismatchedBoundAndRestrictedKeysLeaveBothStoresUntouched"
+        ],
+        "coreOverlappingUI": 11,
+        "distinctMethods": 234
+      },
+      "supplementaryHostJVM": {
+        "lanNativeJNI": {
+          "selected": 38,
+          "passed": 38,
+          "sha256": "f0028ce93d93b4a15539e8be86706e72eb68a60966e19d0f0c19a828186c1732"
+        },
+        "nativeMDBX": {
+          "selected": 3,
+          "passed": 0,
+          "skipped": 0,
+          "failures": [
+            [
+              "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#projection_keeps_known_algorithms",
+              "java.lang.IllegalStateException"
+            ],
+            [
+              "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#native_legacy_cache_is_derived_and_real_mismatch_is_identified",
+              "java.lang.IllegalStateException"
+            ],
+            [
+              "takagi.ru.monica.lansync.DeviceSelectedDatabaseTest#local_default_ignores_other_vaults_and_selected_target_is_isolated",
+              "takagi.ru.monica.lansync.LanSyncException"
+            ]
+          ],
+          "sha256": "e21653cd6421487fe69d5f672839ce6082e87f6e0eded172f74c51adab9c889d",
+          "selectedDatabaseDiagnostic": {
+            "operation": "mdbx_revision_2",
+            "underlyingExceptionType": "IllegalStateException",
+            "observedThrowSite": "takagi.ru.monica.repository.MdbxOperationJournal$Companion#source:140"
+          }
+        },
+        "windowsFileIdentityProbe": "sun.nio.fs.WindowsFileSystemProvider fileKeyIsNull=true",
+        "linuxFileIdentityProbe": "sun.nio.fs.LinuxFileSystemProvider fileKeyIsNull=false",
+        "linuxMDBX": {
+          "selected": 3,
+          "originalPassed": [
+            "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#projection_keeps_known_algorithms"
+          ],
+          "originalFailed": [
+            [
+              "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#native_legacy_cache_is_derived_and_real_mismatch_is_identified",
+              "java.lang.IllegalStateException"
+            ],
+            [
+              "takagi.ru.monica.lansync.DeviceSelectedDatabaseTest#local_default_ignores_other_vaults_and_selected_target_is_isolated",
+              "java.lang.IllegalStateException"
+            ]
+          ],
+          "withForegroundPassed": [
+            "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#projection_keeps_known_algorithms",
+            "takagi.ru.monica.lansync.DeviceNativePasskeyPreparationTest#native_legacy_cache_is_derived_and_real_mismatch_is_identified",
+            "takagi.ru.monica.lansync.DeviceSelectedDatabaseTest#local_default_ignores_other_vaults_and_selected_target_is_isolated"
+          ],
+          "withForegroundFailed": [],
+          "withForegroundSkipped": [],
+          "engineSHA256": "a982aca6dd885800199ced089e7b790ab0604a8ae6dbd12f480ab0ba7f7efd34",
+          "jniSHA256": "ad5b9cb205e38695a265067d42f8a7b1da5d243e3bf79a78854c1f7a058a0920",
+          "jdk": "openjdk version \"17.0.21.1\" 2026-11-17",
+          "sameCandidateWorkerClasspathSHA256": "37bb034c56a70b68f823d16dea471f75242cfaf9a4291dda28439f2636be07cb"
+        }
+      },
+      "unchangedHeapKdfRechecks": 2,
+      "nativePayloadRuleProbe": 11,
+      "lint": {
+        "counts": {
+          "Hint": 2,
+          "Warning": 2066,
+          "Error": 649,
+          "Fatal": 2
+        },
+        "rules": {
+          "MissingPermission": 1,
+          "NewApi": 5,
+          "WrongConstant": 1,
+          "NonObservableLocale": 7,
+          "RestrictedApi": 36,
+          "ContextCastToActivity": 1,
+          "LocalContextConfigurationRead": 7,
+          "LocalContextGetResourceValueCall": 591,
+          "ExtraTranslation": 2
+        },
+        "candidateSourceLocationsChangedSince333": [
+          {
+            "path": "src/main/java/takagi/ru/monica/viewmodel/MdbxListTransfer.kt",
+            "line": 247,
+            "rule": "RestrictedApi"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSettingsScreen.kt",
+            "line": 275,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/CloudBackupComponents.kt",
+            "line": 861,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/LocalKeePassWebDavBrowser.kt",
+            "line": 200,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/LocalKeePassWebDavBrowser.kt",
+            "line": 233,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/LocalKeePassWebDavBrowser.kt",
+            "line": 680,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/NativeTokenBatchMoveSheet.kt",
+            "line": 81,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 57,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 185,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/SettingsScreen.kt",
+            "line": 527,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/passkey/TrustedBrowsersActivity.kt",
+            "line": 138,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt",
+            "line": 4638,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt",
+            "line": 4684,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt",
+            "line": 664,
+            "rule": "LocalContextGetResourceValueCall"
+          }
+        ],
+        "candidateSourceLocationsChangedByUI": [
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 57,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 185,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/SettingsScreen.kt",
+            "line": 527,
+            "rule": "LocalContextGetResourceValueCall"
+          }
+        ],
+        "referenceErrorsParsed": 651,
+        "exactPriorDiagnosticCount": 644,
+        "changedExpressions": [
+          {
+            "path": "src/main/java/takagi/ru/monica/viewmodel/MdbxListTransfer.kt",
+            "line": 247,
+            "rule": "RestrictedApi"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/bitwarden/ui/BitwardenSettingsScreen.kt",
+            "line": 275,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 57,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/vaultv2/VaultV2Pane.kt",
+            "line": 4684,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/screens/WebDavBackupScreen.kt",
+            "line": 664,
+            "rule": "LocalContextGetResourceValueCall"
+          }
+        ],
+        "unmatchedInTagReport": [
+          {
+            "path": "src/main/java/takagi/ru/monica/ui/components/PasswordQrBarcodePreview.kt",
+            "line": 185,
+            "rule": "LocalContextGetResourceValueCall"
+          },
+          {
+            "path": "src/main/java/takagi/ru/monica/passkey/TrustedBrowsersActivity.kt",
+            "line": 138,
+            "rule": "LocalContextGetResourceValueCall"
+          }
+        ]
+      },
+      "localizationContract": {
+        "newMissingOrFormatDifferences": [],
+        "unchangedDifferences": 3
+      }
+    }
+  }
+}
