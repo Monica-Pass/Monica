@@ -1,5 +1,7 @@
 # Android 1.0.334：保留新界面后的修复验收
 
+后续变更：本报告的 Argon2 低内存结果属于当时的候选包。未发布的本地主密码 Argon2id 路径现已移除，见[PBKDF2 与升级复验](local-pbkdf-only-334.md)。
+
 普通版与 canonical F-Droid 的完整应用 JVM 和 lint 均已通过。两版均从 333 原地覆盖到这次的 334 混淆候选，原主密码、旧记录修改、新增、333 加密备份恢复和冷启动读回通过。普通版使用正式发行签名；F-Droid 使用从 canonical 源码构建的同签名测试对照包。
 
 候选：[普通版提交](https://github.com/Monica-Pass/Monica/commit/3efadf01e11a53537852d994909eebf5af042e3c)、[F-Droid 提交](https://github.com/Monica-Pass/Monica-Fdroid/commit/c952dedad680869b45b1e3e97393a148a8a63cbf)。普通版的[签名构建](https://github.com/Monica-Pass/Monica/actions/runs/48243102915)只生成校验产物。本次验收没有创建标签或发布版本。后续只改测试准备步骤的提交：[普通版](https://github.com/Monica-Pass/Monica/commit/042a60dca4ea133406f745e5e836fa7d7ebf8fba)、[F-Droid](https://github.com/Monica-Pass/Monica-Fdroid/commit/ffc05979b01507f361c8285aa0c7fbda4cbaf99b)。
