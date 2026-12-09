@@ -81,7 +81,7 @@ class BitwardenWriteMappingTest {
         val report = MappingDegradationReport.collect(
             mapping = mapping,
             target = BitwardenTarget,
-            entries = listOf(entry.id to entry.title),
+            entries = listOf(entry),
             presentRolesByEntry = mapOf(entry.id to EntryFieldPresence.modelRoles(entry)),
         )
 

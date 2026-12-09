@@ -36,15 +36,15 @@ data class MappingDegradationReport(val degradations: List<MappingDegradation>) 
         fun collect(
             mapping: VaultWriteMapping,
             target: VaultWriteTarget,
-            entries: List<Pair<Long, String>>,
+            entries: List<takagi.ru.monica.data.PasswordEntry>,
             presentRolesByEntry: Map<Long, Set<EntryFieldRole>>,
         ): MappingDegradationReport {
-            val records = entries.flatMap { (entryId, title) ->
-                val present = presentRolesByEntry[entryId].orEmpty()
+            val records = entries.flatMap { entry ->
+                val present = presentRolesByEntry[entry.id].orEmpty()
                 present.mapNotNull { role ->
-                    when (mapping.outcome(role)) {
+                    when (mapping.outcome(role, entry)) {
                         is FieldOutcome.Channel, FieldOutcome.DeclaredDrop -> null
-                        FieldOutcome.Notice -> MappingDegradation(entryId, title, role, target)
+                        FieldOutcome.Notice -> MappingDegradation(entry.id, entry.title, role, target)
                     }
                 }
             }

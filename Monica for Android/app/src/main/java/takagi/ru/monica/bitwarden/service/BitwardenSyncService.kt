@@ -873,7 +873,7 @@ class BitwardenSyncService(
                 bitwardenRevisionDate = cipher.revisionDate,
                 bitwardenCipherType = cipher.type,
                 bitwardenLocalModified = false
-            )
+            ).withBitwardenEmojiIcon(BitwardenEmojiIcon.readWire(cipher.fields, symmetricKey))
         } catch (e: Exception) {
             android.util.Log.e(TAG, "Failed to convert cipher: ${e.message}")
             return null
@@ -964,7 +964,7 @@ class BitwardenSyncService(
                 bitwardenFolderId = cipher.folderId,
                 bitwardenRevisionDate = cipher.revisionDate,
                 bitwardenLocalModified = false
-            )
+            ).withBitwardenEmojiIcon(BitwardenEmojiIcon.readWire(cipher.fields, symmetricKey))
         } catch (e: Exception) {
             android.util.Log.e(TAG, "Failed to update entry from cipher: ${e.message}")
             return null
@@ -1969,12 +1969,13 @@ class BitwardenSyncService(
         val remoteApiFields = remoteFields.orEmpty()
         val remotePlainFields = remoteApiFields.map { field ->
             BitwardenPlainCustomField(
-                name = decryptOrPlain(field.name, symmetricKey)?.trim(),
+                name = decryptOrPlain(field.name, symmetricKey)?.let { if (field.type == BitwardenEmojiIcon.BOOLEAN_TYPE) it else it.trim() },
                 value = decryptOrPlain(field.value, symmetricKey),
                 type = field.type,
                 linkedId = field.linkedId
             )
         }
+        BitwardenEmojiIcon.read(remotePlainFields) // Reject ambiguous marker sets before mutating either side.
         val localUserFields = loadPasswordCustomFields(entry.id)
         val outgoingUserFields = if (initialized) {
             localUserFields
@@ -1994,11 +1995,13 @@ class BitwardenSyncService(
             symmetricKey = symmetricKey,
             userFieldsOverride = outgoingUserFields
         ).orEmpty()
-        val localSystemFieldNames = buildPasswordSystemFields(entry).mapTo(linkedSetOf()) { it.name }
+        val localSystemFieldNames = buildPasswordSystemFields(entry)
+            .filterNot { it.type == BitwardenEmojiIcon.BOOLEAN_TYPE }.mapTo(linkedSetOf()) { it.name }
         val preservedIndexes = BitwardenPasswordCustomFieldAdapter.remoteIndexesToPreserveForUpload(
             remote = remotePlainFields,
             local = outgoingUserFields,
             localSystemFieldNames = localSystemFieldNames,
+            replaceEmoji = BitwardenEmojiIcon.hasLocalChoice(entry),
             initialized = initialized
         )
         val preservedRemote = remoteApiFields.filterIndexed { index, _ -> index in preservedIndexes }
@@ -2123,13 +2126,17 @@ class BitwardenSyncService(
                         val merge = BitwardenPasswordCustomFieldAdapter.mergeIncoming(
                             local = localFields.filterNot { it.name == ruleName },
                             remote = remoteFields.filterNot { it.name == ruleName }, sameRevision = true)
-                        val rebound = current.copy(bitwardenCipherId = matched.id, bitwardenFolderId = matched.folderId,
+                        val localIcon = BitwardenEmojiIcon.fromEntry(current)
+                        val remoteIcon = BitwardenEmojiIcon.readWire(matched.fields, key)
+                        if (localIcon != null && remoteIcon != null && localIcon != remoteIcon) return@withTransaction false
+                        val iconPending = BitwardenEmojiIcon.hasLocalChoice(current) && localIcon != remoteIcon
+                        val rebound = (if (iconPending) current else current.withBitwardenEmojiIcon(remoteIcon)).copy(bitwardenCipherId = matched.id, bitwardenFolderId = matched.folderId,
                             bitwardenRevisionDate = matched.revisionDate, bitwardenCipherType = matched.type,
                             bitwardenLocalModified = true, updatedAt = Date())
                         passwordEntryDao.update(rebound)
                         replacePasswordCustomFields(current.id, merge.fields + desiredRule)
                         val historyPending = passwordHistoryStore.reconcileRebound(current.id, matched, key, historySession)
-                        passwordEntryDao.update(rebound.copy(bitwardenLocalModified = merge.needsUpload || rulesPending || historyPending))
+                        passwordEntryDao.update(rebound.copy(bitwardenLocalModified = merge.needsUpload || rulesPending || historyPending || iconPending))
                         cipherSourceStore.accept(identifiedVault, matched, matched.revisionDate)
                         currentCoroutineContext().ensureActive()
                         requireCurrent()

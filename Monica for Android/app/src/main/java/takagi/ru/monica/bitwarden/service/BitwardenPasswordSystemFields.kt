@@ -56,6 +56,7 @@ internal fun buildPasswordSystemFields(entry: PasswordEntry): List<PasswordPlain
         addField("monica_ssh_format", ssh.format)
     }
 
+    BitwardenEmojiIcon.fromEntry(entry)?.let { fields += it.uploadField() }
     if (entry.loginType.equals(LOGIN_TYPE_SSH_KEY, ignoreCase = true)) {
         SshKeyDataCodec.decode(entry.sshKeyData)?.let(::addSshKeyFields)
         addField("monica_login_type", LOGIN_TYPE_SSH_KEY)

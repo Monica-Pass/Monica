@@ -28,6 +28,9 @@ class ReviewedTransferDialogTest {
     /** Drive the real prompt and the same pre-write function called by the list. Inspect the file,
      * not the Room projection, before showing the prompt and after the decision. */
     private fun exercise(choice: Choice) = runBlocking {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        assertTrue(takagi.ru.monica.security.SecureStorageStartup.prepareForEntry(context) is
+            takagi.ru.monica.security.SecureStartupResult.Ready)
         val f = TransferFixture()
         val repo = DatabaseManagerRepository(f.context)
         val model = PasswordViewModel(

@@ -79,7 +79,7 @@ fun collectEntryMappingDegradationReport(
     val declared = MappingDegradationReport.collect(
         mapping = mapping,
         target = writeTarget,
-        entries = sources.map { it.id to it.title },
+        entries = sources,
         presentRolesByEntry = presentRolesByEntry,
     )
     val additional = sources.flatMap { entry ->

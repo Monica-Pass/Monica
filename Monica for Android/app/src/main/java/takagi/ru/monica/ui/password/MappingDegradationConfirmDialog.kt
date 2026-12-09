@@ -244,7 +244,7 @@ fun MappingDegradationConfirmDialog(
         // A wrap-content window otherwise recenters independently of the detail height animation.
         modifier = Modifier.fillMaxSize(),
         properties = DialogProperties(
-            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn,
+            securePolicy = takagi.ru.monica.ui.components.rememberOverlaySecurePolicy(),
             dismissOnBackPress = true,
             dismissOnClickOutside = true,
             usePlatformDefaultWidth = false,

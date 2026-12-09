@@ -53,6 +53,11 @@ object BitwardenWriteMapping : VaultWriteMapping {
 
     override val target: VaultWriteTarget = BitwardenTarget
 
+    override fun outcome(role: EntryFieldRole, entry: takagi.ru.monica.data.PasswordEntry): FieldOutcome =
+        if (role == EntryFieldRole.ICON && BitwardenEmojiIcon.fromEntry(entry) != null)
+            Channel(BitwardenEmojiIcon.FIELD_PREFIX, Protection.ENCRYPTED)
+        else outcome(role)
+
     override val declarations: Map<EntryFieldRole, FieldOutcome> = mapOf(
         EntryFieldRole.TITLE to Channel("cipher name", Protection.PLAINTEXT),
         EntryFieldRole.USERNAME to Channel("login.username", Protection.PLAINTEXT),

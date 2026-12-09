@@ -58,7 +58,7 @@ class SyntheticTargetDispatchTest {
         val report = MappingDegradationReport.collect(
             mapping = registry.requireMappingFor(SyntheticVaultTarget),
             target = SyntheticVaultTarget,
-            entries = listOf(entry.id to entry.title),
+            entries = listOf(entry),
             presentRolesByEntry = mapOf(
                 entry.id to setOf(
                     EntryFieldRole.TITLE,

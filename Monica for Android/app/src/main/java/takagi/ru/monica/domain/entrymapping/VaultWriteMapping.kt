@@ -16,6 +16,9 @@ interface VaultWriteMapping {
     /** 逐角色结局声明，键必须为 [EntryFieldRole].entries 全集。 */
     val declarations: Map<EntryFieldRole, FieldOutcome>
 
+    /** Some channels depend on the concrete representation, e.g. a Unicode icon vs a local file. */
+    fun outcome(role: EntryFieldRole, entry: takagi.ru.monica.data.PasswordEntry): FieldOutcome = outcome(role)
+
     /** 查询角色结局；未声明即注册缺陷，直接失败而非静默兜底。 */
     fun outcome(role: EntryFieldRole): FieldOutcome = declarations.getValue(role)
 }

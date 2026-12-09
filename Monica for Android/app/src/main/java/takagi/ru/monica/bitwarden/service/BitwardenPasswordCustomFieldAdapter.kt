@@ -120,11 +120,18 @@ internal object BitwardenPasswordCustomFieldAdapter {
         remote: List<BitwardenPlainCustomField>,
         local: List<MonicaPlainCustomField>,
         localSystemFieldNames: Set<String>,
-        initialized: Boolean
+        initialized: Boolean,
+        replaceEmoji: Boolean = false,
     ): Set<Int> {
         val remainingLocalOccurrences = local.groupingBy { it }.eachCount().toMutableMap()
         return buildSet {
             remote.forEachIndexed { index, field ->
+                // Replace/remove only our typed marker. A text/hidden/linked field with the
+                // very same name is independent user data and follows normal occurrence rules.
+                if (BitwardenEmojiIcon.fromField(field) != null) {
+                    if (!replaceEmoji) add(index)
+                    return@forEachIndexed
+                }
                 val name = field.name
                 if (!name.isNullOrBlank() && name in localSystemFieldNames) {
                     return@forEachIndexed

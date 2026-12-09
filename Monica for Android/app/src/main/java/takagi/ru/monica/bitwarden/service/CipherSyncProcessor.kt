@@ -267,12 +267,18 @@ class CipherSyncProcessor(
                 android.util.Log.i(TAG, "CIPHER_ROUTE id=${cipher.id} type=${cipher.type} hasSshKey=${cipher.sshKey != null} fieldsCount=${cipher.fields?.size ?: 0}")
             }
 
+            suspend fun emojiFor(existing: PasswordEntry?): BitwardenEmojiIcon? {
+                if (hasUnreadableCustomFields || existing?.bitwardenLocalModified == true) return null
+                return BitwardenEmojiIcon.readWire(cipher.fields, effectiveKey) ?: existing?.let {
+                    removedEmojiFromPreviousRevision(vault, cipher, it, symmetricKey, organizationKeys)
+                }
+            }
             val syncResult = when (cipher.type) {
-                1 -> syncLoginCipher(vault, projection, effectiveKey, serverDeletedAt, serverArchivedAt, hasUnreadableCustomFields)
+                1 -> syncLoginCipher(vault, projection, effectiveKey, serverDeletedAt, serverArchivedAt, hasUnreadableCustomFields, ::emojiFor)
                 2 -> syncSecureNoteCipher(vault, cipher, effectiveKey, serverDeletedAt)
                 3 -> syncCardCipher(vault, cipher, effectiveKey, serverDeletedAt)
                 4 -> syncIdentityCipher(vault, cipher, effectiveKey, serverDeletedAt)
-                5 -> syncSshKeyCipher(vault, cipher, effectiveKey, serverDeletedAt, serverArchivedAt)
+                5 -> syncSshKeyCipher(vault, cipher, effectiveKey, serverDeletedAt, serverArchivedAt, ::emojiFor)
                 else -> CipherSyncResult.Skipped("Unknown cipher type: ${cipher.type}")
             }
             if (historySession != null && (syncResult is CipherSyncResult.Added || syncResult is CipherSyncResult.Updated ||
@@ -305,6 +311,25 @@ class CipherSyncProcessor(
         }
     }
     
+    private suspend fun removedEmojiFromPreviousRevision(
+        vault: BitwardenVault, cipher: CipherApiResponse, existing: PasswordEntry, vaultKey: SymmetricCryptoKey,
+        organizationKeys: Map<String, SymmetricCryptoKey>,
+    ): BitwardenEmojiIcon? {
+        // Before this channel existed, even a synced login could have a device-only emoji.
+        // A missing field is a deletion only if the previously accepted source owned this icon.
+        val localIcon = BitwardenEmojiIcon.fromEntry(existing) ?: return null
+        val revision = existing.bitwardenRevisionDate ?: return null
+        if (revision == cipher.revisionDate || vault.userId.isNullOrBlank()) return null
+        val session = passwordHistoryStore.captureSession(vault.id)
+        val previous = BitwardenCipherSourceStore(context).read(vault, cipher.id, revision) {
+            passwordHistoryStore.isSessionCurrent(session)
+        } ?: return null
+        return BitwardenCipherKeyResolver.withCipherKey(previous, vaultKey, TAG, organizationKeys) { key ->
+            BitwardenEmojiIcon.readWire(BitwardenCipherDocument.project(previous, key).fields, key)
+                ?.takeIf { it == localIcon }?.copy(enabled = false)
+        }
+    }
+
     /**
      * 同步 Login 类型 Cipher (Type 1)
      * 可能是: Password, TOTP, 或 Passkey
@@ -315,9 +340,10 @@ class CipherSyncProcessor(
         symmetricKey: SymmetricCryptoKey,
         serverDeletedAt: Date?,
         serverArchivedAt: Date?,
-        hasUnreadableCustomFields: Boolean
+        hasUnreadableCustomFields: Boolean,
+        emojiFor: suspend (PasswordEntry?) -> BitwardenEmojiIcon?,
     ): CipherSyncResult {
-        val passwordResult = syncPasswordCipher(vault, cipher, symmetricKey, serverDeletedAt, serverArchivedAt, hasUnreadableCustomFields)
+        val passwordResult = syncPasswordCipher(vault, cipher, symmetricKey, serverDeletedAt, serverArchivedAt, hasUnreadableCustomFields, emojiFor)
         val passwordRemoteUnchanged =
             passwordResult is CipherSyncResult.Skipped && passwordResult.reason == SKIP_REMOTE_UNCHANGED
         val supplementalResult = when {
@@ -350,7 +376,8 @@ class CipherSyncProcessor(
         symmetricKey: SymmetricCryptoKey,
         serverDeletedAt: Date?,
         serverArchivedAt: Date?,
-        hasUnreadableCustomFields: Boolean
+        hasUnreadableCustomFields: Boolean,
+        emojiFor: suspend (PasswordEntry?) -> BitwardenEmojiIcon?,
     ): CipherSyncResult {
         val login = cipher.login ?: return CipherSyncResult.Skipped("No login data")
         val isServerDeleted = serverDeletedAt != null
@@ -365,6 +392,7 @@ class CipherSyncProcessor(
             return CipherSyncResult.Skipped("Local delete wins")
         }
 
+        val emoji = emojiFor(existing)
         val decryptedFields = decryptCustomFields(cipher.fields, symmetricKey)
         val remoteUserFields = BitwardenLoginUriRules.fromRemote(
             BitwardenPasswordCustomFieldAdapter.extractUserFields(decryptedFields.map { it.toPlainField() }),
@@ -395,7 +423,7 @@ class CipherSyncProcessor(
 
         val remoteUnchanged = existing != null &&
             shouldSkipPasswordRemoteSync(existing, cipher, serverDeletedAt, serverArchivedAt) &&
-            !passwordCustomFieldsChanged && !incomingCustomFieldMerge.needsUpload
+            !passwordCustomFieldsChanged && !incomingCustomFieldMerge.needsUpload && emoji?.changes(existing) != true
         if (remoteUnchanged && !hasUnreadableCustomFields) {
             passwordCustomFieldSyncState.markInitialized(vault.id, cipher.id)
             return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
@@ -507,7 +535,7 @@ class CipherSyncProcessor(
                 isArchived = serverArchivedAt != null,
                 archivedAt = serverArchivedAt
             )
-            val newEntryId = passwordEntryDao.insert(newEntry)
+            val newEntryId = passwordEntryDao.insert(newEntry.withBitwardenEmojiIcon(emoji))
             replacePasswordCustomFields(newEntryId, remoteUserFields)
             passwordCustomFieldSyncState.markInitialized(vault.id, cipher.id)
             return CipherSyncResult.Added
@@ -548,7 +576,7 @@ class CipherSyncProcessor(
                         bitwardenFolderId = cipher.folderId,
                         bitwardenRevisionDate = cipher.revisionDate,
                         bitwardenLocalModified = false
-                    )
+                    ).withBitwardenEmojiIcon(emoji)
                 )
                 replacePasswordCustomFields(existing.id, incomingCustomFieldMerge.fields)
                 passwordCustomFieldSyncState.markInitialized(vault.id, cipher.id)
@@ -615,7 +643,7 @@ class CipherSyncProcessor(
                 // 如果服务端丢失了 SSH 数据，标记为本地修改以触发重新上传
                 bitwardenLocalModified = serverLostSshData || incomingCustomFieldMerge.needsUpload
             )
-            passwordEntryDao.update(updated)
+            passwordEntryDao.update(updated.withBitwardenEmojiIcon(emoji))
             if (passwordCustomFieldsChanged) {
                 replacePasswordCustomFields(existing.id, incomingCustomFieldMerge.fields)
             }
@@ -778,7 +806,8 @@ class CipherSyncProcessor(
         cipher: CipherApiResponse,
         symmetricKey: SymmetricCryptoKey,
         serverDeletedAt: Date?,
-        serverArchivedAt: Date?
+        serverArchivedAt: Date?,
+        emojiFor: suspend (PasswordEntry?) -> BitwardenEmojiIcon?,
     ): CipherSyncResult {
         val sshKey = cipher.sshKey ?: return CipherSyncResult.Skipped("No SSH key data")
         val isServerDeleted = serverDeletedAt != null
@@ -791,7 +820,8 @@ class CipherSyncProcessor(
         if (existing != null && hasPendingDelete && !isServerDeleted) {
             return CipherSyncResult.Skipped("Local delete wins")
         }
-        if (existing != null && shouldSkipPasswordRemoteSync(
+        val emoji = emojiFor(existing)
+        if (existing != null && emoji?.changes(existing) != true && shouldSkipPasswordRemoteSync(
                 existing = existing,
                 cipher = cipher,
                 serverDeletedAt = serverDeletedAt,
@@ -835,7 +865,7 @@ class CipherSyncProcessor(
                     deletedAt = serverDeletedAt,
                     isArchived = serverArchivedAt != null,
                     archivedAt = serverArchivedAt
-                )
+                ).withBitwardenEmojiIcon(emoji)
             )
             replacePasswordCustomFields(newEntryId, userFields)
             passwordCustomFieldSyncState.markInitialized(vault.id, cipher.id)
@@ -870,7 +900,7 @@ class CipherSyncProcessor(
                 bitwardenRevisionDate = cipher.revisionDate,
                 bitwardenCipherType = 5,
                 bitwardenLocalModified = false
-            )
+            ).withBitwardenEmojiIcon(emoji)
         )
         replacePasswordCustomFields(existing.id, userFields)
         passwordCustomFieldSyncState.markInitialized(vault.id, cipher.id)
