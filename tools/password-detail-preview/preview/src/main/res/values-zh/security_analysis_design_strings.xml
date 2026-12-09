@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sec_design_title">安全分析</string>
+    <string name="sec_design_back">返回</string>
+    <string name="sec_design_refresh">刷新分析</string>
+    <string name="sec_design_retry">重试</string>
+
+    <string name="sec_design_analyzing_title">正在分析密码库</string>
+    <string name="sec_design_analyzing_percent">%1$d%%</string>
+
+    <string name="sec_design_scope_section">分析范围</string>
+
+    <string name="sec_design_score_denom">/ 100</string>
+    <string name="sec_design_score_out_of_100">安全评分 %1$d 分，满分 100</string>
+    <string name="sec_design_score_good">防护良好</string>
+    <string name="sec_design_score_fair">仍可改进</string>
+    <string name="sec_design_score_attention">需要处理</string>
+    <string name="sec_design_affected_items">涉及 %1$d 条记录</string>
+    <string name="sec_design_no_affected_items">暂无待处理记录</string>
+    <string name="sec_design_scored_passwords">已评估 %1$d 条密码</string>
+
+    <string name="sec_design_strength_title">密码强度分布</string>
+    <string name="sec_design_strength_weak">弱</string>
+    <string name="sec_design_strength_medium">中等</string>
+    <string name="sec_design_strength_strong">强</string>
+    <string name="sec_design_strength_very_strong">非常强</string>
+    <string name="sec_design_strength_less_than_one" formatted="false">&lt;1%</string>
+    <string name="sec_design_strength_percent">%1$d%%</string>
+    <string name="sec_design_chart_description">密码强度分布：弱 %1$d 条，中等 %2$d 条，强 %3$d 条，非常强 %4$d 条。</string>
+
+    <string name="sec_design_empty_title">暂无可分析的密码</string>
+    <string name="sec_design_empty_body">在当前数据库添加密码，或切换到其他分析范围后即可查看安全评估。</string>
+    <string name="sec_design_empty_action">开始分析</string>
+
+    <string name="sec_design_findings_section">安全检查项</string>
+    <string name="sec_design_issue_compromised_title">泄露密码</string>
+    <string name="sec_design_issue_compromised_sub">在已知数据泄露记录中出现</string>
+    <string name="sec_design_issue_compromised_clear">未发现已泄露密码</string>
+
+    <string name="sec_design_issue_reused_title">重复密码</string>
+    <string name="sec_design_issue_reused_groups">涉及 %1$d 组重复</string>
+    <string name="sec_design_issue_reused_sub_fallback">多个账号共用了相同密码</string>
+    <string name="sec_design_issue_reused_clear">所有密码均为唯一</string>
+
+    <string name="sec_design_issue_no_2fa_title">未启用 2FA</string>
+    <string name="sec_design_issue_no_2fa_sub">支持两步验证但尚未开启</string>
+    <string name="sec_design_issue_no_2fa_clear">支持的账号均已开启</string>
+
+    <string name="sec_design_issue_passkey_title">可用通行密钥</string>
+    <string name="sec_design_issue_passkey_sub">网站已支持，尚未启用</string>
+    <string name="sec_design_issue_passkey_clear">暂无待升级通行密钥</string>
+
+    <string name="sec_design_issue_urls_title">重复 URL</string>
+    <string name="sec_design_issue_urls_groups">涉及 %1$d 组相同网址</string>
+    <string name="sec_design_issue_urls_sub_fallback">多条记录指向相同网站</string>
+    <string name="sec_design_issue_urls_clear">未发现重复网址</string>
+
+    <string name="sec_design_auto_section">偏好设置</string>
+    <string name="sec_design_auto_title">自动分析</string>
+    <string name="sec_design_auto_subtitle">密码库变动时自动分析；关闭后仅手动刷新。</string>
+</resources>

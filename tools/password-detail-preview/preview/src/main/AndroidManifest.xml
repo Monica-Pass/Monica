@@ -5,5 +5,6 @@
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
         <activity android:name="design.monica.details.support.SupportPreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="design.monica.details.securityanalysis.SecurityAnalysisPreviewActivity" android:exported="true" />
     </application>
 </manifest>

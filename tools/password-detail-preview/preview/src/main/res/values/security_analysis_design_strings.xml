@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sec_design_title">Security analysis</string>
+    <string name="sec_design_back">Back</string>
+    <string name="sec_design_refresh">Refresh analysis</string>
+    <string name="sec_design_retry">Retry</string>
+
+    <string name="sec_design_analyzing_title">Analyzing vault</string>
+    <string name="sec_design_analyzing_percent">%1$d%%</string>
+
+    <string name="sec_design_scope_section">Analysis scope</string>
+
+    <string name="sec_design_score_denom">/ 100</string>
+    <string name="sec_design_score_out_of_100">Security score %1$d out of 100</string>
+    <string name="sec_design_score_good">Good protection</string>
+    <string name="sec_design_score_fair">Can be improved</string>
+    <string name="sec_design_score_attention">Needs attention</string>
+    <string name="sec_design_affected_items">%1$d unique items need attention</string>
+    <string name="sec_design_no_affected_items">No items need attention</string>
+    <string name="sec_design_scored_passwords">%1$d passwords scored</string>
+
+    <string name="sec_design_strength_title">Password strength</string>
+    <string name="sec_design_strength_weak">Weak</string>
+    <string name="sec_design_strength_medium">Medium</string>
+    <string name="sec_design_strength_strong">Strong</string>
+    <string name="sec_design_strength_very_strong">Very strong</string>
+    <string name="sec_design_strength_less_than_one" formatted="false">&lt;1%</string>
+    <string name="sec_design_strength_percent">%1$d%%</string>
+    <string name="sec_design_chart_description">Password strength distribution: Weak %1$d, Medium %2$d, Strong %3$d, Very strong %4$d.</string>
+
+    <string name="sec_design_empty_title">No passwords to analyze</string>
+    <string name="sec_design_empty_body">Add passwords to this vault or switch to another scope to inspect password health.</string>
+    <string name="sec_design_empty_action">Run analysis</string>
+
+    <string name="sec_design_findings_section">Security findings</string>
+    <string name="sec_design_issue_compromised_title">Exposed passwords</string>
+    <string name="sec_design_issue_compromised_sub">Found in known data breaches</string>
+    <string name="sec_design_issue_compromised_clear">No exposed passwords detected</string>
+
+    <string name="sec_design_issue_reused_title">Reused passwords</string>
+    <string name="sec_design_issue_reused_groups">%1$d reused groups</string>
+    <string name="sec_design_issue_reused_sub_fallback">Shared across multiple accounts</string>
+    <string name="sec_design_issue_reused_clear">Every password is unique</string>
+
+    <string name="sec_design_issue_no_2fa_title">Missing 2FA</string>
+    <string name="sec_design_issue_no_2fa_sub">Accounts supporting two-factor auth</string>
+    <string name="sec_design_issue_no_2fa_clear">All supported accounts protected</string>
+
+    <string name="sec_design_issue_passkey_title">Passkeys available</string>
+    <string name="sec_design_issue_passkey_sub">Supported, not yet enabled</string>
+    <string name="sec_design_issue_passkey_clear">No unused passkeys pending</string>
+
+    <string name="sec_design_issue_urls_title">Repeated URLs</string>
+    <string name="sec_design_issue_urls_groups">%1$d repeated groups</string>
+    <string name="sec_design_issue_urls_sub_fallback">Entries sharing the same address</string>
+    <string name="sec_design_issue_urls_clear">No repeated web addresses</string>
+
+    <string name="sec_design_auto_section">Preferences</string>
+    <string name="sec_design_auto_title">Auto analysis</string>
+    <string name="sec_design_auto_subtitle">Analyze automatically when vaults change; turn off for manual refresh only.</string>
+</resources>

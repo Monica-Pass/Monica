@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sec_preview_host_all">All vaults</string>
+    <string name="sec_preview_host_local">Monica vault</string>
+    <string name="sec_preview_host_keepass">KeePass</string>
+    <string name="sec_preview_host_bitwarden">Bitwarden</string>
+    <string name="sec_preview_host_compromised">Exposed passwords</string>
+    <string name="sec_preview_host_duplicate_passwords">Reused passwords</string>
+    <string name="sec_preview_host_no_2fa">Missing 2FA</string>
+    <string name="sec_preview_host_inactive_passkey">Passkeys available</string>
+    <string name="sec_preview_host_duplicate_urls">Repeated URLs</string>
+    <string name="sec_preview_host_back">Back</string>
+    <string name="sec_preview_host_affected">%d affected items</string>
+    <string name="sec_preview_host_groups">%d groups</string>
+    <string name="sec_preview_host_detail_fixture">This preview uses sample counts.</string>
+    <string name="sec_preview_host_error">Analysis could not finish. Tap Refresh to try again.</string>
+</resources>

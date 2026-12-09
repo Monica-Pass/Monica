@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sec_preview_host_all">全部数据库</string>
+    <string name="sec_preview_host_local">Monica 数据库</string>
+    <string name="sec_preview_host_keepass">KeePass</string>
+    <string name="sec_preview_host_bitwarden">Bitwarden</string>
+    <string name="sec_preview_host_compromised">泄露密码</string>
+    <string name="sec_preview_host_duplicate_passwords">重复密码</string>
+    <string name="sec_preview_host_no_2fa">未启用 2FA</string>
+    <string name="sec_preview_host_inactive_passkey">可用通行密钥</string>
+    <string name="sec_preview_host_duplicate_urls">重复 URL</string>
+    <string name="sec_preview_host_back">返回</string>
+    <string name="sec_preview_host_affected">%d 条受影响记录</string>
+    <string name="sec_preview_host_groups">%d 组</string>
+    <string name="sec_preview_host_detail_fixture">此预览仅展示合成数据。</string>
+    <string name="sec_preview_host_error">分析未完成，可点击刷新重试。</string>
+</resources>
