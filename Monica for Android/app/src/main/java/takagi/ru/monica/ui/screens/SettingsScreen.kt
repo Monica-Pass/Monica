@@ -10,8 +10,8 @@ import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -39,9 +39,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.findRootCoordinates
@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.flow.first
@@ -196,9 +195,7 @@ fun SettingsScreen(
     var settingsSearchOpen by rememberSaveable { mutableStateOf(false) }
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
     var requestKeyboardOnOpen by remember { mutableStateOf(false) }
-    var searchOpenEpoch by remember { mutableIntStateOf(0) }
     val resultsListState = rememberLazyListState()
-    val searchFocusRequester = remember { FocusRequester() }
     val blurState = rememberSettingsBackdropBlurState()
 
     val startUpdateCheck: () -> Unit = { updateController?.checkManually() }
@@ -338,14 +335,10 @@ fun SettingsScreen(
     val searchFocusManager = LocalFocusManager.current
     val searchKeyboard = LocalSoftwareKeyboardController.current
     val motionEnabled = localExpressiveMotionEnabled() && !settings.reduceAnimations
-    val expandProgress by animateFloatAsState(
+    val expandProgress = animateFloatAsState(
         targetValue = if (settingsSearchOpen) 1f else 0f,
         animationSpec = if (motionEnabled) {
-            spring(
-                dampingRatio = 1f,
-                stiffness = 460f,
-                visibilityThreshold = 0.001f,
-            )
+            tween(durationMillis = 180, easing = FastOutSlowInEasing)
         } else {
             snap()
         },
@@ -357,7 +350,6 @@ fun SettingsScreen(
         }
         requestKeyboardOnOpen = true
         settingsSearchOpen = true
-        searchOpenEpoch += 1
     }
     val closeSettingsSearch: () -> Unit = {
         requestKeyboardOnOpen = false
@@ -367,18 +359,9 @@ fun SettingsScreen(
     }
     BackHandler(enabled = settingsSearchOpen, onBack = closeSettingsSearch)
 
-    LaunchedEffect(settingsSearchOpen, searchOpenEpoch, requestKeyboardOnOpen) {
-        if (settingsSearchOpen && requestKeyboardOnOpen) {
-            snapshotFlow { expandProgress > 0.25f }.first { it }
-            withFrameNanos { }
-            searchFocusRequester.requestFocus()
-            searchKeyboard?.show()
-        }
-    }
-
     LaunchedEffect(settingsSearchOpen) {
         if (!settingsSearchOpen) {
-            snapshotFlow { expandProgress <= 0.001f }.first { it }
+            snapshotFlow { expandProgress.value <= 0.001f }.first { it }
             settingsSearchQuery = ""
         }
     }
@@ -436,48 +419,28 @@ fun SettingsScreen(
         canStartPull = { scrollState.value == 0 }
     )
 
-    var hostBottomInsetPx by remember { mutableFloatStateOf(0f) }
-    val rawImeBottomPx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        WindowInsets.imeAnimationTarget.getBottom(density).toFloat()
-    } else {
-        WindowInsets.ime.getBottom(density).toFloat()
-    }
-    LaunchedEffect(rawImeBottomPx) {
-        if (rawImeBottomPx > 0f) requestKeyboardOnOpen = false
-    }
-    val systemNavBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
-    val remainingSystemNavBottomPx = (systemNavBottomPx - hostBottomInsetPx).coerceAtLeast(0f)
-    val remainingImeBottomPx = (rawImeBottomPx - hostBottomInsetPx).coerceAtLeast(0f)
-    val collapsedDockBottomPx = remainingSystemNavBottomPx + with(density) { 16.dp.toPx() }
-    val dockTargetPx = when {
-        !settingsSearchOpen -> collapsedDockBottomPx
-        requestKeyboardOnOpen && rawImeBottomPx == 0f -> collapsedDockBottomPx
-        else -> maxOf(remainingImeBottomPx, remainingSystemNavBottomPx) + with(density) { 12.dp.toPx() }
-    }
-    val currentDockBottomPx by animateFloatAsState(
-        targetValue = dockTargetPx,
-        animationSpec = if (motionEnabled) {
-            spring(
-                dampingRatio = 1f,
-                stiffness = if (settingsSearchOpen) 100f else 460f,
-                visibilityThreshold = 0.5f,
-            )
-        } else {
-            snap()
-        },
-        label = "settingsSearchDockPosition",
+    val hostBottomInsetPx = remember { mutableFloatStateOf(0f) }
+    val navigationBars = WindowInsets.navigationBars
+    val dockPadding = rememberSettingsSearchDockPadding(
+        searchOpen = settingsSearchOpen,
+        expandProgress = expandProgress,
+        hostBottomInset = hostBottomInsetPx,
+        navigationBars = navigationBars,
     )
-    val currentDockBottomDp = with(density) { currentDockBottomPx.toDp() }
-    val homeBottomSpacerDp = with(density) {
-        (remainingSystemNavBottomPx + 96.dp.toPx()).toDp()
+    val homeBottomPadding = remember(density, navigationBars, hostBottomInsetPx) {
+        SettingsSearchVerticalPadding {
+            val remainingPx = (navigationBars.getBottom(density) - hostBottomInsetPx.floatValue).coerceAtLeast(0f)
+            with(density) { remainingPx.toDp() }
+        }
     }
-    val resultsBottomContentPadding = currentDockBottomDp + 84.dp
-    val showResultsLayer = settingsSearchQuery.isNotBlank() && (settingsSearchOpen || expandProgress > 0.01f)
-    val resultsAlpha = if (settingsSearchQuery.isNotBlank()) expandProgress.coerceIn(0f, 1f) else 0f
+    val searchStillVisible by remember(expandProgress) { derivedStateOf { expandProgress.value > 0.01f } }
+    val showResultsLayer = settingsSearchQuery.isNotBlank() && (settingsSearchOpen || searchStillVisible)
     val blurInvalidationRead: () -> Int = {
         val homeTick = scrollState.value
         val resultsTick = resultsListState.firstVisibleItemIndex * 100_000 + resultsListState.firstVisibleItemScrollOffset
-        val queryTick = settingsSearchQuery.hashCode() * 31 + (expandProgress * 1000f).toInt()
+        val queryTick = if (settingsSearchQuery.isBlank()) 0 else {
+            settingsSearchQuery.hashCode() * 31 + (expandProgress.value * 1000f).toInt()
+        }
         homeTick xor resultsTick xor queryTick
     }
 
@@ -543,8 +506,8 @@ fun SettingsScreen(
                 .onGloballyPositioned { coords ->
                     val root = coords.findRootCoordinates()
                     val measured = (root.size.height - coords.boundsInRoot().bottom).coerceAtLeast(0f)
-                    if (kotlin.math.abs(measured - hostBottomInsetPx) > 0.5f) {
-                        hostBottomInsetPx = measured
+                    if (kotlin.math.abs(measured - hostBottomInsetPx.floatValue) > 0.5f) {
+                        hostBottomInsetPx.floatValue = measured
                     }
                 }
         ) {
@@ -943,16 +906,17 @@ fun SettingsScreen(
                 }
             }
 
-                    Spacer(modifier = Modifier.height(homeBottomSpacerDp))
+                    Spacer(modifier = Modifier.padding(homeBottomPadding).height(96.dp))
                 }
 
                 // Gentle focus scrim when search dock is open with empty query; tapping dismisses search.
                 if (settingsSearchOpen && settingsSearchQuery.isBlank()) {
                     val scrimInteraction = remember { MutableInteractionSource() }
+                    val scrimColor = MaterialTheme.colorScheme.scrim
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.08f * expandProgress))
+                            .drawBehind { drawRect(scrimColor.copy(alpha = 0.08f * expandProgress.value)) }
                             .testTag("settings_search_scrim")
                             .clickable(
                                 interactionSource = scrimInteraction,
@@ -969,7 +933,7 @@ fun SettingsScreen(
                         groupedSections = groupedSearchResults,
                         listState = resultsListState,
                         topContentPadding = topInset,
-                        bottomContentPadding = resultsBottomContentPadding,
+                        dockPadding = dockPadding,
                         onSelectResult = select@{ result ->
                             if (!settingsSearchOpen) return@select
                             if (result.setting == Setting.SECURITY_ANALYSIS && !settings.isPlusActivated) {
@@ -980,7 +944,7 @@ fun SettingsScreen(
                             checkNotNull(searchNavigation) { "Settings search requires navigation" }.open(result)
                         },
                         modifier = Modifier
-                            .graphicsLayer { alpha = resultsAlpha }
+                            .graphicsLayer { alpha = expandProgress.value.coerceIn(0f, 1f) }
                             .then(if (!settingsSearchOpen) Modifier.clearAndSetSemantics { } else Modifier),
                     )
                 }
@@ -992,7 +956,8 @@ fun SettingsScreen(
                 expandProgress = expandProgress,
                 query = settingsSearchQuery,
                 blurState = blurState,
-                focusRequester = searchFocusRequester,
+                requestKeyboardOnOpen = requestKeyboardOnOpen,
+                onKeyboardRequested = { requestKeyboardOnOpen = false },
                 drawInvalidationRead = blurInvalidationRead,
                 onOpenSearch = openSettingsSearch,
                 onQueryChange = { settingsSearchQuery = it },
@@ -1001,7 +966,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .readableWidth()
-                    .padding(bottom = currentDockBottomDp),
+                    .padding(dockPadding),
             )
         }
     }

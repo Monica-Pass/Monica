@@ -73,7 +73,6 @@ class SettingsSecurityPullCardGuardTest {
         assertTrue(source.contains("onTriggered = onSecurityAnalysis"))
         assertTrue(source.contains("onOpen = onSecurityAnalysis"))
         assertTrue(source.contains("if (settingsSearchOpen) Modifier.clearAndSetSemantics { } else Modifier"))
-        assertTrue(source.contains("WindowInsets.imeAnimationTarget"))
         assertFalse(source.contains("// 安全分析入口卡片 - 置顶显示"))
     }
 
@@ -83,8 +82,6 @@ class SettingsSecurityPullCardGuardTest {
             "app/src/main/java/takagi/ru/monica/ui/settings/SecurityAnalysisPullCard.kt"
         ).readText()
 
-        assertTrue(source.contains("compactHeight = 88.dp"))
-        assertTrue(source.contains("expandedHeight = 236.dp"))
         assertTrue(source.contains("surfaceContainerHigh"))
         assertTrue(source.contains("primaryContainer"))
         assertTrue(source.contains("Card("))

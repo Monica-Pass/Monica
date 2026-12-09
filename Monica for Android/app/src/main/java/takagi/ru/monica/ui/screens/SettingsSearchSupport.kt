@@ -27,6 +27,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -61,10 +64,11 @@ import takagi.ru.monica.R
 @Composable
 internal fun SettingsFloatingSearchDock(
     searchOpen: Boolean,
-    expandProgress: Float,
+    expandProgress: State<Float>,
     query: String,
     blurState: SettingsBackdropBlurState,
-    focusRequester: FocusRequester,
+    requestKeyboardOnOpen: Boolean,
+    onKeyboardRequested: () -> Unit,
     drawInvalidationRead: () -> Int,
     onOpenSearch: () -> Unit,
     onQueryChange: (String) -> Unit,
@@ -74,9 +78,11 @@ internal fun SettingsFloatingSearchDock(
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
-    val p = expandProgress.coerceIn(0f, 1f)
+    val p = expandProgress.value.coerceIn(0f, 1f)
     val searchHint = stringResource(R.string.settings_search_hint)
     val closeSearchLabel = stringResource(R.string.topbar_close_search)
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     val blurTintColor = if (isDark) {
         colors.surfaceContainerHigh.copy(alpha = 0.48f)
@@ -190,7 +196,7 @@ internal fun SettingsFloatingSearchDock(
                             modifier = Modifier.size(22.dp),
                         )
 
-                        if (inputAlpha > 0.01f) {
+                        if (searchOpen || inputAlpha > 0.01f) {
                             Spacer(Modifier.width(10.dp))
 
                             Box(
@@ -237,6 +243,13 @@ internal fun SettingsFloatingSearchDock(
                                         }
                                     },
                                 )
+                                // Request from the mounted input, without waiting for the reveal.
+                                LaunchedEffect(searchOpen, requestKeyboardOnOpen) {
+                                    if (searchOpen && requestKeyboardOnOpen) {
+                                        if (focusRequester.requestFocus()) keyboard?.show()
+                                        onKeyboardRequested()
+                                    }
+                                }
                             }
                         }
                     }

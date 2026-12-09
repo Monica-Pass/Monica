@@ -548,7 +548,7 @@ internal fun SettingsSearchResultsOverlay(
     groupedSections: List<GroupedSettingsSearchResults>,
     listState: LazyListState,
     topContentPadding: Dp,
-    bottomContentPadding: Dp,
+    dockPadding: PaddingValues,
     onSelectResult: (SettingsSearchEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -566,10 +566,11 @@ internal fun SettingsSearchResultsOverlay(
                 .fillMaxSize()
                 .readableWidth()
                 .testTag("settings_search_results"),
-            contentPadding = PaddingValues(
-                top = topContentPadding + 12.dp,
-                bottom = bottomContentPadding,
-            ),
+            contentPadding = remember(topContentPadding, dockPadding) {
+                SettingsSearchVerticalPadding(top = topContentPadding + 12.dp) {
+                    dockPadding.calculateBottomPadding() + 84.dp
+                }
+            },
         ) {
             if (groupedSections.isEmpty()) {
                 item(key = "empty_state") {

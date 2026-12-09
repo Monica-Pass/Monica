@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.text.AnnotatedString
@@ -549,7 +550,9 @@ class SettingsSearchInstrumentedTest {
         compose.mainClock.autoAdvance = false
         try {
             fab.performClick()
-            compose.mainClock.advanceTimeBy(64)
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithTag("settings_search_input").assertIsFocused()
+            compose.mainClock.advanceTimeBy(48)
             val expanding = compose.onNodeWithTag("settings_search_bar")
             val mid = expanding.fetchSemanticsNode().boundsInRoot.width
             compose.mainClock.advanceTimeBy(800)
