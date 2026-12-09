@@ -291,6 +291,12 @@ private data class KeePassOperationBlockUiState(
     val reason: KeePassOperationBlockReason
 )
 
+private val barcodeContentSections = listOf(
+    PasswordContentSection.NOTES,
+    PasswordContentSection.DOCUMENT,
+    PasswordContentSection.ADDRESS,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditPasswordScreen(
@@ -930,7 +936,7 @@ private fun PasswordEntryEditor(
     val isBarcodeMode = loginType.equals(LOGIN_TYPE_BARCODE, ignoreCase = true)
     val contentMode = !isBarcodeMode
     fun contentSectionEnabled(section: PasswordContentSection, classicVisible: Boolean) =
-        if (contentMode) section.name in requestedContentSections else classicVisible
+        if (contentMode || section in barcodeContentSections) section.name in requestedContentSections else classicVisible
 
     fun applyAuthenticatorParameters(parameters: OtpParametersDraft) {
         authenticatorEditedByUser = true
@@ -1984,10 +1990,10 @@ private fun PasswordEntryEditor(
     // 地址信息仅看开关 + 当前条目已有数据；
     // 不再因为「常用账号」里存过账单地址而强制展示，否则用户关了开关仍会看到面板。
     fun shouldShowAddressInfo() =
-        !isBarcodeMode && (contentSectionEnabled(PasswordContentSection.ADDRESS, fieldVisibility.addressInfo) ||
+        contentSectionEnabled(PasswordContentSection.ADDRESS, fieldVisibility.addressInfo) ||
             credentialScopedAddressLine.isNotEmpty() || credentialScopedCity.isNotEmpty() ||
             credentialScopedState.isNotEmpty() || credentialScopedZipCode.isNotEmpty() ||
-            credentialScopedCountry.isNotEmpty() || hasExtraSection("ADDRESS"))
+            credentialScopedCountry.isNotEmpty() || hasExtraSection("ADDRESS")
     fun shouldShowPaymentInfo() =
         !isBarcodeMode && (copiedContent(EmbeddedWalletContent.Kind.BANK_CARD) != null || contentSectionEnabled(PasswordContentSection.PAYMENT, fieldVisibility.paymentInfo) ||
             credentialScopedCreditCardNumber.isNotEmpty() ||
@@ -1996,10 +2002,11 @@ private fun PasswordEntryEditor(
             credentialScopedCreditCardCVV.isNotEmpty() || hasExtraSection("PAYMENT"))
     
     fun visibleContentSections(): List<PasswordContentSection> {
-        val ordered = (takagi.ru.monica.data.model.PasswordWalletProjection.walletOrder(requestedContentSections).mapNotNull { name -> PasswordContentSection.entries.firstOrNull { it.name == name } } + PasswordContentSection.entries).distinct()
+        val ordered = if (isBarcodeMode) barcodeContentSections else
+            (takagi.ru.monica.data.model.PasswordWalletProjection.walletOrder(requestedContentSections).mapNotNull { name -> PasswordContentSection.entries.firstOrNull { it.name == name } } + PasswordContentSection.entries).distinct()
         return ordered.filter { section -> when (section) {
-            PasswordContentSection.DOCUMENT -> !isBarcodeMode && (section.name in requestedContentSections || contentExtraFields.any {
-                it.title == EmbeddedWalletContent.fieldName(EmbeddedWalletContent.Kind.DOCUMENT) })
+            PasswordContentSection.DOCUMENT -> section.name in requestedContentSections || contentExtraFields.any {
+                it.title == EmbeddedWalletContent.fieldName(EmbeddedWalletContent.Kind.DOCUMENT) }
             PasswordContentSection.NOTES -> shouldShowCategoryAndNotes()
             PasswordContentSection.AUTHENTICATOR -> shouldShowSecurityVerification()
             PasswordContentSection.PAYMENT -> shouldShowPaymentInfo()
@@ -2009,9 +2016,15 @@ private fun PasswordEntryEditor(
             PasswordContentSection.ATTACHMENTS -> section.name in requestedContentSections || existingContentAttachments.isNotEmpty() || credentialAttachmentDrafts.any { it.isNotEmpty() }
         } }
     }
-    fun visibleContentTokens(): List<String> = takagi.ru.monica.data.model.PasswordWalletProjection.walletOrder(listOf("AUTHENTICATOR") + requestedContentSections +
-        EntryContentFields.order(contentExtraFields) + visibleContentSections().map { it.name } + storedBlocks.map { it.token } + extraCredentialGroups.map { ProjectCredentialGroup.token(it.id) })
-        .filter { key -> key in visibleContentSections().map { it.name } || storedBlocks.any { it.token == key } || extraCredentialGroups.any { ProjectCredentialGroup.token(it.id) == key } }
+    fun visibleContentTokens(): List<String> {
+        val sectionTokens = visibleContentSections().map { it.name }
+        if (isBarcodeMode) return sectionTokens
+        val activeTokens = sectionTokens + storedBlocks.map { it.token } +
+            extraCredentialGroups.map { ProjectCredentialGroup.token(it.id) }
+        return takagi.ru.monica.data.model.PasswordWalletProjection.walletOrder(
+            listOf("AUTHENTICATOR") + requestedContentSections + EntryContentFields.order(contentExtraFields) + activeTokens
+        ).filter { it in activeTokens }
+    }
     fun moveContentToken(token: String, offset: Int) {
         val ordered = visibleContentTokens().toMutableList()
         val index = ordered.indexOf(token)
@@ -2060,7 +2073,6 @@ private fun PasswordEntryEditor(
     }
     LaunchedEffect(editingContentSection, contentMode, requestedContentSections.toList()) {
         val selected = editingContentSection ?: return@LaunchedEffect
-        if (!contentMode) return@LaunchedEffect
         // The editor dialog belongs to its lazy item: compose the selected card before opening it.
         androidx.compose.runtime.withFrameNanos { }
         val visible = visibleContentTokens().filter { showCredentialEditorContent || it == PasswordContentSection.CUSTOM_FIELDS.name }
@@ -2093,8 +2105,8 @@ private fun PasswordEntryEditor(
         val visible = visibleContentTokens().filterNot { it == "AUTHENTICATOR" }
         val index = visible.indexOf(section.name)
         takagi.ru.monica.ui.components.EntryContentActions(
-            moveUp = if (index > 0) ({ moveContent(section, -1) }) else null,
-            moveDown = if (index >= 0 && index < visible.lastIndex) ({ moveContent(section, 1) }) else null,
+            moveUp = if (contentMode && index > 0) ({ moveContent(section, -1) }) else null,
+            moveDown = if (contentMode && index >= 0 && index < visible.lastIndex) ({ moveContent(section, 1) }) else null,
             // Existing attachments retain their individual storage-aware delete controls.
             remove = if (section == PasswordContentSection.ATTACHMENTS && existingContentAttachments.isNotEmpty()) null else ({ removeContent(section) }),
             groupIndex = index.coerceAtLeast(0), groupCount = visible.size.coerceAtLeast(1))
@@ -4392,8 +4404,7 @@ private fun PasswordEntryEditor(
             }
 
             if (contentMode) item("content_group_spacing") { Spacer(Modifier.height(12.dp)) }
-            val sectionOrder = if (contentMode) visibleContentTokens() else PasswordContentSection.entries.map { it.name }
-            sectionOrder.forEach { token ->
+            visibleContentTokens().forEach { token ->
                 val extraGroup = extraCredentialGroups.firstOrNull { ProjectCredentialGroup.token(it.id) == token }
                 val storedBlock = storedBlocks.firstOrNull { it.token == token }
                 if (extraGroup != null) {
@@ -5093,7 +5104,7 @@ if (!contentMode && hasExtraSection("PAYMENT")) {
                 }
             }
             } // End mixed built-in/block content sequence.
-            if (contentMode) item("content_editor_add") {
+            item("content_editor_add") {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.End) {
                     PasswordContentAddButton(onClick = { showContentMenu = true }, enabled = !isSaving)
                 }
@@ -5105,10 +5116,15 @@ if (!contentMode && hasExtraSection("PAYMENT")) {
 
     }
 
-    if (contentMode && showContentMenu) {
+    if (showContentMenu) {
         PasswordContentMenu(
-            sections = if (isMultiCredentialMode && showCommonEditorContent) listOf(PasswordContentSection.CUSTOM_FIELDS)
-                else PasswordContentSection.entries.filterNot { it == PasswordContentSection.AUTHENTICATOR || it == PasswordContentSection.CONTACT },
+            sections = when {
+                isBarcodeMode -> barcodeContentSections
+                isMultiCredentialMode && showCommonEditorContent -> listOf(PasswordContentSection.CUSTOM_FIELDS)
+                else -> PasswordContentSection.entries.filterNot {
+                    it == PasswordContentSection.AUTHENTICATOR || it == PasswordContentSection.CONTACT
+                }
+            },
             onAdd = { section ->
                 if (section.name !in requestedContentSections) requestedContentSections.add(section.name)
                 when (section) {
@@ -5127,7 +5143,7 @@ if (!contentMode && hasExtraSection("PAYMENT")) {
                 requestedContentSections.add(ProjectCredentialGroup.token(group.id))
                 showContentMenu = false
             }) else null,
-            onAddBlock = if (isMultiCredentialMode && showCommonEditorContent) null else ({ kind ->
+            onAddBlock = if (isBarcodeMode || (isMultiCredentialMode && showCommonEditorContent)) null else ({ kind ->
                 showContentMenu = false; editingBlock = PasswordContentBlocks.create(kind)
             }),
         )

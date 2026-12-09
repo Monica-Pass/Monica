@@ -19,7 +19,9 @@ import org.junit.Assert.*
 import org.junit.runner.RunWith
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordDatabase
+import takagi.ru.monica.data.model.EmbeddedWalletContent
 import takagi.ru.monica.data.model.EntryContentFields
+import takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE
 import takagi.ru.monica.data.model.OtpType
 import takagi.ru.monica.repository.CustomFieldRepository
 import takagi.ru.monica.repository.PasswordRepository
@@ -94,6 +96,60 @@ class PasswordOtpEditorTest {
         scroll("password_content_add").performClick()
         compose.onNodeWithTag("password_content_choose_AUTHENTICATOR").assertDoesNotExist()
         compose.onNodeWithTag("password_content_choose_PAYMENT").assertExists()
+    }
+
+    @Test fun qrEditorOffersOptionalContentOnDemandAndReopensSavedContent() {
+        show(initialLoginType = LOGIN_TYPE_BARCODE)
+        val payload = "https://example.invalid/qr-fixture"
+        scroll("barcode_editor_payload").performTextReplacement(payload)
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        scroll("password_content_add").assertIsDisplayed()
+        listOf("NOTES", "DOCUMENT", "ADDRESS").forEach {
+            compose.onNodeWithTag("content_panel_$it").assertDoesNotExist()
+        }
+
+        scroll("password_content_add").performClick()
+        listOf("NOTES", "DOCUMENT", "ADDRESS").forEach {
+            compose.onNodeWithTag("password_content_choose_$it").performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithTag("password_content_choose_PAYMENT").assertDoesNotExist()
+        compose.onNodeWithTag("add_project_credential").assertDoesNotExist()
+        compose.onNodeWithTag("password_content_choose_NOTES").performScrollTo().performClick()
+        scroll("password_content_notes").performTextReplacement("QR fixture note")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        closeContent()
+
+        addContent("DOCUMENT")
+        compose.onNodeWithTag("embedded_document_editor").assertIsDisplayed()
+        compose.onNode(hasText(context.getString(R.string.document_name)) and hasSetTextAction())
+            .performScrollTo().performTextReplacement("QR fixture document")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.onNodeWithTag("document_editor_save").performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("embedded_document_editor").fetchSemanticsNodes().isEmpty()
+        }
+
+        addContent("ADDRESS")
+        embeddedWalletField("billing_item_editor", "entry_address_street").performTextReplacement("12 Example QR Street")
+        embeddedWalletField("billing_item_editor", "entry_address_city").performTextReplacement("QR Fixture City")
+        saveEmbeddedWallet("billing_item_editor")
+        save()
+
+        val saved = runBlocking { requireNotNull(db.passwordEntryDao().getPasswordEntryById(savedId!!)) }
+        assertEquals(LOGIN_TYPE_BARCODE, saved.loginType)
+        assertEquals(payload, security.decryptDataIfMonicaCiphertext(saved.password))
+        assertEquals("QR fixture note", saved.notes)
+        assertEquals("QR fixture document", savedEmbeddedWallet(EmbeddedWalletContent.Kind.DOCUMENT).title)
+        assertEquals("QR Fixture City", saved.city)
+
+        compose.runOnIdle { editId = savedId; savedId = null }
+        scroll("barcode_editor_payload").assertTextContains(payload)
+        scroll("content_panel_NOTES").performClick()
+        scroll("password_content_notes").assertTextContains("QR fixture note")
+        closeContent()
+        scroll("password_document_face").assertIsDisplayed()
+        scroll("content_panel_ADDRESS").performClick()
+        embeddedWalletField("billing_item_editor", "entry_address_city").assertTextContains("QR Fixture City")
     }
 
     @Test fun invalidInlineOtpParametersReopenSettingsBeforeSaving() {
@@ -642,7 +698,7 @@ class PasswordOtpEditorTest {
         capture("payment-and-otp-detail")
     }
 
-    private fun show(qr: String? = null) {
+    private fun show(qr: String? = null, initialLoginType: String? = null) {
         compose.setContent {
             key(editId, editorOpenCount) {
                 CompositionLocalProvider(LocalUiSecurityManager provides security) {
@@ -652,8 +708,12 @@ class PasswordOtpEditorTest {
                                 biometricEnabled = false, onNavigateBack = {}, onEditPassword = {})
                         } else AddEditPasswordScreen(viewModel = model, passwordId = editId,
                             initialStorageExplicit = true,
-                            initialDraft = if (editId == null) AddEditPasswordInitialDraft(
-                                title = "OTP fixture", username = "alice", password = "fixture-only-password") else null,
+                            initialDraft = when {
+                                editId != null -> null
+                                initialLoginType == LOGIN_TYPE_BARCODE -> AddEditPasswordInitialDraft(title = "QR fixture")
+                                else -> AddEditPasswordInitialDraft(title = "OTP fixture", username = "alice", password = "fixture-only-password")
+                            },
+                            initialLoginType = initialLoginType,
                             pendingQrResult = if (editId == null) qr else null,
                             onSaveCompleted = { savedId = it }, onNavigateBack = {})
                     }
