@@ -1,6 +1,6 @@
 # Monica Android 1.0.334 · Hanekawa Tsubasa
 
-状态 / Status: 未发布 / Unreleased
+发布日期 / Released: 2026-12-10
 
 ## 中文
 
@@ -36,7 +36,6 @@
 
 - **搜索与触摸反馈**：设置搜索从右下角展开并跟随键盘，搜索结果平滑切换，自动填充分组可搜索定位。安全分析卡随下拉展开。设置搜索的展开和关闭、各页新建按钮，以及详情中的复制、显示或隐藏、收藏、编辑、归档和删除，均遵循震动开关与强度。设置、详情和操作提示随应用语言切换。
 - **关于与 Monica Plus**：「检查更新」第二行显示「发现新版本」和版本号，或「当前为最新版本」；尚未检查和检查失败也有各自的提示。「自动检查更新」可点按整行切换，「支持作者」只占一行。Plus 的已激活和未激活卡片适配深浅色、大字号和从右到左的布局。
-  从「关于」或搜索进入支持作者页，可选建议金额或自由打赏，放大或保存微信、支付宝收款码，也可选择四个线上渠道。此页只提供收款方式；激活仍在 Monica Plus。
 - **密码库管理**：MDBX 与 KeePass 的库卡片、创建／打开页面和 WebDAV 控件统一分组，操作适配大字、横屏与减少动画。选库卡片随内容调整高度；KeePass 建库、解锁选项和 Tiga 档位切换更连贯，原配色与安全档位不变。Bitwarden 设置重新分组，添加按钮回到右下角；仅本机保存的账号备注也显示在选库入口。
 
 ## English
@@ -73,5 +72,4 @@
 
 - **Search and touch feedback.** Settings search opens from the bottom corner, follows the keyboard and transitions between results, including autofill settings. The Security Analysis card expands as you pull. Opening or closing search, tapping a create button and using detail actions (copy, show or hide, favorite, edit, archive and delete) follow your vibration setting and strength. Settings, details and action messages use the selected app language.
 - **About and Monica Plus.** Check for updates shows the available version or “up to date” on a second line; an unchecked or failed check has its own message. Tap anywhere on the automatic check row to toggle it. Support the author uses one compact row. Both Plus cards, active and inactive, adapt to dark or light themes, large text and right-to-left layouts.
-  Open Support the author from About or settings search. Choose a suggested or custom amount, enlarge or save the WeChat Pay and Alipay codes, or select one of four online platforms. Plus activation stays in Monica Plus.
 - **Vault management.** MDBX and KeePass vault cards, create/open screens and WebDAV controls share a grouped layout suited to large text, landscape and reduced motion. The vault selector resizes to its contents. KeePass creation, unlock options and Tiga mode changes have smoother transitions; Tiga keeps its colors and security levels. Bitwarden settings regroup the controls, return Add to the bottom corner and show local account remarks in vault pickers.
