@@ -4,126 +4,74 @@
 
 ## 中文
 
-- **图片附件**：进入密码详情时，缩略图不再先闪出灰色图片图标。同一前台会话重开本地密码时，未变化的小图可直接显示；首次读取不增加等待动画。
+### 跨库移动与复制
 
-- **触摸反馈**：点按详情里的复制、显示或隐藏、收藏、编辑、归档和删除，设置搜索的展开和关闭，以及各页的新建按钮，都会按应用的震动强度反馈。关闭触摸反馈后不震动。
+- **确认哪些内容能带走**：目标库不能完整保存内容时，可在写入前按条目查看并选择；后来发现的损失需要重新确认。确认弹窗遵循防截图设置。复制始终保留原件；移动时若源库已锁定、条目已变或绑定无法保留，不会删除受影响的原件。中途取消会停止后续删除，结果分别列出已删和保留的数量；恢复不完整时会提示重新检查（[PR #201](https://github.com/Monica-Pass/Monica/pull/201)）。
+- **本地密码与 Bitwarden 往返**：emoji 图标可加密同步，在另一台设备的 Monica 中还原；上传的图片图标仍会提示不兼容。绑定笔记可选带一份加密副本，原笔记留在本地。移回时可恢复绑定，不覆盖后来修改的笔记。带图片、附件或过大的笔记不会作为残缺的副本上传。服务器已完整确认的密码可以直接移回，否则会提示先同步。
+- **批量操作与附件**：移入免费 Bitwarden 账号时，带附件的密码只复制条目，原件和文件留在源库，同批其他可转移条目照常处理。如果选中了带图片或附件的独立笔记，转往 Bitwarden 会先说明原因，整批不写入。笔记和验证码只在目标写入成功后计数；复制验证码到 KeePass 会保留所选分组。两个 Bitwarden 账号之间请先复制，确认目标已同步后再删原件。
+- **KeePass 与 MDBX**：批量复制保留目标能存储的自定义字段、空值和保护标记。独立本地密码可连同历史移入可写的内部 KeePass 库，读回核对后才删除原件。原生 KeePass 历史不在转换范围内；无法保留的重复字段、保留名称、插件字段或原生引用会阻止相应操作。MDBX 跨库复制可处理多层本地密文；将已归档条目移到 Monica 分类时，失败或取消会恢复未移走条目的归档状态。
 
-- **多账号密码编辑**：在已读完整的本地或已解锁 Bitwarden 项目详情点编辑，首帧直接显示表单，验证码跟随所属账号。可立即修改字段；复核通过后才能保存，不会覆盖刚输入的内容。需要重新读库时，标题栏使用 Material 3 Expressive 变形指示器。详情与编辑往返时使用和列表进入详情相同的淡入淡出与轻微缩放。取消编辑返回时，账号和验证码从首帧就保持原位。
+### Bitwarden、备份与解锁
 
-- **跨库批量操作**：移动到免费 Bitwarden 账号时，带附件的密码改为不含附件的副本，原件和附件留在源库；同批其他可转移项目继续处理。独立笔记若含图片或附件，列表会在写入前说明原因，避免只转出正文。笔记和验证码等待目标写入后才计数；复制验证码到 KeePass 会保留所选分组。尚未核验的 Bitwarden 项目需先同步；两个账号之间请先复制并核对同步，再删除原件。
+- **同步与重试**：普通登录条目有自定义字段不可读时，会提示并同步已验证的部分，保留原密文与本地修改，暂停该条目上传（[PR #198](https://github.com/Monica-Pass/Monica/pull/198)）。单条失败不再阻断其他可读条目，也不会更新上次成功时间。上传和确认使用同一已验证账号；新建登录的回执未齐或匹配不唯一时不会重复创建，服务器账号不符时需重新登录（[PR #202](https://github.com/Monica-Pass/Monica/pull/202)）。
+- **加密格式**：支持 Type 7（XChaCha20-Poly1305、XAES-256-GCM）和第 1 版整条加密的登录、笔记、卡片、身份及 SSH 密钥。编辑保留原格式和未知数据；旧 Type 2 继续可用，重新加密后也能匹配密码历史和删除回执。不会自动转换密码库或升级账号安全状态。无法完整保留的整条记录不能复制或跨库移动，但仍可移到同一账号的其他文件夹。
+- **WebDAV 与文件夹备份**：可直接备份到所填的 WebDAV 地址，也可指定子目录。修复了特殊字符、IPv6 地址和目录大小写问题；旧配置保留默认目录（[PR #197](https://github.com/Monica-Pass/Monica/pull/197)）。备份页适配宽屏、大字号和从右到左的布局。修改 KeePass WebDAV 地址或凭据后，下次连接从根目录开始，旧目录和待确认操作会清除。Android 8、9 会先确认已在所选目录新建文件，再写入备份内容。
+- **本地主密码**：继续使用 PBKDF2-SHA256（60 万次）。旧版 10 万次凭据在成功解锁后升级，原数据密钥和记录密文不变。移除了未发布的本地 Argon2id 格式；备份、KeePass 和 Bitwarden 的加密格式不受影响。
 
-- **绑定笔记与 Bitwarden 往返**：移动或复制本地密码时，可以在确认框中选择附带笔记的加密副本，或仅转移密码。原笔记留在本地；含图片、附件或超过字段容量的笔记不会被截断上传。移回本地时可恢复绑定。刚上传的条目在服务器完整确认后即可移回；尚未核验时会提示先同步，并保留来源。
+### 密码详情与编辑
 
-- **跨库移动与复制**：本地密码条目的 emoji 图标现在随 Bitwarden 条目加密同步，在另一台设备上的 Monica 也可还原。上传图片等不支持的图标仍会提示。字段确认弹窗和展开的详情跟随应用的防截图设置。
+- **多账号条目**：本地或已解锁的 Bitwarden 条目详情完整载入后，点编辑即可输入，验证码从第一帧就显示在所属账号下。可在来源核对通过后保存，核对不会覆盖刚输入的内容。详情与编辑往返沿用列表进入详情的淡入淡出和轻微缩放；取消返回时账号和验证码保持原位。需要重新读取时，标题栏会显示进度。
+- **密码与图片附件**：长密码平滑展开，点隐藏立即收起；密码和验证码共用点按菜单。图片附件解码完成就显示，不再先闪出灰色图标，也没有额外的等待动画。同一前台会话再次打开本地密码时，可直接显示未变的缩略图。
+- **二维码与扫码**：详情里可在同一面板切换二维码和条形码。编辑二维码时可从「添加内容」加入笔记、证件和账单地址，已保存的内容仍直接显示。普通、通行密钥和 Steam 扫码共用取景框和操作区，横屏可用侧栏选择操作。
+- **笔记、生成器与导入**：笔记编辑和预览切换更平滑，全屏控件更易点按。修复密码生成器弹层接近全屏时下拉反复回跳；导入页移除了常驻提示卡和文件选择框描边。
 
-- **支持作者**：从设置的「关于」或搜索进入，切换建议金额与自由打赏，轻点微信和支付宝收款码可放大并保存原图。也可选择四个线上渠道。此页只提供收款方式，Plus 激活保留在独立的 Monica Plus 入口。
+### 自动填充与验证
 
-- **文件夹备份与解锁**：Android 8 和 9 在所选目录中核实新建文件后再写入备份。本地主密码使用 PBKDF2-SHA256（60 万次）；旧版 10 万次凭据在成功解锁后升级，原数据密钥和记录密文保持不变。移除未发布的本地 Argon2id 格式；备份、KeePass 和 Bitwarden 的加密格式不变。
+- **身份与银行卡填充**：「身份填充增强」默认关闭。开启后可填写明确标注的姓名、邮编、地址和中文省市选项；表单增加字段后会优先推荐上次选择的身份，不猜测模糊选项。只读、禁用、隐藏或明确排除的字段会跳过；银行卡填充也能识别部分标注表单的配套字段，避免混入地址或注册资料。
+- **选择、复制与网址匹配**：横屏下搜索、筛选和密码列表一起滚动，内联候选更容易区分账号和密码。通知回填缺少无障碍服务时，可返回表单使用系统候选或逐项复制。Android 13 及以上未授予通知权限时，智能复制只复制第一项。相同的旧网址规则保存时会合并，不再阻止编辑；冲突或损坏的规则仍会阻止覆盖。
+- **验证器**：名称含 `steam` 或 `yandex` 不再改变普通 TOTP 的算法，算法以已保存的类型或 URI 中的明确标记为准。受影响的条目可按原配置改回 TOTP 并保存。（[#199](https://github.com/Monica-Pass/Monica/issues/199)）
+- **物理安全密钥**：修复部分 USB 密钥无法识别的问题。可信浏览器按已安装应用的签名授权，撤销立即生效，换签名后需重新确认。连接、PIN 和凭据管理按操作分组，页面与弹窗跟随界面缩放和防截图设置。（[PR #200](https://github.com/Monica-Pass/Monica/pull/200)）
 
-- **语言与智能复制**：切换语言后，设置、详情和操作反馈使用当前语言。Android 13 及以上未授予通知权限时，智能复制仍可复制第一项，不再排入无法通过通知访问的后续项目。
+### 设置与密码库管理
 
-- **二维码编辑**：新建或编辑二维码时，从「添加内容」加入笔记／备注、证件和账单地址，已保存的内容仍直接显示。
-
-- **设置与选库动效**：安全分析卡随下拉连续展开和收起；设置搜索结果切换时平滑过渡；多数据库存储卡片平滑调整到所选位置所需的高度。
-
-- **关于**：「检查更新」在第二行显示最近一次检查结果，有更新时显示版本号。尚未检查或检查失败时单独提示。「自动检查更新」和「支持作者」各占一行，点按自动检查整行即可切换。
-
-- **密码详情、设置和建库界面**：保留原版详情布局，长密码平滑展开，收起立即隐藏；密码和验证码共用触点菜单。二维码与条形码可在同一面板切换。设置搜索从右下角展开并跟随键盘，未激活 Plus 时保留激活卡。新建 KeePass 使用升幕过渡，数据库卡片、高级选项、解锁方式和 Tiga 档位随操作连续变化。
-
-- **跨库移动和复制**：在写入前查看影响明细，分别选择保留或省略。独立的本地密码记录移入或复制到可写的内部 KeePass 时，可保留密码历史；Monica 读回核对后才处理移动来源。其他不支持的组合不会启用保留选项，复制始终保留来源。
-
-- **Bitwarden 同步确认与部分失败**：上传请求与本地确认复用已验证的账号身份，覆盖登录、笔记、银行卡和身份条目；身份在上传前独立保存，单条不可读时仍下载其他可读条目；上传或下载未完成时保留上次成功时间。待创建的登录记录如回读不完整、匹配不唯一或仍有进行中的写入回执，会保留待办，不再发送创建请求。服务器返回不同账号时需要重新登录（[PR #202](https://github.com/Monica-Pass/Monica/pull/202)）。
-
-- **Bitwarden 新格式兼容**：支持 Type 7 的 XChaCha20-Poly1305、XAES-256-GCM 及第 1 版整条加密记录的读取与保留原格式编辑（登录、笔记、银行卡、身份、SSH 密钥）；保留未知数据和原密文，旧 Type 2 路径继续使用。修复随机重新加密后密码历史的匹配与删除确认。尚不执行账号安全状态升级或自动转换密码库；新版整条记录的跨库复制、迁移在不能完整保留数据时会拒绝，来源保留，同账号文件夹移动继续可用。
-
-- **KeePass WebDAV**：修改服务器地址、账号或密码后，立即清除旧连接、目录和待确认操作，重新连接从根目录开始；旧请求的迟到结果及旧按钮回调不能恢复旧状态，也不会把旧路径发到新连接。
-
-- **物理安全密钥**：连接、PIN 与凭据管理改用更紧凑的 M3E 分组，展开时标题与内容平滑移动；页面与弹窗统一跟随应用界面缩放及防截图设置。修复部分 USB 密钥无法识别的问题；新增可信浏览器管理，按已安装的签名确认授权，撤销后立即生效，签名变化需重新确认（[PR #200](https://github.com/Monica-Pass/Monica/pull/200)）。
-
-- **Bitwarden**：设置页改用 M3E 配色和分组，卡片展开时标题与内容平滑移动，添加按钮回到右下角。账号可设置仅本机使用的备注，各处选库入口统一显示。加强密文校验；普通登录项目有异常自定义字段时，可同步已验证的可读内容并提示，保留原密文与本地修改，暂停该项目上传，避免覆盖远端。特殊凭据保留完整数据，未知加密格式仍明确提示不支持（[PR #198](https://github.com/Monica-Pass/Monica/pull/198)）。
-
-- **密码库管理**：重新设计 MDBX 与 KeePass 管理、可展开库卡片及创建/打开页面，统一 WebDAV 连接、目录和弹窗组件，以无描边填充层级呈现卡片和选中状态，整理来源筛选、操作与状态，展开时标题、内容和容器连贯过渡，操作按钮按可用宽度等高排列或分行，完整显示主操作名称，适配大字、横屏及减少动画。Tiga 档位切换更新呈现方式，保留原配色、变色效果与安全档位。
-
-- **Monica Plus**：重新设计已激活和未激活入口卡片，采用 M3E 形状与主题色，适配深浅色、窄屏、大字号和从右到左布局。
-
-- **导入**：移除导入页常驻说明卡片与文件选择框描边。
-
-- **自动填充**：设置页重新整理系统入口、数据来源、填充与保存行为及屏蔽规则，支持平滑折叠和搜索定位；修正横屏保存范围弹层及拖拽把手反馈。选择页收紧筛选和密码列表，横屏时搜索、筛选与列表一起滚动。新增默认关闭的「身份填充增强」，支持明确标注的姓名、邮编与地址，以及中文省市下拉选项；同一表单新增字段后，再次选择 Monica 会优先推荐刚才的身份，模糊选项不自动猜测。排除只读、禁用及被父容器隐藏或明确排除的身份字段；补齐部分标注银行卡表单的配套字段，避免地址与注册区域干扰。内联候选优先显示账号与密码区分信息；通知回填缺少无障碍通道时，可返回表单切换到系统候选，并保留复制选项。
-
-- **验证器**：修复名称含 `steam` 或 `yandex` 时普通 TOTP 被误改算法，以及手动改回后又回退的问题；算法按保存类型或明确 URI 标记判断。受影响项目可按原配置改回 TOTP 并保存（[#199](https://github.com/Monica-Pass/Monica/issues/199)）。
-
-- **备份**：WebDAV 可直接使用服务器地址，或指定自己的子目录；修复特殊字符、IPv6 和目录大小写导致的路径问题，旧配置保留默认目录（[PR #197](https://github.com/Monica-Pass/Monica/pull/197)）。备份页面采用 M3E 分组与动效，适配手机、宽屏、大字号和从右到左的语言。
-
-- **扫码**：普通、通行密钥与 Steam 扫码统一使用 M3E 取景框和操作区，精简重复提示；横屏可使用侧栏，Steam 账号选择同步更新。
-
-- **笔记与生成器**：笔记编辑／预览切换更平滑，全屏编辑时控件适当放大；修复生成器弹层接近全屏时下拉反复回跳的问题。
-
-- **网址匹配**：兼容完全相同的旧重复规则，修复因此无法编辑项目的问题；保存时合并重复项，冲突或损坏的规则仍保留并阻止覆盖。
-
-- **跨库字段映射**（[PR #201](https://github.com/Monica-Pass/Monica/pull/201)）：统一字段映射声明，补齐批量复制实际写出口的自定义字段与可承载的密码历史；保留已保存的空值字段及保护位，修复兼容 KeePass 复制误写 Monica 密文的问题。KeePass 无法表示的重复、保留名或插件字段会在写入前拒绝，不静默丢弃；不支持的历史继续提示，原生 KeePass 历史不会被宣称已转换。MDBX 原生编辑与批量复制纳入注册中心；可移植迁移前递归解开本地多层密文，提交后投影刷新复用当前认证会话。
-- **删源前确认**：移动时如有目标库无法承载的内容（例如密码历史或自定义图标），删除原条目前会先弹出确认对话框，按内容类型汇总并列出受影响的条目；取消会中止整批移动，尚未删除的原条目保留。移动前会先做只读预检，无法随迁的绑定验证器、通行密钥、笔记或 SSO 引用会直接中止并保留源；部分批次中止会分别显示已删源与保留源的数量。已归档的 MDBX 条目移到 Monica 分类时，会在确认后、传输前取消归档，失败或取消则恢复仍未移动条目的归档状态。原生移动提交后发生的发布或同步失败不会把已移动条目重新归档，投影刷新失败也不会改变原生移动结果。
-- **复制汇总提示**：复制后如有内容未能迁移，会显示汇总提示。确认后会重新校验会话与条目；取消且绑定恢复完整、或删除原条目失败时，明确提示原条目已保留；若回滚无法恢复全部原始条目状态，会提示重新加载并检查条目。Bitwarden 不再因本地排序与分类每次提示；服务端附件降级会进入现有同步问题报告。
-- **移动数据保护**（[PR #201](https://github.com/Monica-Pass/Monica/pull/201)）：确认只覆盖已显示的条目、内容类型和目标格式，新出现的降级需要另行确认；取消后中止后续删除。KeePass 跨库操作拒绝无法保留的原生引用，移动前检查字段、历史、自动输入及分组中的引用；复制后来源修订变化或锁定时保留原数据。标准 OTP 缺少 Monica 专用绑定 JSON 不再阻断无关条目移动；损坏的已有绑定信息仍阻止操作。
+- **搜索与触摸反馈**：设置搜索从右下角展开并跟随键盘，搜索结果平滑切换，自动填充分组可搜索定位。安全分析卡随下拉展开。设置搜索的展开和关闭、各页新建按钮，以及详情中的复制、显示或隐藏、收藏、编辑、归档和删除，均遵循震动开关与强度。设置、详情和操作提示随应用语言切换。
+- **关于与 Monica Plus**：「检查更新」第二行显示「发现新版本」和版本号，或「当前为最新版本」；尚未检查和检查失败也有各自的提示。「自动检查更新」可点按整行切换，「支持作者」只占一行。Plus 的已激活和未激活卡片适配深浅色、大字号和从右到左的布局。
+  从「关于」或搜索进入支持作者页，可选建议金额或自由打赏，放大或保存微信、支付宝收款码，也可选择四个线上渠道。此页只提供收款方式；激活仍在 Monica Plus。
+- **密码库管理**：MDBX 与 KeePass 的库卡片、创建／打开页面和 WebDAV 控件统一分组，操作适配大字、横屏与减少动画。选库卡片随内容调整高度；KeePass 建库、解锁选项和 Tiga 档位切换更连贯，原配色与安全档位不变。Bitwarden 设置重新分组，添加按钮回到右下角；仅本机保存的账号备注也显示在选库入口。
 
 ## English
 
-- **Image attachments:** Opening password details no longer flashes a generic image icon. Reopening a local password in the same foreground session can show unchanged thumbnails immediately, without a loading animation.
+### Moving and copying between vaults
 
-- **Touch feedback:** Copying, showing or hiding a detail field, using the detail action bar, opening or closing settings search, and tapping a create button now follow your vibration strength setting. Turn touch feedback off to silence these actions.
+- **Review what each entry can carry.** If a destination cannot store everything, review the affected fields before writing. A newly detected loss needs fresh approval. The dialog respects screenshot protection. Copies keep the source. A locked vault, a changed entry or a link that cannot be preserved prevents removal of the affected original. Cancelling stops further deletions. The result counts originals removed and retained and flags any incomplete recovery ([PR #201](https://github.com/Monica-Pass/Monica/pull/201)).
+- **Local logins and Bitwarden.** Emoji icons sync in an encrypted field and can be restored in Monica on another device; uploaded image icons still trigger a warning. You can include an encrypted copy of a linked note. The original stays local, and restoring the link on return does not overwrite a note edited since the transfer. Notes with images or files, or too large to fit, are never uploaded as partial copies. You can move the login back once the server confirms the full record; otherwise Monica asks you to sync first.
+- **Batches and attachments.** Moving a login with attachments to a free Bitwarden account copies the login without files and leaves the original and files in place. Other eligible items continue. Selecting a separate note with images or files for transfer to Bitwarden stops the batch with an explanation before writing. Notes and authenticators count only after the destination write; KeePass authenticator copies use the selected group. Between Bitwarden accounts, copy first and verify sync before deleting the original.
+- **KeePass and MDBX.** Batch copies keep custom fields the destination can store, including empty values and protection flags. A standalone local login can carry its history into a writable internal KeePass file; Monica reads it back before removing the source. This does not convert native KeePass history. KeePass operations stop if they cannot preserve duplicate, reserved or plugin fields or native references. Portable MDBX copies handle nested local encryption. When moving archived entries to a Monica category, cancellation or failure restores the archive state of entries not moved.
 
-- **Editing multi-account logins:** Open Edit from a fully loaded local or unlocked Bitwarden item to see the form immediately, with each code under its own account. You can type while the source is checked; Save becomes available afterward without replacing your edits. When a fresh read is needed, a Material 3 Expressive indicator appears in the toolbar. Opening and leaving Edit uses the same fade and slight zoom as opening an item from the list. On an unchanged return, accounts and codes are in place from the first frame.
+### Bitwarden, backups and unlocking
 
-- **Batch vault transfers:** When moving to a free Bitwarden account, passwords with attachments are copied without their files; the originals and files stay in the source vault. Other eligible items in the batch are processed. The list stops before writing if a standalone note’s files cannot travel with it, and explains why. Note and authenticator copies count only after the destination write. Authenticator copies to KeePass respect the selected group. Sync unverified Bitwarden items before moving them out. Between accounts, copy first and verify sync before deleting the original.
+- **Sync and retries.** If a custom field in an ordinary login is unreadable, Monica warns, syncs the verified fields, retains the original ciphertext and local edits, and pauses uploads for that entry ([PR #198](https://github.com/Monica-Pass/Monica/pull/198)). Other readable entries can still sync; a partial run keeps the previous success time. Uploads and acknowledgments use the same verified account. An incomplete or ambiguous response does not trigger a second create for a pending login; a server account mismatch requires signing in again ([PR #202](https://github.com/Monica-Pass/Monica/pull/202)).
+- **Encryption formats.** Type 7 (XChaCha20-Poly1305 and XAES-256-GCM) and version 1 sealed logins, notes, cards, identities and SSH keys are supported. Edits retain the original format and unknown data. Type 2 still works, and re-encryption no longer breaks history matching or deletion acknowledgments. Monica does not convert vaults or upgrade account security state automatically. Sealed records cannot be copied or moved across vaults when their contents cannot be fully preserved; moving them between folders in the same account still works.
+- **WebDAV and folder backups.** Back up directly to the WebDAV URL you enter or choose a subfolder. Paths with special characters, IPv6 addresses and case-sensitive names now work; existing configurations keep their default folder ([PR #197](https://github.com/Monica-Pass/Monica/pull/197)). Backup screens adapt to wide displays, large text and right-to-left layouts. Changing the address or credentials for KeePass WebDAV clears the old folder and pending actions; the new connection starts at its root. On Android 8 and 9, Monica verifies that the new file exists in the selected folder before writing the backup.
+- **Local master password.** Monica continues to use PBKDF2-SHA256 with 600,000 iterations. Older 100,000-iteration credentials upgrade after a successful unlock without changing the data key or record ciphertext. The unreleased local Argon2id format was removed; encryption for backups, KeePass and Bitwarden is unchanged.
 
-- **Linked notes and Bitwarden transfers:** When moving or copying a local login, choose whether to include an encrypted copy of its linked note. The original stays in Monica. Notes with images or attachments and oversized notes are never truncated to fit. Monica can restore the link on return. A complete create response now lets you move the login back immediately; otherwise Monica asks you to sync and keeps the source.
+### Password details and editing
 
-- **Vault moves and copies**: Monica now syncs a local password’s emoji icon in an encrypted Bitwarden field and restores it on another Monica device. Unsupported icons, including uploaded images, still trigger a warning. The field review dialog and its details follow the app’s screenshot setting.
+- **Multi-account logins.** Open Edit on a fully loaded local or unlocked Bitwarden item and start typing immediately, with each code under its own account. Save becomes available after the source check without replacing your edits. Opening and leaving Edit uses the same fade and slight zoom as opening a detail from the list. Cancelling keeps accounts and codes in place; a fresh read is indicated in the toolbar.
+- **Passwords and image attachments.** Long passwords expand smoothly and hide immediately. Passwords and codes share a tap menu. Image thumbnails appear as soon as they decode, without a generic icon flashing first or an extra loading animation. Reopening a local login in the same foreground session can show its unchanged thumbnail immediately.
+- **QR entries and scanning.** Switch between QR and barcode in one detail panel. Use Add content to add notes, documents or billing addresses to a QR entry; saved content stays visible. Regular, passkey and Steam scans share a viewfinder and actions, with a sidebar in landscape.
+- **Notes, generator and import.** Notes switch more smoothly between editing and preview, with larger controls in fullscreen mode. Dragging down a nearly full-height password generator no longer makes it snap back repeatedly. The import page drops its permanent notice card and file-picker outline.
 
-- **Support the author**: Open the page from Settings → About or settings search. Switch between suggested and custom amounts, then tap the WeChat Pay and Alipay codes to enlarge or save the original image. Four online platforms are also available. Plus activation stays in the separate Monica Plus screen.
+### Autofill and authentication
 
-- **Folder backups and unlock:** Android 8 and 9 verify the new file in the selected folder before writing a backup. Local master passwords use PBKDF2-SHA256 (600,000 iterations). Older 100,000-iteration credentials upgrade after a successful unlock without changing the data key or record ciphertext. The unreleased local Argon2id format has been removed; backup, KeePass and Bitwarden formats are unchanged.
+- **Identity and card forms.** Optional identity enhancements are off by default. They support explicitly labeled names, postal codes, addresses and Chinese province/city selectors. If a form adds fields, Monica suggests the last identity without guessing ambiguous options. Read-only, disabled, hidden or excluded fields are skipped. Card fill recognizes companion fields on partially labeled forms without treating address or registration details as card fields.
+- **Choosing, copying and matching.** In landscape, search, filters and logins scroll together. Inline suggestions make accounts and passwords easier to distinguish. If notification fill lacks an accessibility service, return to the form for system suggestions or copy individual values. On Android 13 or later, Smart Copy copies only the first value when notification permission is denied. Saving merges identical legacy URL rules; conflicting or damaged rules are still protected from overwrite.
+- **Authenticator.** Labels containing `steam` or `yandex` no longer change an ordinary TOTP algorithm. The saved type or an explicit URI marker determines it. Affected entries can be changed back to TOTP with their original settings and saved. ([#199](https://github.com/Monica-Pass/Monica/issues/199))
+- **Physical security keys.** Fixed detection of some USB keys. Browser trust uses the installed app’s signing certificate: revocation is immediate and a changed signature requires fresh approval. Connection, PIN and credential controls are grouped by task, and pages and dialogs respect display scaling and screenshot protection. ([PR #200](https://github.com/Monica-Pass/Monica/pull/200))
 
-- **Language and Smart Copy:** Settings, details and action feedback follow the current language. On Android 13 and later, denying notification permission still allows the first copy without queuing items that cannot be reached through a notification.
+### Settings and vault management
 
-- **QR editor:** Use Add content to add notes, documents or a billing address when creating or editing a QR entry. Saved content remains visible in the editor.
-
-- **Settings and vault selection:** The Security Analysis card expands and collapses smoothly as you pull. Settings search results animate when they change, and the storage selector resizes smoothly to fit the selected location.
-
-- **About:** Check for updates shows its last result on a second line, including the version number when an update is available. An unchecked or failed check has its own message. Support the author and Automatically check for updates each use one compact row; tap anywhere on the latter to toggle it.
-
-- **Details, settings and vault creation:** Long passwords expand in the original detail layout and disappear immediately when hidden. Passwords and verification codes use a shared touch menu. Switch between QR and barcode in one sheet. Settings search opens from the bottom corner and follows the keyboard. KeePass creation rises into view; vault cards, advanced options, unlock methods and Tiga modes animate as you interact.
-
-- **Cross-vault moves and copies:** Review affected data before writing, with separate choices to keep or omit it. Independent local password records can carry their history to a writable internal KeePass file. Monica reads it back before retiring a moved source. Unsupported destinations cannot offer preservation; copies always leave the original intact.
-
-- **Bitwarden acknowledgment and partial failures**: Upload requests and local acknowledgments reuse a validated account identity for logins, notes, cards and identities. Identity is saved before uploads, independently of full-sync success. Readable items still sync when another item cannot be read. Failed uploads or incomplete downloads preserve the previous success time. Pending login creates with incomplete or ambiguous readback, or an explicit write still in progress, remain queued without another POST. A different account in the server profile requires signing in again ([PR #202](https://github.com/Monica-Pass/Monica/pull/202)).
-
-- **Bitwarden modern formats**: Read Type 7 XChaCha20-Poly1305 and XAES-256-GCM and version-1 sealed login, note, card, identity and SSH records; edits preserve the original format, unknown data and retained ciphertext. Legacy Type 2 remains supported. Password history matching and deletion acknowledgments survive randomized re-encryption. Account security-state upgrades and automatic vault conversion are not enabled. Cross-vault copies/moves of sealed records are refused when complete preservation is unavailable; sources remain intact and same-account folder moves remain available.
-
-- **KeePass WebDAV**: Changing the server URL, username or password clears the previous connection, directory and pending confirmations. Reconnecting starts at the root; late responses and stale actions cannot restore old state or send an old path through the new connection.
-
-- **Physical security keys**: More compact M3E connection, PIN and credential groups with smooth card and title transitions. Pages and dialogs follow app display scaling and screenshot protection. Fixed detection of some USB keys. New browser trust controls confirm the installed signing certificate, apply revocation immediately and require renewed consent when the signature changes ([PR #200](https://github.com/Monica-Pass/Monica/pull/200)).
-
-- **Bitwarden**: M3E colors and grouped settings, smoothly moving card titles and contents, and Add back in the bottom corner. Local account remarks appear consistently in database pickers. Stronger ciphertext validation lets ordinary logins sync verified readable content when a custom field is unreadable, with a warning. Original ciphertext and local edits are retained, and affected uploads are paused to protect server data. Special credentials keep their complete data; unknown encryption formats remain explicitly unsupported ([PR #198](https://github.com/Monica-Pass/Monica/pull/198)).
-
-- **Database management**: Redesigned MDBX and KeePass management with expandable vault cards, source filters, create/open forms and matching WebDAV connection, directory and dialog controls, using filled surfaces instead of decorative outlines, with clearer actions and status, coordinated expansion, and adaptive equal-height or stacked actions with complete labels for large text, landscape and reduced motion. Refreshed Tiga mode transitions retain the original colors and security modes.
-
-- **Monica Plus**: Redesigned active and inactive entry cards with M3E shapes and theme colors, adapting to light/dark themes, narrow layouts, large text and RTL.
-
-- **Import**: Removed persistent explanatory notices and the file-picker outline.
-
-- **Autofill**: Regrouped settings for system setup, data sources, filling, saving and exclusions, with smooth section expansion and search navigation; fixed landscape save-scope actions and sheet-handle feedback. More compact filters and password rows; search, filters and entries scroll together in landscape. Optional identity enhancements, off by default, support explicitly marked name, postal and address fields and Chinese province/city options. When a form adds fields, selecting Monica again prioritizes the previous identity without guessing ambiguous choices. Read-only, disabled and ancestor-hidden or explicitly excluded identity fields are rejected. Partially annotated card forms retain recognized companion fields without mixing address or registration fields. Inline suggestions prioritize account/password labels. When notification fill lacks an accessibility channel, return to the form to use system suggestions, or copy individual fields.
-
-- **Authenticator**: Fixed ordinary TOTP being reinterpreted from `steam` or `yandex` in labels, including reverting after a manual correction. Saved types and explicit URI markers determine the algorithm. Affected entries can be changed back to TOTP with their original settings and saved ([#199](https://github.com/Monica-Pass/Monica/issues/199)).
-
-- **Backup**: Use the WebDAV server URL directly or choose a custom subfolder. Fixed paths containing special characters, IPv6 addresses and case-sensitive folder names; existing configurations retain their default folder ([PR #197](https://github.com/Monica-Pass/Monica/pull/197)). M3E groups and motion adapt backup pages to phones, wide screens, large text and right-to-left languages.
-
-- **Scanner**: Regular, passkey and Steam scanning share M3E viewfinders and actions, with fewer repeated hints, a landscape sidebar and refreshed Steam account selection.
-
-- **Notes and generator**: Smoother Edit/Preview switching with larger controls in fullscreen notes. Fixed repeated snap-backs when dragging a nearly full-height generator sheet.
-
-- **URL matching**: Identical legacy rule copies no longer prevent editing. Saving consolidates duplicates while keeping conflicting or damaged rules protected from overwrites.
-
-- **Cross-vault field mapping** ([PR #201](https://github.com/Monica-Pass/Monica/pull/201)): Shared mapping declarations now reach the actual batch-copy writers for custom fields and supported password history. Saved empty fields and protection flags survive copying; compatibility KeePass copies write the password rather than Monica ciphertext. Duplicate, reserved or plugin fields that the KeePass writer cannot represent stop the write instead of being silently discarded. Unsupported history remains a reported limitation; native KeePass history is not claimed to be converted. Native MDBX editing and batch copying use the registry; portable transfers unwrap nested local ciphertext, and projection refresh reuses the authenticated session.
-- **Confirmation before source deletion**: When a move includes content the target vault cannot store (such as password history or custom icons), a confirmation dialog summarises it by content type and lists the affected entries before any original is deleted. Cancelling stops the rest of the batch and keeps the originals that are still in place. A read-only preflight now rejects moves with linked authenticators, passkeys, notes or SSO references that cannot be carried over, before confirmation; partial batch aborts report how many sources were deleted and how many were retained. Archived MDBX entries moved to a Monica category are unarchived only after confirmation and before transfer; failure or cancellation restores the archive state of entries that were not moved. Publication or sync failures after a native move commits do not rearchive moved entries, and projection refresh failures do not change the native move outcome.
-- **Copy summary**: Copies show a summary when some content could not be carried over. The session and entries are checked again after confirmation. A cancelled move with complete binding rollback, or a failed source deletion, reports that the originals were kept; an incomplete rollback instead asks you to reload and review the entries. Bitwarden no longer prompts for local sort order and category on every transfer, and server-side attachment degradation is recorded in the existing sync issue report.
-- **Move protection** ([PR #201](https://github.com/Monica-Pass/Monica/pull/201)): Approval applies only to the entries, content types and target format already shown; new losses need another confirmation, and cancellation stops later deletions. KeePass transfers reject native references they cannot preserve and check fields, history, Auto-Type and groups before removal. Source revision changes or locking after copying retain the original data. Standard OTP without Monica-specific binding JSON no longer blocks unrelated moves; malformed existing binding data still blocks them.
+- **Search and touch feedback.** Settings search opens from the bottom corner, follows the keyboard and transitions between results, including autofill settings. The Security Analysis card expands as you pull. Opening or closing search, tapping a create button and using detail actions (copy, show or hide, favorite, edit, archive and delete) follow your vibration setting and strength. Settings, details and action messages use the selected app language.
+- **About and Monica Plus.** Check for updates shows the available version or “up to date” on a second line; an unchecked or failed check has its own message. Tap anywhere on the automatic check row to toggle it. Support the author uses one compact row. Both Plus cards, active and inactive, adapt to dark or light themes, large text and right-to-left layouts.
+  Open Support the author from About or settings search. Choose a suggested or custom amount, enlarge or save the WeChat Pay and Alipay codes, or select one of four online platforms. Plus activation stays in Monica Plus.
+- **Vault management.** MDBX and KeePass vault cards, create/open screens and WebDAV controls share a grouped layout suited to large text, landscape and reduced motion. The vault selector resizes to its contents. KeePass creation, unlock options and Tiga mode changes have smoother transitions; Tiga keeps its colors and security levels. Bitwarden settings regroup the controls, return Add to the bottom corner and show local account remarks in vault pickers.
