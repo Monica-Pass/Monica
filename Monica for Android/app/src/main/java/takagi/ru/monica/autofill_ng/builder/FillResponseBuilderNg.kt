@@ -26,6 +26,7 @@ import takagi.ru.monica.autofill_ng.model.FilledData
 import takagi.ru.monica.autofill_ng.model.FilledPartition
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.utils.PasswordGenerator
+import java.util.regex.Pattern
 import kotlin.random.Random
 
 class FillResponseBuilderNg(
@@ -36,6 +37,7 @@ class FillResponseBuilderNg(
     private companion object {
         private const val TAG = "MonicaAutofillBwCompat"
         private const val MANUAL_PLACEHOLDER_VALUE = "PLACEHOLDER"
+        private val PICKER_TEXT_FILTER = Pattern.compile(".*", Pattern.DOTALL)
     }
 
     fun build(
@@ -406,19 +408,23 @@ class FillResponseBuilderNg(
             filledData = filledData,
             fillableAutofillIds = targetIds,
         )
-        val fields = linkedMapOf<AutofillId, AutofillDatasetBuilder.FieldData?>()
-        targetIds.forEach { autofillId ->
-            fields[autofillId] = AutofillDatasetBuilder.FieldData(
-                // Bitwarden-compatible approach:
-                // keep one authenticated manual dataset anchored to all fillable fields
-                // with a placeholder value so framework keeps entry visible consistently.
+        // The picker is an action, not an account whose value Android should prefix-match.
+        val pickerField = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            AutofillDatasetBuilder.FieldData(
+                value = null,
+                presentation = manualEntry.menuPresentation,
+                filter = PICKER_TEXT_FILTER,
+            )
+        } else {
+            // Android 8 has no per-field filter API; retain its authenticated menu entry.
+            AutofillDatasetBuilder.FieldData(
                 value = AutofillValue.forText(MANUAL_PLACEHOLDER_VALUE),
-                presentation = manualEntry.menuPresentation
+                presentation = manualEntry.menuPresentation,
             )
         }
         val datasetBuilder = AutofillDatasetBuilder.create(
             menuPresentation = manualEntry.menuPresentation,
-            fields = fields
+            fields = targetIds.associateWith { pickerField }
         ) { manualEntry.inlinePresentation }
         datasetBuilder.setAuthentication(manualEntry.pendingIntent.intentSender)
         return datasetBuilder.build()

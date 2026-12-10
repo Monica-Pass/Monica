@@ -7,8 +7,15 @@ import android.os.Looper
 import android.os.Parcel
 import android.service.autofill.Dataset
 import android.service.autofill.FillResponse
+import android.util.Size
+import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
+import android.view.inputmethod.InlineSuggestionsRequest
 import android.widget.EditText
+import android.widget.inline.InlinePresentationSpec
+import androidx.autofill.inline.UiVersions
+import androidx.autofill.inline.v1.InlineSuggestionUi
+import java.util.regex.Pattern
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -213,12 +220,62 @@ class AutofillDirectOtpResponseTest {
         assertEquals(listOf(null, null), values(candidate))
     }
 
-    @Test fun manualFallbackStillUsesPickerAuthenticationAndTheSameTargetIds() {
-        val manual = datasets(response(optedIn = setOf(7L))).last()
+    @Test fun typedLoginTextKeepsTheManualPickerWithoutChangingCredentialFilters() {
+        val (credential, manual) = datasets(response())
         val intent = deliveredIntent(requireNotNull(authentication(manual)))
         assertEquals(AutofillPickerActivityV2::class.java.name, intent.component?.className)
         assertFalse(intent.hasExtra(AutofillCipherCallbackActivity.EXTRA_DIRECT_DATASET))
         assertEquals(targets.map { it.id }, fieldIds(manual))
-        assertEquals(listOf("PLACEHOLDER", "PLACEHOLDER"), values(manual))
+        assertEquals(listOf(null, null), values(manual))
+        val getFilter = Dataset::class.java.getDeclaredMethod("getFilter", Int::class.javaPrimitiveType)
+        targets.indices.forEach { i ->
+            // A missing filter lets Android prefix-match the dataset value. An explicit
+            // filter with a null pattern hides the item on input. Neither works for an action.
+            val filter = requireNotNull(getFilter.invoke(manual, i))
+            val pattern = filter.javaClass.getField("pattern").get(filter) as Pattern
+            listOf("139", "z", "张三").forEach { assertTrue(pattern.matcher(it).matches()) }
+            assertNull(getFilter.invoke(credential, i))
+        }
+        assertEquals(listOf(preparedUsername, preparedPassword), values(credential))
+    }
+
+    @Test @Config(sdk = [32, 34])
+    fun frameworkKeepsPickerWhenTypingFiltersOutTheLastRealAccount() {
+        val style = UiVersions.newStylesBuilder().addStyle(InlineSuggestionUi.newStyleBuilder().build()).build()
+        val spec = InlinePresentationSpec.Builder(Size(32, 32), Size(640, 96)).setStyle(style).build()
+        val imeRequest = InlineSuggestionsRequest.Builder(listOf(spec)).setMaxSuggestionCount(4).build()
+        val request = AutofillParserNg().parse("otp.fixture", null, targets, imeRequest) as AutofillRequest.Fillable
+        val data = FilledData(listOf(partition(7).copy(inlinePresentationSpec = spec)), emptyList(),
+            request.partition, request.uri, spec, false)
+        val built = requireNotNull(FillResponseBuilderNg(context).build(request, data, passwordSuggestionEnabled = false))
+        // Robolectric's authenticated IntentSender is process-local; exercise the real
+        // Binder delivery separately on the device and the OS filtering logic here.
+        val (credential, picker) = datasets(built)
+        for (getter in listOf("getFieldPresentation", "getFieldInlinePresentation")) {
+            val presentation = Dataset::class.java.getDeclaredMethod(getter, Int::class.javaPrimitiveType)
+            targets.indices.forEach { assertNotNull(presentation.invoke(picker, it)) }
+        }
+        // Exercise the platform filter that determines what an inline-capable IME receives.
+        val framework = Class.forName("com.android.server.autofill.ui.InlineFillUi")
+        val ui = framework.getMethod("emptyUi", AutofillId::class.java).invoke(null, targets.first().id)
+        val type = framework.getMethod("setFilterText", String::class.java)
+        val includes = framework.getDeclaredMethod("includeDataset", Dataset::class.java, Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }
+        for (input in listOf("", "pre", "139", "z", "张三")) {
+            type.invoke(ui, input)
+            assertTrue(includes.invoke(ui, picker, 0) as Boolean)
+            assertEquals(preparedUsername.startsWith(input), includes.invoke(ui, credential, 0))
+        }
+        // Android can suppress matching for the session; the picker does not override that.
+        framework.getMethod("disableFilterMatching").invoke(ui)
+        assertEquals(false, includes.invoke(ui, picker, 0))
+    }
+
+    @Test @Config(sdk = [26])
+    fun oreoStillOffersTheAuthenticatedPickerWithoutTheNewerFilterApi() {
+        val manual = datasets(response(partitions = emptyList())).single()
+        assertEquals(targets.map { it.id }, fieldIds(manual))
+        assertEquals(AutofillPickerActivityV2::class.java.name,
+            deliveredIntent(requireNotNull(authentication(manual))).component?.className)
     }
 }

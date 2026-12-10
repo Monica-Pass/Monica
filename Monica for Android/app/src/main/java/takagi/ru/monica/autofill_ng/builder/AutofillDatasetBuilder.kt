@@ -20,6 +20,7 @@ import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
 import takagi.ru.monica.R
 import takagi.ru.monica.utils.AppLauncherIconManager
+import java.util.regex.Pattern
 
 /**
  * Dataset 构建工具类
@@ -39,7 +40,8 @@ object AutofillDatasetBuilder {
      */
     data class FieldData(
         val value: AutofillValue?,
-        val presentation: RemoteViews
+        val presentation: RemoteViews,
+        val filter: Pattern? = null,
     )
     
     /**
@@ -84,6 +86,7 @@ object AutofillDatasetBuilder {
                 val field = fieldData?.let {
                     Field.Builder().apply {
                         it.value?.let(::setValue)
+                        it.filter?.let(::setFilter)
                     }.build()
                 }
                 setField(autofillId, field)
@@ -107,11 +110,11 @@ object AutofillDatasetBuilder {
             }
             
             fields.forEach { (autofillId, fieldData) ->
-                setValue(
-                    autofillId,
-                    fieldData?.value,
-                    fieldData?.presentation ?: menuPresentation
-                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && fieldData?.filter != null) {
+                    setValue(autofillId, fieldData.value, fieldData.filter, fieldData.presentation)
+                } else {
+                    setValue(autofillId, fieldData?.value, fieldData?.presentation ?: menuPresentation)
+                }
             }
         }
     }
