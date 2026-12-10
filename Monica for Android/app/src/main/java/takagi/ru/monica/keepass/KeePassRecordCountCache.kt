@@ -3,7 +3,7 @@ package takagi.ru.monica.keepass
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Only scalar totals survive decoded LRU eviction; no credentials or native objects are retained. */
+/** Only the total and encrypted source revision survive decoded LRU eviction. */
 internal class KeePassRecordCountCache(
     private val isAppUnlocked: () -> Boolean,
     private val appLockGeneration: () -> Long,
@@ -16,7 +16,7 @@ internal class KeePassRecordCountCache(
         val invalidationVersion: Long,
         val authorized: Boolean,
     )
-    internal data class Record(val scope: Scope, val count: Long)
+    internal data class Record(val scope: Scope, val count: Long, val revision: KeePassSourceRevision?)
 
     private val invalidations = mutableMapOf<Long, Long>()
     private val records = MutableStateFlow<Map<Long, Record>>(emptyMap())
@@ -32,15 +32,16 @@ internal class KeePassRecordCountCache(
         scope.lockVersion == databaseLockVersion(scope.databaseId) &&
         scope.invalidationVersion == (invalidations[scope.databaseId] ?: 0L)
 
-    @Synchronized fun publish(scope: Scope, count: Long): Boolean {
+    @Synchronized fun publish(scope: Scope, count: Long, revision: KeePassSourceRevision? = null): Boolean {
         require(count >= 0)
         if (!valid(scope)) return false
-        records.value = records.value + (scope.databaseId to Record(scope, count))
+        records.value = records.value + (scope.databaseId to Record(scope, count, revision))
         return true
     }
 
-    @Synchronized fun count(databaseId: Long): Long? = records.value[databaseId]
-        ?.takeIf { valid(it.scope) }?.count
+    @Synchronized fun current(databaseId: Long): Record? = records.value[databaseId]?.takeIf { valid(it.scope) }
+
+    fun count(databaseId: Long): Long? = current(databaseId)?.count
 
     /** Explicit locks, credential/source invalidation and removal revoke late publications too. */
     @Synchronized fun invalidate(databaseId: Long) {

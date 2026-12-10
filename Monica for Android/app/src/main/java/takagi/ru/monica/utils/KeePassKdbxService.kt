@@ -1504,6 +1504,39 @@ class KeePassKdbxService(
         }
     }
 
+    /** A system menu may describe only the encrypted revision already opened in this main session.
+     * It never opens a new vault or publishes data back into the main app's decoded cache. */
+    internal suspend fun readOpenAutofillMenu(databaseId: Long, checkActive: () -> Unit): KeePassAutofillSnapshot =
+        withContext(Dispatchers.IO) {
+            withDatabaseMutationLocks(listOf(databaseId)) {
+                checkActive()
+                val opened = requireNotNull(nativeRecordCountCache.current(databaseId))
+                val registration = requireNotNull(dao.getDatabaseById(databaseId))
+                val cached = synchronized(loadedDatabaseCache) { loadedDatabaseCache[databaseId]?.loaded }
+                openDatabaseStreamSource(registration).use { source ->
+                    check(source.revision == opened.revision) { "KeePass menu source changed" }
+                    checkActive()
+                    val session = if (cached != null) {
+                        check(cached.sourceRevision == source.revision && sameNativeSourceConfiguration(cached.database, registration))
+                        if (cached.nativeSession.isInitialized()) cached.nativeSession.value
+                        else KeePassNativeSessionBuilder.build(databaseId, source.revision, cached.keePassDatabase, ::buildKeePassPathKey)
+                    } else {
+                        // Decoded LRU eviction is not a lock. Read this exact revision for this request only.
+                        val decoded = decodeDatabaseWithFallback(source, buildCredentials(registration), "autofill menu",
+                            registration.resolvedActiveFilePath()).first
+                        checkActive()
+                        check(openDatabaseStreamSource(registration).use { it.revision } == opened.revision)
+                        KeePassNativeSessionBuilder.build(databaseId, source.revision, decoded, ::buildKeePassPathKey)
+                    }
+                    check(session.duplicateEntryIdentities.isEmpty())
+                    val menu = takagi.ru.monica.keepass.openAutofillMenu(session, checkActive)
+                    checkActive()
+                    check(nativeRecordCountCache.current(databaseId) == opened)
+                    menu
+                }
+            }
+        }
+
     internal suspend fun readAutofillSnapshot(
         databaseId: Long,
         expectedRevision: String? = null,
@@ -7995,7 +8028,7 @@ class KeePassKdbxService(
             count += group.entries.size.toLong()
             pending.addAll(group.groups)
         }
-        nativeRecordCountCache.publish(scope, count)
+        nativeRecordCountCache.publish(scope, count, loaded.sourceRevision)
     }
 
     private fun cacheLoadedDatabase(loaded: LoadedDatabase, recordCountScope: KeePassRecordCountCache.Scope) {

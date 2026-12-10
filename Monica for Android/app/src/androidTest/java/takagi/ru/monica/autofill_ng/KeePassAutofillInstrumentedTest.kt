@@ -858,6 +858,177 @@ class KeePassAutofillInstrumentedTest {
         }
     }
 
+    private suspend fun prepareMixedLoginForm() {
+        fixture = fixture.modifyParentGroup {
+            copy(groups = groups.map { group ->
+                group.copy(entries = group.entries.take(1).map { entry ->
+                    entry.copy(fields = entry.fields + ("Title" to EntryValue.Plain("keepassQQ")))
+                })
+            })
+        }
+        writeFixture(fixture)
+        for (index in 1..2) {
+            ownedRoomIds += database.passwordEntryDao().insertPasswordEntry(PasswordEntry(
+                title = "QQ local $index", username = "local-account-$index",
+                password = security.encryptData("local-secret-$index"), website = "", appPackageName = fixturePackage))
+        }
+        settings.updateAutofillKeepUnlocked(false)
+        enableFramework()
+        assertNoRoomMirror()
+    }
+
+    @Test fun alreadyOpenKeePassAppearsBesideLocalRowsBeforeFirstFillVerification() = runBlocking {
+        prepareMixedLoginForm()
+        SessionManager.markUnlocked()
+        val scope = AutofillGrantContext(fixturePackage, null, null, null)
+        assertFalse(AutofillSessionGrants.isGranted(scope))
+        // Open the actual vault as the main app does before switching to the login form.
+        val workspace = service.loadMonicaWorkspace(databaseId).getOrThrow()
+        assertTrue(requireNotNull(workspace.workspace).passwords.any { it.title == "keepassQQ" })
+        val before = bytes()
+        openForm(0)
+        focusForm()
+        for (local in 1..2) waitText("QQ local $local")
+        tap(waitText("keepassQQ"))
+        submitFormVerification()
+        expectForm("user=OK password=OK")
+        assertFalse(AutofillSessionGrants.isGranted(scope))
+        assertNoRoomMirror()
+        assertArrayEquals(before, bytes())
+    }
+
+    @Test fun verifiedManualPickerRecommendsTheSameOpenKeePassLogin() = runBlocking {
+        prepareMixedLoginForm()
+        SessionManager.markUnlocked()
+        service.loadMonicaWorkspace(databaseId).getOrThrow()
+        val before = bytes()
+        openForm(0)
+        focusForm()
+        val manualLabel = uiStrings.getString(R.string.autofill_manual_entry_title)
+        val label = waitNode(scroll = true) { it.text?.toString() == manualLabel }
+        val row = generateSequence(label) { it.parent }.takeWhile { it.windowId == label.windowId }.firstOrNull { it.isClickable }
+        if (row != null) assertTrue(row.performAction(AccessibilityNodeInfo.ACTION_CLICK)) else tap(label)
+        submitFormVerification()
+        waitText(uiStrings.getString(R.string.autofill_suggested_fill))
+        waitText("keepassQQ")
+        assertNoRoomMirror()
+        assertArrayEquals(before, bytes())
+    }
+
+    @Test fun explicitlyLockedKeePassDoesNotAppearBesideLocalRows() = runBlocking {
+        prepareMixedLoginForm()
+        SessionManager.markUnlocked()
+        service.loadMonicaWorkspace(databaseId).getOrThrow()
+        service.lockDatabase(databaseId)
+        val before = bytes()
+        openForm(0)
+        focusForm()
+        for (local in 1..2) waitText("QQ local $local")
+        waitText(uiStrings.getString(R.string.autofill_manual_entry_title))
+        assertAbsent { it.text?.toString() == "keepassQQ" }
+        assertFalse(service.isDatabaseUnlocked(databaseId))
+        assertArrayEquals(before, bytes())
+    }
+
+    @Test fun openMenuContainsNoSecretsAndExpiresOnMainLock() = runBlocking {
+        val nativeId = fixture.content.group.groups.first().entries.first().uuid
+        fixture = fixture.modifyParentGroup { copy(groups = groups.map { group ->
+            group.copy(entries = group.entries.map { entry -> if (entry.uuid != nativeId) entry
+                else entry.copy(fields = entry.fields + ("Title" to EntryValue.Plain("{REF:P@I:" +
+                    nativeId.toString().replace("-", "") + "}")) + ("UserName" to
+                    EntryValue.Encrypted(EncryptedValue.fromString("protected-account"))))
+            })
+        }) }
+        writeFixture(fixture)
+        SessionManager.markUnlocked()
+        service.loadMonicaWorkspace(databaseId).getOrThrow()
+        val menu = AutofillPasswordSource(context, security, SecurityManager.dataReadGeneration.value,
+            { true }, database, openKeePassMenuOnly = true)
+        val rows = menu.load(AutofillScope.KeePass(databaseId))
+        assertEquals(PASSWORDS.size, rows.size)
+        assertTrue(rows.all { it.password.isEmpty() && it.notes.isEmpty() && it.authenticatorKey.isEmpty() })
+        val protectedRow = rows.single { it.keepassEntryUuid == nativeId.toString() }
+        assertTrue(protectedRow.title.isEmpty() && protectedRow.username.isEmpty())
+        val token = requireNotNull(menu.selection(rows.first()))
+        assertEquals(bytes().let { java.security.MessageDigest.getInstance("SHA-256").digest(it) }
+            .joinToString("") { "%02x".format(it) }, token.revision)
+        SessionManager.markLocked()
+        assertNull(menu.selection(rows.first()))
+        assertTrue(menu.load(AutofillScope.KeePass(databaseId)).isEmpty())
+        assertNoRoomMirror()
+    }
+
+    @Test fun disablingFillVerificationDoesNotOpenAnUnopenedKeePass() = runBlocking {
+        prepareMixedLoginForm()
+        SessionManager.markUnlocked()
+        settings.updateAutofillAuthRequired(false)
+        openForm(0)
+        focusForm()
+        for (local in 1..2) waitText("QQ local $local")
+        waitText(uiStrings.getString(R.string.autofill_manual_entry_title))
+        assertAbsent { it.text?.toString() == "keepassQQ" }
+        assertFalse(service.isDatabaseUnlocked(databaseId))
+        assertNoRoomMirror()
+    }
+
+    @Test fun unopenedOrExternallyReplacedVaultIsNotOpenedByMenuLookup() = runBlocking {
+        SessionManager.markUnlocked()
+        fun menu() = AutofillPasswordSource(context, security, SecurityManager.dataReadGeneration.value,
+            { true }, database, openKeePassMenuOnly = true)
+        val scope = AutofillScope.KeePass(databaseId)
+        assertTrue(menu().load(scope).isEmpty())
+        assertFalse(service.isDatabaseUnlocked(databaseId))
+        service.loadMonicaWorkspace(databaseId).getOrThrow()
+        val opened = menu()
+        assertEquals(PASSWORDS.size, opened.load(scope).size)
+        writeFixture(fixture.modifyParentGroup { copy(name = "Changed outside Monica") })
+        val replacement = bytes()
+        assertTrue(menu().load(scope).isEmpty())
+        assertArrayEquals(replacement, bytes())
+        assertNoRoomMirror()
+    }
+
+    @Test fun menuCanReadAnOpenVaultAfterDecodedLruEvictionWithoutReopeningIt() = runBlocking {
+        SessionManager.markUnlocked()
+        service.loadMonicaWorkspace(databaseId).getOrThrow()
+        val sourceBytes = bytes()
+        val dao = database.localKeePassDatabaseDao()
+        val registration = requireNotNull(dao.getDatabaseById(databaseId))
+        val extraIds = mutableListOf<Long>()
+        val extraUris = mutableListOf<Uri>()
+        try {
+            repeat(3) { i ->
+                val extra = Uri.parse("content://$fixturePackage.kdbx-delete/delete-${UUID.randomUUID()}.kdbx")
+                extraUris += extra
+                context.contentResolver.openOutputStream(extra, "wt")!!.use { it.write(sourceBytes) }
+                val id = dao.insertDatabase(registration.copy(id = 0, name = "LRU control $i", filePath = extra.toString()))
+                extraIds += id
+                service.loadMonicaWorkspace(id).getOrThrow()
+            }
+            assertFalse(service.isDatabaseUnlocked(databaseId))
+            val menu = AutofillPasswordSource(context, security, SecurityManager.dataReadGeneration.value,
+                { true }, database, openKeePassMenuOnly = true)
+            assertEquals(PASSWORDS.size, menu.load(AutofillScope.KeePass(databaseId)).size)
+            assertFalse("Menu lookup must not repopulate the decoded vault cache", service.isDatabaseUnlocked(databaseId))
+            assertArrayEquals(sourceBytes, bytes())
+        } finally {
+            extraIds.forEach { KeePassKdbxService.invalidateProcessCache(it); dao.deleteDatabaseById(it) }
+            extraUris.forEach { context.contentResolver.delete(it, null, null) }
+        }
+    }
+
+    private fun submitFormVerification() {
+        val field = waitNode { it.isEditable && it.isPassword && it.packageName?.toString() == context.packageName }
+        assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, MASTER_PASSWORD)
+        }))
+        val button = waitText(uiStrings.getString(R.string.confirm))
+        // Invoke the actual button even when the test IME covers part of the window.
+        var target: AccessibilityNodeInfo? = button
+        while (target != null && !target.isClickable) target = target.parent
+        assertTrue(requireNotNull(target).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    }
+
     @Test fun frameworkManualPickerAuthenticatesAndFillsNativePrefixPassword() = runBlocking {
         enableFramework()
         openForm(0)

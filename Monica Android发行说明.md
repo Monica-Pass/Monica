@@ -1,3 +1,13 @@
+# Monica Android · 未发布 / Unreleased
+
+## 中文
+
+- 在 Monica 中已解锁 KeePass 库时，匹配的登录账号可以直接出现在 Android 系统自动填充下拉中，与本地账号一起选择。锁着的库不显示；点选后仍按自动填充设置验证身份。
+
+## English
+
+- Matching logins from a KeePass vault already open in Monica now appear alongside local accounts in the Android autofill menu. Locked vaults stay hidden, and selecting a login still follows your autofill verification setting.
+
 # Monica Android 1.0.334 · Hanekawa Tsubasa
 
 发布日期 / Released: 2026-12-10

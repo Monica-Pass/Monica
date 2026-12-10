@@ -54,6 +54,8 @@ class AutofillPasswordSource(
     private val database: PasswordDatabase = PasswordDatabase.getDatabase(context.applicationContext),
     private val allowLockedDatabases: Boolean = false,
     private val loginCandidatesOnly: Boolean = false,
+    private val openKeePassMenuOnly: Boolean = false,
+    private val includeMdbx: Boolean = !openKeePassMenuOnly,
 ) {
     private data class NativeRows(
         val revision: String,
@@ -82,6 +84,7 @@ class AutofillPasswordSource(
     private val mutex = Mutex()
     // A later explicit lock must never become a newly authorized epoch in this request.
     private val lockVersions = KeePassKdbxService.nativeLockVersions.value.toMap()
+    private val menuVaults = if (openKeePassMenuOnly) KeePassKdbxService.nativeRecordCounts.value else emptyMap()
     @Volatile private var nativeRows: Map<Long, NativeRows> = emptyMap()
     @Volatile private var roomRows: Map<Long, PasswordEntry> = emptyMap()
     @Volatile private var mdbxRows: Map<Long, MdbxRows> = emptyMap()
@@ -167,7 +170,7 @@ class AutofillPasswordSource(
             val snapshot = readNative(registration.id)
             if (snapshot == null) failed += registration.id else next[registration.id] = snapshot
         }
-        val mdbxRegistrations = when (scope) {
+        val mdbxRegistrations = if (!includeMdbx) emptyList() else when (scope) {
             AutofillScope.All -> database.localMdbxDatabaseDao().getAvailableDatabasesSnapshot()
             is AutofillScope.Mdbx -> database.localMdbxDatabaseDao().getAvailableDatabasesSnapshot()
                 .filter { scope.databaseId == null || it.id == scope.databaseId }
@@ -317,8 +320,15 @@ class AutofillPasswordSource(
     }
 
     private fun batchDatabaseCurrent(databaseId: Long, versions: Map<Long, Long>): Boolean =
-        ((lockVersions[databaseId] ?: 0L) == 0L || allowLockedDatabases) &&
-            (versions[databaseId] ?: 0L) == (lockVersions[databaseId] ?: 0L)
+        (versions[databaseId] ?: 0L) == (lockVersions[databaseId] ?: 0L) && when {
+            openKeePassMenuOnly -> menuVaults[databaseId]?.let { opened ->
+                !takagi.ru.monica.security.SessionManager.isSessionExpired() &&
+                    KeePassKdbxService.nativeRecordCountCache.current(databaseId) == opened
+            } == true
+            else -> (lockVersions[databaseId] ?: 0L) == 0L || allowLockedDatabases ||
+                (!takagi.ru.monica.security.SessionManager.isSessionExpired() &&
+                    KeePassKdbxService.nativeRecordCountCache.current(databaseId) != null)
+        }
 
     private fun finishCurrentBatch(batch: CurrentBatch, nativeDatabaseIds: Set<Long>): Boolean {
         // Check external storage and foreground authorization again before accepting the batch.
@@ -543,16 +553,18 @@ class AutofillPasswordSource(
         logicalIds.filter(String::isNotEmpty).mapTo(hashSetOf()) { mdbx2PhysicalEntryId(vaultId, it) }
 
     private fun databaseAuthorized(databaseId: Long): Boolean = authorized() &&
-        ((lockVersions[databaseId] ?: 0L) == 0L || allowLockedDatabases) &&
-        (KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == (lockVersions[databaseId] ?: 0L)
+        batchDatabaseCurrent(databaseId, KeePassKdbxService.nativeLockVersions.value)
 
     private suspend fun readNative(databaseId: Long, revision: String? = null): NativeRows? =
         BoundedSecureDataRead.readChecked(isCurrent = { databaseAuthorized(databaseId) }) {
             val readScope = this
             val snapshot = runBlocking {
-                service.readAutofillSnapshot(databaseId, revision) {
+                val verifyActive = {
                     if (revision == null) checkLoadActive(readScope, databaseId) else readScope.ensureActive()
-                }.getOrThrow()
+                }
+                if (openKeePassMenuOnly) service.readOpenAutofillMenu(databaseId, verifyActive)
+                    .also { check(revision == null || revision == it.revision.sha256) }
+                else service.readAutofillSnapshot(databaseId, revision, verifyActive).getOrThrow()
             }
             ensureActive()
             val activeEntries = snapshot.entries.filterNot { it.isInRecycleBin }

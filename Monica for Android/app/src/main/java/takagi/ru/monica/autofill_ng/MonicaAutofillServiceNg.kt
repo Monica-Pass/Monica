@@ -659,6 +659,9 @@ class MonicaAutofillServiceNg : AutofillService() {
         val readGeneration = takagi.ru.monica.security.SecurityManager.dataReadGeneration.value
         val readManager = takagi.ru.monica.security.SecurityManager(applicationContext)
         val readContext = currentCoroutineContext()
+        // The main app can disclose menu labels for KDBX files it already has open.
+        // This is not an autofill grant: the selected dataset still requires verification.
+        val useOpenKeePassMenu = !grantActive
         val nativeSource = AutofillPasswordSource(
             context = applicationContext,
             security = readManager,
@@ -667,8 +670,11 @@ class MonicaAutofillServiceNg : AutofillService() {
                 readContext[kotlinx.coroutines.Job]?.isActive == true && !cancellationSignal.isCanceled &&
                     isFillRequestCurrent(requestReadEpoch, requestGeneration) &&
                     takagi.ru.monica.security.SecurityManager.hasRuntimeUnlockCache() &&
-                    (!autofillAuthRequired || AutofillSessionGrants.isGranted(grantContext))
+                    (!autofillAuthRequired || if (grantActive) AutofillSessionGrants.isGranted(grantContext)
+                        else !takagi.ru.monica.security.SessionManager.isSessionExpired())
             },
+            openKeePassMenuOnly = useOpenKeePassMenu,
+            includeMdbx = !effectiveAuthenticationRequired,
         )
 
         val hasLoginTargets = fillableTargets.any { isLoginHint(it.hint) }
@@ -677,12 +683,13 @@ class MonicaAutofillServiceNg : AutofillService() {
         var currentCandidates: List<PasswordEntry> = emptyList()
         val matchStarted = android.os.SystemClock.elapsedRealtime()
         val matchedPasswords = if (hasLoginTargets) {
-            val canReadNative = !effectiveAuthenticationRequired &&
-                takagi.ru.monica.security.SecurityManager.hasRuntimeUnlockCache()
-            val allPasswords = (if (canReadNative) nativeSource.load()
+            val defaultScope = autofillPreferences.v2DefaultScope.first()
+            val canReadNative = takagi.ru.monica.security.SecurityManager.hasRuntimeUnlockCache() &&
+                (!effectiveAuthenticationRequired || (!takagi.ru.monica.security.SessionManager.isSessionExpired() &&
+                    (defaultScope == AutofillScope.All || defaultScope is AutofillScope.KeePass)))
+            val allPasswords = (if (canReadNative) nativeSource.load(defaultScope)
                 else AutofillPasswordSource.loadRoomEntries(PasswordDatabase.getDatabase(applicationContext)))
                 .filterNot { it.isKeyCredential() }
-            val defaultScope = autofillPreferences.v2DefaultScope.first()
             val scopedPasswords = allPasswords.filter { it.matchesAutofillScope(defaultScope) }
             candidatePasswordCount = scopedPasswords.size
             currentCandidates = scopedPasswords
@@ -691,7 +698,9 @@ class MonicaAutofillServiceNg : AutofillService() {
             val uriStrategy = autofillPreferences.domainMatchStrategy.first()
             val uriConfig = AutofillSuggestionPolicy.resolveUriStrategyConfig(uriStrategy, allowSubdomainToggle)
             run {
-                val rankedMatches = matcher.match(
+                val requestMatcher = if (useOpenKeePassMenu && scopedPasswords.any { it.keepassEntryUuid != null && AutofillPasswordSource.isNative(it) })
+                    BitwardenLikeAutofillMatcherNg(cacheMetadata = false) else matcher
+                val rankedMatches = requestMatcher.match(
                     entries = scopedPasswords,
                     packageName = packageName,
                     webDomain = webDomain,
