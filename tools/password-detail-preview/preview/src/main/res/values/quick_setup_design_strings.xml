@@ -27,7 +27,7 @@
     <string name="qs_design_step_presets_subtitle">Preview a layout, then apply it or keep your current setup.</string>
 
     <string name="qs_design_step_dock_title">Tailor bottom navigation</string>
-    <string name="qs_design_step_dock_subtitle">Toggle and reorder tabs with a live dock preview. Settings stays pinned so you can always reach it.</string>
+    <string name="qs_design_step_dock_subtitle">Drag the handles to reorder. The dock updates as you move.</string>
 
     <string name="qs_design_step_interface_title">Interface &amp; cards</string>
     <string name="qs_design_step_interface_subtitle">Preview theme, accent color, density, and live card details before you settle in.</string>
@@ -140,6 +140,7 @@
     <string name="qs_design_dock_min_guard">Kept on — at least one content tab is required</string>
     <string name="qs_design_dock_move_up">Move %1$s up</string>
     <string name="qs_design_dock_move_down">Move %1$s down</string>
+    <string name="qs_design_dock_drag_label">Reorder %1$s</string>
     <string name="qs_design_dock_settings_locked">Pinned · Always kept in bottom navigation</string>
     <string name="qs_design_dock_footer_note">At least one content tab must stay visible. Hidden tools remain reachable from Settings.</string>
 

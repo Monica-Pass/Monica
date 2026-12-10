@@ -362,11 +362,10 @@ internal data class QuickSetupPreviewState(
         return copy(visibleTabs = next)
     }
 
-    fun moveTab(tab: QuickSetupTab, delta: Int): QuickSetupPreviewState {
+    fun moveTab(tab: QuickSetupTab, targetTab: QuickSetupTab): QuickSetupPreviewState {
         val index = tabOrder.indexOf(tab)
-        if (index < 0) return this
-        val target = (index + delta).coerceIn(0, tabOrder.lastIndex)
-        if (target == index) return this
+        val target = tabOrder.indexOf(targetTab)
+        if (index < 0 || target < 0 || index == target) return this
         val updated = tabOrder.toMutableList().apply {
             add(target, removeAt(index))
         }

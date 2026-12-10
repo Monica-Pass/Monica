@@ -431,7 +431,7 @@ internal fun LiveBottomNavStage(
                 val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val minTabWidth = 68.dp * fontScale
                 val barWidth = maxOf(maxWidth, minTabWidth * totalCount)
-                key(visibleTabs) {
+                key(visibleTabs.toSet()) {
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                         NavigationBar(
                             modifier = Modifier.width(barWidth),
@@ -440,7 +440,7 @@ internal fun LiveBottomNavStage(
                             tonalElevation = 0.dp,
                         ) {
                             visibleTabs.forEach { tab ->
-                                NavigationBarItem(
+                                key(tab) { NavigationBarItem(
                                     selected = activePreviewTab == tab,
                                     onClick = { selectedPreviewTab = tab },
                                     modifier = Modifier.testTag("qs_dock_preview_tab_${tab.name}"),
@@ -464,7 +464,7 @@ internal fun LiveBottomNavStage(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     },
-                                )
+                                ) }
                             }
                             NavigationBarItem(
                                 selected = activePreviewTab == null,
@@ -645,12 +645,13 @@ internal fun ExpressiveSwitchRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     enabled: Boolean = true,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(containerColor)
             .toggleable(
                 value = checked,
                 enabled = enabled,

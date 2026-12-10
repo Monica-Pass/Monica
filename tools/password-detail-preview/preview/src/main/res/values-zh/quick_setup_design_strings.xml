@@ -27,7 +27,7 @@
     <string name="qs_design_step_presets_subtitle">先预览布局，再选择应用或保留现有设置。</string>
 
     <string name="qs_design_step_dock_title">自定义底部导航</string>
-    <string name="qs_design_step_dock_subtitle">开关并调整页面顺序，上方实时预览最终底栏。“设置”始终固定保留。</string>
+    <string name="qs_design_step_dock_subtitle">按住把手拖动排序，底栏实时更新。</string>
 
     <string name="qs_design_step_interface_title">界面与卡片样式</string>
     <string name="qs_design_step_interface_subtitle">实时预览主题配色、界面密度，以及密码卡片和验证器卡片的展示细节。</string>
@@ -140,6 +140,7 @@
     <string name="qs_design_dock_min_guard">保持开启 — 至少需保留一个内容页面</string>
     <string name="qs_design_dock_move_up">将 %1$s 上移</string>
     <string name="qs_design_dock_move_down">将 %1$s 下移</string>
+    <string name="qs_design_dock_drag_label">调整%1$s的位置</string>
     <string name="qs_design_dock_settings_locked">固定保留 · 始终显示在底部导航</string>
     <string name="qs_design_dock_footer_note">底部导航至少需要保留 1 个内容页面；被隐藏的功能依然可以在设置中进入。</string>
 

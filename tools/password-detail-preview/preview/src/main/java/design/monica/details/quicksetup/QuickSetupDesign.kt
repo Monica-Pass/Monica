@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Fingerprint
@@ -38,7 +36,6 @@ import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -175,6 +172,15 @@ internal fun QuickSetupDesign(
                     label = "quick-setup-step",
                 ) { current ->
                     holder.SaveableStateProvider(current.name) {
+                        if (current == QuickSetupStep.BOTTOM_NAV) {
+                            QuickSetupDock(
+                                state = setup,
+                                motionEnabled = motionEnabled,
+                                onToggle = { setup = setup.toggleTab(it) },
+                                onMove = { tab, target -> setup = setup.moveTab(tab, target) },
+                            )
+                            return@SaveableStateProvider
+                        }
                         Column(
                             Modifier.fillMaxSize().testTag("qs_step_" + current.name)
                                 .verticalScroll(rememberScrollState())
@@ -195,8 +201,7 @@ internal fun QuickSetupDesign(
                                 QuickSetupStep.PRESETS -> PresetContent(setup, pending) {
                                     pending = it.takeUnless { value -> value == pending }
                                 }
-                                QuickSetupStep.BOTTOM_NAV -> DockContent(setup,
-                                    { setup = setup.toggleTab(it) }, { tab, delta -> setup = setup.moveTab(tab, delta) })
+                                QuickSetupStep.BOTTOM_NAV -> Unit // This step owns its reorderable list above.
                                 QuickSetupStep.INTERFACE -> InterfaceContent(setup, motionEnabled) { setup = it }
                                 QuickSetupStep.PROTECTION -> ProtectionContent(setup, { route = it }) {
                                     setup = setup.copy(biometricEnabled = it)
@@ -335,44 +340,6 @@ private fun PresetContent(
             }
         }
     }
-}
-
-@Composable
-private fun DockContent(
-    state: QuickSetupPreviewState,
-    onToggle: (QuickSetupTab) -> Unit,
-    onMove: (QuickSetupTab, Int) -> Unit,
-) {
-    LiveBottomNavStage(
-        visibleTabs = state.visibleTabsInOrder,
-        headerLabel = stringResource(R.string.qs_design_dock_preview_title),
-        hintText = stringResource(R.string.qs_design_dock_preview_hint),
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        state.tabOrder.forEachIndexed { index, tab ->
-            val name = stringResource(tab.labelRes)
-            val checked = tab in state.visibleTabs
-            val only = checked && state.visibleTabs.size == 1
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ExpressiveSwitchRow(tab.icon, name, checked, { onToggle(tab) },
-                    modifier = Modifier.weight(1f).testTag("qs_dock_toggle_" + tab.name),
-                    subtitle = if (only) stringResource(R.string.qs_design_dock_min_guard) else null,
-                    enabled = !only)
-                Row {
-                    IconButton(onClick = { onMove(tab,-1) }, enabled = index > 0,
-                        modifier = Modifier.testTag("qs_dock_up_" + tab.name)) {
-                        Icon(Icons.Rounded.ArrowUpward, stringResource(R.string.qs_design_dock_move_up,name))
-                    }
-                    IconButton(onClick = { onMove(tab,1) }, enabled = index < state.tabOrder.lastIndex,
-                        modifier = Modifier.testTag("qs_dock_down_" + tab.name)) {
-                        Icon(Icons.Rounded.ArrowDownward, stringResource(R.string.qs_design_dock_move_down,name))
-                    }
-                }
-            }
-        }
-    }
-    Text(stringResource(R.string.qs_design_dock_settings_locked), style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
