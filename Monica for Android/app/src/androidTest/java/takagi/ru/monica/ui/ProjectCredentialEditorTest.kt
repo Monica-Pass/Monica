@@ -40,8 +40,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import takagi.ru.monica.navigation.Screen
-import takagi.ru.monica.ui.navigation.passwordPageEnter
-import takagi.ru.monica.ui.navigation.passwordPageExit
+import takagi.ru.monica.ui.navigation.easyNotesScreenEnter
+import takagi.ru.monica.ui.navigation.easyNotesScreenExit
 
 class ProjectCredentialEditorTest {
     @get:Rule val compose = createComposeRule()
@@ -739,8 +739,8 @@ class ProjectCredentialEditorTest {
                     if (fromCodeMenu) {
                         val nav = rememberNavController()
                         NavHost(nav, startDestination = Screen.PasswordDetail.createRoute(ids.first())) {
-                            composable(Screen.PasswordDetail.route, enterTransition = { passwordPageEnter() },
-                                exitTransition = { passwordPageExit() }) {
+                            composable(Screen.PasswordDetail.route, enterTransition = { easyNotesScreenEnter() },
+                                exitTransition = { easyNotesScreenExit() }) {
                                 PasswordDetailScreen(editor, passwordId = ids.first(), biometricEnabled = false,
                                     onNavigateBack = {}, onEditPassword = { id ->
                                         editing.set(true); editId = id
@@ -749,7 +749,7 @@ class ProjectCredentialEditorTest {
                             }
                             composable(Screen.AddEditPassword.route, arguments = listOf(androidx.navigation.navArgument("initialType") {
                                 type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null
-                            }), enterTransition = { passwordPageEnter() }, exitTransition = { passwordPageExit() }) {
+                            }), enterTransition = { easyNotesScreenEnter() }, exitTransition = { easyNotesScreenExit() }) {
                                 AddEditPasswordScreen(editor, passwordId = editId, onNavigateBack = { nav.popBackStack() })
                                 SideEffect { editorComposed.set(true) }
                             }
@@ -777,6 +777,13 @@ class ProjectCredentialEditorTest {
                 compose.onNodeWithTag("password_authenticator_card").performScrollTo().performClick()
                 compose.onNode(menuEdit).assertIsDisplayed()
             }
+            fun capture(label: String) {
+                if (InstrumentationRegistry.getArguments().getString("captureEditor") != "true" || changeFields || lock || legacy || lockVault != null) return
+                val prefix = if (fromCodeMenu) "editor-opening-menu-" else "editor-opening-"
+                File(context.filesDir, "$prefix$label.png").outputStream().use {
+                    compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
             compose.mainClock.autoAdvance = false
             try {
                 if (fromCodeMenu) compose.onNode(menuEdit).performClick()
@@ -795,18 +802,23 @@ class ProjectCredentialEditorTest {
                 }
                 compose.onNodeWithTag("password_content_editor").assertIsDisplayed()
                 compose.onNodeWithTag("password_editor_loading").assertDoesNotExist()
+                if (fromCodeMenu) {
+                    fun formWidth() = compose.onNodeWithTag("password_content_editor").fetchSemanticsNode().boundsInRoot.width
+                    val first = formWidth()
+                    compose.mainClock.advanceTimeBy(64)
+                    val middle = formWidth()
+                    capture("middle")
+                    compose.mainClock.advanceTimeBy(240)
+                    val settled = formWidth()
+                    assertTrue("Edit form must scale in while the read is paused: $first -> $middle -> $settled",
+                        first < middle && middle < settled)
+                }
             } finally { compose.mainClock.autoAdvance = true }
             compose.waitUntil(20000) { entered.isCompleted }
             // A blank page used to pass the negative OTP assertion. Exercise the visible form
             // while the fresh editor read is held, including the correct owner of this code.
             compose.onNodeWithTag("password_content_editor").assertIsDisplayed()
             compose.onNodeWithTag("password_editor_loading").assertDoesNotExist()
-            fun capture(label: String) {
-                if (InstrumentationRegistry.getArguments().getString("captureEditor") != "true" || changeFields || lock || legacy || fromCodeMenu || lockVault != null) return
-                File(context.filesDir, "editor-opening-" + label + ".png").outputStream().use {
-                    compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-                }
-            }
             capture("form")
             scroll(hasTestTag("password_editor_title")).assertTextContains("Grouped editor fixture")
                 .performTextReplacement("Edited while reading")

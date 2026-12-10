@@ -31,13 +31,14 @@ import takagi.ru.monica.repository.CustomFieldRepository
 import takagi.ru.monica.repository.PasswordRepository
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
-import takagi.ru.monica.ui.navigation.passwordPageEnter
-import takagi.ru.monica.ui.navigation.passwordPageExit
+import takagi.ru.monica.ui.navigation.easyNotesScreenEnter
+import takagi.ru.monica.ui.navigation.easyNotesScreenExit
 import takagi.ru.monica.ui.screens.*
 import takagi.ru.monica.utils.AppLocaleStringResolver
 import takagi.ru.monica.viewmodel.PasswordViewModel
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
@@ -100,7 +101,7 @@ class PasswordDetailReturnTest {
             id
         } }
         siblingId = ids.last()
-        val detailMounts = AtomicInteger()
+        val detailMounted = AtomicBoolean()
         lateinit var nav: NavHostController
         lateinit var activity: ComponentActivity
         try {
@@ -115,18 +116,21 @@ class PasswordDetailReturnTest {
                             composable("list") {
                                 TextButton(onClick = { nav.navigate(Screen.PasswordDetail.createRoute(ids.first())) }) { Text("Open return fixture") }
                             }
-                            composable(Screen.PasswordDetail.route, enterTransition = { passwordPageEnter() },
-                                exitTransition = { passwordPageExit() }, popEnterTransition = { passwordPageEnter() }) {
-                                DisposableEffect(Unit) { detailMounts.incrementAndGet(); onDispose {} }
-                                PasswordDetailDestination(model, ids.first(), onUnavailable = { nav.popBackStack() }, redirect = { false }) { read ->
+                            composable(Screen.PasswordDetail.route, enterTransition = { easyNotesScreenEnter() },
+                                exitTransition = { easyNotesScreenExit() }, popEnterTransition = { easyNotesScreenEnter() }) {
+                                DisposableEffect(Unit) { detailMounted.set(true); onDispose { detailMounted.set(false) } }
+                                // The test dispatcher can resume a suspended Room read on its worker.
+                                PasswordDetailDestination(model, ids.first(), onUnavailable = {
+                                    activity.runOnUiThread { nav.popBackStack() }
+                                }, redirect = { false }) { read ->
                                     PasswordDetailScreen(model, passwordId = ids.first(), biometricEnabled = false, initialSnapshot = read,
                                         onNavigateBack = { nav.popBackStack() }, onEditPassword = { id -> nav.navigate(Screen.AddEditPassword.createRoute(id)) })
                                 }
                             }
                             composable(Screen.AddEditPassword.route, arguments = listOf(navArgument("initialType") {
                                 type = NavType.StringType; nullable = true; defaultValue = null
-                            }), enterTransition = { passwordPageEnter() }, exitTransition = { passwordPageExit() },
-                                popExitTransition = { passwordPageExit() }) {
+                            }), enterTransition = { easyNotesScreenEnter() }, exitTransition = { easyNotesScreenExit() },
+                                popExitTransition = { easyNotesScreenExit() }) {
                                 AddEditPasswordScreen(model, passwordId = ids.first(), onSaveCompleted = { nav.passwordDetailWasSaved() },
                                     onNavigateBack = { nav.popBackStack() })
                             }
@@ -151,9 +155,20 @@ class PasswordDetailReturnTest {
             }
             capture("before")
             val top = compose.onNode(owned).fetchSemanticsNode().boundsInRoot.top
+            val account = compose.onNode(second).fetchSemanticsNode().boundsInRoot
+            fun checkAccountLayout(): Float {
+                compose.onNode(first).assertIsDisplayed()
+                val bounds = compose.onNode(second).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val code = compose.onNode(owned).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                // The whole page scales in. Its code must not move relative to the account card.
+                assertEquals("Code shifted within its account", top - account.top,
+                    (code.top - bounds.top) * account.width / bounds.width, 1f)
+                return bounds.width
+            }
             repeat(2) { cycle ->
                 compose.onAllNodesWithContentDescription(context.getString(R.string.edit)).onFirst().performClick()
-                compose.waitUntil(20000) { compose.onAllNodes(hasTestTag("password_editor_save") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+                compose.waitUntil(20000) { !detailMounted.get() &&
+                    compose.onAllNodes(hasTestTag("password_editor_save") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
                 if (trip == Trip.SAVE) {
                     compose.onNodeWithTag("password_content_editor").performScrollToNode(hasTestTag("password_editor_title"))
                     compose.onNodeWithTag("password_editor_title").performTextReplacement("Saved return")
@@ -194,7 +209,6 @@ class PasswordDetailReturnTest {
                     } else compose.waitUntil(15000) { compose.onAllNodesWithText("Open return fixture").fetchSemanticsNodes().isNotEmpty() }
                     return
                 }
-                val previous = detailMounts.get()
                 val reads = heldReads.get()
                 blocked.set(CompletableDeferred())
                 compose.mainClock.autoAdvance = false
@@ -217,16 +231,22 @@ class PasswordDetailReturnTest {
                         }
                     }
                     var ticks = 0
-                    while (ticks++ < 6) {
-                        compose.mainClock.advanceTimeByFrame()
-                        if (compose.onAllNodesWithTag("password_content_editor").fetchSemanticsNodes().isEmpty()) break
+                    while (!detailMounted.get() && ticks++ < 6) {
                         compose.onNodeWithTag("password_content_editor").assertIsDisplayed()
+                        compose.mainClock.advanceTimeByFrame()
                     }
+                    assertTrue("Back must return even while reads are paused", detailMounted.get())
+                    val firstWidth = checkAccountLayout()
+                    compose.mainClock.advanceTimeBy(64)
+                    val middleWidth = checkAccountLayout()
+                    if (cycle == 0) {
+                        assertTrue("Detail must scale in: $firstWidth -> $middleWidth -> ${account.width}",
+                            firstWidth < middleWidth && middleWidth < account.width)
+                        capture("back-middle")
+                    }
+                    compose.mainClock.advanceTimeBy(240)
                     compose.onNodeWithTag("password_content_editor").assertDoesNotExist()
-                    assertTrue("Back must return even while reads are paused", detailMounts.get() > previous)
-                    compose.onNode(first).assertIsDisplayed()
-                    compose.onNode(second).assertIsDisplayed()
-                    compose.onNode(owned).assertIsDisplayed()
+                    assertEquals(account.width, checkAccountLayout(), 1f)
                     assertEquals("Code moved on Back #${cycle + 1}", top, compose.onNode(owned).fetchSemanticsNode().boundsInRoot.top, 1f)
                     compose.waitUntil(10000) { heldReads.get() > reads }
                     capture(if (cycle == 0) "toolbar" else "gesture")

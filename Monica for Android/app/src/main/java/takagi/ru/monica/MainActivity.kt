@@ -43,9 +43,7 @@ import takagi.ru.monica.ui.navigation.parallaxEnterFromLeft
 import takagi.ru.monica.ui.navigation.slideOutToRight
 import takagi.ru.monica.ui.navigation.easyNotesScreenEnter
 import takagi.ru.monica.ui.navigation.easyNotesScreenExit
-import takagi.ru.monica.ui.navigation.passwordPageEnter
 import takagi.ru.monica.ui.screens.passwordDetailWasSaved
-import takagi.ru.monica.ui.navigation.passwordPageExit
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -1662,10 +1660,10 @@ fun MonicaContent(
                     defaultValue = null
                 }
             ),
-            enterTransition = { passwordPageEnter() },
-            exitTransition = { passwordPageExit() },
-            popEnterTransition = { passwordPageEnter() },
-            popExitTransition = { passwordPageExit() }
+            enterTransition = { easyNotesScreenEnter() },
+            exitTransition = { easyNotesScreenExit() },
+            popEnterTransition = { easyNotesScreenEnter() },
+            popExitTransition = { easyNotesScreenExit() }
         ) { backStackEntry ->
             AddEditRouteContent {
             val passwordId = backStackEntry.arguments?.getString("passwordId")?.toLongOrNull() ?: -1L
@@ -2584,10 +2582,10 @@ fun MonicaContent(
 
         composable(
             route = Screen.PasswordDetail.route,
-            enterTransition = { passwordPageEnter() },
-            exitTransition = { passwordPageExit() },
-            popEnterTransition = { passwordPageEnter() },
-            popExitTransition = { passwordPageExit() }
+            enterTransition = { easyNotesScreenEnter() },
+            exitTransition = { easyNotesScreenExit() },
+            popEnterTransition = { easyNotesScreenEnter() },
+            popExitTransition = { easyNotesScreenExit() }
         ) { backStackEntry ->
             val passwordId = backStackEntry.arguments?.getString("passwordId")?.toLongOrNull() ?: -1L
             val scope = rememberCoroutineScope()
