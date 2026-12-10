@@ -6,5 +6,6 @@
         </activity>
         <activity android:name="design.monica.details.support.SupportPreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
         <activity android:name="design.monica.details.securityanalysis.SecurityAnalysisPreviewActivity" android:exported="true" />
+        <activity android:name="design.monica.details.quicksetup.QuickSetupPreviewActivity" android:exported="true" />
     </application>
 </manifest>

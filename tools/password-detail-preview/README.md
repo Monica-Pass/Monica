@@ -6,6 +6,19 @@
 
 从本目录使用现有 Wrapper 构建：`../../Monica\ for\ Android/gradlew -p . :preview:assembleDebug`。Windows PowerShell 使用 `& '../../Monica for Android/gradlew.bat' -p . :preview:assembleDebug`。需要 Android SDK 37、JDK 17 和项目声明的 Gradle/Compose 依赖。可传 `-PpreviewBuildRoot=D:/MonicaEvidence/password-detail-preview/build` 将构建产物直接写到 D 盘。
 
+## 快速初始化
+
+独立的 M3 Expressive 七步预览：欢迎与语言、布局预设、底栏编辑、界面与卡片、安全、迁移和总览。选中预设后先看底栏，再决定是否应用；总览可打开任一设置并直接返回。安全和迁移入口使用模拟面板，所有设置只保留在预览状态。
+
+安装本工程的 Debug 包后，可直接打开中文浅色方案，或验证窄屏、大字号、深色和再次初始化：
+
+```bash
+adb shell am start -n design.monica.details.preview20261208/design.monica.details.quicksetup.QuickSetupPreviewActivity --ei densityDpi 440
+adb shell am start -n design.monica.details.preview20261208/design.monica.details.quicksetup.QuickSetupPreviewActivity --ez dark true --ez revisit true --ef fontScale 1.5 --ei densityDpi 520 --ez reduceMotion true
+```
+
+预览入口位于 [quicksetup](preview/src/main/java/design/monica/details/quicksetup)，与正式应用的路由、登录、设置存储及导入流程分开。从设计接入正式应用时，应保留生产回调及原有确认规则，并补齐生产语言资源。
+
 ---
 
 ## 原版详情 · 密码展开（`mode=original-detail-motion`）

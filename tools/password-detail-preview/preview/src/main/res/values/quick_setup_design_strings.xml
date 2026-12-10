@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Top chrome & navigation -->
+    <string name="qs_design_step_counter">Step %1$d of %2$d</string>
+    <string name="qs_design_skip">Skip</string>
+    <string name="qs_design_back">Back</string>
+    <string name="qs_design_next">Continue</string>
+    <string name="qs_design_start">Get started</string>
+    <string name="qs_design_start_revisit">Review setup</string>
+    <string name="qs_design_apply_preset_continue">Apply preset &amp; continue</string>
+    <string name="qs_design_keep_continue">Keep current &amp; continue</string>
+    <string name="qs_design_enter_monica">Enter Monica</string>
+    <string name="qs_design_done_revisit">Done</string>
+    <string name="qs_design_back_to_review">Back to review</string>
+    <string name="qs_design_apply_preset_review">Apply preset and return</string>
+    <string name="qs_design_expand">Expand section</string>
+    <string name="qs_design_collapse">Collapse section</string>
+    <string name="qs_design_close">Close</string>
+
+    <!-- Step titles & subtitles -->
+    <string name="qs_design_step_welcome_title">Welcome to Monica</string>
+    <string name="qs_design_step_welcome_revisit_title">Tune your Monica workspace</string>
+    <string name="qs_design_step_welcome_subtitle">Choose your language and layout. You can adjust them anytime.</string>
+    <string name="qs_design_step_welcome_revisit_subtitle">Your current layout stays until you apply a preset.</string>
+
+    <string name="qs_design_step_presets_title">Choose a starting layout</string>
+    <string name="qs_design_step_presets_subtitle">Preview a layout, then apply it or keep your current setup.</string>
+
+    <string name="qs_design_step_dock_title">Tailor bottom navigation</string>
+    <string name="qs_design_step_dock_subtitle">Toggle and reorder tabs with a live dock preview. Settings stays pinned so you can always reach it.</string>
+
+    <string name="qs_design_step_interface_title">Interface &amp; cards</string>
+    <string name="qs_design_step_interface_subtitle">Preview theme, accent color, density, and live card details before you settle in.</string>
+
+    <string name="qs_design_step_protection_title">Protect your vault</string>
+    <string name="qs_design_step_protection_subtitle">Unlock and autofill can be set up later.</string>
+
+    <string name="qs_design_step_migration_title">Bring your existing data</string>
+    <string name="qs_design_step_migration_subtitle">Optional. Connect Bitwarden, KeePass, or WebDAV, or import from another password manager anytime.</string>
+
+    <string name="qs_design_step_review_title">Everything is ready</string>
+    <string name="qs_design_step_review_revisit_title">Setup summary</string>
+    <string name="qs_design_step_review_subtitle">Check your final layout and jump back to any step if you want to refine a choice.</string>
+
+    <!-- Welcome step -->
+    <string name="qs_design_welcome_badge_first">Quick Setup</string>
+    <string name="qs_design_welcome_badge_revisit">Revisit mode</string>
+    <string name="qs_design_welcome_jump_review">Jump to summary</string>
+    <string name="qs_design_pillar_offline_title">Offline first</string>
+    <string name="qs_design_pillar_offline_desc">Encrypted on device</string>
+    <string name="qs_design_pillar_modular_title">Modular dock</string>
+    <string name="qs_design_pillar_modular_desc">Only tabs you use</string>
+    <string name="qs_design_pillar_open_title">Open formats</string>
+    <string name="qs_design_pillar_open_desc">KDBX, Bitwarden, CSV</string>
+
+    <!-- Language chooser -->
+    <string name="qs_design_lang_section_title">App language</string>
+    <string name="qs_design_lang_section_subtitle">Switch English or Chinese live in this preview, or sample additional locales.</string>
+    <string name="qs_design_lang_system">Follow system</string>
+    <string name="qs_design_lang_system_sub">Uses device language</string>
+    <string name="qs_design_lang_more">More sample languages</string>
+    <string name="qs_design_lang_live_badge">Live</string>
+    <string name="qs_design_lang_sample_note">Selected %1$s as your target locale. This standalone preview bundles English and Simplified Chinese strings; full translations load in Monica.</string>
+
+    <!-- Tabs -->
+    <string name="qs_design_tab_vault">Vault</string>
+    <string name="qs_design_tab_vault_short">Vault</string>
+    <string name="qs_design_tab_vault_desc">Unified home with categories and folder views</string>
+
+    <string name="qs_design_tab_passwords">Passwords</string>
+    <string name="qs_design_tab_passwords_short">Logins</string>
+    <string name="qs_design_tab_passwords_desc">Fast searchable list of accounts and logins</string>
+
+    <string name="qs_design_tab_authenticator">Authenticator</string>
+    <string name="qs_design_tab_authenticator_short">2FA</string>
+    <string name="qs_design_tab_authenticator_desc">Time-based 2FA codes with countdown bars</string>
+
+    <string name="qs_design_tab_cards">Card Wallet</string>
+    <string name="qs_design_tab_cards_short">Cards</string>
+    <string name="qs_design_tab_cards_desc">Bank cards, IDs, and membership passes</string>
+
+    <string name="qs_design_tab_notes">Secure Notes</string>
+    <string name="qs_design_tab_notes_short">Notes</string>
+    <string name="qs_design_tab_notes_desc">Encrypted memos, recovery codes, and drafts</string>
+
+    <string name="qs_design_tab_steam">Steam</string>
+    <string name="qs_design_tab_steam_short">Steam</string>
+    <string name="qs_design_tab_steam_desc">Steam codes</string>
+
+    <string name="qs_design_tab_generator">Generator</string>
+    <string name="qs_design_tab_generator_short">Gen</string>
+    <string name="qs_design_tab_generator_desc">Strong passwords, passphrases, and usernames</string>
+
+    <string name="qs_design_tab_send">Send</string>
+    <string name="qs_design_tab_send_short">Send</string>
+    <string name="qs_design_tab_send_desc">Ephemeral encrypted text and file sharing</string>
+
+    <string name="qs_design_tab_settings">Settings</string>
+    <string name="qs_design_tab_settings_short">Settings</string>
+
+    <!-- Presets -->
+    <string name="qs_design_preset_active_label">Active layout</string>
+    <string name="qs_design_preset_custom_name">Custom layout</string>
+    <string name="qs_design_preset_staged_banner">Previewing “%1$s”. Tap Apply to replace your current tabs and page options, or clear to keep your edits.</string>
+    <string name="qs_design_preset_apply_now">Apply now</string>
+    <string name="qs_design_preset_clear">Cancel</string>
+    <string name="qs_design_preset_applied_badge">Active</string>
+    <string name="qs_design_preset_selected_badge">Ready to apply</string>
+    <string name="qs_design_preset_tabs_count">%1$d tabs + Settings</string>
+
+    <string name="qs_design_preset_bw_overview_title">Bitwarden Overview</string>
+    <string name="qs_design_preset_bw_overview_desc">Vault overview, Send and Generator.</string>
+    <string name="qs_design_preset_bw_overview_tag">Vault home</string>
+
+    <string name="qs_design_preset_bw_list_title">Bitwarden List</string>
+    <string name="qs_design_preset_bw_list_desc">Vault list, Send and Generator.</string>
+    <string name="qs_design_preset_bw_list_tag">Fast list</string>
+
+    <string name="qs_design_preset_auth_title">Authenticator First</string>
+    <string name="qs_design_preset_auth_desc">Authenticator and Steam codes at a glance.</string>
+    <string name="qs_design_preset_auth_tag">2FA focus</string>
+
+    <string name="qs_design_preset_paged_title">Paged Workspace</string>
+    <string name="qs_design_preset_paged_desc">Separate tabs for Passwords, Authenticator, Cards and Notes.</string>
+    <string name="qs_design_preset_paged_tag">Full suite</string>
+
+    <string name="qs_design_preset_everyday_title">Everyday Balance</string>
+    <string name="qs_design_preset_everyday_desc">Passwords, Authenticator and Generator.</string>
+    <string name="qs_design_preset_everyday_tag">Balanced</string>
+
+    <string name="qs_design_preset_minimal_title">Minimal Focus</string>
+    <string name="qs_design_preset_minimal_desc">Passwords and Generator. Settings stays in the dock.</string>
+    <string name="qs_design_preset_minimal_tag">Essential</string>
+
+    <!-- Bottom nav editor -->
+    <string name="qs_design_dock_preview_title">Live dock preview</string>
+    <string name="qs_design_dock_preview_hint">Tap a tab to test · Scrollable on large text</string>
+    <string name="qs_design_dock_tab_shown">Visible · Position %1$d</string>
+    <string name="qs_design_dock_tab_hidden">Hidden from bottom bar</string>
+    <string name="qs_design_dock_min_guard">Kept on — at least one content tab is required</string>
+    <string name="qs_design_dock_move_up">Move %1$s up</string>
+    <string name="qs_design_dock_move_down">Move %1$s down</string>
+    <string name="qs_design_dock_settings_locked">Pinned · Always kept in bottom navigation</string>
+    <string name="qs_design_dock_footer_note">At least one content tab must stay visible. Hidden tools remain reachable from Settings.</string>
+
+    <!-- Interface & cards -->
+    <string name="qs_design_ui_theme_section">Theme, Color &amp; Scale</string>
+    <string name="qs_design_ui_theme_mode">Theme mode</string>
+    <string name="qs_design_ui_mode_system">System</string>
+    <string name="qs_design_ui_mode_light">Light</string>
+    <string name="qs_design_ui_mode_dark">Dark</string>
+    <string name="qs_design_ui_palette">Accent palette</string>
+    <string name="qs_design_palette_indigo">Botanical Indigo</string>
+    <string name="qs_design_palette_sage">Celadon Sage</string>
+    <string name="qs_design_palette_terracotta">Warm Terracotta</string>
+    <string name="qs_design_palette_cobalt">Mineral Cobalt</string>
+    <string name="qs_design_palette_plum">Amethyst Dusk</string>
+    <string name="qs_design_ui_scale">Interface density</string>
+    <string name="qs_design_scale_compact">Compact</string>
+    <string name="qs_design_scale_standard">Standard</string>
+    <string name="qs_design_scale_comfortable">Comfortable</string>
+
+    <string name="qs_design_ui_vault_list_section">Vault &amp; Password List</string>
+    <string name="qs_design_ui_vault_list_sub">Overview, folders, and quick filters</string>
+    <string name="qs_design_ui_vault_overview">Vault overview dashboard</string>
+    <string name="qs_design_ui_vault_overview_sub">Show quick category counts at the top of Vault</string>
+    <string name="qs_design_ui_vault_hierarchy">Hierarchical folders</string>
+    <string name="qs_design_ui_vault_hierarchy_sub">Browse nested groups instead of a flat list</string>
+    <string name="qs_design_ui_pw_quick_filters">Quick filter bar</string>
+    <string name="qs_design_ui_pw_quick_filters_sub">Filter by favorites, 2FA, or passkeys in one tap</string>
+    <string name="qs_design_ui_pw_category_filters">Category filter chips</string>
+    <string name="qs_design_ui_pw_category_filters_sub">Pin custom categories above the password list</string>
+    <string name="qs_design_ui_pw_quick_access">Quick access shelf</string>
+    <string name="qs_design_ui_pw_quick_access_sub">Keep frequently opened logins pinned near the top</string>
+    <string name="qs_design_ui_tab_hidden_note">Tip: Some options belong to tabs currently hidden in your dock, and will apply if you enable them later.</string>
+
+    <string name="qs_design_ui_pw_card_section">Password Card</string>
+    <string name="qs_design_ui_pw_card_sub">Visible metadata and inline 2FA</string>
+    <string name="qs_design_ui_sample_preview_badge">Live sample</string>
+    <string name="qs_design_ui_pw_fields_label">Card details</string>
+    <string name="qs_design_field_username">Username</string>
+    <string name="qs_design_field_website">Website</string>
+    <string name="qs_design_field_notes">Notes snippet</string>
+    <string name="qs_design_field_category">Category tag</string>
+    <string name="qs_design_ui_pw_show_totp">Show inline 2FA code</string>
+    <string name="qs_design_ui_pw_show_totp_sub">Display linked authenticator code right on the login card</string>
+    <string name="qs_design_ui_pw_hide_others_totp">Focus on 2FA when shown</string>
+    <string name="qs_design_ui_pw_hide_others_totp_sub">Hide secondary lines so the one-time code stands out</string>
+    <string name="qs_design_sample_pw_title">Nordic Cloud Studio</string>
+    <string name="qs_design_sample_pw_user">alex.chen@example.com</string>
+    <string name="qs_design_sample_pw_url">cloud.example.org</string>
+    <string name="qs_design_sample_pw_note">Team workspace · hardware key backup stored</string>
+    <string name="qs_design_sample_pw_category">Work</string>
+
+    <string name="qs_design_ui_auth_card_section">Authenticator Card</string>
+    <string name="qs_design_ui_auth_card_sub">Code layout and countdown motion</string>
+    <string name="qs_design_ui_auth_fields_label">Visible elements</string>
+    <string name="qs_design_auth_field_issuer">Issuer</string>
+    <string name="qs_design_auth_field_account">Account</string>
+    <string name="qs_design_auth_field_next">Next code</string>
+    <string name="qs_design_ui_auth_unified_bar">Unified countdown bar</string>
+    <string name="qs_design_ui_auth_unified_bar_sub">Share one clean timer bar across cards</string>
+    <string name="qs_design_ui_auth_smooth">Smooth progress motion</string>
+    <string name="qs_design_ui_auth_smooth_sub">Glide continuously instead of stepping each second</string>
+    <string name="qs_design_sample_auth_issuer">GitHub</string>
+    <string name="qs_design_sample_auth_account">dev@example.com</string>
+    <string name="qs_design_sample_auth_next">Next: 514 826</string>
+    <string name="qs_design_sample_auth_remaining">18 s</string>
+
+    <!-- Protection -->
+    <string name="qs_design_protect_status_pill">%1$d of 4 ready in preview</string>
+    <string name="qs_design_protect_master_title">Master Password</string>
+    <string name="qs_design_protect_master_desc">Set a password to unlock your vault.</string>
+    <string name="qs_design_protect_master_set">Preview state: Configured</string>
+    <string name="qs_design_protect_master_unset">Not set yet</string>
+    <string name="qs_design_protect_questions_title">Security Questions</string>
+    <string name="qs_design_protect_questions_desc">Review your local recovery options.</string>
+    <string name="qs_design_protect_biometric_title">Biometric Unlock</string>
+    <string name="qs_design_protect_biometric_desc">Unlock quickly with fingerprint or face. Preview switch only — no keystore enrollment here.</string>
+    <string name="qs_design_protect_autofill_title">Android Autofill</string>
+    <string name="qs_design_protect_autofill_desc">Choose how Monica fills passwords in other apps.</string>
+    <string name="qs_design_status_ready">Ready</string>
+    <string name="qs_design_status_optional">Optional</string>
+    <string name="qs_design_action_configure">Configure</string>
+    <string name="qs_design_action_review">Inspect</string>
+    <string name="qs_design_action_open_route">Open route</string>
+
+    <!-- Migration -->
+    <string name="qs_design_migrate_optional_banner">You can skip this entirely and start with a clean vault, or open any sync &amp; import tool later from Settings.</string>
+    <string name="qs_design_migrate_group_sync">Connect &amp; Sync</string>
+    <string name="qs_design_migrate_group_import">One-Time Import</string>
+    <string name="qs_design_migrate_bitwarden_title">Bitwarden</string>
+    <string name="qs_design_migrate_bitwarden_desc">Sign in to official US/EU servers or your self-hosted Vaultwarden instance.</string>
+    <string name="qs_design_migrate_keepass_title">KeePass (KDBX)</string>
+    <string name="qs_design_migrate_keepass_desc">Open or create a KeePass vault.</string>
+    <string name="qs_design_migrate_webdav_title">WebDAV Backup</string>
+    <string name="qs_design_migrate_webdav_desc">Set up WebDAV backups.</string>
+    <string name="qs_design_migrate_apps_title">Import from Other Apps</string>
+    <string name="qs_design_migrate_apps_desc">Guided steps for Chrome, 1Password, Bitwarden, KeePassDX, and authenticator apps.</string>
+    <string name="qs_design_migrate_files_title">Import from Files</string>
+    <string name="qs_design_migrate_files_desc">Choose a supported file to import.</string>
+    <string name="qs_design_status_planned">Planned</string>
+
+    <!-- Review -->
+    <string name="qs_design_review_layout_section">Final navigation bar</string>
+    <string name="qs_design_review_summary_section">Your selections</string>
+    <string name="qs_design_review_change">Adjust</string>
+    <string name="qs_design_review_lang_theme_title">Language &amp; Appearance</string>
+    <string name="qs_design_review_dock_title">Layout &amp; Bottom Bar</string>
+    <string name="qs_design_review_dock_summary">%1$s · %2$d content tabs + Settings</string>
+    <string name="qs_design_review_dock_count">%1$d content tabs + Settings</string>
+    <string name="qs_design_review_protect_title">Protection &amp; Autofill</string>
+    <string name="qs_design_review_protect_none">No protection routes configured yet — you can set them up anytime</string>
+    <string name="qs_design_review_migrate_title">Data &amp; Migration</string>
+    <string name="qs_design_review_migrate_fresh">Starting with a fresh local vault</string>
+    <string name="qs_design_review_migrate_planned">Planned: %1$s</string>
+    <string name="qs_design_review_plus_title">Support Monica Plus</string>
+    <string name="qs_design_review_plus_sub">Optional · Core password &amp; vault features stay free</string>
+    <string name="qs_design_review_plus_body">Monica is free and open source. If you enjoy the workspace, you can explore optional supporter perks anytime from Settings.</string>
+    <string name="qs_design_review_plus_action">Learn more</string>
+
+    <!-- Honest placeholder route sheet -->
+    <string name="qs_design_sheet_badge">Preview placeholder</string>
+    <string name="qs_design_sheet_honest_note">This is a design preview. Changes here are simulated.</string>
+    <string name="qs_design_sheet_destination_label">Formal Monica route</string>
+    <string name="qs_design_sheet_mark_ready">Simulate “Configured” in preview</string>
+    <string name="qs_design_sheet_unmark_ready">Reset simulated state</string>
+    <string name="qs_design_sheet_mark_planned">Mark as planned in summary</string>
+    <string name="qs_design_sheet_unmark_planned">Remove from summary</string>
+    <string name="qs_design_sheet_dest_master">Master password settings</string>
+    <string name="qs_design_sheet_dest_questions">Security question settings</string>
+    <string name="qs_design_sheet_dest_autofill">Android autofill settings</string>
+    <string name="qs_design_sheet_dest_bitwarden">Bitwarden settings</string>
+    <string name="qs_design_sheet_dest_keepass">KeePass vault management</string>
+    <string name="qs_design_sheet_dest_webdav">WebDAV backup settings</string>
+    <string name="qs_design_sheet_dest_import_apps">Import from another app</string>
+    <string name="qs_design_sheet_dest_import_files">Import from a file</string>
+    <string name="qs_design_sheet_dest_plus">Monica Plus</string>
+</resources>
