@@ -21,3 +21,18 @@ The detail data is confined to the current session and is not a write authorizat
 Earlier expanded runs failed the conflicting-metadata case, then the attachment and MDBX fixture checks. The final editor keeps a lone row's password but assigns no ambiguous account OTP; the attachment test now supplies the same key and identified account as normal sync. The MDBX check ran under its existing allowlisted disposable package. An earlier code-menu test also matched two Edit labels and then sampled an outgoing navigation tick; the final check selects the menu action and distinguishes the two destinations without unblocking the DAO.
 
 The two x86_64 Debug variants used synthetic data on MuMu running Android 15. Neither a production account nor the device from the report was used. These results do not measure frame times on that phone or cover a minified Release build.
+
+## Returning from the editor
+
+The recording shows two returns to the same detail. Each time, the editing screen disappears, the detail body is briefly empty, and the accounts and code then move into place. The back stack still held the destination, but the Compose screen rebuilt the route decision, accounts and parsed codes on return. On the previous ordinary APK, pausing the database read reproduced the missing account on the first returning frame. An earlier fixture run failed during secure storage setup and was excluded from this comparison.
+
+A complete local or unlocked Bitwarden detail now keeps its account layout in memory on its own back stack entry while editing. An unchanged Back can draw it immediately, including after cancelling a Back gesture. The screen checks the data again in the background. Saving discards the previous layout; an observed account change, field change or deletion invalidates it too. Returning also checks that the original vault session is still unlocked. Direct and native-vault reads retain their own loading paths. This change adds no transition, minimum delay or loading overlay.
+
+On MuMu (Android 15, x86_64), the device test used both real Compose destinations in a test NavHost. With fresh group reads suspended, it checked both account cards and the code under the second account on the first frame after the editor disappeared. The code stayed within one pixel of its original vertical position after both toolbar Back and gesture Back. Reference and return screenshots used synthetic credentials. Other return tests covered a saved title, a change to custom fields without changing the password row, external account changes, deletion, and app or Bitwarden lock. The remaining 48 device cases exercised the editor, MDBX detail and Bitwarden attachment paths.
+
+| Edition | Final incremental Debug build | JVM tests | Device tests | Device runner time |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary Android | 96.2 s | 29 | 56 | 158.25 s |
+| F-Droid | 80.1 s | 29 | 56 | 152.51 s |
+
+Only the final batches are counted here. The earlier F-Droid build had seven return cases; it predates the custom-field-only case. The final F-Droid APK pair was rebuilt and tested against the canonical sources. These are emulator checks with synthetic data, not a frame-time measurement on the reporting phone.

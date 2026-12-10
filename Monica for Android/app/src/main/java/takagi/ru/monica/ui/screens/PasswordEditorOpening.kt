@@ -12,6 +12,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.viewmodel.PasswordViewModel
@@ -25,8 +28,15 @@ internal class PasswordEditorAccess(
     fun current() = SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
         vaultSession?.value == vaultGeneration && vaultUnlocked()
 
+    suspend fun awaitRevocation() {
+        combine(SessionManager.lockGeneration, SessionManager.isUnlocked, vaultSession ?: flowOf(0L)) { _, _, _ -> current() }
+            .first { !it }
+    }
+
     @Composable
-    fun currentInEditor() = vaultSession?.collectAsState()?.value == vaultGeneration && current()
+    fun currentInEditor() = SessionManager.isUnlocked.collectAsState().value &&
+        SessionManager.lockGeneration.collectAsState().value == generation &&
+        vaultSession?.collectAsState()?.value == vaultGeneration && current()
 }
 
 /** One tap, one editor in the same foreground navigation host. Never saved or used to authorize a write. */

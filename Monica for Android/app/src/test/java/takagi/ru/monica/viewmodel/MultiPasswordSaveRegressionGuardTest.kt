@@ -46,8 +46,9 @@ class MultiPasswordSaveRegressionGuardTest {
             listOf(otherVault, sibling, unrelated, entry.copy(title = "old")))
         org.junit.Assert.assertEquals(listOf(entry, sibling), grouped)
         org.junit.Assert.assertEquals(listOf(entry), takagi.ru.monica.ui.screens.resolvePasswordDetailGroupPasswords(entry, emptyList()))
-        assertTrue(source.contains("publishDetailSnapshots(resolveDetailSnapshots(rows))") &&
-            source.contains("groupPasswords = snapshots.map { it.entry }") &&
+        assertTrue(source.contains("val snapshots = resolveDetailSnapshots(rows)") &&
+            source.contains("publishDetailSnapshots(snapshots, allPasswords,") &&
+            source.contains("val groupPasswords = frame?.rows.orEmpty()") &&
             source.contains("val detailPasswords = remember(entry, groupPasswords)"))
         assertTrue(
             "Detail screen should use groupPasswords when rendering the password card.",

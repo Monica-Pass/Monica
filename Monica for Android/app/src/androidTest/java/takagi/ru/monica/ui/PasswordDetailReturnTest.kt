@@ -1,0 +1,244 @@
+package takagi.ru.monica.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import takagi.ru.monica.R
+import takagi.ru.monica.data.*
+import takagi.ru.monica.data.model.ProjectCredentialGroup
+import takagi.ru.monica.navigation.Screen
+import takagi.ru.monica.repository.CustomFieldRepository
+import takagi.ru.monica.repository.PasswordRepository
+import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.navigation.passwordPageEnter
+import takagi.ru.monica.ui.navigation.passwordPageExit
+import takagi.ru.monica.ui.screens.*
+import takagi.ru.monica.utils.AppLocaleStringResolver
+import takagi.ru.monica.viewmodel.PasswordViewModel
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicInteger
+import androidx.activity.BackEventCompat
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.lifecycle.ViewModelProvider
+import androidx.navigation.NavHostController
+import takagi.ru.monica.credentialexchange.TransferFixture
+
+class PasswordDetailReturnTest {
+    @get:Rule val compose = createComposeRule()
+
+    private enum class Trip { BACK, BITWARDEN_BACK, SAVE, CHANGE, FIELD, REMOVE, LOCK, VAULT_LOCK }
+    @Test fun twoBackTripsShowTheWholeGroupOnTheFirstReturningFrame() = checkTrip(Trip.BACK)
+    @Test fun unlockedBitwardenAlsoReturnsWithoutAnEmptyFrame() = checkTrip(Trip.BITWARDEN_BACK)
+    @Test fun savedTitleReturnsFromStorage() = checkTrip(Trip.SAVE)
+    @Test fun changedRowsDoNotReplayTheOldDetail() = checkTrip(Trip.CHANGE)
+    @Test fun changedCustomFieldsAloneDiscardTheOldDetail() = checkTrip(Trip.FIELD)
+    @Test fun deletedItemReturnsToTheList() = checkTrip(Trip.REMOVE)
+    @Test fun appLockAndUnlockWhileEditingDiscardsTheDetail() = checkTrip(Trip.LOCK)
+    @Test fun aBitwardenLockAloneDiscardsTheDetail() = checkTrip(Trip.VAULT_LOCK)
+
+    private fun checkTrip(trip: Trip) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        runBlocking { assertTrue(takagi.ru.monica.security.SecureStorageStartup.prepareForEntry(context) is
+            takagi.ru.monica.security.SecureStartupResult.Ready) }
+        val db = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()
+        val security = SecurityManager(context)
+        val wasUnlocked = SessionManager.isUnlocked.value
+        SessionManager.markUnlocked()
+        val fields = db.customFieldDao()
+        val blocked = AtomicReference<CompletableDeferred<Unit>?>(null)
+        val heldReads = AtomicInteger()
+        val coldSibling = CompletableDeferred<Unit>()
+        var siblingId = -1L
+        val dao = object : CustomFieldDao by fields {
+            override suspend fun getFieldsByEntryIdSync(entryId: Long): List<CustomField> {
+                if (entryId == siblingId) coldSibling.await()
+                blocked.get()?.let { heldReads.incrementAndGet(); it.await() }
+                return fields.getFieldsByEntryIdSync(entryId)
+            }
+        }
+        val model = PasswordViewModel(PasswordRepository(db.passwordEntryDao()), security,
+            customFieldRepository = CustomFieldRepository(dao), strings = AppLocaleStringResolver(context))
+        val group = java.util.UUID.randomUUID().toString()
+        val bw = if (trip == Trip.BITWARDEN_BACK || trip == Trip.VAULT_LOCK) TransferFixture() else null
+        val vault = bw?.let { fixture -> runBlocking {
+            val id = fixture.bitwarden().databaseId
+            db.bitwardenVaultDao().insert(requireNotNull(fixture.db.bitwardenVaultDao().getVaultById(id)))
+            id
+        } }
+        val title = "Return fixture"
+        val ids = runBlocking { ProjectCredentialGroup.rows(listOf(
+            ProjectCredentialGroup.Group(username = "First synthetic"),
+            ProjectCredentialGroup.Group(username = "Second synthetic", otp = "JBSWY3DPEHPK3PXP"),
+        )).map { row ->
+            val id = db.passwordEntryDao().insertPasswordEntry(PasswordEntry(title = title, username = row.username,
+                password = security.encryptData("fixture"), website = "", passwordGroupId = group,
+                bitwardenVaultId = vault, bitwardenCipherId = vault?.let { java.util.UUID.randomUUID().toString() },
+                authenticatorKey = row.otp.takeIf { it.isNotBlank() }?.let(security::encryptData).orEmpty()))
+            fields.insert(CustomField(entryId = id, title = ProjectCredentialGroup.FIELD, value = row.metadata.forProject(group).raw.toString()))
+            id
+        } }
+        siblingId = ids.last()
+        val detailMounts = AtomicInteger()
+        lateinit var nav: NavHostController
+        lateinit var activity: ComponentActivity
+        try {
+            compose.setContent {
+                nav = rememberNavController()
+                activity = LocalActivity.current as ComponentActivity
+                CompositionLocalProvider(LocalUiSecurityManager provides security,
+                    LocalPasswordEditorOpenings provides rememberPasswordEditorOpenings(),
+                    LocalDensity provides Density(LocalDensity.current.density * 0.7f)) {
+                    MaterialTheme {
+                        NavHost(nav, "list") {
+                            composable("list") {
+                                TextButton(onClick = { nav.navigate(Screen.PasswordDetail.createRoute(ids.first())) }) { Text("Open return fixture") }
+                            }
+                            composable(Screen.PasswordDetail.route, enterTransition = { passwordPageEnter() },
+                                exitTransition = { passwordPageExit() }, popEnterTransition = { passwordPageEnter() }) {
+                                DisposableEffect(Unit) { detailMounts.incrementAndGet(); onDispose {} }
+                                PasswordDetailDestination(model, ids.first(), onUnavailable = { nav.popBackStack() }, redirect = { false }) { read ->
+                                    PasswordDetailScreen(model, passwordId = ids.first(), biometricEnabled = false, initialSnapshot = read,
+                                        onNavigateBack = { nav.popBackStack() }, onEditPassword = { id -> nav.navigate(Screen.AddEditPassword.createRoute(id)) })
+                                }
+                            }
+                            composable(Screen.AddEditPassword.route, arguments = listOf(navArgument("initialType") {
+                                type = NavType.StringType; nullable = true; defaultValue = null
+                            }), enterTransition = { passwordPageEnter() }, exitTransition = { passwordPageExit() },
+                                popExitTransition = { passwordPageExit() }) {
+                                AddEditPasswordScreen(model, passwordId = ids.first(), onSaveCompleted = { nav.passwordDetailWasSaved() },
+                                    onNavigateBack = { nav.popBackStack() })
+                            }
+                        }
+                    }
+                }
+            }
+            val first = hasTestTag("detail_account_${ids.first()}")
+            val second = hasTestTag("detail_account_${ids.last()}")
+            val owned = hasTestTag("password_authenticator_card") and hasAnyAncestor(second)
+            compose.onNodeWithText("Open return fixture").performClick()
+            compose.waitUntil(20000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodesWithText(title).onFirst().assertIsDisplayed()
+            compose.onNode(hasTestTag("password_authenticator_card") and hasAnyAncestor(first)).assertDoesNotExist()
+            coldSibling.complete(Unit)
+            compose.waitUntil(20000) { compose.onAllNodes(owned).fetchSemanticsNodes().isNotEmpty() }
+            fun capture(label: String) {
+                if (trip != Trip.BACK || InstrumentationRegistry.getArguments().getString("captureEditor") != "true") return
+                java.io.File(context.filesDir, "detail-return-$label.png").outputStream().use {
+                    compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+            capture("before")
+            val top = compose.onNode(owned).fetchSemanticsNode().boundsInRoot.top
+            repeat(2) { cycle ->
+                compose.onAllNodesWithContentDescription(context.getString(R.string.edit)).onFirst().performClick()
+                compose.waitUntil(20000) { compose.onAllNodes(hasTestTag("password_editor_save") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+                if (trip == Trip.SAVE) {
+                    compose.onNodeWithTag("password_content_editor").performScrollToNode(hasTestTag("password_editor_title"))
+                    compose.onNodeWithTag("password_editor_title").performTextReplacement("Saved return")
+                    compose.onNodeWithTag("password_editor_save").performClick()
+                    compose.waitUntil(20000) { compose.onAllNodesWithText("Saved return").fetchSemanticsNodes().isNotEmpty() &&
+                        compose.onAllNodes(owned).fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNodeWithText(title).assertDoesNotExist()
+                    assertEquals("Saved return", runBlocking { db.passwordEntryDao().getPasswordEntryById(ids.first())?.title })
+                    return
+                }
+                if (trip in setOf(Trip.REMOVE, Trip.CHANGE, Trip.FIELD, Trip.LOCK, Trip.VAULT_LOCK)) {
+                    val state = compose.runOnIdle { ViewModelProvider(nav.getBackStackEntry(Screen.PasswordDetail.route))[PasswordDetailEntryState::class.java] }
+                    assertNotNull("Only a complete detail is eligible", compose.runOnIdle { state.resume(ids.first()).getOrNull() })
+                    runBlocking {
+                        val row = requireNotNull(db.passwordEntryDao().getPasswordEntryById(ids.first()))
+                        when (trip) {
+                            Trip.REMOVE -> db.passwordEntryDao().deletePasswordEntry(row)
+                            Trip.CHANGE -> db.passwordEntryDao().updatePasswordEntry(row.copy(title = "Changed outside editor"))
+                            Trip.FIELD -> fields.insert(CustomField(entryId = row.id, title = "External field", value = "External value"))
+                            Trip.VAULT_LOCK -> takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context).forceLock(requireNotNull(vault))
+                            Trip.LOCK -> { SessionManager.markLocked(); SessionManager.markUnlocked() }
+                            else -> Unit
+                        }
+                    }
+                    compose.waitUntil(15000) { compose.runOnIdle { state.resume(ids.first()).getOrNull() == null } }
+                    blocked.set(CompletableDeferred())
+                    compose.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
+                    compose.waitUntil(15000) { compose.onAllNodesWithTag("password_content_editor").fetchSemanticsNodes().isEmpty() }
+                    compose.onNode(first).assertDoesNotExist()
+                    blocked.getAndSet(null)?.complete(Unit)
+                    if (trip == Trip.CHANGE) {
+                        compose.waitUntil(20000) { compose.onAllNodesWithText("Changed outside editor").fetchSemanticsNodes().isNotEmpty() &&
+                            compose.onAllNodes(owned).fetchSemanticsNodes().isNotEmpty() }
+                    } else if (trip == Trip.FIELD) {
+                        compose.waitUntil(20000) { compose.onAllNodes(owned).fetchSemanticsNodes().isNotEmpty() }
+                        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("External value"))
+                        compose.onNodeWithText("External value").assertIsDisplayed()
+                    } else compose.waitUntil(15000) { compose.onAllNodesWithText("Open return fixture").fetchSemanticsNodes().isNotEmpty() }
+                    return
+                }
+                val previous = detailMounts.get()
+                val reads = heldReads.get()
+                blocked.set(CompletableDeferred())
+                compose.mainClock.autoAdvance = false
+                try {
+                    if (cycle == 0) compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+                    else {
+                        val dispatcher = activity.onBackPressedDispatcher
+                        compose.runOnUiThread {
+                            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 100f, 0f, BackEventCompat.EDGE_LEFT))
+                            dispatcher.dispatchOnBackProgressed(BackEventCompat(24f, 100f, .4f, BackEventCompat.EDGE_LEFT))
+                        }
+                        compose.mainClock.advanceTimeBy(64)
+                        compose.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+                        compose.mainClock.advanceTimeBy(400)
+                        compose.onNodeWithTag("password_content_editor").assertIsDisplayed()
+                        compose.runOnUiThread {
+                            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 100f, 0f, BackEventCompat.EDGE_LEFT))
+                            dispatcher.dispatchOnBackProgressed(BackEventCompat(90f, 100f, .8f, BackEventCompat.EDGE_LEFT))
+                            dispatcher.onBackPressed()
+                        }
+                    }
+                    var ticks = 0
+                    while (ticks++ < 6) {
+                        compose.mainClock.advanceTimeByFrame()
+                        if (compose.onAllNodesWithTag("password_content_editor").fetchSemanticsNodes().isEmpty()) break
+                        compose.onNodeWithTag("password_content_editor").assertIsDisplayed()
+                    }
+                    compose.onNodeWithTag("password_content_editor").assertDoesNotExist()
+                    assertTrue("Back must return even while reads are paused", detailMounts.get() > previous)
+                    compose.onNode(first).assertIsDisplayed()
+                    compose.onNode(second).assertIsDisplayed()
+                    compose.onNode(owned).assertIsDisplayed()
+                    assertEquals("Code moved on Back #${cycle + 1}", top, compose.onNode(owned).fetchSemanticsNode().boundsInRoot.top, 1f)
+                    compose.waitUntil(10000) { heldReads.get() > reads }
+                    capture(if (cycle == 0) "toolbar" else "gesture")
+                } finally { blocked.getAndSet(null)?.complete(Unit); compose.mainClock.autoAdvance = true }
+            }
+        } finally {
+            coldSibling.complete(Unit)
+            blocked.getAndSet(null)?.complete(Unit)
+            model.viewModelScope.cancel()
+            if (!wasUnlocked) SessionManager.markLocked()
+            db.close()
+            bw?.let { runBlocking { it.close() } }
+        }
+    }
+}

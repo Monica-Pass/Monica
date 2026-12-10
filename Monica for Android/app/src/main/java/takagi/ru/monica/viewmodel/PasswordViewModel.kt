@@ -5,6 +5,7 @@ import takagi.ru.monica.repository.ReviewedBitwardenNotes
 import takagi.ru.monica.data.isRemoteSource
 
 import takagi.ru.monica.data.explicitPasswordGroupId
+import takagi.ru.monica.data.passwordProjectKey
 import takagi.ru.monica.data.model.storageScopeKey
 import takagi.ru.monica.utils.StringResolver
 
@@ -712,6 +713,14 @@ class PasswordViewModel internal constructor(
             started = passwordFlowSharingStarted,
             replay = 1,
         )
+
+    /** Invalidate the covered detail on a change to this project, including an encrypted password-only edit. */
+    internal suspend fun awaitDetailRowsChange(selected: PasswordEntry, shown: List<PasswordEntry>) {
+        val key = selected.passwordProjectKey()
+        val expected = shown.associateBy { it.id }
+        rawAllPasswordsSource.map { rows -> rows.filter { it.passwordProjectKey() == key }.associateBy { it.id } != expected }
+            .flowOn(Dispatchers.Default).first { it }
+    }
 
     internal fun filterNativeListRows(
         rows: List<PasswordEntry>, scope: takagi.ru.monica.keepass.KeePassPasswordNativeScope, query: String,

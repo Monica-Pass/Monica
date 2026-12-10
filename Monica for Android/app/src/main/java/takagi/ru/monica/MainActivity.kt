@@ -44,6 +44,7 @@ import takagi.ru.monica.ui.navigation.slideOutToRight
 import takagi.ru.monica.ui.navigation.easyNotesScreenEnter
 import takagi.ru.monica.ui.navigation.easyNotesScreenExit
 import takagi.ru.monica.ui.navigation.passwordPageEnter
+import takagi.ru.monica.ui.screens.passwordDetailWasSaved
 import takagi.ru.monica.ui.navigation.passwordPageExit
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterTransition
@@ -1751,6 +1752,7 @@ fun MonicaContent(
                         }
                     },
                     onSaveCompleted = { savedPasswordId ->
+                        navController.passwordDetailWasSaved()
                         replacementPasswordDetailId = savedPasswordId
                     },
                     onNavigateBack = navigateBackFromAddEditPassword
@@ -2591,17 +2593,6 @@ fun MonicaContent(
             val scope = rememberCoroutineScope()
 
             if (passwordId > 0) {
-                // Routing and display share one authorized read. Never prepare an editor just to inspect type.
-                // Keep this only in the live composition, never in saved state or a cross-navigation payload cache.
-                var initialDetailSnapshot by remember(passwordId) {
-                    mutableStateOf<takagi.ru.monica.repository.PasswordDetailSnapshot?>(null)
-                }
-                var redirectChecked by remember(passwordId) {
-                    androidx.compose.runtime.mutableStateOf(false)
-                }
-                var redirectedToSpecialized by remember(passwordId) {
-                    androidx.compose.runtime.mutableStateOf(false)
-                }
                 val navigateBackFromPasswordDetail = {
                     val popped = navController.popBackStack()
                     if (!popped) {
@@ -2611,47 +2602,25 @@ fun MonicaContent(
                         }
                     }
                 }
-                androidx.compose.runtime.LaunchedEffect(passwordId) {
-                    val snapshot = try {
-                        withContext(Dispatchers.IO) {
-                            requireNotNull(viewModel.readPasswordDetail(passwordId)).also { it.requireCurrent() }
-                        }.also { it.requireCurrent() }
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        android.util.Log.w("PasswordDetailRoute", "Detail unavailable: ${error::class.simpleName}")
+                takagi.ru.monica.ui.screens.PasswordDetailDestination(viewModel, passwordId,
+                    onUnavailable = {
                         android.widget.Toast.makeText(context, R.string.legacy_ui_view_load_failed, android.widget.Toast.LENGTH_SHORT).show()
                         navigateBackFromPasswordDetail()
-                        return@LaunchedEffect
+                    },
+                    redirect = { entry ->
+                        val target = when {
+                            entry.isWifiEntry() -> Screen.WifiDetail.createRoute(passwordId)
+                            entry.isSshKeyEntry() -> Screen.SshKeyDetail.createRoute(passwordId)
+                            entry.isBarcodeEntry() -> Screen.BarcodeDetail.createRoute(passwordId)
+                            else -> null
+                        }
+                        if (target != null) navController.navigate(target) {
+                            popUpTo(Screen.PasswordDetail.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                        target != null
                     }
-                    initialDetailSnapshot = snapshot
-                    val entry = snapshot.entry
-                    when {
-                        entry?.isWifiEntry() == true -> {
-                            redirectedToSpecialized = true
-                            navController.navigate(Screen.WifiDetail.createRoute(passwordId)) {
-                                popUpTo(Screen.PasswordDetail.route) { inclusive = true }
-                                launchSingleTop = true
-                            }
-                        }
-                        entry?.isSshKeyEntry() == true -> {
-                            redirectedToSpecialized = true
-                            navController.navigate(Screen.SshKeyDetail.createRoute(passwordId)) {
-                                popUpTo(Screen.PasswordDetail.route) { inclusive = true }
-                                launchSingleTop = true
-                            }
-                        }
-                        entry?.isBarcodeEntry() == true -> {
-                            redirectedToSpecialized = true
-                            navController.navigate(Screen.BarcodeDetail.createRoute(passwordId)) {
-                                popUpTo(Screen.PasswordDetail.route) { inclusive = true }
-                                launchSingleTop = true
-                            }
-                        }
-                    }
-                    redirectChecked = true
-                }
-                if (redirectChecked && !redirectedToSpecialized) {
+                ) { initialDetailSnapshot ->
                     androidx.compose.runtime.CompositionLocalProvider(
                         takagi.ru.monica.ui.LocalAnimatedVisibilityScope provides this
                     ) {

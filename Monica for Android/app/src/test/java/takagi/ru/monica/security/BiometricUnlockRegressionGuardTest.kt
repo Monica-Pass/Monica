@@ -804,8 +804,8 @@ class BiometricUnlockRegressionGuardTest {
             "Password detail must render the base entry before attachment reconcile, sibling grouping, password decrypt, and custom field loading finish.",
             passwordDetailScreenSource.indexOf("publishDetailSnapshots(listOf(snapshot), allPasswords)") in 1 until
                 passwordDetailScreenSource.indexOf("AttachmentContainer.keepassReconciler") &&
-                passwordDetailScreenSource.contains("initialDetailDataLoaded = false") &&
-                passwordDetailScreenSource.contains("passwordEntry = selected.entry") &&
+                passwordDetailScreenSource.contains("val passwordEntry = frame?.selected?.entry ?: initialSnapshot?.entry") &&
+                passwordDetailScreenSource.contains("frame = prepared") &&
                 passwordDetailScreenSource.contains("snapshots.forEach { it.requireCurrent() }")
         )
         val passwordAuthenticatorSource = projectFile(
