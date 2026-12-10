@@ -122,6 +122,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.scale.LocalInterfaceScaleMoving
 
 internal const val ManagementSpatialStiffness = 410f
@@ -1318,7 +1319,7 @@ internal fun DatabaseManagementExpressiveFab(
     )
 
     FloatingActionButton(
-        onClick = onClick,
+        onClick = hapticClick(onClick),
         modifier = modifier.graphicsLayer {
             scaleX = scale
             scaleY = scale

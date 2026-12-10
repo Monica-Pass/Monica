@@ -121,6 +121,7 @@ import takagi.ru.monica.bitwarden.sync.VaultSyncStatus
 import takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel
 import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.ui.components.OutlinedTextField
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.screens.Setting
 import takagi.ru.monica.ui.screens.rememberScreenStrings
 
@@ -655,7 +656,7 @@ private fun BitwardenAddVaultFab(onClick: () -> Unit) {
     )
 
     FloatingActionButton(
-        onClick = onClick,
+        onClick = hapticClick(onClick),
         modifier = Modifier
             .testTag("bitwarden_add_vault")
             .graphicsLayer {

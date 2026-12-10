@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
+import takagi.ru.monica.ui.haptic.hapticClick
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -265,9 +266,9 @@ fun MarkdownPreviewText(
                                         text = stringResource(R.string.copy),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.clickable {
+                                        modifier = Modifier.clickable(onClick = hapticClick {
                                             clipboardManager.setText(AnnotatedString(element.code))
-                                        }
+                                        })
                                     )
                                     if (shouldCollapse) {
                                         Text(

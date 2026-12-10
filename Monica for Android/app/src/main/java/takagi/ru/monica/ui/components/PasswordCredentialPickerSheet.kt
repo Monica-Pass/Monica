@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 
 /** Only the current editing context is exposed, alongside Add and Save. */
 @Composable
@@ -67,7 +68,7 @@ internal fun PasswordCredentialEditorBar(
         PasswordCredentialSwitcherButton(commonSelected, selectedIndex, credentialCount,
             onOpenPicker, Modifier.weight(1f))
         if (canAdd) {
-            FloatingActionButton(onClick = onAdd,
+            FloatingActionButton(onClick = hapticClick(onAdd),
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
                 Icon(Icons.Rounded.Add, stringResource(R.string.add_credential))

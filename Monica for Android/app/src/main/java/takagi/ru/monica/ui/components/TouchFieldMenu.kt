@@ -219,6 +219,7 @@ internal fun TouchFieldMenu(
     val direction = LocalLayoutDirection.current
     val configuration = LocalConfiguration.current
     val resources = LocalResources.current
+    val haptic = rememberHapticFeedback()
     val window = LocalWindowInfo.current.containerSize
     val insets = WindowInsets.safeDrawing
     val margin = with(density) { 8.dp.roundToPx() }
@@ -325,6 +326,7 @@ internal fun TouchFieldMenu(
                     groups = groups,
                     onAction = { item ->
                         if (!accepted) {
+                            haptic.performLightClick()
                             dismiss()
                             item.onClick()
                         }

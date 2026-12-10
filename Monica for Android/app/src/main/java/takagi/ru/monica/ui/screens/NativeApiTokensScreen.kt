@@ -15,6 +15,7 @@ import takagi.ru.monica.ui.PasswordStackModeDialog
 import takagi.ru.monica.ui.applySharedPasswordStackMode
 import takagi.ru.monica.ui.common.selection.SelectionActionBar
 import takagi.ru.monica.ui.gestures.SwipeActions
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.vaultv2.*
 
 import androidx.compose.foundation.layout.*
@@ -113,7 +114,7 @@ fun NativeApiTokensScreen(
                 } },
                 onDelete = { delete = true }, onMoveToCategory = { move = true },
                 onStack = if (selected.size >= 2) ({ stack = true }) else null)
-            else if (databases.isNotEmpty()) FloatingActionButton(onClick = { onCreate(databaseId) }) {
+            else if (databases.isNotEmpty()) FloatingActionButton(onClick = hapticClick { onCreate(databaseId) }) {
                 Icon(Icons.Default.Add, stringResource(R.string.add))
             }
         },

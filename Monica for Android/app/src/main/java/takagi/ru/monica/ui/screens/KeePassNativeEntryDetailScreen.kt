@@ -79,6 +79,7 @@ import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.model.OtpType
 import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.ui.components.TotpCodeCard
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.utils.SettingsManager
 import java.time.Instant
 import java.util.Locale
@@ -573,7 +574,7 @@ private fun NativeDetailFieldRow(
             trailingContent = {
                 Row {
                     if (protected) {
-                        IconButton(onClick = onReveal) {
+                        IconButton(onClick = hapticClick(onReveal)) {
                             Icon(
                                 if (revealed) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                 contentDescription = stringResource(if (revealed) R.string.hide else R.string.show),
@@ -586,7 +587,7 @@ private fun NativeDetailFieldRow(
                         }
                     }
                     if (field.value.isNotBlank()) {
-                        IconButton(onClick = onCopy) {
+                        IconButton(onClick = hapticClick(onCopy)) {
                             Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.copy))
                         }
                     }

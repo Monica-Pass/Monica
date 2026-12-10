@@ -55,6 +55,7 @@ import com.journeyapps.barcodescanner.BarcodeEncoder
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.ui.components.BarcodePreviewCard
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.icons.MonicaIcons
 import takagi.ru.monica.utils.ClipboardUtils
 import takagi.ru.monica.viewmodel.PasswordViewModel
@@ -219,7 +220,7 @@ fun BarcodeDetailScreen(
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(
-                            onClick = {
+                            onClick = hapticClick {
                                 ClipboardUtils.copyToClipboard(
                                     context = context,
                                     text = payload,

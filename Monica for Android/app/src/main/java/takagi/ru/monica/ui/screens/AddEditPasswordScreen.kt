@@ -163,6 +163,7 @@ import takagi.ru.monica.ui.components.PasswordCredentialEditorBar
 import takagi.ru.monica.ui.components.PasswordStrengthIndicator
 import takagi.ru.monica.ui.components.keepassBlockReasonLabel
 import takagi.ru.monica.ui.components.SimpleIconPickerBottomSheet
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.icons.MonicaIcons
 import takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_NONE
 import takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_SIMPLE
@@ -3392,7 +3393,7 @@ private fun PasswordEntryEditor(
                 ) {
                     if (canAddIndependentCredential) {
                         SmallFloatingActionButton(
-                            onClick = ::addAndSelectCredential,
+                            onClick = hapticClick(::addAndSelectCredential),
                             modifier = Modifier.size(48.dp),
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer

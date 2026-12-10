@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.data.model.PasswordContentBlocks
 import takagi.ru.monica.data.model.PasswordContentBlocks.Kind
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.utils.ClipboardUtils
 
 fun Kind.labelRes() = when (this) {
@@ -167,11 +168,11 @@ fun PasswordContentBlockDetail(stored: PasswordContentBlocks.Stored, onDismiss: 
                             Text(if (secretField(key) && !revealed) "••••••••" else value, maxLines = if (revealed) Int.MAX_VALUE else 4,
                                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                             DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = hapticClick {
                                     ClipboardUtils.copyToClipboard(context, value, label, sensitive = true); menu = false
                                 })
                                 DropdownMenuItem(text = { Text(stringResource(if (revealed) R.string.hide_password else R.string.show_password)) },
-                                    onClick = { revealed = !revealed; menu = false })
+                                    onClick = hapticClick { revealed = !revealed; menu = false })
                                 if (key.contains("Key")) DropdownMenuItem(text = { Text(stringResource(R.string.content_block_export)) }, onClick = {
                                     exportValue = value; exporter.launch(if (key.contains("private", true)) "private-key.txt" else "public-key.txt"); menu = false
                                 })

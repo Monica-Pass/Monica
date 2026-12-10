@@ -62,6 +62,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.fragment.app.FragmentActivity
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.utils.BiometricHelper
 import takagi.ru.monica.utils.ClipboardUtils
 import takagi.ru.monica.utils.PasskeySupportCatalog
@@ -1634,7 +1635,7 @@ private fun HistoryPasswordValue(
 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (hasReadableValue) {
-                    IconButton(onClick = onToggleVisibility) {
+                    IconButton(onClick = hapticClick(onToggleVisibility)) {
                         Icon(
                             imageVector = if (visible) MonicaIcons.Security.visibilityOff else MonicaIcons.Security.visibility,
                             contentDescription = if (visible) stringResource(R.string.hide) else stringResource(R.string.show),
@@ -1642,7 +1643,7 @@ private fun HistoryPasswordValue(
                         )
                     }
                     IconButton(
-                        onClick = {
+                        onClick = hapticClick {
                             ClipboardUtils.copyToClipboard(
                                 context = context,
                                 text = value,
@@ -2681,7 +2682,7 @@ internal fun CredentialDetailNoteContent(note: String, context: Context, modifie
                 Spacer(Modifier.width(12.dp))
                 Text(stringResource(R.string.credential_note), Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall)
-                if (note.isNotBlank()) IconButton(onClick = {
+                if (note.isNotBlank()) IconButton(onClick = hapticClick {
                     ClipboardUtils.copyToClipboard(context, note, context.getString(R.string.credential_note), sensitive = true)
                 }, modifier = Modifier.testTag("credential_note_copy")) {
                     Icon(MonicaIcons.Action.copy, stringResource(R.string.copy), Modifier.size(20.dp))
@@ -2815,7 +2816,7 @@ internal fun PasswordItemRow(
             
             Row {
                 if (hasPasswordValue) {
-                    IconButton(onClick = { visible = !visible }) {
+                    IconButton(onClick = hapticClick { visible = !visible }) {
                         Icon(
                             if (visible) MonicaIcons.Security.visibilityOff else MonicaIcons.Security.visibility,
                             contentDescription = stringResource(if (visible) R.string.hide else R.string.show),
@@ -2824,14 +2825,14 @@ internal fun PasswordItemRow(
                     }
                 }
                 
-                IconButton(onClick = {
+                IconButton(onClick = hapticClick {
                     if (isUnavailable || !hasPasswordValue) {
                         Toast.makeText(
                             context,
                             if (isUnavailable) unavailableCopyMessage else context.getString(R.string.permission_status_unavailable),
                             Toast.LENGTH_SHORT
                         ).show()
-                        return@IconButton
+                        return@hapticClick
                     }
                     ClipboardUtils.copyToClipboard(
                         context = context,

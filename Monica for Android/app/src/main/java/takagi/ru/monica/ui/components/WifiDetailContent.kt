@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.model.*
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.*
 
@@ -54,7 +55,7 @@ internal fun WifiDetailContent(entry: PasswordEntry, password: String?) {
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
                             DropdownMenu(menu, { menu = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = hapticClick {
                                     ClipboardUtils.copyToClipboard(context, details.ssid, screenStrings.get(R.string.wifi_ssid_label)); menu = false
                                 })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.wifi_connect_button)) }, enabled = canConnect,

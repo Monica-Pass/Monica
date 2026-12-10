@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.haptic.switchClick
 
 import android.app.DatePickerDialog
@@ -1376,7 +1377,7 @@ private fun NativeBrowserPage(
             if (!selectionMode && !readOnly) currentGroup?.let { group ->
                 Box {
                     FloatingActionButton(
-                        onClick = { addMenuExpanded = true },
+                        onClick = hapticClick { addMenuExpanded = true },
                     ) {
                         Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add))
                     }
@@ -1400,12 +1401,12 @@ private fun NativeBrowserPage(
                                     contentDescription = null,
                                 )
                             },
-                            onClick = { addMenuExpanded = false; onCreateEntry(group.identity) }
+                            onClick = hapticClick { addMenuExpanded = false; onCreateEntry(group.identity) }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.keepass_native_create_group)) },
                             leadingIcon = { Icon(Icons.Default.CreateNewFolder, contentDescription = null) },
-                            onClick = { addMenuExpanded = false; onCreateGroup(group.identity) }
+                            onClick = hapticClick { addMenuExpanded = false; onCreateGroup(group.identity) }
                         )
                     }
                 }
@@ -2605,10 +2606,9 @@ private fun LegacyNativeEntryEditorScreen(
             )
         },
         floatingActionButton = {
+            val addField = hapticClick { fields += EditableNativeField(name = "", value = "", protected = false) }
             FloatingActionButton(
-                onClick = {
-                    if (!saving) fields += EditableNativeField(name = "", value = "", protected = false)
-                }
+                onClick = { if (!saving) addField() }
             ) { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.keepass_native_add_field)) }
         }
     ) { padding ->

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.window.DialogProperties
 import com.journeyapps.barcodescanner.BarcodeEncoder
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.icons.MonicaIcons
 import takagi.ru.monica.utils.ClipboardUtils
 
@@ -322,7 +323,7 @@ private fun LargeFieldValueDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = { if (onCopy != null) onCopy() else copyPasswordDetailFieldValue(context, label, value) }) {
+            TextButton(onClick = hapticClick { if (onCopy != null) onCopy() else copyPasswordDetailFieldValue(context, label, value) }) {
                 Text(stringResource(R.string.copy))
             }
         },

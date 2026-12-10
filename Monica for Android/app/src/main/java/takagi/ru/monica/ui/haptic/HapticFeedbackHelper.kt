@@ -391,6 +391,16 @@ class HapticFeedbackHelper(
     }
 }
 
+/** Run feedback for an accepted UI click, using the host's current settings. */
+@Composable
+internal fun hapticClick(onClick: () -> Unit): () -> Unit {
+    val feedback = rememberHapticFeedback()
+    return {
+        feedback.performLightClick()
+        onClick()
+    }
+}
+
 /**
  * Compose 辅助函数：记住触觉反馈实例
  * 

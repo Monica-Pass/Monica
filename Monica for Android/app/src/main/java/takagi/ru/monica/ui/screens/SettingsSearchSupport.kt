@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 
 /**
  * Bottom-end M3 Expressive Search FAB that continuously expands into a Gaussian-blurred floating
@@ -108,7 +109,7 @@ internal fun SettingsFloatingSearchDock(
 
         if (!searchOpen && p <= 0.001f) {
             Surface(
-                onClick = onOpenSearch,
+                onClick = hapticClick(onOpenSearch),
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .size(fabSize)
@@ -285,7 +286,7 @@ internal fun SettingsFloatingSearchDock(
                                             indication = ripple(bounded = true),
                                             role = Role.Button,
                                             onClickLabel = closeSearchLabel,
-                                            onClick = onCloseSearch,
+                                            onClick = hapticClick(onCloseSearch),
                                         )
                                 } else {
                                     Modifier

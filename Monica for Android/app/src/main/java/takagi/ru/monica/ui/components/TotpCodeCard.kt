@@ -337,8 +337,10 @@ fun TotpCodeCard(
                     } else if (onCardClick != null) {
                         onCardClick()
                     } else if (hideCodeByDefault) {
+                        haptic.performLightClick()
                         isCodeRevealed = !isCodeRevealed
                     } else {
+                        haptic.performLightClick()
                         onCopyCode(codeToCopy)
                     }
                 },
@@ -1101,6 +1103,7 @@ fun TotpCodeCard(
                                 } else if (onActionMenu != null) {
                                     onActionMenu()
                                 } else {
+                                    haptic.performLightClick()
                                     onCopyCode(codeToCopy)
                                 }
                             }

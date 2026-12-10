@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.icons.MonicaIcons
 
 internal val LocalCompactCredentialFields = staticCompositionLocalOf { false }
@@ -147,7 +148,7 @@ internal fun DetailField(
                     }
                 }
                 if (protected && onToggleVisibility != null) {
-                    IconButton(onClick = onToggleVisibility) {
+                    IconButton(onClick = hapticClick(onToggleVisibility)) {
                         Icon(
                             imageVector = if (visible) MonicaIcons.Security.visibilityOff else MonicaIcons.Security.visibility,
                             contentDescription = if (visible) hideDescription else showDescription,
@@ -155,7 +156,7 @@ internal fun DetailField(
                         )
                     }
                 }
-                IconButton(onClick = onCopy) {
+                IconButton(onClick = hapticClick(onCopy)) {
                     Icon(
                         imageVector = MonicaIcons.Action.copy,
                         contentDescription = stringResource(R.string.copy),
@@ -169,7 +170,7 @@ internal fun DetailField(
         val actions: @Composable () -> Unit = {
             FlowRow(horizontalArrangement = Arrangement.End) {
                 if (protected && onToggleVisibility != null) {
-                    IconButton(onClick = onToggleVisibility, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = hapticClick(onToggleVisibility), modifier = Modifier.size(48.dp)) {
                         Icon(
                             if (visible) MonicaIcons.Security.visibilityOff else MonicaIcons.Security.visibility,
                             if (visible) hideDescription else showDescription,
@@ -177,7 +178,7 @@ internal fun DetailField(
                         )
                     }
                 }
-                IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
+                IconButton(onClick = hapticClick(onCopy), modifier = Modifier.size(48.dp)) {
                     Icon(MonicaIcons.Action.copy, stringResource(R.string.copy),
                         Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

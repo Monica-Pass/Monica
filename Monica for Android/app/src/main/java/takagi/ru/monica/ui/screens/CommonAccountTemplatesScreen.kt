@@ -128,6 +128,7 @@ import takagi.ru.monica.data.model.isEmpty
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.components.MonicaExpressiveFilterChip
 import takagi.ru.monica.ui.components.OutlinedTextField
+import takagi.ru.monica.ui.haptic.hapticClick
 
 private data class TemplateTypeStyle(
     val icon: ImageVector,
@@ -316,7 +317,7 @@ fun CommonAccountTemplatesScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { openCreateEditor() },
+                onClick = hapticClick { openCreateEditor() },
                 shape = RoundedCornerShape(20.dp),
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

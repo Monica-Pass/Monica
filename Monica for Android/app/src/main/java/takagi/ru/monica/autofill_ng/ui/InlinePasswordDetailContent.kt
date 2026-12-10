@@ -22,6 +22,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.BoundedSecureDataRead
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.ClipboardUtils
 import kotlinx.coroutines.launch
@@ -314,7 +315,7 @@ private fun DetailField(
             
             // 密码可见性切换
             if (isPassword && onToggleVisibility != null) {
-                IconButton(onClick = onToggleVisibility) {
+                IconButton(onClick = hapticClick(onToggleVisibility)) {
                     Icon(
                         imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                         contentDescription = if (passwordVisible) {
@@ -328,7 +329,7 @@ private fun DetailField(
             
             // 复制按钮
             if (onCopy != null) {
-                IconButton(onClick = onCopy) {
+                IconButton(onClick = hapticClick(onCopy)) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
                         contentDescription = stringResource(R.string.copy)

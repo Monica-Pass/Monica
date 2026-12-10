@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.utils.ClipboardUtils
 import takagi.ru.monica.utils.FieldValidation
 import takagi.ru.monica.ui.icons.MonicaIcons
@@ -469,7 +470,7 @@ private fun InfoItemWithCopy(
                 modifier = Modifier.weight(1f)
             )
             IconButton(
-                onClick = {
+                onClick = hapticClick {
                     ClipboardUtils.copyToClipboard(context, copyValue, label)
                     Toast.makeText(context, context.getString(R.string.copied, label), Toast.LENGTH_SHORT).show()
                 }
@@ -524,7 +525,7 @@ private fun PasswordItem(
                 // 显示/隐藏按钮
                 if (hasPasswordValue) {
                     IconButton(
-                        onClick = { passwordVisible = !passwordVisible }
+                        onClick = hapticClick { passwordVisible = !passwordVisible }
                     ) {
                         Icon(
                             if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -535,10 +536,10 @@ private fun PasswordItem(
                 }
                 // 复制按钮
                 IconButton(
-                    onClick = {
+                    onClick = hapticClick {
                         if (!hasPasswordValue) {
                             Toast.makeText(context, context.getString(R.string.permission_status_unavailable), Toast.LENGTH_SHORT).show()
-                            return@IconButton
+                            return@hapticClick
                         }
                         ClipboardUtils.copyToClipboard(context, value, label)
                         Toast.makeText(context, context.getString(R.string.copied, label), Toast.LENGTH_SHORT).show()

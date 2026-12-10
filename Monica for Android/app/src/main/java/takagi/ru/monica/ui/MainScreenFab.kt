@@ -38,6 +38,7 @@ import takagi.ru.monica.data.AddButtonMenuAction
 import takagi.ru.monica.ui.components.PasswordQuickAccessItem
 import takagi.ru.monica.ui.components.PasswordQuickAccessSheet
 import takagi.ru.monica.ui.components.SwipeableAddFab
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.main.navigation.BottomNavItem
 import takagi.ru.monica.ui.screens.CardWalletTab
 import takagi.ru.monica.viewmodel.BankCardViewModel
@@ -912,7 +913,7 @@ internal fun MainScreenAddFab(
                     fabBottomOffset = fabBottomOffset,
                     fabContainerColor = fabContainerColor,
                     modifier = Modifier,
-                    onClick = {
+                    onClick = hapticClick {
                         if (aggregateStorageDefaults != null) {
                             onPreparePasswordAddStorageDefaults(
                                 aggregateStorageDefaults.categoryId,
@@ -945,13 +946,11 @@ internal fun MainScreenAddFab(
                 fabContainerColor = fabContainerColor,
                 modifier = Modifier,
                 onClick = when (currentTab) {
-                    BottomNavItem.VaultV2 -> ({ onPasswordAddOpen() })
-                    BottomNavItem.Passwords -> ({ onPasswordAddOpen() })
-                    BottomNavItem.Authenticator -> ({ onTotpAddOpen() })
-                    BottomNavItem.CardWallet -> ({ onWalletAddOpen() })
-                    BottomNavItem.Notes -> ({ onNoteAddOpen() })
-                    BottomNavItem.Send -> ({ onSendAddOpen() })
-                    BottomNavItem.Generator -> ({ onGeneratorRefresh() })
+                    BottomNavItem.Authenticator -> hapticClick(onTotpAddOpen)
+                    BottomNavItem.CardWallet -> hapticClick(onWalletAddOpen)
+                    BottomNavItem.Notes -> hapticClick(onNoteAddOpen)
+                    BottomNavItem.Send -> hapticClick(onSendAddOpen)
+                    BottomNavItem.Generator -> onGeneratorRefresh
                     else -> ({})
                 },
                 onExpandStateChanged = onExpandStateChanged,
@@ -1067,7 +1066,7 @@ internal fun VaultV2FabMenu(
                     )
                 ) {
                     Surface(
-                        onClick = {
+                        onClick = hapticClick {
                             updateExpanded(false)
                             action.onClick()
                         },
@@ -1103,7 +1102,7 @@ internal fun VaultV2FabMenu(
                 contentColor = fabIconTint,
                 tonalElevation = 6.dp,
                 shadowElevation = 6.dp,
-                onClick = { updateExpanded(!expanded) }
+                onClick = hapticClick { updateExpanded(!expanded) }
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

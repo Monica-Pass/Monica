@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import takagi.ru.monica.ui.haptic.hapticClick
 
 data class ActionStripItem(
     val icon: ImageVector,
@@ -39,7 +40,7 @@ fun ActionStrip(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             actions.forEach { action ->
-                IconButton(onClick = action.onClick, enabled = action.enabled) {
+                IconButton(enabled = action.enabled, onClick = hapticClick(action.onClick)) {
                     Icon(
                         imageVector = action.icon,
                         contentDescription = action.contentDescription,

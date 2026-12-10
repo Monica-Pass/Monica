@@ -63,6 +63,7 @@ import takagi.ru.monica.data.model.SshKeyDataCodec
 import takagi.ru.monica.ui.components.CustomFieldDetailCard
 import takagi.ru.monica.ui.components.PasswordFieldActionMenuHost
 import takagi.ru.monica.ui.components.rememberPasswordFieldActionMenuState
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.icons.MonicaIcons
 import takagi.ru.monica.utils.ClipboardUtils
 import takagi.ru.monica.viewmodel.PasswordViewModel
@@ -242,7 +243,7 @@ private fun SshFieldCard(
                     modifier = Modifier.weight(1f)
                 )
                 if (onCopy != null) {
-                    IconButton(onClick = onCopy) {
+                    IconButton(onClick = hapticClick(onCopy)) {
                         Icon(
                             Icons.Default.ContentCopy,
                             contentDescription = stringResource(R.string.copy)
@@ -316,7 +317,7 @@ private fun SshPrivateKeyCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onToggleVisibility) {
+                IconButton(onClick = hapticClick(onToggleVisibility)) {
                     Icon(
                         imageVector = if (revealed) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                         contentDescription = stringResource(
@@ -325,7 +326,7 @@ private fun SshPrivateKeyCard(
                         )
                     )
                 }
-                IconButton(onClick = onCopy) {
+                IconButton(onClick = hapticClick(onCopy)) {
                     Icon(
                         Icons.Default.ContentCopy,
                         contentDescription = stringResource(R.string.ssh_key_copy_private)
