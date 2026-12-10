@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.CreatePublicKeyCredentialResponse
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PublicKeyCredential
 import androidx.credentials.provider.PendingIntentHandler
@@ -115,6 +117,115 @@ class CxfProviderCeremonyTest {
         try { block() } finally { ProxySelector.setDefault(previous) }
     }
 
+    private fun resultDigest(results: JSONObject, name: String): String {
+        val bytes = Base64.getUrlDecoder().decode(results.getString(name))
+        assertEquals(32, bytes.size)
+        return CxfCredentialCodec.base64Url(MessageDigest.getInstance("SHA-256").digest(bytes))
+    }
+
+    @Test fun registerSoftwareCredentialsWithAndWithoutPrf() {
+        ready()
+        val security = SecurityManager(context)
+        check(if (security.isMasterPasswordSet()) security.verifyMasterPassword(password) else security.setMasterPassword(password))
+        val dao = PasswordDatabase.getDatabase(context).passkeyDao()
+        withFixtureProxy {
+            for (kind in listOf("unassociated", "ordinary", "registered")) {
+                val proof = kind != "ordinary"
+                val name = "prf-create-" + java.util.UUID.randomUUID()
+                val values = PrfMigrationFixture.request("AQ").getJSONObject("evalByCredential").getJSONObject("AQ")
+                val options = JSONObject().put("challenge", "AQIDBA").put("rp", JSONObject().put("id", rp).put("name", rp))
+                    .put("user", JSONObject().put("id", "BAUG").put("name", name).put("displayName", name))
+                    .put("pubKeyCredParams", JSONArray("""[{"type":"public-key","alg":-7}]"""))
+                    .put("extensions", JSONObject().put("credProps", true).apply {
+                        if (proof) put("prf", JSONObject().put("eval", values))
+                    })
+                val request = CreatePublicKeyCredentialRequest(options.toString())
+                val pkg = if (kind == "unassociated") instrument.context.packageName else context.packageName
+                val info = context.packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+                val platform = android.service.credentials.CreateCredentialRequest(
+                    android.service.credentials.CallingAppInfo(pkg, info), request.type, request.credentialData)
+                // The final request is authoritative in both directions.
+                val candidate = JSONObject(options.toString()).apply {
+                    if (proof) getJSONObject("extensions").remove("prf") else getJSONObject("extensions").put("prf", JSONObject())
+                }
+                val intent = Intent(context, PasskeyCreateActivity::class.java)
+                    .putExtra("android.service.credentials.extra.CREATE_CREDENTIAL_REQUEST", platform)
+                    .putExtra(MonicaCredentialProviderService.EXTRA_REQUEST_JSON, candidate.toString())
+                    .putExtra(MonicaCredentialProviderService.EXTRA_RP_ID, rp)
+                    .putExtra(MonicaCredentialProviderService.EXTRA_USER_NAME, name)
+                ActivityScenario.launchActivityForResult<PasskeyCreateActivity>(intent).use { activity ->
+                    compose.waitUntil(15000) { compose.onAllNodesWithTag("passkey-create-confirm").fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNodeWithTag("passkey-create-confirm").performClick()
+                    compose.waitUntil(15000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNode(hasSetTextAction()).performTextInput(password)
+                    compose.onNodeWithText(context.getString(R.string.confirm)).performClick()
+                    val result = activity.result
+                    assertEquals(Activity.RESULT_OK, result.resultCode)
+                    val data = requireNotNull(result.resultData)
+                    if (kind == "unassociated") {
+                        assertNotNull(PendingIntentHandler.retrieveCreateCredentialException(data))
+                        assertTrue(runBlocking { dao.getAllPasskeysSync().none { it.userName == name } })
+                    } else {
+                        val response = PendingIntentHandler.retrieveCreateCredentialResponse(request.type, data) as CreatePublicKeyCredentialResponse
+                        val json = JSONObject(response.registrationResponseJson)
+                        val id = json.getString("id")
+                        val row = runBlocking { requireNotNull(dao.getLocalPasskeyById(id)) }
+                        assertEquals(name, row.userName)
+                        assertTrue(PasskeyPrivateKeyStore.isProtectedReference(row.privateKeyAlias))
+                        assertEquals(proof, PasskeyPrivateKeyStore.containsBlobs(row.privateKeyAlias))
+                        val extensions = json.getJSONObject("clientExtensionResults")
+                        assertTrue(extensions.has("credProps"))
+                        assertEquals(proof, extensions.has("prf"))
+                        if (proof) {
+                            val prf = extensions.getJSONObject("prf")
+                            assertTrue(prf.getBoolean("enabled"))
+                            assertEquals(setOf("enabled", "results"), prf.keys().asSequence().toSet())
+                            val results = prf.getJSONObject("results")
+                            check(prefs.edit().putString("created-id", id)
+                                .putString("created-public", json.getJSONObject("response").getString("publicKey"))
+                                .putString("created-first", resultDigest(results, "first"))
+                                .putString("created-second", resultDigest(results, "second"))
+                                .putInt("created-pid", android.os.Process.myPid()).commit())
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun registeredPrfWorksAfterColdStartAndBothPortableTransfers() {
+        ready()
+        assertNotEquals(prefs.getInt("created-pid", -1), android.os.Process.myPid())
+        val id = requireNotNull(prefs.getString("created-id", null))
+        val pub = Base64.getUrlDecoder().decode(prefs.getString("created-public", null))
+        withFixtureProxy {
+            val fixture = TransferFixture()
+            try { with(fixture) {
+                fun assertRegistered(target: ImportDestination) {
+                    val row = runBlocking { db.passkeyDao().getAllPasskeysSync().single { target.contains(it) && it.credentialId == id } }
+                    assertCeremony(row, pub, "registered", true)
+                }
+                assertRegistered(ImportDestination.Local)
+                val kdbx = runBlocking {
+                    val wire = CredentialExchangeExporter(context).prepare(ImportDestination.Local, setOf("passkey")).json
+                    val exported = CxfCredentialCodec.decode(wire)
+                    val item = exported.items.single { i -> i.passkeys.any { it.credentialId == id } }
+                    val onlyCreated = CxfCredentialCodec.Decoded(listOf(item.copy(passkeys = item.passkeys.filter { it.credentialId == id })), emptyMap())
+                    keepass().also { assertEquals(1, importer.importExchange(onlyCreated, it).imported) }
+                }
+                takagi.ru.monica.utils.KeePassKdbxService.invalidateProcessCache(requireNotNull(kdbx.keepassId))
+                assertRegistered(kdbx)
+                val mdbx = runBlocking {
+                    val file = model.prepareZipBackup(backupEncryptionPassword = password, source = ImportDestination.Local).getOrThrow().first
+                    try {
+                        mdbx().also { assertTrue(model.importZipBackup(android.net.Uri.fromFile(file), password, it).getOrThrow() >= 1) }
+                    } finally { file.delete() }
+                }
+                assertRegistered(mdbx)
+            } } finally { runBlocking { fixture.close() } }
+        }
+    }
+
     private fun assertCeremony(row: takagi.ru.monica.data.PasskeyEntry, publicBytes: ByteArray, kind: String, requestBlobs: Boolean) {
         val id = row.credentialId
         val challenge = CxfCredentialCodec.base64Url(ByteArray(32).also(SecureRandom()::nextBytes))
@@ -152,7 +263,13 @@ class CxfProviderCeremonyTest {
                 initVerify(pub); update(data); update(sha.digest(client)); verify(bytes(auth.getString("signature")))
             })
             val out = json.getJSONObject("clientExtensionResults")
-            if (kind in setOf("prf", "combined") && requestBlobs) {
+            if (kind == "registered" && requestBlobs) {
+                val prf = out.getJSONObject("prf")
+                assertFalse(prf.has("enabled"))
+                for (name in listOf("first", "second"))
+                    assertEquals(prefs.getString("created-" + name, null), resultDigest(prf.getJSONObject("results"), name))
+                out.remove("prf")
+            } else if (kind in setOf("prf", "combined") && requestBlobs) {
                 PrfMigrationFixture.verifyResults(out.getJSONObject("prf"))
                 out.remove("prf")
             } else assertFalse(out.has("prf"))

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
 import androidx.credentials.exceptions.CreateCredentialCancellationException
+import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.CreateCredentialUnknownException
 import androidx.credentials.provider.CallingAppInfo
 import androidx.credentials.provider.PendingIntentHandler
@@ -276,7 +277,7 @@ class PasskeyCreateActivity : FragmentActivity() {
             Log.e(TAG, "providerRequest is null - this should not happen!")
         } else {
             Log.i(TAG, "providerRequest retrieved successfully")
-            pendingCallingAppInfo = providerRequest.callingAppInfo
+            pendingCallingAppInfo = providerRequest.callingAppInfo.takeIf { providerRequest.callingRequest is CreatePublicKeyCredentialRequest }
             Log.d(TAG, "CallingAppInfo: $pendingCallingAppInfo")
             Log.d(TAG, "CallingAppInfo origin: ${PasskeyBrowserOrigin.read(this, pendingCallingAppInfo)}")
             Log.d(TAG, "CallingAppInfo packageName: ${pendingCallingAppInfo?.packageName}")
@@ -288,10 +289,15 @@ class PasskeyCreateActivity : FragmentActivity() {
             }
         }
 
-        val requestJson = intent.getStringExtra(MonicaCredentialProviderService.EXTRA_REQUEST_JSON) ?: ""
-        val rpId = intent.getStringExtra(MonicaCredentialProviderService.EXTRA_RP_ID) ?: ""
-        val userName = intent.getStringExtra(MonicaCredentialProviderService.EXTRA_USER_NAME) ?: ""
-        val userDisplayName = intent.getStringExtra(MonicaCredentialProviderService.EXTRA_USER_DISPLAY_NAME) ?: userName
+        // The candidate query can omit extension inputs. Use the final request for the
+        // entire ceremony so its PRF inputs, RP, user and challenge always belong together.
+        val requestJson = (providerRequest?.callingRequest as? CreatePublicKeyCredentialRequest)?.requestJson
+            ?: intent.getStringExtra(MonicaCredentialProviderService.EXTRA_REQUEST_JSON).orEmpty()
+        val options = runCatching { JSONObject(requestJson) }.getOrNull()
+        val rpId = options?.optJSONObject("rp")?.optString("id") ?: options?.optString("rpId").orEmpty()
+        val user = options?.optJSONObject("user")
+        val userName = user?.optString("name").orEmpty()
+        val userDisplayName = user?.optString("displayName", userName) ?: userName
 
         recordPasskeyEvent(
             stage = "request_received",
@@ -838,24 +844,6 @@ class PasskeyCreateActivity : FragmentActivity() {
             // 创建 attestation object (使用 "none" attestation)
             val attestationObject = createAttestationObject(authenticatorData)
             
-            // 无论调用方是否提供 clientDataHash，始终回传真实 clientDataJSON，
-            // 避免部分调用方因 placeholder 拒绝注册响应。
-            val clientDataJsonBytes = buildCreateClientDataJsonBytes(
-                requestJson = requestJson,
-                challengeB64 = challengeB64,
-                rpId = rpId
-            )
-            val clientDataJsonValue = Base64.encodeToString(
-                clientDataJsonBytes,
-                Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-            )
-            pendingClientDataHash?.let { providedHash ->
-                val computedHash = MessageDigest.getInstance("SHA-256").digest(clientDataJsonBytes)
-                if (!providedHash.contentEquals(computedHash)) {
-                    Log.w(TAG, "Provided clientDataHash differs from locally built clientDataJSON hash")
-                }
-            }
-            
             // Encode the key for compatibility, then store only a protected reference in Room.
             val privateKeyB64 = Base64.encodeToString(keyPair.private.encoded, Base64.NO_WRAP)
             val publicKeyB64 = Base64.encodeToString(keyPair.public.encoded, Base64.NO_WRAP)
@@ -885,13 +873,24 @@ class PasskeyCreateActivity : FragmentActivity() {
                 "Passkey create target mode=$passkeyMode keepassDatabaseId=$initialKeepassDatabaseId bitwardenVaultId=$initialBitwardenVaultId algorithm=$algorithm"
             )
 
-            // 保存到数据库
+            val extensions = json.optJSONObject("extensions")
+            val registrationPrf = if (extensions?.has("prf") == true) withContext(Dispatchers.IO) {
+                PasskeyRegistrationPrf.prepare(extensions, credentialIdB64, canStoreSeeds = initialBitwardenVaultId == null) {
+                    // Match the assertion path: compatibility origin fallbacks cannot authorize PRF.
+                    takagi.ru.monica.passkey.hardware.HardwareRequestOrigin.resolve(
+                        this@PasskeyCreateActivity, requireNotNull(pendingCallingAppInfo), normalizedRpId,
+                        pendingClientDataHash, requireLoginDelegation = true
+                    )
+                }
+            } else null
+            check(authorized())
+            val clientDataJsonValue = buildCreateClientDataJsonValue(requestJson, challengeB64, rpId, registrationPrf?.verifiedOrigin)
             val protectedPrivateKeyRef = PasskeyPrivateKeyStore.protectForStorage(
                 context = applicationContext,
                 credentialId = credentialIdB64,
                 rpId = normalizedRpId,
                 userId = userIdB64,
-                keyMaterial = privateKeyB64
+                keyMaterial = registrationPrf?.bindTo(privateKeyB64) ?: privateKeyB64
             )
             val passkeyEntry = PasskeyEntry(
                 credentialId = credentialIdB64,
@@ -985,7 +984,9 @@ class PasskeyCreateActivity : FragmentActivity() {
                         put("hybrid")
                     })
                 })
-                put("clientExtensionResults", buildClientExtensionResults(requestJson, discoverable))
+                put("clientExtensionResults", buildClientExtensionResults(requestJson, discoverable).apply {
+                    registrationPrf?.let { put("prf", it.clientOutput) }
+                })
             }
             
             Log.d(TAG, "Passkey created successfully")
@@ -1026,7 +1027,7 @@ class PasskeyCreateActivity : FragmentActivity() {
             val resultIntent = Intent()
             PendingIntentHandler.setCreateCredentialException(
                 resultIntent,
-                CreateCredentialUnknownException(e.message)
+                e as? CreateCredentialException ?: CreateCredentialUnknownException(e.message)
             )
             setResult(Activity.RESULT_OK, resultIntent)
             finish()
@@ -1082,12 +1083,13 @@ class PasskeyCreateActivity : FragmentActivity() {
         }
     }
 
-    private fun buildCreateClientDataJsonBytes(
+    private fun buildCreateClientDataJsonValue(
         requestJson: String,
         challengeB64: String,
-        rpId: String
-    ): ByteArray {
-        val origin = PasskeyOriginResolver.resolveOrigin(
+        rpId: String,
+        verifiedOrigin: String?,
+    ): String {
+        val origin = verifiedOrigin ?: PasskeyOriginResolver.resolveOrigin(
             context = this,
             requestJson = requestJson,
             callingAppInfo = pendingCallingAppInfo,
@@ -1101,7 +1103,13 @@ class PasskeyCreateActivity : FragmentActivity() {
             androidPackageName = androidPackageName
         )
         Log.d(TAG, "Built clientDataJSON with origin: $origin")
-        return clientDataJson.toByteArray()
+        val bytes = clientDataJson.toByteArray()
+        pendingClientDataHash?.let { provided ->
+            if (!provided.contentEquals(MessageDigest.getInstance("SHA-256").digest(bytes))) {
+                Log.w(TAG, "Provided clientDataHash differs from locally built clientDataJSON hash")
+            }
+        }
+        return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
     }
 
     private fun recordPasskeyEvent(
