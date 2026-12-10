@@ -1312,6 +1312,7 @@ fun MonicaContent(
     @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
     androidx.compose.runtime.CompositionLocalProvider(
         takagi.ru.monica.ui.screens.LocalPasswordEditorOpenings provides takagi.ru.monica.ui.screens.rememberPasswordEditorOpenings(),
+        takagi.ru.monica.attachments.ui.LocalRecentAttachmentThumbnails provides takagi.ru.monica.attachments.ui.rememberRecentAttachmentThumbnails(),
         takagi.ru.monica.ui.screens.LocalSettingsSearchNavigation provides settingsSearchNavigation,
         takagi.ru.monica.update.LocalAppUpdateController provides appUpdateController,
         takagi.ru.monica.ui.password.LocalNearbySyncMenu provides

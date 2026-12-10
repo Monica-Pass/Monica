@@ -30,6 +30,12 @@ import takagi.ru.monica.R
 import takagi.ru.monica.attachments.model.Attachment
 import takagi.ru.monica.attachments.model.AttachmentDownloadState
 
+private sealed interface CarouselThumbnailState {
+    data object Loading : CarouselThumbnailState
+    data class Ready(val bitmap: ImageBitmap) : CarouselThumbnailState
+    data object Fallback : CarouselThumbnailState
+}
+
 /** Local image bytes are decoded in memory only. A carousel never downloads remote previews. */
 @Composable
 internal fun AttachmentCarousel(
@@ -38,6 +44,7 @@ internal fun AttachmentCarousel(
     readThumbnail: suspend (Attachment) -> ByteArray?,
     onOpen: (Attachment) -> Unit,
     modifier: Modifier = Modifier,
+    recent: RecentAttachmentThumbnails? = null,
 ) {
     if (attachments.isEmpty()) return
     val state = rememberCarouselState { attachments.size }
@@ -56,25 +63,40 @@ internal fun AttachmentCarousel(
             minSmallItemWidth = 48.dp, maxSmallItemWidth = 72.dp,
         ) { index ->
             val attachment = attachments[index]
-            key(attachment.id, attachment.localPath, attachment.downloadState) {
+            key(attachment, recent) {
                 val name = displayNames[attachment.fileName] ?: attachment.fileName
-                var thumbnail by remember { mutableStateOf<ImageBitmap?>(null) }
-                LaunchedEffect(attachment.id, attachment.localPath, attachment.downloadState) {
-                    if (attachment.downloadStateEnum == AttachmentDownloadState.DOWNLOADED && attachment.mimeType.startsWith("image/")) {
-                        try {
-                            thumbnail = withContext(Dispatchers.IO) {
-                                val bytes = readThumbnail(attachment) ?: return@withContext null
-                                try {
-                                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                                    var sample = 1
-                                    while (bounds.outWidth / sample > 768 || bounds.outHeight / sample > 768) sample *= 2
-                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
-                                        BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-                                } finally { bytes.fill(0) }
-                            }
-                        } catch (cancelled: CancellationException) { throw cancelled }
-                        catch (_: Exception) { /* Opening the original still offers the normal error/retry path. */ }
+                val isDownloadedImage = attachment.downloadStateEnum == AttachmentDownloadState.DOWNLOADED &&
+                    attachment.mimeType.startsWith("image/")
+                var thumbnailState by remember {
+                    mutableStateOf<CarouselThumbnailState>(
+                        if (isDownloadedImage) recent?.get(attachment)?.let { CarouselThumbnailState.Ready(it) }
+                            ?: CarouselThumbnailState.Loading else CarouselThumbnailState.Fallback
+                    )
+                }
+                LaunchedEffect(Unit) {
+                    if (thumbnailState != CarouselThumbnailState.Loading || recent?.isCurrent == false) return@LaunchedEffect
+                    thumbnailState = try {
+                        val decoded = withContext(Dispatchers.IO) {
+                            val bytes = readThumbnail(attachment) ?: return@withContext null
+                            try {
+                                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                                var sample = 1
+                                while (bounds.outWidth / sample > 768 || bounds.outHeight / sample > 768) sample *= 2
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+                                    BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+                            } finally { bytes.fill(0) }
+                        }
+                        if (recent?.isCurrent == false) return@LaunchedEffect
+                        if (decoded != null) {
+                            recent?.put(attachment, decoded)
+                            CarouselThumbnailState.Ready(decoded)
+                        } else CarouselThumbnailState.Fallback
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        /* Opening the original still offers the normal error/retry path. */
+                        CarouselThumbnailState.Fallback
                     }
                 }
                 val downloading = attachment.downloadStateEnum == AttachmentDownloadState.DOWNLOADING
@@ -85,19 +107,29 @@ internal fun AttachmentCarousel(
                     pending -> stringResource(R.string.attachment_download)
                     else -> name
                 }
+                val tileBackground = if (thumbnailState is CarouselThumbnailState.Loading) {
+                    Modifier
+                } else {
+                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                }
                 Box(Modifier.fillMaxSize().maskClip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .then(tileBackground)
                     .testTag("attachment_tile_${attachment.id}")
                     .semantics { contentDescription = if (action == name) name else "$name · $action" }
                     .clickable(enabled = !downloading, role = Role.Button) { onOpen(attachment) },
                     contentAlignment = Alignment.Center) {
-                    thumbnail?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                    if (thumbnail == null) {
-                        Icon(when {
-                            attachment.mimeType.startsWith("image/") -> Icons.Default.Image
-                            attachment.mimeType == "application/pdf" -> Icons.Default.PictureAsPdf
-                            else -> Icons.Default.Description
-                        }, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                    when (val resolved = thumbnailState) {
+                        CarouselThumbnailState.Loading -> Unit
+                        is CarouselThumbnailState.Ready -> {
+                            Image(resolved.bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        }
+                        CarouselThumbnailState.Fallback -> {
+                            Icon(when {
+                                attachment.mimeType.startsWith("image/") -> Icons.Default.Image
+                                attachment.mimeType == "application/pdf" -> Icons.Default.PictureAsPdf
+                                else -> Icons.Default.Description
+                            }, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
                     if (downloading || failed || pending) {
                         Surface(Modifier.align(Alignment.BottomEnd).padding(16.dp), shape = RoundedCornerShape(16.dp),

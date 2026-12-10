@@ -4,6 +4,8 @@
 
 ## 中文
 
+- **图片附件**：进入密码详情时，缩略图不再先闪出灰色图片图标。同一前台会话重开本地密码时，未变化的小图可直接显示；首次读取不增加等待动画。
+
 - **触摸反馈**：点按详情里的复制、显示或隐藏、收藏、编辑、归档和删除，设置搜索的展开和关闭，以及各页的新建按钮，都会按应用的震动强度反馈。关闭触摸反馈后不震动。
 
 - **多账号密码编辑**：在已读完整的本地或已解锁 Bitwarden 项目详情点编辑，首帧直接显示表单，验证码跟随所属账号。可立即修改字段；复核通过后才能保存，不会覆盖刚输入的内容。需要重新读库时，标题栏使用 Material 3 Expressive 变形指示器。详情与编辑往返时使用和列表进入详情相同的淡入淡出与轻微缩放。取消编辑返回时，账号和验证码从首帧就保持原位。
@@ -64,6 +66,8 @@
 - **移动数据保护**（[PR #201](https://github.com/Monica-Pass/Monica/pull/201)）：确认只覆盖已显示的条目、内容类型和目标格式，新出现的降级需要另行确认；取消后中止后续删除。KeePass 跨库操作拒绝无法保留的原生引用，移动前检查字段、历史、自动输入及分组中的引用；复制后来源修订变化或锁定时保留原数据。标准 OTP 缺少 Monica 专用绑定 JSON 不再阻断无关条目移动；损坏的已有绑定信息仍阻止操作。
 
 ## English
+
+- **Image attachments:** Opening password details no longer flashes a generic image icon. Reopening a local password in the same foreground session can show unchanged thumbnails immediately, without a loading animation.
 
 - **Touch feedback:** Copying, showing or hiding a detail field, using the detail action bar, opening or closing settings search, and tapping a create button now follow your vibration strength setting. Turn touch feedback off to silence these actions.
 

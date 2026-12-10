@@ -13,6 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -104,7 +108,8 @@ class PasswordDetailM3eTest {
         try {
             val saved = runBlocking { facade.addInlineAttachment(AttachmentFacade.InlineUploadRequest(
                 owner, AttachmentSource.LOCAL, "synthetic.png", "image/png", bytes, true)) }
-            assertArrayEquals(bytes, runBlocking { facade.readCachedImageBytes(saved.id) })
+            assertArrayEquals(bytes, runBlocking { facade.readCachedImageBytes(saved) })
+            assertNull(runBlocking { facade.readCachedImageBytes(saved.copy(updatedAt = saved.updatedAt + 1)) })
             assertNotNull(saved.wrappedCek)
             compose.setContent { MaterialTheme { Surface {
                 Box(Modifier.fillMaxWidth().padding(12.dp).testTag("detail_test")) {
@@ -131,9 +136,80 @@ class PasswordDetailM3eTest {
         try {
             val id = runBlocking { fixture.db.attachmentDao().insert(file(0, AttachmentDownloadState.PENDING).copy(
                 parentPasswordId = ownerId, source = "BITWARDEN", mimeType = "image/png", fileName = "remote.png")) }
-            assertNull(runBlocking { facade.readCachedImageBytes(id) })
+            assertNull(runBlocking { facade.readCachedImageBytes(requireNotNull(facade.getById(id))) })
             assertEquals(AttachmentDownloadState.PENDING, runBlocking { facade.getById(id) }!!.downloadStateEnum)
         } finally { runBlocking { fixture.close() } }
+    }
+
+    @Test fun reopenPasswordFromListReusesItsEncryptedPhotoInTheRealDetail() {
+        val fixture = TransferFixture()
+        val facade = AttachmentContainer.facade(fixture.context)
+        val model = takagi.ru.monica.viewmodel.PasswordViewModel(fixture.passwords, fixture.security,
+            customFieldRepository = takagi.ru.monica.repository.CustomFieldRepository(fixture.db.customFieldDao()),
+            strings = takagi.ru.monica.utils.AppLocaleStringResolver(fixture.context))
+        val blue = android.graphics.Color.rgb(37, 93, 148)
+        val input = Bitmap.createBitmap(720, 960, Bitmap.Config.ARGB_8888)
+        val bytes = try {
+            val canvas = android.graphics.Canvas(input)
+            canvas.drawColor(blue)
+            val paint = android.graphics.Paint().apply { color = android.graphics.Color.rgb(238, 179, 92) }
+            canvas.drawCircle(210f, 290f, 86f, paint)
+            paint.color = android.graphics.Color.rgb(62, 154, 133)
+            canvas.drawRect(0f, 610f, 720f, 960f, paint)
+            ByteArrayOutputStream().use { input.compress(Bitmap.CompressFormat.PNG, 100, it); it.toByteArray() }
+        } finally { input.recycle() }
+        try {
+            val id = runBlocking { fixture.db.passwordEntryDao().insertPasswordEntry(
+                PasswordEntry(title = fixture.prefix, username = "Photo fixture", password = "", website = "")) }
+            val saved = runBlocking { facade.addInlineAttachment(AttachmentFacade.InlineUploadRequest(
+                AttachmentOwner.password(id), AttachmentSource.LOCAL, "landscape.png", "image/png", bytes, true)) }
+            lateinit var memory: RecentAttachmentThumbnails
+            compose.setContent {
+                val nav = rememberNavController()
+                memory = rememberRecentAttachmentThumbnails()
+                CompositionLocalProvider(LocalRecentAttachmentThumbnails provides memory,
+                    takagi.ru.monica.ui.LocalUiSecurityManager provides fixture.security) {
+                    MaterialTheme { NavHost(nav, "list") {
+                        composable("list") { TextButton(onClick = { nav.navigate("photo-detail") }) { Text("Open photo fixture") } }
+                        composable("photo-detail",
+                            enterTransition = { takagi.ru.monica.ui.navigation.easyNotesScreenEnter() },
+                            exitTransition = { takagi.ru.monica.ui.navigation.easyNotesScreenExit() }) {
+                            PasswordDetailDestination(model, id, onUnavailable = { error("Synthetic detail unavailable") },
+                                redirect = { false }) { snapshot ->
+                                PasswordDetailScreen(model, passwordId = id, biometricEnabled = false,
+                                    initialSnapshot = snapshot, onNavigateBack = { nav.popBackStack() },
+                                    onEditPassword = {}, modifier = Modifier.testTag("photo_detail"))
+                            }
+                        }
+                    } }
+                }
+            }
+            var first: ImageBitmap? = null
+            repeat(2) { visit ->
+                compose.onNodeWithText("Open photo fixture").performClick()
+                compose.waitUntil(15_000) { compose.onAllNodesWithTag("photo_detail").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithTag("photo_detail").performScrollToKey("attachments")
+                val tag = "attachment_tile_${saved.id}"
+                compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+                compose.waitUntil(10_000) {
+                    val bmp = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
+                    bmp.getPixel(bmp.width / 2, bmp.height / 2) == blue
+                }
+                val drawn = compose.runOnIdle { requireNotNull(memory.get(saved)) }
+                if (visit == 0) first = drawn else assertSame("The second visit decoded a new bitmap", first, drawn)
+                if (InstrumentationRegistry.getArguments().getString("captureAttachments") == "true") {
+                    val capture = compose.onRoot().captureToImage().asAndroidBitmap()
+                    File(fixture.context.filesDir, "attachment-visit-$visit.png").outputStream().use {
+                        capture.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                }
+                takagi.ru.monica.ui.pressFocusedBack()
+                compose.waitUntil(10_000) { compose.onAllNodesWithTag("photo_detail").fetchSemanticsNodes().isEmpty() }
+            }
+        } finally {
+            model.viewModelScope.cancel()
+            runBlocking { fixture.close() }
+        }
     }
 
     @Test fun walletStackExpandsInSavedOrderAndCollapses() {

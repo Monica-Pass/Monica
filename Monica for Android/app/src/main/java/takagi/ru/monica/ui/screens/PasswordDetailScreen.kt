@@ -1117,6 +1117,8 @@ fun PasswordDetailScreen(
                     } else null
                     takagi.ru.monica.attachments.ui.AttachmentsDetailSection(
                         owner = takagi.ru.monica.attachments.model.AttachmentOwner.password(entry.id),
+                        reuseLocalThumbnails = takagi.ru.monica.data.isLocalPasswordOwnership(
+                            entry.keepassDatabaseId, entry.bitwardenVaultId, entry.mdbxDatabaseId),
                         excludedFileNames = customFields.filter { EmbeddedWalletContent.isMetadata(it.title) }.flatMap {
                             (EmbeddedWalletContent.read(it.value) as? EmbeddedWalletContent.ReadResult.Available)?.snapshot?.assets.orEmpty()
                         }.map { it.name }.toSet(),

@@ -705,8 +705,9 @@ class AttachmentFacade(
     }
 
     /** Thumbnail input comes only from existing encrypted local bytes; never initiates a download. */
-    suspend fun readCachedImageBytes(attachmentId: Long): ByteArray? = withContext(Dispatchers.IO) {
-        val attachment = repository.getById(attachmentId) ?: return@withContext null
+    suspend fun readCachedImageBytes(expected: Attachment): ByteArray? = withContext(Dispatchers.IO) {
+        val attachment = repository.getById(expected.id) ?: return@withContext null
+        if (attachment != expected) return@withContext null
         val limit = 8 * 1024 * 1024
         if (attachment.isDeleted || attachment.downloadStateEnum != AttachmentDownloadState.DOWNLOADED ||
             attachment.localPath.isNullOrBlank() || !attachment.mimeType.startsWith("image/") ||
