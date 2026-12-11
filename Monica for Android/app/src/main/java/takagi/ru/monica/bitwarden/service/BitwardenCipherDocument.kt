@@ -122,7 +122,11 @@ internal object BitwardenCipherDocument {
                 name in schema.values && name !in required && !present(a) && !present(b) -> true
                 name in setOf("archivedDate", "passwordRevisionDate", "lastUsedDate", "creationDate") &&
                     name in schema.values && a is JsonPrimitive && b is JsonPrimitive && a.isString && b.isString ->
-                    a == b || runCatching { java.time.Instant.parse(a.content) == java.time.Instant.parse(b.content) }.getOrDefault(false)
+                    a == b || runCatching {
+                        if (section == "passwordHistory" && name == "lastUsedDate") {
+                            BitwardenPasswordHistory.parseLastUsedDate(a.content) == BitwardenPasswordHistory.parseLastUsedDate(b.content)
+                        } else java.time.Instant.parse(a.content) == java.time.Instant.parse(b.content)
+                    }.getOrDefault(false)
                 name in schema.values -> equalSection(a, b, name)
                 else -> a == b
             }

@@ -19,7 +19,7 @@ internal object BitwardenCipherFieldValidator {
     } catch (error: Exception) {
         val category = when {
             error is SecurityException && error.message == "MAC verification failed" -> "MAC"
-            error is IllegalArgumentException -> "FORMAT"
+            error is IllegalArgumentException || error is java.time.format.DateTimeParseException -> "FORMAT"
             else -> "DECRYPT"
         }
         // Deliberately omit the original message/cause: providers may embed user data in them.

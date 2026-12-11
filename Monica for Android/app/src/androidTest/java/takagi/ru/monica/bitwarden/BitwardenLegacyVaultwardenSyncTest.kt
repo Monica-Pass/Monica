@@ -60,6 +60,41 @@ class BitwardenLegacyVaultwardenSyncTest {
         scenario { checkUploadRoundTrip(WireShape.TYPED_ONLY) }
     }
 
+    @Test fun numericOffsetHistorySurvivesEditAndColdPull() = runBlocking {
+        // Same instant as 2026-11-01T00:00:00.1234567Z, across a date boundary.
+        scenario { checkUploadRoundTrip(WireShape.SERIALIZED_PASCAL, "2026-10-31T20:30:00.1234567-03:30") }
+    }
+
+    @Test fun offsetHistoryInAMixedSyncDoesNotHideTheLoginOrOverwriteItWithAnInvalidRevision() = runBlocking {
+        scenario {
+            val id = "offset-history"
+            fun withDate(date: String, revision: String): JsonObject {
+                val typed = cipher(id, 1, revision = revision) - "data"
+                val previous = typed.getValue("passwordHistory").jsonArray.single().jsonObject
+                return JsonObject(typed + ("passwordHistory" to JsonArray(listOf(
+                    JsonObject(previous + ("lastUsedDate" to JsonPrimitive(date)))
+                ))))
+            }
+            val original = withDate("2026-11-01T00:00:00.1234567+00:00", REVISION_1)
+            remote[id] = original
+            remote["ordinary"] = cipher("ordinary", 1)
+            val result = sync()
+            assertLogin("ordinary")
+            assertTrue("Both personal items must sync: $result", result is SyncResult.Success)
+            assertLogin(id)
+            val entry = requireNotNull(database.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, id))
+            val history = database.passwordHistoryDao().getHistoryByEntryIdSync(entry.id)
+            assertEquals(java.time.Instant.parse("2026-11-01T00:00:00.123Z").toEpochMilli(), history.single().lastUsedAt.time)
+            for (invalid in listOf("2026-11-01T00:00:00", "2026-02-30T00:00:00+01:00")) {
+                remote[id] = withDate(invalid, REVISION_2)
+                assertTrue(sync() is SyncResult.Error)
+                assertEquals(entry, database.passwordEntryDao().getPasswordEntryById(entry.id))
+                assertEquals(history, database.passwordHistoryDao().getHistoryByEntryIdSync(entry.id))
+                assertEquals(original, BitwardenCipherSourceStore(context).read(vault, id, REVISION_1) { active }?.sourceDocument)
+            }
+        }
+    }
+
     @Test fun batchOf262ObjectDataLoginsDownloadsEveryOriginalValueAndRetainsWireDocuments() = runBlocking {
         scenario {
             repeat(262) { index ->
@@ -260,7 +295,7 @@ class BitwardenLegacyVaultwardenSyncTest {
         private fun regeneratedMirror(document: JsonObject) = JsonObject(document.getValue("login").jsonObject +
             listOf("name", "notes", "fields", "passwordHistory").associateWith { document[it] ?: JsonNull })
 
-        suspend fun checkUploadRoundTrip(shape: WireShape) {
+        suspend fun checkUploadRoundTrip(shape: WireShape, historyDate: String = REVISION_0) {
             val id = "round-trip-${shape.name.lowercase()}"
             val base = cipher(id, 1)
             val login = base.getValue("login").jsonObject
@@ -271,7 +306,8 @@ class BitwardenLegacyVaultwardenSyncTest {
                     "FutureLogin" to JsonPrimitive("retained-typed-metadata"),
                     "uris" to JsonArray(listOf(JsonObject(uri + ("FutureUri" to JsonPrimitive("retained-uri-metadata"))))),
                 )),
-                "passwordHistory" to JsonArray(listOf(JsonObject(history + ("FutureHistory" to JsonPrimitive("retained-history-metadata"))))),
+                "passwordHistory" to JsonArray(listOf(JsonObject(history + mapOf("lastUsedDate" to JsonPrimitive(historyDate),
+                    "FutureHistory" to JsonPrimitive("retained-history-metadata"))))),
             ))
             val original = when (shape) {
                 WireShape.CAMEL_OBJECT -> JsonObject(originalTyped + ("data" to regeneratedMirror(originalTyped)))

@@ -28,6 +28,21 @@ class BitwardenPasswordHistoryTest {
         assertFalse(BitwardenPasswordHistory.sameWire(first, wire("same", now.toString()), key))
     }
 
+    @Test fun offsetDatesMatchTheExactInstantAndKeepTheOriginalWireRepresentation() {
+        val utc = "2026-11-04T00:00:00.123456700Z"
+        val offset = "2026-11-03T20:30:00.1234567-03:30"
+        val raw = wire("previous", offset)
+        fun withDate(value: String) = JsonObject(raw + ("lastUsedDate" to JsonPrimitive(value)))
+        assertTrue(BitwardenCipherDocument.confirmsPasswordHistory(raw, withDate(utc)))
+        assertFalse(BitwardenCipherDocument.confirmsPasswordHistory(raw, withDate("2026-11-04T00:00:00.123456701Z")))
+        assertTrue(BitwardenPasswordHistory.sameWire(raw, wire("previous", utc), key))
+        assertFalse(BitwardenPasswordHistory.sameWire(raw, wire("different", utc), key))
+        val result = BitwardenPasswordHistory.prepare(request("old"), source(history = JsonArray(listOf(raw))), key,
+            desired = listOf(BitwardenPasswordHistory.DesiredRecord(17, null, "previous", utc)), now = now)
+        assertEquals(listOf(BitwardenPasswordHistory.PreparedRecord(17, raw)), result.records)
+        assertEquals(JsonArray(listOf(raw)), result.request.passwordHistory)
+    }
+
     @After fun clearKey() { key.clear() }
     private fun enc(value: String) = BitwardenCrypto.encryptString(value, key)
     private fun wire(value: String, date: String = before, upper: Boolean = false) = buildJsonObject {
@@ -53,7 +68,7 @@ class BitwardenPasswordHistoryTest {
         val result = BitwardenPasswordHistory.prepare(request(), source(history = JsonArray(listOf(original))), key, now = now)
         assertEquals(listOf("older", "old"), plain(result))
         assertEquals(now.toString(), result.request.login!!.passwordRevisionDate)
-        assertEquals(now.toString(), BitwardenPasswordHistory.decode(result.request.passwordHistory, key).last().lastUsedDate)
+        assertEquals(now, BitwardenPasswordHistory.decode(result.request.passwordHistory, key).last().lastUsedAt)
         assertEquals(original, result.request.passwordHistory!!.jsonArray.first())
         assertFalse(result.request.passwordHistory.toString().contains("\"old\""))
     }

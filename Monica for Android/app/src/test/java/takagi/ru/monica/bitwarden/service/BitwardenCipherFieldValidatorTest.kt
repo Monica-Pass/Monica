@@ -50,11 +50,12 @@ class BitwardenCipherFieldValidatorTest {
         }
         val history = JsonArray(listOf(buildJsonObject { put("Password", bad); put("LastUsedDate", "2026-12-05T00:00:00Z") }))
         failure("passwordHistory[0].password") { BitwardenCipherFieldValidator.validate(source().copy(passwordHistory = history), key) }
-        failure("passwordHistory[0].lastUsedDate") {
+        val badDate = failure("passwordHistory[0].lastUsedDate") {
             BitwardenCipherFieldValidator.validate(source().copy(passwordHistory = JsonArray(listOf(buildJsonObject {
                 put("password", enc()); put("lastUsedDate", secret)
             }))), key)
         }
+        assertEquals("FORMAT", badDate.category)
     }
 
     @Test fun itemKeyEnvelopeFailureIsSeparateFromEntryContent() {

@@ -468,8 +468,8 @@ internal class BitwardenPasswordHistoryStore(
         val rows = remote.map { record ->
             val oldIndex = available.indexOfFirst { it.localId != null && it.localId !in retained && BitwardenPasswordHistory.sameWire(it.wire, record.wire, key) }
             val candidate = if (oldIndex >= 0) available.removeAt(oldIndex).localId?.let { history.getById(it) } else null
-            val id = if (record.password != null && record.password.isNotEmpty() && record.lastUsedDate != null) {
-                val at = Date.from(Instant.parse(record.lastUsedDate))
+            val id = if (record.password != null && record.password.isNotEmpty() && record.lastUsedAt != null) {
+                val at = Date.from(record.lastUsedAt)
                 if (candidate != null && candidate.entryId == entry.id) {
                     check(security.decryptData(candidate.password) == record.password) { "History mapping changed" }
                     candidate.id
