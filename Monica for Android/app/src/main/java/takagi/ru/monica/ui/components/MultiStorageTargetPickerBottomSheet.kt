@@ -1,24 +1,24 @@
 package takagi.ru.monica.ui.components
 
-import android.animation.ValueAnimator
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MotionScheme
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.roundToInt
 import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
@@ -539,55 +539,87 @@ fun MultiStorageTargetPickerBottomSheet(
                 StoragePickerBrowserContent(
                     browsingSources = browsingSources,
                     modifier = Modifier.fillMaxWidth().weight(1f),
+                    header = { revealProgress ->
+                        StoragePickerBrowserBar(
+                            sourceLabel = browserSourceLabel,
+                            sourceIcon = browserSourceIcon,
+                            browsingSources = browsingSources,
+                            revealProgress = revealProgress,
+                            onBrowseSources = ::browseSources,
+                            query = activeQuery,
+                            onQueryChange = { newQuery ->
+                                if (browsingSources) sourceQuery = newQuery else folderQuery = newQuery
+                            },
+                        )
+                    },
                 ) { showSources ->
-                    val inactive = showSources != browsingSources
                     val changeFolderSelection: (List<StorageTarget>) -> Unit = {
                         if (!browsingSources) onSelectedTargetsChange(it)
                     }
                     val selectFolder: ((StorageTarget) -> Unit)? = onTargetClicked?.let { onClick ->
                         { target -> if (!browsingSources) onClick(target) }
                     }
-                    Column(
-                        modifier = Modifier.fillMaxSize().then(
-                            if (inactive) Modifier.storagePickerOutgoingPage() else Modifier
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    LazyColumn(
+                        state = if (showSources) sourceListState else folderListState,
+                        modifier = Modifier.fillMaxSize().testTag("storage_picker_list"),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        StoragePickerBrowserBar(
-                            sourceLabel = browserSourceLabel,
-                            sourceIcon = browserSourceIcon,
-                            browsingSources = showSources,
-                            onBrowseSources = { if (showSources == browsingSources) browseSources(it) },
-                            query = if (showSources) sourceQuery else folderQuery,
-                            onQueryChange = { newQuery ->
-                                if (showSources == browsingSources) {
-                                    if (showSources) sourceQuery = newQuery else folderQuery = newQuery
-                                }
-                            },
-                        )
-                        LazyColumn(
-                            state = if (showSources) sourceListState else folderListState,
-                            modifier = Modifier.fillMaxWidth().weight(1f).testTag("storage_picker_list"),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            if (lockedTargetKeys.isNotEmpty()) {
-                                item(key = "edit_hint") {
+                        if (lockedTargetKeys.isNotEmpty()) {
+                            item(key = "edit_hint") {
+                                Text(
+                                    text = stringResource(if (selectionMode == StoragePickerSelectionMode.SINGLE) {
+                                        R.string.storage_picker_edit_single_move_hint
+                                    } else R.string.storage_picker_edit_multi_copy_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                        if (showSources) {
+                            item(key = "databases_title") {
+                                StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_databases))
+                            }
+                            if (filteredSources.isEmpty()) {
+                                item(key = "sources_empty") {
                                     Text(
-                                        text = stringResource(if (selectionMode == StoragePickerSelectionMode.SINGLE) {
-                                            R.string.storage_picker_edit_single_move_hint
-                                        } else R.string.storage_picker_edit_multi_copy_hint),
-                                        style = MaterialTheme.typography.bodySmall,
+                                        text = stringResource(R.string.no_results),
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp)
+                                    )
+                                }
+                            } else {
+                                itemsIndexed(filteredSources, key = { _, source -> "source:${source.key}" }) { index, source ->
+                                    val selected = if (selectionMode == StoragePickerSelectionMode.SINGLE) {
+                                        source.key == singleSourceKey
+                                    } else source.key in activeSourceKeys
+                                    StoragePickerRow(
+                                        selected = selected,
+                                        onClick = {
+                                            if (!browsingSources) return@StoragePickerRow
+                                            if (selectionMode == StoragePickerSelectionMode.SINGLE) {
+                                                updateSingleSource(source.key)
+                                                folderQuery = ""
+                                                browseSources(false)
+                                            } else {
+                                                toggleMultiSource(source.key)
+                                            }
+                                        },
+                                        label = labelForSource(source), icon = source.icon,
+                                        statusDotColor = statusDotColorForSource(source),
+                                        multiSelect = selectionMode == StoragePickerSelectionMode.MULTI,
+                                        position = index, lastIndex = filteredSources.lastIndex,
                                     )
                                 }
                             }
-                            if (showSources) {
-                                item(key = "databases_title") {
-                                    StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_databases))
-                                }
-                                if (filteredSources.isEmpty()) {
-                                    item(key = "sources_empty") {
+                        } else {
+                            item(key = "folders_title") {
+                                StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_folders))
+                            }
+                            if (selectionMode == StoragePickerSelectionMode.SINGLE) {
+                                if (filteredFolderTargets.isEmpty()) {
+                                    item(key = "folders_empty") {
                                         Text(
                                             text = stringResource(R.string.no_results),
                                             style = MaterialTheme.typography.bodyMedium,
@@ -596,82 +628,43 @@ fun MultiStorageTargetPickerBottomSheet(
                                         )
                                     }
                                 } else {
-                                    itemsIndexed(filteredSources, key = { _, source -> "source:${source.key}" }) { index, source ->
-                                        val selected = if (selectionMode == StoragePickerSelectionMode.SINGLE) {
-                                            source.key == singleSourceKey
-                                        } else source.key in activeSourceKeys
-                                        StoragePickerRow(
-                                            selected = selected,
-                                            onClick = {
-                                                if (!browsingSources) return@StoragePickerRow
-                                                if (selectionMode == StoragePickerSelectionMode.SINGLE) {
-                                                    updateSingleSource(source.key)
-                                                    folderQuery = ""
-                                                    browseSources(false)
-                                                } else {
-                                                    toggleMultiSource(source.key)
-                                                }
+                                    itemsIndexed(filteredFolderTargets, key = { index, chip -> "target:${chip.target.stableKey}:$index" }) { index, chip ->
+                                        FolderTargetRow(
+                                            chip = chip, selectedTargets = selectedTargets, selectedKeys = selectedKeys,
+                                            targetLocked = chip.target.stableKey in lockedTargetKeys,
+                                            sourceHasLockedTarget = selectedTargets.any {
+                                                it.toSourceKey() == chip.sourceKey && it.stableKey in lockedTargetKeys
                                             },
-                                            label = labelForSource(source), icon = source.icon,
-                                            statusDotColor = statusDotColorForSource(source),
-                                            multiSelect = selectionMode == StoragePickerSelectionMode.MULTI,
-                                            position = index, lastIndex = filteredSources.lastIndex,
+                                            singleMode = true, onSelectedTargetsChange = changeFolderSelection,
+                                            onTargetClicked = selectFolder, position = index, lastIndex = filteredFolderTargets.lastIndex
                                         )
                                     }
                                 }
                             } else {
-                                item(key = "folders_title") {
-                                    StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_folders))
-                                }
-                                if (selectionMode == StoragePickerSelectionMode.SINGLE) {
-                                    if (filteredFolderTargets.isEmpty()) {
-                                        item(key = "folders_empty") {
-                                            Text(
-                                                text = stringResource(R.string.no_results),
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp)
-                                            )
+                                if (filteredGroupedFolderTargets.isEmpty()) {
+                                    item(key = "folders_empty") {
+                                        Text(
+                                            text = stringResource(R.string.no_results),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp)
+                                        )
+                                    }
+                                } else {
+                                    filteredGroupedFolderTargets.forEach { (source, chips) ->
+                                        item(key = "group:${source.key}") {
+                                            StoragePickerSectionTitle(labelForSource(source), source.icon)
                                         }
-                                    } else {
-                                        itemsIndexed(filteredFolderTargets, key = { index, chip -> "target:${chip.target.stableKey}:$index" }) { index, chip ->
+                                        itemsIndexed(chips, key = { index, chip -> "target:${chip.target.stableKey}:$index" }) { index, chip ->
                                             FolderTargetRow(
                                                 chip = chip, selectedTargets = selectedTargets, selectedKeys = selectedKeys,
                                                 targetLocked = chip.target.stableKey in lockedTargetKeys,
                                                 sourceHasLockedTarget = selectedTargets.any {
                                                     it.toSourceKey() == chip.sourceKey && it.stableKey in lockedTargetKeys
                                                 },
-                                                singleMode = true, onSelectedTargetsChange = changeFolderSelection,
-                                                onTargetClicked = selectFolder, position = index, lastIndex = filteredFolderTargets.lastIndex
+                                                singleMode = false, onSelectedTargetsChange = changeFolderSelection,
+                                                onTargetClicked = selectFolder, position = index, lastIndex = chips.lastIndex
                                             )
-                                        }
-                                    }
-                                } else {
-                                    if (filteredGroupedFolderTargets.isEmpty()) {
-                                        item(key = "folders_empty") {
-                                            Text(
-                                                text = stringResource(R.string.no_results),
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp)
-                                            )
-                                        }
-                                    } else {
-                                        filteredGroupedFolderTargets.forEach { (source, chips) ->
-                                            item(key = "group:${source.key}") {
-                                                StoragePickerSectionTitle(labelForSource(source), source.icon)
-                                            }
-                                            itemsIndexed(chips, key = { index, chip -> "target:${chip.target.stableKey}:$index" }) { index, chip ->
-                                                FolderTargetRow(
-                                                    chip = chip, selectedTargets = selectedTargets, selectedKeys = selectedKeys,
-                                                    targetLocked = chip.target.stableKey in lockedTargetKeys,
-                                                    sourceHasLockedTarget = selectedTargets.any {
-                                                        it.toSourceKey() == chip.sourceKey && it.stableKey in lockedTargetKeys
-                                                    },
-                                                    singleMode = false, onSelectedTargetsChange = changeFolderSelection,
-                                                    onTargetClicked = selectFolder, position = index, lastIndex = chips.lastIndex
-                                                )
-                                            }
                                         }
                                     }
                                 }
@@ -693,36 +686,69 @@ fun MultiStorageTargetPickerBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+// Match the Bitwarden vault card's spatial spring, including its stop threshold.
+private val StorageBrowserRevealSpec = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 410f,
+    visibilityThreshold = 0.001f,
+)
+
 @Composable
 private fun StoragePickerBrowserContent(
     browsingSources: Boolean,
     modifier: Modifier,
+    header: @Composable (revealProgress: () -> Float) -> Unit,
     content: @Composable (Boolean) -> Unit,
 ) {
-    val animate = LocalExpansionAnimationsEnabled.current &&
-        !LocalReduceAnimations.current && ValueAnimator.areAnimatorsEnabled()
-    if (!animate) {
-        Box(modifier) { content(browsingSources) }
-        return
+    val animate = localExpressiveMotionEnabled() && !LocalReduceAnimations.current
+    val visibility = remember(animate) { MutableTransitionState(browsingSources) }
+    visibility.targetState = browsingSources
+    val transition = rememberTransition(visibility, label = "storagePickerBrowser")
+    val progress = transition.animateFloat(
+        transitionSpec = { if (animate) StorageBrowserRevealSpec else snap() },
+        label = "storagePickerRevealHeight",
+    ) { open -> if (open) 1f else 0f }
+    val moving = animate && !visibility.isIdle
+    val showFolders = !browsingSources || moving
+    val showDatabases = browsingSources || moving
+    val fraction: () -> Float = {
+        if (animate) progress.value.coerceIn(0f, 1f) else if (browsingSources) 1f else 0f
     }
+    HighRefreshDuringMotion(active = moving, enabled = animate)
 
-    val motion = remember { MotionScheme.expressive() }
-    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
-    AnimatedContent(
-        targetState = browsingSources,
-        modifier = modifier.clipToBounds(),
-        transitionSpec = {
-            val sign = if (targetState) direction else -direction
-            val enter = slideInHorizontally(motion.fastSpatialSpec()) { sign * it / 7 } +
-                fadeIn(motion.defaultEffectsSpec())
-            val exit = slideOutHorizontally(motion.fastSpatialSpec()) { -sign * it / 10 } +
-                fadeOut(motion.fastEffectsSpec())
-            (enter togetherWith exit).using(null)
-        },
-        label = "storagePickerBrowser",
-    ) { showSources ->
-        content(showSources)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        header(fraction)
+        Layout(
+            modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(),
+            content = {
+                val outgoing = Modifier.storagePickerOutgoingPage()
+                if (showFolders) {
+                    Box(Modifier.fillMaxSize().testTag("storage_picker_folder_viewport")
+                        .then(if (browsingSources) outgoing else Modifier)) { content(false) }
+                }
+                if (showDatabases) {
+                    Layout(
+                        modifier = Modifier.fillMaxWidth()
+                            .testTag("storage_picker_database_viewport").clipToBounds()
+                            .then(if (!browsingSources) outgoing else Modifier),
+                        content = { content(true) },
+                    ) { measurables, constraints ->
+                        // Keep list measurement stable; only its clipped viewport grows.
+                        val pane = measurables.single().measure(constraints)
+                        val height = (pane.height * fraction()).roundToInt()
+                        layout(pane.width, height) { pane.placeRelative(0, 0) }
+                    }
+                }
+            },
+        ) { measurables, constraints ->
+            val paneConstraints = constraints.copy(minHeight = 0)
+            val folders = if (showFolders) measurables.first().measure(paneConstraints) else null
+            val databases = if (showDatabases) measurables.last().measure(paneConstraints) else null
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                folders?.placeRelative(0, databases?.height ?: 0)
+                databases?.placeRelative(0, 0)
+            }
+        }
     }
 }
 

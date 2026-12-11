@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -61,9 +62,10 @@ internal fun StoragePickerBrowserBar(
     onBrowseSources: (Boolean) -> Unit,
     query: String,
     onQueryChange: (String) -> Unit,
+    revealProgress: (() -> Float)? = null,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
-    if (browsingSources) {
+    if (browsingSources && revealProgress == null) {
         TextButton(
             onClick = { keyboard?.hide(); onBrowseSources(false) },
             modifier = Modifier.testTag("storage_picker_folders").heightIn(min = 48.dp),
@@ -73,24 +75,16 @@ internal fun StoragePickerBrowserBar(
             Text(stringResource(R.string.category_selection_menu_folders))
         }
     } else {
-        Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer)
-                .clickable { keyboard?.hide(); onBrowseSources(true) }
-                .testTag("storage_picker_sources").heightIn(min = 60.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(sourceIcon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.category_selection_menu_databases),
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Text(sourceLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-            Icon(Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-        }
+        StoragePickerDatabaseButton(
+            sourceLabel = sourceLabel,
+            sourceIcon = sourceIcon,
+            browsingSources = browsingSources,
+            revealProgress = revealProgress,
+            onClick = {
+                keyboard?.hide()
+                onBrowseSources(!browsingSources)
+            },
+        )
     }
     TextField(
         value = query, onValueChange = onQueryChange,
@@ -112,6 +106,51 @@ internal fun StoragePickerBrowserBar(
             disabledIndicatorColor = Color.Transparent,
         ),
     )
+}
+
+@Composable
+private fun StoragePickerDatabaseButton(
+    sourceLabel: String,
+    sourceIcon: ImageVector,
+    browsingSources: Boolean,
+    revealProgress: (() -> Float)?,
+    onClick: () -> Unit,
+) {
+    val buttonAction = if (revealProgress == null) {
+        Modifier.clickable(onClick = onClick)
+    } else {
+        Modifier.clickable(
+            role = Role.Button,
+            onClickLabel = stringResource(if (browsingSources) {
+                R.string.category_selection_menu_folders
+            } else R.string.category_selection_menu_databases),
+            onClick = onClick,
+        )
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .then(buttonAction)
+            .testTag(if (browsingSources) "storage_picker_folders" else "storage_picker_sources")
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(sourceIcon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.category_selection_menu_databases),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text(sourceLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        Icon(
+            Icons.Default.ExpandMore, null,
+            modifier = if (revealProgress == null) Modifier
+                else Modifier.graphicsLayer { rotationZ = revealProgress() * 180f },
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+    }
 }
 
 /** Shared presentation only: each caller retains its selection and capability checks. */
