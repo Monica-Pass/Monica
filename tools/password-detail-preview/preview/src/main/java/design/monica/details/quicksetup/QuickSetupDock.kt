@@ -3,9 +3,7 @@ package design.monica.details.quicksetup
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -59,6 +59,7 @@ import takagi.ru.monica.data.BottomNavContentTab
 import takagi.ru.monica.data.quickSetupTabOrder
 import takagi.ru.monica.data.quickSetupVisibleTabs
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun QuickSetupDockStep(
     settings: AppSettings,
@@ -66,6 +67,7 @@ internal fun QuickSetupDockStep(
     onNavigationChanged: (order: List<BottomNavContentTab>, visibleTabs: List<BottomNavContentTab>) -> Unit,
 ) {
     val motionEnabled = LocalQuickSetupMotionEnabled.current
+    val motion = LocalQuickSetupMotion.current
     val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val listState = rememberLazyListState()
@@ -104,47 +106,40 @@ internal fun QuickSetupDockStep(
         modifier = Modifier
             .fillMaxSize()
             .testTag("quick_setup_BOTTOM_NAV"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
         userScrollEnabled = !reorderableState.isAnyItemDragging,
     ) {
         item(key = "dock_header") {
-            Column(
-                modifier = Modifier.padding(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = colors.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 9.dp),
             ) {
-                StepHeading(
-                    title = stringResource(QuickSetupStep.BOTTOM_NAV.titleRes),
-                    subtitle = stringResource(QuickSetupStep.BOTTOM_NAV.subtitleRes),
-                )
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = colors.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.qs_preview_dock_label),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                            StatusPill(
-                                text = stringResource(R.string.qs_preset_tabs_count, visibleOrderedPreview.size),
-                                emphasized = true,
-                            )
-                        }
-                        MonicaDockPreviewBar(tabs = visibleOrderedPreview)
+                        Text(
+                            text = stringResource(R.string.qs_preview_dock_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        StatusPill(
+                            text = stringResource(R.string.qs_preset_tabs_count, visibleOrderedPreview.size),
+                            emphasized = true,
+                        )
                     }
+                    MonicaDockPreviewBar(tabs = visibleOrderedPreview)
                 }
             }
         }
@@ -183,12 +178,12 @@ internal fun QuickSetupDockStep(
                         shown -> colors.surfaceContainerLow
                         else -> colors.surfaceContainerLowest
                     },
-                    animationSpec = if (motionEnabled) tween(140) else snap(),
+                    animationSpec = if (motionEnabled) motion.fastEffectsSpec() else snap(),
                     label = "dockRowBg",
                 )
                 val elevation by animateDpAsState(
                     targetValue = if (dragging) 6.dp else 0.dp,
-                    animationSpec = if (motionEnabled) tween(140) else snap(),
+                    animationSpec = if (motionEnabled) motion.fastSpatialSpec() else snap(),
                     label = "dockRowElevation",
                 )
 
@@ -208,9 +203,9 @@ internal fun QuickSetupDockStep(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                            .padding(start = 10.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(
                             modifier = Modifier
@@ -229,27 +224,25 @@ internal fun QuickSetupDockStep(
                                     },
                                 )
                                 .testTag("quick_setup_toggle_${tab.name}")
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                                .padding(horizontal = 4.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (shown) colors.primaryContainer else colors.surfaceContainerHigh),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = tabIcon(tab),
-                                    contentDescription = null,
-                                    tint = if (shown) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            // Morphs cleanly between scalloped Cookie6Sided (visible) and calm Circle (hidden)
+                            ExpressiveMorphIconBadge(
+                                icon = tabIcon(tab),
+                                active = shown,
+                                activePolygon = MaterialShapes.Cookie6Sided,
+                                activeContainer = colors.primaryContainer,
+                                activeContent = colors.onPrimaryContainer,
+                                inactiveContainer = colors.surfaceContainerHigh,
+                                inactiveContent = colors.onSurfaceVariant,
+                                size = 38.dp,
+                                iconSize = 19.dp,
+                            )
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
                             ) {
                                 Text(
                                     text = tabTitle,
@@ -274,7 +267,7 @@ internal fun QuickSetupDockStep(
                             )
                         }
 
-                        // Direct drag handle (immediate drag without long-press delay) + accessibility actions
+                        // Direct drag handle + TalkBack/ADB move actions
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
@@ -340,7 +333,7 @@ internal fun QuickSetupDockStep(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp)
+                    .padding(top = 6.dp)
                     .testTag("quick_setup_dock_settings"),
                 shape = RoundedCornerShape(20.dp),
                 color = colors.surfaceContainer,
@@ -348,27 +341,21 @@ internal fun QuickSetupDockStep(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colors.surfaceContainerHighest),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = null,
-                            tint = colors.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                    ShapedIconBadge(
+                        icon = Icons.Rounded.Settings,
+                        polygon = MaterialShapes.Pentagon,
+                        containerColor = colors.surfaceContainerHighest,
+                        contentColor = colors.onSurfaceVariant,
+                        size = 38.dp,
+                        iconSize = 19.dp,
+                    )
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.qs_tab_settings),
@@ -402,7 +389,7 @@ internal fun QuickSetupDockStep(
                 text = stringResource(R.string.qs_dock_passkey_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
             )
         }
     }

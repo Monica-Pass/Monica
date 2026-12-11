@@ -25,6 +25,8 @@ adb shell am start -n design.monica.details.preview20261208/design.monica.detail
 
 在构建时引用正式版的 `AppSettings`、`QuickSetupPreset`、主题代码和字体。六套配色沿用向导原有选项，默认跟随 Android 动态色（Android 12 及以上）。界面和可选项使用纯预览状态；安全、自动填充、导入和 Monica Plus 只说明在正式版会打开的页面。语言可以在中文和英文之间实时预览。
 
+七步共用一个 Material 3 Expressive 图形区。官方形状随步骤变形，页面内容按前进或返回的方向移入和收回，RTL 下自动镜像。预设、底栏和色样的选择也有对应的形状反馈。系统停用动画或传入 `reduceMotion=true` 时，页面和图形直接切换。
+
 安装本工程的 Debug 包后，可直接打开中文浅色方案，或验证窄屏、大字号、深色和再次初始化：
 
 ```bash

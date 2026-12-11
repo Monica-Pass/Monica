@@ -5,9 +5,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -111,7 +112,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.RoundedPolygon
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -144,6 +148,7 @@ import takagi.ru.monica.data.UnifiedProgressBarMode
 import takagi.ru.monica.data.VaultV2LayoutMode
 import takagi.ru.monica.data.quickSetupVisibleTabs
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun QuickSetupTopBar(
     step: QuickSetupStep,
@@ -155,6 +160,7 @@ internal fun QuickSetupTopBar(
     onReturnToReady: () -> Unit,
 ) {
     val motionEnabled = LocalQuickSetupMotionEnabled.current
+    val motion = LocalQuickSetupMotion.current
     val colors = MaterialTheme.colorScheme
     val counterCd = stringResource(R.string.qs_step_counter_cd, stepIndex + 1, totalSteps)
     val largeText = LocalDensity.current.fontScale >= 1.3f
@@ -164,8 +170,8 @@ internal fun QuickSetupTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -180,7 +186,7 @@ internal fun QuickSetupTopBar(
                         .semantics { contentDescription = counterCd },
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -194,9 +200,9 @@ internal fun QuickSetupTopBar(
                         )
                         Box(
                             modifier = Modifier
-                                .size(3.dp)
+                                .size(4.dp)
                                 .clip(CircleShape)
-                                .background(colors.outlineVariant),
+                                .background(colors.primary.copy(alpha = 0.45f)),
                         )
                         Text(
                             text = stringResource(step.chipLabelRes),
@@ -215,7 +221,7 @@ internal fun QuickSetupTopBar(
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         modifier = Modifier
-                            .heightIn(min = 36.dp)
+                            .heightIn(min = 34.dp)
                             .testTag("quick_setup_return_ready"),
                     ) {
                         Text(
@@ -238,9 +244,11 @@ internal fun QuickSetupTopBar(
                 }
             }
 
-            // 7-segment expressive step track with animated active segment weight
+            // Expressive 7-segment step rail with morphing active pill width & height
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -248,13 +256,18 @@ internal fun QuickSetupTopBar(
                     val isCurrent = index == stepIndex
                     val isCompleted = index < stepIndex
                     val weight by animateFloatAsState(
-                        targetValue = if (isCurrent) 2.1f else 1f,
-                        animationSpec = if (motionEnabled) {
-                            spring(dampingRatio = 0.85f, stiffness = 460f)
-                        } else {
-                            snap()
-                        },
+                        targetValue = if (isCurrent) 2.5f else 1f,
+                        animationSpec = if (motionEnabled) motion.defaultSpatialSpec() else snap(),
                         label = "stepSegmentWeight",
+                    )
+                    val barHeight by animateDpAsState(
+                        targetValue = when {
+                            isCurrent -> 6.dp
+                            isCompleted -> 5.dp
+                            else -> 4.dp
+                        },
+                        animationSpec = if (motionEnabled) motion.fastSpatialSpec() else snap(),
+                        label = "stepSegmentHeight",
                     )
                     val segmentColor by animateColorAsState(
                         targetValue = when {
@@ -262,13 +275,13 @@ internal fun QuickSetupTopBar(
                             isCompleted -> colors.primary.copy(alpha = 0.55f)
                             else -> colors.surfaceContainerHighest
                         },
-                        animationSpec = if (motionEnabled) tween(200) else snap(),
+                        animationSpec = if (motionEnabled) motion.fastEffectsSpec() else snap(),
                         label = "stepSegmentColor",
                     )
                     Box(
                         modifier = Modifier
                             .weight(weight)
-                            .height(4.dp)
+                            .height(barHeight)
                             .clip(CircleShape)
                             .background(segmentColor),
                     )
@@ -278,6 +291,7 @@ internal fun QuickSetupTopBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun QuickSetupBottomBar(
     primaryText: String,
@@ -287,8 +301,17 @@ internal fun QuickSetupBottomBar(
     onNext: () -> Unit,
 ) {
     val motionEnabled = LocalQuickSetupMotionEnabled.current
+    val motion = LocalQuickSetupMotion.current
     val colors = MaterialTheme.colorScheme
     val largeText = LocalDensity.current.fontScale >= 1.3f
+    val primaryInteraction = remember { MutableInteractionSource() }
+    val primaryPressed by primaryInteraction.collectIsPressedAsState()
+    val primaryScale by animateFloatAsState(
+        targetValue = if (primaryPressed && motionEnabled) 0.975f else 1f,
+        animationSpec = if (motionEnabled) motion.fastSpatialSpec() else snap(),
+        label = "primaryBtnScale",
+    )
+
     Surface(color = colors.surface, tonalElevation = 0.dp) {
         Column(Modifier.fillMaxWidth()) {
             HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
@@ -296,7 +319,7 @@ internal fun QuickSetupBottomBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -305,7 +328,7 @@ internal fun QuickSetupBottomBar(
                         onClick = onBack,
                         enabled = enabled,
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(50.dp)
                             .testTag("quick_setup_back"),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = colors.surfaceContainerHigh,
@@ -321,18 +344,23 @@ internal fun QuickSetupBottomBar(
                 Button(
                     onClick = onNext,
                     enabled = enabled,
+                    interactionSource = primaryInteraction,
                     shape = CircleShape,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 52.dp)
+                        .heightIn(min = 50.dp)
+                        .graphicsLayer {
+                            scaleX = primaryScale
+                            scaleY = primaryScale
+                        }
                         .testTag("quick_setup_next"),
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 ) {
                     AnimatedContent(
                         targetState = primaryText,
                         transitionSpec = {
                             if (motionEnabled) {
-                                fadeIn(tween(150)) togetherWith fadeOut(tween(100))
+                                fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
                             } else {
                                 EnterTransition.None togetherWith ExitTransition.None
                             }
@@ -361,31 +389,6 @@ internal fun QuickSetupBottomBar(
 }
 
 @Composable
-internal fun StepHeading(
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.padding(horizontal = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
 internal fun SectionLabel(
     text: String,
     modifier: Modifier = Modifier,
@@ -399,6 +402,7 @@ internal fun SectionLabel(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun GroupedActionCard(
     icon: ImageVector,
@@ -408,6 +412,8 @@ internal fun GroupedActionCard(
     modifier: Modifier = Modifier,
     badge: String? = null,
     badgeEmphasized: Boolean = false,
+    iconPolygon: RoundedPolygon? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     groupIndex: Int = 0,
     groupSize: Int = 1,
 ) {
@@ -419,7 +425,7 @@ internal fun GroupedActionCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = colors.surfaceContainerLow,
+        color = containerColor,
     ) {
         Row(
             modifier = Modifier
@@ -430,27 +436,40 @@ internal fun GroupedActionCard(
                     role = Role.Button,
                     onClick = onClick,
                 )
-                .padding(horizontal = 14.dp, vertical = 13.dp),
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (badgeEmphasized) colors.primaryContainer else colors.surfaceContainerHigh),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (badgeEmphasized) colors.onPrimaryContainer else colors.primary,
-                    modifier = Modifier.size(20.dp),
+            val badgeBg = if (badgeEmphasized) colors.primaryContainer else colors.surfaceContainerHigh
+            val badgeFg = if (badgeEmphasized) colors.onPrimaryContainer else colors.primary
+            if (iconPolygon != null) {
+                ShapedIconBadge(
+                    icon = icon,
+                    polygon = iconPolygon,
+                    containerColor = badgeBg,
+                    contentColor = badgeFg,
+                    size = 40.dp,
+                    iconSize = 19.dp,
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(badgeBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = badgeFg,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -572,22 +591,25 @@ internal fun InlineSwitchRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ExpandableSetupSection(
     title: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    iconPolygon: RoundedPolygon = MaterialShapes.Cookie6Sided,
     initialExpanded: Boolean = false,
     headerTag: String = "",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val motionEnabled = LocalQuickSetupMotionEnabled.current
+    val motion = LocalQuickSetupMotion.current
     val colors = MaterialTheme.colorScheme
     var expanded by rememberSaveable(title) { mutableStateOf(initialExpanded) }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = if (motionEnabled) tween(200) else snap(),
+        animationSpec = if (motionEnabled) motion.fastSpatialSpec() else snap(),
         label = "sectionChevron",
     )
 
@@ -606,24 +628,21 @@ internal fun ExpandableSetupSection(
                         role = Role.Button,
                         onClickLabel = stringResource(if (expanded) R.string.qs_collapse else R.string.qs_expand),
                     ) { expanded = !expanded }
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (expanded) colors.primaryContainer else colors.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (expanded) colors.onPrimaryContainer else colors.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                ExpressiveMorphIconBadge(
+                    icon = icon,
+                    active = expanded,
+                    activePolygon = iconPolygon,
+                    activeContainer = colors.primaryContainer,
+                    activeContent = colors.onPrimaryContainer,
+                    inactiveContainer = colors.surfaceContainerHigh,
+                    inactiveContent = colors.primary,
+                    size = 38.dp,
+                    iconSize = 19.dp,
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -656,12 +675,16 @@ internal fun ExpandableSetupSection(
             AnimatedVisibility(
                 visible = expanded,
                 enter = if (motionEnabled) {
-                    expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(180))
+                    expandVertically(
+                        animationSpec = motion.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>(),
+                    ) + fadeIn(animationSpec = motion.fastEffectsSpec())
                 } else {
                     EnterTransition.None
                 },
                 exit = if (motionEnabled) {
-                    shrinkVertically(animationSpec = tween(180)) + fadeOut(animationSpec = tween(120))
+                    shrinkVertically(
+                        animationSpec = motion.fastSpatialSpec<androidx.compose.ui.unit.IntSize>(),
+                    ) + fadeOut(animationSpec = motion.fastEffectsSpec())
                 } else {
                     ExitTransition.None
                 },
@@ -669,7 +692,7 @@ internal fun ExpandableSetupSection(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
+                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     content = content,
                 )
@@ -758,6 +781,7 @@ internal fun MonicaDockPreviewBar(
  * Live preset stage combining a crisp workspace schematic (making Bitwarden Preview vs List
  * and every other preset visually unmistakable) with the real Monica Dock preview.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PresetVisualStage(
     previewSettings: AppSettings,
@@ -765,6 +789,7 @@ internal fun PresetVisualStage(
     modifier: Modifier = Modifier,
 ) {
     val motionEnabled = LocalQuickSetupMotionEnabled.current
+    val motion = LocalQuickSetupMotion.current
     val colors = MaterialTheme.colorScheme
     val visibleTabs = previewSettings.quickSetupVisibleTabs()
     val leadTab = visibleTabs.firstOrNull() ?: BottomNavContentTab.PASSWORDS
@@ -787,14 +812,22 @@ internal fun PresetVisualStage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                ShapedIconBadge(
+                    icon = matched?.icon() ?: Icons.Rounded.SettingsSuggest,
+                    polygon = presetPolygon(matched),
+                    containerColor = colors.primaryContainer,
+                    contentColor = colors.onPrimaryContainer,
+                    size = 30.dp,
+                    iconSize = 16.dp,
+                )
                 Text(
                     text = headline,
                     style = MaterialTheme.typography.titleMedium,
@@ -817,7 +850,7 @@ internal fun PresetVisualStage(
                     targetState = Triple(leadTab, previewSettings.vaultOverviewEnabled, visibleTabs.size),
                     transitionSpec = {
                         if (motionEnabled) {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                            fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
                         } else {
                             EnterTransition.None togetherWith ExitTransition.None
                         }
@@ -1748,6 +1781,7 @@ internal fun ColorSchemeSwatchGrid(
                                 container = swatchPalette.primaryContainer,
                                 tertiary = swatchPalette.tertiary,
                                 ringColor = colors.outlineVariant,
+                                selected = selected,
                             )
                             Text(
                                 text = stringResource(colorSchemeLabelRes(scheme)),
@@ -1782,6 +1816,7 @@ internal fun ColorSchemeSwatchGrid(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TriTonePaletteDot(
     primary: Color,
@@ -1789,41 +1824,61 @@ internal fun TriTonePaletteDot(
     tertiary: Color,
     ringColor: Color,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
 ) {
+    val motionEnabled = LocalQuickSetupMotionEnabled.current
+    val motion = LocalQuickSetupMotion.current
+    val morphProgress = remember { Animatable(if (selected) 1f else 0f) }
+
+    LaunchedEffect(selected, motionEnabled) {
+        val target = if (selected) 1f else 0f
+        if (motionEnabled) {
+            morphProgress.animateTo(target, animationSpec = motion.fastSpatialSpec())
+        } else {
+            morphProgress.snapTo(target)
+        }
+    }
+
+    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie7Sided) }
+
     Canvas(
         modifier = modifier
-            .size(28.dp)
-            .clip(CircleShape),
+            .size(30.dp)
+            .graphicsLayer {
+                shape = MorphingPolygonShape(morph, morphProgress.value)
+                clip = true
+            },
     ) {
+        val halfW = size.width / 2f
+        val halfH = size.height / 2f
         val r = size.minDimension / 2f
-        val center = Offset(size.width / 2f, size.height / 2f)
-        // Top half: primary
-        drawArc(
+        val center = Offset(halfW, halfH)
+        // Top half: primary (full-bleed so scalloped polygon lobes stay 100% solid)
+        drawRect(
             color = primary,
-            startAngle = 180f,
-            sweepAngle = 180f,
-            useCenter = true,
+            topLeft = Offset.Zero,
+            size = androidx.compose.ui.geometry.Size(size.width, halfH),
         )
         // Bottom-left quarter: primaryContainer
-        drawArc(
+        drawRect(
             color = container,
-            startAngle = 90f,
-            sweepAngle = 90f,
-            useCenter = true,
+            topLeft = Offset(0f, halfH),
+            size = androidx.compose.ui.geometry.Size(halfW, size.height - halfH),
         )
         // Bottom-right quarter: tertiary
-        drawArc(
+        drawRect(
             color = tertiary,
-            startAngle = 0f,
-            sweepAngle = 90f,
-            useCenter = true,
+            topLeft = Offset(halfW, halfH),
+            size = androidx.compose.ui.geometry.Size(size.width - halfW, size.height - halfH),
         )
-        drawCircle(
-            color = ringColor.copy(alpha = 0.6f),
-            radius = r - 0.5.dp.toPx(),
-            center = center,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
-        )
+        if (!selected) {
+            drawCircle(
+                color = ringColor.copy(alpha = 0.55f),
+                radius = r - 0.5.dp.toPx(),
+                center = center,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
+            )
+        }
     }
 }
 

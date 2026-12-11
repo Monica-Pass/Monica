@@ -2,14 +2,6 @@ package design.monica.details.quicksetup
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,15 +60,16 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -105,6 +99,7 @@ import takagi.ru.monica.data.UnifiedProgressBarMode
 import takagi.ru.monica.data.VaultV2LayoutMode
 import takagi.ru.monica.data.quickSetupVisibleTabs
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun QuickSetupDesign(
     dark: Boolean,
@@ -118,17 +113,29 @@ internal fun QuickSetupDesign(
         mutableStateOf(initialQuickSetupSettings(revisit))
     }
     var stepIndex by rememberSaveable { mutableIntStateOf(0) }
+    var travelDirection by rememberSaveable { mutableIntStateOf(1) }
     var pendingPresetName by rememberSaveable { mutableStateOf<String?>(null) }
     var returnToReady by rememberSaveable { mutableStateOf(false) }
     var dockDragging by remember { mutableStateOf(false) }
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var activePreviewRoute by remember { mutableStateOf<QuickSetupPreviewRoute?>(null) }
+    var colorPulseKey by remember { mutableIntStateOf(0) }
 
     val pendingPreset = pendingPresetName?.let { name ->
         QuickSetupPreset.entries.firstOrNull { it.name == name }
     }
     val step = steps[stepIndex.coerceIn(steps.indices)]
     val stepStateHolder = rememberSaveableStateHolder()
+    val motion = remember { MotionScheme.expressive() }
+    val layoutDirection = LocalLayoutDirection.current
+
+    fun navigateToStep(targetIndex: Int) {
+        val clamped = targetIndex.coerceIn(steps.indices)
+        if (clamped != stepIndex) {
+            travelDirection = if (clamped > stepIndex) 1 else -1
+            stepIndex = clamped
+        }
+    }
 
     // First-time setup runs right after setting the master password; revisit also has it set.
     val masterPasswordSet = true
@@ -148,9 +155,9 @@ internal fun QuickSetupDesign(
             returnToReady && step != QuickSetupStep.READY -> {
                 returnToReady = false
                 pendingPresetName = null
-                stepIndex = QuickSetupStep.READY.ordinal
+                navigateToStep(QuickSetupStep.READY.ordinal)
             }
-            stepIndex > 0 -> stepIndex -= 1
+            stepIndex > 0 -> navigateToStep(stepIndex - 1)
         }
     }
 
@@ -159,195 +166,207 @@ internal fun QuickSetupDesign(
         dark = dark,
         animateSchemeChanges = motionEnabled,
     ) {
-        CompositionLocalProvider(LocalQuickSetupMotionEnabled provides motionEnabled) {
-            val primaryButtonText = stringResource(
-                when {
-                    step == QuickSetupStep.WELCOME ->
-                        if (revisit) R.string.qs_start_revisit else R.string.qs_start
-                    step == QuickSetupStep.PRESET && pendingPreset != null ->
-                        if (returnToReady) R.string.qs_use_preset_return else R.string.qs_use_preset
-                    step == QuickSetupStep.PRESET ->
-                        if (returnToReady) R.string.qs_return_summary else R.string.qs_keep_and_next
-                    step == QuickSetupStep.READY ->
-                        if (revisit) R.string.qs_done_revisit else R.string.qs_enter_monica
-                    returnToReady -> R.string.qs_return_summary
-                    else -> R.string.qs_next
-                },
-            )
+        // A fresh frame at the destination avoids even one shared frame of old and new content.
+        key(if (motionEnabled) Unit else step) {
+            CompositionLocalProvider(
+                LocalQuickSetupMotionEnabled provides motionEnabled,
+                LocalQuickSetupMotion provides motion,
+            ) {
+                val primaryButtonText = stringResource(
+                    when {
+                        step == QuickSetupStep.WELCOME ->
+                            if (revisit) R.string.qs_start_revisit else R.string.qs_start
+                        step == QuickSetupStep.PRESET && pendingPreset != null ->
+                            if (returnToReady) R.string.qs_use_preset_return else R.string.qs_use_preset
+                        step == QuickSetupStep.PRESET ->
+                            if (returnToReady) R.string.qs_return_summary else R.string.qs_keep_and_next
+                        step == QuickSetupStep.READY ->
+                            if (revisit) R.string.qs_done_revisit else R.string.qs_enter_monica
+                        returnToReady -> R.string.qs_return_summary
+                        else -> R.string.qs_next
+                    },
+                )
 
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.surface,
-                topBar = {
-                    QuickSetupTopBar(
-                        step = step,
-                        stepIndex = stepIndex,
-                        totalSteps = steps.size,
-                        returnToReady = returnToReady,
-                        enabled = !dockDragging,
-                        onSkip = { onDone(true) },
-                        onReturnToReady = {
-                            returnToReady = false
-                            pendingPresetName = null
-                            stepIndex = QuickSetupStep.READY.ordinal
-                        },
-                    )
-                },
-                bottomBar = {
-                    QuickSetupBottomBar(
-                        primaryText = primaryButtonText,
-                        isFinalAction = step == QuickSetupStep.READY,
-                        enabled = !dockDragging,
-                        onBack = when {
-                            stepIndex == 0 -> null
-                            returnToReady && step != QuickSetupStep.READY -> ({
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    topBar = {
+                        QuickSetupTopBar(
+                            step = step,
+                            stepIndex = stepIndex,
+                            totalSteps = steps.size,
+                            returnToReady = returnToReady,
+                            enabled = !dockDragging,
+                            onSkip = { onDone(true) },
+                            onReturnToReady = {
                                 returnToReady = false
                                 pendingPresetName = null
-                                stepIndex = QuickSetupStep.READY.ordinal
-                            })
-                            else -> ({ stepIndex -= 1 })
-                        },
-                        onNext = {
-                            when {
-                                step == QuickSetupStep.READY -> onDone(false)
-                                step == QuickSetupStep.PRESET && pendingPreset != null -> {
-                                    settings = pendingPreset.applyTo(settings)
-                                    // Clear staged preset so returning later preserves subsequent edits.
-                                    pendingPresetName = null
-                                    if (returnToReady) {
-                                        returnToReady = false
-                                        stepIndex = QuickSetupStep.READY.ordinal
-                                    } else {
-                                        stepIndex += 1
-                                    }
-                                }
-                                returnToReady -> {
-                                    returnToReady = false
-                                    stepIndex = QuickSetupStep.READY.ordinal
-                                }
-                                else -> stepIndex += 1
-                            }
-                        },
-                    )
-                },
-            ) { innerPadding ->
-                AnimatedContent(
-                    targetState = step,
-                    transitionSpec = {
-                        if (!motionEnabled) {
-                            EnterTransition.None togetherWith ExitTransition.None
-                        } else {
-                            val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
-                            (slideInHorizontally(tween(220)) { it * dir / 7 } + fadeIn(tween(180)))
-                                .togetherWith(slideOutHorizontally(tween(180)) { -it * dir / 7 } + fadeOut(tween(130)))
-                        }
+                                navigateToStep(QuickSetupStep.READY.ordinal)
+                            },
+                        )
                     },
-                    label = "quickSetupStepTransition",
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                ) { targetStep ->
-                    stepStateHolder.SaveableStateProvider(targetStep.name) {
-                        if (targetStep == QuickSetupStep.BOTTOM_NAV) {
-                            QuickSetupDockStep(
-                                settings = settings,
-                                onDraggingChanged = { dockDragging = it },
-                                onNavigationChanged = { order, visible ->
-                                    settings = settings.withQuickSetupNavigation(order, visible)
-                                },
-                            )
-                        } else {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .testTag("quick_setup_${targetStep.name}")
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                if (targetStep != QuickSetupStep.WELCOME) {
-                                    StepHeading(
-                                        title = stringResource(
-                                            if (targetStep == QuickSetupStep.READY && revisit) {
-                                                R.string.qs_step_ready_revisit_title
-                                            } else {
-                                                targetStep.titleRes
-                                            },
-                                        ),
-                                        subtitle = stringResource(targetStep.subtitleRes),
-                                    )
-                                }
-
-                                when (targetStep) {
-                                    QuickSetupStep.WELCOME -> WelcomeStepContent(
-                                        revisit = revisit,
-                                        selectedLanguage = settings.language,
-                                        onOpenLanguageDialog = { showLanguageDialog = true },
-                                        onJumpToSummary = {
+                    bottomBar = {
+                        QuickSetupBottomBar(
+                            primaryText = primaryButtonText,
+                            isFinalAction = step == QuickSetupStep.READY,
+                            enabled = !dockDragging,
+                            onBack = when {
+                                stepIndex == 0 -> null
+                                returnToReady && step != QuickSetupStep.READY -> ({
+                                    returnToReady = false
+                                    pendingPresetName = null
+                                    navigateToStep(QuickSetupStep.READY.ordinal)
+                                })
+                                else -> ({ navigateToStep(stepIndex - 1) })
+                            },
+                            onNext = {
+                                when {
+                                    step == QuickSetupStep.READY -> onDone(false)
+                                    step == QuickSetupStep.PRESET && pendingPreset != null -> {
+                                        settings = pendingPreset.applyTo(settings)
+                                        // Clear staged preset so returning later preserves subsequent edits.
+                                        pendingPresetName = null
+                                        if (returnToReady) {
                                             returnToReady = false
-                                            stepIndex = QuickSetupStep.READY.ordinal
+                                            navigateToStep(QuickSetupStep.READY.ordinal)
+                                        } else {
+                                            navigateToStep(stepIndex + 1)
+                                        }
+                                    }
+                                    returnToReady -> {
+                                        returnToReady = false
+                                        navigateToStep(QuickSetupStep.READY.ordinal)
+                                    }
+                                    else -> navigateToStep(stepIndex + 1)
+                                }
+                            },
+                        )
+                    },
+                ) { innerPadding ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                    ) {
+                        // Persistent morphing M3E stage bridges every step transition continuously
+                        QuickSetupExpressiveStage(
+                            step = step,
+                            travelDirection = travelDirection,
+                            revisit = revisit,
+                            stagedPreset = if (step == QuickSetupStep.PRESET) pendingPreset else null,
+                            colorPulseKey = colorPulseKey,
+                            onJumpToSummary = {
+                                returnToReady = false
+                                navigateToStep(QuickSetupStep.READY.ordinal)
+                            },
+                        )
+
+                        AnimatedContent(
+                            targetState = step,
+                            transitionSpec = {
+                                expressiveStepContentTransition(
+                                    forward = travelDirection > 0,
+                                    layoutDirection = layoutDirection,
+                                    motionEnabled = motionEnabled,
+                                    motion = motion,
+                                )
+                            },
+                            label = "quickSetupStepTransition",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        ) { targetStep ->
+                            stepStateHolder.SaveableStateProvider(targetStep.name) {
+                                if (targetStep == QuickSetupStep.BOTTOM_NAV) {
+                                    QuickSetupDockStep(
+                                        settings = settings,
+                                        onDraggingChanged = { dockDragging = it },
+                                        onNavigationChanged = { order, visible ->
+                                            settings = settings.withQuickSetupNavigation(order, visible)
                                         },
                                     )
+                                } else {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .testTag("quick_setup_${targetStep.name}")
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        when (targetStep) {
+                                            QuickSetupStep.WELCOME -> WelcomeStepContent(
+                                                selectedLanguage = settings.language,
+                                                onOpenLanguageDialog = { showLanguageDialog = true },
+                                            )
 
-                                    QuickSetupStep.PRESET -> PresetStepContent(
-                                        settings = settings,
-                                        selectedPreset = pendingPreset,
-                                        onPresetSelected = { pendingPresetName = it?.name },
-                                    )
+                                            QuickSetupStep.PRESET -> PresetStepContent(
+                                                settings = settings,
+                                                selectedPreset = pendingPreset,
+                                                onPresetSelected = { pendingPresetName = it?.name },
+                                            )
 
-                                    QuickSetupStep.BOTTOM_NAV -> Unit
+                                            QuickSetupStep.BOTTOM_NAV -> Unit
 
-                                    QuickSetupStep.CUSTOMIZE -> CustomizeStepContent(
-                                        settings = settings,
-                                        dark = dark,
-                                        onSettingsChange = { settings = it },
-                                    )
+                                            QuickSetupStep.CUSTOMIZE -> CustomizeStepContent(
+                                                settings = settings,
+                                                dark = dark,
+                                                onColorSchemeSelected = { scheme ->
+                                                    if (scheme != settings.colorScheme) {
+                                                        settings = settings.copy(colorScheme = scheme)
+                                                        colorPulseKey += 1
+                                                    }
+                                                },
+                                                onSettingsChange = { settings = it },
+                                            )
 
-                                    QuickSetupStep.SECURITY -> SecurityStepContent(
-                                        biometricEnabled = settings.biometricEnabled,
-                                        masterPasswordSet = masterPasswordSet,
-                                        securityQuestionsSet = securityQuestionsSet,
-                                        onOpenRoute = { activePreviewRoute = it },
-                                    )
+                                            QuickSetupStep.SECURITY -> SecurityStepContent(
+                                                biometricEnabled = settings.biometricEnabled,
+                                                masterPasswordSet = masterPasswordSet,
+                                                securityQuestionsSet = securityQuestionsSet,
+                                                onOpenRoute = { activePreviewRoute = it },
+                                            )
 
-                                    QuickSetupStep.DATA_IMPORT -> DataImportStepContent(
-                                        onOpenRoute = { activePreviewRoute = it },
-                                    )
+                                            QuickSetupStep.DATA_IMPORT -> DataImportStepContent(
+                                                onOpenRoute = { activePreviewRoute = it },
+                                            )
 
-                                    QuickSetupStep.READY -> ReadyStepContent(
-                                        settings = settings,
-                                        dark = dark,
-                                        masterPasswordSet = masterPasswordSet,
-                                        onJumpToStep = { target ->
-                                            returnToReady = true
-                                            pendingPresetName = null
-                                            stepIndex = target.ordinal
-                                        },
-                                        onOpenRoute = { activePreviewRoute = it },
-                                    )
+                                            QuickSetupStep.READY -> ReadyStepContent(
+                                                settings = settings,
+                                                dark = dark,
+                                                masterPasswordSet = masterPasswordSet,
+                                                onJumpToStep = { target ->
+                                                    returnToReady = true
+                                                    pendingPresetName = null
+                                                    navigateToStep(target.ordinal)
+                                                },
+                                                onOpenRoute = { activePreviewRoute = it },
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            if (showLanguageDialog) {
-                QuickSetupLanguageDialog(
-                    currentLanguage = settings.language,
-                    onLanguageSelected = { chosen ->
-                        showLanguageDialog = false
-                        settings = settings.copy(language = chosen)
-                        onLanguageChanged(chosen)
-                    },
-                    onDismiss = { showLanguageDialog = false },
-                )
-            }
+                if (showLanguageDialog) {
+                    QuickSetupLanguageDialog(
+                        currentLanguage = settings.language,
+                        onLanguageSelected = { chosen ->
+                            showLanguageDialog = false
+                            settings = settings.copy(language = chosen)
+                            onLanguageChanged(chosen)
+                        },
+                        onDismiss = { showLanguageDialog = false },
+                    )
+                }
 
-            activePreviewRoute?.let { route ->
-                PreviewRouteNoticeSheet(
-                    route = route,
-                    onDismiss = { activePreviewRoute = null },
-                )
+                activePreviewRoute?.let { route ->
+                    PreviewRouteNoticeSheet(
+                        route = route,
+                        onDismiss = { activePreviewRoute = null },
+                    )
+                }
             }
         }
     }
@@ -356,116 +375,19 @@ internal fun QuickSetupDesign(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WelcomeStepContent(
-    revisit: Boolean,
     selectedLanguage: Language,
     onOpenLanguageDialog: () -> Unit,
-    onJumpToSummary: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
 
-    // Expressive solid brand hero
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = colors.primaryContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Surface(
-                    shape = MaterialShapes.Cookie7Sided.toShape(),
-                    color = colors.primary,
-                    contentColor = colors.onPrimary,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shield,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = "Monica",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.onPrimaryContainer,
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = colors.surfaceContainerLowest,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (revisit) R.string.qs_welcome_badge_revisit else R.string.qs_welcome_badge_first,
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.primary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = stringResource(
-                    if (revisit) R.string.qs_welcome_revisit_heading else R.string.qs_welcome_heading,
-                ),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = colors.onPrimaryContainer,
-            )
-            Text(
-                text = stringResource(
-                    if (revisit) R.string.qs_welcome_revisit_desc else R.string.qs_welcome_desc,
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onPrimaryContainer.copy(alpha = 0.85f),
-            )
-
-            if (revisit) {
-                FilledTonalButton(
-                    onClick = onJumpToSummary,
-                    shape = CircleShape,
-                    modifier = Modifier.testTag("quick_setup_jump_ready"),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.qs_welcome_jump_summary),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-    }
-
-    // Language selector card
+    // Language selector card with Clover4Leaf emblem
     GroupedActionCard(
         icon = Icons.Rounded.Language,
         title = languageDisplayName(selectedLanguage),
         description = stringResource(R.string.qs_language_selection),
         badge = stringResource(R.string.qs_change),
         badgeEmphasized = true,
+        iconPolygon = MaterialShapes.Clover4Leaf,
         onClick = onOpenLanguageDialog,
         modifier = Modifier.testTag("quick_setup_language_button"),
     )
@@ -498,47 +420,43 @@ private fun WelcomeStepContent(
         }
     }
 
-    // Compact 2x2 overview of what the wizard configures
+    // Compact 2x2 M3E roadmap bento — each tile carries a distinct content-matched shape
     val pillars = listOf(
-        Icons.Rounded.DashboardCustomize to R.string.qs_welcome_pillar_preset,
-        Icons.Rounded.Widgets to R.string.qs_welcome_pillar_dock,
-        Icons.Rounded.Palette to R.string.qs_welcome_pillar_pages,
-        Icons.Rounded.Shield to R.string.qs_welcome_pillar_security,
+        Triple(Icons.Rounded.DashboardCustomize, R.string.qs_welcome_pillar_preset, MaterialShapes.Clover4Leaf),
+        Triple(Icons.Rounded.Widgets, R.string.qs_welcome_pillar_dock, MaterialShapes.Cookie9Sided),
+        Triple(Icons.Rounded.Palette, R.string.qs_welcome_pillar_pages, MaterialShapes.SoftBurst),
+        Triple(Icons.Rounded.Shield, R.string.qs_welcome_pillar_security, MaterialShapes.Pentagon),
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        pillars.chunked(2).forEach { rowItems ->
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        pillars.chunked(2).forEachIndexed { rowIdx, rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                rowItems.forEach { (icon, labelRes) ->
+                rowItems.forEachIndexed { colIdx, (icon, labelRes, polygon) ->
+                    val useTertiary = (rowIdx + colIdx) % 2 == 1
                     Surface(
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = colors.surfaceContainerLow,
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(colors.surfaceContainerHigh),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = colors.primary,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                            }
+                            ShapedIconBadge(
+                                icon = icon,
+                                polygon = polygon,
+                                containerColor = if (useTertiary) colors.tertiaryContainer else colors.secondaryContainer,
+                                contentColor = if (useTertiary) colors.onTertiaryContainer else colors.onSecondaryContainer,
+                                size = 34.dp,
+                                iconSize = 17.dp,
+                            )
                             Text(
                                 text = stringResource(labelRes),
                                 style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
                                 color = colors.onSurface,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -551,25 +469,32 @@ private fun WelcomeStepContent(
     }
 
     // Authentic re-entry path hint matching ExtensionsScreen
-    Row(
-        modifier = Modifier.padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Icon(
-            imageVector = Icons.Rounded.SettingsSuggest,
-            contentDescription = null,
-            tint = colors.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
-        )
-        Text(
-            text = stringResource(R.string.qs_welcome_reentry_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.SettingsSuggest,
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = stringResource(R.string.qs_welcome_reentry_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PresetStepContent(
     settings: AppSettings,
@@ -625,28 +550,25 @@ private fun PresetStepContent(
                                 onPresetSelected(preset)
                             },
                         )
-                        .heightIn(min = 74.dp)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .heightIn(min = 66.dp)
+                        .padding(horizontal = 13.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = preset?.icon() ?: Icons.Rounded.SettingsSuggest,
-                            contentDescription = null,
-                            tint = if (selected) colors.onPrimaryContainer else colors.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                    ExpressiveMorphIconBadge(
+                        icon = preset?.icon() ?: Icons.Rounded.SettingsSuggest,
+                        active = selected,
+                        activePolygon = presetPolygon(preset),
+                        activeContainer = colors.primary,
+                        activeContent = colors.onPrimary,
+                        inactiveContainer = colors.surfaceContainerHigh,
+                        inactiveContent = colors.primary,
+                        size = 40.dp,
+                        iconSize = 19.dp,
+                    )
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -672,14 +594,13 @@ private fun PresetStepContent(
                             text = stringResource(preset?.descriptionRes() ?: R.string.qs_keep_layout_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (selected) {
-                                colors.onSecondaryContainer.copy(alpha = 0.82f)
+                                colors.onSecondaryContainer.copy(alpha = 0.84f)
                             } else {
                                 colors.onSurfaceVariant
                             },
                         )
                     }
 
-                    // Clean expressive selection indicator
                     if (selected) {
                         Box(
                             modifier = Modifier
@@ -698,14 +619,14 @@ private fun PresetStepContent(
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(22.dp)
                                 .clip(CircleShape)
-                                .background(colors.surfaceContainerLowest),
+                                .background(colors.outlineVariant.copy(alpha = 0.6f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(18.dp)
+                                    .size(16.dp)
                                     .clip(CircleShape)
                                     .background(colors.surfaceContainerLow),
                             )
@@ -724,10 +645,12 @@ private fun PresetStepContent(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CustomizeStepContent(
     settings: AppSettings,
     dark: Boolean,
+    onColorSchemeSelected: (takagi.ru.monica.data.ColorScheme) -> Unit,
     onSettingsChange: (AppSettings) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -737,7 +660,7 @@ private fun CustomizeStepContent(
     val hasPasswordCard = hasPasswords || hasVault
     val hasAuthenticator = BottomNavContentTab.AUTHENTICATOR in visibleTabs
 
-    // Always-reachable instant color scheme card using real Monica palettes
+    // Instant live Monica 6-scheme color studio card
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = colors.surfaceContainerLow,
@@ -748,7 +671,7 @@ private fun CustomizeStepContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -756,20 +679,14 @@ private fun CustomizeStepContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(colors.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Palette,
-                        contentDescription = null,
-                        tint = colors.onPrimaryContainer,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                ShapedIconBadge(
+                    icon = Icons.Rounded.Palette,
+                    polygon = MaterialShapes.SoftBurst,
+                    containerColor = colors.primaryContainer,
+                    contentColor = colors.onPrimaryContainer,
+                    size = 36.dp,
+                    iconSize = 18.dp,
+                )
                 Text(
                     text = stringResource(R.string.qs_color_scheme),
                     style = MaterialTheme.typography.titleSmall,
@@ -785,7 +702,7 @@ private fun CustomizeStepContent(
             ColorSchemeSwatchGrid(
                 selectedScheme = settings.colorScheme,
                 dark = dark,
-                onSchemeSelected = { scheme -> onSettingsChange(settings.copy(colorScheme = scheme)) },
+                onSchemeSelected = onColorSchemeSelected,
             )
         }
     }
@@ -816,6 +733,7 @@ private fun CustomizeStepContent(
             title = stringResource(R.string.qs_section_vault),
             icon = Icons.Rounded.Home,
             subtitle = vaultSummary,
+            iconPolygon = MaterialShapes.Clover4Leaf,
             initialExpanded = openInitially,
             headerTag = "quick_setup_section_VAULT",
         ) {
@@ -865,6 +783,7 @@ private fun CustomizeStepContent(
             title = stringResource(R.string.qs_section_password_list),
             icon = Icons.Rounded.ViewList,
             subtitle = activeListParts.joinToString(" · ").ifEmpty { null },
+            iconPolygon = MaterialShapes.Cookie6Sided,
             initialExpanded = openInitially,
             headerTag = "quick_setup_section_PASSWORD_LIST",
         ) {
@@ -905,6 +824,7 @@ private fun CustomizeStepContent(
             title = stringResource(R.string.qs_section_password_card),
             icon = Icons.Rounded.Password,
             subtitle = stringResource(R.string.qs_live_preview),
+            iconPolygon = MaterialShapes.Pentagon,
             initialExpanded = openInitially,
             headerTag = "quick_setup_section_PASSWORD_CARD",
         ) {
@@ -974,6 +894,7 @@ private fun CustomizeStepContent(
             title = stringResource(R.string.qs_section_authenticator_card),
             icon = Icons.Rounded.Security,
             subtitle = stringResource(R.string.qs_live_preview),
+            iconPolygon = MaterialShapes.SoftBurst,
             initialExpanded = openInitially,
             headerTag = "quick_setup_section_AUTHENTICATOR_CARD",
         ) {
@@ -1044,6 +965,7 @@ private fun CustomizeStepContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SecurityStepContent(
     biometricEnabled: Boolean,
@@ -1064,6 +986,7 @@ private fun SecurityStepContent(
             ),
             badge = stringResource(if (masterPasswordSet) R.string.qs_status_set else R.string.qs_go_setup),
             badgeEmphasized = masterPasswordSet,
+            iconPolygon = MaterialShapes.Pentagon,
             groupIndex = 0,
             groupSize = 3,
             onClick = { onOpenRoute(QuickSetupPreviewRoute.MASTER_PASSWORD) },
@@ -1091,27 +1014,21 @@ private fun SecurityStepContent(
                         role = Role.Button,
                         onClick = { onOpenRoute(QuickSetupPreviewRoute.BIOMETRIC) },
                     )
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colors.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Fingerprint,
-                        contentDescription = null,
-                        tint = colors.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                ShapedIconBadge(
+                    icon = Icons.Rounded.Fingerprint,
+                    polygon = MaterialShapes.Cookie6Sided,
+                    containerColor = colors.surfaceContainerHigh,
+                    contentColor = colors.primary,
+                    size = 40.dp,
+                    iconSize = 19.dp,
+                )
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.qs_biometric),
@@ -1140,6 +1057,7 @@ private fun SecurityStepContent(
             ),
             badge = stringResource(if (securityQuestionsSet) R.string.qs_status_set else R.string.qs_status_optional),
             badgeEmphasized = securityQuestionsSet,
+            iconPolygon = MaterialShapes.Gem,
             groupIndex = 2,
             groupSize = 3,
             onClick = { onOpenRoute(QuickSetupPreviewRoute.SECURITY_QUESTIONS) },
@@ -1156,6 +1074,8 @@ private fun SecurityStepContent(
             description = stringResource(R.string.qs_autofill_enable_desc),
             badge = stringResource(R.string.qs_open_autofill_settings),
             badgeEmphasized = true,
+            iconPolygon = MaterialShapes.SoftBurst,
+            containerColor = colors.secondaryContainer.copy(alpha = 0.55f),
             onClick = { onOpenRoute(QuickSetupPreviewRoute.AUTOFILL) },
             modifier = Modifier.testTag("quick_setup_route_AUTOFILL"),
         )
@@ -1169,6 +1089,7 @@ private fun SecurityStepContent(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DataImportStepContent(
     onOpenRoute: (QuickSetupPreviewRoute) -> Unit,
@@ -1184,7 +1105,7 @@ private fun DataImportStepContent(
             text = stringResource(R.string.qs_data_optional),
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
         )
     }
 
@@ -1197,6 +1118,7 @@ private fun DataImportStepContent(
             title = stringResource(R.string.qs_link_bitwarden),
             description = stringResource(R.string.qs_link_bitwarden_desc),
             badge = stringResource(R.string.qs_go_link),
+            iconPolygon = MaterialShapes.Clover4Leaf,
             groupIndex = 0,
             groupSize = 3,
             onClick = { onOpenRoute(QuickSetupPreviewRoute.BITWARDEN) },
@@ -1207,6 +1129,7 @@ private fun DataImportStepContent(
             title = stringResource(R.string.qs_link_keepass),
             description = stringResource(R.string.qs_link_keepass_desc),
             badge = stringResource(R.string.qs_go_link),
+            iconPolygon = MaterialShapes.Pentagon,
             groupIndex = 1,
             groupSize = 3,
             onClick = { onOpenRoute(QuickSetupPreviewRoute.KEEPASS) },
@@ -1217,6 +1140,7 @@ private fun DataImportStepContent(
             title = stringResource(R.string.qs_link_webdav),
             description = stringResource(R.string.qs_link_webdav_desc),
             badge = stringResource(R.string.qs_go_setup),
+            iconPolygon = MaterialShapes.Cookie6Sided,
             groupIndex = 2,
             groupSize = 3,
             onClick = { onOpenRoute(QuickSetupPreviewRoute.WEBDAV) },
@@ -1233,6 +1157,7 @@ private fun DataImportStepContent(
             title = stringResource(R.string.qs_import_from_apps),
             description = stringResource(R.string.qs_import_from_apps_desc),
             badge = stringResource(R.string.qs_go_import),
+            iconPolygon = MaterialShapes.Gem,
             groupIndex = 0,
             groupSize = 2,
             onClick = { onOpenRoute(QuickSetupPreviewRoute.IMPORT_APPS) },
@@ -1243,6 +1168,7 @@ private fun DataImportStepContent(
             title = stringResource(R.string.qs_manual_import),
             description = stringResource(R.string.qs_manual_import_desc),
             badge = stringResource(R.string.qs_go_import),
+            iconPolygon = MaterialShapes.SoftBurst,
             groupIndex = 1,
             groupSize = 2,
             onClick = { onOpenRoute(QuickSetupPreviewRoute.IMPORT_FILES) },
@@ -1251,6 +1177,7 @@ private fun DataImportStepContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ReadyStepContent(
     settings: AppSettings,
@@ -1274,14 +1201,22 @@ private fun ReadyStepContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                ShapedIconBadge(
+                    icon = matchedPreset?.icon() ?: Icons.Rounded.DashboardCustomize,
+                    polygon = presetPolygon(matchedPreset),
+                    containerColor = colors.primaryContainer,
+                    contentColor = colors.onPrimaryContainer,
+                    size = 36.dp,
+                    iconSize = 18.dp,
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -1327,11 +1262,13 @@ private fun ReadyStepContent(
                     container = activePalette.primaryContainer,
                     tertiary = activePalette.tertiary,
                     ringColor = colors.outlineVariant,
-                    modifier = Modifier.size(20.dp),
+                    selected = true,
+                    modifier = Modifier.size(22.dp),
                 )
                 Text(
                     text = stringResource(colorSchemeLabelRes(settings.colorScheme)),
                     style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = colors.onSurface,
                 )
             }
@@ -1347,6 +1284,7 @@ private fun ReadyStepContent(
             title = stringResource(R.string.qs_step_dock_title),
             description = tabNamesSummary,
             badge = stringResource(R.string.qs_change),
+            iconPolygon = MaterialShapes.Cookie9Sided,
             groupIndex = 0,
             groupSize = 4,
             onClick = { onJumpToStep(QuickSetupStep.BOTTOM_NAV) },
@@ -1357,6 +1295,7 @@ private fun ReadyStepContent(
             title = stringResource(R.string.qs_step_customize_title),
             description = stringResource(colorSchemeLabelRes(settings.colorScheme)),
             badge = stringResource(R.string.qs_change),
+            iconPolygon = MaterialShapes.SoftBurst,
             groupIndex = 1,
             groupSize = 4,
             onClick = { onJumpToStep(QuickSetupStep.CUSTOMIZE) },
@@ -1369,6 +1308,7 @@ private fun ReadyStepContent(
                 if (masterPasswordSet) R.string.qs_master_password_set else R.string.qs_master_password_unset,
             ),
             badge = stringResource(R.string.qs_change),
+            iconPolygon = MaterialShapes.Pentagon,
             groupIndex = 2,
             groupSize = 4,
             onClick = { onJumpToStep(QuickSetupStep.SECURITY) },
@@ -1379,6 +1319,7 @@ private fun ReadyStepContent(
             title = stringResource(R.string.qs_step_import_title),
             description = stringResource(R.string.qs_data_optional),
             badge = stringResource(R.string.qs_go_import),
+            iconPolygon = MaterialShapes.Gem,
             groupIndex = 3,
             groupSize = 4,
             onClick = { onJumpToStep(QuickSetupStep.DATA_IMPORT) },
@@ -1393,7 +1334,7 @@ private fun ReadyStepContent(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1424,6 +1365,7 @@ private fun ReadyStepContent(
         title = stringResource(R.string.qs_plus_title),
         icon = Icons.Rounded.AutoAwesome,
         subtitle = stringResource(if (settings.isPlusActivated) R.string.qs_plus_activated else R.string.qs_status_optional),
+        iconPolygon = MaterialShapes.Sunny,
         initialExpanded = false,
         headerTag = "quick_setup_section_MONICA_PLUS",
     ) {

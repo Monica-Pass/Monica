@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -20,6 +22,10 @@ import androidx.compose.ui.unit.dp
 
 /** Whether expressive animations are enabled (false when reduceMotion or animator scale is 0). */
 internal val LocalQuickSetupMotionEnabled = staticCompositionLocalOf { true }
+
+/** Official Material 3 Expressive motion scheme shared across Quick Setup transitions. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+internal val LocalQuickSetupMotion = staticCompositionLocalOf { MotionScheme.expressive() }
 
 /**
  * Monica's M3 Expressive grouped-item corner geometry:
