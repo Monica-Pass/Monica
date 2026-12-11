@@ -30,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import takagi.ru.monica.MainActivity
 import takagi.ru.monica.R
+import takagi.ru.monica.autofill_ng.hasMonicaPickerLabel
 import takagi.ru.monica.autofill_ng.AutofillPreferences
 import takagi.ru.monica.autofill_ng.MonicaAutofillServiceNg
 import takagi.ru.monica.autofill_ng.fixture.AutofillFormFixtureActivity
@@ -301,8 +302,7 @@ class MuMuRecoveredEntryFixtureTest {
             })
             waitNode { it.contentDescription?.toString() == "fixture-instance-$instance" }
             tap(waitNode { it.contentDescription?.toString() == "fixture-field-0" })
-            val manual = context.getString(R.string.autofill_manual_entry_title)
-            tap(waitNode { it.text?.toString() == manual || it.contentDescription?.toString() == manual })
+            tap(waitNode { it.hasMonicaPickerLabel(context) })
             compose.waitUntil(25_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes(false).isNotEmpty() }
             compose.onNode(hasSetTextAction()).performTextInput(fixturePassword)
             compose.onNodeWithText(context.getString(R.string.confirm)).performClick()

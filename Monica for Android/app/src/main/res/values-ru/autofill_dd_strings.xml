@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_dd_manual_title">Открыть Monica</string>
+    <string name="autofill_dd_manual_subtitle">Выбрать данные для заполнения</string>
+    <string name="autofill_dd_unlock_title">Разблокировать Monica</string>
+    <string name="autofill_dd_unlock_subtitle">Подтвердите личность для выбора</string>
+    <string name="autofill_dd_suggest_subtitle">Создано в Monica</string>
+    <string name="autofill_dd_use_password">Использовать этот пароль</string>
+    <string name="autofill_dd_password_length">Символов: %1$d</string>
+</resources>

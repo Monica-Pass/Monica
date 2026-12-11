@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_dd_manual_title">Monica 열기</string>
+    <string name="autofill_dd_manual_subtitle">채울 항목 선택</string>
+    <string name="autofill_dd_unlock_title">Monica 잠금 해제</string>
+    <string name="autofill_dd_unlock_subtitle">인증 후 선택</string>
+    <string name="autofill_dd_suggest_subtitle">Monica에서 생성</string>
+    <string name="autofill_dd_use_password">이 비밀번호 사용</string>
+    <string name="autofill_dd_password_length">%1$d자</string>
+</resources>

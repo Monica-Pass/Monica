@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_dd_manual_title">開啟 Monica</string>
+    <string name="autofill_dd_manual_subtitle">手動選擇填入</string>
+    <string name="autofill_dd_unlock_title">解鎖 Monica</string>
+    <string name="autofill_dd_unlock_subtitle">驗證後選擇填入</string>
+    <string name="autofill_dd_suggest_subtitle">由 Monica 隨機產生</string>
+    <string name="autofill_dd_use_password">使用此密碼</string>
+    <string name="autofill_dd_password_length">%1$d 個字元</string>
+</resources>

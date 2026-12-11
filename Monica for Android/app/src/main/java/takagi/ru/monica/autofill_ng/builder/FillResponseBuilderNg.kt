@@ -59,6 +59,11 @@ class FillResponseBuilderNg(
         // Offer metadata-only authenticated datasets immediately. The chosen entry,
         // or the full picker when there is no match, owns the single system prompt.
         val responseBuilder = FillResponse.Builder().apply { identityClientState?.let(::setClientState) }
+        val dropdownOrder = AutofillDropdownOrder(
+            manualTargets = fillableAutofillIds.toSet(),
+            filteredTargets = request.partition.views.filter { !it.data.textValue.isNullOrEmpty() }
+                .mapTo(mutableSetOf()) { it.data.autofillId },
+        )
         var cipherDatasetCount = 0
         var failedCipherDatasetCount = 0
         var callbackCipherDatasetCount = 0
@@ -71,8 +76,10 @@ class FillResponseBuilderNg(
                         partition = partition,
                         index = index,
                         postFillOtpPasswordIds = postFillOtpPasswordIds,
+                        dropdownOrder = dropdownOrder,
                     )
                 )
+                dropdownOrder.added(partition.filledItems.map { it.autofillId })
                 cipherDatasetCount++
                 if (partition.requiresAuthentication ||
                     (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
@@ -97,7 +104,8 @@ class FillResponseBuilderNg(
 
         val strongPasswordDataset = if (passwordSuggestionEnabled) {
             buildStrongPasswordSuggestionDataset(
-                request = request
+                request = request,
+                dropdownOrder = dropdownOrder,
             )
         } else {
             null
@@ -110,7 +118,8 @@ class FillResponseBuilderNg(
             buildVaultItemDataset(
                 request = request,
                 filledData = filledData,
-                fillableAutofillIds = fillableAutofillIds
+                fillableAutofillIds = fillableAutofillIds,
+                dropdownOrder = dropdownOrder,
             )
         )
 
@@ -156,12 +165,9 @@ class FillResponseBuilderNg(
         partition: FilledPartition,
         index: Int,
         postFillOtpPasswordIds: Set<Long>,
+        dropdownOrder: AutofillDropdownOrder,
     ): android.service.autofill.Dataset {
-        val menuPresentation = AutofillDatasetBuilder.RemoteViewsFactory.createPasswordEntry(
-            context = context,
-            title = partition.autofillCipher.name,
-            username = partition.autofillCipher.subtitle
-        )
+        val presentations = mutableMapOf<AutofillDropdownPosition, android.widget.RemoteViews>()
 
         val hasInlinePresentation = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             partition.inlinePresentationSpec != null
@@ -179,11 +185,20 @@ class FillResponseBuilderNg(
             }
         val fields = linkedMapOf<AutofillId, AutofillDatasetBuilder.FieldData?>()
         partition.filledItems.forEach { filledItem ->
+            val position = dropdownOrder.position(filledItem.autofillId)
             fields[filledItem.autofillId] = AutofillDatasetBuilder.FieldData(
                 value = filledItem.value,
-                presentation = menuPresentation
+                presentation = presentations.getOrPut(position) {
+                    AutofillDropdownPresentation.credential(
+                        context,
+                        partition.autofillCipher.name,
+                        partition.autofillCipher.subtitle,
+                        position,
+                    )
+                },
             )
         }
+        val menuPresentation = presentations.values.first()
         // Return these exact IDs/values; do not parse a possibly changed AssistStructure
         // or re-decrypt/reselect a password merely to perform optional OTP actions.
         val directDataset = if (needsOtpCallback) {
@@ -244,6 +259,7 @@ class FillResponseBuilderNg(
 
     private fun buildStrongPasswordSuggestionDataset(
         request: AutofillRequest.Fillable,
+        dropdownOrder: AutofillDropdownOrder,
     ): android.service.autofill.Dataset? {
         val passwordHints = request.partition.views
             .filterIsInstance<AutofillView.Login.Password>()
@@ -263,17 +279,20 @@ class FillResponseBuilderNg(
             request = request,
             passwordFieldIds = newPasswordIds,
         )
-        val menuPresentation = AutofillDatasetBuilder.RemoteViewsFactory.createPasswordSuggestion(context)
+        val presentations = mutableMapOf<AutofillDropdownPosition, android.widget.RemoteViews>()
         val fields = linkedMapOf<AutofillId, AutofillDatasetBuilder.FieldData?>()
         newPasswordIds.forEach { autofillId ->
+            val position = dropdownOrder.position(autofillId)
             fields[autofillId] = AutofillDatasetBuilder.FieldData(
                 value = AutofillValue.forText(MANUAL_PLACEHOLDER_VALUE),
-                presentation = menuPresentation,
+                presentation = presentations.getOrPut(position) {
+                    AutofillDropdownPresentation.suggestion(context, position)
+                },
             )
         }
 
         val datasetBuilder = AutofillDatasetBuilder.create(
-            menuPresentation = menuPresentation,
+            menuPresentation = presentations.values.first(),
             fields = fields
         ) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -297,7 +316,7 @@ class FillResponseBuilderNg(
             }
         }
         datasetBuilder.setAuthentication(pendingIntent.intentSender)
-        return datasetBuilder.build()
+        return datasetBuilder.build().also { dropdownOrder.added(newPasswordIds) }
     }
 
     private fun createStrongPasswordSuggestionPendingIntent(
@@ -401,6 +420,7 @@ class FillResponseBuilderNg(
         request: AutofillRequest.Fillable,
         filledData: FilledData,
         fillableAutofillIds: List<AutofillId>,
+        dropdownOrder: AutofillDropdownOrder,
     ): android.service.autofill.Dataset {
         val targetIds = fillableAutofillIds.distinct()
         val manualEntry = buildManualEntryArtifacts(
@@ -409,22 +429,24 @@ class FillResponseBuilderNg(
             fillableAutofillIds = targetIds,
         )
         // The picker is an action, not an account whose value Android should prefix-match.
-        val pickerField = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            AutofillDatasetBuilder.FieldData(
-                value = null,
-                presentation = manualEntry.menuPresentation,
-                filter = PICKER_TEXT_FILTER,
-            )
-        } else {
-            // Android 8 has no per-field filter API; retain its authenticated menu entry.
-            AutofillDatasetBuilder.FieldData(
-                value = AutofillValue.forText(MANUAL_PLACEHOLDER_VALUE),
-                presentation = manualEntry.menuPresentation,
-            )
+        val presentations = mutableMapOf<AutofillDropdownPosition, android.widget.RemoteViews>()
+        val fields = targetIds.associateWith { id ->
+            val position = dropdownOrder.position(id, last = true)
+            val presentation = presentations.getOrPut(position) {
+                AutofillDropdownPresentation.manual(context, filledData.isVaultLocked, position)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                AutofillDatasetBuilder.FieldData(value = null, presentation = presentation, filter = PICKER_TEXT_FILTER)
+            } else {
+                // Android 8 has no per-field filter API; retain its authenticated menu entry.
+                AutofillDatasetBuilder.FieldData(
+                    value = AutofillValue.forText(MANUAL_PLACEHOLDER_VALUE), presentation = presentation,
+                )
+            }
         }
         val datasetBuilder = AutofillDatasetBuilder.create(
-            menuPresentation = manualEntry.menuPresentation,
-            fields = targetIds.associateWith { pickerField }
+            menuPresentation = presentations.values.first(),
+            fields = fields,
         ) { manualEntry.inlinePresentation }
         datasetBuilder.setAuthentication(manualEntry.pendingIntent.intentSender)
         return datasetBuilder.build()
@@ -475,19 +497,6 @@ class FillResponseBuilderNg(
             }
         )
 
-        val menuPresentation = if (filledData.isVaultLocked) {
-            AutofillDatasetBuilder.RemoteViewsFactory.createUnlockPrompt(
-                context = context,
-                message = strings.get(R.string.autofill_manual_entry_title)
-            )
-        } else {
-            AutofillDatasetBuilder.RemoteViewsFactory.createManualSelection(
-                context = context,
-                domain = webDomain,
-                packageName = request.packageName
-            )
-        }
-
         val inlinePresentation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             filledData.vaultItemInlinePresentationSpec?.let { spec ->
                 AutofillDatasetBuilder.InlinePresentationBuilder.tryCreate(
@@ -511,7 +520,6 @@ class FillResponseBuilderNg(
 
         return ManualEntryArtifacts(
             pendingIntent = pendingIntent,
-            menuPresentation = menuPresentation,
             inlinePresentation = inlinePresentation,
         )
     }
@@ -541,7 +549,6 @@ class FillResponseBuilderNg(
 
 private data class ManualEntryArtifacts(
     val pendingIntent: PendingIntent,
-    val menuPresentation: android.widget.RemoteViews,
     val inlinePresentation: InlinePresentation?,
 )
 

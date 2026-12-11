@@ -904,8 +904,7 @@ class KeePassAutofillInstrumentedTest {
         val before = bytes()
         openForm(0)
         focusForm()
-        val manualLabel = uiStrings.getString(R.string.autofill_manual_entry_title)
-        val label = waitNode(scroll = true) { it.text?.toString() == manualLabel }
+        val label = waitNode(scroll = true) { it.hasMonicaPickerLabel(uiStrings) }
         val row = generateSequence(label) { it.parent }.takeWhile { it.windowId == label.windowId }.firstOrNull { it.isClickable }
         if (row != null) assertTrue(row.performAction(AccessibilityNodeInfo.ACTION_CLICK)) else tap(label)
         submitFormVerification()
@@ -924,7 +923,7 @@ class KeePassAutofillInstrumentedTest {
         openForm(0)
         focusForm()
         for (local in 1..2) waitText("QQ local $local")
-        waitText(uiStrings.getString(R.string.autofill_manual_entry_title))
+        waitNode { it.hasMonicaPickerLabel(uiStrings) }
         assertAbsent { it.text?.toString() == "keepassQQ" }
         assertFalse(service.isDatabaseUnlocked(databaseId))
         assertArrayEquals(before, bytes())
@@ -965,7 +964,7 @@ class KeePassAutofillInstrumentedTest {
         openForm(0)
         focusForm()
         for (local in 1..2) waitText("QQ local $local")
-        waitText(uiStrings.getString(R.string.autofill_manual_entry_title))
+        waitNode { it.hasMonicaPickerLabel(uiStrings) }
         assertAbsent { it.text?.toString() == "keepassQQ" }
         assertFalse(service.isDatabaseUnlocked(databaseId))
         assertNoRoomMirror()
@@ -1033,7 +1032,7 @@ class KeePassAutofillInstrumentedTest {
         enableFramework()
         openForm(0)
         focusForm()
-        tap(waitText(uiStrings.getString(R.string.autofill_manual_entry_title)))
+        tap(waitNode { it.hasMonicaPickerLabel(uiStrings) })
         verifyMasterPassword()
         tap(waitText(title(0)))
         tap(waitText(uiStrings.getString(R.string.autofill)))
@@ -1082,7 +1081,7 @@ class KeePassAutofillInstrumentedTest {
         enableFramework()
         openForm(0)
         focusForm()
-        tap(waitText(uiStrings.getString(R.string.autofill_manual_entry_title)))
+        tap(waitNode { it.hasMonicaPickerLabel(uiStrings) })
         verifyMasterPassword()
         tap(waitText(title(0)))
         tap(waitText(uiStrings.getString(R.string.autofill_and_save_uri)))
@@ -1103,7 +1102,7 @@ class KeePassAutofillInstrumentedTest {
         enableFramework()
         openForm(0)
         focusForm()
-        tap(waitText(uiStrings.getString(R.string.autofill_manual_entry_title)))
+        tap(waitNode { it.hasMonicaPickerLabel(uiStrings) })
         waitNode { it.isEditable && it.isPassword }
         awaitFocusedPasswordIme()
         hideResumedPickerIme()

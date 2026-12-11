@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_dd_manual_title">Mở Monica</string>
+    <string name="autofill_dd_manual_subtitle">Chọn mục để điền</string>
+    <string name="autofill_dd_unlock_title">Mở khóa Monica</string>
+    <string name="autofill_dd_unlock_subtitle">Xác minh để chọn</string>
+    <string name="autofill_dd_suggest_subtitle">Do Monica tạo</string>
+    <string name="autofill_dd_use_password">Dùng mật khẩu này</string>
+    <string name="autofill_dd_password_length">%1$d ký tự</string>
+</resources>

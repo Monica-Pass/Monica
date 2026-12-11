@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_dd_manual_title">Otwórz Monicę</string>
+    <string name="autofill_dd_manual_subtitle">Wybierz, co wypełnić</string>
+    <string name="autofill_dd_unlock_title">Odblokuj Monicę</string>
+    <string name="autofill_dd_unlock_subtitle">Potwierdź tożsamość, aby wybrać</string>
+    <string name="autofill_dd_suggest_subtitle">Wygenerowane przez Monicę</string>
+    <string name="autofill_dd_use_password">Użyj tego hasła</string>
+    <string name="autofill_dd_password_length">%1$d znaków</string>
+</resources>

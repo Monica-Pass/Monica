@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_dd_manual_title">Monica’yı aç</string>
+    <string name="autofill_dd_manual_subtitle">Doldurulacak öğeyi seç</string>
+    <string name="autofill_dd_unlock_title">Monica’nın kilidini aç</string>
+    <string name="autofill_dd_unlock_subtitle">Seçmek için kimliğini doğrula</string>
+    <string name="autofill_dd_suggest_subtitle">Monica tarafından oluşturuldu</string>
+    <string name="autofill_dd_use_password">Bu parolayı kullan</string>
+    <string name="autofill_dd_password_length">%1$d karakter</string>
+</resources>

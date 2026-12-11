@@ -228,7 +228,7 @@ class AutofillFlowInstrumentedTest {
                 var count = 0
                 while (nodes.isNotEmpty() && count++ < 600) {
                     val n = nodes.removeFirst()
-                    assertNotEquals(context.getString(R.string.autofill_manual_entry_title), n.text?.toString())
+                    assertFalse(n.hasMonicaPickerLabel(context))
                     for (i in 0 until n.childCount) n.getChild(i)?.let(nodes::add)
                 }
                 Thread.sleep(100)
@@ -343,8 +343,7 @@ class AutofillFlowInstrumentedTest {
     }
 
     private fun selectSystemIdentitySuggestion() {
-        val label = context.getString(R.string.autofill_manual_entry_title)
-        val suggestion = waitNode(scroll = true) { it.text?.toString() == label || it.contentDescription?.toString() == label }
+        val suggestion = waitNode(scroll = true) { it.hasMonicaPickerLabel(context) }
         // The dropdown moves while the IME opens. Use its actual Android action,
         // as the existing login fixture does, rather than stale screen coordinates.
         val row = generateSequence(suggestion) { it.parent }.firstOrNull { it.isClickable }
@@ -583,9 +582,100 @@ class AutofillFlowInstrumentedTest {
         expectStatus("new=EMPTY confirmation=EMPTY")
         tap(waitNode { it.contentDescription?.toString() == "fixture-field-2" })
         tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
-        clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) })
+        clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.autofill_dd_use_password) })
         expectStatus("new=MATCH confirmation=SET")
         expectStatus("user=OK password=OK")
+    }
+
+    @Test fun redesignedSuggestionUsesTheRegeneratedPasswordForCopyAndFill(): Unit = runBlocking {
+        preferences.setPasswordSuggestionEnabled(true)
+        val history = takagi.ru.monica.data.PasswordHistoryManager(context)
+        val originalHistory = history.historyFlow.first()
+        val clipboard = requireNotNull(context.getSystemService(android.content.ClipboardManager::class.java))
+        fun dialogNode(tag: String, scroll: Boolean = false, predicate: (AccessibilityNodeInfo) -> Boolean = { true }) =
+            waitNode(scroll = scroll) {
+                it.viewIdResourceName?.substringAfterLast('/') == "autofill_dd_suggestion_$tag" && predicate(it)
+            }
+        fun openGenerator() = clickLiveNode(waitNode {
+            it.viewIdResourceName?.endsWith("/autofill_dd_action_title") == true &&
+                it.text?.toString() == context.getString(R.string.password_suggestion_title)
+        })
+        fun capture(name: String) {
+            if (InstrumentationRegistry.getArguments().getString("captureAutofillDesign") != "true") return
+            val shot = checkNotNull(ui.takeScreenshot())
+            try {
+                java.io.File(context.filesDir, "autofill-design-$name.png").outputStream().use {
+                    check(shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+            } finally { shot.recycle() }
+        }
+        try {
+            open("change")
+            fillFromSystem(NATIVE_TITLE)
+            expectStatus("user=OK password=OK")
+            tap(waitNode { it.contentDescription?.toString() == "fixture-field-2" })
+            waitNode { it.viewIdResourceName?.endsWith("/autofill_dd_action_title") == true && it.hasMonicaPickerLabel(context) }
+            capture("new-password-menu")
+            openGenerator()
+            val masked = dialogNode("value").text.toString()
+            assertTrue("The actual suggestion must be hidden on entry", masked.length == 16 && masked.all { it == '•' })
+            assertEquals(originalHistory, history.historyFlow.first())
+            capture("masked-dialog")
+            clickLiveNode(dialogNode("reveal"))
+            val original = dialogNode("value") { it.text?.toString() != masked }.text.toString()
+            assertTrue(original.length == 16 && original != masked)
+            clickLiveNode(dialogNode("regenerate", scroll = true))
+            val generatedNode = dialogNode("value") {
+                it.text?.toString()?.let { value -> value != masked && value != original && value.length == 16 } == true
+            }
+            val replacement = generatedNode.text.toString()
+            clickLiveNode(dialogNode("reveal", scroll = true))
+            dialogNode("value") { it.text?.toString() == masked }
+            clickLiveNode(dialogNode("copy", scroll = true))
+            waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_copied) }
+            val clip = clipboard.primaryClip
+            assertTrue("The clipboard contains the replacement", clip?.getItemAt(0)?.text?.toString() == replacement)
+            if (Build.VERSION.SDK_INT >= 33) {
+                assertTrue("The system must suppress sensitive clipboard previews",
+                    clip?.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true)
+            }
+            clickLiveNode(dialogNode("use", scroll = true))
+            expectStatus("new=MATCH confirmation=SET")
+            expectStatus("user=OK password=OK")
+            assertTrue(history.historyFlow.first().any { it.password == replacement && it.type == "AUTOFILL" })
+        } finally {
+            if (Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip()
+            else clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", ""))
+            history.importHistory(originalHistory)
+        }
+    }
+
+    @Test fun redesignedDropdownShowsNoGeneratorOnLoginOrWhenDisabled(): Unit = runBlocking {
+        preferences.setPasswordSuggestionEnabled(true)
+        open("standard")
+        focusFirstField()
+        waitNode { it.hasMonicaPickerLabel(context) }
+        assertNoGeneratorInMenu()
+        preferences.setPasswordSuggestionEnabled(false)
+        open("signup")
+        tap(waitNode { it.contentDescription?.toString() == "fixture-field-1" })
+        waitNode { it.hasMonicaPickerLabel(context) }
+        assertNoGeneratorInMenu()
+    }
+
+    private fun assertNoGeneratorInMenu() {
+        val title = context.getString(R.string.password_suggestion_title)
+        val end = SystemClock.elapsedRealtime() + 1000
+        while (SystemClock.elapsedRealtime() < end) {
+            val queue = ArrayDeque<AccessibilityNodeInfo>()
+            ui.windows.mapNotNull { it.root }.forEach(queue::add)
+            while (queue.isNotEmpty()) {
+                val node = queue.removeFirst()
+                assertNotEquals("The current field cannot offer generated passwords", title, node.text?.toString())
+                for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+            }
+            SystemClock.sleep(80)
+        }
     }
 
     @Test fun lockedChangePasswordKeepsNewFieldsEmptyAfterVerificationReturn() = runBlocking {
@@ -724,9 +814,9 @@ class AutofillFlowInstrumentedTest {
             fillFromSystem(NATIVE_TITLE)
             tap(waitNode { it.contentDescription?.toString() == "fixture-field-1" })
             tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
-            waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) }
+            waitNode { it.text?.toString() == context.getString(R.string.autofill_dd_use_password) }
             assertTrue(history.historyFlow.first().isEmpty())
-            tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_decline) })
+            tap(waitNode { it.text?.toString() == context.getString(R.string.cancel) })
             assertTrue(history.historyFlow.first().isEmpty())
         } finally { history.importHistory(original) }
     }
@@ -742,7 +832,7 @@ class AutofillFlowInstrumentedTest {
             fillFromSystem(NATIVE_TITLE)
             tap(waitNode { it.contentDescription?.toString() == "fixture-field-1" })
             tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
-            val accept = waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) }
+            val accept = waitNode { it.text?.toString() == context.getString(R.string.autofill_dd_use_password) }
             assertTrue(generateSequence(accept) { it.parent }.first { it.isClickable }
                 .performAction(AccessibilityNodeInfo.ACTION_CLICK))
             expectStatus("new=MATCH confirmation=SET")
@@ -1166,7 +1256,10 @@ class AutofillFlowInstrumentedTest {
         repeat(10) {
             open("standard")
             focusFirstField()
-            waitNode { it.text?.toString() == context.getString(R.string.autofill_unlock_monica) }
+            waitNode {
+                it.viewIdResourceName?.endsWith("/autofill_dd_action_title") == true &&
+                    it.text?.toString() == context.getString(R.string.autofill_dd_unlock_title)
+            }
             typeUsernameFromKeyboard()
         }
     }
@@ -1232,11 +1325,21 @@ class AutofillFlowInstrumentedTest {
     }
 
     private fun typeUsernameFromKeyboard() {
-        // Actual keyboard taps and InputConnection composition; ACTION_SET_TEXT
-        // would bypass the focus/input-connection failure reported by the user.
-        tapIme("prefix")
+        // Activate the fixture keyboard button itself. While its window settles,
+        // saved screen coordinates can hit the adjacent synthetic password key.
+        // The key still composes through the live IME InputConnection.
+        fun press(key: String, expected: String) {
+            val button = waitNode {
+                it.contentDescription?.toString() == "fixture-ime-$key" && it.isVisibleToUser && it.isClickable
+            }
+            assertTrue("The fixture keyboard must accept the $key key", button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            waitNode {
+                it.packageName?.toString() == fixturePackage && it.isEditable && it.isFocused && it.text?.toString() == expected
+            }
+        }
+        press("prefix", "employee-")
         expectStatus("user=BAD password=EMPTY")
-        tapIme("suffix")
+        press("suffix", AutofillFormFixtureActivity.USERNAME)
         expectStatus("user=OK password=EMPTY")
     }
 
@@ -1861,7 +1964,7 @@ class AutofillFlowInstrumentedTest {
             AutofillSessionGrants.clear()
             open("standard")
             focusFirstField()
-            tap(waitNode { it.text?.toString() == context.getString(R.string.autofill_manual_entry_title) })
+            tap(waitNode { it.hasMonicaPickerLabel(context) })
             enterDevicePin()
             waitNode { it.text?.toString() == NATIVE_TITLE }
             tap(waitNode { it.text?.toString() == NATIVE_TITLE })
@@ -1929,8 +2032,8 @@ class AutofillFlowInstrumentedTest {
             .performAction(AccessibilityNodeInfo.ACTION_CLICK))
         expectStatus("user=OK password=OK")
         tap(waitNode { it.contentDescription?.toString() == "fixture-field-2" })
-        tap(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
-        waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_accept) }
+        clickLiveNode(waitNode { it.text?.toString() == context.getString(R.string.password_suggestion_title) })
+        waitNode { it.text?.toString() == context.getString(R.string.autofill_dd_use_password) }
         ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         expectStatus("user=OK password=OK")
         expectStatus("new=EMPTY confirmation=EMPTY")
@@ -2080,8 +2183,7 @@ class AutofillFlowInstrumentedTest {
                 val expected = "browser user=OK password=${if (signup) "EMPTY" else "OK"}"
                 val suggestion = waitNode { it.text?.toString() == title || it.contentDescription?.contains(title) == true }
                 if (checkPicker && !signup) {
-                    val manual = context.getString(R.string.autofill_manual_entry_title)
-                    clickLiveNode(waitNode { it.text?.toString() == manual || it.contentDescription?.toString() == manual })
+                    clickLiveNode(waitNode { it.hasMonicaPickerLabel(context) })
                     unlockActionPicker(title)
                     waitNode { it.packageName?.toString() == context.packageName && it.text?.toString() == host }
                     waitNode { it.text?.toString() == context.getString(R.string.autofill_suggested_fill) }
@@ -2143,8 +2245,7 @@ class AutofillFlowInstrumentedTest {
         // Rotation and dropdown layout can change screen coordinates after the
         // node is read. Wait for the actual accessible menu action to be accepted.
         waitNode { node ->
-            val label = context.getString(R.string.autofill_manual_entry_title)
-            (node.text?.toString() == label || node.contentDescription?.toString() == label) &&
+            node.hasMonicaPickerLabel(context) &&
                 generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
                     ?.let { it.refresh() && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
         }
@@ -2161,8 +2262,7 @@ class AutofillFlowInstrumentedTest {
         // Rotation and dropdown layout can change screen coordinates after the
         // node is read. Wait for the actual accessible menu action to be accepted.
         waitNode { node ->
-            val label = context.getString(R.string.autofill_manual_entry_title)
-            (node.text?.toString() == label || node.contentDescription?.toString() == label) &&
+            node.hasMonicaPickerLabel(context) &&
                 generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
                     ?.let { it.refresh() && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
         }

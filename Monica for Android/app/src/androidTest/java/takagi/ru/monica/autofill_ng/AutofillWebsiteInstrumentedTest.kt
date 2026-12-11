@@ -95,8 +95,7 @@ class AutofillWebsiteInstrumentedTest {
                     result.put("before",before)
                     click(waitNode{it.text?.toString().equals("Focus audit target", ignoreCase=true)})
                     result.put("stage","suggestion")
-                    val label=context.getString(R.string.autofill_manual_entry_title)
-                    click(waitNode{it.text?.toString()==label || it.contentDescription?.toString()==label})
+                    click(waitNode{it.hasMonicaPickerLabel(context)})
                     result.put("stage","picker")
                     val first=waitNode { it.packageName?.toString()==context.packageName &&
                         (it.isPassword || it.text?.toString()=="Website audit · ${if(card)"Card" else "Address"}") }

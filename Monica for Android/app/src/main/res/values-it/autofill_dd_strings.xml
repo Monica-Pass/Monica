@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_dd_manual_title">Apri Monica</string>
+    <string name="autofill_dd_manual_subtitle">Scegli cosa compilare</string>
+    <string name="autofill_dd_unlock_title">Sblocca Monica</string>
+    <string name="autofill_dd_unlock_subtitle">Verifica per scegliere</string>
+    <string name="autofill_dd_suggest_subtitle">Generata da Monica</string>
+    <string name="autofill_dd_use_password">Usa questa password</string>
+    <string name="autofill_dd_password_length">%1$d caratteri</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <!-- Material 3 Expressive 4-Leaf Clover silhouette -->
+    <path
+        android:fillColor="@color/autofill_dd_action_emblem_fill"
+        android:pathData="M20,4.8C22.2,4.8 29.2,0.6 34.3,5.7C39.4,10.8 35.2,17.8 35.2,20C35.2,22.2 39.4,29.2 34.3,34.3C29.2,39.4 22.2,35.2 20,35.2C17.8,35.2 10.8,39.4 5.7,34.3C0.6,29.2 4.8,22.2 4.8,20C4.8,17.8 0.6,10.8 5.7,5.7C10.8,0.6 17.8,4.8 20,4.8Z" />
+
+    <!-- Vault picker 2x2 expressive grid (3 rounded tiles + 1 accent dot) -->
+    <path
+        android:fillColor="@color/autofill_dd_action_emblem_icon"
+        android:pathData="M14.7,12.5L16.5,12.5C17.72,12.5 18.7,13.48 18.7,14.7L18.7,16.5C18.7,17.72 17.72,18.7 16.5,18.7L14.7,18.7C13.48,18.7 12.5,17.72 12.5,16.5L12.5,14.7C12.5,13.48 13.48,12.5 14.7,12.5Z" />
+    <path
+        android:fillColor="@color/autofill_dd_action_emblem_icon"
+        android:pathData="M23.5,12.5L25.3,12.5C26.52,12.5 27.5,13.48 27.5,14.7L27.5,16.5C27.5,17.72 26.52,18.7 25.3,18.7L23.5,18.7C22.28,18.7 21.3,17.72 21.3,16.5L21.3,14.7C21.3,13.48 22.28,12.5 23.5,12.5Z" />
+    <path
+        android:fillColor="@color/autofill_dd_action_emblem_icon"
+        android:pathData="M14.7,21.3L16.5,21.3C17.72,21.3 18.7,22.28 18.7,23.5L18.7,25.3C18.7,26.52 17.72,27.5 16.5,27.5L14.7,27.5C13.48,27.5 12.5,26.52 12.5,25.3L12.5,23.5C12.5,22.28 13.48,21.3 14.7,21.3Z" />
+    <path
+        android:fillColor="@color/autofill_dd_action_emblem_icon"
+        android:pathData="M24.4,21.3C26.11,21.3 27.5,22.69 27.5,24.4C27.5,26.11 26.11,27.5 24.4,27.5C22.69,27.5 21.3,26.11 21.3,24.4C21.3,22.69 22.69,21.3 24.4,21.3Z" />
+</vector>

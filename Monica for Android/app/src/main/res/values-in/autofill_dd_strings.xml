@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_dd_manual_title">Buka Monica</string>
+    <string name="autofill_dd_manual_subtitle">Pilih yang akan diisi</string>
+    <string name="autofill_dd_unlock_title">Buka kunci Monica</string>
+    <string name="autofill_dd_unlock_subtitle">Verifikasi untuk memilih</string>
+    <string name="autofill_dd_suggest_subtitle">Dibuat oleh Monica</string>
+    <string name="autofill_dd_use_password">Gunakan kata sandi ini</string>
+    <string name="autofill_dd_password_length">%1$d karakter</string>
+</resources>

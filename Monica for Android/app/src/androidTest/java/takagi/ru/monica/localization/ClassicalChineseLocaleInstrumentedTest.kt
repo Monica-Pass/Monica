@@ -20,7 +20,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import takagi.ru.monica.R
 import takagi.ru.monica.data.Language
-import takagi.ru.monica.autofill_ng.builder.AutofillDatasetBuilder
+import takagi.ru.monica.autofill_ng.builder.AutofillDropdownPosition
+import takagi.ru.monica.autofill_ng.builder.AutofillDropdownPresentation
 import takagi.ru.monica.utils.AppLocaleStringResolver
 import takagi.ru.monica.utils.BiometricAuthHelper
 import takagi.ru.monica.utils.LocaleHelper
@@ -125,14 +126,14 @@ class ClassicalChineseLocaleInstrumentedTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val appContext = context.applicationContext
             val parent = FrameLayout(context)
-            val manual = AutofillDatasetBuilder.RemoteViewsFactory.createManualSelection(appContext)
+            val manual = AutofillDropdownPresentation.manual(appContext, false, AutofillDropdownPosition.SINGLE)
                 .apply(context, parent)
-            assertEquals("Monica 自填", manual.findViewById<TextView>(R.id.text_title).text.toString())
-            val suggestion = AutofillDatasetBuilder.RemoteViewsFactory.createPasswordSuggestion(appContext)
+            assertEquals("啟 Monica", manual.findViewById<TextView>(R.id.autofill_dd_action_title).text.toString())
+            val suggestion = AutofillDropdownPresentation.suggestion(appContext, AutofillDropdownPosition.FIRST)
                 .apply(context, parent)
-            assertEquals("造坚钥", suggestion.findViewById<TextView>(R.id.text_title).text.toString())
-            assertEquals("Monica 将为君造一坚钥。",
-                suggestion.findViewById<TextView>(R.id.text_username).text.toString())
+            assertEquals("造坚钥", suggestion.findViewById<TextView>(R.id.autofill_dd_action_title).text.toString())
+            assertEquals("Monica 隨機生成",
+                suggestion.findViewById<TextView>(R.id.autofill_dd_action_subtitle).text.toString())
         }
     }
 

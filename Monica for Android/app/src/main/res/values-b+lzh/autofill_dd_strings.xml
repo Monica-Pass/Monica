@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_dd_manual_title">啟 Monica</string>
+    <string name="autofill_dd_manual_subtitle">自擇所填</string>
+    <string name="autofill_dd_unlock_title">解 Monica 之鎖</string>
+    <string name="autofill_dd_unlock_subtitle">驗身而擇</string>
+    <string name="autofill_dd_suggest_subtitle">Monica 隨機生成</string>
+    <string name="autofill_dd_use_password">用此密碼</string>
+    <string name="autofill_dd_password_length">%1$d 字</string>
+</resources>

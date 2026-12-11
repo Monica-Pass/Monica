@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <!-- Material 3 Expressive 4-Leaf Clover silhouette -->
+    <path
+        android:fillColor="@color/autofill_dd_action_emblem_fill"
+        android:pathData="M20,4.8C22.2,4.8 29.2,0.6 34.3,5.7C39.4,10.8 35.2,17.8 35.2,20C35.2,22.2 39.4,29.2 34.3,34.3C29.2,39.4 22.2,35.2 20,35.2C17.8,35.2 10.8,39.4 5.7,34.3C0.6,29.2 4.8,22.2 4.8,20C4.8,17.8 0.6,10.8 5.7,5.7C10.8,0.6 17.8,4.8 20,4.8Z" />
+
+    <!-- Rounded padlock shackle -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M16.2,18L16.2,15.5C16.2,13.4 17.9,11.7 20,11.7C22.1,11.7 23.8,13.4 23.8,15.5L23.8,18"
+        android:strokeWidth="2.3"
+        android:strokeColor="@color/autofill_dd_action_emblem_icon"
+        android:strokeLineCap="round" />
+
+    <!-- Rounded padlock body with keyhole cutout -->
+    <path
+        android:fillColor="@color/autofill_dd_action_emblem_icon"
+        android:fillType="evenOdd"
+        android:pathData="M16.1,17.6L23.9,17.6C25.34,17.6 26.5,18.76 26.5,20.2L26.5,25.2C26.5,26.64 25.34,27.8 23.9,27.8L16.1,27.8C14.66,27.8 13.5,26.64 13.5,25.2L13.5,20.2C13.5,18.76 14.66,17.6 16.1,17.6ZM20,20.7C19.06,20.7 18.3,21.46 18.3,22.4C18.3,23.02 18.63,23.56 19.12,23.85L19.12,24.85C19.12,25.34 19.51,25.73 20,25.73C20.49,25.73 20.88,25.34 20.88,24.85L20.88,23.85C21.37,23.56 21.7,23.02 21.7,22.4C21.7,21.46 20.94,20.7 20,20.7Z" />
+</vector>

@@ -1,6 +1,5 @@
 package takagi.ru.monica.autofill_ng.builder
 
-import takagi.ru.monica.utils.AppLocaleStringResolver
 import android.app.PendingIntent
 import android.content.Context
 import android.graphics.BlendMode
@@ -18,7 +17,6 @@ import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
-import takagi.ru.monica.R
 import takagi.ru.monica.utils.AppLauncherIconManager
 import java.util.regex.Pattern
 
@@ -76,10 +74,14 @@ object AutofillDatasetBuilder {
         fields: Map<AutofillId, FieldData?>,
         provideInlinePresentation: () -> InlinePresentation?
     ): Dataset.Builder {
-        val presentations = Presentations.Builder().apply {
-            setMenuPresentation(menuPresentation)
-            provideInlinePresentation()?.let { setInlinePresentation(it) }
-        }.build()
+        val inline = provideInlinePresentation()
+        val menus = mutableMapOf<RemoteViews, Presentations>()
+        val presentations = menus.getOrPut(menuPresentation) {
+            Presentations.Builder().apply {
+                setMenuPresentation(menuPresentation)
+                inline?.let(::setInlinePresentation)
+            }.build()
+        }
         
         return Dataset.Builder(presentations).apply {
             fields.forEach { (autofillId, fieldData) ->
@@ -87,6 +89,15 @@ object AutofillDatasetBuilder {
                     Field.Builder().apply {
                         it.value?.let(::setValue)
                         it.filter?.let(::setFilter)
+                        if (it.presentation !== menuPresentation) {
+                            val menu = it.presentation
+                            setPresentations(menus.getOrPut(menu) {
+                                Presentations.Builder().apply {
+                                    setMenuPresentation(menu)
+                                    inline?.let(::setInlinePresentation)
+                                }.build()
+                            })
+                        }
                     }.build()
                 }
                 setField(autofillId, field)
@@ -233,68 +244,14 @@ object AutofillDatasetBuilder {
     }
     }
     
-    /**
-     * RemoteViews 工厂
-     * 集中管理所有自动填充相关的 RemoteViews 创建
-     */
-    object RemoteViewsFactory {
-        
-        /**
-         * 创建密码条目展示
-         */
+    internal object RemoteViewsFactory {
         fun createPasswordEntry(
             context: Context,
             title: String,
             username: String,
-            iconResId: Int = R.drawable.ic_key
-        ): RemoteViews {
-            return RemoteViews(context.packageName, R.layout.autofill_dataset_card).apply {
-                setTextViewText(R.id.text_title, title)
-                setTextViewText(R.id.text_username, username)
-                setImageViewResource(R.id.icon_app, iconResId)
-            }
-        }
-        
-        /**
-         * 创建手动选择入口展示
-         */
-        fun createManualSelection(
-            context: Context,
-            domain: String? = null,
-            packageName: String? = null
-        ): RemoteViews {
-            val strings = AppLocaleStringResolver(context)
-            return RemoteViews(context.packageName, R.layout.autofill_manual_card).apply {
-                setTextViewText(R.id.text_title, strings.get(R.string.autofill_manual_entry_title))
-                setViewVisibility(R.id.text_username, android.view.View.GONE)
-                setImageViewResource(R.id.icon_app, R.drawable.ic_list)
-            }
-        }
-        
-        /**
-         * 创建解锁提示展示
-         */
-        fun createUnlockPrompt(
-            context: Context,
-            message: String? = null
-        ): RemoteViews {
-            val strings = AppLocaleStringResolver(context)
-            return RemoteViews(context.packageName, R.layout.autofill_manual_card).apply {
-                val displayMessage = message ?: strings.get(R.string.autofill_manual_entry_title)
-                setTextViewText(R.id.text_title, displayMessage)
-                setViewVisibility(R.id.text_username, android.view.View.GONE)
-                setImageViewResource(R.id.icon_app, R.drawable.ic_key)
-            }
-        }
-
-        fun createPasswordSuggestion(context: Context): RemoteViews {
-            val strings = AppLocaleStringResolver(context)
-            return RemoteViews(context.packageName, R.layout.autofill_dataset_card).apply {
-                setTextViewText(R.id.text_title, strings.get(R.string.password_suggestion_title))
-                setTextViewText(R.id.text_username, strings.get(R.string.password_suggestion_subtitle))
-                setImageViewResource(R.id.icon_app, R.drawable.ic_key_24dp)
-            }
-        }
+        ): RemoteViews = AutofillDropdownPresentation.credential(
+            context, title, username, AutofillDropdownPosition.SINGLE,
+        )
     }
 }
 

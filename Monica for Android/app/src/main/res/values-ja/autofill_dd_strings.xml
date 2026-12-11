@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_dd_manual_title">Monica を開く</string>
+    <string name="autofill_dd_manual_subtitle">入力する項目を選択</string>
+    <string name="autofill_dd_unlock_title">Monica のロックを解除</string>
+    <string name="autofill_dd_unlock_subtitle">本人確認して選択</string>
+    <string name="autofill_dd_suggest_subtitle">Monica が生成</string>
+    <string name="autofill_dd_use_password">このパスワードを使用</string>
+    <string name="autofill_dd_password_length">%1$d 文字</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_dd_manual_title">فتح Monica</string>
+    <string name="autofill_dd_manual_subtitle">اختيار ما تريد ملأه</string>
+    <string name="autofill_dd_unlock_title">فتح قفل Monica</string>
+    <string name="autofill_dd_unlock_subtitle">تحقّق لاختيار عنصر</string>
+    <string name="autofill_dd_suggest_subtitle">تم الإنشاء بواسطة Monica</string>
+    <string name="autofill_dd_use_password">استخدام كلمة المرور هذه</string>
+    <string name="autofill_dd_password_length">%1$d حرفًا</string>
+</resources>
