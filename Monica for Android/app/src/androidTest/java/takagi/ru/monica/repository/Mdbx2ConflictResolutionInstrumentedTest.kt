@@ -15,6 +15,10 @@ import uniffi.mdbx_ffi.openVault
 
 class Mdbx2ConflictResolutionInstrumentedTest {
     @Test fun choosingIncomingDeletionDoesNotRescueRoomCacheAndLocalChoicePreservesContent() = runBlocking<Unit> {
+        withMdbxForegroundTestSession { exerciseConflictResolution() }
+    }
+
+    private suspend fun exerciseConflictResolution() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)
         val security = SecurityManager(context)
@@ -27,15 +31,16 @@ class Mdbx2ConflictResolutionInstrumentedTest {
             engineType = MdbxEngineType.RUST_MDBX2.name, sourceType = MdbxSourceType.LOCAL_INTERNAL.name,
             storageLocation = MdbxStorageLocation.INTERNAL.name, encryptedPassword = security.encryptData(password))
         val id = room.localMdbxDatabaseDao().insertDatabase(db)
-        val entries = (1L..2L).map { PasswordEntry(id = 8_600_000_000L + it, title = "Conflict item $it",
+        val entries = (1..2).map { PasswordEntry(title = "Conflict item $it",
             username = "base", password = "", website = "", mdbxDatabaseId = id) }
         val vm = MdbxViewModel(context.applicationContext as Application, room.localMdbxDatabaseDao(),
             room.mdbxRemoteSourceDao(), room.passwordEntryDao(), room.secureItemDao(), room.passkeyDao(),
             room.attachmentDao(), room.customFieldDao(), security)
         try {
-            repository.upsertPasswords(entries)
+            val saved = repository.saveNativePasswords(entries)
+            assertEquals(2, saved.map { it.id }.filter { it > 0 }.distinct().size)
             val base = repository.withVaultForSync(id) { _, vault -> vault.createIncrementalSyncBootstrap(copy.absolutePath).checkpoint }
-            repository.upsertPasswords(entries.map { it.copy(username = "local-edited") })
+            repository.saveNativePasswords(saved.map { repository.loadNativePassword(it).copy(username = "local-edited") })
             val remote = openVault(copy.absolutePath, password, "incoming-device")
             try {
                 remote.listCollectionSummaries(100u, null).items.forEach { project ->

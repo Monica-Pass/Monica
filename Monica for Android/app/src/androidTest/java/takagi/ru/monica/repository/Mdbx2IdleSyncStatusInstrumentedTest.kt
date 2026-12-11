@@ -181,7 +181,9 @@ class Mdbx2IdleSyncStatusInstrumentedTest {
     private suspend fun withFixture(mode: MdbxTigaMode = MdbxTigaMode.SKY, block: suspend (Fixture) -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val fixture = Fixture(context, mode)
-        try { fixture.initialize(); block(fixture) } finally { fixture.close() }
+        withMdbxForegroundTestSession {
+            try { fixture.initialize(); block(fixture) } finally { fixture.close() }
+        }
     }
 
     private class Fixture(context: Context, private val mode: MdbxTigaMode) {

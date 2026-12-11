@@ -553,16 +553,22 @@ internal class Mdbx2RemoteSyncCoordinator(
                         appliedCommits += apply.appliedCommits.toInt()
                         skippedCommits += apply.skippedCommits.toInt()
                         conflicts += apply.conflictCount.toInt()
-                        // Remote commits are already synchronized when only local audit
-                        // deltas arrived during the download. A concurrent edit must still
-                        // prevent advancing the user-visible synchronized commit head.
-                        if (syncedCommitInventory == apply.localCheckpointBefore.commitInventory) {
-                            syncedCommitInventory = apply.localCheckpointAfter.commitInventory
+                        // Applying a divergent edit can author a local conflict or merge
+                        // commit. Only fast-forward over the authenticated remote interval;
+                        // otherwise leave the local history for the normal immutable upload.
+                        val before = apply.localCheckpointBefore
+                        val after = apply.localCheckpointAfter
+                        val remoteOnlyCommits = apply.skippedCommits == 0u && apply.conflictCount == 0u &&
+                            before.commitInventory == info.base.commitInventory &&
+                            after.commitInventory == info.result.commitInventory
+                        if (remoteOnlyCommits && syncedCommitInventory == before.commitInventory) {
+                            syncedCommitInventory = after.commitInventory
                         }
-                        // Preserve the full transport cursor whenever any local delta,
-                        // including an audit record, still needs uploading.
-                        if (state.exportCheckpoint == apply.localCheckpointBefore) {
-                            state = state.copy(exportCheckpoint = apply.localCheckpointAfter)
+                        // Read-audit deltas can differ even when every user edit is accounted for.
+                        if (remoteOnlyCommits && state.exportCheckpoint == before &&
+                            before == info.base && after == info.result
+                        ) {
+                            state = state.copy(exportCheckpoint = after)
                             stateStore.write(databaseId, state)
                         }
                         val nextStream = currentStream.copy(

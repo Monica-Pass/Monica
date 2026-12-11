@@ -19,7 +19,7 @@ class WebDavConditionalWriterTest {
         try {
             server.enqueue(MockResponse().setResponseCode(503).setHeader("Retry-After", "2"))
             server.enqueue(MockResponse().setResponseCode(201))
-            val writer = WebDavConditionalWriter(OkHttpClient())
+            val writer = WebDavMdbxObjectTransfer(OkHttpClient())
             MdbxWebDavRetry("fixture", { 0L }, { waits += it }).run {
                 writer.write(server.url("/segment").toString(), source, MdbxRemoteWriteMode.CREATE_ONLY, null)
             }
@@ -32,13 +32,13 @@ class WebDavConditionalWriterTest {
         } finally { source.delete(); server.shutdown() }
     }
     @Test
-    fun createOnlyUsesAtomicIfNoneMatchAndStreamsFile() {
+    fun createOnlyUsesAtomicIfNoneMatchAndStreamsFile() = kotlinx.coroutines.runBlocking<Unit> {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(201))
         server.start()
         val source = tempFile("immutable payload")
         try {
-            WebDavConditionalWriter(OkHttpClient()).write(
+            WebDavMdbxObjectTransfer(OkHttpClient()).write(
                 targetUrl = server.url("/dav/object").toString(),
                 source = source,
                 mode = MdbxRemoteWriteMode.CREATE_ONLY,
@@ -55,13 +55,13 @@ class WebDavConditionalWriterTest {
     }
 
     @Test
-    fun conditionalReplacementUsesExactEtag() {
+    fun conditionalReplacementUsesExactEtag() = kotlinx.coroutines.runBlocking<Unit> {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(204))
         server.start()
         val source = tempFile("replacement")
         try {
-            WebDavConditionalWriter(OkHttpClient()).write(
+            WebDavMdbxObjectTransfer(OkHttpClient()).write(
                 targetUrl = server.url("/dav/object").toString(),
                 source = source,
                 mode = MdbxRemoteWriteMode.IF_MATCH,
@@ -76,14 +76,14 @@ class WebDavConditionalWriterTest {
     }
 
     @Test
-    fun preconditionFailureIsNotDowngradedToSuccess() {
+    fun preconditionFailureIsNotDowngradedToSuccess() = kotlinx.coroutines.runBlocking<Unit> {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(412))
         server.start()
         val source = tempFile("collision")
         try {
             val error = runCatching {
-                WebDavConditionalWriter(OkHttpClient()).write(
+                WebDavMdbxObjectTransfer(OkHttpClient()).write(
                     targetUrl = server.url("/dav/object").toString(),
                     source = source,
                     mode = MdbxRemoteWriteMode.CREATE_ONLY,
@@ -99,12 +99,12 @@ class WebDavConditionalWriterTest {
     }
 
     @Test
-    fun ifMatchRequiresARealProviderToken() {
+    fun ifMatchRequiresARealProviderToken() = kotlinx.coroutines.runBlocking<Unit> {
         val source = tempFile("replacement")
         try {
             assertTrue(
                 runCatching {
-                    WebDavConditionalWriter(OkHttpClient()).write(
+                    WebDavMdbxObjectTransfer(OkHttpClient()).write(
                         targetUrl = "http://127.0.0.1/unused",
                         source = source,
                         mode = MdbxRemoteWriteMode.IF_MATCH,

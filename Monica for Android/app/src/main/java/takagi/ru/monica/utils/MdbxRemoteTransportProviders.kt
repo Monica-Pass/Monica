@@ -14,18 +14,18 @@ class WebDavMdbxRemoteTransport internal constructor(
     strings: StringResolver
 ) : MdbxRemoteTransport {
     private val retry = MdbxWebDavRetry(WebDavGateway.hostOf(serverUrl))
-    private val source = WebDavMdbxFileSource(serverUrl, username, password, strings = strings)
+    private val source = WebDavMdbxFileSource(serverUrl, username, password, strings, metadataRetry = retry)
 
     override suspend fun testConnection() {
-        retry.run { source.testConnection().getOrThrow() }
+        retry.run(recheckAfterDisconnect = true) { source.testConnection().getOrThrow() }
     }
 
     override suspend fun stat(path: String): MdbxRemoteObject? =
-        retry.run { source.statPath(MdbxRemoteSyncPaths.normalizePath(path))?.toRemoteObject() }
+        retry.run(recheckAfterDisconnect = true) { source.statPath(MdbxRemoteSyncPaths.normalizePath(path))?.toRemoteObject() }
 
     override suspend fun list(path: String?): List<MdbxRemoteObject> =
         try {
-            retry.run { source.listDirectory(path?.let(MdbxRemoteSyncPaths::normalizePath)) }
+            retry.run(recheckAfterDisconnect = true) { source.listDirectory(path?.let(MdbxRemoteSyncPaths::normalizePath)) }
         } catch (error: Throwable) {
             if (WebDavErrorClassifier.classify(error).kind == WebDavErrorKind.NotFound) {
                 emptyList()
@@ -36,7 +36,7 @@ class WebDavMdbxRemoteTransport internal constructor(
             .map(FileSourceEntry::toRemoteObject)
 
     override suspend fun ensureDirectory(path: String) {
-        retry.run { source.ensureDirectoryPath(MdbxRemoteSyncPaths.normalizePath(path)) }
+        retry.run(recheckAfterDisconnect = true) { source.ensureDirectoryPath(MdbxRemoteSyncPaths.normalizePath(path)) }
     }
 
     override suspend fun readTo(path: String, destination: File) {

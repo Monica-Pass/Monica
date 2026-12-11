@@ -4,6 +4,8 @@
 
 ## 中文
 
+- MDBX 通过 WebDAV 同步时，慢速数据库和附件传输不再受 15 秒连接检查时限影响。已有目录无需逐层检查；上传前短暂断线会重新核对目标，取消或中断下载会保留上次完整文件。
+- 修复 MDBX 在两份副本同时编辑后可能漏传本机冲突或合并历史的问题。此后新保存的记录能在另一份副本中重开，原冲突仍可查看。
 - [#204](https://github.com/Monica-Pass/Monica/issues/204)：修复部分 Android 设备同步 Bitwarden 时，因密码历史时间带有 `+00:00` 等时区偏移而漏掉整条登录记录的问题。编辑后仍保留原有密码历史。
 - 改进 Bitwarden 部分同步失败的处理：能识别是哪条记录时，正常项目会继续下载，读不出的项目保留上次内容并列入失败详情。服务器未返回文件夹列表不会清空文件夹；读不全的删除记录不会抹掉待上传的修改。空库保护也覆盖归档登录和安全笔记；相同时刻的不同写法不再阻止上传。
 - 修复旧版 Android 在同步上千条记录或文件夹时可能无法完成清理的问题。手动清理 Send 缓存时，即使有上千条不可读的分享，也只清除已同步且可读取的旧分享。
@@ -14,6 +16,8 @@
 
 ## English
 
+- MDBX WebDAV sync lets slow vault and attachment transfers finish beyond the 15-second connection-check deadline. Existing folders no longer need a check for every parent. A brief disconnect before upload rechecks the target; interrupted downloads keep the last complete file.
+- Fixed missing MDBX edits after two copies diverged. Android now uploads the local history created during a conflict or merge so another copy can open later edits without discarding the original conflict.
 - [#204](https://github.com/Monica-Pass/Monica/issues/204): Fixed a Bitwarden sync failure on older Android versions when a password history timestamp used a numeric offset such as `+00:00`. The login now syncs and editing it preserves the original history.
 - Improved partial Bitwarden sync: when a record can be identified but not read, other items still download and Monica keeps the last copy and lists the failure. An omitted folder list no longer clears folders, and an unreadable deletion cannot erase pending edits. Empty-vault protection also covers archived logins and secure notes. Equivalent timestamps no longer block uploads.
 - Fixed cleanup of large vaults on older Android versions. Sync can now keep or remove over a thousand records or folders, and clearing the Send cache can remove acknowledged entries even when over a thousand unreadable shares must be kept.

@@ -7,6 +7,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MdbxWebDavRetryTest {
+    @Test fun directoryConnectionTimeoutMayRetryOnceButUnknownWriteOutcomeIsNotReplayed() = runBlocking<Unit> {
+        val failure = java.net.SocketTimeoutException("connect timed out")
+        val waits = mutableListOf<Long>()
+        val retry = MdbxWebDavRetry("fixture", { 0 }, { waits += it })
+        var directoryAttempts = 0
+        retry.run(recheckAfterDisconnect = true) { if (directoryAttempts++ == 0) throw failure }
+        assertEquals(2, directoryAttempts)
+        var nextAttempts = 0
+        assertSame(failure, runCatching { retry.run(recheckAfterDisconnect = true) { nextAttempts++; throw failure } }.exceptionOrNull())
+        assertEquals(1, nextAttempts)
+        assertEquals(listOf(1000L), waits)
+        var writes = 0
+        val fresh = MdbxWebDavRetry("fixture", { 0 }, { fail("ambiguous writes must not be retried") })
+        assertSame(failure, runCatching { fresh.run { writes++; throw failure } }.exceptionOrNull())
+        assertEquals(1, writes)
+    }
+
     @Test fun oneSyncSharesItsRetryBudgetAcrossFiles() = runBlocking<Unit> {
         val waits = mutableListOf<Long>()
         val retry = MdbxWebDavRetry("fixture", { 0L }, { waits += it })

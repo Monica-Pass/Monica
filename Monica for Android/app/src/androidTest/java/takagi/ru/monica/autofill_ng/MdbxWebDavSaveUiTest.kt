@@ -7,7 +7,6 @@ import android.service.autofill.Dataset
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.core.view.WindowCompat
@@ -303,7 +302,7 @@ class MdbxWebDavSaveUiTest : MdbxAutofillFixture() {
         compose.onNode(hasText(text(R.string.item_type_password)) and hasClickAction()).performClick()
         compose.waitUntil(20_000) { compose.onAllNodesWithTag("password_editor_heading").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("password_editor_title").performScrollTo().performTextReplacement(title)
-        compose.onNode(hasText(text(R.string.username)) and hasSetTextAction()).performScrollTo().performTextReplacement(username)
+        compose.onNode(hasText(text(R.string.field_account)) and hasSetTextAction()).performScrollTo().performTextReplacement(username)
         compose.onNodeWithTag("password_editor_value_0").performScrollTo().performTextReplacement(newPassword)
         hideIme(scenario)
         return scenario to targets
@@ -312,8 +311,10 @@ class MdbxWebDavSaveUiTest : MdbxAutofillFixture() {
     private fun selectMdbxTarget(scenario: ActivityScenario<out Activity>) {
         compose.onNodeWithText(text(R.string.multi_storage_title)).performScrollTo().performClick()
         waitText(text(R.string.vault_select_storage))
-        compose.onNode(hasText(vaultName) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
-            .performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("storage_picker_sources").performClick()
+        val target = hasText(vaultName) and hasClickAction() and !hasSetTextAction()
+        compose.onNodeWithTag("storage_picker_list").performScrollToNode(target)
+        compose.onNode(target).performClick()
         Espresso.pressBack()
         compose.waitUntil(15_000) { compose.onAllNodesWithText(text(R.string.vault_select_storage)).fetchSemanticsNodes().isEmpty() }
         // The selector's visible summary confirms the editor now owns only this MDBX target.

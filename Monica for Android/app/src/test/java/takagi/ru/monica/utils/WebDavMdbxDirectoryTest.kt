@@ -8,7 +8,6 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,10 +39,28 @@ class WebDavMdbxDirectoryTest {
             val firstCount = server.requestCount
             source.ensureDirectoryPath(path)
             assertEquals("Repeated segment uploads must reuse verified parents", firstCount, server.requestCount)
-            assertTrue("Existing directories should need at most one request per level", firstCount <= 5)
+            assertEquals("An existing deep directory only needs its own probe", 1, firstCount)
         } finally {
             server.shutdown()
         }
+    }
+
+    @Test
+    fun createsOnlyTheMissingSuffixStartingAtItsVerifiedParent() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(directory("/dav/existing"))
+        server.enqueue(MockResponse().setResponseCode(201))
+        server.enqueue(MockResponse().setResponseCode(201))
+        server.start()
+        try {
+            source(server).ensureDirectoryPath("existing/new/segments")
+            assertEquals(listOf(
+                "PROPFIND /dav/existing/new/segments", "PROPFIND /dav/existing/new", "PROPFIND /dav/existing",
+                "MKCOL /dav/existing/new", "MKCOL /dav/existing/new/segments",
+            ), List(server.requestCount) { server.takeRequest().let { "${it.method} ${it.path}" } })
+        } finally { server.shutdown() }
     }
 
     @Test

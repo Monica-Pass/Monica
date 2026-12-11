@@ -11,6 +11,7 @@ import java.io.File
 import java.util.Date
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -420,7 +421,7 @@ class Mdbx2RealWebDavInstrumentedTest {
         databaseDao: takagi.ru.monica.data.LocalMdbxDatabaseDao,
         databaseB: Long,
         reopenedB: Mdbx2Repository,
-        receiveAutomaticWorkerEdits: suspend () -> Unit,
+        receiveAutomaticWorkerEdits: suspend () -> Mdbx2RemoteSyncReport,
     ) {
         val work = androidx.work.WorkManager.getInstance(context)
         databaseIds.forEach { work.cancelUniqueWork("mdbx-auto-$it").result.get() }
@@ -441,10 +442,12 @@ class Mdbx2RealWebDavInstrumentedTest {
             })
             val previousJobs = work.getWorkInfosForUniqueWork("mdbx-auto-$databaseA").get().map { it.id }.toSet()
             repositoryA.upsertPassword(passwordEntry.copy(id = 849999L, title = "Automatic delivery"))
-            kotlinx.coroutines.withTimeout(30_000L) {
-                while (work.getWorkInfosForUniqueWork("mdbx-auto-$databaseA").get()
-                    .none { it.id !in previousJobs && it.state == androidx.work.WorkInfo.State.RUNNING }) {
-                    kotlinx.coroutines.delay(50)
+            // The foreground path can start before the durable worker's initial delay.
+            // The coordinator observes the actual sync in either case.
+            val target = takagi.ru.monica.sync.SyncTarget.MdbxVault(databaseA)
+            withTimeout(30_000L) {
+                takagi.ru.monica.sync.SyncTaskRunner.observe(target).first {
+                    it?.phase == takagi.ru.monica.sync.SyncPhase.RUNNING
                 }
             }
             repositoryA.upsertPassword(passwordEntry.copy(id = 849998L, title = "Saved during upload"))
@@ -452,8 +455,11 @@ class Mdbx2RealWebDavInstrumentedTest {
             kotlinx.coroutines.withTimeout(120_000L) {
                 while (true) {
                     val jobs = work.getWorkInfosForUniqueWork("mdbx-auto-$databaseA").get().filter { it.id !in previousJobs }
+                    val imported = room.passwordEntryDao().getByMdbxDatabaseIdSync(databaseA)
                     if (jobs.any { it.state == androidx.work.WorkInfo.State.SUCCEEDED } &&
-                        jobs.none { !it.state.isFinished }) break
+                        jobs.none { !it.state.isFinished } &&
+                        databaseDao.getDatabaseById(databaseA)?.lastSyncStatus == MdbxSyncStatus.IN_SYNC.name &&
+                        imported.any { it.title == "Saved during upload" }) break
                     kotlinx.coroutines.delay(250)
                 }
             }
@@ -464,11 +470,16 @@ class Mdbx2RealWebDavInstrumentedTest {
                     vault.hasExternalBlob(sourceBlob.blobId, requireNotNull(sourceBlob.totalSize))
                 })
             assertEquals(MdbxSyncStatus.IN_SYNC.name, databaseDao.getDatabaseById(databaseA)?.lastSyncStatus)
-            receiveAutomaticWorkerEdits()
-            assertTrue("An edit during the running upload must also arrive",
-                reopenedB.readStoredEntries(databaseB).any { it.title == "Saved during upload" && !it.deleted })
-            assertTrue("Other replica must receive the automatically uploaded edit",
-                reopenedB.readStoredEntries(databaseB).any { it.title == "Automatic delivery" && !it.deleted })
+            val expected = setOf("Automatic delivery", "Saved during upload")
+            fun observed(entries: List<MdbxStoredVaultEntry>) =
+                entries.filter { !it.deleted && it.title in expected }.map { it.title }.toSet()
+            assertEquals("Both edits must exist in the sender's native vault", expected,
+                observed(repositoryA.readStoredEntries(databaseA)))
+            val received = receiveAutomaticWorkerEdits()
+            assertEquals("Other replica after automatic delivery: downloaded=${received.downloadedSegments}, " +
+                "applied=${received.appliedCommits}, skipped=${received.skippedCommits}, " +
+                "blocked=${received.blockedStreams}, conflicts=${received.conflicts}", expected,
+                observed(reopenedB.readStoredEntries(databaseB)))
         } finally {
             if (!previouslyUnlocked) takagi.ru.monica.security.SessionManager.markLocked()
         }

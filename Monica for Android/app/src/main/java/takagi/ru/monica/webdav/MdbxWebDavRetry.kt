@@ -15,7 +15,9 @@ internal class MdbxWebDavRetry(
     // restart the retry allowance and repeatedly hit the same throttled host.
     private var retries = 0
     private var waited = 0L
-    suspend fun <T> run(operation: suspend () -> T): T {
+    private var retriedDisconnect = false
+
+    suspend fun <T> run(recheckAfterDisconnect: Boolean = false, operation: suspend () -> T): T {
         while (true) {
             currentCoroutineContext().ensureActive()
             try {
@@ -24,7 +26,16 @@ internal class MdbxWebDavRetry(
                 throw cancelled
             } catch (error: Exception) {
                 val classified = WebDavErrorClassifier.classify(error)
-                if (classified.kind != WebDavErrorKind.RateLimited || retries >= 2) throw error
+                if (retries >= 2) throw error
+                if (classified.kind != WebDavErrorKind.RateLimited) {
+                    // Only metadata operations opt in. Directory creation starts with a fresh
+                    // PROPFIND, so a lost MKCOL reply never implies another MKCOL is needed.
+                    val cause = classified.cause
+                    if (!recheckAfterDisconnect || retriedDisconnect ||
+                        !(cause is java.net.SocketException || cause is java.net.SocketTimeoutException ||
+                          cause is java.net.UnknownHostException || cause is java.io.EOFException)) throw error
+                    retriedDisconnect = true
+                }
                 val backoff = maxOf(classified.retryAfterMillis ?: 0L, remainingBackoff(host), 1_000L)
                 // Never shorten Retry-After or park an interactive sync for an unbounded period.
                 if (backoff > 30_000L - waited) throw error

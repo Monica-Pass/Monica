@@ -9,30 +9,44 @@ import com.thegrizzlylabs.sardineandroid.DavResource
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
 import com.thegrizzlylabs.sardineandroid.impl.SardineException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.webdav.WebDavCredentials
 import takagi.ru.monica.webdav.WebDavGateway
 import takagi.ru.monica.webdav.WebDavErrorClassifier
 import takagi.ru.monica.webdav.WebDavErrorKind
-import takagi.ru.monica.webdav.WebDavConditionalWriter
+import takagi.ru.monica.webdav.WebDavMdbxObjectTransfer
+import takagi.ru.monica.webdav.MdbxWebDavRetry
 import takagi.ru.monica.webdav.WebDavPreconditionException
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.TimeUnit
 
 class WebDavMdbxFileSource internal constructor(
     private val serverUrl: String,
     private val username: String,
     private val password: String,
-    private val strings: StringResolver
+    private val strings: StringResolver,
+    private val metadataRetry: MdbxWebDavRetry = MdbxWebDavRetry(WebDavGateway.hostOf(serverUrl))
 ) : MdbxFileSource {
 
     private val normalizedServerUrl = serverUrl.trim().trimEnd('/')
     private val credentials = WebDavCredentials(username, password)
     private val httpClient by lazy { WebDavGateway.buildHttpClient(credentials, normalizedServerUrl) }
     private val sardine: OkHttpSardine by lazy { OkHttpSardine(httpClient) }
-    private val conditionalWriter by lazy { WebDavConditionalWriter(httpClient) }
+    // Populated sync directories can take longer to list than the gateway's connection probe.
+    // The transport owns retries: after a lost MKCOL response it checks the directory first.
+    private val directories by lazy {
+        OkHttpSardine(httpClient.newBuilder()
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(45, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
+            .build())
+    }
+    private val objectTransfer by lazy { WebDavMdbxObjectTransfer(httpClient) }
     // One source lives for one sync transport. Segment/blob uploads share these parents.
     private val verifiedDirectories = mutableSetOf<String>()
 
@@ -47,7 +61,7 @@ class WebDavMdbxFileSource internal constructor(
             val targetUrl = WebDavKeePassFileSource.buildRemoteUrl(
                 normalizedServerUrl, path
             )
-            val resources: List<DavResource> = sardine.list(targetUrl)
+            val resources: List<DavResource> = directories.list(targetUrl)
             resources.filterNot { it.name == "." || it.name == ".." ||
                 WebDavUrlBuilder.isCollectionItself(targetUrl, it.href?.toString())
             }.map { resource ->
@@ -82,7 +96,7 @@ class WebDavMdbxFileSource internal constructor(
             throw IOException(strings.get(R.string.cloud_message_folder_exists_path, sanitizedName))
         }
 
-        sardine.createDirectory(targetUrl)
+        directories.createDirectory(targetUrl)
         FileSourceEntry(
             name = sanitizedName,
             path = targetPath,
@@ -142,9 +156,8 @@ class WebDavMdbxFileSource internal constructor(
         check(parent.exists() || parent.mkdirs()) { strings.get(R.string.cloud_message_download_directory_create) }
         val temporary = File.createTempFile(".mdbx-download-", ".tmp", parent)
         try {
-            sardine.get(targetUrl).use { input ->
-                temporary.outputStream().use { output -> input.copyTo(output) }
-            }
+            objectTransfer.download(targetUrl, temporary)
+            currentCoroutineContext().ensureActive()
             try {
                 Files.move(
                     temporary.toPath(),
@@ -168,7 +181,7 @@ class WebDavMdbxFileSource internal constructor(
         if (normalizedPath.isBlank()) return@withContext null
         val targetUrl = WebDavKeePassFileSource.buildRemoteUrl(normalizedServerUrl, normalizedPath)
         val direct = try {
-            sardine.list(targetUrl, 0)
+            directories.list(targetUrl, 0)
         } catch (error: IOException) {
             if (isNotFound(error)) return@withContext null
             throw error
@@ -180,7 +193,7 @@ class WebDavMdbxFileSource internal constructor(
         val resource = directMatch ?: run {
             val parentPath = WebDavKeePassFileSource.parentPathOf(normalizedPath, strings = strings)
             val parentUrl = WebDavMdbxSourceUrl(normalizedServerUrl, parentPath)
-            listOrEmptyWhenNotFound { sardine.list(parentUrl) }
+            listOrEmptyWhenNotFound { directories.list(parentUrl) }
                 .firstOrNull { it.name.equals(normalizedPath.substringAfterLast('/'), ignoreCase = true) }
         } ?: return@withContext null
         FileSourceEntry(
@@ -211,13 +224,17 @@ class WebDavMdbxFileSource internal constructor(
         val normalizedPath = WebDavKeePassFileSource.normalizeOptionalRemotePath(path)
         require(normalizedPath.isNotBlank()) { strings.get(R.string.cloud_message_filename_required) }
         val parentPath = WebDavKeePassFileSource.parentPathOf(normalizedPath, strings = strings)
-        if (parentPath.isNotBlank()) ensureDirectoryPathExists(parentPath)
         val targetUrl = WebDavKeePassFileSource.buildRemoteUrl(normalizedServerUrl, normalizedPath)
         // Some providers (including Jianguoyun) ignore conditional PUT headers.
         // Keep the preflight to protect known immutable content / stale versions;
         // headers still protect the race on providers that implement them. This
         // cannot promise atomic conditional replacement on an incompatible server.
-        val existing = statPath(normalizedPath)
+        // These probes are safe to repeat before any file bytes are sent. They share
+        // the transport's retry budget; a lost PUT acknowledgment is handled separately.
+        val existing = metadataRetry.run(recheckAfterDisconnect = true) {
+            if (parentPath.isNotBlank()) ensureDirectoryPathExists(parentPath)
+            statPath(normalizedPath)
+        }
         if (mode == MdbxRemoteWriteMode.CREATE_ONLY && existing != null) {
             if (isSameImmutableContent(normalizedPath, existing, source)) return@withContext existing
             throw IOException(strings.get(R.string.cloud_message_immutable_differs_path, normalizedPath))
@@ -231,10 +248,10 @@ class WebDavMdbxFileSource internal constructor(
         }
         // A postflight can fail after a durable upload and falsely report failure.
         val etag = try {
-            conditionalWriter.write(targetUrl, source, mode, expectedVersion)
+            objectTransfer.write(targetUrl, source, mode, expectedVersion)
         } catch (error: WebDavPreconditionException) {
             if (mode == MdbxRemoteWriteMode.CREATE_ONLY) {
-                val raced = statPath(normalizedPath)
+                val raced = metadataRetry.run(recheckAfterDisconnect = true) { statPath(normalizedPath) }
                 if (raced != null && isSameImmutableContent(normalizedPath, raced, source)) {
                     return@withContext raced
                 }
@@ -285,33 +302,39 @@ class WebDavMdbxFileSource internal constructor(
      * Skips directories that already exist.
      */
     private fun ensureDirectoryPathExists(path: String) = synchronized(verifiedDirectories) {
-        val segments = path.split("/").filter { it.isNotBlank() }
-        var accumulatedPath = ""
-        for (segment in segments) {
-            accumulatedPath = if (accumulatedPath.isEmpty()) segment else "$accumulatedPath/$segment"
-            if (accumulatedPath in verifiedDirectories) continue
-            val dirUrl = WebDavKeePassFileSource.buildRemoteUrl(normalizedServerUrl, accumulatedPath)
-            try {
-                if (!directoryExists(dirUrl)) {
-                    try {
-                        sardine.createDirectory(dirUrl)
-                    } catch (error: SardineException) {
-                        // Another client may have created it after our 404. Only
-                        // this collision warrants a probe; preserve service/auth errors.
-                        if (error.statusCode != 405 || !directoryExists(dirUrl)) throw error
-                    }
+        val missing = mutableListOf<String>()
+        var parent = path
+        try {
+            // In normal use most of the path already exists. Check the target first,
+            // walking up only for 404s, then create the missing directories in order.
+            while (parent.isNotEmpty() && parent !in verifiedDirectories) {
+                val url = WebDavKeePassFileSource.buildRemoteUrl(normalizedServerUrl, parent)
+                if (directoryExists(url)) {
+                    verifiedDirectories.add(parent)
+                    break
                 }
-                verifiedDirectories.add(accumulatedPath)
-            } catch (error: IOException) {
-                verifiedDirectories.clear()
-                throw error
+                missing += parent
+                parent = parent.substringBeforeLast('/', "")
             }
+            for (directory in missing.asReversed()) {
+                val url = WebDavKeePassFileSource.buildRemoteUrl(normalizedServerUrl, directory)
+                try {
+                    directories.createDirectory(url)
+                } catch (error: SardineException) {
+                    // Another client may have created it since our 404.
+                    if (error.statusCode != 405 || !directoryExists(url)) throw error
+                }
+                verifiedDirectories.add(directory)
+            }
+        } catch (error: IOException) {
+            verifiedDirectories.clear()
+            throw error
         }
     }
 
     private fun directoryExists(url: String): Boolean {
         val resources = try {
-            sardine.list(url, 0)
+            directories.list(url, 0)
         } catch (error: IOException) {
             if (isNotFound(error)) return false
             throw error
@@ -329,7 +352,7 @@ class WebDavMdbxFileSource internal constructor(
 
     private fun webDavPathExists(targetUrl: String): Boolean {
         return try {
-            sardine.list(targetUrl, 1)
+            directories.list(targetUrl, 1)
             true
         } catch (error: Throwable) {
             if (isNotFound(error)) false else throw error

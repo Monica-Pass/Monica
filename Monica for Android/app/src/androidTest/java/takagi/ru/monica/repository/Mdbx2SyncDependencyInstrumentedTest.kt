@@ -187,6 +187,68 @@ class Mdbx2SyncDependencyInstrumentedTest {
         }
     }
 
+    @Test
+    fun editAfterReceivingAConflictReachesAFreshReplica() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val room = PasswordDatabase.getDatabase(context)
+        val dao = room.localMdbxDatabaseDao()
+        val security = SecurityManager(context)
+        val repo = Mdbx2Repository(context, dao, security)
+        val state = MdbxSyncStateStore(room.mdbxSyncStateDao())
+        val dir = File(context.filesDir, "mdbx2").apply { mkdirs() }
+        val scratch = File(context.cacheDir, "conflict-parent-${UUID.randomUUID()}").apply { mkdirs() }
+        val transport = FixtureTransport()
+        val remote = "conflict-parent/vault.mdbx"
+        val password = "synthetic-conflict-history"
+        val shared = UUID.randomUUID().toString()
+        val copies = List(3) { File(dir, "${UUID.randomUUID()}.mdbx") }
+        val ids = mutableListOf<Long>()
+        fun coordinator() = Mdbx2RemoteSyncCoordinator(scratch, Mdbx2RepositorySyncSessionProvider(repo), state)
+        suspend fun register(file: File): Long = dao.insertDatabase(LocalMdbxDatabase(
+            name = "Conflict parent fixture", filePath = file.absolutePath, workingCopyPath = file.absolutePath,
+            engineType = MdbxEngineType.RUST_MDBX2.name, sourceType = MdbxSourceType.LOCAL_INTERNAL.name,
+            storageLocation = MdbxStorageLocation.INTERNAL.name, encryptedPassword = security.encryptData(password)
+        )).also(ids::add)
+        suspend fun write(id: Long, command: MdbxWriteCommand) = repo.withVaultForSync(id) { _, vault ->
+            vault.executeWriteOperation(UUID.randomUUID().toString(), "conflict-fixture", listOf(command))
+        }
+        Mdbx2NativeRuntime.ensureLoaded()
+        try {
+            createVaultWithTigaMode(copies[0].absolutePath, password, "fixture", MdbxTigaMode.SKY).close()
+            val a = register(copies[0])
+            write(a, MdbxWriteCommand.CreateProject(shared, "Original"))
+            coordinator().publishBootstrap(a, remote, transport)
+            suspend fun openCopy(file: File): Long {
+                coordinator().downloadBootstrapTo(remote, transport, file)
+                return register(file).also { coordinator().registerDownloadedBootstrap(it, remote) }
+            }
+            val b = openCopy(copies[1])
+            write(a, MdbxWriteCommand.RenameProject(shared, "Name from A"))
+            write(b, MdbxWriteCommand.RenameProject(shared, "Name from B"))
+            write(b, MdbxWriteCommand.CreateProject(UUID.randomUUID().toString(), "Before conflict"))
+            coordinator().synchronize(a, remote, transport)
+            val receive = coordinator().synchronize(b, remote, transport)
+            assertTrue("The native apply must record the divergent edit", receive.conflicts > 0)
+            write(b, MdbxWriteCommand.CreateProject(UUID.randomUUID().toString(), "After conflict"))
+            assertTrue(coordinator().synchronize(b, remote, transport).uploadedSegments > 0)
+
+            val cold = openCopy(copies[2])
+            val replay = coordinator().synchronize(cold, remote, transport)
+            val titles = repo.withReadVaultForSync(cold) { _, vault ->
+                vault.listCollectionSummaries(20u, null).items.map { it.title }
+            }
+            assertTrue("Missing later edit; blocked streams: ${replay.blockedStreams}; titles: $titles",
+                titles.containsAll(listOf("Before conflict", "After conflict")))
+            assertEquals(0, replay.blockedStreams)
+            assertTrue("The original conflict must still be reviewable", repo.listConflicts(b).isNotEmpty())
+        } finally {
+            ids.forEach { Mdbx2NativeReadSessions.invalidate(it); state.delete(it); dao.deleteDatabaseById(it) }
+            copies.filter(File::exists).forEach { repo.deleteOwnedVaultFile(it) }
+            check(scratch.canonicalFile.parentFile == context.cacheDir.canonicalFile)
+            scratch.deleteRecursively()
+        }
+    }
+
     private class FixtureTransport : MdbxRemoteTransport {
         private val files = linkedMapOf<String, ByteArray>()
         val segmentReads = mutableMapOf<String, Int>()
