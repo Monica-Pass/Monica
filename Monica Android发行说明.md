@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 精简「密码列表自定义」的开关标题和说明，路径与返回设置只显示标题。
 - Android 系统自动填充下拉菜单改用紧凑卡片组；新密码栏可打开新版强密码弹窗，查看、重新生成、复制或使用密码。
 - 「选择存储位置」的数据库列表可平滑展开和收起，切换时保持弹窗原位；减少动画时直接切换。
 - [#206](https://github.com/Monica-Pass/Monica/issues/206)：创建通行密钥时，关闭主密码验证后可以重试或取消。已验证的保存请求遇到页面重建会取消；网站明确排除已有密钥时，不会再创建一把。
@@ -22,6 +23,7 @@
 
 ## English
 
+- Shortened the labels and descriptions in Password List Customization.
 - The Android autofill dropdown uses compact grouped rows. The strong password dialog shows strength and lets you reveal, regenerate, copy or use the password.
 - The database list now expands and collapses smoothly inside the storage picker. It switches instantly when animations are reduced.
 - [#206](https://github.com/Monica-Pass/Monica/issues/206): Passkey creation can be retried or cancelled after dismissing password verification. Recreating the screen during a verified save cancels that request. Registration now respects the site’s list of excluded credentials.
