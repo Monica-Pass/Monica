@@ -70,6 +70,14 @@ interface PasskeyDao {
      */
     @Query("SELECT * FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (rp_id = :rpId) ORDER BY last_used_at DESC")
     suspend fun getPasskeysByRpIdSync(rpId: String): List<PasskeyEntry>
+
+    /** Registration needs only public IDs. A reference without a signing key is not a registration. */
+    @Query("""
+        SELECT credential_id FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER
+        AND lower(rtrim(trim(rp_id), '.')) IN (:rpIds)
+        AND sync_status != 'REFERENCE' AND private_key_alias != ''
+    """)
+    suspend fun getRegistrationCredentialIds(rpIds: List<String>): List<String>
     
     /**
      * 搜索 Passkey（按域名、用户名、显示名搜索）

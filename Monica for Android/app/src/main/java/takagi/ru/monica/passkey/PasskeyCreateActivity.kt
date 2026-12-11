@@ -7,7 +7,9 @@ import takagi.ru.monica.security.showSecureStorageBlocked
 import takagi.ru.monica.security.launchWithSecureStorage
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import androidx.room.withTransaction
 import android.content.Context
 import takagi.ru.monica.utils.LocaleHelper
 import takagi.ru.monica.utils.StartupLanguageCache
@@ -154,11 +156,13 @@ class PasskeyCreateActivity : FragmentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("hardware_registration_busy", hardwareBusy)
+        outState.putBoolean(STATE_SAVING, createPhase == CreatePhase.SAVING)
         super.onSaveInstanceState(outState)
     }
     
     companion object {
         private const val TAG = "PasskeyCreateActivity"
+        private const val STATE_SAVING = "software_registration_saving"
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
         
         // Monica authenticator AAGUID.
@@ -218,10 +222,21 @@ class PasskeyCreateActivity : FragmentActivity() {
     private val showMasterPasswordDialog = mutableStateOf(false)
     
     // 存储待处理的请求数据
-    private var nativeCreateStopped = false
-    private var creatingCredential = false
+    private enum class CreatePhase { IDLE, VERIFYING, SAVING }
+    private var createPhase by mutableStateOf(CreatePhase.IDLE)
+    private var verificationAttempt = 0
+    @Volatile private var nativeCreateStopped = false
+
+    private fun endVerification() {
+        if (createPhase != CreatePhase.VERIFYING) return
+        ++verificationAttempt
+        showMasterPasswordDialog.value = false
+        createPhase = CreatePhase.IDLE
+    }
+
     override fun onStop() {
-        if (creatingCredential) nativeCreateStopped = true
+        if (createPhase == CreatePhase.SAVING) nativeCreateStopped = true
+        endVerification()
         super.onStop()
     }
     private var pendingRequestJson: String = ""
@@ -255,6 +270,12 @@ class PasskeyCreateActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A replacement Activity cannot deliver the old instance's pending write.
+        // Return a cancellation instead of offering to register a second key.
+        if (savedInstanceState?.getBoolean(STATE_SAVING) == true) {
+            cancelCreate()
+            return
+        }
         lifecycleScope.launch {
             HardwarePasskeyPreferences.observe(this@PasskeyCreateActivity).collect {
                 updateHardwareDiscovery()
@@ -503,6 +524,7 @@ class PasskeyCreateActivity : FragmentActivity() {
                 }
 
                 PasskeyCreateScreen(
+                    isCreating = createPhase != CreatePhase.IDLE,
                     rpId = rpId,
                     rpName = parseRpName(requestJson, rpId),
                     userName = userName,
@@ -588,14 +610,7 @@ class PasskeyCreateActivity : FragmentActivity() {
                     },
                     onCancel = {
                         repository.logAudit("PASSKEY_CREATE_CANCELLED", rpId)
-                        // 用户取消，使用 PendingIntentHandler 设置取消异常
-                        val resultIntent = Intent()
-                        PendingIntentHandler.setCreateCredentialException(
-                            resultIntent,
-                            CreateCredentialCancellationException("User cancelled")
-                        )
-                        setResult(Activity.RESULT_OK, resultIntent)
-                        finish()
+                        cancelCreate()
                     }
                 )
 
@@ -631,26 +646,31 @@ class PasskeyCreateActivity : FragmentActivity() {
                 )
 
                 if (showMasterPasswordDialog.value) {
+                    val attemptAtOpen = remember { verificationAttempt }
                     val requestAtOpen = remember { pendingRequestJson }
                     val targetAtOpen = remember { listOf(pendingBoundPasswordId, pendingCategoryId,
                         pendingKeepassDatabaseId, pendingKeepassGroupPath, pendingBitwardenVaultId,
                         pendingBitwardenFolderId, pendingMdbxDatabaseId, pendingMdbxFolderId) }
                     SecondaryPasswordVerificationDialog(
                         manager = securityManager,
-                        onDismiss = { showMasterPasswordDialog.value = false },
+                        onDismiss = ::endVerification,
                         isRequestCurrent = {
                             !isFinishing && !isDestroyed && showMasterPasswordDialog.value &&
+                                attemptAtOpen == verificationAttempt && createPhase == CreatePhase.VERIFYING &&
                                 pendingRequestJson == requestAtOpen && targetAtOpen == listOf(
                                     pendingBoundPasswordId, pendingCategoryId, pendingKeepassDatabaseId,
                                     pendingKeepassGroupPath, pendingBitwardenVaultId, pendingBitwardenFolderId,
                                     pendingMdbxDatabaseId, pendingMdbxFolderId)
                         },
                         onSuccess = { generation ->
+                            if (attemptAtOpen != verificationAttempt || createPhase != CreatePhase.VERIFYING) return@SecondaryPasswordVerificationDialog
                             if (securityManager.isDataReadCurrent(generation)) {
                                 showMasterPasswordDialog.value = false
                                 repository.logAudit("PASSKEY_CREATE_MASTER_PASSWORD_SUCCESS", pendingRpId)
                                 recordPasskeyEvent(stage = "master_password_success")
                                 createPasskey(requestAtOpen, pendingRpId, pendingUserName, pendingUserDisplayName)
+                            } else {
+                                endVerification()
                             }
                         },
                     )
@@ -671,11 +691,23 @@ class PasskeyCreateActivity : FragmentActivity() {
         null
     }
 
+    private fun cancelCreate() {
+        endVerification()
+        val result = Intent()
+        PendingIntentHandler.setCreateCredentialException(result, CreateCredentialCancellationException())
+        setResult(Activity.RESULT_OK, result)
+        finish()
+    }
+
     private fun requestBiometricAuth() {
+        if (createPhase != CreatePhase.IDLE || isFinishing || isDestroyed || hardwareBusy) return
+        val masterPasswordSet = masterPasswordSetForCurrentRequest() ?: return
+        val attempt = ++verificationAttempt
+        createPhase = CreatePhase.VERIFYING
+        fun current() = createPhase == CreatePhase.VERIFYING && attempt == verificationAttempt && !isFinishing && !isDestroyed
         repository.logAudit("PASSKEY_CREATE_BIOMETRIC_REQUESTED", pendingRpId)
         recordPasskeyEvent(stage = "biometric_requested")
 
-        val masterPasswordSet = masterPasswordSetForCurrentRequest() ?: return
         if (!biometricHelper.isBiometricAvailable() && masterPasswordSet) {
             recordPasskeyEvent(stage = "biometric_unavailable")
             showMasterPasswordDialog.value = true
@@ -687,12 +719,14 @@ class PasskeyCreateActivity : FragmentActivity() {
             title = getString(R.string.biometric_title_passkey_create),
             subtitle = getString(R.string.biometric_subtitle_passkey_create, pendingRpId),
             negativeButtonText = getString(R.string.cancel),
-            onSuccess = {
+            onSuccess = success@{
+                if (!current()) return@success
                 repository.logAudit("PASSKEY_CREATE_BIOMETRIC_SUCCESS", pendingRpId)
                 recordPasskeyEvent(stage = "biometric_success")
                 createPasskey(pendingRequestJson, pendingRpId, pendingUserName, pendingUserDisplayName)
             },
             onError = biometricError@ { errorCode, errString ->
+                if (!current()) return@biometricError
                 repository.logAudit("PASSKEY_CREATE_BIOMETRIC_FAILED", 
                     "$pendingRpId|error=$errorCode|$errString")
                 Log.e(TAG, "Biometric auth failed: $errorCode - $errString")
@@ -715,7 +749,8 @@ class PasskeyCreateActivity : FragmentActivity() {
                 setResult(Activity.RESULT_OK, resultIntent)
                 finish()
             },
-            onCancel = {
+            onCancel = cancel@{
+                if (!current()) return@cancel
                 repository.logAudit("PASSKEY_CREATE_BIOMETRIC_CANCELLED", pendingRpId)
                 Log.d(TAG, "Biometric auth cancelled by user")
                 recordPasskeyEvent(
@@ -723,14 +758,7 @@ class PasskeyCreateActivity : FragmentActivity() {
                     errorType = "CreateCredentialCancellationException",
                     errorMessage = "User cancelled",
                 )
-                // 用户取消，使用 PendingIntentHandler 设置取消异常
-                val resultIntent = Intent()
-                PendingIntentHandler.setCreateCredentialException(
-                    resultIntent,
-                    CreateCredentialCancellationException("User cancelled")
-                )
-                setResult(Activity.RESULT_OK, resultIntent)
-                finish()
+                cancelCreate()
             }
         )
     }
@@ -789,8 +817,8 @@ class PasskeyCreateActivity : FragmentActivity() {
         userName: String,
         userDisplayName: String
     ) {
-        if (creatingCredential || isFinishing || isDestroyed) return
-        creatingCredential = true
+        if (createPhase != CreatePhase.VERIFYING || isFinishing || isDestroyed) return
+        createPhase = CreatePhase.SAVING
         val generation = SecurityManager.dataReadGeneration.value
         val lock = takagi.ru.monica.security.SessionManager.lockGeneration.value
         val authorized = { !nativeCreateStopped && !isFinishing && !isDestroyed && pendingRequestJson == requestJson &&
@@ -799,6 +827,8 @@ class PasskeyCreateActivity : FragmentActivity() {
         var nativeCreation = false
         var createdCredentialIdForRollback: String? = null
         var boundPasswordIdForRollback: Long? = null
+        var localAttempt: PasskeyEntry? = null
+        var returned = false
         try {
             recordPasskeyEvent(
                 stage = "create_started",
@@ -806,6 +836,8 @@ class PasskeyCreateActivity : FragmentActivity() {
                 rpId = rpId,
             )
             val json = JSONObject(requestJson)
+            PasskeyRegistrationExclusions.check(json, rpId, database.passkeyDao()::getRegistrationCredentialIds)
+            check(authorized())
             
             // 解析用户 ID
             val userJson = json.optJSONObject("user")
@@ -930,7 +962,19 @@ class PasskeyCreateActivity : FragmentActivity() {
             
             // 在协程中保存
             nativeCreation = passkeyEntry.mdbxDatabaseId != null
+            localAttempt = passkeyEntry.takeIf {
+                it.keepassDatabaseId == null && it.bitwardenVaultId == null && it.mdbxDatabaseId == null
+            }
             withContext(Dispatchers.IO) {
+                if (localAttempt != null) {
+                    database.withTransaction {
+                        check(authorized())
+                        database.passkeyDao().insertCopy(passkeyEntry)
+                        addPasswordBinding(passkeyEntry)
+                        check(authorized())
+                    }
+                    return@withContext
+                }
                 val created = keepassPasskeyCreateExecutor.create(
                     passkey = passkeyEntry,
                     insertPasskey = { repository.saveCredentialRequest(it, authorized) },
@@ -941,24 +985,7 @@ class PasskeyCreateActivity : FragmentActivity() {
                 }
                 if (!nativeCreation) createdCredentialIdForRollback = credentialIdB64
                 boundPasswordIdForRollback = pendingBoundPasswordId
-
-                // 同步写入密码条目的通行密钥绑定（用于备份/恢复）
-                val boundPasswordId = pendingBoundPasswordId
-                if (boundPasswordId != null) {
-                    val passwordDao = database.passwordEntryDao()
-                    val passwordEntry = passwordDao.getPasswordEntryById(boundPasswordId)
-                    if (passwordEntry != null) {
-                        val binding = PasskeyBinding(
-                            credentialId = credentialIdB64,
-                            rpId = normalizedRpId,
-                            rpName = parseRpName(requestJson, normalizedRpId),
-                            userName = userName,
-                            userDisplayName = userDisplayName
-                        )
-                        val updatedBindings = PasskeyBindingCodec.addBinding(passwordEntry.passkeyBindings, binding)
-                        passwordDao.updatePasskeyBindings(boundPasswordId, updatedBindings)
-                    }
-                }
+                addPasswordBinding(passkeyEntry)
             }
             
             // 构建响应 JSON
@@ -992,29 +1019,25 @@ class PasskeyCreateActivity : FragmentActivity() {
                 })
             }
             
-            Log.d(TAG, "Passkey created successfully")
-            repository.logAudit("PASSKEY_CREATE_SUCCESS", 
-                "$credentialIdB64|rpId=$rpId|userName=$userName")
-            recordPasskeyEvent(
-                stage = "result_sent",
-                requestJson = requestJson,
-                rpId = normalizedRpId,
-                credentialId = credentialIdB64,
-            )
-            
-            check(authorized())
-            // 返回结果
             val credentialResponse = CreatePublicKeyCredentialResponse(responseJson.toString())
             val resultIntent = Intent()
             PendingIntentHandler.setCreateCredentialResponse(resultIntent, credentialResponse)
+            check(authorized())
             setResult(Activity.RESULT_OK, resultIntent)
+            returned = true
             finish()
+            // This measures handoff to Android. Only the RP knows whether it accepted the key.
+            runCatching {
+                repository.logAudit("PASSKEY_CREATE_SUCCESS", normalizedRpId)
+                recordPasskeyEvent(stage = "result_sent", requestJson = requestJson, rpId = normalizedRpId,
+                    credentialId = credentialIdB64)
+            }
             
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to create passkey", e)
-            if (!nativeCreation) rollbackCreatedPasskeyIfNeeded(
+            if (localAttempt == null && !nativeCreation) rollbackCreatedPasskeyIfNeeded(
                 credentialId = createdCredentialIdForRollback,
                 boundPasswordId = boundPasswordIdForRollback
             )
@@ -1034,7 +1057,42 @@ class PasskeyCreateActivity : FragmentActivity() {
             )
             setResult(Activity.RESULT_OK, resultIntent)
             finish()
+        } finally {
+            val unreturned = localAttempt
+            if (!returned && unreturned != null) withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { discardLocalAttempt(unreturned) }
+                    .onFailure { Log.e(TAG, "Could not discard interrupted local registration", it) }
+            }
         }
+        }
+    }
+
+    private suspend fun addPasswordBinding(row: PasskeyEntry) {
+        val id = row.boundPasswordId ?: return
+        val dao = database.passwordEntryDao()
+        val password = dao.getPasswordEntryById(id) ?: return
+        val binding = PasskeyBinding(row.credentialId, row.rpId, row.rpName, row.userName, row.userDisplayName)
+        dao.updatePasskeyBindings(id, PasskeyBindingCodec.addBinding(password.passkeyBindings, binding))
+    }
+
+    private suspend fun discardLocalAttempt(attempt: PasskeyEntry) {
+        val dao = database.passkeyDao()
+        database.withTransaction {
+            val row = dao.getLocalPasskeyById(attempt.credentialId)
+            if (row != null && row.privateKeyAlias == attempt.privateKeyAlias) {
+                dao.deleteByRecordId(row.id)
+                val passwords = database.passwordEntryDao()
+                row.boundPasswordId?.let { id ->
+                    val password = passwords.getPasswordEntryById(id) ?: return@let
+                    if (PasskeyBindingCodec.decodeList(password.passkeyBindings).any { it.credentialId == row.credentialId }) {
+                        passwords.updatePasskeyBindings(id, PasskeyBindingCodec.removeBinding(password.passkeyBindings, row.credentialId))
+                    }
+                }
+            }
+        }
+        // Key material lives outside Room. Leave it intact if metadata rollback didn't commit.
+        if (dao.countByPrivateKeyAlias(attempt.privateKeyAlias) == 0) {
+            PasskeyPrivateKeyStore.removeIfProtectedReference(applicationContext, attempt.privateKeyAlias)
         }
     }
 
@@ -1456,6 +1514,7 @@ class PasskeyCreateActivity : FragmentActivity() {
 
 @Composable
 private fun PasskeyCreateScreen(
+    isCreating: Boolean,
     rpId: String,
     rpName: String,
     userName: String,
@@ -1489,7 +1548,6 @@ private fun PasskeyCreateScreen(
     onCancel: () -> Unit
 ) {
     val vaultRemarks = rememberBitwardenVaultRemarks()
-    var isCreating by remember { mutableStateOf(false) }
     var showStoragePicker by remember { mutableStateOf(false) }
     var showTargetPicker by remember { mutableStateOf(false) }
     var hardwareSelected by rememberSaveable { mutableStateOf(false) }
@@ -1570,12 +1628,7 @@ private fun PasskeyCreateScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
-                        onClick = {
-                            if (hardwareSelected) onCreateHardware() else {
-                                isCreating = true
-                                onCreateDirect()
-                            }
-                        },
+                        onClick = if (hardwareSelected) onCreateHardware else onCreateDirect,
                         enabled = !isCreating && !hardwareBusy && (!hardwareSelected || hardwarePresence.available),
                         modifier = Modifier
                             .fillMaxWidth()

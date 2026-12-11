@@ -11,10 +11,15 @@ import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PublicKeyCredential
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.test.core.app.ActivityScenario
+import androidx.room.withTransaction
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import takagi.ru.monica.autofill_ng.AutofillPreferences
 import kotlinx.serialization.json.*
 import org.json.JSONArray
@@ -123,6 +128,192 @@ class CxfProviderCeremonyTest {
         val bytes = Base64.getUrlDecoder().decode(results.getString(name))
         assertEquals(32, bytes.size)
         return CxfCredentialCodec.base64Url(MessageDigest.getInstance("SHA-256").digest(bytes))
+    }
+
+    private fun withLocalRegistration(block: (String) -> Unit) {
+        ready()
+        val security = SecurityManager(context)
+        check(if (security.isMasterPasswordSet()) security.verifyMasterPassword(password) else security.setMasterPassword(password))
+        val name = "registration-" + java.util.UUID.randomUUID()
+        withFixtureProxy { block(name) }
+    }
+
+    private fun launchRegistration(name: String, exclude: String? = null): ActivityScenario<PasskeyCreateActivity> {
+        val options = JSONObject().put("challenge", CxfCredentialCodec.base64Url(ByteArray(32).also(SecureRandom()::nextBytes)))
+            .put("rp", JSONObject().put("id", rp).put("name", rp))
+            .put("user", JSONObject().put("id", "AQID").put("name", name).put("displayName", name))
+            .put("pubKeyCredParams", JSONArray("""[{"type":"public-key","alg":-7}]"""))
+        if (exclude != null) options.put("excludeCredentials", JSONArray().put(JSONObject().put("type", "public-key").put("id", exclude)))
+        val request = CreatePublicKeyCredentialRequest(options.toString())
+        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        val platform = android.service.credentials.CreateCredentialRequest(
+            android.service.credentials.CallingAppInfo(context.packageName, info), request.type, request.credentialData)
+        return ActivityScenario.launchActivityForResult(Intent(context, PasskeyCreateActivity::class.java)
+            .putExtra("android.service.credentials.extra.CREATE_CREDENTIAL_REQUEST", platform))
+    }
+
+    private fun beginRegistration() {
+        compose.waitUntil(15000) { compose.onAllNodesWithTag("passkey-create-confirm").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("passkey-create-confirm").performClick()
+        compose.waitUntil(15000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun confirmRegistration() {
+        compose.onNode(hasSetTextAction()).performTextInput(password)
+        compose.onNodeWithText(context.getString(R.string.confirm)).performClick()
+    }
+
+    private fun registrationResult(activity: ActivityScenario<PasskeyCreateActivity>): Intent {
+        compose.waitUntil(30000) { activity.state == androidx.lifecycle.Lifecycle.State.DESTROYED }
+        val result = activity.result
+        assertEquals(Activity.RESULT_OK, result.resultCode)
+        return requireNotNull(result.resultData)
+    }
+
+    private fun rowsFor(name: String) = runBlocking {
+        PasswordDatabase.getDatabase(context).passkeyDao().getAllPasskeysSync().filter { it.userName == name }
+    }
+
+    private fun registered(name: String, exclude: String? = null): JSONObject = launchRegistration(name, exclude).use {
+        beginRegistration()
+        confirmRegistration()
+        val response = PendingIntentHandler.retrieveCreateCredentialResponse(
+            PublicKeyCredential.TYPE_PUBLIC_KEY_CREDENTIAL, registrationResult(it)) as CreatePublicKeyCredentialResponse
+        JSONObject(response.registrationResponseJson)
+    }
+
+    @Test fun dismissRegistrationVerificationRestoresCreateAndCancel() = withLocalRegistration { name ->
+        launchRegistration(name).use { activity ->
+            beginRegistration()
+            compose.onNode(hasText(context.getString(R.string.cancel)) and hasAnyAncestor(isDialog())).performClick()
+            compose.waitUntil(5000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
+            assertTrue(rowsFor(name).isEmpty())
+            compose.onNodeWithTag("passkey-create-confirm").assertIsEnabled()
+            compose.onNodeWithText(context.getString(R.string.bind_password)).assertIsEnabled()
+            compose.onNodeWithText(context.getString(R.string.cancel)).assertIsEnabled().performClick()
+            val error = PendingIntentHandler.retrieveCreateCredentialException(registrationResult(activity))
+            assertTrue(error is androidx.credentials.exceptions.CreateCredentialCancellationException)
+            assertTrue(rowsFor(name).isEmpty())
+        }
+    }
+
+    @Test fun recreatedPasswordPromptRequiresFreshVerificationAndCreatesOnce() = withLocalRegistration { name ->
+        launchRegistration(name).use { activity ->
+            beginRegistration()
+            activity.recreate()
+            assertTrue(rowsFor(name).isEmpty())
+            beginRegistration()
+            confirmRegistration()
+            val response = PendingIntentHandler.retrieveCreateCredentialResponse(
+                PublicKeyCredential.TYPE_PUBLIC_KEY_CREDENTIAL, registrationResult(activity)) as CreatePublicKeyCredentialResponse
+            assertEquals(JSONObject(response.registrationResponseJson).getString("id"), rowsFor(name).single().credentialId)
+        }
+    }
+
+    @Test fun independentRequestsCanRegisterTwoUsableKeysForSameAccount() = withLocalRegistration { name ->
+        val first = registered(name)
+        val second = registered(name, CxfCredentialCodec.base64Url(ByteArray(32).also(SecureRandom()::nextBytes)))
+        val rows = rowsFor(name)
+        assertEquals(2, rows.size)
+        assertNotEquals(first.getString("id"), second.getString("id"))
+        for (response in listOf(first, second)) {
+            val row = rows.single { it.credentialId == response.getString("id") }
+            assertCeremony(row, Base64.getUrlDecoder().decode(response.getJSONObject("response").getString("publicKey")), "ordinary", false)
+        }
+    }
+
+    @Test fun recreatingAfterVerificationWhileSaveIsPendingCancelsWithoutOfferingCreateAgain() = withLocalRegistration { name ->
+        val db = PasswordDatabase.getDatabase(context)
+        launchRegistration(name).use { activity ->
+            beginRegistration()
+            runBlocking {
+                val writerHeld = CompletableDeferred<Unit>()
+                val release = CompletableDeferred<Unit>()
+                val writer = launch(Dispatchers.IO) {
+                    db.withTransaction { writerHeld.complete(Unit); withTimeout(30000) { release.await() } }
+                }
+                try {
+                    withTimeout(10000) { writerHeld.await() }
+                    val since = System.currentTimeMillis()
+                    confirmRegistration()
+                    compose.waitUntil(15000) {
+                        PasskeyValidationDiagnostics.readSummary(context).recentEvents.any {
+                            it.stage == "create_started" && it.timestamp >= since
+                        }
+                    }
+                    lateinit var original: PasskeyCreateActivity
+                    activity.onActivity { original = it; it.recreate() }
+                    compose.waitUntil(10000) { original.isDestroyed }
+                } finally { release.complete(Unit); writer.join() }
+            }
+            fun offeredAgain() = compose.onAllNodes(hasTestTag("passkey-create-confirm") and isEnabled())
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            // The replacement can finish directly in onCreate. ActivityScenario.getState()
+            // cannot represent that transient lifecycle stage; observe the actual caller result.
+            val handoff = java.util.concurrent.CompletableFuture.supplyAsync { activity.result }
+            compose.waitUntil(10000) { handoff.isDone || offeredAgain() }
+            assertFalse("Recreated verified request offered Create again", offeredAgain())
+            val result = handoff.get(10, java.util.concurrent.TimeUnit.SECONDS)
+            assertEquals(Activity.RESULT_OK, result.resultCode)
+            val error = PendingIntentHandler.retrieveCreateCredentialException(requireNotNull(result.resultData))
+            assertTrue(error is androidx.credentials.exceptions.CreateCredentialCancellationException)
+            assertTrue(rowsFor(name).isEmpty())
+            instrument.waitForIdleSync()
+        }
+    }
+
+    @Test fun finishingWithALocalRowWrittenButNoResponseDoesNotReportOrKeepARegistration() = withLocalRegistration { name ->
+        val db = PasswordDatabase.getDatabase(context)
+        launchRegistration(name).use { activity ->
+            beginRegistration()
+            val since = System.currentTimeMillis()
+            runBlocking {
+                val held = CompletableDeferred<Unit>()
+                val release = CompletableDeferred<Unit>()
+                val writer = launch(Dispatchers.IO) {
+                    db.withTransaction { held.complete(Unit); withTimeout(30000) { release.await() } }
+                }
+                try {
+                    withTimeout(10000) { held.await() }
+                    confirmRegistration()
+                    compose.waitUntil(15000) {
+                        PasskeyValidationDiagnostics.readSummary(context).recentEvents.any { it.stage == "create_started" && it.timestamp >= since }
+                    }
+                    // Hold the result dispatcher just until the independent reader sees the commit.
+                    // Finishing this Activity now cancels the caller before it can receive a key.
+                    activity.onActivity { host ->
+                        release.complete(Unit)
+                        runBlocking(Dispatchers.IO) {
+                            withTimeout(3500) {
+                                while (db.passkeyDao().getAllPasskeysSync().none { it.userName == name }) kotlinx.coroutines.delay(10)
+                            }
+                        }
+                        host.finish()
+                    }
+                } finally { release.complete(Unit); writer.join() }
+            }
+            compose.waitUntil(10000) { activity.state == androidx.lifecycle.Lifecycle.State.DESTROYED }
+            assertNull(activity.result.resultData?.let { PendingIntentHandler.retrieveCreateCredentialResponse(PublicKeyCredential.TYPE_PUBLIC_KEY_CREDENTIAL, it) })
+            compose.waitUntil(5000) { rowsFor(name).isEmpty() }
+            assertFalse(PasskeyValidationDiagnostics.readSummary(context).recentEvents.any { it.stage == "result_sent" && it.timestamp >= since })
+        }
+    }
+
+    @Test fun excludedRegisteredCredentialReturnsInvalidStateAndKeepsOriginalUsable() = withLocalRegistration { name ->
+        val first = registered(name)
+        val id = first.getString("id")
+        launchRegistration(name, id).use { activity ->
+            beginRegistration()
+            confirmRegistration()
+            val data = registrationResult(activity)
+            val error = PendingIntentHandler.retrieveCreateCredentialException(data)
+            assertTrue("Expected InvalidState and one row; got ${error?.type}, rows=${rowsFor(name).size}",
+                error is androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException &&
+                    error.domError is androidx.credentials.exceptions.domerrors.InvalidStateError)
+        }
+        val row = rowsFor(name).single()
+        assertEquals(id, row.credentialId)
+        assertCeremony(row, Base64.getUrlDecoder().decode(first.getJSONObject("response").getString("publicKey")), "ordinary", false)
     }
 
     private fun toggleNewPrf(enabled: Boolean) {

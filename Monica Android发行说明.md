@@ -4,6 +4,7 @@
 
 ## 中文
 
+- [#206](https://github.com/Monica-Pass/Monica/issues/206)：创建通行密钥时，关闭主密码验证后可以重试或取消。已验证的保存请求遇到页面重建会取消；网站明确排除已有密钥时，不会再创建一把。
 - 修复「密码」页在上次选择的 KeePass 文件夹找不到或路径对应多个文件夹时反复闪退的问题。快捷文件夹按唯一标识打开；旧选择无法确定时，可返回该数据库重新选，无需清除数据。
 - 密码详情现在逐条列出网址，点哪一条就打开哪一条。兼容导入时用换行分隔的网址，并保留单个网址路径和查询参数中的逗号。
 - 银行卡和证件详情突出显示卡号或证件号，在有效期旁标明状态，并保留顶部卡面和右下角操作栏。在「安全分析 → 银行卡与证件有效期」可分别查看已到期和 30 天内到期的卡包项目，点按即可打开详情。银行卡有效至月末；未填、长期有效或无法识别的日期不会误报。
@@ -19,6 +20,7 @@
 
 ## English
 
+- [#206](https://github.com/Monica-Pass/Monica/issues/206): Passkey creation can be retried or cancelled after dismissing password verification. Recreating the screen during a verified save cancels that request. Registration now respects the site’s list of excluded credentials.
 - Fixed a recurring crash on the Passwords page when a saved KeePass folder selection was missing or ambiguous. Folder shortcuts now keep the folder ID. If an old selection cannot be resolved, you can return to that database and select a folder again without clearing any data.
 - Password details now list each website separately and open only the one you tap. Imported lists with line breaks are supported, and commas inside URL paths and queries are preserved.
 - Card and document details highlight the card or ID number and show an expiry badge beside the date. The card face and bottom-right action bar keep their familiar layout. Security Analysis lists expired wallet items and those due within 30 days; tap a result to open its details. Cards remain valid through the last day of their expiry month. Missing, perpetual or unrecognized dates do not trigger a warning.
