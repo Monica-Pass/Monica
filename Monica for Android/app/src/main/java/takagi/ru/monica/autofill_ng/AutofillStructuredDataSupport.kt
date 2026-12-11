@@ -36,7 +36,8 @@ internal fun buildAutofillPickerRequestProfile(hints: List<String>?): AutofillPi
     val wantsBillingAddresses = hasBillingAddressHints && (normalizedHints.any { canonicalHint(it) in addressHints } ||
         (bankCardKeyHintCount == 0 && normalizedHints.none { canonicalHint(it) in identityHints }))
     val wantsStructuredItems = wantsBankCards || wantsDocuments || wantsBillingAddresses
-    val wantsPasswords = hasLoginHints || !wantsStructuredItems
+    val profile = normalizedHints.any { canonicalHint(it) in identityHints || canonicalHint(it).startsWith("tel-") }
+    val wantsPasswords = (hasLoginHints && !profile) || !wantsStructuredItems
 
     return AutofillPickerRequestProfile(
         wantsPasswords = wantsPasswords,

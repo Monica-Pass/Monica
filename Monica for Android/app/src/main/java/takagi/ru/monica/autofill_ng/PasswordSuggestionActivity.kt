@@ -111,6 +111,10 @@ class PasswordSuggestionActivity : ComponentActivity() {
         
         lifecycleScope.launch {
             try {
+                val ids = passwordFieldIds.orEmpty()
+                val prepared = AutofillTextRule.prepare(ids, ids.map { "new-password" }, intent.getIntegerArrayListExtra("text_rules"),
+                    ids.associateWith { password }, AutofillTypedValues.fromIntent(intent))
+                if (prepared.isEmpty()) { setResult(Activity.RESULT_CANCELED); return@launch }
                 if (!saveUsedPassword(password)) return@launch
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && passwordFieldIds != null && passwordFieldIds!!.isNotEmpty()) {

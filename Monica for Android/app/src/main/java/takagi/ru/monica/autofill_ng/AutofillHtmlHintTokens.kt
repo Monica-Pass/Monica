@@ -44,6 +44,7 @@ internal object AutofillHtmlHintTokens {
             "cc-exp" -> "CREDIT_CARD_EXPIRATION_DATE"
             "cc-exp-month" -> "CREDIT_CARD_EXPIRATION_MONTH"
             "cc-exp-year" -> "CREDIT_CARD_EXPIRATION_YEAR"
+            "identity-number", "document-number", "passport-number", "license-number", "ssn" -> "IDENTITY_NUMBER"
             "one-time-code" -> "OTP_CODE"
             else -> return null
         }

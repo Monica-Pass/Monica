@@ -18,6 +18,7 @@ data class FilledPartition(
     val filledItems: List<FilledItem>,
     val inlinePresentationSpec: InlinePresentationSpec?,
     val requiresAuthentication: Boolean = false,
+    val codeOnSelection: Boolean = false,
 )
 
 data class FilledItem(

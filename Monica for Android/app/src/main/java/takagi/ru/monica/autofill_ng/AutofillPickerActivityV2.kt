@@ -223,6 +223,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     putString("captured_password", args.capturedPassword)
                     putParcelableArrayList("autofill_ids", args.autofillIds)
                     putStringArrayList("autofill_hints", args.autofillHints)
+                    putIntegerArrayList("text_rules", args.textRules)
                     putLongArray("suggested_ids", args.suggestedPasswordIds)
                     putBoolean("save_mode", args.isSaveMode)
                     putString("signature", args.fieldSignatureKey)
@@ -250,6 +251,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     capturedPassword = bundle.getString("captured_password"),
                     autofillIds = bundle.getParcelableArrayList("autofill_ids"),
                     autofillHints = bundle.getStringArrayList("autofill_hints"),
+                    textRules = bundle.getIntegerArrayList("text_rules"),
                     suggestedPasswordIds = bundle.getLongArray("suggested_ids"),
                     isSaveMode = bundle.getBoolean("save_mode", false),
                     fieldSignatureKey = bundle.getString("signature"),
@@ -339,12 +341,13 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         val rememberLastFilled: Boolean = true,
         val isWebView: Boolean = false,
         val refreshLoginSuggestions: Boolean = false,
+        val textRules: ArrayList<Int>? = null,
     ) : Parcelable {
         internal fun isSameRequestAs(other: Args): Boolean =
             applicationId == other.applicationId && webDomain == other.webDomain && webScheme == other.webScheme &&
                 interactionIdentifier == other.interactionIdentifier && interactionIdentifierAliases == other.interactionIdentifierAliases &&
                 capturedUsername == other.capturedUsername && capturedPassword == other.capturedPassword &&
-                autofillIds == other.autofillIds && autofillHints == other.autofillHints &&
+                autofillIds == other.autofillIds && autofillHints == other.autofillHints && textRules == other.textRules &&
                 suggestedPasswordIds.contentEquals(other.suggestedPasswordIds) &&
                 fieldSignatureKey == other.fieldSignatureKey && responseAuthMode == other.responseAuthMode &&
                 isSaveMode == other.isSaveMode && saveEnabled == other.saveEnabled &&
@@ -1057,7 +1060,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                             "Auth result prepared: filled=${preparation.filledCount}, ids=${autofillIds.size}, passwordId=${password.id}, hints=${hints?.joinToString(",") ?: "none"}"
                         )
 
-                        val dataset = buildResultDataset(
+                        val prepared = buildResultDataset(
                             title = password.title.ifBlank { getString(R.string.autofill_manual_entry_title) },
                             subtitle = preparation.accountValue.ifBlank {
                                 args.webDomain
@@ -1067,9 +1070,9 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                             filledValues = preparation.filledValues,
                         ) ?: run { setResult(Activity.RESULT_CANCELED); finish(); return@launch }
                         val authResult: Parcelable = if (args.responseAuthMode) {
-                            buildPickerResponse(dataset)
+                            buildPickerResponse(prepared.dataset)
                         } else {
-                            dataset
+                            prepared.dataset
                         }
                         val resultIntent = Intent().apply {
                             putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, authResult)
@@ -1083,7 +1086,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                             "PICKER",
                             "Returning auth result: mode=${if (args.responseAuthMode) "fill_response" else "dataset"}, passwordId=${password.id}"
                         )
-                        if (!deliverAutofillResult(resultIntent, preparation.filledValues, source.selection(password),
+                        if (!deliverAutofillResult(resultIntent, prepared.values, source.selection(password),
                                 expectedEntry = password, onFilled = { launchPasswordAutofillSideEffects(password) })) return@launch
                         finish()
                     }
@@ -1110,13 +1113,11 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         val accountValue = AccountFillPolicy.resolveAccountIdentifier(password, securityManager)
         val fillEmailWithAccount = AccountFillPolicy.shouldFillEmailWithAccount(applicationContext)
         ensureActive()
-        val decryptedPassword = AutofillSecretResolver.resolvePasswordOrNull(
-            securityManager = securityManager,
-            entry = password,
-            logTag = "AutofillPickerV2",
-        )
         val hints = args.autofillHints
         val hasPasswordTarget = hints?.any(AutofillPasswordRolePolicy::isStoredPasswordHint) == true
+        val decryptedPassword = if (isManualMode || hasPasswordTarget) AutofillSecretResolver.resolvePasswordOrNull(
+            securityManager = securityManager, entry = password, logTag = "AutofillPickerV2",
+        ) else null
         if ((isManualMode || hasPasswordTarget) && decryptedPassword.isNullOrBlank()) {
             return@read PasswordAutofillPreparation.Cancel(
                 logMessage = "Autofill canceled: password decryption unavailable"
@@ -1171,10 +1172,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             val value = when {
                 AutofillPasswordRolePolicy.isNewPasswordHint(normalizedHint) -> null
                 isOtpHint(normalizedHint) -> selectedOtpCode
-                normalizedHint == EnhancedAutofillStructureParserV2.FieldHint.PASSWORD.name.lowercase() ||
-                    normalizedHint == EnhancedAutofillStructureParserV2.FieldHint.NEW_PASSWORD.name.lowercase() ||
-                    normalizedHint.contains("password") ||
-                    normalizedHint.contains("pass") -> decryptedPassword
+                AutofillPasswordRolePolicy.isStoredPasswordHint(normalizedHint) -> decryptedPassword
                 else -> AutofillAccountValues.resolve(normalizedHint, accountValue, allowAccountInEmailField)
             }
             if (value != null) {
@@ -1276,7 +1274,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             return
         }
 
-        val dataset = buildResultDataset(
+        val prepared = buildResultDataset(
             title = getString(R.string.autofill_generated_password_title),
             subtitle = args.webDomain
                 ?: args.applicationId
@@ -1284,9 +1282,9 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             filledValues = filledValues
         ) ?: run { setResult(Activity.RESULT_CANCELED); finish(); return }
         val authResult: Parcelable = if (args.responseAuthMode) {
-            buildPickerResponse(dataset)
+            buildPickerResponse(prepared.dataset)
         } else {
-            dataset
+            prepared.dataset
         }
         val resultIntent = Intent().apply {
             putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, authResult)
@@ -1295,7 +1293,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             "PICKER",
             "Returning generated password autofill: filled=${filledValues.size}, ids=${autofillIds.size}"
         )
-        if (deliverAutofillResult(resultIntent, filledValues)) finish()
+        if (deliverAutofillResult(resultIntent, prepared.values)) finish()
     }
 
     private fun deliverAutofillResult(result: Intent, values: Map<AutofillId, String>,
@@ -1353,16 +1351,13 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         autofillIds.forEachIndexed { index, autofillId ->
             val normalizedHint = hints?.getOrNull(index)?.trim()?.lowercase().orEmpty()
             if (hasNewPassword && !AutofillPasswordRolePolicy.isNewPasswordHint(normalizedHint)) return@forEachIndexed
-            val isPasswordTarget =
-                normalizedHint == EnhancedAutofillStructureParserV2.FieldHint.PASSWORD.name.lowercase() ||
-                    normalizedHint == EnhancedAutofillStructureParserV2.FieldHint.NEW_PASSWORD.name.lowercase() ||
-                    normalizedHint.contains("password") ||
-                    normalizedHint.contains("pass")
+            val isPasswordTarget = AutofillPasswordRolePolicy.isStoredPasswordHint(normalizedHint) ||
+                AutofillPasswordRolePolicy.isNewPasswordHint(normalizedHint)
             if (isPasswordTarget) {
                 filledValues[autofillId] = password
             }
         }
-        if (filledValues.isEmpty() && autofillIds.size == 1) {
+        if (filledValues.isEmpty() && autofillIds.size == 1 && hints?.singleOrNull().isNullOrBlank()) {
             filledValues[autofillIds.first()] = password
         }
         return filledValues
@@ -1537,12 +1532,14 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         }
     }
 
+    private data class PreparedDataset(val dataset: Dataset, val values: Map<AutofillId, String>)
+
     private fun buildResultDataset(
         title: String,
         subtitle: String,
         filledValues: Map<AutofillId, String>,
         identityCountry: String = "",
-    ): Dataset? {
+    ): PreparedDataset? {
         val menuPresentation = AutofillDatasetBuilder.RemoteViewsFactory.createPasswordEntry(
             context = this,
             title = title.ifBlank { getString(R.string.autofill_manual_entry_title) },
@@ -1551,7 +1548,9 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         val fields = linkedMapOf<AutofillId, AutofillDatasetBuilder.FieldData?>()
         val targetNodes = AutofillTypedValues.fromIntent(intent)
         val targetHints = args.autofillIds.orEmpty().zip(args.autofillHints.orEmpty()).toMap()
-        filledValues.forEach { (autofillId, value) ->
+        val prepared = AutofillTextRule.prepare(args.autofillIds.orEmpty(), args.autofillHints.orEmpty(),
+            args.textRules, filledValues, targetNodes)
+        prepared.forEach { (autofillId, value) ->
             val typedValue = AutofillTypedValues.resolve(targetNodes[autofillId], targetHints[autofillId], value,
                 identityEnhancement = identityEnhancementEnabled, country = identityCountry)
             if (typedValue != null) {
@@ -1562,10 +1561,8 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             }
         }
         if (fields.isEmpty()) return null
-        return AutofillDatasetBuilder.create(
-            menuPresentation = menuPresentation,
-            fields = fields
-        ) { null }.build()
+        val dataset = AutofillDatasetBuilder.create(menuPresentation = menuPresentation, fields = fields) { null }.build()
+        return PreparedDataset(dataset, prepared.filterKeys { it in fields })
     }
 
     private fun handleBankCardAutofill(item: SecureItem, validation: LiveFillValidation?) {
@@ -1621,15 +1618,15 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             return
         }
 
-        val dataset = buildResultDataset(
+        val prepared = buildResultDataset(
             title = bankCardDisplayTitle(item, data),
             subtitle = bankCardDisplaySubtitle(data),
             filledValues = filledValues,
         ) ?: run { setResult(Activity.RESULT_CANCELED); finish(); return }
         val authResult: Parcelable = if (args.responseAuthMode) {
-            buildPickerResponse(dataset)
+            buildPickerResponse(prepared.dataset)
         } else {
-            dataset
+            prepared.dataset
         }
         val resultIntent = Intent().apply {
             putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, authResult)
@@ -1638,7 +1635,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             "PICKER",
             "Returning bank card autofill: itemId=${item.id}, filled=$filledCount, hints=${hints?.joinToString(",") ?: "none"}"
         )
-        if (deliverAutofillResult(resultIntent, filledValues, walletValidation = validation)) finish()
+        if (deliverAutofillResult(resultIntent, prepared.values, walletValidation = validation)) finish()
     }
 
     private fun handleDocumentAutofill(item: SecureItem, validation: LiveFillValidation?) {
@@ -1703,16 +1700,16 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             return
         }
 
-        val dataset = buildResultDataset(
+        val prepared = buildResultDataset(
             title = documentDisplayTitle(item, data),
             subtitle = documentDisplaySubtitle(data),
             filledValues = filledValues,
             identityCountry = data.country,
         ) ?: run { setResult(Activity.RESULT_CANCELED); finish(); return }
         val authResult: Parcelable = if (args.responseAuthMode) {
-            buildPickerResponse(dataset)
+            buildPickerResponse(prepared.dataset)
         } else {
-            dataset
+            prepared.dataset
         }
         val resultIntent = Intent().apply {
             putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, authResult)
@@ -1722,7 +1719,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             "Returning document autofill: itemId=${item.id}, filled=$filledCount, hints=${hints?.joinToString(",") ?: "none"}"
         )
         attachIdentityContinuation(resultIntent, item)
-        if (deliverAutofillResult(resultIntent, filledValues, walletValidation = validation)) {
+        if (deliverAutofillResult(resultIntent, prepared.values, walletValidation = validation)) {
             identityResultDelivered = true
             finish()
         }
@@ -1781,16 +1778,16 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             return
         }
 
-        val dataset = buildResultDataset(
+        val prepared = buildResultDataset(
             title = billingAddressDisplayTitle(item, data),
             subtitle = billingAddressDisplaySubtitle(data),
             filledValues = filledValues,
             identityCountry = data.country,
         ) ?: run { setResult(Activity.RESULT_CANCELED); finish(); return }
         val authResult: Parcelable = if (args.responseAuthMode) {
-            buildPickerResponse(dataset)
+            buildPickerResponse(prepared.dataset)
         } else {
-            dataset
+            prepared.dataset
         }
         val resultIntent = Intent().apply {
             putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, authResult)
@@ -1800,7 +1797,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             "Returning billing address autofill: itemId=${item.id}, filled=$filledCount, hints=${hints?.joinToString(",") ?: "none"}"
         )
         attachIdentityContinuation(resultIntent, item)
-        if (deliverAutofillResult(resultIntent, filledValues, walletValidation = validation)) {
+        if (deliverAutofillResult(resultIntent, prepared.values, walletValidation = validation)) {
             identityResultDelivered = true
             finish()
         }
@@ -1809,6 +1806,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
     private fun isOtpHint(normalizedHint: String): Boolean {
         if (normalizedHint.isBlank()) return false
         return normalizedHint == EnhancedAutofillStructureParserV2.FieldHint.OTP_CODE.name.lowercase() ||
+            normalizedHint == "one-time-code" ||
             normalizedHint.contains("totp") ||
             normalizedHint.contains("otp") ||
             normalizedHint.contains("2fa") ||
@@ -2733,9 +2731,15 @@ private fun AutofillPickerContent(
         canDirectFillBillingAddress && filteredBillingAddresses.any { isIdentityContinuation(it.first) } -> AutofillPickerContentType.BILLING_ADDRESS
         else -> null
     }
-    LaunchedEffect(continuedType) {
-        if (!identityTabChosen && continuedType != null && searchQuery.isBlank()) {
-            selectedContentType = continuedType
+    // A saved identity can supply a billing address or a split phone number. If the default
+    // address tab has no entries, show the available source after loading; never select an item.
+    val availableType = continuedType ?: AutofillPickerContentType.DOCUMENT.takeIf {
+        !isLoading && selectedContentType == AutofillPickerContentType.BILLING_ADDRESS &&
+            filteredBillingAddresses.isEmpty() && canDirectFillDocument && filteredDocuments.isNotEmpty()
+    }
+    LaunchedEffect(availableType) {
+        if (!identityTabChosen && availableType != null && searchQuery.isBlank()) {
+            selectedContentType = availableType
             identityTabChosen = true
         }
     }

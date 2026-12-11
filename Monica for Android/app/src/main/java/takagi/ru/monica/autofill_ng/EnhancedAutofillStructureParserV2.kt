@@ -48,6 +48,7 @@ class EnhancedAutofillStructureParserV2(
         // Browser semantics stay intact through picker authentication.
         val semanticHint: String? = null,
         val explicitIdentityHint: Boolean = false,
+        val textRule: AutofillTextRule = AutofillTextRule(),
 
     )
 
@@ -171,6 +172,10 @@ class EnhancedAutofillStructureParserV2(
         val htmlForms: AutofillHtmlFormScopes<AutofillId> = AutofillHtmlFormScopes(),
         val htmlTokens: MutableMap<AutofillId, AutofillHtmlHintTokens.Detail> = mutableMapOf(),
         val formCues: MutableList<FormCue> = mutableListOf(),
+        val controls: MutableMap<AutofillId, AutofillWebControl> = mutableMapOf(),
+        val textLimits: MutableMap<AutofillId, Int> = mutableMapOf(),
+        val excludedIds: MutableSet<AutofillId> = mutableSetOf(),
+        val nativeAppCodeIds: MutableSet<AutofillId> = mutableSetOf(),
         val explicitCurrentIds: MutableSet<AutofillId> = mutableSetOf(),
         val allowFocusedUnknown: Boolean = false,
         val checkCancelled: () -> Unit = {},
@@ -864,7 +869,9 @@ class EnhancedAutofillStructureParserV2(
                 val mappedHint = mapHint(selectedItem.hint) ?: return@forEach
                 items += ParsedItem(
                     id = groupedById.key,
-                    semanticHint = parseContext.htmlTokens[groupedById.key]?.fillHint,
+                    semanticHint = parseContext.htmlTokens[groupedById.key]?.fillHint
+                        ?: "one-time-code".takeIf { mappedHint == FieldHint.OTP_CODE && groupedById.key in parseContext.nativeAppCodeIds },
+                    textRule = AutofillTextRule(parseContext.textLimits[groupedById.key] ?: -1),
                     explicitIdentityHint = groupedById.value.any {
                         it.hint == selectedItem.hint && it.reason == "autofill-hint" && it.accuracy == Accuracy.HIGH
                     },
@@ -928,11 +935,20 @@ class EnhancedAutofillStructureParserV2(
         // Scope the final resolved roles, including fields identified from names/labels.
         // Scoping only HTML tokens drops valid companion fields on partially annotated forms.
         if (htmlFormScopesEnabled && selectedScopeId != null && focusedId != null) {
+            scopeAutofillIds.removeAll(parseContext.excludedIds)
+            items.removeAll { it.id !in scopeAutofillIds }
+            if (focusedId in parseContext.excludedIds) { items.clear(); scopeAutofillIds.clear() }
+            AutofillWebFieldRules.select(items, scopeAutofillIds, focusedId, selectedForm != null && selectedForm >= 0, parseContext.controls)
             val cardFocus = items.firstOrNull { it.id == focusedId }?.hint?.name?.startsWith("CREDIT_CARD_") == true
             // Heuristic phone/name aliases can repeat inside one address. Keep the established
             // explicit-token grouping for identities; only card focus needs companion completion.
             val groupingItems = if (cardFocus) items else items.filter { it.semanticHint != null }
-            AutofillRepeatedFieldScope.select(groupingItems.map { it.id to (it.semanticHint ?: it.hint.name) }, focusedId)?.let { block ->
+            val segments = groupingItems.filter { it.textRule.part >= 0 }
+            val firstSegment = segments.minByOrNull { it.textRule.part }?.id
+            val groupingFocus = if (segments.any { it.id == focusedId }) firstSegment ?: focusedId else focusedId
+            AutofillRepeatedFieldScope.select(groupingItems.filter { it.textRule.part <= 0 }
+                .map { it.id to (it.semanticHint ?: it.hint.name) }, groupingFocus)?.let { selected ->
+                val block = if (firstSegment in selected) selected + segments.map { it.id } else selected
                 items.removeAll { it.id !in block }
                 scopeAutofillIds.retainAll(block)
             }
@@ -1038,7 +1054,15 @@ class EnhancedAutofillStructureParserV2(
         }
         val nodeIds = mutableSetOf<AutofillId>()
         node.autofillId?.let {
-            if (!excluded) nodeIds += it
+            if (!excluded && !node.isReadOnlyOrDisabledAutofillTarget()) nodeIds += it
+            if (webViewNodeId == null && hints.any { h -> h.equals("2faAppOTPCode", true) }) context.nativeAppCodeIds += it
+            if (isHtmlControl && webViewNodeId != null) {
+                context.controls[it] = AutofillWebControl.read(attributes, html?.tag)
+                if (!visible || node.isReadOnlyOrDisabledAutofillTarget()) context.excludedIds += it
+            }
+            if (node.autofillType == View.AUTOFILL_TYPE_TEXT || isHtmlControl) {
+                AutofillTextRule.limit(node, attributes).takeIf { limit -> limit >= 0 }?.let { limit -> context.textLimits[it] = limit }
+            }
             context.nodeScopes[it] = webViewNodeId
             if (htmlFormScopesEnabled && webViewNodeId != null) {
                 val explicitForm = if (isHtmlControl) {
@@ -1104,7 +1128,8 @@ class EnhancedAutofillStructureParserV2(
                     listOf(hints.joinToString(" ")) +
                     attributes.filter { it.first.lowercase(Locale.ROOT) in setOf("ua-autofill-hints", "computed-autofill-hints") }.map { it.second } +
                     hints
-                values.firstNotNullOfOrNull { AutofillHtmlHintTokens.detail(it) }?.let { detail ->
+                (values.firstNotNullOfOrNull { AutofillHtmlHintTokens.detail(it) }
+                    ?: context.controls[node.autofillId]?.namedRole?.let(AutofillHtmlHintTokens::detail))?.let { detail ->
                     context.htmlTokens[node.autofillId!!] = detail
                     val coarse = AutofillHtmlHintTokens.coarseHint(detail.field)!!
                     if (outBuilders.none { it.hint == InternalHint.OFF }) {

@@ -17,7 +17,7 @@ class AutofillInlineClickRegressionGuardTest {
 
         assertTrue(
             "Inline suggestions should still create the real callback PendingIntent for keyboards that launch the slice PendingIntent.",
-            cipherDatasetBody.contains("val authPendingIntent = if (partition.requiresAuthentication || hasInlinePresentation || needsOtpCallback)") &&
+            cipherDatasetBody.contains("val authPendingIntent = if (partition.requiresAuthentication || partition.codeOnSelection || hasInlinePresentation || needsOtpCallback)") &&
                 cipherDatasetBody.contains("createCipherAuthPendingIntent(")
         )
         assertTrue(
@@ -29,8 +29,8 @@ class AutofillInlineClickRegressionGuardTest {
             cipherDatasetBody.contains("createNoopPendingIntent")
         )
         assertTrue(
-            "Inline alone must not wrap direct-fill suggestions; Dataset authentication is only for locked or explicitly opted-in OTP suggestions.",
-            cipherDatasetBody.contains("if ((partition.requiresAuthentication || needsOtpCallback) && authPendingIntent != null)") &&
+            "Inline alone must not wrap direct fills. Verification and codes computed at selection require callbacks.",
+            cipherDatasetBody.contains("if ((partition.requiresAuthentication || partition.codeOnSelection || needsOtpCallback) && authPendingIntent != null)") &&
                 cipherDatasetBody.contains("datasetBuilder.setAuthentication(authPendingIntent.intentSender)")
         )
     }

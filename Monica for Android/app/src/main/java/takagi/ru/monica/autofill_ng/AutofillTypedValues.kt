@@ -46,7 +46,8 @@ internal object AutofillTypedValues {
                     ((node?.inputType ?: 0) and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
                 val text = if (AutofillProfileValues.canonical(hint) == "street-address" &&
                     html?.tag.equals("input", ignoreCase = true) && !multiline) value.replace("\n", ", ") else value
-                AutofillValue.forText(text)
+                if (node != null && !AutofillTextRule(AutofillTextRule.limit(node)).fits(text)) null
+                else AutofillValue.forText(text)
             }
         }
     }

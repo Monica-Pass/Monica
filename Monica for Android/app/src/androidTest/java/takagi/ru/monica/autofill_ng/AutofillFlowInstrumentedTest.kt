@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Build
 import android.os.SystemClock
 import android.os.ParcelFileDescriptor
+import android.os.ResultReceiver
 import android.provider.Settings
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -19,6 +20,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -27,6 +29,7 @@ import kotlinx.coroutines.delay
 import androidx.room.withTransaction
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.After
@@ -721,17 +724,28 @@ class AutofillFlowInstrumentedTest {
     private suspend fun webFormSaveAfterSubmit(signup: Boolean, hideWebView: Boolean = false) {
         preferences.setRequestSaveDataEnabled(true)
         preferences.setHyperOsSaveCompatibilityEnabled(false)
-        open(if (hideWebView) "web_save_signup_hidden" else if (signup) "web_save_signup" else "web_save_login")
+        val formDisappeared = CompletableDeferred<Unit>()
+        val observer = object : ResultReceiver(null) {
+            override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
+                if (resultCode == android.app.Activity.RESULT_OK) formDisappeared.complete(Unit)
+            }
+        }
+        open(if (hideWebView) "web_save_signup_hidden" else if (signup) "web_save_signup" else "web_save_login",
+            saveObserver = observer)
         waitNode { it.text?.contains("web=READY") == true }
         focusFirstField(web = true)
-        waitNode { it.text?.toString() == WEB_TITLE || it.contentDescription?.contains(WEB_TITLE) == true }
+        if (signup) {
+            // A registration must save a freshly typed account without offering an existing login.
+            waitNode { it.isFocused && it.isEditable && it.packageName?.toString() == fixturePackage && it.viewIdResourceName == "username" }
+        } else {
+            waitNode { it.text?.toString() == WEB_TITLE || it.contentDescription?.contains(WEB_TITLE) == true }
+        }
         fun input(id: String, value: String) {
             val field = waitNode { it.isEditable && it.packageName?.toString() == fixturePackage &&
                 it.viewIdResourceName == id }
-            if (!field.isFocused) assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_FOCUS))
+            if (!field.isFocused) tap(field)
             waitNode { it.viewIdResourceName == id && it.isFocused }
-            // Keep the external keyboard's inline surface active. Accessibility
-            // assignment can update the DOM without notifying Android Autofill.
+            // Type through Android: assigning accessibility text can change the DOM without notifying Autofill.
             require(value.matches(Regex("[A-Za-z0-9!-]+")))
             value.forEachIndexed { index, char ->
                 shell("input text $char")
@@ -749,8 +763,10 @@ class AutofillFlowInstrumentedTest {
         tap(waitNode { it.text?.toString().equals("Submit web fixture", ignoreCase = true) })
         // The page performs a normal DOM submit transition. The host deliberately
         // does not call AutofillManager.commit(): browsers keep their Activity open.
-        waitNode { it.text?.contains(if (hideWebView) "web=HIDDEN" else "submitted=true") == true }
-        tap(waitForFrameworkSave())
+        // SaveUI can cover the entire form before accessibility observes its last status.
+        withTimeout(20_000) { formDisappeared.await() }
+        // The framework sheet can still move as the IME closes. Click the actual Save action.
+        assertTrue(waitForFrameworkSave().performAction(AccessibilityNodeInfo.ACTION_CLICK))
         // A new account opens the editor directly; only matching existing accounts
         // first show the update-choice sheet.
         waitNode { it.text?.contains("new-synthetic-account") == true }
@@ -2710,13 +2726,14 @@ class AutofillFlowInstrumentedTest {
         expectStatus("user=EMPTY password=EMPTY")
     }
 
-    private fun open(scenario: String, accessibilityOnly: Boolean = false, webOrigin: String? = null) {
+    private fun open(scenario: String, accessibilityOnly: Boolean = false, webOrigin: String? = null,
+                     saveObserver: ResultReceiver? = null) {
         val instance = java.util.UUID.randomUUID().toString()
-        val externalSaveIme = scenario in setOf("change", "step") &&
+        val externalSaveIme = (scenario in setOf("change", "step") || scenario.startsWith("web_save_")) &&
             InstrumentationRegistry.getArguments().getString("autofillSaveExternalIme") == "true"
         // Select the keyboard before creating the form and its Autofill session.
         // Switching afterward races the first inline-suggestions request.
-        if (externalSaveIme) selectExternalSaveImeIfRequested() else selectIme(if (scenario == "inline" || scenario == "web_paired_inline" || scenario.startsWith("web_save_")) {
+        if (externalSaveIme) selectExternalSaveImeIfRequested() else selectIme(if (scenario == "inline" || scenario == "web_paired_inline") {
             requireNotNull(oldIme) { "Install an inline-capable keyboard for the inline test" }
         } else {
             "$fixturePackage/takagi.ru.monica.autofill_ng.fixture.AutofillFixtureInputMethodService"
@@ -2730,6 +2747,7 @@ class AutofillFlowInstrumentedTest {
             putExtra("expectedPassword", expectedPassword)
             putExtra("accessibilityOnly",accessibilityOnly)
             putExtra("fixtureInstance", instance)
+            if (saveObserver != null) putExtra(AutofillFormFixtureActivity.EXTRA_FORM_DISAPPEARED, saveObserver)
         })
         // The previous activity can still expose its status/dropdown while CLEAR_TASK is
         // being processed. Never accidentally click the previous test's suggestion.

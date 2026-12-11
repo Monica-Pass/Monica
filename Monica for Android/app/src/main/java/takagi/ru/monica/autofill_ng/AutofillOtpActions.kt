@@ -30,12 +30,12 @@ internal class AutofillOtpActions(context: Context, private val bindingCache: Au
     private val securityManager by lazy { SecurityManager(this.context) }
 
     /** Do this before obtaining any API 30 inline objects in the fill-request coroutine. */
-    suspend fun eligiblePasswordIds(passwords: List<PasswordEntry>): Set<Long> {
+    suspend fun eligiblePasswordIds(passwords: List<PasswordEntry>, forCodeField: Boolean = false): Set<Long> {
         val ids = mutableSetOf<Long>()
         val indexResolved = optional { withTimeoutOrNull(100) {
             val preferences = AutofillPreferences(context)
             if (passwords.isEmpty() ||
-                (!preferences.isOtpNotificationEnabled.first() && !preferences.isAutoCopyOtpEnabled.first())
+                (!forCodeField && !preferences.isOtpNotificationEnabled.first() && !preferences.isAutoCopyOtpEnabled.first())
             ) return@withTimeoutOrNull true
             passwords.filter { it.authenticatorKey.isNotBlank() }.mapTo(ids) { it.id }
             if (ids.size < passwords.size) {
@@ -49,7 +49,7 @@ internal class AutofillOtpActions(context: Context, private val bindingCache: Au
         // Keep the request bounded without dropping a cold binding's post-fill
         // action. Selection checks preferences and the authoritative binding again;
         // credentials with no OTP simply complete without an optional action.
-        if (indexResolved != true) passwords.mapTo(ids) { it.id }
+        if (indexResolved != true && !forCodeField) passwords.mapTo(ids) { it.id }
         return ids
     }
 

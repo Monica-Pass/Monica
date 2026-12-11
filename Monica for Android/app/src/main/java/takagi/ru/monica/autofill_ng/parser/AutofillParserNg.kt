@@ -137,10 +137,13 @@ class AutofillParserNg {
             website = website,
             hint = hint,
             semanticHint = semanticHint,
+            textRule = textRule,
         )
         return when (hint) {
             FieldHint.PASSWORD, FieldHint.NEW_PASSWORD -> AutofillView.Login.Password(data)
-            FieldHint.USERNAME, FieldHint.EMAIL_ADDRESS, FieldHint.PHONE_NUMBER -> AutofillView.Login.Username(data)
+            FieldHint.USERNAME, FieldHint.EMAIL_ADDRESS, FieldHint.PHONE_NUMBER -> if (semanticHint?.startsWith("tel-") == true) {
+                AutofillView.Field(hint, data)
+            } else AutofillView.Login.Username(data)
             FieldHint.PERSON_NAME,
             FieldHint.PERSON_FIRST_NAME,
             FieldHint.PERSON_LAST_NAME,
@@ -161,7 +164,7 @@ class AutofillParserNg {
             FieldHint.ADDRESS_REGION,
             FieldHint.ADDRESS_COUNTRY,
             FieldHint.COMPANY_NAME,
-            FieldHint.IDENTITY_NUMBER,
+            FieldHint.IDENTITY_NUMBER, FieldHint.OTP_CODE,
             -> AutofillView.Field(hint = hint, data = data)
             else -> null
         }

@@ -413,9 +413,9 @@ class MonicaAutofillServiceNg : AutofillService() {
         }
         val currentHasLoginContext = parsed.items.any { isLoginHint(it.hint) }
         synchronized(passwordMemoryByPackage) {
-            if (currentPasswordItems.isNotEmpty()) {
+            if (!parsed.webView && currentPasswordItems.isNotEmpty()) {
                 passwordMemoryByPackage.put(pkgKey, parsed.items.filter { isLoginHint(it.hint) }, requestId)
-            } else if (currentHasLoginContext) {
+            } else if (!parsed.webView && currentHasLoginContext) {
                 val cached = passwordMemoryByPackage.get(pkgKey, parsed.scopeAutofillIds)
                 if (cached != null && cached.isNotEmpty() &&
                     cached.all { it.id in parsed.scopeAutofillIds }
@@ -492,7 +492,7 @@ class MonicaAutofillServiceNg : AutofillService() {
         // 自动兼容重解析仍使用自动请求的选择门槛。解析器只会把带明确登录术语的
         // 弱账号字段提升到 MEDIUM，不能借用手动请求的全放行权限。
         val fillableTargets = selectFillableTargets(
-            items = parsed.items,
+            items = AutofillFormTargets.forFill(parsed, isManualRequest),
             manualRequest = isManualRequest,
         )
         AutofillLogger.d(
@@ -677,7 +677,8 @@ class MonicaAutofillServiceNg : AutofillService() {
             includeMdbx = !effectiveAuthenticationRequired,
         )
 
-        val hasLoginTargets = fillableTargets.any { isLoginHint(it.hint) }
+        val otpOnly = fillableTargets.isNotEmpty() && fillableTargets.all(AutofillFormTargets::code)
+        val hasLoginTargets = otpOnly || (!AutofillFormTargets.profileFocus(fillableTargets) && fillableTargets.any { isLoginHint(it.hint) })
         val isPasswordOnlyLogin = AutofillInteractionContextResolver.isPasswordOnlyLogin(fillableTargets)
         var candidatePasswordCount = 0
         var currentCandidates: List<PasswordEntry> = emptyList()
@@ -762,13 +763,18 @@ class MonicaAutofillServiceNg : AutofillService() {
             fieldSignatureKey = fieldSignatureKey,
             fillableTargets = fillableTargets,
         )
-        val passwordsForResponse = stabilizeMatchedPasswords(
+        val rankedForResponse = stabilizeMatchedPasswords(
             key = responseStabilityKey,
             matchedPasswords = matchedPasswords,
             requestId = requestId,
             targetCount = fillableTargets.size,
             currentCandidates = currentCandidates,
         )
+        val passwordsForResponse = when {
+            otpOnly -> otpActions.eligiblePasswordIds(rankedForResponse, forCodeField = true).let { ids -> rankedForResponse.filter { it.id in ids } }
+            hasLoginTargets -> rankedForResponse
+            else -> emptyList()
+        }
         val matchElapsed = android.os.SystemClock.elapsedRealtime() - matchStarted
 
         diagnostics.logPasswordMatching(
@@ -816,6 +822,8 @@ class MonicaAutofillServiceNg : AutofillService() {
             uri = requestUri,
             isWebView = parsed.webView,
             webScheme = parsed.webScheme,
+            saveForm = parsed.items.takeIf { parsed.webView && parsed.formPurpose in setOf(
+                AutofillFormPurpose.SIGN_UP, AutofillFormPurpose.RESET_PASSWORD, AutofillFormPurpose.CHANGE_PASSWORD) },
             fillableTargets = fillableTargets,
             inlineRequest = inlineRequest,
             isCompatMode = isCompatMode,
@@ -881,6 +889,7 @@ class MonicaAutofillServiceNg : AutofillService() {
             interactionIdentifier = primaryInteractionIdentifier,
             autofillIds = ArrayList(fillableTargets.map { it.id }),
             autofillHints = ArrayList(fillableTargets.map { it.semanticHint ?: it.hint.name }),
+            textRules = AutofillTextRule.pack(fillableTargets.map { it.textRule }),
             suggestedPasswordIds = passwordsForResponse.map { it.id }.toLongArray(),
             fieldSignatureKey = fieldSignatureKey, saveEnabled = saveEnabled, saveCompatMode = isCompatMode,
         )))
@@ -1118,6 +1127,9 @@ class MonicaAutofillServiceNg : AutofillService() {
     }
 
     private fun evaluateStructuredConfidence(targets: List<ParsedItem>, identityEnhancementEnabled: Boolean = false): StructuredConfidenceDecision {
+        if (targets.isNotEmpty() && targets.all(AutofillFormTargets::code) && targets.any { it.isFocused }) {
+            return StructuredConfidenceDecision(true, "explicit_verification_code", targets.size, 0, 0, targets.size, 1, targets.size)
+        }
         if (IdentityAutofillPolicy.acceptsSingle(identityEnhancementEnabled, targets)) {
             return StructuredConfidenceDecision(true, "explicit_single_identity_field", 1, 0, 1, 1, 1, 1)
         }
@@ -1232,7 +1244,7 @@ class MonicaAutofillServiceNg : AutofillService() {
     }
 
     private fun isSupportedFillableHint(hint: FieldHint): Boolean {
-        return isLoginHint(hint) ||
+        return isLoginHint(hint) || hint == FieldHint.OTP_CODE ||
             hint == FieldHint.CREDIT_CARD_NUMBER ||
             hint == FieldHint.CREDIT_CARD_EXPIRATION_DATE ||
             hint == FieldHint.CREDIT_CARD_EXPIRATION_MONTH ||
@@ -1508,6 +1520,7 @@ class MonicaAutofillServiceNg : AutofillService() {
                     isFocused = true,
                     isVisible = node.visibility == View.VISIBLE,
                     traversalIndex = 0,
+                    textRule = AutofillTextRule(AutofillTextRule.limit(node)),
                 )
             }
         }

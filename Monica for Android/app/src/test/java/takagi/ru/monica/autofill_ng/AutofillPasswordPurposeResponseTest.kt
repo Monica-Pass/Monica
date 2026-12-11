@@ -61,6 +61,12 @@ class AutofillPasswordPurposeResponseTest {
             if(auth) assertTrue(result.filledItems.all { it.value == null })
             else assertEquals(listOf("account","old"),result.filledItems.map { it.value?.textValue.toString() })
         }
+        val shortAccount = targets().let { fields ->
+            listOf(fields.first().copy(textRule = AutofillTextRule(3)), fields[1])
+        }
+        val shortened = AutofillParserNg().parse("fixture.test",null,shortAccount,null) as AutofillRequest.Fillable
+        val direct = method.invoke(builder,cipher,(shortened.partition as AutofillPartition.Login).views,null,false) as FilledPartition
+        assertTrue("An overlong account must not release the password by itself",direct.filledItems.isEmpty())
     }
 
     @Test fun saveInfoRequiresNewAndConfirmationButNotTheOldPassword() {

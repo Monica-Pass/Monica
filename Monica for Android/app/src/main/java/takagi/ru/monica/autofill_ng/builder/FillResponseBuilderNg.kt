@@ -16,6 +16,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.autofill_ng.EnhancedAutofillStructureParserV2.FieldHint
 import takagi.ru.monica.autofill_ng.AutofillCipherCallbackActivity
 import takagi.ru.monica.autofill_ng.AutofillPickerActivityV2
+import takagi.ru.monica.autofill_ng.AutofillTextRule
 import takagi.ru.monica.autofill_ng.PasswordSuggestionActivity
 import takagi.ru.monica.autofill_ng.auth.AutofillGrantContext
 import takagi.ru.monica.autofill_ng.builder.AutofillDatasetBuilder
@@ -205,7 +206,7 @@ class FillResponseBuilderNg(
             AutofillDatasetBuilder.create(menuPresentation = menuPresentation, fields = fields) { null }.build()
         } else null
         val callbackTargets = buildLoginCallbackTargets(request.partition.views)
-        val authPendingIntent = if (partition.requiresAuthentication || hasInlinePresentation || needsOtpCallback) {
+        val authPendingIntent = if (partition.requiresAuthentication || partition.codeOnSelection || hasInlinePresentation || needsOtpCallback) {
             runCatching { createCipherAuthPendingIntent(
                 request = request,
                 partition = partition,
@@ -213,14 +214,14 @@ class FillResponseBuilderNg(
                 requireAuthentication = partition.requiresAuthentication,
                 directDataset = directDataset,
             ) }.getOrElse { error ->
-                if (partition.requiresAuthentication) throw error
+                if (partition.requiresAuthentication || partition.codeOnSelection) throw error
                 // Optional OTP/inline presentation cannot remove an otherwise valid fill.
                 null
             }
         } else {
             null
         }
-        if (partition.requiresAuthentication && authPendingIntent == null) {
+        if ((partition.requiresAuthentication || partition.codeOnSelection) && authPendingIntent == null) {
             throw IllegalStateException("Authentication required but cipher callback pending intent is unavailable")
         }
 
@@ -251,7 +252,7 @@ class FillResponseBuilderNg(
                 null
             }
         }
-        if ((partition.requiresAuthentication || needsOtpCallback) && authPendingIntent != null) {
+        if ((partition.requiresAuthentication || partition.codeOnSelection || needsOtpCallback) && authPendingIntent != null) {
             datasetBuilder.setAuthentication(authPendingIntent.intentSender)
         }
         return datasetBuilder.build()
@@ -342,6 +343,8 @@ class FillResponseBuilderNg(
         )
 
         val intent = Intent(context, PasswordSuggestionActivity::class.java).apply {
+            putIntegerArrayListExtra("text_rules", AutofillTextRule.pack(
+                request.partition.views.filter { it.data.hint == FieldHint.NEW_PASSWORD }.map { it.data.textRule }))
             putExtra(PasswordSuggestionActivity.EXTRA_USERNAME, username)
             putExtra(PasswordSuggestionActivity.EXTRA_GENERATED_PASSWORD, generatedPassword)
             putExtra(PasswordSuggestionActivity.EXTRA_PACKAGE_NAME, request.packageName)
@@ -388,8 +391,9 @@ class FillResponseBuilderNg(
             interactionIdentifierAliases = ArrayList(request.interactionIdentifierAliases),
             autofillIds = ArrayList(targets.map { it.autofillId }),
             autofillHints = ArrayList(targets.map { it.hintName }),
+            textRules = AutofillTextRule.pack(targets.map { it.rule }),
             fieldSignatureKey = request.fieldSignatureKey,
-            rememberLastFilled = true,
+            rememberLastFilled = !partition.codeOnSelection,
             requireAuthentication = requireAuthentication,
             nativeDatabaseId = partition.autofillCipher.nativeSelection?.databaseId,
             nativeEntryUuid = partition.autofillCipher.nativeSelection?.entryUuid,
@@ -471,12 +475,13 @@ class FillResponseBuilderNg(
             // This picker reads the active source after verification. Framework IDs
             // only describe candidates readable before that verification.
             refreshLoginSuggestions = request.partition.views.any {
-                it is AutofillView.Login && it.data.hint != FieldHint.NEW_PASSWORD
+                (it is AutofillView.Login && it.data.hint != FieldHint.NEW_PASSWORD) || it.data.hint == FieldHint.OTP_CODE
             },
             interactionIdentifier = request.interactionIdentifier,
             interactionIdentifierAliases = ArrayList(request.interactionIdentifierAliases),
             autofillIds = ArrayList(fillableAutofillIds),
             autofillHints = ArrayList(autofillHints),
+            textRules = AutofillTextRule.pack(request.partition.views.map { it.data.textRule }),
             suggestedPasswordIds = suggestedPasswordIds,
             isSaveMode = false,
             fieldSignatureKey = request.fieldSignatureKey,
@@ -539,7 +544,7 @@ class FillResponseBuilderNg(
         // Bitwarden-compatible: skip save for login fields in compat mode because password
         // values can be masked and lead to low-quality save prompts.
         takagi.ru.monica.autofill_ng.AutofillSaveInfoPolicy.build(
-            request.partition.views.map { it.data.autofillId to it.data.hint },
+            request.saveFields ?: request.partition.views.map { it.data.autofillId to it.data.hint },
             enabled = request.saveEnabled, compatMode = request.isCompatMode,
             saveOnAllViewsInvisible = request.uri.orEmpty().startsWith("https://", ignoreCase = true) ||
                 request.uri.orEmpty().startsWith("http://", ignoreCase = true),
@@ -555,16 +560,17 @@ private data class ManualEntryArtifacts(
 private data class AutofillCallbackTarget(
     val autofillId: AutofillId,
     val hintName: String,
+    val rule: AutofillTextRule = AutofillTextRule(),
 )
 
 private fun buildLoginCallbackTargets(views: List<AutofillView>): List<AutofillCallbackTarget> {
     val seenIds = mutableSetOf<String>()
     return views.mapNotNull { view ->
         val target = when (view) {
-            is AutofillView.Login.Username -> AutofillCallbackTarget(view.data.autofillId, view.data.semanticHint ?: view.data.hint.name)
+            is AutofillView.Login.Username -> AutofillCallbackTarget(view.data.autofillId, view.data.semanticHint ?: view.data.hint.name, view.data.textRule)
             is AutofillView.Login.Password -> if (view.data.hint == FieldHint.NEW_PASSWORD) null
-                else AutofillCallbackTarget(view.data.autofillId, view.data.hint.name)
-            is AutofillView.Field -> null
+                else AutofillCallbackTarget(view.data.autofillId, view.data.hint.name, view.data.textRule)
+            is AutofillView.Field -> if (view.hint == FieldHint.OTP_CODE) AutofillCallbackTarget(view.data.autofillId, "one-time-code", view.data.textRule) else null
         }
         target?.takeIf { seenIds.add(it.autofillId.toString()) }
     }

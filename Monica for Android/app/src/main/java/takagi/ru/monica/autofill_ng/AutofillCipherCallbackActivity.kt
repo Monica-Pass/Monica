@@ -67,6 +67,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
                         putStringArrayList("aliases", args.interactionIdentifierAliases)
                         putParcelableArrayList("autofill_ids", args.autofillIds)
                         putStringArrayList("autofill_hints", args.autofillHints)
+                        putIntegerArrayList("text_rules", args.textRules)
                         putString("signature", args.fieldSignatureKey)
                         putBoolean("remember", args.rememberLastFilled)
                         putBoolean("authenticate", args.requireAuthentication)
@@ -102,6 +103,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
         val nativeProcessNonce: String? = null,
         val nativeGeneration: Long? = null,
         val nativeStorage: NativeAutofillStorage = NativeAutofillStorage.KEEPASS,
+        val textRules: ArrayList<Int>? = null,
     ) : Parcelable {
         fun nativeSelection(): NativeAutofillSelection? {
             val idMatchesStorage = when (nativeStorage) {
@@ -262,22 +264,26 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
             return
         }
         if (resultPublished || isFinishing || isDestroyed || rejectBlockedRequest()) return
+        val resolvedTargets = resolveAutofillTargets(callbackArgs)
+        if (resolvedTargets.ids.isEmpty()) { cancelAndFinish("missing_autofill_ids"); return }
+        val otpOnly = resolvedTargets.hints.all { it == "one-time-code" || it == FieldHint.OTP_CODE.name }
         val credentials = takagi.ru.monica.security.BoundedSecureDataRead.read(securityManager, generation) {
             val account = AccountFillPolicy.resolveAccountIdentifier(passwordEntry, securityManager)
             ensureActive()
-            account to AutofillSecretResolver.resolvePasswordOrNull(
+            if (otpOnly) {
+                val data = kotlinx.coroutines.runBlocking { AutofillOtpActions(applicationContext).resolveData(passwordEntry) }
+                account to data?.let { takagi.ru.monica.util.TotpGenerator.generateOtp(it) }
+            } else account to AutofillSecretResolver.resolvePasswordOrNull(
             securityManager = securityManager,
             entry = passwordEntry,
             logTag = TAG,
         )
         } ?: run { cancelAndFinish("credential_read_unavailable"); return }
         val (accountValue, decryptedPassword) = credentials
-        val resolvedTargets = resolveAutofillTargets(callbackArgs)
-        if (resolvedTargets.ids.isEmpty()) {
-            cancelAndFinish("missing_autofill_ids")
-            return
-        }
-        val filledValues = resolveFilledValues(
+        val filledValues = if (otpOnly) {
+            if (decryptedPassword.isNullOrBlank()) { cancelAndFinish("no_bound_code"); return }
+            resolvedTargets.ids.associateWith { decryptedPassword }
+        } else resolveFilledValues(
             accountValue = accountValue,
             decryptedPassword = decryptedPassword,
             autofillIds = resolvedTargets.ids,
@@ -302,7 +308,11 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
             username = subtitle
         )
         val fields = linkedMapOf<AutofillId, AutofillDatasetBuilder.FieldData?>()
-        filledValues.forEach { (autofillId, value) ->
+        val originalIds = callbackArgs.autofillIds ?: ArrayList(resolvedTargets.ids)
+        val prepared = AutofillTextRule.prepare(originalIds, callbackArgs.autofillHints ?: resolvedTargets.hints,
+            callbackArgs.textRules, filledValues, AutofillTypedValues.fromIntent(intent))
+        if (prepared.isEmpty()) { cancelAndFinish("unsuitable_targets"); return }
+        prepared.forEach { (autofillId, value) ->
             fields[autofillId] = AutofillDatasetBuilder.FieldData(
                 value = AutofillValue.forText(value),
                 presentation = menuPresentation
@@ -440,6 +450,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
                         interactionIdentifierAliases = bundle.getStringArrayList("aliases"),
                         autofillIds = bundle.getParcelableArrayList("autofill_ids"),
                         autofillHints = bundle.getStringArrayList("autofill_hints"),
+                        textRules = bundle.getIntegerArrayList("text_rules"),
                         fieldSignatureKey = bundle.getString("signature"),
                         rememberLastFilled = bundle.getBoolean("remember", true),
                         requireAuthentication = bundle.getBoolean("authenticate", false),
@@ -478,20 +489,23 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
 
     private fun resolveAutofillTargets(callbackArgs: Args): ResolvedAutofillTargets {
         val assistStructure = getAssistStructureOrNull()
-        if (assistStructure != null) {
+        if (assistStructure != null && assistStructure.windowNodeCount > 0) {
             val parsedTargets = runCatching {
                 val parser = EnhancedAutofillStructureParserV2()
                 val parsed = parser.parse(assistStructure, respectAutofillOff = false)
-                selectLoginFillableTargets(parsed.items)
+                // The released dataset must stay inside the IDs and roles of the original request.
+                val requested = callbackArgs.autofillIds.orEmpty().zip(callbackArgs.autofillHints.orEmpty()).toMap()
+                selectLoginFillableTargets(parsed.items).filter { target ->
+                    requested.isEmpty() || requested[target.id]?.let { original ->
+                        AutofillProfileValues.canonical(original) ==
+                            AutofillProfileValues.canonical(target.semanticHint ?: target.hint.name)
+                    } == true
+                }
             }.getOrDefault(emptyList())
 
-            if (parsedTargets.isNotEmpty()) {
-                return ResolvedAutofillTargets(
-                    ids = parsedTargets.map { it.id },
-                    hints = parsedTargets.map { it.semanticHint ?: it.hint.name },
-                    source = "assist_structure",
-                )
-            }
+            return ResolvedAutofillTargets(
+                ids = parsedTargets.map { it.id }, hints = parsedTargets.map { it.semanticHint ?: it.hint.name }, source = "assist_structure",
+            )
         }
 
         return ResolvedAutofillTargets(
@@ -512,7 +526,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
 
     private fun selectLoginFillableTargets(items: List<ParsedItem>): List<ParsedItem> {
         if (items.isEmpty()) return emptyList()
-        val filtered = items.filter { isLoginHint(it.hint) }
+        val filtered = items.filter { isLoginHint(it.hint) || it.hint == FieldHint.OTP_CODE }
         if (filtered.isEmpty()) return emptyList()
 
         val deduped = linkedMapOf<String, ParsedItem>()
@@ -578,10 +592,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
             val normalizedHint = autofillHints.getOrNull(index)?.trim()?.lowercase().orEmpty()
             val value = when {
                 AutofillPasswordRolePolicy.isNewPasswordHint(normalizedHint) -> null
-                normalizedHint == EnhancedAutofillStructureParserV2.FieldHint.PASSWORD.name.lowercase() ||
-                    normalizedHint == EnhancedAutofillStructureParserV2.FieldHint.NEW_PASSWORD.name.lowercase() ||
-                    normalizedHint.contains("password") ||
-                    normalizedHint.contains("pass") -> decryptedPassword
+                AutofillPasswordRolePolicy.isStoredPasswordHint(normalizedHint) -> decryptedPassword
                 else -> AutofillAccountValues.resolve(normalizedHint, accountValue, allowAccountInEmailField)
             }
             if (!value.isNullOrBlank()) {
@@ -645,7 +656,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
             applicationId = args.applicationId, webDomain = args.webDomain,
             interactionIdentifier = args.interactionIdentifier,
             interactionIdentifierAliases = args.interactionIdentifierAliases,
-            autofillIds = args.autofillIds, autofillHints = args.autofillHints,
+            autofillIds = args.autofillIds, autofillHints = args.autofillHints, textRules = args.textRules,
             suggestedPasswordIds = longArrayOf(args.passwordId),
             fieldSignatureKey = args.fieldSignatureKey, rememberLastFilled = args.rememberLastFilled,
         )

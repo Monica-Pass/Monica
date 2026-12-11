@@ -22,6 +22,7 @@ sealed class AutofillRequest {
         val saveEnabled: Boolean = true,
         val isWebView: Boolean = false,
         val webScheme: String? = null,
+        val saveFields: List<Pair<AutofillId, takagi.ru.monica.autofill_ng.EnhancedAutofillStructureParserV2.FieldHint>>? = null,
     ) : AutofillRequest()
 
     data object Unfillable : AutofillRequest()

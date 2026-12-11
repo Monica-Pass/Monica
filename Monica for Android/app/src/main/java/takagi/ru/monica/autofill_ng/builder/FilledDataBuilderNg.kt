@@ -82,7 +82,9 @@ class FilledDataBuilderNg(
 
         val storedViews = loginViews.filter { it.data.hint != takagi.ru.monica.autofill_ng.EnhancedAutofillStructureParserV2.FieldHint.NEW_PASSWORD }
         val needsPassword = storedViews.any { it is AutofillView.Login.Password }
-        val filledPartitions = if (storedViews.isEmpty()) {
+        val codeViews = request.partition.views.filter { it.data.hint == takagi.ru.monica.autofill_ng.EnhancedAutofillStructureParserV2.FieldHint.OTP_CODE }
+        val codeOnly = codeViews.isNotEmpty() && codeViews.size == request.partition.views.size
+        val filledPartitions = if (storedViews.isEmpty() && !codeOnly) {
             emptyList()
         } else {
             // Presentation only: keep each real row ID and never combine credentials.
@@ -95,7 +97,7 @@ class FilledDataBuilderNg(
                 buildCipherForResponse(
                     entry = entry,
                     fallbackWebsite = request.uri.orEmpty(),
-                    requireAuthentication = requireAuthentication || native,
+                    requireAuthentication = requireAuthentication || native || codeOnly,
                     isVaultLocked = isVaultLocked,
                     needsPassword = needsPassword,
                 )?.let { entry to it.copy(nativeSelection = selection) }
@@ -115,7 +117,9 @@ class FilledDataBuilderNg(
             ciphers
                 .map { autofillCipher ->
                     checkCancelled()
-                    fillLoginPartition(
+                    if (codeOnly) FilledPartition(autofillCipher, codeViews.map { FilledItem(it.data.autofillId, null) },
+                        getCipherInlinePresentationOrNull(), requireAuthentication || autofillCipher.nativeSelection != null, codeOnSelection = true)
+                    else fillLoginPartition(
                         autofillCipher = autofillCipher,
                         autofillViews = loginViews,
                         inlinePresentationSpec = getCipherInlinePresentationOrNull(),
@@ -157,15 +161,17 @@ class FilledDataBuilderNg(
                 )
             }
         } else {
-            storedCredentialViews.mapNotNull { autofillView ->
-                val value = when (autofillView) {
+            val values = storedCredentialViews.associateWith { autofillView ->
+                when (autofillView) {
                     is AutofillView.Login.Username -> takagi.ru.monica.autofill_ng.AutofillAccountValues.resolve(
                         autofillView.data.semanticHint ?: autofillView.data.hint.name,
                         autofillCipher.username, AccountFillPolicy.shouldFillEmailWithAccount(context) || autofillCipher.username.contains("@"))
                     is AutofillView.Login.Password -> autofillCipher.password
                 }
-                autofillView.buildFilledItemOrNull(value = value)
             }
+            // A selected login is one unit, including when only the account is too long.
+            if (values.any { (view, value) -> value != null && !view.data.textRule.fits(value) }) emptyList()
+            else values.mapNotNull { (view, value) -> view.buildFilledItemOrNull(value) }
         }
 
         return FilledPartition(

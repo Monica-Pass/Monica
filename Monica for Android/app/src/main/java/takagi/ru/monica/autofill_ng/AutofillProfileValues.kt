@@ -106,9 +106,9 @@ internal object AutofillProfileValues {
         val specific = when (canonical(raw)) {
             "username" -> data.username
             "identity-number", "document-number" -> data.documentNumber
-            "passport-number" -> data.passportNumber.ifBlank { data.documentNumber }
-            "license-number" -> data.licenseNumber.ifBlank { data.documentNumber }
-            "ssn", "social-security-number" -> data.ssn.ifBlank { data.documentNumber }
+            "passport-number" -> data.passportNumber.ifBlank { data.documentNumber.takeIf { data.documentType == DocumentType.PASSPORT }.orEmpty() }
+            "license-number" -> data.licenseNumber.ifBlank { data.documentNumber.takeIf { data.documentType == DocumentType.DRIVER_LICENSE }.orEmpty() }
+            "ssn", "social-security-number" -> data.ssn
             "honorific-prefix" -> data.title
             else -> null
         }

@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 网页自动填充会跳过放不下完整密码的表单和标注冲突的栏位，仍可识别缺少标注的登录框。支持六格验证码、四格卡号，以及从证件填写分开的电话区号和号码。
 - 精简「密码列表自定义」的开关标题和说明，路径与返回设置只显示标题。
 - Android 系统自动填充下拉菜单改用紧凑卡片组；新密码栏可打开新版强密码弹窗，查看、重新生成、复制或使用密码。
 - 「选择存储位置」的数据库列表可平滑展开和收起，切换时保持弹窗原位；减少动画时直接切换。
@@ -23,6 +24,7 @@
 
 ## English
 
+- Web autofill skips logins that cannot fit and fields with conflicting roles. It still recognizes unlabeled logins and can fill six-part verification codes, four-part card numbers, and split phone numbers from an identity.
 - Shortened the labels and descriptions in Password List Customization.
 - The Android autofill dropdown uses compact grouped rows. The strong password dialog shows strength and lets you reveal, regenerate, copy or use the password.
 - The database list now expands and collapses smoothly inside the storage picker. It switches instantly when animations are reduced.

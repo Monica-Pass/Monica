@@ -70,6 +70,58 @@ class AutofillStructureIntegrationTest {
 
     private fun parse(vararg roots: AssistStructure.ViewNode) = parser.parse(structure(*roots))
 
+    @Test fun numberedCardInputsKeepExpiryButNeverBorrowAnotherFormsPart() {
+        fun part(index: Int, focused: Boolean=false) = node(focused=focused,html=mapOf("type" to "tel",
+            "autocomplete" to "cc-number","maxlength" to "4","name" to "card$index"))
+        val parts = (1..4).map { part(it, it==3) }
+        val expiry = node(html=mapOf("type" to "text", "autocomplete" to "cc-exp"))
+        fun form(id: String, fields: List<AssistStructure.ViewNode>) =
+            node(html=mapOf("id" to id),htmlTag="form",children=fields.toTypedArray())
+        val full = parse(node(domain="example.test",children=arrayOf(form("bill", parts + expiry))))
+        assertEquals((0..3).toList(),parts.map { field -> full.items.single { it.id==field.autofillId }.textRule.part })
+        assertTrue(full.items.any { it.id==expiry.autofillId })
+        val split = parse(node(domain="example.test",children=arrayOf(form("bill",parts.take(3)),form("other",parts.drop(3)))))
+        assertTrue(split.items.isEmpty())
+        assertTrue(parts.none { it.autofillId in split.scopeAutofillIds })
+    }
+
+    @Test fun explicitMaskedOtpUsesOnlyTheCodeAndNeverTheNeighboringPassword() {
+        val code = node(html=mapOf("type" to "password", "autocomplete" to "one-time-code"),focused=true)
+        val password = node(html=mapOf("type" to "password", "autocomplete" to "current-password"))
+        val parsed = parse(node(domain="example.test",children=arrayOf(password,code)))
+        assertEquals(listOf(code.autofillId),AutofillFormTargets.forFill(parsed, false).map { it.id })
+    }
+
+    @Test fun webControlContradictionsStayOutOfBothParserPassesAndFallbackScope() {
+        for ((type, role) in listOf("email" to "current-password", "password" to "username", "text" to "")) {
+            val attrs = mutableMapOf("type" to type, "placeholder" to "Password")
+            if (role.isNotEmpty()) attrs["autocomplete"] = role
+            val field = node(html = attrs, focused = true)
+            for (weak in listOf(false, true)) {
+                val result = parser.parse(structure(node(domain="example.test", children=arrayOf(field))), allowWeakTargets=weak)
+                assertTrue("$type / $role weak=$weak", result.items.isEmpty())
+                assertFalse(field.autofillId in result.scopeAutofillIds)
+            }
+        }
+    }
+
+    @Test fun twoExplicitUsernamesDoNotShareASavedCredential() {
+        val fields = arrayOf(node(html=mapOf("type" to "email", "autocomplete" to "username")),
+            node(html=mapOf("type" to "text", "autocomplete" to "username")),
+            node(html=mapOf("type" to "password", "autocomplete" to "current-password"), focused=true))
+        val result = parse(node(domain="example.test", children=fields))
+        assertTrue(result.items.isEmpty())
+        assertTrue(fields.none { it.autofillId in result.scopeAutofillIds })
+    }
+
+    @Test fun multipleSingleCharacterPasswordBoxesHaveNoSavedLoginMapping() {
+        val boxes = (1..8).map { i -> node(html=mapOf("type" to "password", "maxlength" to "1",
+            "id" to "pw$i"), focused=i == 3) }
+        val result = parse(node(domain="example.test", children=boxes.toTypedArray()))
+        assertTrue(result.items.isEmpty())
+        assertTrue(boxes.none { it.autofillId in result.scopeAutofillIds })
+    }
+
     @Test fun incompleteProviderAttributesPreserveLoginHintsAndFormBoundaries() {
         fun field(vararg attributes: Pair<String?, String?>, focused: Boolean = false): AssistStructure.ViewNode {
             val field = node(focused = focused)

@@ -109,6 +109,17 @@ class AutofillDirectOtpResponseTest {
         }
     }
 
+    @Test fun standaloneCodeIsComputedOnlyAfterSelectionEvenWithoutAPostFillAction() {
+        val fields = listOf(targets.first().copy(hint = FieldHint.OTP_CODE, semanticHint = "one-time-code"))
+        val pending = partition(7, fields, listOf(null)).copy(codeOnSelection = true)
+        val candidate = datasets(response(partitions = listOf(pending), fields = fields)).first()
+        assertEquals(fields.map { it.id }, fieldIds(candidate))
+        assertTrue(values(candidate).all { it == null })
+        val delivered = deliveredIntent(requireNotNull(authentication(candidate)))
+        assertEquals(AutofillCipherCallbackActivity::class.java.name, delivered.component?.className)
+        assertFalse(delivered.hasExtra(AutofillCipherCallbackActivity.EXTRA_DIRECT_DATASET))
+    }
+
     @Test fun accountOnlyRequestNeverWrapsEvenIfCipherAndOtpContainSecrets() {
         val account = targets.take(1)
         val candidate = datasets(response(partitions = listOf(partition(7, account)), fields = account, optedIn = setOf(7L))).first()

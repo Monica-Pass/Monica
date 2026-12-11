@@ -42,6 +42,7 @@ class AutofillProcessorNg(
         isWebView: Boolean = false,
         webScheme: String? = null,
         identityClientState: android.os.Bundle? = null,
+        saveForm: List<ParsedItem>? = null,
     ): FillResponse? {
         val parsedRequest = parser.parse(
             packageName = packageName,
@@ -55,7 +56,8 @@ class AutofillProcessorNg(
         )
 
         if (parsedRequest !is AutofillRequest.Fillable) return null
-        val request = parsedRequest.copy(isWebView = isWebView, webScheme = webScheme)
+        val request = parsedRequest.copy(isWebView = isWebView, webScheme = webScheme,
+            saveFields = saveForm?.map { it.id to it.hint })
 
         val filledData = filledDataBuilder.build(
             request = request,

@@ -3,6 +3,7 @@ package takagi.ru.monica.autofill_ng.fixture;
 import android.app.Activity;
 import android.app.Dialog;
 import android.os.Bundle;
+import android.os.ResultReceiver;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -30,6 +31,7 @@ public class AutofillFormFixtureActivity extends Activity {
     public static final String USERNAME = "employee-1042";
     public static final String PASSWORD = "Audit-password-42!";
     public static final String ORIGIN = "https://autofill.example.test";
+    public static final String EXTRA_FORM_DISAPPEARED = "fixture.formDisappeared";
     private static final int PASSWORD_TYPE = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD;
     private final Map<String, EditText> fields = new LinkedHashMap<>();
     private LinearLayout layout;
@@ -164,6 +166,7 @@ public class AutofillFormFixtureActivity extends Activity {
                     // a DOM submit, Activity finish, or AutofillManager.commit().
                     webView.setVisibility(View.GONE);
                     status.setText("web=HIDDEN");
+                    reportFormDisappeared();
                 });
                 break;
             case "web": case "web_dynamic": case "web_forms": case "web_paired": case "web_paired_inline":
@@ -313,6 +316,11 @@ public class AutofillFormFixtureActivity extends Activity {
                     + " confirmation=" + (value("confirmation").isEmpty() ? "EMPTY" : "SET") : ""));
     }
 
+    private void reportFormDisappeared() {
+        ResultReceiver observer = getIntent().getParcelableExtra(EXTRA_FORM_DISAPPEARED);
+        if (observer != null) observer.send(RESULT_OK, null);
+    }
+
     public class WebReporter {
         @JavascriptInterface public void reportIdentity(String name, String region, String city) {
             runOnUiThread(() -> status.setText("identity-name=" + state(name,"Test Person")
@@ -321,6 +329,7 @@ public class AutofillFormFixtureActivity extends Activity {
         }
         @JavascriptInterface public void reportSave(boolean ready, boolean submitted) {
             runOnUiThread(() -> status.setText("saveReady=" + ready + " submitted=" + submitted + (webVisualReady ? " web=READY" : " web=LOADING")));
+            if (ready && submitted) reportFormDisappeared();
         }
         @JavascriptInterface public void report(String user,String password) {
             runOnUiThread(() -> status.setText("user=" + state(user,USERNAME) + " password=" + state(password,PASSWORD) + (webVisualReady ? " web=READY" : " web=LOADING")));

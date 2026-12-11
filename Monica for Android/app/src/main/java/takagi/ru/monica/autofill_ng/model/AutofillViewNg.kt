@@ -1,6 +1,7 @@
 package takagi.ru.monica.autofill_ng.model
 
 import android.view.autofill.AutofillId
+import takagi.ru.monica.autofill_ng.AutofillTextRule
 import takagi.ru.monica.autofill_ng.EnhancedAutofillStructureParserV2.FieldHint
 
 /**
@@ -16,6 +17,7 @@ sealed class AutofillView {
         val website: String?,
         val hint: FieldHint,
         val semanticHint: String? = null,
+        val textRule: AutofillTextRule = AutofillTextRule(),
     )
 
     abstract val data: Data
