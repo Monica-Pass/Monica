@@ -44,6 +44,8 @@ class WalletExpiryDeviceTest {
     private val today get() = LocalDate.now()
     @Before fun setup() {
         f = TransferFixture()
+        // Standalone detail tests bypass the application's secure-storage entry gate.
+        assertTrue(runBlocking { SecureStorageStartup.prepareForEntry(f.context) } is SecureStartupResult.Ready)
         val strings = AppLocaleStringResolver(f.context)
         bank = BankCardViewModel(f.secureItems, f.context, f.db.localKeePassDatabaseDao(), f.security, strings)
         docs = DocumentViewModel(f.secureItems, f.context, f.db.localKeePassDatabaseDao(), f.security, strings)
