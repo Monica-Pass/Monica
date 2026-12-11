@@ -1,4 +1,4 @@
-# Monica Android 1.0.335 · Hanekawa Tsubasa
+# Monica Android 1.0.335 · Ononoki Yotsugi
 
 状态 / Status: 未发布 / Unreleased
 

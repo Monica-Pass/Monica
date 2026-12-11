@@ -19,6 +19,7 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import takagi.ru.monica.BuildConfig
 import takagi.ru.monica.suggestions.CommonInfoTestActivity
 import takagi.ru.monica.ui.screens.VersionInfoDialog
 
@@ -26,6 +27,7 @@ class VersionInfoDialogTest {
     @get:Rule val compose = createAndroidComposeRule<CommonInfoTestActivity>()
     private val opened = mutableListOf<String>()
     private val visible = mutableStateOf(true)
+    private val fullVersion = BuildConfig.FULL_VERSION_NAME.ifBlank { BuildConfig.VERSION_NAME }
 
     private fun show(fontScale: Float) {
         val config = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.SIMPLIFIED_CHINESE) }
@@ -35,7 +37,7 @@ class VersionInfoDialogTest {
                     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale),
                         LocalConfiguration provides config, LocalContext provides localized) {
                         MaterialTheme(colorScheme = darkColorScheme()) {
-                            if (visible.value) VersionInfoDialog("1.0.329-26111812-03", { opened.add(it) }, { visible.value = false })
+                            if (visible.value) VersionInfoDialog(fullVersion, { opened.add(it) }, { visible.value = false })
                         }
                     }
             }
@@ -48,8 +50,8 @@ class VersionInfoDialogTest {
 
     @Test fun chineseDialogShowsVersionCodenameAndFourDestinations() {
         show(1f)
-        compose.onNodeWithText("1.0.329-26111812-03").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("内部代号：Hanekawa Tsubasa").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(fullVersion).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("内部代号：Ononoki Yotsugi").performScrollTo().assertIsDisplayed()
         capture("standard")
         listOf("GitHub", "官方网站", "图标来源", "图标版本").forEach {
             compose.onNodeWithText(it).performScrollTo().performClick()
