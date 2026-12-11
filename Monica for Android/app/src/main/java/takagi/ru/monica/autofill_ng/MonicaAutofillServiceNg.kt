@@ -631,7 +631,11 @@ class MonicaAutofillServiceNg : AutofillService() {
         }
         val effectiveScheme = parsed.webScheme?.takeIf { it.isNotBlank() } ?: "https"
         val requestUri = webDomain?.let { AutofillHostPolicy.origin(effectiveScheme, it) } ?: "androidapp://$packageName"
-        val appDisplayName = resolveAppDisplayName(packageName)
+        // Reuse the package lookup already needed for matching; never load a drawable on the suggestion path.
+        val targetApp = runCatching { packageManager.getApplicationInfo(packageName, 0) }.getOrNull()
+        val appDisplayName = targetApp?.let { info ->
+            runCatching { packageManager.getApplicationLabel(info).toString() }.getOrNull()?.takeIf { it.isNotBlank() }
+        }
         val interactionContext = AutofillInteractionContextResolver.build(
             packageName = packageName,
             webDomain = webDomain,
@@ -835,6 +839,7 @@ class MonicaAutofillServiceNg : AutofillService() {
             postFillOtpPasswordIds = postFillOtpPasswordIds,
             saveEnabled = saveEnabled,
             identityClientState = if (identityEnhancementEnabled) IdentityAutofillContinuation.clientState(request.clientState) else null,
+            targetAppIconRes = if (currentSettings.iconCardsEnabled) targetApp?.icon ?: 0 else 0,
             checkCancelled = { requestContext.ensureActive() },
             autoLockTimeoutMinutes = currentSettings.autoLockMinutes,
             nativeSelections = passwordsForResponse.mapNotNull { entry ->
@@ -1681,14 +1686,6 @@ class MonicaAutofillServiceNg : AutofillService() {
         if (value.length !in 3..255) return false
         if (!value.contains('.')) return false
         return PACKAGE_NAME_REGEX.matches(value)
-    }
-
-    private fun resolveAppDisplayName(packageName: String): String? {
-        if (packageName.isBlank()) return null
-        return runCatching {
-            val info = packageManager.getApplicationInfo(packageName, 0)
-            packageManager.getApplicationLabel(info)?.toString()
-        }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     private fun isSelfPackage(packageName: String): Boolean {

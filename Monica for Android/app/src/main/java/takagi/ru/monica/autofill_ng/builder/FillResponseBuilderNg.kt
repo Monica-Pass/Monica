@@ -4,6 +4,7 @@ import takagi.ru.monica.utils.AppLocaleStringResolver
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.service.autofill.FillResponse
@@ -17,6 +18,8 @@ import takagi.ru.monica.autofill_ng.EnhancedAutofillStructureParserV2.FieldHint
 import takagi.ru.monica.autofill_ng.AutofillCipherCallbackActivity
 import takagi.ru.monica.autofill_ng.AutofillPickerActivityV2
 import takagi.ru.monica.autofill_ng.AutofillTextRule
+import takagi.ru.monica.autofill_ng.AutofillPickerSearch
+import takagi.ru.monica.autofill_ng.AutofillRequestContextPolicy
 import takagi.ru.monica.autofill_ng.PasswordSuggestionActivity
 import takagi.ru.monica.autofill_ng.auth.AutofillGrantContext
 import takagi.ru.monica.autofill_ng.builder.AutofillDatasetBuilder
@@ -49,6 +52,7 @@ class FillResponseBuilderNg(
         matchedPasswords: List<PasswordEntry> = emptyList(),
         postFillOtpPasswordIds: Set<Long> = emptySet(),
         identityClientState: android.os.Bundle? = null,
+        targetAppIconRes: Int = 0,
     ): FillResponse? {
         val fillableAutofillIds = filledData.fillableAutofillIds
         if (fillableAutofillIds.isEmpty()) {
@@ -60,6 +64,14 @@ class FillResponseBuilderNg(
         // Offer metadata-only authenticated datasets immediately. The chosen entry,
         // or the full picker when there is no match, owns the single system prompt.
         val responseBuilder = FillResponse.Builder().apply { identityClientState?.let(::setClientState) }
+        val appIcon = if (targetAppIconRes != 0 && !request.isWebView &&
+            request.uri == "androidapp://${request.packageName}" && !AutofillRequestContextPolicy.isKnownBrowser(request.packageName)) {
+            Icon.createWithResource(request.packageName, targetAppIconRes)
+        } else null
+        val appIconEntries = if (appIcon == null) emptySet() else matchedPasswords.asSequence()
+            .filter { it.customIconType == "NONE" && (it.appPackageName == request.packageName ||
+                request.packageName in AutofillPickerSearch.linkedPackages(it)) }
+            .map { it.id }.toHashSet()
         val dropdownOrder = AutofillDropdownOrder(
             manualTargets = fillableAutofillIds.toSet(),
             filteredTargets = request.partition.views.filter { !it.data.textValue.isNullOrEmpty() }
@@ -78,6 +90,7 @@ class FillResponseBuilderNg(
                         index = index,
                         postFillOtpPasswordIds = postFillOtpPasswordIds,
                         dropdownOrder = dropdownOrder,
+                        entryIcon = appIcon.takeIf { partition.autofillCipher.cipherId?.toLongOrNull() in appIconEntries },
                     )
                 )
                 dropdownOrder.added(partition.filledItems.map { it.autofillId })
@@ -167,6 +180,7 @@ class FillResponseBuilderNg(
         index: Int,
         postFillOtpPasswordIds: Set<Long>,
         dropdownOrder: AutofillDropdownOrder,
+        entryIcon: Icon?,
     ): android.service.autofill.Dataset {
         val presentations = mutableMapOf<AutofillDropdownPosition, android.widget.RemoteViews>()
 
@@ -195,6 +209,7 @@ class FillResponseBuilderNg(
                         partition.autofillCipher.name,
                         partition.autofillCipher.subtitle,
                         position,
+                        entryIcon,
                     )
                 },
             )

@@ -1,34 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Connected card-group surfaces & typography (Light mode, solid surfaces, zero strokes) -->
-    <color name="autofill_dd_credential_surface">#EFF1F9</color>
-    <color name="autofill_dd_text_primary">#181A24</color>
-    <color name="autofill_dd_text_secondary">#51576F</color>
-    <color name="autofill_dd_tag_surface">#E0E4F5</color>
-    <color name="autofill_dd_tag_text">#36417A</color>
+    <!-- Connected M3 Expressive card-group surfaces & typography (Light mode, solid surfaces, zero strokes) -->
+    <color name="autofill_dd_credential_surface">#F3F4FA</color>
+    <color name="autofill_dd_text_primary">#171923</color>
+    <color name="autofill_dd_text_secondary">#52586F</color>
+    <color name="autofill_dd_tag_surface">#E3E7F7</color>
+    <color name="autofill_dd_tag_text">#34407C</color>
+    <color name="autofill_dd_ripple">#1A334194</color>
 
-    <!-- Deterministic 4-tone M3E credential badge pairs (Light mode, no outline) -->
-    <color name="autofill_dd_badge_indigo_bg">#DCE2FF</color>
-    <color name="autofill_dd_badge_indigo_fg">#2B378C</color>
+    <!-- Generic credential icon -->
+    <color name="autofill_dd_badge_indigo_bg">#DFE5FF</color>
+    <color name="autofill_dd_badge_indigo_fg">#27358A</color>
 
-    <color name="autofill_dd_badge_teal_bg">#C2EFE4</color>
-    <color name="autofill_dd_badge_teal_fg">#0B5B50</color>
-
-    <color name="autofill_dd_badge_terracotta_bg">#FFDDD0</color>
-    <color name="autofill_dd_badge_terracotta_fg">#85341A</color>
-
-    <color name="autofill_dd_badge_plum_bg">#ECD7FF</color>
-    <color name="autofill_dd_badge_plum_fg">#592F80</color>
-
-    <!-- Monica manual / unlock action row (Light mode, subtle cohesive tonal shift in same group) -->
-    <color name="autofill_dd_action_surface">#E4E8FA</color>
-    <color name="autofill_dd_action_emblem_fill">#3E4A9D</color>
+    <!-- Monica manual / unlock action row (Light mode, cohesive tonal shift in same connected group) -->
+    <color name="autofill_dd_action_surface">#E5EAFC</color>
+    <color name="autofill_dd_action_emblem_fill">#3B489E</color>
     <color name="autofill_dd_action_emblem_icon">#FFFFFF</color>
-    <color name="autofill_dd_action_title">#182163</color>
-    <color name="autofill_dd_action_subtitle">#434D82</color>
-    <color name="autofill_dd_action_chevron_fg">#3A468F</color>
+    <color name="autofill_dd_action_title">#16205E</color>
+    <color name="autofill_dd_action_subtitle">#404A80</color>
+    <color name="autofill_dd_action_chevron_bg">#D3DBFA</color>
+    <color name="autofill_dd_action_chevron_fg">#233080</color>
 
     <!-- Strong password suggestion emblem (Light mode, Celadon Teal) -->
-    <color name="autofill_dd_suggest_emblem_fill">#126A5E</color>
+    <color name="autofill_dd_suggest_emblem_fill">#0F6D60</color>
     <color name="autofill_dd_suggest_emblem_icon">#FFFFFF</color>
 </resources>

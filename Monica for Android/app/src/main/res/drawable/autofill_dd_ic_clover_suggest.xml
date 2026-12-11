@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="32dp"
-    android:height="32dp"
+    android:width="36dp"
+    android:height="36dp"
     android:viewportWidth="40"
     android:viewportHeight="40">
     <!-- Material 3 Expressive 4-Leaf Clover silhouette in Celadon Teal -->

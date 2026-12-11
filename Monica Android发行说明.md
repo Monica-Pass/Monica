@@ -6,7 +6,7 @@
 
 - 网页自动填充会跳过放不下完整密码的表单和标注冲突的栏位，仍可识别缺少标注的登录框。支持六格验证码、四格卡号，以及从证件填写分开的电话区号和号码。
 - 精简「密码列表自定义」的开关标题和说明，路径与返回设置只显示标题。
-- Android 系统自动填充下拉菜单改用紧凑卡片组；新密码栏可打开新版强密码弹窗，查看、重新生成、复制或使用密码。
+- 系统自动填充推荐列表调整了首尾圆角和留白。开启「网站图标」后，绑定当前应用且未自定义图标的账号可显示应用图标；网页和其他账号使用统一的钥匙图标。新密码栏可查看、重新生成、复制或使用强密码。
 - 「选择存储位置」的数据库列表可平滑展开和收起，切换时保持弹窗原位；减少动画时直接切换。
 - [#206](https://github.com/Monica-Pass/Monica/issues/206)：创建通行密钥时，关闭主密码验证后可以重试或取消。已验证的保存请求遇到页面重建会取消；网站明确排除已有密钥时，不会再创建一把。
 - 修复「密码」页在上次选择的 KeePass 文件夹找不到或路径对应多个文件夹时反复闪退的问题。快捷文件夹按唯一标识打开；旧选择无法确定时，可返回该数据库重新选，无需清除数据。
@@ -26,7 +26,7 @@
 
 - Web autofill skips logins that cannot fit and fields with conflicting roles. It still recognizes unlabeled logins and can fill six-part verification codes, four-part card numbers, and split phone numbers from an identity.
 - Shortened the labels and descriptions in Password List Customization.
-- The Android autofill dropdown uses compact grouped rows. The strong password dialog shows strength and lets you reveal, regenerate, copy or use the password.
+- The system autofill menu has more space around its rounded ends. With Icon Cards on, logins linked to the current app can show its icon. Websites and logins with custom icons use a consistent key icon. The strong password dialog shows strength and lets you reveal, regenerate, copy or use a password.
 - The database list now expands and collapses smoothly inside the storage picker. It switches instantly when animations are reduced.
 - [#206](https://github.com/Monica-Pass/Monica/issues/206): Passkey creation can be retried or cancelled after dismissing password verification. Recreating the screen during a verified save cancels that request. Registration now respects the site’s list of excluded credentials.
 - Fixed a recurring crash on the Passwords page when a saved KeePass folder selection was missing or ambiguous. Folder shortcuts now keep the folder ID. If an old selection cannot be resolved, you can return to that database and select a folder again without clearing any data.

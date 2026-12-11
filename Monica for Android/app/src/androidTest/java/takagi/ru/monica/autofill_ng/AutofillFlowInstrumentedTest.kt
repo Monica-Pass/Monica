@@ -570,6 +570,104 @@ class AutofillFlowInstrumentedTest {
         expectStatus("user=OK password=OK")
     }
 
+    @Test fun nativeMenuShowsOnlyTheBoundAppIconAndBothRowsStillFill(): Unit = runBlocking {
+        val customTitle = "Menu icon fixture"
+        val customUser = "second-fixture"
+        val customPass = "Second-fixture-42!"
+        val original = settings.settingsFlow.first().iconCardsEnabled
+        insertedIds += dao.insertPasswordEntry(PasswordEntry(title = customTitle, appPackageName = fixturePackage,
+            website = "", username = security.encryptData(customUser), password = security.encryptData(customPass),
+            customIconType = "UPLOADED", customIconValue = "not-loaded-by-autofill.png"))
+        val dir = if (InstrumentationRegistry.getArguments().getString("captureAutofillDesign") == "true")
+            java.io.File(context.filesDir, "menu-icon-verification").apply { mkdirs() } else null
+        fun cardBounds(label: AccessibilityNodeInfo): Rect {
+            val card = generateSequence(label) { it.parent }.first { it.viewIdResourceName?.endsWith("_card") == true }
+            return Rect().also(card::getBoundsInScreen)
+        }
+        // Accessibility exposes row labels before SystemUI finishes fading/moving its window.
+        // Use the card's empty trailing padding as an independent marker, never the icon under test.
+        suspend fun drawnMenu(label: String): Pair<android.graphics.Bitmap, Rect> = withTimeout(5_000) {
+            val surface = context.getColor(takagi.ru.monica.R.color.autofill_dd_credential_surface)
+            var frame: Pair<android.graphics.Bitmap, Rect>? = null
+            while (frame == null) {
+                val rect = cardBounds(waitNode { it.text?.toString() == label })
+                val shot = requireNotNull(ui.takeScreenshot())
+                if (rect.width() > 0 && rect.height() > 0 && rect.right <= shot.width && rect.right > 1 &&
+                    rect.centerY() in 0 until shot.height && shot.getPixel(rect.right - 2, rect.centerY()) == surface) {
+                    frame = shot to rect
+                } else {
+                    shot.recycle()
+                    delay(32)
+                }
+            }
+            frame
+        }
+        // The independent fixture package declares a purple star. Check pixels drawn by SystemUI, not an icon ID.
+        fun starPixels(bitmap: android.graphics.Bitmap, rect: Rect): Int {
+            var count = 0
+            for (y in rect.top.coerceAtLeast(0) until rect.bottom.coerceAtMost(bitmap.height) step 2) {
+                for (x in rect.left.coerceAtLeast(0) until rect.right.coerceAtMost(bitmap.width) step 2) {
+                    val pixel = bitmap.getPixel(x, y)
+                    if (kotlin.math.abs(android.graphics.Color.red(pixel) - 103) <= 8 &&
+                        kotlin.math.abs(android.graphics.Color.green(pixel) - 58) <= 8 &&
+                        kotlin.math.abs(android.graphics.Color.blue(pixel) - 183) <= 8) count++
+                }
+            }
+            return count
+        }
+        val timings = mutableListOf<String>()
+        try {
+            // Interleave the two modes to avoid comparing a cold first request only to warm requests.
+            for ((index, enabled) in listOf(true, false, false, true, true, false).withIndex()) {
+                settings.updateIconCardsEnabled(enabled)
+                val useCustom = index % 2 == 1
+                expectedUsername = if (useCustom) customUser else null
+                expectedPassword = if (useCustom) customPass else null
+                open("standard")
+                val begin = SystemClock.elapsedRealtime()
+                focusFirstField()
+                val appRow = waitNode { it.text?.toString() == NATIVE_TITLE }
+                timings += "$enabled,${SystemClock.elapsedRealtime() - begin}"
+                val fallback = waitNode { it.text?.toString() == customTitle }
+                val (shot, first) = drawnMenu(NATIVE_TITLE)
+                val second = cardBounds(fallback)
+                val action = waitNode { it.viewIdResourceName?.endsWith("/autofill_dd_action_title") == true }
+                val menu = Rect(first).apply {
+                    union(second)
+                    union(cardBounds(action))
+                    val margin = (24 * context.resources.displayMetrics.density).toInt()
+                    inset(-margin, -margin)
+                }
+                try {
+                    if (dir != null && index < 2 && menu.intersect(0, 0, shot.width, shot.height)) {
+                        val crop = android.graphics.Bitmap.createBitmap(shot, menu.left, menu.top, menu.width(), menu.height())
+                        java.io.File(dir, if (enabled) "icons.png" else "fallback.png").outputStream().use {
+                            crop.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                        if (crop !== shot) crop.recycle()
+                    }
+                    assertEquals("Only a directly bound app with icons enabled can show its star (sample $index)", enabled, starPixels(shot, first) > 8)
+                    assertEquals("A custom image must not turn into the current app's logo", 0, starPixels(shot, second))
+                } finally { shot.recycle() }
+                clickLiveNode(if (useCustom) fallback else appRow)
+                expectStatus("user=OK password=OK")
+            }
+            settings.updateIconCardsEnabled(true)
+            expectedUsername = null
+            expectedPassword = null
+            open("web")
+            expectStatus("web=READY")
+            focusFirstField(web = true)
+            val webRow = waitNode { it.text?.toString() == WEB_TITLE }
+            val (webShot, webBounds) = drawnMenu(WEB_TITLE)
+            try { assertEquals("A website must not display the host app's logo", 0, starPixels(webShot, webBounds)) }
+            finally { webShot.recycle() }
+            clickLiveNode(webRow)
+            expectStatus("user=OK password=OK")
+            if (dir != null) java.io.File(dir, "timings.csv").writeText(timings.joinToString("\n"))
+        } finally { settings.updateIconCardsEnabled(original) }
+    }
+
     @Test fun registrationSuggestsAccountWithoutOverwritingNewPasswords() {
         open("signup")
         fillFromSystem(NATIVE_TITLE)

@@ -1,15 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="16dp"
-    android:height="16dp"
+    android:width="18dp"
+    android:height="18dp"
     android:autoMirrored="true"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M9.5,6.5L15,12L9.5,17.5"
-        android:strokeWidth="2.4"
-        android:strokeColor="@color/autofill_dd_action_chevron_fg"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:fillColor="@color/autofill_dd_action_chevron_fg"
+        android:pathData="M9.29,6.71C8.9,7.1 8.9,7.73 9.29,8.12L13.17,12L9.29,15.88C8.9,16.27 8.9,16.9 9.29,17.29C9.68,17.68 10.31,17.68 10.7,17.29L15.29,12.7C15.68,12.31 15.68,11.68 15.29,11.29L10.7,6.7C10.32,6.32 9.68,6.32 9.29,6.71Z" />
 </vector>

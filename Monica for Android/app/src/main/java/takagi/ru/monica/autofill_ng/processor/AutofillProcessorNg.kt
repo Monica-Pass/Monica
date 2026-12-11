@@ -43,6 +43,7 @@ class AutofillProcessorNg(
         webScheme: String? = null,
         identityClientState: android.os.Bundle? = null,
         saveForm: List<ParsedItem>? = null,
+        targetAppIconRes: Int = 0,
     ): FillResponse? {
         val parsedRequest = parser.parse(
             packageName = packageName,
@@ -75,6 +76,7 @@ class AutofillProcessorNg(
             matchedPasswords = passwords,
             postFillOtpPasswordIds = postFillOtpPasswordIds,
             identityClientState = identityClientState,
+            targetAppIconRes = targetAppIconRes,
         )
     }
 }

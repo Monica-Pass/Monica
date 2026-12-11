@@ -5,7 +5,7 @@
         <package android:name="takagi.ru.monica.folderbackupreleasemain20261126" />
         <package android:name="takagi.ru.monica.folderbackupreleasefd20261126" />
     </queries>
-    <application android:label="Monica Icon Fixture" android:usesCleartextTraffic="true">
+    <application android:label="Monica Icon Fixture" android:icon="@drawable/icon_fixture_star" android:usesCleartextTraffic="true">
         <activity android:name="takagi.ru.monica.autofill_ng.fixture.AutofillWebsiteFixtureActivity"
             android:exported="true" android:process=":website_fixture"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />

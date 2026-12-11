@@ -1,37 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/autofill_dd_action_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@android:color/transparent"
-    android:paddingStart="2dp"
-    android:paddingTop="1dp"
-    android:paddingEnd="2dp"
-    android:paddingBottom="1dp">
+    android:forceDarkAllowed="false"
+    android:paddingStart="4dp"
+    android:paddingTop="2dp"
+    android:paddingEnd="4dp"
+    android:paddingBottom="2dp"
+    tools:targetApi="q">
 
     <LinearLayout
         android:id="@+id/autofill_dd_action_card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/autofill_dd_action_bg"
-        android:gravity="center_vertical"
         android:duplicateParentState="true"
-        android:foreground="?android:attr/selectableItemBackground"
-        android:minHeight="48dp"
+        android:gravity="center_vertical"
+        android:minHeight="54dp"
         android:orientation="horizontal"
-        android:paddingStart="10dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="6dp">
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp">
 
         <ImageView
             android:id="@+id/autofill_dd_action_emblem"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginEnd="10dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="12dp"
             android:contentDescription="@null"
             android:scaleType="fitCenter"
-            android:src="@drawable/autofill_dd_ic_clover_vault" />
+            android:src="@drawable/autofill_dd_ic_clover_vault"
+            android:tint="@null" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -52,7 +55,7 @@
                 android:textAlignment="viewStart"
                 android:textColor="@color/autofill_dd_action_title"
                 android:textDirection="locale"
-                android:textSize="13.5sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/autofill_dd_action_subtitle"
@@ -67,16 +70,20 @@
                 android:textAlignment="viewStart"
                 android:textColor="@color/autofill_dd_action_subtitle"
                 android:textDirection="locale"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <ImageView
             android:id="@+id/autofill_dd_action_chevron"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_marginStart="6dp"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/autofill_dd_chevron_bg"
             android:contentDescription="@null"
+            android:padding="5dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/autofill_dd_ic_chevron_right" />
+            android:src="@drawable/autofill_dd_ic_chevron_right"
+            android:tint="@color/autofill_dd_action_chevron_fg"
+            android:tintMode="src_in" />
     </LinearLayout>
 </FrameLayout>
