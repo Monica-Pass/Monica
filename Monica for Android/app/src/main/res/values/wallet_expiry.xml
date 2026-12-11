@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">Card and document expiry</string>
+    <string name="wallet_expiry_valid">Valid</string>
+    <string name="wallet_expiry_soon">Expiring soon</string>
+    <string name="wallet_expiry_today">Expires today</string>
+    <string name="wallet_expiry_expired">Expired</string>
+    <string name="wallet_expiry_window">Due within %1$d days</string>
+    <string name="wallet_expiry_empty">No cards or documents with a known expiry date are overdue or due in the next %1$d days.</string>
+    <string name="wallet_expiry_idle">Tap to check expiry dates</string>
+    <string name="wallet_expiry_summary">Expired: %1$d · Upcoming: %2$d</string>
+    <string name="wallet_expiry_partial">Some items could not be checked.</string>
+</resources>

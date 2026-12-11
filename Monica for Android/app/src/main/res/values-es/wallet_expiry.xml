@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">Vencimiento de tarjetas y documentos</string>
+    <string name="wallet_expiry_valid">Vigente</string>
+    <string name="wallet_expiry_soon">Vence pronto</string>
+    <string name="wallet_expiry_today">Vence hoy</string>
+    <string name="wallet_expiry_expired">Vencido</string>
+    <string name="wallet_expiry_window">Vence en los próximos %1$d días</string>
+    <string name="wallet_expiry_empty">No hay tarjetas ni documentos con fecha de vencimiento conocida que hayan vencido o venzan en los próximos %1$d días.</string>
+    <string name="wallet_expiry_idle">Toca para comprobar las fechas</string>
+    <string name="wallet_expiry_summary">Vencidos: %1$d · Próximos: %2$d</string>
+    <string name="wallet_expiry_partial">No se pudieron comprobar algunos elementos.</string>
+</resources>

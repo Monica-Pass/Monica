@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">Ważność kart i dokumentów</string>
+    <string name="wallet_expiry_valid">Ważne</string>
+    <string name="wallet_expiry_soon">Wkrótce traci ważność</string>
+    <string name="wallet_expiry_today">Wygasa dzisiaj</string>
+    <string name="wallet_expiry_expired">Po terminie</string>
+    <string name="wallet_expiry_window">Termin w ciągu %1$d dni</string>
+    <string name="wallet_expiry_empty">Żadna karta ani dokument ze znaną datą ważności nie straciły ważności ani nie stracą jej w ciągu %1$d dni.</string>
+    <string name="wallet_expiry_idle">Dotknij, aby sprawdzić daty ważności</string>
+    <string name="wallet_expiry_summary">Po terminie: %1$d · Wkrótce: %2$d</string>
+    <string name="wallet_expiry_partial">Nie udało się sprawdzić niektórych pozycji.</string>
+</resources>

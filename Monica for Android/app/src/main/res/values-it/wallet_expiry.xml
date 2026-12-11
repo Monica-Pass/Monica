@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">Scadenza di carte e documenti</string>
+    <string name="wallet_expiry_valid">Valido</string>
+    <string name="wallet_expiry_soon">In scadenza</string>
+    <string name="wallet_expiry_today">Scade oggi</string>
+    <string name="wallet_expiry_expired">Scaduto</string>
+    <string name="wallet_expiry_window">In scadenza entro %1$d giorni</string>
+    <string name="wallet_expiry_empty">Nessuna carta o documento con data nota è scaduto o scadrà nei prossimi %1$d giorni.</string>
+    <string name="wallet_expiry_idle">Tocca per verificare le scadenze</string>
+    <string name="wallet_expiry_summary">Scaduti: %1$d · In scadenza: %2$d</string>
+    <string name="wallet_expiry_partial">Non è stato possibile verificare alcuni elementi.</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">Ablauf von Karten und Dokumenten</string>
+    <string name="wallet_expiry_valid">Gültig</string>
+    <string name="wallet_expiry_soon">Läuft bald ab</string>
+    <string name="wallet_expiry_today">Läuft heute ab</string>
+    <string name="wallet_expiry_expired">Abgelaufen</string>
+    <string name="wallet_expiry_window">Läuft innerhalb von %1$d Tagen ab</string>
+    <string name="wallet_expiry_empty">Keine Karte und kein Dokument mit bekanntem Ablaufdatum ist abgelaufen oder läuft in den nächsten %1$d Tagen ab.</string>
+    <string name="wallet_expiry_idle">Zum Prüfen der Ablaufdaten tippen</string>
+    <string name="wallet_expiry_summary">Abgelaufen: %1$d · Bald fällig: %2$d</string>
+    <string name="wallet_expiry_partial">Einige Einträge konnten nicht geprüft werden.</string>
+</resources>

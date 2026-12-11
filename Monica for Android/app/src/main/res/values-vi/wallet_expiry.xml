@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">Hạn dùng thẻ và giấy tờ</string>
+    <string name="wallet_expiry_valid">Còn hiệu lực</string>
+    <string name="wallet_expiry_soon">Sắp hết hạn</string>
+    <string name="wallet_expiry_today">Hết hạn hôm nay</string>
+    <string name="wallet_expiry_expired">Đã hết hạn</string>
+    <string name="wallet_expiry_window">Hết hạn trong %1$d ngày</string>
+    <string name="wallet_expiry_empty">Không có thẻ hoặc giấy tờ nào có ngày hết hạn xác định đã quá hạn hoặc sẽ hết hạn trong %1$d ngày tới.</string>
+    <string name="wallet_expiry_idle">Nhấn để kiểm tra hạn dùng</string>
+    <string name="wallet_expiry_summary">Đã hết hạn: %1$d · Sắp hết hạn: %2$d</string>
+    <string name="wallet_expiry_partial">Không thể kiểm tra một số mục.</string>
+</resources>

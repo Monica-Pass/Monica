@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 银行卡和证件详情突出显示卡号或证件号，在有效期旁标明状态，并保留顶部卡面和右下角操作栏。在「安全分析 → 银行卡与证件有效期」可分别查看已到期和 30 天内到期的卡包项目，点按即可打开详情。银行卡有效至月末；未填、长期有效或无法识别的日期不会误报。
 - MDBX 通过 WebDAV 同步时，慢速数据库和附件传输不再受 15 秒连接检查时限影响。已有目录无需逐层检查；上传前短暂断线会重新核对目标，取消或中断下载会保留上次完整文件。
 - 修复 MDBX 在两份副本同时编辑后可能漏传本机冲突或合并历史的问题。此后新保存的记录能在另一份副本中重开，原冲突仍可查看。
 - [#204](https://github.com/Monica-Pass/Monica/issues/204)：修复部分 Android 设备同步 Bitwarden 时，因密码历史时间带有 `+00:00` 等时区偏移而漏掉整条登录记录的问题。编辑后仍保留原有密码历史。
@@ -16,6 +17,7 @@
 
 ## English
 
+- Card and document details highlight the card or ID number and show an expiry badge beside the date. The card face and bottom-right action bar keep their familiar layout. Security Analysis lists expired wallet items and those due within 30 days; tap a result to open its details. Cards remain valid through the last day of their expiry month. Missing, perpetual or unrecognized dates do not trigger a warning.
 - MDBX WebDAV sync lets slow vault and attachment transfers finish beyond the 15-second connection-check deadline. Existing folders no longer need a check for every parent. A brief disconnect before upload rechecks the target; interrupted downloads keep the last complete file.
 - Fixed missing MDBX edits after two copies diverged. Android now uploads the local history created during a conflict or merge so another copy can open later edits without discarding the original conflict.
 - [#204](https://github.com/Monica-Pass/Monica/issues/204): Fixed a Bitwarden sync failure on older Android versions when a password history timestamp used a numeric offset such as `+00:00`. The login now syncs and editing it preserves the original history.

@@ -1,11 +1,15 @@
 package takagi.ru.monica.ui.components
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
@@ -24,6 +28,8 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.*
 import takagi.ru.monica.data.model.*
 import takagi.ru.monica.repository.SecureItemRepository
+import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.screens.DocumentDetailScreen
 import takagi.ru.monica.utils.AppLocaleStringResolver
@@ -38,6 +44,8 @@ class WalletMembershipCodeTest {
 
     @Before fun setup() {
         wasUnlocked = SessionManager.isUnlocked.value
+        // This test hosts a detail screen directly, outside the normal Activity entry gate.
+        assertTrue(runBlocking { SecureStorageStartup.prepareForEntry(context) } is SecureStartupResult.Ready)
         SessionManager.markUnlocked()
         db = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()
         model = DocumentViewModel(SecureItemRepository(db.secureItemDao()), strings = AppLocaleStringResolver(context), sensitiveValueEncryptor = takagi.ru.monica.security.SensitiveValueEncryptor { it })
@@ -91,7 +99,10 @@ class WalletMembershipCodeTest {
 
     @Test fun blankNumbersAndOtherDocumentTypesDoNotOfferMembershipCodes() {
         var data by mutableStateOf(pass("MEMBERSHIP", " \t"))
-        compose.setContent { MaterialTheme { WalletPassCodeButton(data) } }
+        compose.setContent { MaterialTheme {
+            Box(Modifier.fillMaxSize().testTag("wallet-code-host")) { WalletPassCodeButton(data) }
+        } }
+        compose.onNodeWithTag("wallet-code-host").assertIsDisplayed()
         compose.onNodeWithTag("wallet_pass_show_code").assertDoesNotExist()
         for (template in listOf("TRAVEL", "", "UNKNOWN")) {
             compose.runOnIdle { data = pass(template, "00001234") }

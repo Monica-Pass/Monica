@@ -3,6 +3,8 @@ package takagi.ru.monica
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
@@ -3729,6 +3731,11 @@ fun MonicaContent(
             }
             val securitySettings by settingsViewModel.settings.collectAsState()
             val analysisData by securityViewModel.analysisData.collectAsState()
+            var walletRefresh by rememberSaveable { mutableIntStateOf(0) }
+            val walletScan = takagi.ru.monica.ui.cardwallet.rememberWalletExpiryScan(
+                secureItemRepository, database, securityManager, bitwardenViewModel,
+                securitySettings.securityAnalysisAutoEnabled, walletRefresh,
+            )
             LaunchedEffect(securitySettings.securityAnalysisAutoEnabled) {
                 securityViewModel.setAutoAnalysisEnabled(securitySettings.securityAnalysisAutoEnabled)
             }
@@ -3739,7 +3746,15 @@ fun MonicaContent(
             takagi.ru.monica.ui.screens.SecurityAnalysisScreen(
                 analysisData = analysisData,
                 autoAnalysisEnabled = securitySettings.securityAnalysisAutoEnabled,
+                walletScan = walletScan,
+                onScanWallet = { walletRefresh++ },
+                onOpenWallet = { record ->
+                    val route = if (record.type == takagi.ru.monica.data.ItemType.BANK_CARD) "bank_card_detail/${record.id}"
+                        else Screen.DocumentDetail.createRoute(record.id)
+                    navController.navigate(route) { launchSingleTop = true }
+                },
                 onStartAnalysis = {
+                    walletRefresh++
                     securityViewModel.refreshRealtimeAnalysis()
                 },
                 onAutoAnalysisEnabledChange = { enabled ->

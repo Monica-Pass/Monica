@@ -87,6 +87,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Event
+import takagi.ru.monica.ui.cardwallet.WalletExpiryScan
+import takagi.ru.monica.ui.cardwallet.WalletScanState
+import takagi.ru.monica.ui.cardwallet.rememberWalletToday
+import takagi.ru.monica.ui.cardwallet.WalletExpiryResults
+import takagi.ru.monica.security.WalletExpiryReport
+import takagi.ru.monica.security.WalletExpiryRecord
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.components.MonicaExpandableContent
 import takagi.ru.monica.ui.components.MonicaExpansionChevron
@@ -109,20 +116,36 @@ private enum class SecurityIssueType {
     DUPLICATE_URLS,
     COMPROMISED,
     NO_2FA,
-    INACTIVE_PASSKEY
+    INACTIVE_PASSKEY,
+    WALLET_EXPIRY
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SecurityAnalysisScreen(
+internal fun SecurityAnalysisScreen(
     analysisData: SecurityAnalysisData,
     autoAnalysisEnabled: Boolean,
     onStartAnalysis: () -> Unit,
     onAutoAnalysisEnabledChange: (Boolean) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToPassword: (Long) -> Unit,
-    onSelectScope: (String) -> Unit
+    onSelectScope: (String) -> Unit,
+    walletScan: WalletExpiryScan = WalletExpiryScan(WalletScanState.IDLE),
+    onScanWallet: () -> Unit = {},
+    onOpenWallet: (WalletExpiryRecord) -> Unit = {},
 ) {
+    val today = rememberWalletToday()
+    val walletReport = remember(walletScan, analysisData.selectedScopeKey, today) {
+        walletScan.inventory.report(analysisData.selectedScopeKey, today)
+    }
+    val scopes = remember(analysisData.availableScopes, analysisData.selectedScopeKey, walletScan) {
+        analysisData.availableScopes.map { scope ->
+            val count = if (scope.type == SecurityAnalysisScopeType.ALL) walletScan.inventory.records.size
+                else walletScan.inventory.scopeCounts[scope.key] ?: 0
+            scope.copy(itemCount = scope.itemCount + count)
+        }.filter { it.itemCount > 0 || it.key == analysisData.selectedScopeKey || it.key in walletScan.inventory.incompleteScopes ||
+            it.type == SecurityAnalysisScopeType.ALL || it.type == SecurityAnalysisScopeType.LOCAL }
+    }
     var selectedIssue by rememberSaveable { mutableStateOf<SecurityIssueType?>(null) }
     var lastSelectedIssue by rememberSaveable { mutableStateOf(SecurityIssueType.DUPLICATE_PASSWORDS) }
 
@@ -236,9 +259,24 @@ fun SecurityAnalysisScreen(
                                 duplicateUrlItemCount
                             ),
                             issueType = SecurityIssueType.DUPLICATE_URLS
+                        ),
+                        SecurityIssueGridItem(
+                            icon = Icons.Default.Event,
+                            title = stringResource(R.string.wallet_expiry_title),
+                            count = (walletReport.expired.size + walletReport.upcoming.size)
+                                .takeIf { walletScan.state == WalletScanState.READY && (!walletReport.incomplete || it > 0) },
+                            subtitle = when (walletScan.state) {
+                                WalletScanState.IDLE -> stringResource(R.string.wallet_expiry_idle)
+                                WalletScanState.READING -> stringResource(R.string.loading)
+                                WalletScanState.FAILED -> stringResource(R.string.wallet_expiry_partial)
+                                WalletScanState.READY -> if (walletReport.incomplete) stringResource(R.string.wallet_expiry_partial)
+                                    else stringResource(R.string.wallet_expiry_summary, walletReport.expired.size, walletReport.upcoming.size)
+                            },
+                            issueType = SecurityIssueType.WALLET_EXPIRY
                         )
                     ),
                     onSelectIssue = {
+                        if (it == SecurityIssueType.WALLET_EXPIRY && walletScan.state == WalletScanState.IDLE) onScanWallet()
                         lastSelectedIssue = it
                         selectedIssue = it
                     }
@@ -253,7 +291,7 @@ fun SecurityAnalysisScreen(
 
             item {
                 ScopeSelectorCard(
-                    scopes = analysisData.availableScopes,
+                    scopes = scopes,
                     selectedScopeKey = analysisData.selectedScopeKey,
                     onSelectScope = onSelectScope
                 )
@@ -288,6 +326,8 @@ fun SecurityAnalysisScreen(
             SecurityIssueDetailScreen(
                 issueType = selectedIssue ?: lastSelectedIssue,
                 analysisData = analysisData,
+                walletReport = walletReport, walletState = walletScan.state, today = today,
+                onScanWallet = onScanWallet, onOpenWallet = { record -> if (walletScan.canOpen()) onOpenWallet(record) },
                 onNavigateBack = { selectedIssue = null },
                 onNavigateToPassword = onNavigateToPassword
             )
@@ -565,7 +605,7 @@ private fun StrengthStatistic(
 private data class SecurityIssueGridItem(
     val icon: ImageVector,
     val title: String,
-    val count: Int,
+    val count: Int?,
     val subtitle: String,
     val issueType: SecurityIssueType
 )
@@ -596,7 +636,7 @@ private fun SecurityIssueRow(
     onClick: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val accent = if (item.count == 0) Color(0xFF22C55E) else colorScheme.error
+    val accent = when (item.count) { null -> colorScheme.onSurfaceVariant; 0 -> Color(0xFF22C55E); else -> colorScheme.error }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -630,7 +670,7 @@ private fun SecurityIssueRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Text(text = item.count.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        item.count?.let { Text(text = it.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
@@ -644,6 +684,11 @@ private fun SecurityIssueRow(
 private fun SecurityIssueDetailScreen(
     issueType: SecurityIssueType,
     analysisData: SecurityAnalysisData,
+    walletReport: WalletExpiryReport,
+    walletState: WalletScanState,
+    today: java.time.LocalDate,
+    onScanWallet: () -> Unit,
+    onOpenWallet: (WalletExpiryRecord) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToPassword: (Long) -> Unit
 ) {
@@ -655,6 +700,7 @@ private fun SecurityIssueDetailScreen(
                 title = {
                     Text(
                         when (issueType) {
+                            SecurityIssueType.WALLET_EXPIRY -> stringResource(R.string.wallet_expiry_title)
                             SecurityIssueType.DUPLICATE_PASSWORDS -> stringResource(R.string.duplicate_passwords)
                             SecurityIssueType.DUPLICATE_URLS -> stringResource(R.string.duplicate_urls)
                             SecurityIssueType.COMPROMISED -> stringResource(R.string.compromised_passwords)
@@ -675,6 +721,7 @@ private fun SecurityIssueDetailScreen(
         }
     ) { paddingValues ->
         when (issueType) {
+            SecurityIssueType.WALLET_EXPIRY -> WalletExpiryResults(walletReport, walletState, today, onOpenWallet, onScanWallet, Modifier.padding(paddingValues))
             SecurityIssueType.DUPLICATE_PASSWORDS -> DuplicatePasswordsFlatList(
                 groups = analysisData.duplicatePasswords,
                 onNavigateToPassword = onNavigateToPassword,

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">卡證之期</string>
+    <string name="wallet_expiry_valid">有效</string>
+    <string name="wallet_expiry_soon">將屆</string>
+    <string name="wallet_expiry_today">今日屆期</string>
+    <string name="wallet_expiry_expired">已屆期</string>
+    <string name="wallet_expiry_window">%1$d 日內屆期</string>
+    <string name="wallet_expiry_empty">凡載明期日之卡證，無已逾期或 %1$d 日內屆期者。</string>
+    <string name="wallet_expiry_idle">按以查期</string>
+    <string name="wallet_expiry_summary">已屆期 %1$d · 將屆 %2$d</string>
+    <string name="wallet_expiry_partial">部分項目未能查驗。</string>
+</resources>

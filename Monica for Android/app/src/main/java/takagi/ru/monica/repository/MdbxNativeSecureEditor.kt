@@ -7,6 +7,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import takagi.ru.monica.data.*
 import takagi.ru.monica.util.TotpDataResolver
+import takagi.ru.monica.security.WalletExpiryInventory
+import takagi.ru.monica.security.WalletExpiryRecord
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import uniffi.mdbx_ffi.*
@@ -45,7 +47,8 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
             record.deleted == summary.deleted && record.title == summary.title)
         return summary to Json.parseToJsonElement(record.payloadJson).jsonObject
     }
-    private suspend fun decode(vault: MdbxVault, databaseId: Long, id: String, base: SecureItem?): SecureItem {
+    private suspend fun decode(vault: MdbxVault, databaseId: Long, id: String, base: SecureItem?,
+        protectProjection: (String) -> String = security::encryptData): SecureItem {
         val metadata = requireNotNull(vault.getObjectSummary(id))
         if (metadata.deleted) {
             // Tombstones are not a secret-disclosure capability. Retain the last encrypted
@@ -64,7 +67,7 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
         }
         require(base == null || base.itemType == type)
         val row = base ?: SecureItem(itemType = type, title = summary.title, itemData = "")
-        var decoded = MdbxSecurePayload.decode(payload, row, security::encryptData).copy(
+        var decoded = MdbxSecurePayload.decode(payload, row, protectProjection).copy(
             title = summary.title, replicaGroupId = id, mdbxDatabaseId = databaseId,
             mdbxFolderId = summary.collectionId,
             mdbxNativeRef = MdbxNativeReference.from(databaseId, vault.info().vaultId, summary).encode(),
@@ -85,6 +88,38 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
         }
         return decoded
     }
+    /** Security analysis is a pure native read: no journal replay, Room updates or sync writes. */
+    internal suspend fun readWalletExpiries(databaseId: Long, items: List<SecureItem>): WalletExpiryInventory {
+        val active = authorization()
+        val scope = "mdbx_$databaseId"
+        return sessions.withNativeReadVault(databaseId) { source, vault ->
+            requireMdbxAppReplicaAllowed(source)
+            val vaultId = vault.info().vaultId
+            val revision = vault.getVaultRevision()
+            val records = mutableListOf<WalletExpiryRecord>()
+            var incomplete = false
+            for (item in items) {
+                currentCoroutineContext().ensureActive()
+                active()
+                try {
+                    require(item.mdbxDatabaseId == databaseId && item.itemType in setOf(ItemType.BANK_CARD, ItemType.DOCUMENT))
+                    item.mdbxNativeRef?.let {
+                        val ref = requireNotNull(MdbxNativeReference.decode(it))
+                        require(ref.vaultId == vaultId && ref.databaseId == databaseId)
+                    }
+                    val fresh = decode(vault, databaseId, physicalId(vault, item), item) { it }
+                    if (fresh.isDeleted || fresh.isArchived) continue
+                    val record = WalletExpiryRecord.read(fresh, scope) { it }
+                    if (record == null) incomplete = true else records += record
+                } catch (cancelled: CancellationException) { throw cancelled }
+                  catch (_: Exception) { incomplete = true }
+            }
+            active()
+            check(revision == vault.getVaultRevision())
+            WalletExpiryInventory(records, if (incomplete) setOf(scope) else emptySet())
+        }
+    }
+
     suspend fun load(item: SecureItem): SecureItem = journal.withLock(requireNotNull(item.mdbxDatabaseId)) { loadLocked(item) }
     private suspend fun loadLocked(item: SecureItem): SecureItem = withContext(Dispatchers.IO) {
         val active = authorization(); val databaseId = requireNotNull(item.mdbxDatabaseId)

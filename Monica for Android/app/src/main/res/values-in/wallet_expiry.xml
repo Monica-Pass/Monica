@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">Masa berlaku kartu dan dokumen</string>
+    <string name="wallet_expiry_valid">Berlaku</string>
+    <string name="wallet_expiry_soon">Segera kedaluwarsa</string>
+    <string name="wallet_expiry_today">Kedaluwarsa hari ini</string>
+    <string name="wallet_expiry_expired">Kedaluwarsa</string>
+    <string name="wallet_expiry_window">Kedaluwarsa dalam %1$d hari</string>
+    <string name="wallet_expiry_empty">Tidak ada kartu atau dokumen dengan tanggal yang diketahui yang sudah kedaluwarsa atau akan kedaluwarsa dalam %1$d hari.</string>
+    <string name="wallet_expiry_idle">Ketuk untuk memeriksa masa berlaku</string>
+    <string name="wallet_expiry_summary">Kedaluwarsa: %1$d · Segera: %2$d</string>
+    <string name="wallet_expiry_partial">Beberapa item tidak dapat diperiksa.</string>
+</resources>

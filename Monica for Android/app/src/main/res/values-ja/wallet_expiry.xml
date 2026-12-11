@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">カード・身分証の有効期限</string>
+    <string name="wallet_expiry_valid">有効</string>
+    <string name="wallet_expiry_soon">まもなく期限切れ</string>
+    <string name="wallet_expiry_today">本日まで有効</string>
+    <string name="wallet_expiry_expired">期限切れ</string>
+    <string name="wallet_expiry_window">%1$d 日以内に期限切れ</string>
+    <string name="wallet_expiry_empty">有効期限が設定されたカード・身分証のうち、期限切れまたは %1$d 日以内に期限を迎えるものはありません。</string>
+    <string name="wallet_expiry_idle">タップして有効期限を確認</string>
+    <string name="wallet_expiry_summary">期限切れ：%1$d · 期限間近：%2$d</string>
+    <string name="wallet_expiry_partial">一部の項目を確認できませんでした。</string>
+</resources>

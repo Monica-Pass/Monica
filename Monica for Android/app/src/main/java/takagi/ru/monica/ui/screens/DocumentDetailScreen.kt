@@ -1,43 +1,63 @@
 package takagi.ru.monica.ui.screens
 
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import android.content.Context
 import android.graphics.Bitmap
 import android.widget.Toast
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AccountBox
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.ContactMail
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.FlightTakeoff
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import takagi.ru.monica.ui.components.WalletPassDetails
-import takagi.ru.monica.ui.components.WalletPassCodeButton
-import takagi.ru.monica.ui.components.labelRes
-import takagi.ru.monica.ui.components.icon
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import takagi.ru.monica.R
-import takagi.ru.monica.ui.cardwallet.CardFaceDetailHeader
-import takagi.ru.monica.ui.cardwallet.documentCardFacePreviewData
-import takagi.ru.monica.ui.cardwallet.CardFaceCustomizer
-import takagi.ru.monica.ui.cardwallet.rememberCardFaceBitmap
-import takagi.ru.monica.attachments.model.AttachmentError
-import takagi.ru.monica.bitwarden.BitwardenVaultPremiumStore
 import takagi.ru.monica.attachments.AttachmentContainer
 import takagi.ru.monica.attachments.facade.AttachmentFacade
+import takagi.ru.monica.attachments.model.AttachmentError
 import takagi.ru.monica.attachments.model.AttachmentOwner
 import takagi.ru.monica.attachments.ui.AttachmentsDetailSection
+import takagi.ru.monica.bitwarden.BitwardenVaultPremiumStore
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.SecureItem
@@ -45,20 +65,51 @@ import takagi.ru.monica.data.model.CardWalletDataCodec
 import takagi.ru.monica.data.model.DocumentData
 import takagi.ru.monica.data.model.DocumentType
 import takagi.ru.monica.data.model.StorageTarget
-import takagi.ru.monica.data.model.displayFullName
+import takagi.ru.monica.data.model.WalletEditorOrder
+import takagi.ru.monica.data.model.WalletExpiry
+import takagi.ru.monica.data.model.WalletPassTemplate
 import takagi.ru.monica.data.model.toStorageTarget
 import takagi.ru.monica.keepass.KeePassSecureItemPhotoAttachments
-import takagi.ru.monica.ui.components.ActionStrip
+import takagi.ru.monica.ui.cardwallet.CardFaceCustomizer
+import takagi.ru.monica.ui.cardwallet.documentCardFacePreviewData
+import takagi.ru.monica.ui.cardwallet.rememberCardFaceBitmap
+import takagi.ru.monica.ui.cardwallet.walletExpiryHint
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import takagi.ru.monica.ui.components.ActionStripItem
+import takagi.ru.monica.ui.components.ActionStrip
+import takagi.ru.monica.ui.components.CustomFieldDisplayCard
 import takagi.ru.monica.ui.components.ImageDialog
-import takagi.ru.monica.ui.components.InfoFieldWithCopy
-import takagi.ru.monica.ui.components.InfoField
-import takagi.ru.monica.ui.components.PasswordField
+import takagi.ru.monica.ui.components.WalletPassCodeButton
+import takagi.ru.monica.ui.components.fields
+import takagi.ru.monica.ui.components.icon
+import takagi.ru.monica.ui.components.labelRes
 import takagi.ru.monica.util.ImageManager
 import takagi.ru.monica.viewmodel.DocumentViewModel
-import kotlinx.serialization.json.Json
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+
+private val DOCUMENT_DEFAULT_SECTION_ORDER = listOf(
+    "identity",
+    "address",
+    "home_contact",
+    "work_contact",
+    "custom",
+    "photos",
+    "notes",
+    "attachments",
+)
+
+private val MONOSPACE_PASS_FIELDS = setOf(
+    "points",
+    "pointsExpiry",
+    "serviceNumber",
+    "departure",
+    "arrival",
+    "terminal",
+    "gate",
+    "seat",
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,24 +126,26 @@ fun DocumentDetailScreen(
     val database = remember { PasswordDatabase.getDatabase(context) }
     val imageManager = remember { ImageManager(context) }
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val allDocuments by viewModel.allDocuments.collectAsState(initial = emptyList())
     val bitwardenVaults by database.bitwardenVaultDao().getAllVaultsFlow().collectAsState(initial = emptyList())
-    
-    var documentItem by remember { mutableStateOf<SecureItem?>(null) }
-    var documentData by remember { mutableStateOf<DocumentData?>(null) }
-    var frontBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var backBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var showFrontImageDialog by remember { mutableStateOf(false) }
-    var showBackImageDialog by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var showCardFaceCustomizer by remember { mutableStateOf(false) }
-    var isSavingCardFace by remember { mutableStateOf(false) }
-    
+
+    var documentItem by remember(documentId, embeddedAccess) { mutableStateOf<SecureItem?>(null) }
+    var documentData by remember(documentId, embeddedAccess) { mutableStateOf<DocumentData?>(null) }
+    var frontBitmap by remember(documentId, embeddedAccess) { mutableStateOf<Bitmap?>(null) }
+    var backBitmap by remember(documentId, embeddedAccess) { mutableStateOf<Bitmap?>(null) }
+    var showFrontImageDialog by remember(documentId, embeddedAccess) { mutableStateOf(false) }
+    var showBackImageDialog by remember(documentId, embeddedAccess) { mutableStateOf(false) }
+    var showDeleteDialog by remember(documentId, embeddedAccess) { mutableStateOf(false) }
+    var showCardFaceCustomizer by remember(documentId, embeddedAccess) { mutableStateOf(false) }
+    var isSavingCardFace by remember(documentId, embeddedAccess) { mutableStateOf(false) }
+
     // Load document details
     LaunchedEffect(documentId, embeddedAccess) {
         (embeddedAccess?.snapshot?.displayItem() ?: viewModel.getDocumentById(documentId))?.let { item ->
             documentItem = item
-            
+
             documentData = embeddedAccess?.snapshot?.let { takagi.ru.monica.data.model.EmbeddedDocumentEditorData(it).data }
                 ?: viewModel.parseDocumentData(item.itemData)
 
@@ -113,18 +166,21 @@ fun DocumentDetailScreen(
                     }
                 }
             }
-            
+
             try {
                 if (item.imagePaths.isNotBlank()) {
                     val paths = Json.decodeFromString<List<String>>(item.imagePaths)
-                    if (paths.isNotEmpty() && paths[0].isNotBlank()) frontBitmap = imageManager.loadImage(paths[0])
-                    if (paths.size > 1 && paths[1].isNotBlank()) backBitmap = imageManager.loadImage(paths[1])
+                    withContext(Dispatchers.IO) {
+                        if (paths.isNotEmpty() && paths[0].isNotBlank()) frontBitmap = imageManager.loadImage(paths[0])
+                        if (paths.size > 1 && paths[1].isNotBlank()) backBitmap = imageManager.loadImage(paths[1])
+                    }
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Handle image loading error
             }
         }
     }
+
     val replicaTargets = remember(documentItem, allDocuments) {
         val currentItem = documentItem
         if (currentItem == null) {
@@ -181,26 +237,32 @@ fun DocumentDetailScreen(
     ) { uri ->
         val name = exportPhoto
         if (uri != null && name != null && embeddedAccess != null) scope.launch {
-            try { kotlinx.coroutines.withContext(Dispatchers.IO) {
-                requireNotNull(context.contentResolver.openOutputStream(uri)).use { embeddedAccess.copyTo(name, it) }
-            } } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
-            } catch (_: Exception) { Toast.makeText(context, R.string.photo_save_failed, Toast.LENGTH_LONG).show() }
+            try {
+                withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openOutputStream(uri)).use { embeddedAccess.copyTo(name, it) }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.photo_save_failed, Toast.LENGTH_LONG).show()
+            }
         }
     }
     val cardFaceImageAllowed = attachmentBitwardenVault?.let {
         BitwardenVaultPremiumStore.isPremium(context, it.id)
     } ?: true
     val archiveAction = takagi.ru.monica.ui.components.rememberBitwardenArchiveAction(
-        if (embeddedAccess == null) documentItem else null) { documentItem = it }
+        if (embeddedAccess == null) documentItem else null
+    ) { documentItem = it }
+
     Scaffold(
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
-                title = { Text(documentItem?.title ?: stringResource(R.string.document_details), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                }
+            WalletDetailTopBar(
+                title = documentItem?.title ?: stringResource(R.string.document_details),
+                onNavigateBack = onNavigateBack,
+                scrollBehavior = scrollBehavior,
             )
         },
         floatingActionButton = {
@@ -235,284 +297,605 @@ fun DocumentDetailScreen(
         }
     ) { paddingValues ->
         documentData?.let { data ->
-            Column(
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            val itemKey = documentItem?.id ?: documentId
+            val passTemplate = WalletPassTemplate.fromStored(data.walletTemplate)
+            val expiryDate = remember(data) {
+                WalletExpiry.document(data)
+            }
+            val expiryHint = walletExpiryHint(expiryDate)
+
+            WalletDetailContentColumn(
+                paddingValues = paddingValues,
+                scrollState = scrollState,
             ) {
-                // Header Card using M3E color roles based on type
-                CardFaceDetailHeader(
+                WalletHeroCardStage(
                     previewData = documentCardFacePreviewData(documentItem?.title.orEmpty(), data),
                     config = data.cardFace,
                     bitmap = cardFaceBitmap,
                     enabled = embeddedAccess == null && !isSavingCardFace,
-                    showHint = embeddedAccess == null,
-                    onClick = { showCardFaceCustomizer = true }
+                    showCustomizeChip = embeddedAccess == null,
+                    onCustomizeClick = { showCardFaceCustomizer = true },
+                    typeBadge = { DocumentTypeBadge(documentType = data.documentType, template = passTemplate) },
                 )
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = when (data.documentType) {
-                            DocumentType.ID_CARD -> MaterialTheme.colorScheme.primaryContainer
-                            DocumentType.PASSPORT -> MaterialTheme.colorScheme.secondaryContainer
-                            DocumentType.DRIVER_LICENSE -> MaterialTheme.colorScheme.tertiaryContainer
-                            else -> MaterialTheme.colorScheme.surfaceVariant
-                        }
+
+                if (passTemplate != null) {
+                    WalletPassCodeButton(
+                        data = data,
+                        onAddCode = { onEditDocument(documentId) },
+                        keepassDatabaseId = documentItem?.keepassDatabaseId ?: embeddedAccess?.keepassContext?.databaseId,
                     )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = takagi.ru.monica.data.model.WalletPassTemplate.fromStored(data.walletTemplate)?.icon() ?: when (data.documentType) {
-                                    DocumentType.ID_CARD -> Icons.Default.Badge
-                                    DocumentType.PASSPORT -> Icons.Default.FlightTakeoff
-                                    DocumentType.DRIVER_LICENSE -> Icons.Default.DirectionsCar
-                                    else -> Icons.Default.Description
-                                },
-                                contentDescription = null
+                }
+
+                val primarySectionTitle = stringResource(R.string.details)
+                val primarySectionIcon = passTemplate?.icon() ?: documentTypeIcon(data.documentType)
+
+                val primaryFields = buildList {
+                    if (data.documentNumber.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "document_number",
+                                label = stringResource(
+                                    if (data.walletTemplate == "TRAVEL") R.string.wallet_pass_booking
+                                    else if (data.walletTemplate.isNotBlank()) R.string.wallet_pass_number
+                                    else R.string.document_number
+                                ),
+                                value = data.documentNumber,
+                                icon = if (passTemplate != null) Icons.Default.ConfirmationNumber else Icons.Default.Badge,
+                                sensitiveCopy = passTemplate == null,
+                                monospace = true,
+                                stateKey = "$itemKey:document_number",
                             )
-                            Text(
-                                text = takagi.ru.monica.data.model.WalletPassTemplate.fromStored(data.walletTemplate)?.let { stringResource(it.labelRes()) } ?: getDocumentTypeName(data.documentType),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        
-                        Divider(color = LocalContentColor.current.copy(alpha = 0.2f))
-                        
-                        if (data.documentNumber.isNotBlank()) InfoFieldWithCopy(
-                            label = stringResource(if (data.walletTemplate == "TRAVEL") R.string.wallet_pass_booking else if (data.walletTemplate.isNotBlank()) R.string.wallet_pass_number else R.string.document_number),
-                            value = data.documentNumber,
-                            context = context
                         )
-                        
-                         if (data.fullName.isNotBlank()) {
-                            InfoFieldWithCopy(
-                                label = stringResource(if (data.walletTemplate == "TRAVEL") R.string.wallet_pass_passenger else if (data.walletTemplate.isNotBlank()) R.string.wallet_pass_holder else R.string.full_name),
+                    }
+                    if (data.fullName.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "full_name",
+                                label = stringResource(
+                                    if (data.walletTemplate == "TRAVEL") R.string.wallet_pass_passenger
+                                    else if (data.walletTemplate.isNotBlank()) R.string.wallet_pass_holder
+                                    else R.string.full_name
+                                ),
                                 value = data.fullName,
-                                context = context
+                                icon = Icons.Default.Person,
+                                stateKey = "$itemKey:full_name",
                             )
-                        }
-                    }
-                }
-                
-                takagi.ru.monica.data.model.WalletPassTemplate.fromStored(data.walletTemplate)?.let { template ->
-                    WalletPassCodeButton(data, onAddCode = { onEditDocument(documentId) },
-                        keepassDatabaseId = documentItem?.keepassDatabaseId ?: embeddedAccess?.keepassContext?.databaseId)
-                    WalletPassDetails(template, data)
-                }
-                // Details Card
-                if (data.walletTemplate.isBlank()) {
-                takagi.ru.monica.ui.components.DetailCardSurface() {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                         Text(
-                            text = stringResource(R.string.details),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
                         )
-                        
-                        if (data.issuedDate.isNotBlank() || data.expiryDate.isNotBlank()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                if (data.issuedDate.isNotBlank()) {
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        InfoField(
-                                            label = stringResource(R.string.issued_date),
-                                            value = data.issuedDate
-                                        )
-                                    }
-                                }
-                                if (data.expiryDate.isNotBlank()) {
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        InfoField(
-                                            label = stringResource(R.string.expiry_date),
-                                            value = data.expiryDate
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        
+                    }
+
+                    if (passTemplate != null) {
                         if (data.issuedBy.isNotBlank()) {
-                             InfoField(
-                                label = stringResource(if (data.walletTemplate.isNotBlank()) R.string.wallet_pass_issuer else R.string.issued_by),
-                                value = data.issuedBy
+                            add(
+                                WalletDetailFieldEntry(
+                                    key = "pass_issuer",
+                                    label = stringResource(R.string.wallet_pass_issuer),
+                                    value = data.issuedBy,
+                                    icon = Icons.Default.Business,
+                                    stateKey = "$itemKey:pass_issuer",
+                                )
                             )
                         }
-                        
-                         if (data.nationality.isNotBlank()) {
-                             InfoField(
-                                label = stringResource(R.string.nationality),
-                                value = data.nationality
+                        passTemplate.fields().forEach { (fieldKey, labelRes) ->
+                            val fieldValue = data.walletFields[fieldKey].orEmpty()
+                            if (fieldValue.isNotBlank()) {
+                                add(
+                                    WalletDetailFieldEntry(
+                                        key = "pass_$fieldKey",
+                                        label = stringResource(labelRes),
+                                        value = fieldValue,
+                                        icon = walletPassFieldIcon(fieldKey),
+                                        monospace = fieldKey in MONOSPACE_PASS_FIELDS,
+                                        stateKey = "$itemKey:pass_$fieldKey",
+                                    )
+                                )
+                            }
+                        }
+                        if (data.expiryDate.isNotBlank()) {
+                            add(
+                                WalletDetailFieldEntry(
+                                    key = "pass_expiry",
+                                    label = stringResource(R.string.expiry_date_label),
+                                    value = data.expiryDate,
+                                    icon = Icons.Default.CalendarToday,
+                                    monospace = true,
+                                    stateKey = "$itemKey:pass_expiry",
+                                    expiryHint = expiryHint,
+                                )
                             )
                         }
-
+                    } else {
+                        if (data.issuedDate.isNotBlank()) {
+                            add(
+                                WalletDetailFieldEntry(
+                                    key = "issued_date",
+                                    label = stringResource(R.string.issued_date),
+                                    value = data.issuedDate,
+                                    icon = Icons.Default.CalendarToday,
+                                    monospace = true,
+                                    stateKey = "$itemKey:issued_date",
+                                )
+                            )
+                        }
+                        if (data.expiryDate.isNotBlank()) {
+                            add(
+                                WalletDetailFieldEntry(
+                                    key = "expiry_date",
+                                    label = stringResource(R.string.expiry_date),
+                                    value = data.expiryDate,
+                                    icon = Icons.Default.CalendarToday,
+                                    monospace = true,
+                                    stateKey = "$itemKey:expiry_date",
+                                    expiryHint = expiryHint,
+                                )
+                            )
+                        }
+                        if (data.issuedBy.isNotBlank()) {
+                            add(
+                                WalletDetailFieldEntry(
+                                    key = "issued_by",
+                                    label = stringResource(
+                                        if (data.walletTemplate.isNotBlank()) R.string.wallet_pass_issuer
+                                        else R.string.issued_by
+                                    ),
+                                    value = data.issuedBy,
+                                    icon = Icons.Default.AccountBalance,
+                                    stateKey = "$itemKey:issued_by",
+                                )
+                            )
+                        }
+                        if (data.nationality.isNotBlank()) {
+                            add(
+                                WalletDetailFieldEntry(
+                                    key = "nationality",
+                                    label = stringResource(R.string.nationality),
+                                    value = data.nationality,
+                                    icon = Icons.Default.Public,
+                                    stateKey = "$itemKey:nationality",
+                                )
+                            )
+                        }
+                        if (data.walletTemplate.isNotBlank() && data.walletFields.isNotEmpty()) {
+                            data.walletFields.entries
+                                .filter { it.value.isNotBlank() }
+                                .forEach { (fieldKey, fieldValue) ->
+                                    add(
+                                        WalletDetailFieldEntry(
+                                            key = "unknown_pass_$fieldKey",
+                                            label = fieldKey,
+                                            value = fieldValue,
+                                            icon = Icons.Default.Tag,
+                                            stateKey = "$itemKey:unknown_pass_$fieldKey",
+                                        )
+                                    )
+                                }
+                        }
                     }
                 }
 
+                val fieldsByKey = primaryFields.associateBy(WalletDetailFieldEntry::key)
+                val spotlightField = fieldsByKey["document_number"]
+                val bentoPairFields = selectDocumentBentoPairFields(passTemplate, fieldsByKey)
+                val promotedKeys = buildSet {
+                    spotlightField?.let { add(it.key) }
+                    bentoPairFields.forEach { add(it.key) }
                 }
-                if (
-                    data.title.isNotBlank() ||
-                    data.firstName.isNotBlank() ||
-                    data.middleName.isNotBlank() ||
-                    data.lastName.isNotBlank() ||
-                    data.company.isNotBlank() ||
-                    data.email.isNotBlank() ||
-                    data.phone.isNotBlank() ||
-                    data.username.isNotBlank() ||
-                    data.address1.isNotBlank() ||
-                    data.address2.isNotBlank() ||
-                    data.address3.isNotBlank() ||
-                    data.city.isNotBlank() ||
-                    data.stateProvince.isNotBlank() ||
-                    data.postalCode.isNotBlank() ||
-                    data.country.isNotBlank() ||
-                    data.ssn.isNotBlank() ||
-                    data.passportNumber.isNotBlank() ||
-                    data.licenseNumber.isNotBlank() ||
-                    data.additionalInfo.isNotBlank()
-                ) {
-                    takagi.ru.monica.ui.components.DetailCardSurface() {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(text = stringResource(R.string.extended_fields_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            if (data.title.isNotBlank()) InfoField(label = stringResource(R.string.document_title_prefix_label), value = data.title)
-                            if (data.company.isNotBlank()) InfoField(label = stringResource(R.string.document_company_label), value = data.company)
-                            if (data.email.isNotBlank()) InfoField(label = stringResource(R.string.email), value = data.email)
-                            if (data.phone.isNotBlank()) InfoField(label = stringResource(R.string.document_phone_label), value = data.phone)
-                            if (data.username.isNotBlank()) InfoField(label = stringResource(R.string.username), value = data.username)
-                            if (data.address1.isNotBlank()) InfoField(label = stringResource(R.string.document_address_line_1), value = data.address1)
-                            if (data.address2.isNotBlank()) InfoField(label = stringResource(R.string.document_address_line_2), value = data.address2)
-                            if (data.address3.isNotBlank()) InfoField(label = stringResource(R.string.document_address_line_3), value = data.address3)
-                            if (data.city.isNotBlank()) InfoField(label = stringResource(R.string.city), value = data.city)
-                            if (data.stateProvince.isNotBlank()) InfoField(label = stringResource(R.string.state), value = data.stateProvince)
-                            if (data.postalCode.isNotBlank()) InfoField(label = stringResource(R.string.postal_code), value = data.postalCode)
-                            if (data.country.isNotBlank()) InfoField(label = stringResource(R.string.country), value = data.country)
-                            if (data.ssn.isNotBlank()) InfoField(label = stringResource(R.string.document_ssn_label), value = data.ssn)
-                            if (data.passportNumber.isNotBlank()) InfoField(label = stringResource(R.string.document_passport_number_label), value = data.passportNumber)
-                            if (data.licenseNumber.isNotBlank()) InfoField(label = stringResource(R.string.document_license_number_label), value = data.licenseNumber)
-                            if (data.additionalInfo.isNotBlank()) InfoField(label = stringResource(R.string.document_additional_info_label), value = data.additionalInfo)
-                        }
-                    }
-                }
+                val remainingPrimaryFields = primaryFields.filterNot { it.key in promotedKeys }
 
-                takagi.ru.monica.ui.components.WalletNamePartsDetails(data.firstName, data.middleName, data.lastName)
-                takagi.ru.monica.ui.components.WalletContactsDetails(data.homeEmail, data.homePhone, data.workEmail, data.workPhone)
-                takagi.ru.monica.ui.components.WalletProfileDetails(R.string.billing_address, listOf(R.string.wallet_district to data.district))
+                WalletHeroBentoCluster(
+                    spotlightField = spotlightField,
+                    pairFields = bentoPairFields,
+                    context = context,
+                )
 
-                if (data.customFields.isNotEmpty()) {
-                    DocumentCustomFieldsCard(
-                        fields = CardWalletDataCodec.customFieldsToDisplay(data.customFields),
+                if (remainingPrimaryFields.isNotEmpty()) {
+                    WalletDetailFieldGroupSection(
+                        title = primarySectionTitle,
+                        fields = remainingPrimaryFields,
                         context = context,
-                        modifier = Modifier.fillMaxWidth()
+                        icon = primarySectionIcon,
                     )
                 }
-                
-                // Images
-                if (frontBitmap != null || backBitmap != null) {
-                     Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.document_images),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+
+                val identityFields = buildList {
+                    if (data.title.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "title_prefix",
+                                label = stringResource(R.string.document_title_prefix_label),
+                                value = data.title,
+                                icon = Icons.Default.Person,
+                                stateKey = "$itemKey:title_prefix",
                             )
-                             frontBitmap?.let { bmp ->
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = stringResource(R.string.front_image),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(200.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { showFrontImageDialog = true },
-                                    contentScale = ContentScale.Crop
+                        )
+                    }
+                    if (data.firstName.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "first_name",
+                                label = stringResource(R.string.document_first_name_label),
+                                value = data.firstName,
+                                stateKey = "$itemKey:first_name",
+                            )
+                        )
+                    }
+                    if (data.middleName.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "middle_name",
+                                label = stringResource(R.string.document_middle_name_label),
+                                value = data.middleName,
+                                stateKey = "$itemKey:middle_name",
+                            )
+                        )
+                    }
+                    if (data.lastName.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "last_name",
+                                label = stringResource(R.string.document_last_name_label),
+                                value = data.lastName,
+                                stateKey = "$itemKey:last_name",
+                            )
+                        )
+                    }
+                    if (data.company.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "company",
+                                label = stringResource(R.string.document_company_label),
+                                value = data.company,
+                                icon = Icons.Default.Business,
+                                stateKey = "$itemKey:company",
+                            )
+                        )
+                    }
+                    if (data.username.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "username",
+                                label = stringResource(R.string.username),
+                                value = data.username,
+                                icon = Icons.Default.AccountBox,
+                                stateKey = "$itemKey:username",
+                            )
+                        )
+                    }
+                    if (data.email.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "email",
+                                label = stringResource(R.string.email),
+                                value = data.email,
+                                icon = Icons.Default.Email,
+                                stateKey = "$itemKey:email",
+                            )
+                        )
+                    }
+                    if (data.phone.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "phone",
+                                label = stringResource(R.string.document_phone_label),
+                                value = data.phone,
+                                icon = Icons.Default.Phone,
+                                stateKey = "$itemKey:phone",
+                            )
+                        )
+                    }
+                }
+
+                val addressExtraFields = buildList {
+                    if (data.district.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "district",
+                                label = stringResource(R.string.wallet_district),
+                                value = data.district,
+                                icon = Icons.Default.LocationOn,
+                                stateKey = "$itemKey:district",
+                            )
+                        )
+                    }
+                    if (data.address1.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "address1",
+                                label = stringResource(R.string.document_address_line_1),
+                                value = data.address1,
+                                icon = Icons.Default.Home,
+                                stateKey = "$itemKey:address1",
+                            )
+                        )
+                    }
+                    if (data.address2.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "address2",
+                                label = stringResource(R.string.document_address_line_2),
+                                value = data.address2,
+                                stateKey = "$itemKey:address2",
+                            )
+                        )
+                    }
+                    if (data.address3.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "address3",
+                                label = stringResource(R.string.document_address_line_3),
+                                value = data.address3,
+                                stateKey = "$itemKey:address3",
+                            )
+                        )
+                    }
+                    if (data.city.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "city",
+                                label = stringResource(R.string.city),
+                                value = data.city,
+                                stateKey = "$itemKey:city",
+                            )
+                        )
+                    }
+                    if (data.stateProvince.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "state_province",
+                                label = stringResource(R.string.state),
+                                value = data.stateProvince,
+                                stateKey = "$itemKey:state_province",
+                            )
+                        )
+                    }
+                    if (data.postalCode.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "postal_code",
+                                label = stringResource(R.string.postal_code),
+                                value = data.postalCode,
+                                monospace = true,
+                                stateKey = "$itemKey:postal_code",
+                            )
+                        )
+                    }
+                    if (data.country.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "country",
+                                label = stringResource(R.string.country),
+                                value = data.country,
+                                icon = Icons.Default.Public,
+                                stateKey = "$itemKey:country",
+                            )
+                        )
+                    }
+                    if (data.passportNumber.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "passport_number",
+                                label = stringResource(R.string.document_passport_number_label),
+                                value = data.passportNumber,
+                                icon = Icons.Default.FlightTakeoff,
+                                sensitiveCopy = true,
+                                monospace = true,
+                                stateKey = "$itemKey:passport_number",
+                            )
+                        )
+                    }
+                    if (data.licenseNumber.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "license_number",
+                                label = stringResource(R.string.document_license_number_label),
+                                value = data.licenseNumber,
+                                icon = Icons.Default.DirectionsCar,
+                                sensitiveCopy = true,
+                                monospace = true,
+                                stateKey = "$itemKey:license_number",
+                            )
+                        )
+                    }
+                    if (data.ssn.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "ssn",
+                                label = stringResource(R.string.document_ssn_label),
+                                value = data.ssn,
+                                icon = Icons.Default.VerifiedUser,
+                                sensitiveCopy = true,
+                                monospace = true,
+                                stateKey = "$itemKey:ssn",
+                            )
+                        )
+                    }
+                    if (data.additionalInfo.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "additional_info",
+                                label = stringResource(R.string.document_additional_info_label),
+                                value = data.additionalInfo,
+                                icon = Icons.Default.Info,
+                                stateKey = "$itemKey:additional_info",
+                            )
+                        )
+                    }
+                }
+
+                val homeContactFields = buildList {
+                    if (data.homeEmail.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "home_email",
+                                label = stringResource(R.string.email),
+                                value = data.homeEmail,
+                                icon = Icons.Default.Email,
+                                stateKey = "$itemKey:home_email",
+                            )
+                        )
+                    }
+                    if (data.homePhone.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "home_phone",
+                                label = stringResource(R.string.phone),
+                                value = data.homePhone,
+                                icon = Icons.Default.Phone,
+                                stateKey = "$itemKey:home_phone",
+                            )
+                        )
+                    }
+                }
+
+                val workContactFields = buildList {
+                    if (data.workEmail.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "work_email",
+                                label = stringResource(R.string.email),
+                                value = data.workEmail,
+                                icon = Icons.Default.Email,
+                                stateKey = "$itemKey:work_email",
+                            )
+                        )
+                    }
+                    if (data.workPhone.isNotBlank()) {
+                        add(
+                            WalletDetailFieldEntry(
+                                key = "work_phone",
+                                label = stringResource(R.string.phone),
+                                value = data.workPhone,
+                                icon = Icons.Default.Phone,
+                                stateKey = "$itemKey:work_phone",
+                            )
+                        )
+                    }
+                }
+
+                val photos = buildList {
+                    frontBitmap?.let { bmp ->
+                        add(
+                            WalletDetailPhotoItem(
+                                bitmap = bmp,
+                                label = stringResource(R.string.card_front),
+                                contentDescription = stringResource(R.string.front_image),
+                                onClick = { showFrontImageDialog = true },
+                            )
+                        )
+                    }
+                    backBitmap?.let { bmp ->
+                        add(
+                            WalletDetailPhotoItem(
+                                bitmap = bmp,
+                                label = stringResource(R.string.card_back),
+                                contentDescription = stringResource(R.string.back_image),
+                                onClick = { showBackImageDialog = true },
+                            )
+                        )
+                    }
+                }
+
+                val resolvedSectionOrder = remember(data.editorSectionOrder) {
+                    WalletEditorOrder.resolve(data.editorSectionOrder, DOCUMENT_DEFAULT_SECTION_ORDER)
+                }
+
+                resolvedSectionOrder.forEach { sectionKey ->
+                    when (sectionKey) {
+                        "identity" -> {
+                            if (identityFields.isNotEmpty()) {
+                                WalletDetailFieldGroupSection(
+                                    title = stringResource(R.string.document_identity_extended_title),
+                                    icon = Icons.Default.Badge,
+                                    fields = identityFields,
+                                    context = context,
                                 )
                             }
-                            backBitmap?.let { bmp ->
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = stringResource(R.string.back_image),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(200.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { showBackImageDialog = true },
-                                    contentScale = ContentScale.Crop
+                        }
+                        "address" -> {
+                            if (addressExtraFields.isNotEmpty()) {
+                                WalletDetailFieldGroupSection(
+                                    title = stringResource(R.string.document_address_extra_title),
+                                    icon = Icons.Default.Home,
+                                    fields = addressExtraFields,
+                                    context = context,
                                 )
+                            }
+                        }
+                        "home_contact" -> {
+                            if (homeContactFields.isNotEmpty()) {
+                                WalletDetailFieldGroupSection(
+                                    title = stringResource(R.string.wallet_home_contact),
+                                    icon = Icons.Default.ContactMail,
+                                    fields = homeContactFields,
+                                    context = context,
+                                )
+                            }
+                        }
+                        "work_contact" -> {
+                            if (workContactFields.isNotEmpty()) {
+                                WalletDetailFieldGroupSection(
+                                    title = stringResource(R.string.wallet_work_contact),
+                                    icon = Icons.Default.Work,
+                                    fields = workContactFields,
+                                    context = context,
+                                )
+                            }
+                        }
+                        "custom" -> {
+                            if (data.customFields.isNotEmpty()) {
+                                CustomFieldDisplayCard(
+                                    fields = CardWalletDataCodec.customFieldsToDisplay(data.customFields),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        "photos" -> {
+                            if (photos.isNotEmpty()) {
+                                WalletDetailPhotoSection(
+                                    title = stringResource(R.string.document_images),
+                                    photos = photos,
+                                )
+                            }
+                        }
+                        "notes" -> {
+                            val notesText = documentItem?.notes.orEmpty()
+                            if (notesText.isNotBlank()) {
+                                WalletDetailNotesSection(
+                                    notes = notesText,
+                                    context = context,
+                                )
+                            }
+                        }
+                        "attachments" -> {
+                            documentItem?.let { item ->
+                                if (embeddedAccess?.isNative == true) {
+                                    takagi.ru.monica.attachments.ui.NativeEmbeddedWalletAttachments(embeddedAccess)
+                                } else {
+                                    AttachmentsDetailSection(
+                                        owner = embeddedAccess?.owner ?: AttachmentOwner.secureItem(item.id),
+                                        includedFileNames = embeddedAccess?.snapshot?.assets
+                                            ?.filter { it.role == takagi.ru.monica.data.model.EmbeddedWalletContent.AssetRole.ATTACHMENT }
+                                            ?.map { it.name }
+                                            ?.toSet(),
+                                        displayFileNames = embeddedAccess?.snapshot?.assets
+                                            ?.associate { it.name to it.displayName }
+                                            .orEmpty(),
+                                        bitwardenContext = embeddedAccess?.bitwardenContext ?: attachmentBitwardenContext,
+                                        keepassContext = embeddedAccess?.keepassContext ?: attachmentKeePassContext,
+                                        hideManagedCardFaces = true,
+                                        excludedFileNames = KeePassSecureItemPhotoAttachments.managedFileNames(ItemType.DOCUMENT) +
+                                            listOfNotNull(data.cardFace?.imageAttachmentName),
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                
-                // Notes
-                if (!documentItem?.notes.isNullOrBlank()) {
-                     Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                             Text(
-                                text = stringResource(R.string.notes),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = documentItem?.notes ?: "",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-                }
 
-                documentItem?.let { item ->
-                    if (embeddedAccess?.isNative == true) takagi.ru.monica.attachments.ui.NativeEmbeddedWalletAttachments(embeddedAccess)
-                    else AttachmentsDetailSection(
-                        owner = embeddedAccess?.owner ?: AttachmentOwner.secureItem(item.id),
-                        includedFileNames = embeddedAccess?.snapshot?.assets?.filter { it.role == takagi.ru.monica.data.model.EmbeddedWalletContent.AssetRole.ATTACHMENT }?.map { it.name }?.toSet(),
-                        displayFileNames = embeddedAccess?.snapshot?.assets?.associate { it.name to it.displayName }.orEmpty(),
-                        bitwardenContext = embeddedAccess?.bitwardenContext ?: attachmentBitwardenContext,
-                        keepassContext = embeddedAccess?.keepassContext ?: attachmentKeePassContext,
-                        hideManagedCardFaces = true,
-                        excludedFileNames = KeePassSecureItemPhotoAttachments.managedFileNames(ItemType.DOCUMENT) +
-                            listOfNotNull(data.cardFace?.imageAttachmentName)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(80.dp))
+                Spacer(modifier = Modifier.height(if (embeddedAccess == null) 96.dp else 24.dp))
             }
         }
     }
-    
+
     if (showCardFaceCustomizer && documentItem != null && documentData != null) {
         val item = requireNotNull(documentItem)
         val data = requireNotNull(documentData)
@@ -552,7 +935,7 @@ fun DocumentDetailScreen(
                                 isSavingCardFace = false
                                 val message = if (result.exceptionOrNull() is AttachmentError.PremiumRequired)
                                     R.string.card_face_bitwarden_premium_required else R.string.card_face_save_failed
-                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                             }
                         }
                     )
@@ -562,111 +945,194 @@ fun DocumentDetailScreen(
         )
     }
 
-    // Dialogs
-    // Dialogs
     if (showFrontImageDialog) {
         frontBitmap?.let { bmp ->
             ImageDialog(
-                bitmap = bmp, 
+                bitmap = bmp,
                 onDismiss = { showFrontImageDialog = false },
                 onDownload = {
                     if (embeddedAccess != null) {
-                        embeddedAccess.snapshot.assets.firstOrNull { it.role == takagi.ru.monica.data.model.EmbeddedWalletContent.AssetRole.FRONT }?.let { asset ->
+                        embeddedAccess.snapshot.assets.firstOrNull {
+                            it.role == takagi.ru.monica.data.model.EmbeddedWalletContent.AssetRole.FRONT
+                        }?.let { asset ->
                             exportPhoto = asset.name
                             exportEmbeddedPhoto.launch(takagi.ru.monica.data.NativeApiTokenAssets.exportName(asset.displayName))
                         }
-                    } else
-                    scope.launch {
-                        val item = documentItem ?: return@launch
-                        try {
-                            val paths = Json.decodeFromString<List<String>>(item.imagePaths)
-                            if (paths.isNotEmpty() && paths[0].isNotBlank()) {
-                                val success = imageManager.saveImageToGallery(paths[0], "Document_${item.title}_Front")
-                                if (success) {
-                                    Toast.makeText(context, screenStrings.get(R.string.saved_to_gallery), Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, screenStrings.get(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
+                    } else {
+                        scope.launch {
+                            val item = documentItem ?: return@launch
+                            try {
+                                val paths = Json.decodeFromString<List<String>>(item.imagePaths)
+                                if (paths.isNotEmpty() && paths[0].isNotBlank()) {
+                                    val success = imageManager.saveImageToGallery(paths[0], "Document_${item.title}_Front")
+                                    if (success) {
+                                        Toast.makeText(context, screenStrings.get(R.string.saved_to_gallery), Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, screenStrings.get(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
+                                    }
                                 }
+                            } catch (e: Exception) {
+                                Toast.makeText(context, screenStrings.get(R.string.photo_process_failed, e.message ?: ""), Toast.LENGTH_SHORT).show()
                             }
-                        } catch (e: Exception) {
-                            Toast.makeText(context, screenStrings.get(R.string.photo_process_failed, e.message ?: ""), Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
             )
         }
     }
-    
+
     if (showBackImageDialog) {
         backBitmap?.let { bmp ->
             ImageDialog(
-                bitmap = bmp, 
+                bitmap = bmp,
                 onDismiss = { showBackImageDialog = false },
-                 onDownload = {
+                onDownload = {
                     if (embeddedAccess != null) {
-                        embeddedAccess.snapshot.assets.firstOrNull { it.role == takagi.ru.monica.data.model.EmbeddedWalletContent.AssetRole.BACK }?.let { asset ->
+                        embeddedAccess.snapshot.assets.firstOrNull {
+                            it.role == takagi.ru.monica.data.model.EmbeddedWalletContent.AssetRole.BACK
+                        }?.let { asset ->
                             exportPhoto = asset.name
                             exportEmbeddedPhoto.launch(takagi.ru.monica.data.NativeApiTokenAssets.exportName(asset.displayName))
                         }
-                    } else
-                    scope.launch {
-                        val item = documentItem ?: return@launch
-                        try {
-                            val paths = Json.decodeFromString<List<String>>(item.imagePaths)
-                            if (paths.size > 1 && paths[1].isNotBlank()) {
-                                val success = imageManager.saveImageToGallery(paths[1], "Document_${item.title}_Back")
-                                if (success) {
-                                    Toast.makeText(context, screenStrings.get(R.string.saved_to_gallery), Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, screenStrings.get(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
+                    } else {
+                        scope.launch {
+                            val item = documentItem ?: return@launch
+                            try {
+                                val paths = Json.decodeFromString<List<String>>(item.imagePaths)
+                                if (paths.size > 1 && paths[1].isNotBlank()) {
+                                    val success = imageManager.saveImageToGallery(paths[1], "Document_${item.title}_Back")
+                                    if (success) {
+                                        Toast.makeText(context, screenStrings.get(R.string.saved_to_gallery), Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, screenStrings.get(R.string.photo_save_failed), Toast.LENGTH_SHORT).show()
+                                    }
                                 }
+                            } catch (e: Exception) {
+                                Toast.makeText(context, screenStrings.get(R.string.photo_process_failed, e.message ?: ""), Toast.LENGTH_SHORT).show()
                             }
-                        } catch (e: Exception) {
-                            Toast.makeText(context, screenStrings.get(R.string.photo_process_failed, e.message ?: ""), Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
             )
         }
     }
-    
+
     if (showDeleteDialog) {
         val deleteMessage = if (replicaTargets.size > 1) {
             screenStrings.get(R.string.delete_current_replica_only_message, replicaTargets.size - 1)
         } else {
             screenStrings.get(R.string.delete_document_message)
         }
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text(stringResource(R.string.delete_document_title)) },
-            text = { Text(deleteMessage) },
-            confirmButton = {
-                TextButton(
-                     onClick = {
-                        documentItem?.let { viewModel.deleteDocument(it.id) }
-                        showDeleteDialog = false
-                        onNavigateBack()
-                    }
-                ) {
-                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
-                }
+        WalletDetailDeleteDialog(
+            title = stringResource(R.string.delete_document_title),
+            message = deleteMessage,
+            onDismiss = { showDeleteDialog = false },
+            onConfirm = {
+                documentItem?.let { viewModel.deleteDocument(it.id) }
+                showDeleteDialog = false
+                onNavigateBack()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
         )
     }
 }
 
+private fun selectDocumentBentoPairFields(
+    passTemplate: WalletPassTemplate?,
+    fieldsByKey: Map<String, WalletDetailFieldEntry>,
+): List<WalletDetailFieldEntry> {
+    return when (passTemplate) {
+        WalletPassTemplate.TRAVEL -> {
+            val origin = fieldsByKey["pass_origin"]
+            val destination = fieldsByKey["pass_destination"]
+            val gate = fieldsByKey["pass_gate"]
+            val seat = fieldsByKey["pass_seat"]
+            when {
+                origin != null && destination != null -> listOf(origin, destination)
+                gate != null && seat != null -> listOf(gate, seat)
+                else -> listOfNotNull(fieldsByKey["pass_expiry"])
+            }
+        }
+        WalletPassTemplate.REWARDS -> {
+            val points = fieldsByKey["pass_points"]
+            val expiry = fieldsByKey["pass_expiry"]
+            val tier = fieldsByKey["pass_tier"]
+            when {
+                points != null && expiry != null -> listOf(points, expiry)
+                tier != null && points != null -> listOf(tier, points)
+                else -> listOfNotNull(expiry)
+            }
+        }
+        WalletPassTemplate.MEMBERSHIP -> {
+            val tier = fieldsByKey["pass_tier"]
+            val expiry = fieldsByKey["pass_expiry"]
+            when {
+                tier != null && expiry != null -> listOf(tier, expiry)
+                else -> listOfNotNull(expiry)
+            }
+        }
+        null -> {
+            val issued = fieldsByKey["issued_date"]
+            val expiry = fieldsByKey["expiry_date"]
+            when {
+                issued != null && expiry != null -> listOf(issued, expiry)
+                expiry != null -> listOf(expiry)
+                else -> emptyList()
+            }
+        }
+    }
+}
+
 @Composable
-private fun DocumentCustomFieldsCard(
-    fields: List<takagi.ru.monica.data.CustomField>,
-    context: Context,
-    modifier: Modifier = Modifier,
+private fun DocumentTypeBadge(
+    documentType: DocumentType,
+    template: WalletPassTemplate?,
 ) {
-    takagi.ru.monica.ui.components.CustomFieldDisplayCard(fields, modifier)
+    val colorScheme = MaterialTheme.colorScheme
+    if (template != null) {
+        val (container, content) = when (template) {
+            WalletPassTemplate.MEMBERSHIP -> colorScheme.primaryContainer to colorScheme.onPrimaryContainer
+            WalletPassTemplate.REWARDS -> colorScheme.secondaryContainer to colorScheme.onSecondaryContainer
+            WalletPassTemplate.TRAVEL -> colorScheme.tertiaryContainer to colorScheme.onTertiaryContainer
+        }
+        WalletDetailTypeBadge(
+            label = stringResource(template.labelRes()),
+            icon = template.icon(),
+            containerColor = container,
+            contentColor = content,
+        )
+        return
+    }
+    val (container, content) = when (documentType) {
+        DocumentType.ID_CARD -> colorScheme.primaryContainer to colorScheme.onPrimaryContainer
+        DocumentType.PASSPORT -> colorScheme.secondaryContainer to colorScheme.onSecondaryContainer
+        DocumentType.DRIVER_LICENSE -> colorScheme.tertiaryContainer to colorScheme.onTertiaryContainer
+        DocumentType.SOCIAL_SECURITY -> colorScheme.secondaryContainer to colorScheme.onSecondaryContainer
+        DocumentType.OTHER -> colorScheme.surfaceContainerHigh to colorScheme.onSurfaceVariant
+    }
+    WalletDetailTypeBadge(
+        label = getDocumentTypeName(documentType),
+        icon = documentTypeIcon(documentType),
+        containerColor = container,
+        contentColor = content,
+    )
+}
+
+private fun documentTypeIcon(type: DocumentType): ImageVector = when (type) {
+    DocumentType.ID_CARD -> Icons.Default.Badge
+    DocumentType.PASSPORT -> Icons.Default.FlightTakeoff
+    DocumentType.DRIVER_LICENSE -> Icons.Default.DirectionsCar
+    DocumentType.SOCIAL_SECURITY -> Icons.Default.VerifiedUser
+    DocumentType.OTHER -> Icons.Default.Description
+}
+
+private fun walletPassFieldIcon(fieldKey: String): ImageVector = when (fieldKey) {
+    "tier", "points" -> Icons.Default.Star
+    "pointsExpiry", "departure", "arrival" -> Icons.Default.CalendarToday
+    "website" -> Icons.Default.Language
+    "serviceNumber" -> Icons.Default.FlightTakeoff
+    "origin", "destination" -> Icons.Default.LocationOn
+    "terminal", "gate", "seat", "travelClass" -> Icons.Default.ConfirmationNumber
+    else -> Icons.Default.Tag
 }
 
 @Composable

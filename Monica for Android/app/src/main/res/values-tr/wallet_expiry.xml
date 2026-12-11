@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">Kart ve belge geçerliliği</string>
+    <string name="wallet_expiry_valid">Geçerli</string>
+    <string name="wallet_expiry_soon">Yakında sona erecek</string>
+    <string name="wallet_expiry_today">Bugün sona eriyor</string>
+    <string name="wallet_expiry_expired">Süresi doldu</string>
+    <string name="wallet_expiry_window">%1$d gün içinde sona erecek</string>
+    <string name="wallet_expiry_empty">Son kullanma tarihi bilinen kart ve belgelerin hiçbiri süresi dolmuş değil ve önümüzdeki %1$d gün içinde sona ermiyor.</string>
+    <string name="wallet_expiry_idle">Tarihleri kontrol etmek için dokunun</string>
+    <string name="wallet_expiry_summary">Süresi dolan: %1$d · Yaklaşan: %2$d</string>
+    <string name="wallet_expiry_partial">Bazı öğeler kontrol edilemedi.</string>
+</resources>

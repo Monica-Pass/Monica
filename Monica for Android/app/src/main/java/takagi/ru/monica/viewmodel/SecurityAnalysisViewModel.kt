@@ -148,7 +148,7 @@ class SecurityAnalysisViewModel(
     fun selectScope(scopeKey: String) {
         if (_analysisData.value.selectedScopeKey == scopeKey) return
         _analysisData.value = _analysisData.value.copy(selectedScopeKey = scopeKey)
-        if (!autoAnalysisEnabled && cachedEntriesById.isEmpty()) {
+        if (!autoAnalysisEnabled && _analysisData.value.analysisProgress == 0) {
             return
         }
         viewModelScope.launch {
@@ -828,11 +828,8 @@ class SecurityAnalysisViewModel(
         val allCount = passwords.count { isIncludedInVisibleSources(it) }
         val localCount = passwords.count { isMonicaDatabaseEntry(it) }
 
-        val keepassScopes = passwords
-            .asSequence()
-            .mapNotNull { it.keepassDatabaseId }
-            .filter { it in keepassNameByIdCache }
-            .distinct()
+        // Wallet-only vaults must remain selectable; the UI merges their item counts.
+        val keepassScopes = keepassNameByIdCache.keys.asSequence()
             .sortedWith(compareBy<Long> { id ->
                 keepassNameByIdCache[id]?.lowercase() ?: ""
             }.thenBy { it })
@@ -844,11 +841,7 @@ class SecurityAnalysisViewModel(
                 )
             }
             .toList()
-        val bitwardenScopes = passwords
-            .asSequence()
-            .mapNotNull { it.bitwardenVaultId }
-            .filter { it in bitwardenNameByIdCache }
-            .distinct()
+        val bitwardenScopes = bitwardenNameByIdCache.keys.asSequence()
             .sortedWith(compareBy<Long> { id ->
                 bitwardenNameByIdCache[id]?.lowercase() ?: ""
             }.thenBy { it })

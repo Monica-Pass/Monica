@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">صلاحية البطاقات والوثائق</string>
+    <string name="wallet_expiry_valid">سارية</string>
+    <string name="wallet_expiry_soon">تنتهي قريبًا</string>
+    <string name="wallet_expiry_today">تنتهي اليوم</string>
+    <string name="wallet_expiry_expired">منتهية الصلاحية</string>
+    <string name="wallet_expiry_window">تنتهي خلال %1$d يومًا</string>
+    <string name="wallet_expiry_empty">لا توجد بطاقات أو وثائق ذات تاريخ صلاحية معروف انتهت صلاحيتها أو ستنتهي خلال %1$d يومًا.</string>
+    <string name="wallet_expiry_idle">انقر للتحقق من تواريخ انتهاء الصلاحية</string>
+    <string name="wallet_expiry_summary">منتهية: %1$d · توشك على الانتهاء: %2$d</string>
+    <string name="wallet_expiry_partial">تعذّر فحص بعض العناصر.</string>
+</resources>

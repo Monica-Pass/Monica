@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">카드 및 신분증 유효기간</string>
+    <string name="wallet_expiry_valid">유효함</string>
+    <string name="wallet_expiry_soon">만료 예정</string>
+    <string name="wallet_expiry_today">오늘 만료</string>
+    <string name="wallet_expiry_expired">만료됨</string>
+    <string name="wallet_expiry_window">%1$d일 이내 만료</string>
+    <string name="wallet_expiry_empty">유효기간이 확인된 카드와 신분증 중 이미 만료되었거나 %1$d일 이내에 만료될 항목이 없습니다.</string>
+    <string name="wallet_expiry_idle">눌러서 유효기간 확인</string>
+    <string name="wallet_expiry_summary">만료됨: %1$d · 만료 예정: %2$d</string>
+    <string name="wallet_expiry_partial">일부 항목을 확인하지 못했습니다.</string>
+</resources>

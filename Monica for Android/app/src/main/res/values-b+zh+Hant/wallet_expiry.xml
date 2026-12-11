@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_expiry_title">銀行卡與證件效期</string>
+    <string name="wallet_expiry_valid">有效</string>
+    <string name="wallet_expiry_soon">即將到期</string>
+    <string name="wallet_expiry_today">今天到期</string>
+    <string name="wallet_expiry_expired">已到期</string>
+    <string name="wallet_expiry_window">%1$d 天內到期</string>
+    <string name="wallet_expiry_empty">有明確效期的銀行卡和證件中，沒有已到期或將在 %1$d 天內到期的項目。</string>
+    <string name="wallet_expiry_idle">點選以檢查效期</string>
+    <string name="wallet_expiry_summary">已到期 %1$d · 即將到期 %2$d</string>
+    <string name="wallet_expiry_partial">部分項目未能完成檢查。</string>
+</resources>
