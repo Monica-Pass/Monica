@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 「选择存储位置」里的数据库列表和分类文件夹现在能平滑往返；减少动画时直接切换。
 - [#206](https://github.com/Monica-Pass/Monica/issues/206)：创建通行密钥时，关闭主密码验证后可以重试或取消。已验证的保存请求遇到页面重建会取消；网站明确排除已有密钥时，不会再创建一把。
 - 修复「密码」页在上次选择的 KeePass 文件夹找不到或路径对应多个文件夹时反复闪退的问题。快捷文件夹按唯一标识打开；旧选择无法确定时，可返回该数据库重新选，无需清除数据。
 - 密码详情现在逐条列出网址，点哪一条就打开哪一条。兼容导入时用换行分隔的网址，并保留单个网址路径和查询参数中的逗号。
@@ -20,6 +21,7 @@
 
 ## English
 
+- The storage picker now transitions smoothly between the database list and folders, and skips the motion when animations are reduced.
 - [#206](https://github.com/Monica-Pass/Monica/issues/206): Passkey creation can be retried or cancelled after dismissing password verification. Recreating the screen during a verified save cancels that request. Registration now respects the site’s list of excluded credentials.
 - Fixed a recurring crash on the Passwords page when a saved KeePass folder selection was missing or ambiguous. Folder shortcuts now keep the folder ID. If an old selection cannot be resolved, you can return to that database and select a folder again without clearing any data.
 - Password details now list each website separately and open only the one you tap. Imported lists with line breaks are supported, and commas inside URL paths and queries are preserved.

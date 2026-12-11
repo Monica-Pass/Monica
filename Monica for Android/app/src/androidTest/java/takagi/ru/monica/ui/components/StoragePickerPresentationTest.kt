@@ -22,6 +22,7 @@ import takagi.ru.monica.data.*
 import takagi.ru.monica.data.bitwarden.*
 import takagi.ru.monica.data.model.StorageTarget
 import takagi.ru.monica.repository.MdbxStoredFolderEntry
+import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.utils.KeePassGroupInfo
 
@@ -43,6 +44,7 @@ class StoragePickerPresentationTest {
         dbs: List<LocalKeePassDatabase> = keepass, categories: List<Category> = listOf(Category(1, "Personal"), Category(2, "Projects")),
         groups: List<KeePassGroupInfo> = listOf(KeePassGroupInfo("Travel", "Travel", "11111111-1111-1111-1111-111111111111")),
         font: Float = 1f, scale: Float = 1f, dark: Boolean = false, rtl: Boolean = false,
+        reduceMotion: Boolean = false,
     ): Float {
         var density = 0f
         val groupFlow = flowOf(groups)
@@ -52,7 +54,9 @@ class StoragePickerPresentationTest {
             val base = LocalDensity.current
             density = base.density * scale
             CompositionLocalProvider(LocalDensity provides Density(density, font),
-                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalReduceAnimations provides reduceMotion,
+                LocalExpansionAnimationsEnabled provides !reduceMotion) {
                 MonicaTheme(darkTheme = dark) {
                     MultiStorageTargetPickerBottomSheet(
                         visible = true, selectedTargets = selected.value, lockedTargetKeys = locked,
@@ -98,6 +102,59 @@ class StoragePickerPresentationTest {
         try { File(context.cacheDir, "storage-picker-$name.png").outputStream().use {
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         } } finally { bitmap.recycle() }
+    }
+
+    @Test fun browserSlidesBothWaysWhileSheetTitleStaysStill() {
+        show()
+        val list = compose.onNodeWithTag("storage_picker_list")
+        val title = compose.onNodeWithText(context.getString(R.string.vault_select_storage))
+        val restingX = list.fetchSemanticsNode().positionInRoot.x
+        val restingY = title.fetchSemanticsNode().positionInRoot.y
+        capture("browser-resting")
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("storage_picker_sources").performClick()
+            compose.mainClock.advanceTimeBy(48)
+            val enteringX = list.fetchSemanticsNode().positionInRoot.x
+            assertTrue("Database list should still be entering from the right: $enteringX", enteringX > restingX + 1)
+            assertEquals(restingY, title.fetchSemanticsNode().positionInRoot.y, 1f)
+            compose.onAllNodes(hasScrollToIndexAction()).assertCountEquals(1)
+            compose.onNodeWithTag("storage_picker_sources").assertDoesNotExist()
+            capture("browser-database-entering")
+            compose.mainClock.advanceTimeBy(1_000)
+            assertEquals(restingX, list.fetchSemanticsNode().positionInRoot.x, 1f)
+
+            compose.onNodeWithTag("storage_picker_folders").performClick()
+            compose.mainClock.advanceTimeBy(48)
+            val returningX = list.fetchSemanticsNode().positionInRoot.x
+            assertTrue("Folder list should enter from the left: $returningX", returningX < restingX - 1)
+            assertEquals(restingY, title.fetchSemanticsNode().positionInRoot.y, 1f)
+            compose.onAllNodes(hasScrollToIndexAction()).assertCountEquals(1)
+            compose.onNodeWithTag("storage_picker_folders").assertDoesNotExist()
+            capture("browser-folder-returning")
+            compose.mainClock.advanceTimeBy(1_000)
+            assertEquals(restingX, list.fetchSemanticsNode().positionInRoot.x, 1f)
+            compose.runOnIdle { assertEquals(listOf(StorageTarget.MonicaLocal(1)), selected.value) }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun reducedMotionReplacesTheBrowserPageInOneFrame() {
+        show(reduceMotion = true)
+        val list = compose.onNodeWithTag("storage_picker_list")
+        val restingX = list.fetchSemanticsNode().positionInRoot.x
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("storage_picker_sources").performClick()
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals(restingX, list.fetchSemanticsNode().positionInRoot.x, 1f)
+            compose.onNodeWithTag("storage_picker_folders").assertExists()
+            compose.onNodeWithTag("storage_picker_sources").assertDoesNotExist()
+            compose.onAllNodes(hasScrollToIndexAction()).assertCountEquals(1)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     @Test fun singleSelectionReplacesExistingTargetThenSelectsNativeFolder() {
