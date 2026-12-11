@@ -6,6 +6,16 @@
 
 从本目录使用现有 Wrapper 构建：`../../Monica\ for\ Android/gradlew -p . :preview:assembleDebug`。Windows PowerShell 使用 `& '../../Monica for Android/gradlew.bat' -p . :preview:assembleDebug`。需要 Android SDK 37、JDK 17 和项目声明的 Gradle/Compose 依赖。可传 `-PpreviewBuildRoot=D:/MonicaEvidence/password-detail-preview/build` 将构建产物直接写到 D 盘。
 
+## Android 自动填充下拉菜单
+
+独立预览使用真实 `RemoteViews` 渲染账号、手动选择和解锁提示行。账号标识是主标题，同名服务作为副标题；账号和「打开 Monica」一起排成无描边的紧凑卡片组。模拟宿主可调整深浅色、宽度、字号与示例场景，点按只更新示例状态。
+
+```bash
+adb shell am start -n design.monica.details.preview20261208/design.monica.details.autofilldesign.AutofillDropdownPreviewActivity --ez dark true --ei widthDp 244 --es scenario qq_pair
+```
+
+[行布局及示例入口](preview/src/main/java/design/monica/details/autofilldesign)没有接入正式自动填充服务。Android 和 OEM 控制系统弹窗的外框及定位；预览外框用于展示行的尺寸和对比。
+
 ## 快速初始化
 
 独立的 M3 Expressive 七步预览：欢迎与语言、布局预设、底栏编辑、界面与卡片、安全、迁移和总览。选中预设后先看底栏，再决定是否应用。底栏编辑可拖住行尾把手直接换序，屏幕阅读器也可执行上移、下移；“设置”始终固定。总览可打开相应设置并直接返回。安全和迁移入口使用模拟面板，所有设置只保留在预览状态。

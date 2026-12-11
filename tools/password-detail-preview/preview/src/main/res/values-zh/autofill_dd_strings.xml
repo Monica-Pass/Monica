@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Real RemoteViews row copy -->
+    <string name="autofill_dd_manual_title">打开 Monica</string>
+    <string name="autofill_dd_manual_subtitle">手动选择填充</string>
+    <string name="autofill_dd_unlock_title">解锁 Monica</string>
+    <string name="autofill_dd_unlock_subtitle">验证后自动填充</string>
+    <string name="autofill_dd_credential_cd">填充 %2$s 的账号 %1$s</string>
+    <string name="autofill_dd_manual_cd">打开 Monica 手动选择账号</string>
+    <string name="autofill_dd_unlock_cd">解锁 Monica 以自动填充</string>
+
+    <!-- Preview studio UI copy -->
+    <string name="autofill_dd_studio_title">自动填充下拉菜单</string>
+    <string name="autofill_dd_studio_badge">RemoteViews · M3E</string>
+    <string name="autofill_dd_host_label">模拟宿主登录框</string>
+    <string name="autofill_dd_host_account_hint">输入账号或邮箱</string>
+    <string name="autofill_dd_host_password_hint">输入密码</string>
+    <string name="autofill_dd_host_sign_in">登录</string>
+    <string name="autofill_dd_popup_caption">系统下拉弹窗 · %1$ddp</string>
+    <string name="autofill_dd_reset_sample">重置</string>
+    <string name="autofill_dd_feedback_filled">已模拟填充 %1$s（仅示例，不触碰真实数据）</string>
+    <string name="autofill_dd_feedback_manual">示例反馈：将打开 Monica 手动选择页</string>
+    <string name="autofill_dd_feedback_unlock">示例反馈：将弹出 Monica 解锁验证</string>
+
+    <!-- Scenarios -->
+    <string name="autofill_dd_scenario_qq_pair">双 QQ 账号</string>
+    <string name="autofill_dd_scenario_single">单条+手动</string>
+    <string name="autofill_dd_scenario_single_only">仅单条账号</string>
+    <string name="autofill_dd_scenario_action_only">仅手动入口</string>
+    <string name="autofill_dd_scenario_locked">锁定提示</string>
+    <string name="autofill_dd_scenario_dense_long">长账号压测</string>
+    <string name="autofill_dd_scenario_gallery">全组合总览</string>
+
+    <!-- Synthetic metadata tags for dense_long scenario -->
+    <string name="autofill_dd_tag_work">工作</string>
+    <string name="autofill_dd_tag_personal">常用</string>
+    <string name="autofill_dd_tag_alt">小号</string>
+    <string name="autofill_dd_tag_main">主号</string>
+
+    <!-- Control deck labels -->
+    <string name="autofill_dd_section_scenario">场景切换</string>
+    <string name="autofill_dd_section_width">弹窗宽度</string>
+    <string name="autofill_dd_section_display">外观与字号</string>
+    <string name="autofill_dd_mode_light">浅色</string>
+    <string name="autofill_dd_mode_dark">深色</string>
+    <string name="autofill_dd_oem_standard">常规弹窗底</string>
+    <string name="autofill_dd_oem_high_contrast">深/灰弹窗底</string>
+    <string name="autofill_dd_gallery_pair">双同名账号 + 手动入口</string>
+    <string name="autofill_dd_gallery_single">单条账号 + 手动入口</string>
+    <string name="autofill_dd_gallery_action_only">仅显示手动入口</string>
+    <string name="autofill_dd_gallery_locked">仅显示锁定解锁提示</string>
+</resources>

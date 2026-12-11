@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Real RemoteViews row copy -->
+    <string name="autofill_dd_manual_title">Open Monica</string>
+    <string name="autofill_dd_manual_subtitle">Pick from vault</string>
+    <string name="autofill_dd_unlock_title">Unlock Monica</string>
+    <string name="autofill_dd_unlock_subtitle">Verify to autofill</string>
+    <string name="autofill_dd_credential_cd">Autofill %1$s for %2$s</string>
+    <string name="autofill_dd_manual_cd">Open Monica to pick an account</string>
+    <string name="autofill_dd_unlock_cd">Unlock Monica to autofill</string>
+
+    <!-- Preview studio UI copy -->
+    <string name="autofill_dd_studio_title">Autofill Dropdown</string>
+    <string name="autofill_dd_studio_badge">RemoteViews · M3E</string>
+    <string name="autofill_dd_host_label">Simulated Host Login</string>
+    <string name="autofill_dd_host_account_hint">Account or email</string>
+    <string name="autofill_dd_host_password_hint">Password</string>
+    <string name="autofill_dd_host_sign_in">Sign in</string>
+    <string name="autofill_dd_popup_caption">Android Dropdown · %1$ddp</string>
+    <string name="autofill_dd_reset_sample">Reset</string>
+    <string name="autofill_dd_feedback_filled">Sample filled %1$s (inert preview)</string>
+    <string name="autofill_dd_feedback_manual">Sample action: opens Monica picker</string>
+    <string name="autofill_dd_feedback_unlock">Sample action: prompts Monica unlock</string>
+
+    <!-- Scenarios -->
+    <string name="autofill_dd_scenario_qq_pair">QQ Pair</string>
+    <string name="autofill_dd_scenario_single">Single + Action</string>
+    <string name="autofill_dd_scenario_single_only">Single Only</string>
+    <string name="autofill_dd_scenario_action_only">Action Only</string>
+    <string name="autofill_dd_scenario_locked">Locked Vault</string>
+    <string name="autofill_dd_scenario_dense_long">Long &amp; Dense</string>
+    <string name="autofill_dd_scenario_gallery">All States</string>
+
+    <!-- Synthetic metadata tags for dense_long scenario -->
+    <string name="autofill_dd_tag_work">Work</string>
+    <string name="autofill_dd_tag_personal">Personal</string>
+    <string name="autofill_dd_tag_alt">Alt</string>
+    <string name="autofill_dd_tag_main">Main</string>
+
+    <!-- Control deck labels -->
+    <string name="autofill_dd_section_scenario">Scenario</string>
+    <string name="autofill_dd_section_width">Popup width</string>
+    <string name="autofill_dd_section_display">Appearance &amp; scale</string>
+    <string name="autofill_dd_mode_light">Light</string>
+    <string name="autofill_dd_mode_dark">Dark</string>
+    <string name="autofill_dd_oem_standard">Standard OEM</string>
+    <string name="autofill_dd_oem_high_contrast">Alt OEM</string>
+    <string name="autofill_dd_gallery_pair">2 Same-App Credentials + Action</string>
+    <string name="autofill_dd_gallery_single">1 Credential + Action</string>
+    <string name="autofill_dd_gallery_action_only">Manual Action Alone</string>
+    <string name="autofill_dd_gallery_locked">Locked Vault Prompt Alone</string>
+</resources>

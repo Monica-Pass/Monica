@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:autoMirrored="true"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M9.5,6.5L15,12L9.5,17.5"
+        android:strokeWidth="2.4"
+        android:strokeColor="@color/autofill_dd_action_chevron_fg"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
