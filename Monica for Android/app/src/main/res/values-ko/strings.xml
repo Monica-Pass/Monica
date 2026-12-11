@@ -2925,6 +2925,8 @@
     <string name="autofill_choose_from_all_passwords">모든 비밀번호 중에서 하나를 선택할 수 있습니다</string>
     <string name="autofill_try_search_or_add">검색을 조정해 보세요\n또는 기본 앱에서 새 비밀번호를 추가하세요</string>
     <string name="autofill_select_other_password">다른 비밀번호 선택</string>
+    <string name="autofill_for_website">웹사이트 자동 완성</string>
+    <string name="autofill_browser_domain_unavailable">현재 사이트 주소를 확인할 수 없습니다</string>
     <string name="autofill_for_app">다음 앱 자동 완성</string>
     <string name="autofill_source_with_value">출처: %1$s</string>
     <string name="autofill_no_payment_info">결제 정보를 찾을 수 없음</string>

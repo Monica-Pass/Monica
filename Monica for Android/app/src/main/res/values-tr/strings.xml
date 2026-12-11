@@ -2668,6 +2668,8 @@
     <string name="autofill_choose_from_all_passwords">Tüm şifrelerden birini seçebilirsiniz</string>
     <string name="autofill_try_search_or_add">Arama\n\'yu ayarlamayı deneyin veya ana uygulamaya yeni bir şifre ekleyin</string>
     <string name="autofill_select_other_password">Başka bir şifre seçin</string>
+    <string name="autofill_for_website">Web sitesi için otomatik doldurma</string>
+    <string name="autofill_browser_domain_unavailable">Geçerli sitenin adresi alınamadı</string>
     <string name="autofill_for_app">Aşağıdaki uygulama için otomatik doldurma</string>
     <string name="autofill_source_with_value">Kaynak: %1$s</string>
     <string name="autofill_no_payment_info">Ödeme bilgisi bulunamadı</string>

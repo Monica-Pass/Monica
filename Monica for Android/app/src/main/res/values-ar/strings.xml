@@ -2668,6 +2668,8 @@
     <string name="autofill_choose_from_all_passwords">يمكنك اختيار واحدة من جميع كلمات المرور</string>
     <string name="autofill_try_search_or_add">حاول تعديل البحث\n أو قم بإضافة كلمة مرور جديدة في التطبيق الرئيسي</string>
     <string name="autofill_select_other_password">حدد كلمة مرور أخرى</string>
+    <string name="autofill_for_website">الملء التلقائي لموقع الويب</string>
+    <string name="autofill_browser_domain_unavailable">عنوان الموقع الحالي غير متاح</string>
     <string name="autofill_for_app">الملء التلقائي للتطبيق التالي</string>
     <string name="autofill_source_with_value">المصدر: %1$s</string>
     <string name="autofill_no_payment_info">لم يتم العثور على معلومات الدفع</string>

@@ -223,9 +223,10 @@ class AutofillStructureIntegrationTest {
         }
     }
 
-    private fun browserAddressBar(address: String, id: String = "url_bar"): AssistStructure.ViewNode =
+    private fun browserAddressBar(address: String, id: String = "url_bar", owner: String = "com.android.chrome"): AssistStructure.ViewNode =
         node(hint = "Address").also {
             ReflectionHelpers.setField(it, "mIdEntry", id)
+            ReflectionHelpers.setField(it, "mIdPackage", owner)
             val text = ReflectionHelpers.getField<Any>(it, "mText")
             ReflectionHelpers.setField(text, "mText", address)
         }
@@ -243,6 +244,95 @@ class AutofillStructureIntegrationTest {
         for (address in listOf("http://192.168.1.1:8080/login", "192.168.1.1:8080", "192.168.1.1")) {
             assertEquals(address, "192.168.1.1", originlessBrowser(address).webDomain)
         }
+    }
+
+    @Test fun edgeLoginUsesTheCurrentNativeToolbarWhenThePageOmitsItsDomain() {
+        val edge = "com.microsoft.emmx"
+        val login = node(hints = arrayOf(View.AUTOFILL_HINT_USERNAME), focused = true)
+        val page = node(children = arrayOf(login)).also {
+            ReflectionHelpers.setField(it, "mClassName", "android.webkit.WebView")
+        }
+        val toolbar = browserAddressBar("accounts.example.test", owner = edge)
+        val nestedToolbar = (1..9).fold(toolbar) { parent, _ -> node(children = arrayOf(parent)) }
+        val input = structure(node(children = arrayOf(nestedToolbar, page)))
+        ReflectionHelpers.setField(input, "mActivityComponent", ComponentName(edge, "org.chromium.chrome.browser.ChromeTabbedActivity"))
+        val parsed = parser.parse(input)
+        assertTrue(parsed.items.any { it.id == login.autofillId })
+        assertEquals("accounts.example.test", parsed.webDomain)
+    }
+
+    @Test fun toolbarOriginCannotComeFromAnotherWindowPageOrNativeForm() {
+        val edge = "com.microsoft.emmx"
+        val host = "accounts.example.test"
+        fun bar(owner: String = edge) = browserAddressBar(host, owner = owner)
+        fun page(vararg children: AssistStructure.ViewNode, domain: String? = null) =
+            node(domain = domain, children = arrayOf(*children)).also {
+                ReflectionHelpers.setField(it, "mClassName", "android.webkit.WebView")
+            }
+        fun login() = node(hints = arrayOf(View.AUTOFILL_HINT_USERNAME), focused = true)
+        fun domain(vararg windows: AssistStructure.ViewNode): String? {
+            val input = structure(*windows)
+            ReflectionHelpers.setField(input, "mActivityComponent", ComponentName(edge, "Edge"))
+            return parser.parse(input).webDomain
+        }
+        assertNull(domain(bar(), page(login())))
+        assertNull(domain(node(children = arrayOf(bar("org.example.other"), page(login())))))
+        assertNull(domain(page(bar(), login())))
+        assertNull(domain(node(children = arrayOf(bar(), login()))))
+        assertNull(domain(node(children = arrayOf(bar(), page(page(login()))))))
+        assertNull(domain(node(children = arrayOf(bar(), page(node(html = emptyMap(), htmlTag = "iframe", children = arrayOf(login())))))))
+        assertNull(domain(node(children = arrayOf(bar(), browserAddressBar("other.example.test", owner = edge), page(login())))))
+        assertEquals("frame.example.test", domain(node(children = arrayOf(bar(), page(login(), domain = "frame.example.test")))))
+    }
+
+    @Test fun edgeCompatWithoutHtmlRolesKeepsASavedPasswordOutOfTheRegistrationForm() {
+        val edge = "com.microsoft.emmx"
+        fun role(label: String, headingFirst: Boolean = true, current: Boolean = false, clickable: Boolean = false): FieldHint {
+            val heading = node(hint = "Heading", inputType = 0).also {
+                ReflectionHelpers.setField(it, "mClassName", "android.widget.TextView")
+                ReflectionHelpers.setField(it, "mAutofillType", View.AUTOFILL_TYPE_NONE)
+                ReflectionHelpers.setField(ReflectionHelpers.getField<Any>(it, "mText"), "mText", label)
+                if (clickable) ReflectionHelpers.setField(it, "mFlags",
+                    ReflectionHelpers.getStaticField<Int>(AssistStructure.ViewNode::class.java, "FLAGS_CLICKABLE"))
+            }
+            val field = node(focused = true, inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                hints = if (current) arrayOf("current-password") else null)
+            val page = node(children = if (headingFirst) arrayOf(heading, field) else arrayOf(field, heading)).also {
+                ReflectionHelpers.setField(it, "mClassName", "android.webkit.WebView")
+            }
+            val input = structure(node(children = arrayOf(page, browserAddressBar("accounts.example.test", owner = edge))))
+            ReflectionHelpers.setField(input, "mActivityComponent", ComponentName(edge, "Edge"))
+            return parser.parse(input).items.single { it.id == field.autofillId }.hint
+        }
+        assertEquals(FieldHint.NEW_PASSWORD, role("Monica local registration test"))
+        assertEquals(FieldHint.NEW_PASSWORD, role("重置密码"))
+        assertEquals(FieldHint.PASSWORD, role("Log in"))
+        assertEquals(FieldHint.PASSWORD, role("Login or register"))
+        assertEquals(FieldHint.PASSWORD, role("Register", current = true))
+        assertEquals(FieldHint.PASSWORD, role("Register", headingFirst = false))
+        assertEquals(FieldHint.PASSWORD, role("Register", clickable = true))
+    }
+
+    @Test fun edgeCompatReportsDomainOnRedactedAddressBarAndNotOnTheFocusedLogin() {
+        val edge = "com.microsoft.emmx"
+        val bar = browserAddressBar("", owner = edge).also {
+            ReflectionHelpers.setField(it, "mText", null)
+            ReflectionHelpers.setField(it, "mWebDomain", "accounts.example.test")
+            ReflectionHelpers.setField(it, "mWebScheme", "http")
+        }
+        val login = node(hints = arrayOf(View.AUTOFILL_HINT_USERNAME), focused = true)
+        val page = node(children = arrayOf(login)).also {
+            ReflectionHelpers.setField(it, "mClassName", "android.webkit.WebView")
+        }
+        val input = structure(node(children = arrayOf(page, bar)))
+        ReflectionHelpers.setField(input, "mActivityComponent", ComponentName(edge, "Edge"))
+        val parsed = parser.parse(input)
+        assertEquals("accounts.example.test", parsed.webDomain)
+        assertEquals("http", parsed.webScheme)
+        assertEquals(listOf(login.autofillId), parsed.items.map { it.id })
+        assertFalse(bar.autofillId in parsed.scopeAutofillIds)
+        ReflectionHelpers.setField(bar, "mWebScheme", "file")
+        assertNull(parser.parse(input).webDomain)
     }
 
     @Test fun browserAddressBarRecoversCanonicalIpv6() {

@@ -161,6 +161,7 @@ class EnhancedAutofillStructureParserV2(
 
     private data class ParseContext(
         val respectAutofillOff: Boolean = true,
+        var toolbar: AutofillBrowserToolbar? = null,
         var traversalIndex: Int = 0,
         var nodesWithAutofillId: Int = 0,
         var nodesWithoutAutofillId: Int = 0,
@@ -175,7 +176,22 @@ class EnhancedAutofillStructureParserV2(
         val checkCancelled: () -> Unit = {},
     )
 
-    private data class WebScope(var domain: String?, var scheme: String?)
+    private class WebScope(var domain: String?, var scheme: String?) {
+        var leadingBrowserCue: String? = null
+            private set
+        private var beforeFirstLabelOrField = true
+
+        fun observeLeadingLabel(node: AssistStructure.ViewNode) {
+            if (!beforeFirstLabelOrField) return
+            if (node.autofillType != View.AUTOFILL_TYPE_NONE || node.className == "android.widget.EditText") {
+                beforeFirstLabelOrField = false
+            } else if (node.className == "android.widget.TextView" && node.inputType == InputType.TYPE_NULL) {
+                val label = node.text?.takeIf { it.isNotBlank() } ?: return
+                beforeFirstLabelOrField = false
+                if (!node.isClickable) leadingBrowserCue = AutofillFormPurposePolicy.restrictiveBrowserCue(label)
+            }
+        }
+    }
 
     private class AutofillHintMatcher(
         val hint: InternalHint,
@@ -568,6 +584,8 @@ class EnhancedAutofillStructureParserV2(
     ): ParsedStructure {
         var applicationId: String? = structure.activityComponent?.packageName
         var rawStructure: RawParsedStructure? = null
+        val browserPackage = applicationId?.takeIf(AutofillRequestContextPolicy::isKnownBrowser)
+        var selectedToolbar: AutofillBrowserToolbar? = null
         val parseContext = ParseContext(respectAutofillOff = respectAutofillOff, allowFocusedUnknown = allowWeakTargets && !requireExplicitWeakLoginSignal, checkCancelled = checkCancelled)
 
         // The last window is the topmost one. Prefer its focused field over
@@ -585,16 +603,15 @@ class EnhancedAutofillStructureParserV2(
                 }
             }
 
+            parseContext.toolbar = browserPackage?.let(::AutofillBrowserToolbar)
             val nodeStructure = parseViewNode(
                 node = windowNode.rootViewNode,
                 context = parseContext,
             )
-            if (rawStructure == null) {
-                rawStructure = nodeStructure
-            }
             val hasItems = nodeStructure.items.any { it.hint != InternalHint.OFF }
-            if (nodeStructure.hasFocus || (hasItems && rawStructure?.items?.none { it.hint != InternalHint.OFF } == true)) {
+            if (rawStructure == null || nodeStructure.hasFocus || (hasItems && rawStructure.items.none { it.hint != InternalHint.OFF })) {
                 rawStructure = nodeStructure
+                selectedToolbar = parseContext.toolbar
             }
             if (nodeStructure.hasFocus) {
                 break
@@ -893,11 +910,11 @@ class EnhancedAutofillStructureParserV2(
                 (webDomain == "127.0.0.1" || webDomain == "localhost" || webDomain == "::1")
         }
 
-        val effectiveWebDomain = rawStructure?.webDomain.takeUnless { isInSelfHostedServer }
-            ?: if (rawStructure?.webView == true && !isInSelfHostedServer) extractDomainFromStructureText(structure) else null
-        if (effectiveWebDomain != null && rawStructure?.webDomain == null && !isInSelfHostedServer) {
-            Log.d("MonicaAutofill", "webDomain recovered from structure text: $effectiveWebDomain")
-        }
+        val toolbarAddress = if (rawStructure?.webView == true && rawStructure.webDomain == null &&
+            !isInSelfHostedServer && rawStructure.webScheme in setOf(null, "http", "https")) {
+            selectedToolbar?.forSingleWebDocument()
+        } else null
+        val effectiveWebDomain = rawStructure?.webDomain.takeUnless { isInSelfHostedServer } ?: toolbarAddress?.host
 
         Log.d(
             "MonicaAutofill",
@@ -925,13 +942,15 @@ class EnhancedAutofillStructureParserV2(
             items = items.sortedBy { it.traversalIndex },
             staticCues = if (formPurposeEnabled) parseContext.formCues.filter {
                 it.webScope == selectedScopeId && (!htmlFormScopesEnabled || it.formId == selectedForm)
-            }.map { it.text } else emptyList(),
+            }.map { it.text } + listOfNotNull(selectedWebScope?.leadingBrowserCue.takeIf {
+                toolbarAddress != null && selectedForm == null
+            }) else emptyList(),
             explicitCurrentIds = parseContext.explicitCurrentIds.intersect(scopeAutofillIds),
         )
         return ParsedStructure(
             applicationId = applicationId,
             webDomain = effectiveWebDomain,
-            webScheme = rawStructure?.webScheme.takeUnless { isInSelfHostedServer },
+            webScheme = rawStructure?.webScheme.takeUnless { isInSelfHostedServer } ?: toolbarAddress?.scheme,
             webView = if (isInSelfHostedServer) false else rawStructure?.webView == true,
             items = form.items,
             scopeAutofillIds = scopeAutofillIds,
@@ -943,53 +962,6 @@ class EnhancedAutofillStructureParserV2(
         if (value.length !in 3..255) return false
         if (!value.contains('.')) return false
         return PACKAGE_NAME_REGEX.matches(value)
-    }
-
-    /**
-     * Last-resort fallback: scan AssistStructure text nodes for URL-like strings
-     * and extract the domain. This helps when the browser doesn't report webDomain
-     * for HTTP pages.
-     */
-    private fun extractDomainFromStructureText(structure: AssistStructure): String? {
-        for (i in 0 until structure.windowNodeCount) {
-            val windowNode = structure.getWindowNodeAt(i)
-            val domain = scanNodeForUrlDomain(windowNode.rootViewNode, depth = 0)
-            if (domain != null) return domain
-        }
-        return null
-    }
-
-    private fun scanNodeForUrlDomain(node: AssistStructure.ViewNode, depth: Int): String? {
-        if (depth > 6) return null
-        // Page text (including a value typed by the user) is not evidence of
-        // origin. Only a browser's address-bar node can supply this fallback.
-        val addressBar = node.idEntry.orEmpty().lowercase(Locale.ROOT).let {
-            it in setOf("url_bar", "location_bar_edit_text", "mozac_browser_toolbar_url_view", "url_bar_title")
-        }
-        val text = node.text?.toString()?.trim().takeIf { addressBar }
-        if (!text.isNullOrBlank()) {
-            val domain = extractDomainFromUrl(text)
-            if (domain != null) return domain
-        }
-        for (i in 0 until node.childCount) {
-            val child = node.getChildAt(i) ?: continue
-            val domain = scanNodeForUrlDomain(child, depth + 1)
-            if (domain != null) return domain
-        }
-        return null
-    }
-
-    private fun extractDomainFromUrl(text: String): String? {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty() || trimmed.length > 2048) return null
-        val host = AutofillHostPolicy.host(trimmed) ?: return null
-        if (AutofillHostPolicy.isIp(host)) return host
-        // Keep the existing domain fallback conservative; numeric literals have
-        // already been validated independently, including bare IPv6 addresses.
-        val looksLikeUrl = trimmed.contains("://") ||
-            trimmed.startsWith("www.") ||
-            (trimmed.contains(".") && trimmed.any { it == '/' || it == ':' })
-        return host.takeIf { looksLikeUrl && it.contains(".") && it.any { c -> c.isLetter() } }
     }
 
     private fun parseViewNode(
@@ -1029,7 +1001,14 @@ class EnhancedAutofillStructureParserV2(
         // Those controls belong to their ancestor's scope; they are not new documents.
         val isHtmlControl = html?.tag?.lowercase(Locale.ROOT) in setOf("input", "select", "textarea")
         val startsWebViewScope = webView && (parentWebViewNodeId == null || !isHtmlControl)
+        if (visible) context.toolbar?.observe(node, parentWebViewNodeId != null || webView,
+            startsWebViewScope, html?.tag)
         val inheritedScope = parentWebViewNodeId?.let(context.webScopes::get)
+        // The compatibility tree can omit HTML password roles but retain the page's
+        // leading static registration label. Only use this in the selected toolbar-backed document.
+        if (formPurposeEnabled && context.toolbar != null && visible && !excluded && html == null) {
+            inheritedScope?.observeLeadingLabel(node)
+        }
         val changesOrigin = webDomain != null && inheritedScope?.domain != null &&
             !webDomain.equals(inheritedScope.domain, ignoreCase = true)
         // View ids are often NO_ID for multiple WebViews. Traversal identity

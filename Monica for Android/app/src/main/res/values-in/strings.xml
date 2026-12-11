@@ -2668,6 +2668,8 @@
     <string name="autofill_choose_from_all_passwords">Anda dapat memilih satu dari semua kata sandi</string>
     <string name="autofill_try_search_or_add">Coba sesuaikan pencarian\natau tambahkan kata sandi baru di aplikasi utama</string>
     <string name="autofill_select_other_password">Pilih kata sandi lain</string>
+    <string name="autofill_for_website">Isi otomatis situs web</string>
+    <string name="autofill_browser_domain_unavailable">Alamat situs saat ini tidak tersedia</string>
     <string name="autofill_for_app">IsiOtomatis untuk aplikasi berikut</string>
     <string name="autofill_source_with_value">Sumber: %1$s</string>
     <string name="autofill_no_payment_info">Tidak ada info pembayaran yang ditemukan</string>

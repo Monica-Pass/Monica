@@ -1360,6 +1360,8 @@
     <string name="autofill_choose_from_all_passwords">すべてのパスワードから1つ選択できます</string>
     <string name="autofill_try_search_or_add">検索条件を調整するか\nメインアプリで新しいパスワードを追加してください</string>
     <string name="autofill_select_other_password">別のパスワードを選択</string>
+    <string name="autofill_for_website">ウェブサイトに自動入力</string>
+    <string name="autofill_browser_domain_unavailable">現在のサイトのアドレスを取得できません</string>
     <string name="autofill_for_app">次のアプリに自動入力</string>
     <string name="autofill_source_with_value">ソース: %1$s</string>
     <string name="autofill_no_payment_info">支払い情報が見つかりません</string>

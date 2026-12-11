@@ -2667,6 +2667,8 @@
     <string name="autofill_choose_from_all_passwords">Vous pouvez en sélectionner un parmi tous les mots de passe</string>
     <string name="autofill_try_search_or_add">Essayez d\'ajuster search\nou ajoutez un nouveau mot de passe dans l\'application principale</string>
     <string name="autofill_select_other_password">Sélectionnez un autre mot de passe</string>
+    <string name="autofill_for_website">Remplissage automatique du site</string>
+    <string name="autofill_browser_domain_unavailable">Adresse du site actuel indisponible</string>
     <string name="autofill_for_app">Remplissage automatique pour l\'application suivante</string>
     <string name="autofill_source_with_value">Source : %1$s</string>
     <string name="autofill_no_payment_info">Aucune information de paiement trouvée</string>

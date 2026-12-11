@@ -2522,6 +2522,8 @@
     <string name="autofill_choose_from_all_passwords">可以從所有密碼中選擇一個</string>
     <string name="autofill_try_search_or_add">試試調整搜尋條件\n或在主應用程式中新增新密碼</string>
     <string name="autofill_select_other_password">選擇其他密碼</string>
+    <string name="autofill_for_website">為網站自動填入</string>
+    <string name="autofill_browser_domain_unavailable">無法取得目前網站位址</string>
     <string name="autofill_for_app">為以下應用程式自動填入</string>
     <string name="autofill_source_with_value">來源: %1$s</string>
     <string name="autofill_no_payment_info">未找到賬單資料</string>

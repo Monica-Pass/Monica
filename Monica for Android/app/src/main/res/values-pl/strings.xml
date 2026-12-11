@@ -2667,6 +2667,8 @@
     <string name="autofill_choose_from_all_passwords">Możesz wybrać hasło z pełnej listy</string>
     <string name="autofill_try_search_or_add">Zmień wyszukiwanie\nlub dodaj hasło w aplikacji</string>
     <string name="autofill_select_other_password">Wybierz inne hasło</string>
+    <string name="autofill_for_website">Autouzupełnianie w witrynie</string>
+    <string name="autofill_browser_domain_unavailable">Adres bieżącej witryny jest niedostępny</string>
     <string name="autofill_for_app">Wypełnij dane w aplikacji</string>
     <string name="autofill_source_with_value">Źródło: %1$s</string>
     <string name="autofill_no_payment_info">Nie znaleziono danych płatności</string>

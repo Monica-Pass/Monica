@@ -2925,6 +2925,8 @@
     <string name="autofill_choose_from_all_passwords">Sie können eines aus allen Passwörtern auswählen</string>
     <string name="autofill_try_search_or_add">Versuchen Sie, die Suche anzupassen\noder fügen Sie in der Haupt-App ein neues Passwort hinzu</string>
     <string name="autofill_select_other_password">Wählen Sie ein anderes Passwort</string>
+    <string name="autofill_for_website">Website automatisch ausfüllen</string>
+    <string name="autofill_browser_domain_unavailable">Adresse der aktuellen Website nicht verfügbar</string>
     <string name="autofill_for_app">Autofill für die folgende App</string>
     <string name="autofill_source_with_value">Quelle: %1$s</string>
     <string name="autofill_no_payment_info">Keine Zahlungsinformationen gefunden</string>

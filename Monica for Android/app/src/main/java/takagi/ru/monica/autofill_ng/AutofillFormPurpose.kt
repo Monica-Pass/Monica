@@ -23,6 +23,18 @@ internal object AutofillFormPurposePolicy {
     fun isNewPasswordLabel(value: String) = newPassword.containsMatchIn(normalize(value))
     fun isCurrentPasswordLabel(value: String) = currentPassword.containsMatchIn(normalize(value))
 
+    /** A leading static label can withhold a saved password, never establish an origin or enable a login. */
+    fun restrictiveBrowserCue(label: CharSequence): String? {
+        if (label.length !in 1..128 || '?' in label || '？' in label) return null
+        val value = normalize(label.toString())
+        if (login.containsMatchIn(value)) return null
+        return when {
+            reset.containsMatchIn(value) -> "reset password"
+            signup.containsMatchIn(value) -> "registration"
+            else -> null
+        }
+    }
+
     fun analyze(items: List<ParsedItem>, staticCues: List<String> = emptyList(),
                 explicitCurrentIds: Set<AutofillId> = emptySet()): Result {
         val cues = staticCues.take(64).map(::normalize)

@@ -2668,6 +2668,8 @@
     <string name="autofill_choose_from_all_passwords">"É possível selecionar uma entre todas as senhas"</string>
     <string name="autofill_try_search_or_add">"Tente ajustar a pesquisa\nou adicionar uma senha no aplicativo principal"</string>
     <string name="autofill_select_other_password">"Selecionar outra senha"</string>
+    <string name="autofill_for_website">Preenchimento automático no site</string>
+    <string name="autofill_browser_domain_unavailable">Endereço do site atual indisponível</string>
     <string name="autofill_for_app">"Preenchimento automático para o seguinte aplicativo"</string>
     <string name="autofill_source_with_value">"Origem: %1$s"</string>
     <string name="autofill_no_payment_info">"Não foram encontradas informações de pagamento"</string>

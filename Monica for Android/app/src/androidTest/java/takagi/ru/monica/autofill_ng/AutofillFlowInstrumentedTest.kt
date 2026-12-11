@@ -2021,12 +2021,21 @@ class AutofillFlowInstrumentedTest {
         expectStatus("user=OK password=OK")
     }
 
-    @Test fun actualChromeLoginAndRegistrationRespectPasswordRoles() = runBlocking {
-        val browser = "com.android.chrome"
-        assertNotNull("Install Chrome in the isolated test user", context.packageManager.getLaunchIntentForPackage(browser))
+    @Test fun actualChromeLoginAndRegistrationRespectPasswordRoles() =
+        browserLoginAndRegistration("com.android.chrome", "127.0.0.1", "Chrome loopback fixture")
+
+    @Test fun actualEdgeSystemFormRecommendsTheCurrentWebsiteAccount() {
+        assumeTrue("Requires Edge in the isolated test user",
+            InstrumentationRegistry.getArguments().getString("edgeSystemForm") == "true")
+        browserLoginAndRegistration("com.microsoft.emmx", "accounts.edge.localhost", "Edge website fixture", checkPicker = true)
+    }
+
+    private fun browserLoginAndRegistration(browser: String, host: String, title: String, checkPicker: Boolean = false) = runBlocking {
+        // The common test setup forces strict autofill-off handling. Exercise Edge
+        // with the shipping default; its compatibility tree can exclude descendant views.
+        if (checkPicker) preferences.setV2RespectAutofillOffEnabled(false)
         val server = java.net.ServerSocket(0, 4, java.net.InetAddress.getByName("127.0.0.1"))
-        val origin = "http://127.0.0.1:${server.localPort}"
-        val title = "Chrome loopback fixture"
+        val origin = "http://$host:${server.localPort}"
         insertedIds += dao.insertPasswordEntry(PasswordEntry(title = title, website = origin,
             username = security.encryptData(AutofillFormFixtureActivity.USERNAME),
             password = security.encryptData(AutofillFormFixtureActivity.PASSWORD)))
@@ -2068,8 +2077,24 @@ class AutofillFlowInstrumentedTest {
                 tap(waitNode { it.packageName?.toString() == browser && it.isEditable && !it.isPassword &&
                     generateSequence(it.parent) { parent -> parent.parent }
                         .any { parent -> parent.className?.toString() == "android.webkit.WebView" } })
-                tap(waitNode { it.text?.toString() == title || it.contentDescription?.contains(title) == true })
                 val expected = "browser user=OK password=${if (signup) "EMPTY" else "OK"}"
+                val suggestion = waitNode { it.text?.toString() == title || it.contentDescription?.contains(title) == true }
+                if (checkPicker && !signup) {
+                    val manual = context.getString(R.string.autofill_manual_entry_title)
+                    clickLiveNode(waitNode { it.text?.toString() == manual || it.contentDescription?.toString() == manual })
+                    unlockActionPicker(title)
+                    waitNode { it.packageName?.toString() == context.packageName && it.text?.toString() == host }
+                    waitNode { it.text?.toString() == context.getString(R.string.autofill_suggested_fill) }
+                    clickLiveNode(waitNode { it.text?.toString() == title })
+                    val action = waitNode { (it.packageName?.toString() == context.packageName &&
+                        it.text?.toString() == context.getString(R.string.autofill)) ||
+                        (it.packageName?.toString() == browser && it.text?.contains(expected) == true) }
+                    if (action.packageName?.toString() == context.packageName) clickLiveNode(action)
+                } else if (checkPicker) {
+                    clickLiveNode(suggestion)
+                } else {
+                    tap(suggestion)
+                }
                 waitNode { it.packageName?.toString() == browser && it.text?.contains(expected) == true }
             }
         } finally {

@@ -2811,6 +2811,8 @@
     <string name="autofill_choose_from_all_passwords">可以从所有密码中选择一个</string>
     <string name="autofill_try_search_or_add">试试调整搜索条件\n或在主应用中添加新密码</string>
     <string name="autofill_select_other_password">选择其他密码</string>
+    <string name="autofill_for_website">为网站自动填充</string>
+    <string name="autofill_browser_domain_unavailable">未获取到当前网站地址</string>
     <string name="autofill_for_app">为以下应用自动填充</string>
     <string name="autofill_source_with_value">来源: %1$s</string>
     <string name="autofill_no_payment_info">未找到账单信息</string>

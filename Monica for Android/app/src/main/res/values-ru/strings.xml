@@ -2377,6 +2377,8 @@
     <string name="autofill_choose_from_all_passwords">Выберите из всех паролей</string>
     <string name="autofill_try_search_or_add">Попробуйте другой запрос\nили добавьте новый пароль в приложении</string>
     <string name="autofill_select_other_password">Выбрать другой пароль</string>
+    <string name="autofill_for_website">Автозаполнение на сайте</string>
+    <string name="autofill_browser_domain_unavailable">Адрес текущего сайта недоступен</string>
     <string name="autofill_for_app">Автозаполнение для приложения</string>
     <string name="autofill_source_with_value">Источник: %1$s</string>
     <string name="autofill_no_payment_info">Платёжных данных нет</string>

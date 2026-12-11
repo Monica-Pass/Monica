@@ -2667,6 +2667,8 @@
     <string name="autofill_choose_from_all_passwords">"Puoi selezionarne una da tutte le password"</string>
     <string name="autofill_try_search_or_add">"Prova a regolare la ricerca\no aggiungere una nuova password nell\'app principale"</string>
     <string name="autofill_select_other_password">"Seleziona un\'altra password"</string>
+    <string name="autofill_for_website">Compilazione automatica del sito</string>
+    <string name="autofill_browser_domain_unavailable">Indirizzo del sito attuale non disponibile</string>
     <string name="autofill_for_app">"Riempimento automatico per la seguente app"</string>
     <string name="autofill_source_with_value">"Fonte: %1$s"</string>
     <string name="autofill_no_payment_info">"Nessuna informazione di pagamento trovata"</string>

@@ -2668,6 +2668,8 @@
     <string name="autofill_choose_from_all_passwords">可从诸密钥中择一</string>
     <string name="autofill_try_search_or_add">可易寻词\n或往主应用增新密钥</string>
     <string name="autofill_select_other_password">另择密钥</string>
+    <string name="autofill_for_website">填此網站</string>
+    <string name="autofill_browser_domain_unavailable">未得此站之址</string>
     <string name="autofill_for_app">为下列应用自填</string>
     <string name="autofill_source_with_value">来源：%1$s</string>
     <string name="autofill_no_payment_info">未得付款之识</string>

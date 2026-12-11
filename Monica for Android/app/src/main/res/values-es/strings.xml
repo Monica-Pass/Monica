@@ -2925,6 +2925,8 @@
     <string name="autofill_choose_from_all_passwords">Puedes seleccionar una de todas las contraseñas</string>
     <string name="autofill_try_search_or_add">Intenta ajustar la búsqueda\n o agrega una nueva contraseña en la página principal aplicación</string>
     <string name="autofill_select_other_password">Seleccione otra contraseña</string>
+    <string name="autofill_for_website">Autorrelleno en sitios web</string>
+    <string name="autofill_browser_domain_unavailable">Dirección del sitio actual no disponible</string>
     <string name="autofill_for_app">Autocompletar para la siguiente aplicación</string>
     <string name="autofill_source_with_value">Fuente: %1$s</string>
     <string name="autofill_no_payment_info">No se encontró información de pago</string>

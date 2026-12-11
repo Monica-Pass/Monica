@@ -2973,6 +2973,8 @@
     <string name="autofill_choose_from_all_passwords">You can select one from all passwords</string>
     <string name="autofill_try_search_or_add">Try adjusting search\nor add a new password in the main app</string>
     <string name="autofill_select_other_password">Select another password</string>
+    <string name="autofill_for_website">Website autofill</string>
+    <string name="autofill_browser_domain_unavailable">Current website address unavailable</string>
     <string name="autofill_for_app">Autofill for the following app</string>
     <string name="autofill_source_with_value">Source: %1$s</string>
     <string name="autofill_no_payment_info">No payment info found</string>

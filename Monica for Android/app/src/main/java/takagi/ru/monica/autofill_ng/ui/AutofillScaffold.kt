@@ -32,6 +32,7 @@ import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
+import takagi.ru.monica.autofill_ng.AutofillRequestContextPolicy
 import takagi.ru.monica.autofill_ng.core.AutofillLogger
 import takagi.ru.monica.ui.screens.rememberScreenStrings
 
@@ -419,6 +420,8 @@ fun AppInfo(
     val innerIconSize = if (compact) 24.dp else 26.dp
     val innerIconShape = RoundedCornerShape(if (compact) 6.dp else 7.dp)
     val mainTitle = resolvedMainTitle.toSafeComposeText()
+    val isBrowser = packageName?.let(AutofillRequestContextPolicy::isKnownBrowser) == true
+    val targetLabel = stringResource(if (webDomain != null || isBrowser) R.string.autofill_for_website else R.string.autofill_for_app)
     val detailSubtitle: String? = when {
         webDomain != null -> {
             val subTitle = resolvedName ?: packageName
@@ -426,6 +429,7 @@ fun AppInfo(
                 stringResource(R.string.autofill_source_with_value, it.toSafeComposeText())
             }
         }
+        isBrowser -> stringResource(R.string.autofill_browser_domain_unavailable)
         packageName != null && resolvedName != null && packageName != resolvedName -> {
             packageName.toSafeComposeText()
         }
@@ -503,7 +507,7 @@ fun AppInfo(
                     }
                 }
                 Text(
-                    text = stringResource(R.string.autofill_for_app),
+                    text = targetLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
                     maxLines = 1,
@@ -511,7 +515,7 @@ fun AppInfo(
                 )
             } else {
                 Text(
-                    text = stringResource(R.string.autofill_for_app),
+                    text = targetLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
                     maxLines = 1,

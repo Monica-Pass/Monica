@@ -1379,6 +1379,8 @@
     <string name="autofill_choose_from_all_passwords">Bạn có thể chọn một mục từ tất cả mật khẩu</string>
     <string name="autofill_try_search_or_add">Hãy thử điều chỉnh tìm kiếm\nhoặc thêm mật khẩu mới trong ứng dụng chính</string>
     <string name="autofill_select_other_password">Chọn mật khẩu khác</string>
+    <string name="autofill_for_website">Tự động điền trên trang web</string>
+    <string name="autofill_browser_domain_unavailable">Không lấy được địa chỉ trang web hiện tại</string>
     <string name="autofill_for_app">Tự động điền cho ứng dụng sau</string>
     <string name="autofill_source_with_value">Nguồn: %1$s</string>
     <string name="autofill_no_payment_info">Không tìm thấy thông tin thanh toán</string>
