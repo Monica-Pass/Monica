@@ -1,5 +1,8 @@
 package takagi.ru.monica.bitwarden.repository
 
+import takagi.ru.monica.bitwarden.BitwardenWireTime
+import takagi.ru.monica.bitwarden.service.pruneMissingBitwardenCiphers
+import takagi.ru.monica.bitwarden.service.BitwardenCipherRevisionGuard
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -151,7 +154,6 @@ class BitwardenRepository(
         private const val ARGON2_DEFAULT_ITERATIONS = 3
         private const val ARGON2_DEFAULT_MEMORY_MB = 64
         private const val ARGON2_DEFAULT_PARALLELISM = 4
-        private const val CACHE_KEEP_SENTINEL_CIPHER_ID = "__MONICA_CACHE_KEEP_SENTINEL__"
         private const val FILE_UPLOAD_TYPE_DIRECT = 0
         private const val SEND_UPLOAD_REQUEST_HEADROOM_BYTES = 16L * 1024L
         private val vaultSyncMutexes = ConcurrentHashMap<Long, Mutex>()
@@ -586,7 +588,7 @@ class BitwardenRepository(
                 val response = apiManager.getVaultApi(vault).syncSource("Bearer $token")
                 check(response.isSuccessful) { "Cannot read complete export source (${response.code()})" }
                 val document = takagi.ru.monica.bitwarden.service.BitwardenCipherDocument.read(requireNotNull(response.body()), sync = true)
-                val sync = takagi.ru.monica.bitwarden.service.BitwardenCipherDocument.decodeSync(document)
+                val sync = takagi.ru.monica.bitwarden.service.BitwardenCipherDocument.decodeSync(document, requireFolders = true)
                 currentCoroutineContext().ensureActive()
                 check(validateBitwardenSessionProfile(vaultId, token, sync.profile) {
                     runCatching { current(); true }.getOrDefault(false)
@@ -2088,12 +2090,6 @@ class BitwardenRepository(
         val cacheClearStartedAt = System.currentTimeMillis()
         val riskSummary = collectVaultCacheRiskSummary(vaultId)
         val protectedCipherIds = collectProtectedCipherIds(vaultId)
-        val keepIds = if (protectedCipherIds.isEmpty()) {
-            listOf(CACHE_KEEP_SENTINEL_CIPHER_ID)
-        } else {
-            protectedCipherIds.toList()
-        }
-
         val passwordBefore = passwordEntryDao.getBitwardenEntryCount(vaultId)
         val secureBefore = secureItemDao.getBitwardenEntriesCount(vaultId)
         val passkeyBefore = passkeyDao.getByBitwardenVaultId(vaultId).size
@@ -2107,9 +2103,7 @@ class BitwardenRepository(
         database.withTransaction {
             when (mode) {
                 CacheClearMode.SAFE_ONLY_SYNCED -> {
-                    passwordEntryDao.deleteBitwardenEntriesNotIn(vaultId, keepIds)
-                    secureItemDao.deleteBitwardenEntriesNotIn(vaultId, keepIds)
-                    passkeyDao.deleteBitwardenEntriesNotIn(vaultId, keepIds)
+                    database.pruneMissingBitwardenCiphers(vaultId, protectedCipherIds)
                     folderDao.deleteByVault(vaultId)
                 }
 
@@ -3221,7 +3215,7 @@ class BitwardenRepository(
                     }
                     val baseline = fetchSendDocument(session, existing.bitwardenSendId)
                     val remote = map(baseline)
-                    if (remote.revisionDate != existing.revisionDate || remote.keyBase64 != existing.keyBase64 ||
+                    if (!BitwardenCipherRevisionGuard.matches(existing.revisionDate, remote.revisionDate) || remote.keyBase64 != existing.keyBase64 ||
                         remote.type != existing.type || remote.accessId != existing.accessId) {
                         return@withLock SendMutationResult.Error(strings.get(R.string.send_edit_conflict))
                     }
@@ -3245,8 +3239,8 @@ class BitwardenRepository(
                         (!value.isTextType || (value.textContent == draft.text && value.isTextHidden == draft.hiddenText)) &&
                         value.disabled == draft.disabled && value.hideEmail == draft.hideEmail &&
                         value.maxAccessCount == draft.maxAccessCount &&
-                        value.deletionDate?.let { Instant.parse(it).toEpochMilli() } == draft.deletionMillis &&
-                        value.expirationDate?.let { Instant.parse(it).toEpochMilli() } == draft.expirationMillis &&
+                        value.deletionDate?.let(BitwardenWireTime::parse) == Instant.ofEpochMilli(draft.deletionMillis) &&
+                        value.expirationDate?.let(BitwardenWireTime::parse) == draft.expirationMillis?.let(Instant::ofEpochMilli) &&
                         value.keyBase64 == existing.keyBase64 && value.type == existing.type && value.accessId == existing.accessId &&
                         BitwardenSendEdit.field(actual, "file") == BitwardenSendEdit.field(baseline, "file")
                     if (!settingsMatch(updated)) return@withLock SendMutationResult.Error(strings.get(R.string.send_edit_failed), uncertain = true)

@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.service
 
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import java.time.Instant
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -20,7 +21,7 @@ internal object BitwardenSendSubmission {
             BitwardenSendEdit.field(source, name)?.takeUnless { it == JsonNull }
         fun string(source: JsonObject, name: String): String? = BitwardenSendEdit.string(source, name)
         fun same(name: String) = field(request, name) == field(actual, name)
-        fun date(source: JsonObject, name: String): Instant? = string(source, name)?.let(Instant::parse)
+        fun date(source: JsonObject, name: String): Instant? = string(source, name)?.let(BitwardenWireTime::parse)
         val key = string(request, "key")?.takeIf(String::isNotBlank) ?: return false
         val kind = string(request, "type")
         if (string(actual, "id").isNullOrBlank() || string(actual, "accessId").isNullOrBlank() ||

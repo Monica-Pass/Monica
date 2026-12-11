@@ -177,6 +177,7 @@ import takagi.ru.monica.data.bitwarden.BitwardenSend
 import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.ui.components.ExpressiveTopBar
 import java.time.Instant
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
@@ -979,8 +980,8 @@ internal fun AddEditSendForm(
     var disabled by remember { mutableStateOf(restored?.disabled ?: sourceSend?.disabled ?: false) }
     var removePassword by remember { mutableStateOf(restored?.passwordAction == SendPasswordAction.REMOVE) }
     val initialNow = remember { System.currentTimeMillis() }
-    var deletionMillis by remember { mutableStateOf(restored?.deletionMillis ?: sourceSend?.deletionDate?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: initialNow + 8L * 86_400_000L) }
-    var expirationMillis by remember { mutableStateOf(if (restored != null) restored.expirationMillis else if (sourceSend != null) sourceSend.expirationDate?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } else initialNow + 7L * 86_400_000L) }
+    var deletionMillis by remember { mutableStateOf(restored?.deletionMillis ?: sourceSend?.deletionDate?.let { runCatching { BitwardenWireTime.parse(it).toEpochMilli() }.getOrNull() } ?: initialNow + 8L * 86_400_000L) }
+    var expirationMillis by remember { mutableStateOf(if (restored != null) restored.expirationMillis else if (sourceSend != null) sourceSend.expirationDate?.let { runCatching { BitwardenWireTime.parse(it).toEpochMilli() }.getOrNull() } else initialNow + 7L * 86_400_000L) }
     var sendType by remember { mutableStateOf(if (initialStoredDraft?.type == BitwardenSend.TYPE_FILE || sourceSend?.isFileType == true) SendCreateType.File else SendCreateType.Text) }
     var filePickerPending by remember { mutableStateOf(false) }
     var editorRevoked by remember { mutableStateOf(false) }
@@ -1692,7 +1693,7 @@ private fun StateBanner(message: String) {
 
 private fun formatDate(raw: String): String {
     return try {
-        val instant = Instant.parse(raw)
+        val instant = BitwardenWireTime.parse(raw)
         val formatter = DateTimeFormatter.ofPattern("MM-dd HH:mm")
             .withZone(ZoneId.systemDefault())
         formatter.format(instant)

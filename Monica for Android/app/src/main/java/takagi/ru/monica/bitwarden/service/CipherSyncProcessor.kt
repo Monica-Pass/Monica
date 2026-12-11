@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.service
 
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import android.content.Context
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -30,7 +31,6 @@ import takagi.ru.monica.passkey.PasskeyPrivateKeyStore
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.util.TotpDataResolver
 import takagi.ru.monica.steam.data.SteamExternalMaFileContract
-import java.time.Instant
 import java.util.Date
 
 /**
@@ -140,7 +140,7 @@ class CipherSyncProcessor(
     }
 
     private fun hasSameRemoteRevision(localRevision: String?, remoteRevision: String?): Boolean {
-        return !localRevision.isNullOrBlank() && localRevision == remoteRevision
+        return BitwardenCipherRevisionGuard.matches(localRevision, remoteRevision)
     }
 
     private fun shouldSkipPasswordRemoteSync(
@@ -154,7 +154,7 @@ class CipherSyncProcessor(
         if (existing.bitwardenLocalModified) return false
         if (existing.isDeleted || serverDeletedAt != null) return false
         if (existing.bitwardenFolderId != cipher.folderId) return false
-        if (existing.isArchived != (serverArchivedAt != null)) return false
+        if (existing.isArchived != (serverArchivedAt != null) || existing.archivedAt != serverArchivedAt) return false
         if (!allowSshKeySkip &&
             existing.loginType.equals(LOGIN_TYPE_SSH_KEY, ignoreCase = true) &&
             existing.sshKeyData.isNotBlank()
@@ -174,7 +174,7 @@ class CipherSyncProcessor(
         if (existing.isDeleted || serverDeletedAt != null) return false
         if (existing.bitwardenFolderId != cipher.folderId) return false
         if (existing.isArchived != !cipher.archivedDate.isNullOrBlank()) return false
-        if (existing.archivedAt != parseBitwardenArchivedAt(cipher.archivedDate)) return false
+        if (existing.archivedAt != parseLifecycleDate(cipher.archivedDate)) return false
         if (!existing.syncStatus.equals("SYNCED", ignoreCase = true)) return false
         return true
     }
@@ -253,8 +253,8 @@ class CipherSyncProcessor(
             // Core fields, keys, history, attachments and all projected fields still authenticate.
             // The caller retains cipher's complete original source, including opaque custom fields.
             BitwardenCipherFieldValidator.validate(projection, effectiveKey)
-            val serverDeletedAt = parseBitwardenDeletedAt(cipher.deletedDate)
-            val serverArchivedAt = parseBitwardenArchivedAt(cipher.archivedDate)
+            val serverDeletedAt = parseLifecycleDate(cipher.deletedDate)
+            val serverArchivedAt = parseLifecycleDate(cipher.archivedDate)
             val metrics = if (forensicsCollector != null) {
                 collectForensicsMetrics(cipher, effectiveKey) +
                     ("unreadableCustomFieldCount" to (fieldRecovery?.unreadableIndexes?.size ?: 0))
@@ -319,7 +319,7 @@ class CipherSyncProcessor(
         // A missing field is a deletion only if the previously accepted source owned this icon.
         val localIcon = BitwardenEmojiIcon.fromEntry(existing) ?: return null
         val revision = existing.bitwardenRevisionDate ?: return null
-        if (revision == cipher.revisionDate || vault.userId.isNullOrBlank()) return null
+        if (BitwardenCipherRevisionGuard.matches(revision, cipher.revisionDate) || vault.userId.isNullOrBlank()) return null
         val session = passwordHistoryStore.captureSession(vault.id)
         val previous = BitwardenCipherSourceStore(context).read(vault, cipher.id, revision) {
             passwordHistoryStore.isSessionCurrent(session)
@@ -1031,7 +1031,7 @@ class CipherSyncProcessor(
                 bitwardenFolderId = cipher.folderId,
                 bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                 syncStatus = "SYNCED",
                 isDeleted = isServerDeleted,
@@ -1054,7 +1054,7 @@ class CipherSyncProcessor(
                         bitwardenFolderId = cipher.folderId,
                         bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                         bitwardenLocalModified = false,
                         syncStatus = "SYNCED"
@@ -1074,7 +1074,7 @@ class CipherSyncProcessor(
                 bitwardenFolderId = cipher.folderId,
                 bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                 bitwardenLocalModified = false,
                 syncStatus = "SYNCED"
@@ -1129,7 +1129,7 @@ class CipherSyncProcessor(
                 bitwardenFolderId = cipher.folderId,
                 bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                 syncStatus = "SYNCED",
                 isDeleted = isServerDeleted,
@@ -1152,7 +1152,7 @@ class CipherSyncProcessor(
                         bitwardenFolderId = cipher.folderId,
                         bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                         bitwardenLocalModified = false,
                         syncStatus = "SYNCED"
@@ -1172,7 +1172,7 @@ class CipherSyncProcessor(
                 bitwardenFolderId = cipher.folderId,
                 bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                 bitwardenLocalModified = false,
                 syncStatus = "SYNCED"
@@ -1273,7 +1273,7 @@ class CipherSyncProcessor(
                 bitwardenFolderId = cipher.folderId,
                 bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                 bitwardenLocalModified = hasLegacyCardFields,
                 syncStatus = if (hasLegacyCardFields) "PENDING" else "SYNCED",
@@ -1297,7 +1297,7 @@ class CipherSyncProcessor(
                         bitwardenFolderId = cipher.folderId,
                         bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                         bitwardenLocalModified = false,
                         syncStatus = "SYNCED"
@@ -1317,7 +1317,7 @@ class CipherSyncProcessor(
                 bitwardenFolderId = cipher.folderId,
                 bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                 bitwardenLocalModified = hasLegacyCardFields,
                 syncStatus = if (hasLegacyCardFields) "PENDING" else "SYNCED"
@@ -1436,7 +1436,7 @@ class CipherSyncProcessor(
                 bitwardenFolderId = cipher.folderId,
                 bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                 syncStatus = "SYNCED",
                 isDeleted = isServerDeleted,
@@ -1459,7 +1459,7 @@ class CipherSyncProcessor(
                         bitwardenFolderId = cipher.folderId,
                         bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                         bitwardenLocalModified = false,
                         syncStatus = "SYNCED"
@@ -1479,7 +1479,7 @@ class CipherSyncProcessor(
                 bitwardenFolderId = cipher.folderId,
                 bitwardenRevisionDate = cipher.revisionDate,
                 isArchived = !cipher.archivedDate.isNullOrBlank(),
-                archivedAt = parseBitwardenArchivedAt(cipher.archivedDate),
+                archivedAt = parseLifecycleDate(cipher.archivedDate),
                 bitwardenArchiveIntent = null,
                 bitwardenLocalModified = false,
                 syncStatus = "SYNCED"
@@ -1839,12 +1839,12 @@ class CipherSyncProcessor(
 
     private fun parseRevisionMillis(revisionDate: String?): Long? {
         if (revisionDate.isNullOrBlank()) return null
-        return runCatching { Instant.parse(revisionDate).toEpochMilli() }.getOrNull()
+        return runCatching { BitwardenWireTime.parse(revisionDate).toEpochMilli() }.getOrNull()
     }
 
     private fun parseCreationDateMillis(value: String?): Long? {
         if (value.isNullOrBlank()) return null
-        return runCatching { java.time.Instant.parse(value).toEpochMilli() }.getOrNull()
+        return runCatching { BitwardenWireTime.parse(value).toEpochMilli() }.getOrNull()
     }
 
     private fun parseAlgorithm(value: String?): Int {
@@ -2042,19 +2042,7 @@ class CipherSyncProcessor(
         }
     }
 
-    private fun parseBitwardenDeletedAt(raw: String?): Date? {
-        if (raw.isNullOrBlank()) return null
-        return runCatching {
-            Date.from(Instant.parse(raw))
-        }.getOrNull() ?: Date()
-    }
-
-    private fun parseBitwardenArchivedAt(raw: String?): Date? {
-        if (raw.isNullOrBlank()) return null
-        return runCatching {
-            Date.from(Instant.parse(raw))
-        }.getOrNull()
-    }
+    private fun parseLifecycleDate(raw: String?): Date? = raw?.let { Date.from(BitwardenWireTime.parse(it)) }
 
     private data class DecryptedCustomField(
         val name: String,

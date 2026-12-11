@@ -53,6 +53,8 @@ class BitwardenSyncPublicationInstrumentedTest {
 
     @Test fun folderMutationRetirementRollsBackAndDoesNotContinueIntoCleanup() = scenario {
         val password = insertPassword()
+        // This fixture deliberately returns no ciphers; exercise publication after the empty-vault prompt.
+        takagi.ru.monica.bitwarden.sync.EmptyVaultProtection.confirmClearLocalData(vault.id)
         var mutated = false
         enqueue(folders = listOf(remoteFolder))
         val result = service { action ->
@@ -74,6 +76,7 @@ class BitwardenSyncPublicationInstrumentedTest {
 
     @Test fun cleanupRetirementRollsBackFolderAndCipherDeletesTogether() = scenario {
         val password = insertPassword()
+        takagi.ru.monica.bitwarden.sync.EmptyVaultProtection.confirmClearLocalData(vault.id)
         database.bitwardenFolderDao().upsert(BitwardenFolder(
             vaultId = vault.id, bitwardenFolderId = remoteFolder.id, name = "Existing folder", revisionDate = "old"))
         val folder = database.bitwardenFolderDao().getFolderByBitwardenId(remoteFolder.id)!!

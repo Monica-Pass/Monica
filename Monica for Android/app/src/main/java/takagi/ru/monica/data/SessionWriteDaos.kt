@@ -175,11 +175,11 @@ internal class SessionPasswordEntryDao(private val raw: PasswordEntryDao, privat
           AND bitwarden_cipher_id IS NOT NULL
           AND isDeleted = 0""", mapOf("vaultId" to vaultId)) { raw.deleteAllSyncedBitwardenEntries(vaultId) }
 
-    override suspend fun deleteBitwardenEntriesNotIn(vaultId: Long, keepIds: List<String>) : Unit =
+    override suspend fun deleteBitwardenEntriesIn(vaultId: Long, removedIds: List<String>) : Unit =
         guard.deleteQuery("PASSWORD", """bitwarden_vault_id = :vaultId
           AND bitwarden_cipher_id IS NOT NULL
           AND isDeleted = 0
-          AND bitwarden_cipher_id NOT IN (:keepIds)
+          AND bitwarden_cipher_id IN (:removedIds)
           AND NOT EXISTS (
               SELECT 1
               FROM bitwarden_pending_operations op
@@ -187,7 +187,7 @@ internal class SessionPasswordEntryDao(private val raw: PasswordEntryDao, privat
                 AND op.bitwarden_cipher_id = password_entries.bitwarden_cipher_id
                 AND op.operation_type = 'RESTORE'
                 AND op.status IN ('PENDING', 'IN_PROGRESS', 'FAILED')
-          )""", mapOf("vaultId" to vaultId, "keepIds" to keepIds)) { raw.deleteBitwardenEntriesNotIn(vaultId, keepIds) }
+          )""", mapOf("vaultId" to vaultId, "removedIds" to removedIds)) { raw.deleteBitwardenEntriesIn(vaultId, removedIds) }
 
     override suspend fun clearBitwardenLocalModifiedFlag(vaultId: Long) : Unit =
         guard.write { raw.clearBitwardenLocalModifiedFlag(vaultId) }
@@ -308,11 +308,11 @@ internal class SessionSecureItemDao(private val raw: SecureItemDao, private val 
           AND bitwarden_cipher_id IS NOT NULL
           AND isDeleted = 0""", mapOf("vaultId" to vaultId)) { raw.deleteAllSyncedBitwardenEntries(vaultId) }
 
-    override suspend fun deleteBitwardenEntriesNotIn(vaultId: Long, keepIds: List<String>) : Unit =
+    override suspend fun deleteBitwardenEntriesIn(vaultId: Long, removedIds: List<String>) : Unit =
         guard.deleteQuery("SECURE", """bitwarden_vault_id = :vaultId
           AND bitwarden_cipher_id IS NOT NULL
           AND isDeleted = 0
-          AND bitwarden_cipher_id NOT IN (:keepIds)
+          AND bitwarden_cipher_id IN (:removedIds)
           AND NOT EXISTS (
               SELECT 1
               FROM bitwarden_pending_operations op
@@ -320,7 +320,7 @@ internal class SessionSecureItemDao(private val raw: SecureItemDao, private val 
                 AND op.bitwarden_cipher_id = secure_items.bitwarden_cipher_id
                 AND op.operation_type = 'RESTORE'
                 AND op.status IN ('PENDING', 'IN_PROGRESS', 'FAILED')
-          )""", mapOf("vaultId" to vaultId, "keepIds" to keepIds)) { raw.deleteBitwardenEntriesNotIn(vaultId, keepIds) }
+          )""", mapOf("vaultId" to vaultId, "removedIds" to removedIds)) { raw.deleteBitwardenEntriesIn(vaultId, removedIds) }
 
     override suspend fun markSynced(id: Long, revisionDate: String) : Unit =
         guard.write { raw.markSynced(id, revisionDate) }

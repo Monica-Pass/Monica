@@ -259,13 +259,13 @@ class BitwardenSendDraftsInstrumentedTest {
         assertTrue(cache.getSendsByVault(vaultId).isEmpty())
         assertEquals(wrongShare, rawDao.getBySendId(vaultId, send.bitwardenSendId))
         assertTrue(runCatching { cache.upsert(send) }.isFailure)
-        cache.deleteByVaultProtectingDirty(vaultId, Long.MAX_VALUE)
+        cache.clearSyncedCache(vaultId, Long.MAX_VALUE)
         assertEquals(wrongShare, rawDao.getBySendId(vaultId, send.bitwardenSendId))
         rawDao.update(send); cache.getSendsByVault(vaultId)
         val sealed = rawDao.getBySendId(vaultId, send.bitwardenSendId)!!
         val corrupt = sealed.copy(encryptedCache = "MDK|invalid", isDirty = false)
         rawDao.update(corrupt)
-        cache.deleteNotInProtectingDirty(vaultId, emptyList(), Long.MAX_VALUE)
+        cache.clearSyncedCache(vaultId, Long.MAX_VALUE)
         assertTrue(runCatching { cache.upsert(send) }.isFailure)
         assertEquals(corrupt, rawDao.getBySendId(vaultId, send.bitwardenSendId))
     } }
@@ -371,6 +371,22 @@ class BitwardenSendDraftsInstrumentedTest {
             check(repository.isVaultUnlocked(vaultId))
         }
         assertEquals(saved, store.load(vaultId, saved.id))
+    } }
+
+    @Test fun safeCacheClearRetainsMoreThanAThousandUnreadableSends() = runBlocking { fixture {
+        val clean = success(submit(save()))
+        val dao = transfer.db.bitwardenSendDao()
+        val old = requireNotNull(dao.getBySendId(vaultId, clean.bitwardenSendId)).copy(
+            isDirty = false, createdAt = 1L, updatedAt = 1L)
+        dao.update(old)
+        val protected = (1..1005).map { i ->
+            old.copy(id = 0, bitwardenSendId = "unreadable-$i", cacheVersion = 77, encryptedCache = "future-$i")
+        }
+        dao.upsertAll(protected)
+        val result = repository.clearVaultLocalCache(vaultId, BitwardenRepository.CacheClearMode.SAFE_ONLY_SYNCED)
+        assertEquals(1, result.sendClearedCount)
+        assertNull(dao.getBySendId(vaultId, clean.bitwardenSendId))
+        assertEquals(protected.toSet(), dao.getSendsByVault(vaultId).map { it.copy(id = 0) }.toSet())
     } }
 
     @Test fun legacyDraftWithoutTimestampUsesStableOwnedMetadataTimeWithoutRewriting() = runBlocking { fixture {

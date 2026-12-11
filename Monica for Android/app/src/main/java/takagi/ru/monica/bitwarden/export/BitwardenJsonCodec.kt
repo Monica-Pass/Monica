@@ -1,12 +1,12 @@
 package takagi.ru.monica.bitwarden.export
 
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import kotlinx.serialization.json.*
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
 import takagi.ru.monica.bitwarden.service.BitwardenWireJson
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.security.SecureRandom
-import java.time.Instant
 import java.util.Base64
 import java.util.UUID
 
@@ -232,7 +232,7 @@ object BitwardenJsonCodec {
         }
         fun date(data: JsonObject, key: String, path: String, required: Boolean = false) {
             string(data, key, path, required)
-            data.string(key)?.let { if (runCatching { Instant.parse(it) }.isFailure) issue("$path.$key") }
+            data.string(key)?.let { if (runCatching { BitwardenWireTime.parse(it) }.isFailure) issue("$path.$key") }
         }
         fun login(value: JsonElement?, path: String) {
             val data = obj(value, setOf("username", "password", "uris", "totp", "fido2Credentials"), path) ?: return

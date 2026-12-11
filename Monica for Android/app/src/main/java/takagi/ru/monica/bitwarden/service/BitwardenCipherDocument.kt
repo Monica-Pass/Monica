@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.service
 
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import kotlinx.serialization.json.*
 import takagi.ru.monica.bitwarden.api.CipherApiResponse
 import takagi.ru.monica.bitwarden.api.CipherUpdateRequest
@@ -123,9 +124,7 @@ internal object BitwardenCipherDocument {
                 name in setOf("archivedDate", "passwordRevisionDate", "lastUsedDate", "creationDate") &&
                     name in schema.values && a is JsonPrimitive && b is JsonPrimitive && a.isString && b.isString ->
                     a == b || runCatching {
-                        if (section == "passwordHistory" && name == "lastUsedDate") {
-                            BitwardenPasswordHistory.parseLastUsedDate(a.content) == BitwardenPasswordHistory.parseLastUsedDate(b.content)
-                        } else java.time.Instant.parse(a.content) == java.time.Instant.parse(b.content)
+                        BitwardenWireTime.parse(a.content) == BitwardenWireTime.parse(b.content)
                     }.getOrDefault(false)
                 name in schema.values -> equalSection(a, b, name)
                 else -> a == b
@@ -149,13 +148,14 @@ internal object BitwardenCipherDocument {
         return json.decodeFromJsonElement<CipherApiResponse>(document).copy(sourceDocument = source)
     }
 
-    fun decodeSync(source: JsonObject): SyncResponse {
-        val document = normalize(source, names("profile folders ciphers collections policies sends"))
-        val ciphers = document["ciphers"] as? JsonArray ?: error("Missing cipher list")
-        val decoded = ciphers.map { decode(it.jsonObject) }
-        require(decoded.map { it.id }.toSet().size == decoded.size) { "Duplicate cipher identity" }
-        return json.decodeFromJsonElement<SyncResponse>(JsonObject(document - "ciphers")).copy(ciphers = decoded)
-    }
+    private val syncNames = names("profile folders ciphers collections policies sends")
+    internal fun syncEnvelope(source: JsonObject) = normalize(source, syncNames)
+
+    /** An export or pending-create reconciliation must never use a partial result. */
+    fun decodeSync(source: JsonObject, requireFolders: Boolean = false): SyncResponse =
+        BitwardenDownloadSnapshot.decode(source).also {
+            require(it.unreadable.isEmpty() && (!requireFolders || it.folderIds != null)) { "Incomplete sync document" }
+        }.response
 
     fun project(cipher: CipherApiResponse, key: SymmetricCryptoKey): CipherApiResponse = BitwardenSealedCipher.project(cipher, key)
 
@@ -221,7 +221,7 @@ internal object BitwardenCipherDocument {
         preserved.forEach { name -> original[name]?.let { result[name] = it } }
         if (archiveIntent != null) {
             require(archiveIntent == JsonNull || archiveIntent is JsonPrimitive && archiveIntent.isString) { "Invalid archive intent" }
-            if (archiveIntent != JsonNull) java.time.Instant.parse(archiveIntent.jsonPrimitive.content)
+            if (archiveIntent != JsonNull) BitwardenWireTime.parse(archiveIntent.jsonPrimitive.content)
             result["archivedDate"] = archiveIntent
         }
         if (historyIntent != null) {
@@ -231,7 +231,7 @@ internal object BitwardenCipherDocument {
             result["passwordHistory"] = historyIntent
         }
         if (passwordRevisionDateIntent != null) {
-            java.time.Instant.parse(passwordRevisionDateIntent)
+            BitwardenWireTime.parse(passwordRevisionDateIntent)
             require(cipher.type == 1 && result["login"] is JsonObject) { "Password revision requires a login" }
             result["login"] = JsonObject(result.getValue("login").jsonObject +
                 ("passwordRevisionDate" to JsonPrimitive(passwordRevisionDateIntent)))

@@ -1,12 +1,7 @@
 package takagi.ru.monica.bitwarden.service
 
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import java.time.Instant
-import java.time.OffsetDateTime
-import java.time.format.DateTimeFormatterBuilder
-import java.time.format.DateTimeParseException
-import java.time.format.ResolverStyle
-import java.time.temporal.ChronoField
-import java.util.Locale
 import kotlinx.serialization.json.*
 import takagi.ru.monica.bitwarden.api.CipherApiResponse
 import takagi.ru.monica.bitwarden.api.CipherFieldApiData
@@ -18,20 +13,6 @@ import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
 internal object BitwardenPasswordHistory {
     const val MAX_ENTRIES = 5
     const val MAX_WIRE_ENTRIES = 512
-
-    // Older Android ISO_INSTANT parsers require a literal Z. The Bitwarden SDK also
-    // writes RFC 3339 numeric offsets, including +00:00. Never infer a missing zone.
-    private val offsetTimestamp = DateTimeFormatterBuilder().parseCaseInsensitive()
-        .appendPattern("uuuu-MM-dd'T'HH:mm:ss")
-        .appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true)
-        .appendOffset("+HH:MM", "Z")
-        .toFormatter(Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
-
-    fun parseLastUsedDate(value: String): Instant = try {
-        Instant.parse(value)
-    } catch (_: DateTimeParseException) {
-        OffsetDateTime.parse(value, offsetTimestamp).toInstant()
-    }
 
     data class Record(
         val wire: JsonElement,
@@ -76,7 +57,7 @@ internal object BitwardenPasswordHistory {
                 // Authenticate every recognized secret even if its display date is absent.
                 val plain = password?.let { BitwardenCipherFieldValidator.at("passwordHistory[$index].password") { BitwardenCrypto.decryptToString(it, key) } }
                 val date = BitwardenCipherFieldValidator.at("passwordHistory[$index].lastUsedDate") {
-                    uniqueString(obj, "lastUsedDate")?.let(::parseLastUsedDate)
+                    uniqueString(obj, "lastUsedDate")?.let(BitwardenWireTime::parse)
                 }
                 Record(wire, plain.takeIf { date != null }, date)
             }
@@ -125,7 +106,7 @@ internal object BitwardenPasswordHistory {
                 desired!!.zip(desiredRecords).forEach { (local, prepared) ->
                     val index = remote.indices.firstOrNull { index -> !used[index] && remote[index].let { original ->
                         local.wire == original.wire || (local.wire == null && local.password == original.password &&
-                            local.lastUsedDate != null && parseLastUsedDate(local.lastUsedDate) == original.lastUsedAt)
+                            local.lastUsedDate != null && BitwardenWireTime.parse(local.lastUsedDate) == original.lastUsedAt)
                     } }
                     if (index != null) {
                         used[index] = true
@@ -162,7 +143,7 @@ internal object BitwardenPasswordHistory {
     }
 
     private fun newWire(password: String, date: String, key: SymmetricCryptoKey): JsonObject {
-        parseLastUsedDate(date)
+        BitwardenWireTime.parse(date)
         return buildJsonObject {
             put("password", BitwardenCrypto.encryptString(password, key))
             put("lastUsedDate", date)

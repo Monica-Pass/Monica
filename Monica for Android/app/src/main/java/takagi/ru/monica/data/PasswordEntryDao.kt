@@ -943,7 +943,7 @@ interface PasswordEntryDao {
         WHERE bitwarden_vault_id = :vaultId
           AND bitwarden_cipher_id IS NOT NULL
           AND isDeleted = 0
-          AND bitwarden_cipher_id NOT IN (:keepIds)
+          AND bitwarden_cipher_id IN (:removedIds)
           AND NOT EXISTS (
               SELECT 1
               FROM bitwarden_pending_operations op
@@ -953,7 +953,7 @@ interface PasswordEntryDao {
                 AND op.status IN ('PENDING', 'IN_PROGRESS', 'FAILED')
           )
     """)
-    suspend fun deleteBitwardenEntriesNotIn(vaultId: Long, keepIds: List<String>)
+    suspend fun deleteBitwardenEntriesIn(vaultId: Long, removedIds: List<String>)
 
         /**
          * 查找本地重复条目（仅本地库）

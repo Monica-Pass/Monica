@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.mapper
 
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import kotlinx.serialization.json.Json
 import takagi.ru.monica.bitwarden.api.*
 import takagi.ru.monica.data.ItemType
@@ -135,7 +136,7 @@ class SecureNoteMapper : BitwardenMapper<SecureItem> {
     private fun parseRevisionDate(dateStr: String?): Long {
         if (dateStr == null) return 0
         return try {
-            java.time.Instant.parse(dateStr).toEpochMilli()
+            BitwardenWireTime.parse(dateStr).toEpochMilli()
         } catch (e: Exception) {
             0
         }

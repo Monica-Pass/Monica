@@ -1,6 +1,7 @@
 package takagi.ru.monica.bitwarden.service
 
 
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import takagi.ru.monica.R
 import takagi.ru.monica.utils.AppLocaleStringResolver
 import android.content.Context
@@ -235,8 +236,8 @@ class BitwardenSyncService(
                 )
             }
             
-            val syncResponse = response.body()?.let { BitwardenCipherDocument.decodeSync(BitwardenCipherDocument.read(it, sync = true)) }
-            if (syncResponse == null) {
+            val snapshot = response.body()?.let { BitwardenDownloadSnapshot.decode(BitwardenCipherDocument.read(it, sync = true)) }
+            if (snapshot == null) {
                 captureRawExchange(
                     vaultId = vault.id,
                     operation = "sync_full",
@@ -250,6 +251,7 @@ class BitwardenSyncService(
                 )
                 return@withContext SyncResult.Error("Empty sync response")
             }
+            val syncResponse = snapshot.response
 
             requireCurrent()
             val sessionValid = sessionProfileValidator?.invoke(vault.id, accessToken, syncResponse.profile) {
@@ -291,9 +293,9 @@ class BitwardenSyncService(
             }
             
             // ===== 空 Vault 保护检查 =====
-            val serverCipherCount = syncResponse.ciphers.size
-            val localCipherCount = passwordEntryDao.getBitwardenEntriesCount(vault.id)
-            val isFirstSync = vault.lastSyncAt == null
+            val serverCipherCount = snapshot.cipherIds.size
+            val localCipherCount = vaultDao.countProjectedCipherIds(vault.id)
+            val isFirstSync = vault.lastSyncAt == null && localCipherCount == 0
             
             val protectionResult = EmptyVaultProtection.checkSyncAllowed(
                 strings = strings,
@@ -335,7 +337,7 @@ class BitwardenSyncService(
             
             // 处理同步数据
             requireCurrent()
-            val result = processSyncResponse(identifiedVault, syncResponse, symmetricKey, issues, requireCurrent, precedingWriteFailures)
+            val result = processSyncResponse(identifiedVault, snapshot, symmetricKey, issues, requireCurrent, precedingWriteFailures)
             if (result is SyncResult.Error) return@withContext result
             
             // 更新 Vault 同步状态
@@ -383,15 +385,15 @@ class BitwardenSyncService(
      */
     private suspend fun processSyncResponse(
         vault: BitwardenVault,
-        response: SyncResponse,
+        snapshot: BitwardenDownloadSnapshot,
         symmetricKey: SymmetricCryptoKey,
         issues: BitwardenSyncIssues.Session? = null,
         requireCurrent: () -> Unit,
         precedingWriteFailures: Int,
     ): SyncResult {
         requireCurrent()
-        // Send 防回收的双重保护基线：本次 sync 启动时刻。
-        // 任何 created_at >= 这个值的 send，都会被 deleteNotInProtectingDirty 视作"本次 sync 之后才出现"。
+        val response = snapshot.response
+        // Retain newly cached Sends while applying this snapshot, even if already marked clean.
         val syncStartedAtMs = System.currentTimeMillis()
         val forensicsSession = BitwardenSyncForensicsLogger.startSession(
             context = context,
@@ -407,7 +409,7 @@ class BitwardenSyncService(
         var sendsSynced = 0
         var failedOrganizationCiphers = 0
         var failedPersonalCiphers = 0
-        var failedOtherRecords = 0
+        var failedOtherRecords = snapshot.unreadable.size
         val formatRejections = java.util.EnumMap<BitwardenCipherDocument.ProjectionRejection, Int>(
             BitwardenCipherDocument.ProjectionRejection::class.java)
         val organizationKeys = runCatching {
@@ -419,18 +421,18 @@ class BitwardenSyncService(
             } else {
                 null
             }
-        val activeServerCipherIds = response.ciphers
-            .asSequence()
-            .filter { it.deletedDate == null && (it.organizationId.isNullOrBlank() || it.viewPassword != false) }
-            .map { it.id }
-            .toList()
+        val retainedCipherIds = (snapshot.cipherIds - snapshot.restrictedCipherIds).toMutableSet()
 
         try {
+            snapshot.unreadable.forEach { (kind, id) ->
+                issues?.record(id, kind, SyncIssuePhase.DOWNLOAD, SyncIssueReason.UNSUPPORTED)
+            }
             // 1. 同步文件夹
             response.folders.forEach { folderApi ->
                 try {
                     requireCurrent()
                     val existingFolder = folderDao.getFolderByBitwardenId(folderApi.id)
+                    check(existingFolder == null || existingFolder.vaultId == vault.id) { "Folder belongs to another vault" }
                     if (existingFolder != null &&
                         existingFolder.revisionDate == folderApi.revisionDate &&
                         existingFolder.encryptedName == folderApi.name
@@ -491,12 +493,17 @@ class BitwardenSyncService(
                         val bound = passwordEntryDao.getByBitwardenCipherIdInVault(vault.id, cipherApi.id)?.bitwardenRevisionDate
                             ?: secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipherApi.id)?.bitwardenRevisionDate
                         requireCurrent()
-                        cipherSourceStore.accept(vault.copy(userId = response.profile.id), cipherApi, bound)
+                        // An unreadable document must not replace the source backing the current projection.
+                        if (outcome.isAcceptedProjection() || !BitwardenCipherRevisionGuard.matches(bound, cipherApi.revisionDate)) {
+                            cipherSourceStore.accept(vault.copy(userId = response.profile.id), cipherApi, bound)
+                        }
                         currentCoroutineContext().ensureActive()
                         requireCurrent()
                         outcome
                     }
                     requireCurrent()
+                    // A deletion only takes effect after the record authenticated and its transaction committed.
+                    if (cipherApi.deletedDate != null && result.isAcceptedProjection()) retainedCipherIds.remove(cipherApi.id)
                     if (unreadableCustomFields > 0) {
                         partialCustomFieldCiphers++
                         report(SyncIssueReason.PARTIAL_CUSTOM_FIELDS)
@@ -539,7 +546,7 @@ class BitwardenSyncService(
                         result is CipherSyncResult.Skipped &&
                             result.reason == CipherSyncProcessor.SKIP_REMOTE_UNCHANGED
                     val shouldReconcileAttachments =
-                        BitwardenCipherDocument.canProject(cipherApi) && cipherApi.attachments != null &&
+                        result.isAcceptedProjection() && cipherApi.attachments != null &&
                             (!remoteUnchanged || cipherApi.attachments.isNotEmpty())
                     if (shouldReconcileAttachments) {
                         runCatching {
@@ -604,19 +611,13 @@ class BitwardenSyncService(
                 }
             }
 
-            // Compute server selectors before entering the short metadata-only transaction.
-            val serverFolderIds = response.folders.map { it.id }
             publishTransport(vault, symmetricKey, requireCurrent) {
-                if (activeServerCipherIds.isEmpty()) {
-                    passwordEntryDao.deleteAllSyncedBitwardenEntries(vault.id)
-                    secureItemDao.deleteAllSyncedBitwardenEntries(vault.id)
-                    passkeyDao.deleteAllByBitwardenVaultId(vault.id)
-                } else {
-                    passwordEntryDao.deleteBitwardenEntriesNotIn(vault.id, activeServerCipherIds)
-                    secureItemDao.deleteBitwardenEntriesNotIn(vault.id, activeServerCipherIds)
-                    passkeyDao.deleteBitwardenEntriesNotIn(vault.id, activeServerCipherIds)
+                database.pruneMissingBitwardenCiphers(vault.id, retainedCipherIds)
+                snapshot.folderIds?.let { keep ->
+                    for (removed in folderDao.remoteIds(vault.id).filterNot(keep::contains).chunked(BITWARDEN_DELETE_BATCH)) {
+                        folderDao.deleteRemoved(vault.id, removed)
+                    }
                 }
-                folderDao.deleteNotIn(vault.id, serverFolderIds)
             }
 
             // 4. 同步 Sends
@@ -637,11 +638,10 @@ class BitwardenSyncService(
                     android.util.Log.w(TAG, "Failed to sync send ${sendApi.id}: ${e.message}")
                 }
             }
-            response.sends?.let { sends ->
-                val serverSendIds = sends.map { it.id }
+            snapshot.sendIds?.let { ids ->
                 // 双重保护：保留 is_dirty=1 行（写后读不一致）+ 本次 sync 之后落地的行（兜底）
                 sendDao.deleteNotInCaptured(
-                    vault, serverSendIds, syncStartedAtMs, requireCurrent,
+                    vault, ids, syncStartedAtMs, requireCurrent,
                     withPublication = { action -> publishTransport(vault, symmetricKey, requireCurrent, action) },
                 )
             }
@@ -690,6 +690,10 @@ class BitwardenSyncService(
             organizationKeys?.close()
         }
     }
+
+    private fun CipherSyncResult.isAcceptedProjection(): Boolean =
+        this is CipherSyncResult.Added || this is CipherSyncResult.Updated ||
+            this is CipherSyncResult.Skipped && reason == CipherSyncProcessor.SKIP_REMOTE_UNCHANGED
 
     private suspend fun syncSend(
         vault: BitwardenVault,
@@ -767,7 +771,7 @@ class BitwardenSyncService(
             // 检查是否有本地修改
             if (existingEntry.bitwardenLocalModified) {
                 // 检测冲突
-                if (existingEntry.bitwardenRevisionDate != cipherApi.revisionDate) {
+                if (!BitwardenCipherRevisionGuard.matches(existingEntry.bitwardenRevisionDate, cipherApi.revisionDate)) {
                     // 版本冲突 - 创建备份
                     createConflictBackup(
                         vault = vault,
@@ -1969,7 +1973,7 @@ class BitwardenSyncService(
 
     private fun parseRevisionMillis(revisionDate: String?): Long? {
         if (revisionDate.isNullOrBlank()) return null
-        return runCatching { Instant.parse(revisionDate).toEpochMilli() }.getOrNull()
+        return runCatching { BitwardenWireTime.parse(revisionDate).toEpochMilli() }.getOrNull()
     }
 
     private suspend fun mergeCipherFieldsPreservingUnknown(

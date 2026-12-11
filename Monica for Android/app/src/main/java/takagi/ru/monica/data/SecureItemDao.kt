@@ -481,7 +481,7 @@ interface SecureItemDao {
         WHERE bitwarden_vault_id = :vaultId
           AND bitwarden_cipher_id IS NOT NULL
           AND isDeleted = 0
-          AND bitwarden_cipher_id NOT IN (:keepIds)
+          AND bitwarden_cipher_id IN (:removedIds)
           AND NOT EXISTS (
               SELECT 1
               FROM bitwarden_pending_operations op
@@ -491,7 +491,7 @@ interface SecureItemDao {
                 AND op.status IN ('PENDING', 'IN_PROGRESS', 'FAILED')
           )
     """)
-    suspend fun deleteBitwardenEntriesNotIn(vaultId: Long, keepIds: List<String>)
+    suspend fun deleteBitwardenEntriesIn(vaultId: Long, removedIds: List<String>)
     
     /**
      * 标记项目为已同步

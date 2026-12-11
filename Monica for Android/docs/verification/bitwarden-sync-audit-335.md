@@ -1,0 +1,25 @@
+# Bitwarden partial sync and cache cleanup · Android 1.0.335
+
+[#204](https://github.com/Monica-Pass/Monica/issues/204) reported one personal login failing among over 200 successful downloads. The log identified a password-history date but did not include its value. The [original offset regression](bitwarden-history-offset-335.md) and the additional cases below used synthetic accounts; the findings below do not imply that the reporter experienced each one.
+
+| Case | Result |
+| --- | --- |
+| A cipher, folder or Send has an identifiable ID but its payload cannot be decoded | Other readable records are applied. The failed ID is reported, remains present for pruning, and does not replace the last accepted contents. The partial pull does not advance the last successful sync time. A later valid response can bring it up to date. |
+| Missing sections or ambiguous identities | An omitted or null folder or Send list cannot authorize cleanup of that collection. An explicit empty list can. Missing/duplicate cipher identities, ambiguous ownership or visibility, or an invalid mandatory list reject the snapshot. Source export and pending-create reconciliation continue to require a complete decode; source export also requires the folder list. |
+| Unreadable deletion or a permission withdrawal | A deletion is acted on only after its record was accepted. An unreadable tombstone does not erase a pending edit. Explicitly withdrawn organization password visibility still removes the previously visible login, including when the replacement payload is unreadable. |
+| Empty download after a partially successful first sync | Protection counts distinct server-linked login, secure item and passkey IDs, including archived entries. The device cases exercised an archived login and a secure note separately: both their rows and recovery history survived until the empty response was explicitly confirmed. |
+| Numeric UTC offsets and equivalent revisions | History, lifecycle dates, upload comparisons, Send dates and JSON transfer paths use the same strict offset parser. A differently formatted GET revision at the same instant permits upload. A one-nanosecond remote difference blocks it and preserves the pending local edit. Invalid archive/deletion dates do not overwrite the last known record with a fabricated time. |
+| Large lists during cleanup | The cipher and folder cleanup queries no longer bind the entire server list. Only known local IDs absent from the eligible keep set are deleted, in account-scoped batches inside one transaction. The device tests kept 1,005 present folders while removing 1,005 others, and verified that a large mixed cipher download retained both an unreadable local edit and a queued restore. |
+| Clearing the Send cache manually | An authenticated transaction deletes only readable, acknowledged older rows. Unreadable, dirty and recently created shares do not have to fit in a SQL exclusion list. A fixture retained all 1,005 unreadable shares unchanged and removed only the readable synced share. Other tests covered drafts, locks and rejected/retired publication. |
+
+## Verification
+
+Each edition passed 113 targeted JVM tests and 24 instrumented tests on each of Android 8.0 (API 26, x86_64 AVD) and Android 15 (API 35, x86_64 MuMu). The device cases used real Room, app cryptography and local HTTP fixtures. The older runtime was needed to exercise the time parser and database variable limit. No reporter database, credentials, physical device, live Bitwarden Cloud account or live Keyguard comparison was used.
+
+Before the fixes, five initial cases failed on API 26; four failed on API 35, where the valid archive offset already worked. Two additional API 26 controls demonstrated loss after a partial first sync and failure to withdraw a cached restricted item. The manual Send-clear regression failed in the old application path on API 26.
+
+For the large cipher/folder cases, mixing a newer instrumentation APK with an older app caused a DAO linkage error; those two failures are **not** evidence of the database limit. Replaying the previous production DAO statements against Android's actual SQLite in memory established the cause: 1,005 IDs (1,006/1,007 parameters) gave `too many SQL variables` on SQLite 3.18.2, while 400 IDs worked. Both sizes worked on SQLite 3.44.3. The fixed full download path passed on both devices.
+
+## Keyguard comparison
+
+At [the reviewed Keyguard revision](https://github.com/AChep/keyguard-app/blob/95eb6a59600a7996292ac149501df1f5487d8756/common/src/commonMain/kotlin/com/artemchep/keyguard/provider/bitwarden/sync/v2/bitwarden/ops/CipherSyncOps.kt#L169-L195), an individual cipher decode failure yields a marked prior local model or an unsupported placeholder. Its [password-history timestamp](https://github.com/AChep/keyguard-app/blob/95eb6a59600a7996292ac149501df1f5487d8756/common/src/commonMain/kotlin/com/artemchep/keyguard/provider/bitwarden/entity/PasswordHistoryEntity.kt#L10-L15) is an instant. This is a comparison of those paths, not a claim about every server envelope or Keyguard version.

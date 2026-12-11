@@ -191,7 +191,7 @@ internal class BitwardenPasswordHistoryStore(
         session: Session): Boolean = authorizedTransaction(expected = session) {
         val entry = requireNotNull(entries.getPasswordEntryById(entryId))
         requireBinding(entry, source)
-        require(entry.bitwardenRevisionDate == source.revisionDate) { "Rebound history revision changed" }
+        require(BitwardenCipherRevisionGuard.matches(entry.bitwardenRevisionDate, source.revisionDate)) { "Rebound history revision changed" }
         val pendingState = states.get(entryId)
         val pending = pendingState?.takeIf { it.cipherId == pendingId(entryId) }?.also {
             require(it.entryId == entryId && it.vaultId == entry.bitwardenVaultId && it.serverRevision.isEmpty()) {
@@ -314,10 +314,10 @@ internal class BitwardenPasswordHistoryStore(
             val entry = entries.getPasswordEntryById(entryId) ?: return@authorizedTransaction false
             requireBinding(entry, source)
             val remote = BitwardenPasswordHistory.decode(source.passwordHistory, key)
-            if (entry.bitwardenRevisionDate != source.revisionDate) return@authorizedTransaction false
+            if (!BitwardenCipherRevisionGuard.matches(entry.bitwardenRevisionDate, source.revisionDate)) return@authorizedTransaction false
             val state = states.get(entryId)
             if (entry.bitwardenLocalModified || state?.let { it.localVersion != it.ackVersion } == true) return@authorizedTransaction false
-            if (state != null && state.serverRevision == source.revisionDate && read(state).initialized) return@authorizedTransaction true
+            if (state != null && BitwardenCipherRevisionGuard.matches(state.serverRevision, source.revisionDate) && read(state).initialized) return@authorizedTransaction true
             replace(entry, state, remote, source.revisionDate,
                 version = state?.localVersion ?: 0L, ack = state?.ackVersion ?: 0L, canEdit = canEdit(source), key = key)
             true
@@ -397,11 +397,11 @@ internal class BitwardenPasswordHistoryStore(
     suspend fun prepare(entry: PasswordEntry, source: CipherApiResponse, request: CipherUpdateRequest,
         key: SymmetricCryptoKey, now: Instant = Instant.now()): UploadPlan = authorizedTransaction(entry.bitwardenVaultId) {
         requireBinding(entry, source)
-        require(entries.getPasswordEntryById(entry.id) == entry && entry.bitwardenRevisionDate == source.revisionDate) { "History source revision changed" }
+        require(entries.getPasswordEntryById(entry.id) == entry && BitwardenCipherRevisionGuard.matches(entry.bitwardenRevisionDate, source.revisionDate)) { "History source revision changed" }
         require(canEdit(source)) { "Password history is read-only" }
         val state = states.get(entry.id)
         require(state == null || state.entryId == entry.id && state.vaultId == entry.bitwardenVaultId &&
-            state.cipherId == entry.bitwardenCipherId && state.serverRevision == entry.bitwardenRevisionDate) { "History baseline changed" }
+            state.cipherId == entry.bitwardenCipherId && BitwardenCipherRevisionGuard.matches(state.serverRevision, entry.bitwardenRevisionDate)) { "History baseline changed" }
         val payload = state?.let(::read)
         val changed = state != null && state.localVersion != state.ackVersion
         val local = if (changed) payload!!.rows.map { row ->
@@ -575,7 +575,7 @@ internal class BitwardenPasswordHistoryStore(
                 state = states.get(entry.id)
             }
             require(state != null && state.vaultId == entry.bitwardenVaultId && state.cipherId == entry.bitwardenCipherId &&
-                state.serverRevision == entry.bitwardenRevisionDate) { "History source binding changed" }
+                BitwardenCipherRevisionGuard.matches(state.serverRevision, entry.bitwardenRevisionDate)) { "History source binding changed" }
             val payload = read(state)
             check(payload.permissionsVerified && payload.canEdit) { "History editing requires an editable source" }
         } else requireUnboundState(entry, states.get(entry.id))

@@ -43,9 +43,10 @@ class BitwardenSendSubmissionTest {
     }
 
     @Test fun equivalentDateEncodingIsAcceptedButChangedLimitIsNot() {
-        val equivalent = JsonObject(response() + ("deletionDate" to JsonPrimitive("2026-11-10T00:00:00.000Z")))
+        val equivalent = JsonObject(response() + ("deletionDate" to JsonPrimitive("2026-11-09T20:30:00.000-03:30")))
         assertTrue(BitwardenSendSubmission.matches(request(), equivalent))
         assertFalse(BitwardenSendSubmission.matches(request(), JsonObject(equivalent + ("maxAccessCount" to JsonPrimitive(8)))))
+        assertFalse(BitwardenSendSubmission.matches(request(), JsonObject(equivalent + ("deletionDate" to JsonPrimitive("2026-11-10T00:00:00.000000001Z")))))
     }
 
     @Test fun explicitRemovalReconcilesOnlyPasswordFreeFinalStateWithTheExactPreparedContent() {

@@ -303,8 +303,8 @@ interface PasskeyDao {
     /**
      * 删除不在服务器返回集合中的 Bitwarden Passkeys
      */
-    @Query("DELETE FROM passkeys WHERE bitwarden_vault_id = :vaultId AND bitwarden_cipher_id IS NOT NULL AND bitwarden_cipher_id NOT IN (:cipherIds)")
-    suspend fun deleteBitwardenEntriesNotIn(vaultId: Long, cipherIds: List<String>)
+    @Query("DELETE FROM passkeys WHERE bitwarden_vault_id = :vaultId AND bitwarden_cipher_id IS NOT NULL AND bitwarden_cipher_id IN (:cipherIds)")
+    suspend fun deleteBitwardenEntriesIn(vaultId: Long, cipherIds: List<String>)
 
     /**
      * 获取绑定到指定密码的 Passkeys

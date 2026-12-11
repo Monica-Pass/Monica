@@ -118,6 +118,202 @@ class BitwardenLegacyVaultwardenSyncTest {
         }
     }
 
+    @Test fun unreadableDownloadRowsLeaveCachedRowsIntactAndOtherLoginsStillSync() = runBlocking {
+        scenario {
+            val id = "previous-login"
+            val first = cipher(id, 1)
+            remote[id] = first
+            val folder = buildJsonObject { put("id", "folder-a"); put("name", enc("Folder A")); put("revisionDate", REVISION_1) }
+            snapshot = { JsonObject(it + ("folders" to JsonArray(listOf(folder)))) }
+            assertTrue(sync() is SyncResult.Success)
+            val previous = requireNotNull(database.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, id))
+            val originalFolder = database.bitwardenFolderDao().getFoldersByVault(vault.id).single()
+            val lastSuccess = database.bitwardenVaultDao().getVaultById(vault.id)!!.lastSyncAt
+            remote[id] = JsonObject(first - "data" + ("login" to JsonPrimitive("unknown representation")))
+            remote["fresh"] = cipher("fresh", 1)
+            snapshot = { JsonObject(it + mapOf(
+                "folders" to JsonArray(listOf(JsonObject(folder + ("name" to JsonObject(emptyMap()))))),
+                "sends" to JsonArray(listOf(buildJsonObject { put("id", "send-a"); put("type", JsonObject(emptyMap())) }))
+            )) }
+            val issues = takagi.ru.monica.bitwarden.service.BitwardenSyncIssues()
+            assertTrue(sync(issues.begin(vault.id)) is SyncResult.Error)
+            assertLogin("fresh")
+            assertEquals(setOf(id, "folder-a", "send-a"), issues.reports.value.getValue(vault.id).items.map { it.itemId }.toSet())
+            assertEquals(previous, database.passwordEntryDao().getPasswordEntryById(previous.id))
+            assertEquals(originalFolder, database.bitwardenFolderDao().getFoldersByVault(vault.id).single())
+            assertEquals(lastSuccess, database.bitwardenVaultDao().getVaultById(vault.id)!!.lastSyncAt)
+            assertEquals(first, BitwardenCipherSourceStore(context).read(vault, id, REVISION_1) { active }?.sourceDocument)
+            remote[id] = first
+            snapshot = { JsonObject(it + ("folders" to JsonArray(listOf(folder)))) }
+            assertTrue(sync() is SyncResult.Success)
+        }
+    }
+
+    @Test fun onlyAnExplicitEmptyFolderListCanClearPreviouslySyncedFolders() = runBlocking {
+        scenario {
+            remote["login"] = cipher("login", 1)
+            val folder = buildJsonObject { put("id","owned-folder"); put("name",enc("Folder")); put("revisionDate",REVISION_1) }
+            snapshot = { JsonObject(it + ("folders" to JsonArray(listOf(folder)))) }
+            assertTrue(sync() is SyncResult.Success)
+            val original = database.bitwardenFolderDao().getFoldersByVault(vault.id).single()
+            for (absent in listOf(true, false)) {
+                snapshot = { if (absent) JsonObject(it - "folders") else JsonObject(it + ("folders" to JsonNull)) }
+                sync()
+                assertEquals(listOf(original), database.bitwardenFolderDao().getFoldersByVault(vault.id))
+            }
+            snapshot = { it }
+            assertTrue(sync() is SyncResult.Success)
+            assertTrue(database.bitwardenFolderDao().getFoldersByVault(vault.id).isEmpty())
+        }
+    }
+
+    @Test fun unreadableTombstoneCannotErasePendingLoginDuringPruning() = runBlocking {
+        scenario {
+            val id = "retained-tombstone"
+            val original = cipher(id, 1)
+            remote[id] = original
+            assertTrue(sync() is SyncResult.Success)
+            val dirty = database.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, id)!!
+                .copy(title = "Pending change", bitwardenLocalModified = true)
+            database.passwordEntryDao().update(dirty)
+            remote[id] = JsonObject(original - "data" + mapOf("deletedDate" to JsonPrimitive(REVISION_2),
+                "revisionDate" to JsonPrimitive(REVISION_2), "partialData" to buildJsonObject { put("future", true) }))
+            assertTrue(sync() is SyncResult.Error)
+            assertEquals(dirty, database.passwordEntryDao().getPasswordEntryById(dirty.id))
+            assertEquals(original, BitwardenCipherSourceStore(context).read(vault, id, REVISION_1) { active }?.sourceDocument)
+        }
+    }
+
+    @Test fun archivedLoginKeepsTheServerInstantWithANumericOffset() = runBlocking {
+        scenario {
+            val id = "archived-offset"
+            remote[id] = JsonObject(cipher(id, 1) + ("archivedDate" to JsonPrimitive("2026-11-08T05:45:00.1234567+05:45")))
+            assertTrue(sync() is SyncResult.Success)
+            val entry = database.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, id)!!
+            assertTrue(entry.isArchived)
+            assertEquals(java.time.Instant.parse("2026-11-08T00:00:00.123Z").toEpochMilli(), entry.archivedAt!!.time)
+            for (field in listOf("archivedDate", "deletedDate")) {
+                remote[id] = JsonObject(cipher(id, 1, revision = REVISION_2) + (field to JsonPrimitive("not-a-date")))
+                assertTrue(sync() is SyncResult.Error)
+                assertEquals(entry, database.passwordEntryDao().getPasswordEntryById(entry.id))
+            }
+        }
+    }
+
+    @Test fun emptyDownloadAfterPartialFirstSyncProtectsNotesAndArchivedLoginsUntilConfirmed() = runBlocking {
+        for (type in listOf(1, 2)) scenario {
+            val id = "only-projection"
+            remote[id] = JsonObject(cipher(id, type) + ("archivedDate" to JsonPrimitive(REVISION_1)))
+            remote["partial"] = JsonObject(cipher("partial", 1) + ("partialData" to buildJsonObject { put("future", true) }))
+            assertTrue(sync() is SyncResult.Error)
+            assertNull(database.bitwardenVaultDao().getVaultById(vault.id)!!.lastSyncAt)
+            val rowId = if (type == 1) requireNotNull(database.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, id)).id
+                else requireNotNull(database.secureItemDao().getByBitwardenCipherIdInVault(vault.id, id)).id
+            val logId = -vault.id
+            val history = database.timelineVersionSnapshotDao()
+            history.insert(takagi.ru.monica.data.TimelineVersionSnapshot(operationLogId = logId,
+                itemType = if (type == 1) "PASSWORD" else "SECURE", itemId = rowId, operationType = "UPDATE",
+                encryptedChangesJson = security.encryptData("synthetic change")))
+            remote.clear()
+            val blocked = sync()
+            assertTrue("Unexpected empty download: $blocked", blocked is SyncResult.EmptyVaultBlocked && blocked.localCount == 1)
+            assertNotNull(history.getByOperationLogId(logId))
+            takagi.ru.monica.bitwarden.sync.EmptyVaultProtection.confirmClearLocalData(vault.id)
+            assertTrue(sync() is SyncResult.Success)
+            assertNull(database.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, id))
+            assertNull(database.secureItemDao().getByBitwardenCipherIdInVault(vault.id, id))
+            assertNull(history.getByOperationLogId(logId))
+        }
+    }
+
+    @Test fun thousandFolderDownloadKeepsEveryPresentFolderAcrossDeletionBatches() = runBlocking {
+        scenario {
+            remote["present"] = cipher("present", 1)
+            val encryptedName = enc("folder").content
+            val kept = (1..1005).map { "keep-folder-$it" }.toSet()
+            val dao = database.bitwardenFolderDao()
+            dao.upsertAll((kept + (1..1005).map { "removed-folder-$it" }).map {
+                takagi.ru.monica.data.bitwarden.BitwardenFolder(vaultId = vault.id, bitwardenFolderId = it,
+                    name = "folder", encryptedName = encryptedName, revisionDate = REVISION_1)
+            })
+            val folders = JsonArray(kept.map { id -> buildJsonObject {
+                put("id", id); put("name", encryptedName); put("revisionDate", REVISION_1)
+            } })
+            snapshot = { JsonObject(it + ("folders" to folders)) }
+            val result = sync()
+            assertTrue("Large folder download: $result", result is SyncResult.Success)
+            assertEquals(kept, dao.getFoldersByVault(vault.id).map { it.bitwardenFolderId }.toSet())
+            assertLogin("present")
+        }
+    }
+
+    @Test fun thousandCipherDownloadRetainsUnreadableAndRestoringRowsWhenPruning() = runBlocking {
+        scenario {
+            remote["active"] = cipher("active", 1)
+            remote["retained"] = cipher("retained", 1)
+            assertTrue(sync() is SyncResult.Success)
+            val dao = database.passwordEntryDao()
+            val retained = dao.getByBitwardenCipherIdInVault(vault.id, "retained")!!.copy(bitwardenLocalModified = true)
+            dao.update(retained)
+            val restoring = "queued-restore"
+            val removed = (1..1005).map { "absent-$it" }
+            dao.insertPasswordEntries((removed + restoring).map { retained.copy(id = 0, bitwardenCipherId = it, bitwardenLocalModified = false) })
+            val ops = database.bitwardenPendingOperationDao()
+            ops.insert(takagi.ru.monica.data.bitwarden.BitwardenPendingOperation(vaultId = vault.id, bitwardenCipherId = restoring,
+                operationType = "RESTORE", targetType = "CIPHER", payloadJson = "{}"))
+            try {
+                val unreadable = (listOf("retained") + (1..1005).map { "unreadable-$it" }).map { id ->
+                    buildJsonObject { put("id", id); put("type", 1); put("login", "unknown") }
+                }
+                snapshot = { JsonObject(it + ("ciphers" to JsonArray(unreadable + remote.getValue("active")))) }
+                assertTrue(sync() is SyncResult.Error)
+                assertEquals(retained, dao.getPasswordEntryById(retained.id))
+                val ids = dao.getByBitwardenVaultId(vault.id).map { it.bitwardenCipherId }.toSet()
+                assertEquals("Only active, unreadable and restoring rows remain", 3, ids.size)
+                assertEquals(setOf("active", "retained", restoring), ids)
+            } finally { ops.deleteByVault(vault.id) }
+        }
+    }
+
+    @Test fun malformedRestrictedCipherStillWithdrawsTheCachedLogin() = runBlocking {
+        scenario {
+            val id = "withdrawn"
+            val original = cipher(id, 1)
+            remote[id] = original
+            assertTrue(sync() is SyncResult.Success)
+            assertLogin(id)
+            remote[id] = JsonObject(original + mapOf("organizationId" to JsonPrimitive("synthetic-org"),
+                "viewPassword" to JsonPrimitive(false), "login" to JsonPrimitive("new-format")))
+            remote["public-login"] = cipher("public-login", 1)
+            assertTrue(sync() is SyncResult.Error)
+            assertNull(database.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, id))
+            assertLogin("public-login")
+        }
+    }
+
+    @Test fun equivalentGetRevisionAllowsUploadButOneNanosecondChangeStillConflicts() = runBlocking {
+        scenario {
+            val id = "equivalent-revision"
+            val original = JsonObject(cipher(id, 1) - "data")
+            regenerateDataOnUpdate = false
+            remote[id] = original
+            assertTrue(sync() is SyncResult.Success)
+            val local = database.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, id)!!
+            database.passwordEntryDao().update(local.copy(title = "First edit", bitwardenLocalModified = true))
+            remote[id] = JsonObject(original + ("revisionDate" to JsonPrimitive("2026-11-07T20:30:00-03:30")))
+            val first = upload()
+            assertTrue("Equivalent GET revision: $first", first is UploadResult.Success && first.uploaded == 1 && first.failed == 0)
+            val clean = database.passwordEntryDao().getPasswordEntryById(local.id)!!
+            assertFalse(clean.bitwardenLocalModified)
+            val second = clean.copy(title = "Second edit", bitwardenLocalModified = true)
+            database.passwordEntryDao().update(second)
+            remote[id] = JsonObject(remote.getValue(id) + ("revisionDate" to JsonPrimitive("2026-11-08T01:00:00.000000001+00:00")))
+            upload()
+            assertEquals(1, updates.size)
+            assertEquals(second, database.passwordEntryDao().getPasswordEntryById(local.id))
+        }
+    }
+
     @Test fun conflictingMirrorsUnknownBlobsAndPartialObjectsCannotReplacePreviouslySyncedRows() = runBlocking {
         scenario {
             val id = "retained-login"
@@ -214,6 +410,7 @@ class BitwardenLegacyVaultwardenSyncTest {
         var regenerateDataOnUpdate = true
         @Volatile var active = true
         @Volatile var beforeSyncResponse: (() -> Unit)? = null
+        @Volatile var snapshot: (JsonObject) -> JsonObject = { it }
         lateinit var vault: BitwardenVault
         private val repository by lazy { BitwardenRepository.getInstance(context) }
         private val service = BitwardenSyncService(context, sessionIsActive = { id, captured ->
@@ -273,8 +470,8 @@ class BitwardenLegacyVaultwardenSyncTest {
                         "/sync" -> {
                             syncRequests.incrementAndGet()
                             beforeSyncResponse?.invoke()
-                            JsonObject(mapOf("profile" to profile, "ciphers" to JsonArray(remote.toSortedMap().values.toList()),
-                                "folders" to JsonArray(emptyList()), "sends" to JsonArray(emptyList())))
+                            snapshot(JsonObject(mapOf("profile" to profile, "ciphers" to JsonArray(remote.toSortedMap().values.toList()),
+                                "folders" to JsonArray(emptyList()), "sends" to JsonArray(emptyList()))))
                         }
                         else -> return MockResponse().setResponseCode(404)
                     }
@@ -283,12 +480,13 @@ class BitwardenLegacyVaultwardenSyncTest {
             }
         }
 
-        suspend fun sync(): SyncResult {
+        suspend fun sync(issues: takagi.ru.monica.bitwarden.service.BitwardenSyncIssues.Session? = null): SyncResult {
             // The first sync writes the canonical profile identity back to Room. A real repository
             // reloads that vault before the next operation; mirror that boundary in this fixture.
             val currentVault = requireNotNull(database.bitwardenVaultDao().getVaultById(vault.id))
-            return service.fullSync(currentVault, token, key)
+            return service.fullSync(currentVault, token, key, issues)
         }
+        suspend fun upload() = service.uploadModifiedEntries(vault, token, key)
         fun enc(value: String) = JsonPrimitive(BitwardenCrypto.encryptString(value, key))
         private fun ok(value: JsonObject) = MockResponse().setHeader("Content-Type", "application/json").setBody(value.toString())
 

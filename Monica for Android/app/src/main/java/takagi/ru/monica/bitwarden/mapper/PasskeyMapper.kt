@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.mapper
 
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import takagi.ru.monica.bitwarden.api.*
 import takagi.ru.monica.data.PasskeyEntry
 import takagi.ru.monica.passkey.PasskeyCredentialIdCodec
@@ -254,7 +255,7 @@ class PasskeyMapper : BitwardenMapper<PasskeyEntry> {
 
     private fun parseCreationDateMillis(value: String?): Long {
         if (value.isNullOrBlank()) return System.currentTimeMillis()
-        return runCatching { java.time.Instant.parse(value).toEpochMilli() }
+        return runCatching { BitwardenWireTime.parse(value).toEpochMilli() }
             .getOrElse { System.currentTimeMillis() }
     }
 

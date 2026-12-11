@@ -89,5 +89,11 @@ internal object BitwardenSendEdit {
     fun sameBaseline(expected: JsonObject, actual: JsonObject): Boolean =
         (expected.keys + actual.keys).map { it.lowercase() }.toSet()
             .filterNot { it == "accesscount" }
-            .all { field(expected, it) == field(actual, it) }
+            .all { key ->
+                val a = field(expected, key)
+                val b = field(actual, key)
+                a == b || key in setOf("revisiondate", "expirationdate", "deletiondate") &&
+                    a is JsonPrimitive && a.isString && b is JsonPrimitive && b.isString &&
+                    BitwardenCipherRevisionGuard.matches(a.content, b.content)
+            }
 }

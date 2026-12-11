@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.api
 
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,6 @@ import okio.BufferedSink
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
-import java.time.Instant
 import java.util.concurrent.TimeUnit
 import java.security.KeyStore
 import javax.net.ssl.SSLContext
@@ -150,7 +150,7 @@ class BitwardenSendReceiverApi private constructor(trust: X509TrustManager?) : B
             receiverRequire(if (type == 0) text != null && file == null else file != null && text == null,
                 BitwardenSendReceiverFailure.INVALID_RESPONSE)
             val expiry = value.string("expirationDate")?.let {
-                try { Instant.parse(it).toEpochMilli() } catch (_: Exception) {
+                try { BitwardenWireTime.parse(it).toEpochMilli() } catch (_: Exception) {
                     throw BitwardenSendReceiverException(BitwardenSendReceiverFailure.INVALID_RESPONSE)
                 }
             }

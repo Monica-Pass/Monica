@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.export
 
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import takagi.ru.monica.bitwarden.service.BitwardenLoginUriRules
@@ -42,7 +43,7 @@ internal object BitwardenJsonLocalMapper {
             history.forEachIndexed { n, entry ->
                 val date = entry.jsonObject.string("lastUsedDate")!!
                 if (!millisecondDate(date)) issue("passwordHistory[$n].lastUsedDate")
-                val current = runCatching { Instant.parse(date).toEpochMilli() }.getOrDefault(Long.MAX_VALUE)
+                val current = runCatching { BitwardenWireTime.parse(date).toEpochMilli() }.getOrDefault(Long.MAX_VALUE)
                 if (current > last) issue("passwordHistory[$n]", BitwardenJsonIssue.Reason.UNSUPPORTED_VALUE)
                 last = current
             }
@@ -80,15 +81,15 @@ internal object BitwardenJsonLocalMapper {
     fun fromJson(item: JsonObject, order: Int, encrypt: (String) -> String): LocalItem {
         val type = item.integer("type")!!
         val now = System.currentTimeMillis()
-        fun date(name: String) = Date(item.string(name)?.let { Instant.parse(it).toEpochMilli() } ?: now)
-        val deleted = item.string("deletedDate")?.let { Date(Instant.parse(it).toEpochMilli()) }
+        fun date(name: String) = Date(item.string(name)?.let { BitwardenWireTime.parse(it).toEpochMilli() } ?: now)
+        val deleted = item.string("deletedDate")?.let { Date(BitwardenWireTime.parse(it).toEpochMilli()) }
         val fields = item.array("fields").map { it.jsonObject }
         val secureFields = fields.map { SecureCustomField(it.string("name")!!, it.string("value").orEmpty(),
             when (it.integer("type")) { 1 -> SecureCustomFieldType.HIDDEN; 2 -> SecureCustomFieldType.BOOLEAN; else -> SecureCustomFieldType.TEXT }) }
         val regular = fields.mapIndexed { index, value -> CustomField(entryId = 0, title = value.string("name")!!,
             value = value.string("value").orEmpty(), isProtected = value.integer("type") == 1, sortOrder = index) }
         val history = item.array("passwordHistory").map { value -> value.jsonObject.let {
-            PasswordHistoryEntry(entryId = 0, password = encrypt(it.string("password")!!), lastUsedAt = Date(Instant.parse(it.string("lastUsedDate")!!).toEpochMilli()))
+            PasswordHistoryEntry(entryId = 0, password = encrypt(it.string("password")!!), lastUsedAt = Date(BitwardenWireTime.parse(it.string("lastUsedDate")!!).toEpochMilli()))
         } }
         val title = item.string("name")!!
         val notes = item.string("notes").orEmpty()
@@ -114,7 +115,7 @@ internal object BitwardenJsonLocalMapper {
                     rpName = key.string("rpName").orEmpty(), userId = key.string("userHandle").orEmpty(),
                     userName = key.string("userName").orEmpty(), userDisplayName = key.string("userDisplayName").orEmpty(),
                     publicKey = "", privateKeyAlias = key.string("keyValue")!!, publicKeyAlgorithm = PasskeyEntry.ALGORITHM_ES256,
-                    createdAt = Instant.parse(key.string("creationDate")!!).toEpochMilli(), lastUsedAt = 0,
+                    createdAt = BitwardenWireTime.parse(key.string("creationDate")!!).toEpochMilli(), lastUsedAt = 0,
                     signCount = key.string("counter")!!.toLong(), isDiscoverable = key.string("discoverable") == "true",
                     passkeyMode = PasskeyEntry.MODE_BW_COMPAT, backupEligible = true, backupState = true)
             }
@@ -141,7 +142,7 @@ internal object BitwardenJsonLocalMapper {
     }
 
     private fun millisecondDate(value: String): Boolean = runCatching {
-        val instant = Instant.parse(value)
+        val instant = BitwardenWireTime.parse(value)
         instant == Instant.ofEpochMilli(instant.toEpochMilli())
     }.getOrDefault(false)
 }

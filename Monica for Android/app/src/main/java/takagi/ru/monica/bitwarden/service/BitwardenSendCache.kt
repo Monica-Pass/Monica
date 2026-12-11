@@ -202,7 +202,7 @@ class BitwardenSendCache(context: Context) : BitwardenSendDao {
         result
     }
 
-    internal suspend fun deleteNotInCaptured(vault: BitwardenVault, keepIds: List<String>, syncStartedAtMs: Long,
+    internal suspend fun deleteNotInCaptured(vault: BitwardenVault, keepIds: Collection<String>, syncStartedAtMs: Long,
         requireCurrent: () -> Unit, withPublication: suspend (suspend () -> Unit) -> Unit) = withContext(Dispatchers.IO) {
         requireCurrent()
         val access = session(vault.id)
@@ -274,25 +274,21 @@ class BitwardenSendCache(context: Context) : BitwardenSendDao {
     override suspend fun delete(send: BitwardenSend) = raw.deleteBySendId(send.vaultId, send.bitwardenSendId)
     override suspend fun deleteByVault(vaultId: Long) = raw.deleteByVault(vaultId)
     override suspend fun deleteBySendId(vaultId: Long, sendId: String) = raw.deleteBySendId(vaultId, sendId)
-    override suspend fun deleteNotInProtectingDirty(vaultId: Long, keepIds: List<String>, syncStartedAtMs: Long) {
-        val access = session(vaultId)
-        database.withTransaction {
-            current(access)
-            val protected = raw.getSendsByVault(vaultId).filter { row ->
-                try { read(row, access); false }
-                catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                catch (_: Exception) { current(access); true }
-            }.map { it.bitwardenSendId }
-            raw.deleteNotInProtectingDirty(vaultId, (keepIds + protected).distinct(), syncStartedAtMs)
-            current(access)
-        }
-    }
-    override suspend fun deleteByVaultProtectingDirty(vaultId: Long, syncStartedAtMs: Long) =
-        deleteNotInProtectingDirty(vaultId, emptyList(), syncStartedAtMs)
-    /** Safe cache clearing cannot establish that locked/unreadable rows are disposable. */
+    /** Delete only verified, acknowledged rows inside the same transaction; a revoked session rolls it back. */
     suspend fun clearSyncedCache(vaultId: Long, startedAt: Long) {
-        try { deleteByVaultProtectingDirty(vaultId, startedAt) }
-        catch (_: SessionExpiredException) { /* Preserve all rows when the account is revoked. */ }
+        try {
+            val access = session(vaultId)
+            database.withTransaction {
+                current(access)
+                for (row in raw.getSendsByVault(vaultId)) {
+                    try { read(row, access) }
+                    catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                    catch (_: Exception) { current(access); continue }
+                    if (!row.isDirty && row.createdAt < startedAt) raw.delete(row)
+                }
+                current(access)
+            }
+        } catch (_: SessionExpiredException) { /* Preserve all rows when the account is revoked. */ }
     }
     override suspend fun clearDirty(vaultId: Long, sendId: String) = raw.clearDirty(vaultId, sendId)
     override suspend fun getDirtySendIds(vaultId: Long): List<String> = raw.getDirtySendIds(vaultId)
