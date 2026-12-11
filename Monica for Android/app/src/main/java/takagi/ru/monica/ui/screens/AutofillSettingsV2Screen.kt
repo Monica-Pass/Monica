@@ -343,6 +343,7 @@ fun AutofillSettingsV2Screen(
                     containedSettingTitleRes = setOf(
                         Setting.AUTOFILL_SYSTEM_PASSKEY_SETTINGS.titleRes,
                         Setting.HARDWARE_KEY_ENABLE.titleRes,
+                        Setting.PASSKEY_CREATE_WITH_PRF.titleRes,
                         Setting.TRUSTED_BROWSERS.titleRes,
                     ),
                 ) {
@@ -352,6 +353,7 @@ fun AutofillSettingsV2Screen(
                         tone = AutofillSectionTone.PRIMARY,
                         onClick = { openCredentialProviderSettings(context) },
                     )
+                    PasskeyPrfSetting(preferences)
                     takagi.ru.monica.passkey.hardware.HardwarePasskeySetting(inSettingsGroup = true)
                     AutofillActionRow(
                         icon = Icons.Outlined.Language,

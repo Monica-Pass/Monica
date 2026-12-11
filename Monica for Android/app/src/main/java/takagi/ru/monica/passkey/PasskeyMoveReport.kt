@@ -8,7 +8,7 @@ import kotlin.coroutines.coroutineContext
 
 internal enum class PasskeyMoveIssueReason {
     BOUND_PASSWORD, REFERENCE_ONLY, BITWARDEN_UNSUPPORTED, KEEPASS_CONFLICT,
-    UPDATE_FAILED, SOURCE_CLEANUP_FAILED, KEY_UNAVAILABLE, TRANSFER_RESTRICTED, SAME_DATABASE_COPY,
+    UPDATE_FAILED, SOURCE_CLEANUP_FAILED, KEY_UNAVAILABLE, TRANSFER_RESTRICTED, PRF_UNSUPPORTED_TARGET, SAME_DATABASE_COPY,
 }
 
 /** Keep only display metadata, never private key material or raw exception messages. */

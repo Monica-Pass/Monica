@@ -20,6 +20,7 @@ import takagi.ru.monica.keepass.KeePassPasskeyDeleteExecutor
 import takagi.ru.monica.keepass.KeePassPasskeyUpdateExecutor
 import takagi.ru.monica.repository.KeePassCompatibilityBridge
 import takagi.ru.monica.repository.KeePassWorkspaceRepository
+import takagi.ru.monica.passkey.PasskeyTransferPolicy
 import takagi.ru.monica.passkey.PasskeyPageSyncPolicy
 import takagi.ru.monica.repository.PasskeyRepository
 import takagi.ru.monica.security.SecurityManager
@@ -265,6 +266,7 @@ class PasskeyViewModel internal constructor(
         val original = requireNotNull(repository.getPasskeyByRecordId(passkey.id))
         takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(transferContext, original, passkey.bitwardenVaultId, copy)
         if (passkey.mdbxDatabaseId != null) {
+            PasskeyTransferPolicy.requirePreservedExtensions(transferContext, original, passkey, copy)
             val transferred = repository.transferToMdbx(passkey.id, passkey.mdbxDatabaseId, passkey.mdbxFolderId, copy, transferId, acknowledgeResult = true)
             Result.success(transferred)
         } else {
@@ -286,6 +288,7 @@ class PasskeyViewModel internal constructor(
         return try {
             val original = requireNotNull(repository.getPasskeyByRecordId(passkey.id))
             takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(transferContext, original)
+            PasskeyTransferPolicy.requirePreservedExtensions(transferContext, original, passkey, copy = true)
             // Treat the destination as new, so the KeePass executor performs conflict checks
             // and cannot enter its source-deletion branch.
             keepassPasskeyUpdateExecutor.update(
@@ -307,6 +310,7 @@ class PasskeyViewModel internal constructor(
             ?: return Result.failure(IllegalArgumentException(strings.get(R.string.entry_message_passkey_missing)))
         return try {
             takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(transferContext, existing, passkey.bitwardenVaultId, copy = false)
+            PasskeyTransferPolicy.requirePreservedExtensions(transferContext, existing, passkey, copy = false)
             val result = keepassPasskeyUpdateExecutor.update(
                 existing = existing,
                 updated = passkey,

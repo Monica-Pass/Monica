@@ -21,6 +21,26 @@ class PasskeyTransferPolicyTest {
         }
     }
 
+    @Test fun prfReportsLossyTargetsWithoutOverridingOtherRestrictions() = runBlocking {
+        val prf = PasskeyPortability.WithPrf(PasskeyPortability.PORTABLE)
+        for (action in listOf(UnifiedMoveAction.MOVE, UnifiedMoveAction.COPY)) {
+            for (target in listOf(UnifiedMoveCategoryTarget.BitwardenVaultTarget(1), UnifiedMoveCategoryTarget.BitwardenFolderTarget(1, "folder"))) {
+                val plan = PasskeyTransferPolicy.plan(listOf(row(1), row(2)), target, action) {
+                    if (it.id == 1L) prf else PasskeyPortability.PORTABLE
+                }
+                assertEquals(listOf(2L), plan.eligible.map { it.id })
+                assertEquals(PasskeyMoveIssueReason.PRF_UNSUPPORTED_TARGET, plan.issues.single().reason)
+            }
+            for (target in listOf(UnifiedMoveCategoryTarget.MdbxDatabaseTarget(2), UnifiedMoveCategoryTarget.KeePassGroupTarget(3, "group"))) {
+                val plan = PasskeyTransferPolicy.plan(listOf(row(1), row(2)), target, action) {
+                    if (it.id == 1L) prf else PasskeyPortability.WithPrf(PasskeyPortability.BACKUP_RESTRICTED)
+                }
+                assertEquals(listOf(1L), plan.eligible.map { it.id })
+                assertEquals(PasskeyMoveIssueReason.TRANSFER_RESTRICTED, plan.issues.single().reason)
+            }
+        }
+    }
+
     @Test fun mixedBatchIsPlannedWithoutExecutingAnyWrites() = runBlocking {
         val plan = PasskeyTransferPolicy.plan(listOf(row(1), row(2), row(3).copy(boundPasswordId = 9)),
             UnifiedMoveCategoryTarget.MdbxFolderTarget(4, "games"), UnifiedMoveAction.COPY) {

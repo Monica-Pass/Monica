@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import takagi.ru.monica.passkey.PasskeyValidationDiagnostics
 import takagi.ru.monica.passkey.PasskeyValidationFlags
 import takagi.ru.monica.R
+import kotlinx.coroutines.launch
+import takagi.ru.monica.autofill_ng.AutofillPreferences
 import takagi.ru.monica.data.PasswordDatabase
 
 /**
@@ -120,6 +122,11 @@ fun PasskeySettingsScreen(
                 
                 Spacer(modifier = Modifier.height(16.dp))
                 
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    PasskeyPrfSetting(remember(context) { AutofillPreferences(context) })
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+
                 // 统计信息
                 PasskeyStatsCard(passkeyCount = passkeyCount)
                 
@@ -175,6 +182,20 @@ fun PasskeySettingsScreen(
             Spacer(modifier = Modifier.height(32.dp))
         }
     }
+}
+
+@Composable
+internal fun PasskeyPrfSetting(preferences: AutofillPreferences) {
+    val enabled by preferences.createPasskeysWithPrfEnabled.collectAsState(initial = null)
+    val scope = rememberCoroutineScope()
+    AutofillSwitchRow(
+        icon = Icons.Outlined.VpnKey,
+        setting = Setting.PASSKEY_CREATE_WITH_PRF,
+        checked = enabled == true,
+        enabled = enabled != null,
+        tone = AutofillSectionTone.PRIMARY,
+        onCheckedChange = { value -> scope.launch { preferences.setCreatePasskeysWithPrf(value) } },
+    )
 }
 
 @Composable

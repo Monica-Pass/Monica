@@ -65,12 +65,23 @@ internal fun PasskeyPortabilityDetails(status: PasskeyPortability?) {
         Text(stringResource(R.string.passkey_cross_device), style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(status?.label() ?: R.string.passkey_portability_checking), style = MaterialTheme.typography.bodyLarge)
+        if (status is PasskeyPortability.WithPrf && status.signingKeyStatus != PasskeyPortability.PORTABLE) {
+            Text(stringResource(status.signingKeyStatus.description()), style = MaterialTheme.typography.bodyMedium)
+        }
         if (status != null) Text(stringResource(status.description()), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+internal fun PasskeyPortability.bitwardenBindingHint(passkey: PasskeyEntry): Int? = when {
+    this is PasskeyPortability.WithPrf -> R.string.passkey_prf_bitwarden_label
+    passkey.syncStatus == "REFERENCE" || passkey.passkeyMode != PasskeyEntry.MODE_BW_COMPAT -> R.string.passkey_bitwarden_legacy_hint
+    this != PasskeyPortability.PORTABLE -> R.string.passkey_move_bitwarden_reason
+    else -> null
+}
+
 private fun PasskeyPortability.label(): Int = when (this) {
+    is PasskeyPortability.WithPrf -> R.string.passkey_prf_bitwarden_label
     PasskeyPortability.PORTABLE -> R.string.passkey_portability_exportable
     PasskeyPortability.DEVICE_ONLY -> R.string.passkey_portability_local_only
     PasskeyPortability.KEY_UNAVAILABLE -> R.string.passkey_portability_key_unavailable
@@ -80,6 +91,7 @@ private fun PasskeyPortability.label(): Int = when (this) {
 }
 
 internal fun PasskeyPortability.description(): Int = when (this) {
+    is PasskeyPortability.WithPrf -> R.string.passkey_prf_portability_hint
     PasskeyPortability.REQUIRES_EXTENSIONS -> R.string.passkey_portability_exportable_hint
     PasskeyPortability.PORTABLE -> R.string.passkey_portability_exportable_hint
     PasskeyPortability.DEVICE_ONLY -> R.string.passkey_portability_local_hint

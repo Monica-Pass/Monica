@@ -86,6 +86,8 @@ enum class Setting(
         listOf(R.string.settings_title, R.string.master_password_and_locking), summaryRes = R.string.reset_password_description),
     SECURITY_QUESTIONS(R.string.security_questions, Screen.MasterPasswordLockingSettings.route,
         listOf(R.string.settings_title, R.string.master_password_and_locking), summaryRes = R.string.security_questions_description),
+    PASSKEY_CREATE_WITH_PRF(R.string.passkey_prf_setting, Screen.AutofillSettings.route,
+        listOf(R.string.settings_title, R.string.autofill_passkey_settings_title), summaryRes = R.string.passkey_prf_setting_hint),
     HARDWARE_KEY_ENABLE(R.string.hardware_key_enable, Screen.AutofillSettings.route,
         listOf(R.string.settings_title, R.string.autofill_passkey_settings_title), summaryRes = R.string.hardware_key_enable_description, keywords = "物理密钥 安全密钥 USB NFC FIDO passkey hardware security key"),
     TRUSTED_BROWSERS(R.string.hardware_key_trusted_browsers, Screen.AutofillSettings.route,

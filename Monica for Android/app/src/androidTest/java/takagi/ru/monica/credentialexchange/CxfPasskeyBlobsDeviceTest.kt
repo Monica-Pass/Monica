@@ -94,10 +94,17 @@ class CxfPasskeyBlobsDeviceTest {
             val wire = CxfCredentialCodec.encode(listOf(item), "fixture", setOf("passkey"))
             assertEquals(1, importer.importExchange(CxfCredentialCodec.decode(wire), ImportDestination.Local).imported)
             val row = importedKeys(ImportDestination.Local).single()
-            assertEquals(PasskeyPortability.REQUIRES_EXTENSIONS, PasskeyPortability.inspect(context, row))
+            assertEquals(PasskeyPortability.WithPrf(PasskeyPortability.PORTABLE), PasskeyPortability.inspect(context, row))
             val vm = takagi.ru.monica.viewmodel.PasskeyViewModel(passkeys, context, db.localKeePassDatabaseDao(), security,
                 takagi.ru.monica.utils.StringResolver { _, _ -> "Fixture transfer" })
             try {
+                val unsupported = bitwarden()
+                for (copy in listOf(false, true)) {
+                    val failure = vm.transferPasskey(unsupported.passkey(row).copy(id = row.id), copy).exceptionOrNull()
+                    assertEquals(PasskeyMoveIssueReason.PRF_UNSUPPORTED_TARGET, (failure as? PasskeyTransferBlockedException)?.reason)
+                    assertTrue(importedKeys(unsupported).isEmpty())
+                    assertEquals(row.privateKeyAlias, importedKeys(ImportDestination.Local).single().privateKeyAlias)
+                }
                 for (target in listOf(keepass(), mdbx())) {
                     vm.transferPasskey(target.passkey(row).copy(id = row.id), copy = true).getOrThrow()
                     target.keepassId?.let(KeePassKdbxService::invalidateProcessCache)
@@ -117,6 +124,81 @@ class CxfPasskeyBlobsDeviceTest {
                 assertEquals(PrfMigrationFixture.combined, restored.blobs!!.fields)
                 assertEquals(item.passkeys.single().publicKey, restored.publicKey)
             } finally { file.delete() }
+        } } finally { fixture.close() }
+    }
+
+    @Test fun movingToVerifiedVaultsKeepsBothPrfOutputs() = runBlocking {
+        for (useKeePass in listOf(true, false)) {
+            val fixture = TransferFixture()
+            try { with(fixture) {
+                val sample = decoded().items.single()
+                val key = sample.passkeys.single().copy(blobs = PasskeyBlobs.parse(PrfMigrationFixture.prfOnly))
+                val wire = CxfCredentialCodec.encode(listOf(sample.copy(logins = emptyList(), passkeys = listOf(key))), "fixture", setOf("passkey"))
+                assertEquals(1, importer.importExchange(CxfCredentialCodec.decode(wire), ImportDestination.Local).imported)
+                val source = importedKeys(ImportDestination.Local).single()
+                val target = if (useKeePass) keepass() else mdbx()
+                val vm = takagi.ru.monica.viewmodel.PasskeyViewModel(passkeys, context, db.localKeePassDatabaseDao(), security,
+                    takagi.ru.monica.utils.StringResolver { _, _ -> "Fixture transfer" })
+                try { vm.transferPasskey(target.passkey(source).copy(id = source.id), copy = false).getOrThrow() }
+                finally { vm.viewModelScope.cancel() }
+                target.keepassId?.let(KeePassKdbxService::invalidateProcessCache)
+                val saved = CxfCredentialCodec.decode(CredentialExchangeExporter(context).prepare(target, setOf("passkey")).json)
+                    .items.flatMap { it.passkeys }.single { it.credentialId == source.credentialId }
+                assertTrue(importedKeys(ImportDestination.Local).isEmpty())
+                assertEquals(key.publicKey, saved.publicKey)
+                val seeds = saved.blobs!!.fields.getValue("hmacCredentials").jsonObject
+                val id = source.credentialId
+                val allow = org.json.JSONArray().put(JSONObject().put("id", id).put("type", "public-key"))
+                PrfMigrationFixture.verifyResults(requireNotNull(PasskeyPrf.evaluateVerified(seeds, PrfMigrationFixture.request(id), id, allow)))
+                if (!useKeePass) {
+                    val sourceInMdbx = importedKeys(target).single()
+                    val mover = takagi.ru.monica.viewmodel.PasskeyViewModel(passkeys, context, db.localKeePassDatabaseDao(), security,
+                        takagi.ru.monica.utils.StringResolver { _, _ -> "Fixture transfer" })
+                    try {
+                        for (copy in listOf(true, false)) {
+                            val next = mdbx()
+                            mover.transferPasskey(next.passkey(sourceInMdbx).copy(id = sourceInMdbx.id), copy).getOrThrow()
+                            takagi.ru.monica.repository.Mdbx2NativeReadSessions.clear()
+                            val migrated = CxfCredentialCodec.decode(CredentialExchangeExporter(context).prepare(next, setOf("passkey")).json)
+                                .items.flatMap { it.passkeys }.single()
+                            assertEquals(id, migrated.credentialId)
+                            assertEquals(key.publicKey, migrated.publicKey)
+                            assertEquals(key.blobs!!.fields, migrated.blobs!!.fields)
+                            val nativeSeeds = requireNotNull(migrated.blobs).fields.getValue("hmacCredentials").jsonObject
+                            PrfMigrationFixture.verifyResults(requireNotNull(PasskeyPrf.evaluateVerified(nativeSeeds, PrfMigrationFixture.request(id), id, allow)))
+                            assertEquals(copy, importedKeys(target).isNotEmpty())
+                        }
+                    } finally { mover.viewModelScope.cancel() }
+                }
+            } } finally { fixture.close() }
+        }
+    }
+
+    @Test fun unknownAndroidReceiverGetsOnlyOrdinaryKeysWhileMonicaRetainsThePrfCredential() = runBlocking {
+        val fixture = TransferFixture()
+        try { with(fixture) {
+            val target = keepass()
+            val item = decoded().items.single()
+            val ordinary = item.passkeys.single()
+            val withPrf = ordinary.copy(credentialId = CxfCredentialCodec.base64Url("prf-only".toByteArray()),
+                blobs = PasskeyBlobs.parse(PrfMigrationFixture.combined))
+            val both = item.copy(logins = emptyList(), passkeys = listOf(ordinary, withPrf))
+            val wire = CxfCredentialCodec.encode(listOf(both), "fixture", setOf("passkey"))
+            assertEquals(2, importer.importExchange(CxfCredentialCodec.decode(wire), target).imported)
+            KeePassKdbxService.invalidateProcessCache(target.databaseId)
+            val exporter = CredentialExchangeExporter(context)
+            val forApp = exporter.prepareForAndroidReceiver(target, setOf("passkey"))
+            assertEquals(1, forApp.passkeyCount)
+            assertEquals(1, forApp.skippedPrfPasskeys)
+            assertEquals(0, forApp.skippedPasskeys)
+            val received = CxfCredentialCodec.decode(forApp.json).items.flatMap { it.passkeys }.single()
+            assertEquals(ordinary.credentialId, received.credentialId)
+            assertNull(received.blobs)
+            assertFalse(forApp.json.contains("hmacCredentials"))
+            val retained = CxfCredentialCodec.decode(exporter.prepare(target, setOf("passkey")).json)
+                .items.flatMap { it.passkeys }.single { it.credentialId == withPrf.credentialId }
+            assertEquals(PrfMigrationFixture.combined, retained.blobs!!.fields)
+            assertEquals(withPrf.publicKey, retained.publicKey)
         } } finally { fixture.close() }
     }
 

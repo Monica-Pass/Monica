@@ -276,6 +276,19 @@ class SettingsSearchInstrumentedTest {
         assertEquals(Screen.Settings.route, entries.single { it.id == "hyperos_hook_reset" }.route)
     }
 
+    @Test fun prfSearchOpensTheRealSwitchWithoutChangingTheChoice() {
+        val prefs = takagi.ru.monica.autofill_ng.AutofillPreferences(context)
+        val before = runBlocking { prefs.createPasskeysWithPrfEnabled.first() }
+        show()
+        query("PRF")
+        compose.onNodeWithTag("settings_search_result_passkey_prf_setting").performScrollTo().performClick()
+        compose.waitUntil(10000) { nav.currentDestination?.route == Screen.AutofillSettings.route }
+        val row = compose.onNode(SemanticsMatcher.expectValue(SettingsSearchTarget, true), useUnmergedTree = true)
+        row.assertIsDisplayed()
+        assertEquals(before, runBlocking { prefs.createPasskeysWithPrfEnabled.first() })
+        capture("settings-search-prf-opt-in.png")
+    }
+
     @Test fun hiddenConditionalSettingLocatesItsParentWithoutEnablingIt() {
         val before = runBlocking { manager.settingsFlow.first() }.autofillAuthRequired
         try {

@@ -4,8 +4,19 @@ import android.content.Context
 import kotlinx.coroutines.CancellationException
 import takagi.ru.monica.data.PasskeyEntry
 
-internal enum class PasskeyPortability {
-    PORTABLE, DEVICE_ONLY, KEY_UNAVAILABLE, BACKUP_RESTRICTED, COUNTER_HISTORY, ALGORITHM_RESTRICTED, INVALID_FLAGS, UNKNOWN, REQUIRES_EXTENSIONS;
+internal sealed interface PasskeyPortability {
+    data object PORTABLE : PasskeyPortability
+    data object DEVICE_ONLY : PasskeyPortability
+    data object KEY_UNAVAILABLE : PasskeyPortability
+    data object BACKUP_RESTRICTED : PasskeyPortability
+    data object COUNTER_HISTORY : PasskeyPortability
+    data object ALGORITHM_RESTRICTED : PasskeyPortability
+    data object INVALID_FLAGS : PasskeyPortability
+    data object UNKNOWN : PasskeyPortability
+    data object REQUIRES_EXTENSIONS : PasskeyPortability
+
+    /** Keep PRF separate from the signing key's own restrictions (flags, algorithm, etc.). */
+    data class WithPrf(val signingKeyStatus: PasskeyPortability) : PasskeyPortability
 
     companion object {
         fun classify(entry: PasskeyEntry, usable: Boolean, exportable: Boolean): PasskeyPortability = classify(
@@ -28,7 +39,12 @@ internal enum class PasskeyPortability {
             val signingKey = bundle?.key ?: resolved
             val status = classify(entry, PasskeyPrivateKeySupport.hasUsablePrivateKey(signingKey),
                 PasskeyPrivateKeySupport.normalizeForBitwardenUpload(signingKey) != null)
-            if (status == PORTABLE && bundle != null) REQUIRES_EXTENSIONS else status
+            when {
+                bundle == null -> status
+                "hmacCredentials" in bundle.blobs.fields -> WithPrf(status)
+                status == PORTABLE -> REQUIRES_EXTENSIONS
+                else -> status
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {

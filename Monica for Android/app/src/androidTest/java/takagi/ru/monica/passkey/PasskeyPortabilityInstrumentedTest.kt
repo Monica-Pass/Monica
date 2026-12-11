@@ -92,6 +92,20 @@ class PasskeyPortabilityInstrumentedTest {
         }
     }
 
+    @Test fun validPrfBundleShowsTheSpecificRestrictionAndKeepsTheSigningKeyWarning() {
+        val key = Base64.getEncoder().encodeToString(KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair().private.encoded)
+        val reg = requireNotNull(PasskeyRegistrationPrf.prepare(org.json.JSONObject("""{"prf":{}}"""), "AQ", true) { "https://example.invalid" })
+        val entry = row(reg.bindTo(key)).copy(backupEligible = false, backupState = false)
+        compose.setContent { MonicaTheme {
+            val status = rememberPasskeyPortability(entry)
+            Column { PasskeyPortabilityBadges(entry, status); PasskeyPortabilityDetails(status) }
+        } }
+        val label = context.getString(takagi.ru.monica.R.string.passkey_prf_bitwarden_label)
+        compose.waitUntil(10000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().size == 2 }
+        compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("passkey_portability_badge")), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.passkey_portability_backup_hint)).assertExists()
+    }
+
     @Test fun actualAsyncInspectionShowsMissingKeyInsteadOfClaimingLocalOnly() {
         compose.setContent { MonicaTheme {
             val item = row("nonexistent-${javaClass.simpleName}")

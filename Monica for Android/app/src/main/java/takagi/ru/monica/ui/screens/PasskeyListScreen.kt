@@ -117,6 +117,7 @@ import takagi.ru.monica.passkey.PasskeyTransferPolicy
 import takagi.ru.monica.passkey.PasskeyTransferPlan
 import takagi.ru.monica.passkey.PasskeyTransferBlockedException
 import takagi.ru.monica.passkey.PasskeyPortability
+import takagi.ru.monica.passkey.PasskeyPrivateKeyStore
 import takagi.ru.monica.ui.components.PasskeyTransferPreflightDialog
 import takagi.ru.monica.passkey.PasskeyMoveIssue
 import takagi.ru.monica.passkey.PasskeyMoveIssueReason
@@ -127,7 +128,7 @@ import takagi.ru.monica.passkey.PasskeyMoveSourceCleanupException
 import takagi.ru.monica.ui.components.PasskeyMoveResultDialog
 import kotlinx.coroutines.CancellationException
 import takagi.ru.monica.passkey.PasskeyCredentialIdCodec
-import takagi.ru.monica.passkey.PasskeyPrivateKeyStore
+import takagi.ru.monica.ui.components.bitwardenBindingHint
 import takagi.ru.monica.passkey.managementKey
 import takagi.ru.monica.passkey.managementRecordIdOrNull
 import takagi.ru.monica.ui.common.pull.rememberPullActionState
@@ -264,7 +265,9 @@ fun PasskeyListScreen(
     LaunchedEffect(combinedPasskeys) {
         passkeyMigratableById = withContext(Dispatchers.IO) {
             combinedPasskeys.associate { passkey ->
-                passkey.managementKey() to isPasskeyMigratableToBitwarden(context, passkey)
+                passkey.managementKey() to (passkey.passkeyMode == PasskeyEntry.MODE_BW_COMPAT &&
+                    passkey.syncStatus != "REFERENCE" && !PasskeyPrivateKeyStore.containsBlobs(passkey.privateKeyAlias) &&
+                    PasskeyPrivateKeyStore.hasBitwardenCompatiblePrivateKey(context, passkey.privateKeyAlias))
             }
         }
     }
@@ -496,10 +499,11 @@ fun PasskeyListScreen(
         }
 
         if (targetVaultId != null) {
-            val canMoveToBitwarden = withContext(Dispatchers.IO) {
-                PasskeyPortability.inspect(context, passkey) == PasskeyPortability.PORTABLE
+            val status = withContext(Dispatchers.IO) { PasskeyPortability.inspect(context, passkey) }
+            if (status is PasskeyPortability.WithPrf) {
+                return Result.failure(PasskeyTransferBlockedException(PasskeyMoveIssueReason.PRF_UNSUPPORTED_TARGET))
             }
-            if (!canMoveToBitwarden) {
+            if (status != PasskeyPortability.PORTABLE) {
                 return Result.failure(PasskeyBitwardenMoveBlockedException())
             }
         }
@@ -1229,8 +1233,10 @@ fun PasskeyListScreen(
             val passkey = passkeyToBind ?: return@PasswordEntryPickerBottomSheet
             val previousPasswordId = passkey.boundPasswordId
             scope.launch {
-                val nonMigratableForBitwarden = password.bitwardenVaultId != null &&
-                    !withContext(Dispatchers.IO) { isPasskeyMigratableToBitwarden(context, passkey) }
+                val bindingHint = if (password.bitwardenVaultId == null) null else withContext(Dispatchers.IO) {
+                    PasskeyPortability.inspect(context, passkey).bitwardenBindingHint(passkey)
+                }
+                val nonMigratableForBitwarden = bindingHint != null
 
                 if (passwordViewModel != null) {
                     val newBinding = PasskeyBinding(
@@ -1311,9 +1317,9 @@ fun PasskeyListScreen(
                     val updateResult = viewModel.updatePasskey(
                         passkey.copy(
                             boundPasswordId = password.id,
-                            categoryId = password.categoryId,
-                            keepassDatabaseId = password.keepassDatabaseId,
-                            keepassGroupPath = password.keepassGroupPath,
+                            categoryId = if (nonMigratableForBitwarden) passkey.categoryId else password.categoryId,
+                            keepassDatabaseId = if (nonMigratableForBitwarden) passkey.keepassDatabaseId else password.keepassDatabaseId,
+                            keepassGroupPath = if (nonMigratableForBitwarden) passkey.keepassGroupPath else password.keepassGroupPath,
                             bitwardenVaultId = targetVaultId,
                             bitwardenFolderId = targetFolderId,
                             bitwardenCipherId = if (keepExistingCipher) currentCipherId else null,
@@ -1326,8 +1332,8 @@ fun PasskeyListScreen(
                         return@launch
                     }
                 }
-                if (nonMigratableForBitwarden) {
-                    Toast.makeText(context, screenStrings.get(R.string.passkey_bitwarden_legacy_hint), Toast.LENGTH_SHORT).show()
+                if (bindingHint != null) {
+                    Toast.makeText(context, screenStrings.get(bindingHint), Toast.LENGTH_SHORT).show()
                 }
                 passkeyToBind = null
             }
@@ -1639,29 +1645,7 @@ private fun PasskeyListItem(
     var expanded by remember { mutableStateOf(false) }
     val portability = takagi.ru.monica.ui.components.rememberPasskeyPortability(passkey)
     val syncStatus = remember(passkey.syncStatus) { SyncStatus.fromDbValue(passkey.syncStatus) }
-    var canMoveToBitwarden by remember(
-        passkey.credentialId,
-        passkey.privateKeyAlias,
-        passkey.syncStatus,
-        passkey.passkeyMode
-    ) {
-        mutableStateOf<Boolean?>(null)
-    }
-    LaunchedEffect(
-        expanded,
-        passkey.credentialId,
-        passkey.privateKeyAlias,
-        passkey.syncStatus,
-        passkey.passkeyMode
-    ) {
-        if (expanded) {
-            canMoveToBitwarden = withContext(Dispatchers.IO) {
-                isPasskeyMigratableToBitwarden(context, passkey)
-            }
-        } else {
-            canMoveToBitwarden = null
-        }
-    }
+    val bitwardenHint = portability?.bitwardenBindingHint(passkey)
     LaunchedEffect(selectionMode) {
         if (selectionMode && expanded) {
             expanded = false
@@ -1989,10 +1973,10 @@ private fun PasskeyListItem(
                         )
                     }
 
-                    if (expanded && passkey.syncStatus != "REFERENCE" && canMoveToBitwarden == false) {
+                    if (expanded && passkey.syncStatus != "REFERENCE" && bitwardenHint != null) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = stringResource(R.string.passkey_bitwarden_legacy_hint),
+                            text = stringResource(bitwardenHint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -2178,11 +2162,7 @@ private fun SafeAnimatedVisibility(
     ) { content() }
 }
 
-private fun isPasskeyMigratableToBitwarden(context: Context, passkey: PasskeyEntry): Boolean {
-    if (passkey.passkeyMode != PasskeyEntry.MODE_BW_COMPAT) return false
-    if (passkey.syncStatus == "REFERENCE") return false
-    return PasskeyPrivateKeyStore.hasBitwardenCompatiblePrivateKey(context, passkey.privateKeyAlias)
-}
+
 
 private fun PasskeyEntry.passkeyReferenceDedupKey(): String {
     val normalizedCredentialId = PasskeyCredentialIdCodec.normalize(credentialId)

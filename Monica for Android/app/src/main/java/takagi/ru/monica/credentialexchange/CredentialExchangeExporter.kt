@@ -28,12 +28,19 @@ import takagi.ru.monica.utils.PasswordWebsiteCodec
 
 class CredentialExchangeExporter(private val context: Context) {
     class Prepared(val json: String, val passwordCount: Int, val passkeyCount: Int, val skippedPasskeys: Int,
-        val skippedSharedItems: Int = 0, val skippedOtps: Int = 0) {
+        val skippedSharedItems: Int = 0, val skippedOtps: Int = 0, val skippedPrfPasskeys: Int = 0) {
         override fun toString() = "Prepared credential exchange (<redacted>)"
     }
 
     /** Must be called only after a fresh user authentication and explicit export confirmation. */
-    suspend fun prepare(destination: ImportDestination, requestedTypes: Set<String>): Prepared = withContext(Dispatchers.IO) {
+    suspend fun prepare(destination: ImportDestination, requestedTypes: Set<String>): Prepared =
+        prepare(destination, requestedTypes, preservePrf = true)
+
+    /** Android advertises credential types, not whether the recipient can retain PRF secrets. */
+    suspend fun prepareForAndroidReceiver(destination: ImportDestination, requestedTypes: Set<String>): Prepared =
+        prepare(destination, requestedTypes, preservePrf = false)
+
+    private suspend fun prepare(destination: ImportDestination, requestedTypes: Set<String>, preservePrf: Boolean): Prepared = withContext(Dispatchers.IO) {
         val db = PasswordDatabase.getDatabase(context)
         val security = SecurityManager(context)
         var passwords: List<PasswordEntry>
@@ -125,6 +132,7 @@ class CredentialExchangeExporter(private val context: Context) {
         var passwordCount = 0
         var passkeyCount = 0
         var skippedOtps = 0
+        var skippedPrf = 0
         if ("basic-auth" in requestedTypes) passwords.filter { it.loginType == "PASSWORD" }.forEach { entry ->
             val nativePlaintext = destination.keepassId != null || destination.mdbxId != null
             fun plaintext(value: String) = if (nativePlaintext) value else security.decryptDataIfMonicaCiphertext(value)
@@ -153,6 +161,10 @@ class CredentialExchangeExporter(private val context: Context) {
             if (entry.signCount != 0L || entry.backupEligible == false) { skipped++; return@forEach }
             val raw = PasskeyPrivateKeyStore.resolve(context, entry.privateKeyAlias)
             val bundle = PasskeyBlobMaterial.unpack(raw)
+            if (!preservePrf && bundle?.blobs?.fields?.containsKey("hmacCredentials") == true) {
+                skippedPrf++
+                return@forEach // Omit the entire credential, including its signing key.
+            }
             val pkcs8 = PasskeyPrivateKeySupport.normalizeForBitwardenUpload(bundle?.key ?: raw)
                 ?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }
             val material = pkcs8?.let(CxfPasskeyMaterial::decode)
@@ -179,6 +191,6 @@ class CredentialExchangeExporter(private val context: Context) {
             } finally { pkcs8.fill(0) }
         }
         val json = CxfCredentialCodec.encode(items, "Monica", requestedTypes)
-        Prepared(json, passwordCount, passkeyCount, skipped, skippedSharedItems, skippedOtps)
+        Prepared(json, passwordCount, passkeyCount, skipped, skippedSharedItems, skippedOtps, skippedPrf)
     }
 }

@@ -59,6 +59,7 @@ internal fun PasskeyMoveResultDialog(report: PasskeyMoveReport, action: UnifiedM
 
 internal fun PasskeyMoveIssueReason.messageRes(): Int = when (this) {
     PasskeyMoveIssueReason.KEY_UNAVAILABLE -> R.string.passkey_transfer_key_unavailable
+    PasskeyMoveIssueReason.PRF_UNSUPPORTED_TARGET -> R.string.passkey_prf_transfer_reason
     PasskeyMoveIssueReason.TRANSFER_RESTRICTED -> R.string.passkey_transfer_restricted
     PasskeyMoveIssueReason.SAME_DATABASE_COPY -> R.string.passkey_transfer_same_database_copy
     PasskeyMoveIssueReason.BOUND_PASSWORD -> R.string.passkey_move_bound_reason

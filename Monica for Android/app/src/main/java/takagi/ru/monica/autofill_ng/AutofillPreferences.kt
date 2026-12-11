@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import java.io.IOException
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
@@ -42,6 +44,7 @@ class AutofillPreferences(private val context: Context) {
         private val KEY_AUTOFILL_ENABLED = booleanPreferencesKey("autofill_enabled")
         private val KEY_ACTIVE_FILL_NOTIFICATION_ENABLED =
             booleanPreferencesKey("active_fill_notification_enabled")
+        private val createPasskeysWithPrf = booleanPreferencesKey("create_passkeys_with_prf")
         private val identityEnhancement = booleanPreferencesKey("identity_autofill_enhancement")
         private val browserPrompt = booleanPreferencesKey("developer_browser_fill_notification")
         private val KEY_DOMAIN_MATCH_STRATEGY = stringPreferencesKey("domain_match_strategy")
@@ -146,6 +149,15 @@ class AutofillPreferences(private val context: Context) {
         context.dataStore.edit { preferences ->
             preferences[KEY_AUTOFILL_ENABLED] = enabled
         }
+    }
+
+    /** Only registration reads this preference. Existing credentials always use their stored material. */
+    val createPasskeysWithPrfEnabled: Flow<Boolean> = context.dataStore.data.map {
+        it[createPasskeysWithPrf] ?: false
+    }.catch { if (it is IOException) emit(false) else throw it }
+
+    suspend fun setCreatePasskeysWithPrf(enabled: Boolean) {
+        context.dataStore.edit { it[createPasskeysWithPrf] = enabled }
     }
 
     val isIdentityEnhancementEnabled: Flow<Boolean> = context.dataStore.data.map {

@@ -18,4 +18,9 @@
     <string name="passkey_portability_unknown_hint">Không thể kiểm tra khả năng chính. Mở khóa cơ sở dữ liệu nguồn và thử lại.</string>
     <string name="passkey_verifying_identity">Đang xác minh danh tính…</string>
     <string name="passkey_signing_in">Đang đăng nhập…</string>
+    <string name="passkey_prf_setting">Bật PRF cho khóa truy cập mới</string>
+    <string name="passkey_prf_setting_hint">Cho phép trang web mã hóa dữ liệu bằng khóa truy cập mới trong kho cục bộ, KeePass hoặc MDBX. Các khóa hiện có không thay đổi.</string>
+    <string name="passkey_prf_bitwarden_label">PRF · Không thể chuyển sang Bitwarden</string>
+    <string name="passkey_prf_portability_hint">Chỉ có thể di chuyển hoặc sao chép đến nơi giữ được bí mật PRF. Bản sao lưu được mã hóa của Monica giữ lại bí mật này.</string>
+    <string name="passkey_prf_transfer_reason">Lần chuyển này không thể giữ lại bí mật PRF. Khóa truy cập sẽ ở nguyên vị trí.</string>
 </resources>

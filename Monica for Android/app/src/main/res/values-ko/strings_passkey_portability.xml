@@ -18,4 +18,9 @@
     <string name="passkey_portability_unknown_hint">키 기능을 확인할 수 없습니다. 소스 데이터베이스를 잠금 해제하고 다시 시도하십시오.</string>
     <string name="passkey_verifying_identity">본인 확인 중…</string>
     <string name="passkey_signing_in">로그인 중…</string>
+    <string name="passkey_prf_setting">새 패스키에 PRF 사용</string>
+    <string name="passkey_prf_setting_hint">사이트에서 새 패스키로 데이터를 암호화할 수 있습니다. 로컬, KeePass, MDBX 보관함에만 적용되며 기존 패스키는 바뀌지 않습니다.</string>
+    <string name="passkey_prf_bitwarden_label">PRF · Bitwarden으로 이전 불가</string>
+    <string name="passkey_prf_portability_hint">PRF 비밀 값을 보존할 수 있는 대상으로만 이동하거나 복사할 수 있습니다. Monica 암호화 백업은 이 값을 보존합니다.</string>
+    <string name="passkey_prf_transfer_reason">이 전송으로는 PRF를 보존할 수 없어 패스키가 원래 위치에 남습니다.</string>
 </resources>

@@ -18,4 +18,9 @@
     <string name="passkey_portability_unknown_hint">Schlüsselfähigkeit konnte nicht überprüft werden. Entsperren Sie die Quelldatenbank und versuchen Sie es erneut.</string>
     <string name="passkey_verifying_identity">Identität wird geprüft…</string>
     <string name="passkey_signing_in">Anmeldung läuft…</string>
+    <string name="passkey_prf_setting">PRF für neue Passkeys aktivieren</string>
+    <string name="passkey_prf_setting_hint">Websites können Daten mit neuen Passkeys in lokalen, KeePass- oder MDBX-Tresoren verschlüsseln. Vorhandene Passkeys bleiben unverändert.</string>
+    <string name="passkey_prf_bitwarden_label">PRF · Nicht auf Bitwarden übertragbar</string>
+    <string name="passkey_prf_portability_hint">Verschieben oder Kopieren ist nur möglich, wenn das Ziel das PRF-Geheimnis erhält. Verschlüsselte Monica-Sicherungen bewahren es auf.</string>
+    <string name="passkey_prf_transfer_reason">Bei dieser Übertragung ginge das PRF-Geheimnis verloren. Der Passkey bleibt am ursprünglichen Ort.</string>
 </resources>

@@ -18,4 +18,9 @@
     <string name="passkey_portability_unknown_hint">キーの機能をチェックできませんでした。ソース データベースのロックを解除して、再試行してください。</string>
     <string name="passkey_verifying_identity">本人確認中…</string>
     <string name="passkey_signing_in">ログイン中…</string>
+    <string name="passkey_prf_setting">新しいパスキーで PRF を有効にする</string>
+    <string name="passkey_prf_setting_hint">サイトが新しいパスキーでデータを暗号化できるようにします。ローカル、KeePass、MDBX の保管庫が対象です。既存のパスキーには影響しません。</string>
+    <string name="passkey_prf_bitwarden_label">PRF · Bitwarden に移行不可</string>
+    <string name="passkey_prf_portability_hint">PRF の秘密情報を保持できる場合のみ移動やコピーができます。Monica の暗号化バックアップはこの情報を保持します。</string>
+    <string name="passkey_prf_transfer_reason">この転送では PRF を保持できないため、パスキーは元の場所に残ります。</string>
 </resources>

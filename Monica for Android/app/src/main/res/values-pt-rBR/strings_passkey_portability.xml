@@ -18,4 +18,9 @@
     <string name="passkey_portability_unknown_hint">"Não foi possível verificar as capacidades da chave. Desbloqueie o banco de dados de origem e tente novamente."</string>
     <string name="passkey_verifying_identity">Verificando a identidade…</string>
     <string name="passkey_signing_in">Entrando…</string>
+    <string name="passkey_prf_setting">Ativar PRF para novas chaves de acesso</string>
+    <string name="passkey_prf_setting_hint">Permite que sites criptografem dados com novas chaves nos cofres locais, KeePass ou MDBX. As chaves existentes não mudam.</string>
+    <string name="passkey_prf_bitwarden_label">PRF · Não é possível transferir para o Bitwarden</string>
+    <string name="passkey_prf_portability_hint">Só é possível mover ou copiar para um destino que preserve o segredo PRF. Os backups criptografados da Monica preservam esse segredo.</string>
+    <string name="passkey_prf_transfer_reason">Esta transferência não preserva o segredo PRF. A chave de acesso permanece no local de origem.</string>
 </resources>

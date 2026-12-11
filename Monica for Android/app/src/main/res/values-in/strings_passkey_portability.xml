@@ -18,4 +18,9 @@
     <string name="passkey_portability_unknown_hint">Kemampuan kunci tidak dapat diperiksa. Buka kunci database sumber dan coba lagi.</string>
     <string name="passkey_verifying_identity">Memverifikasi identitas…</string>
     <string name="passkey_signing_in">Sedang masuk…</string>
+    <string name="passkey_prf_setting">Aktifkan PRF untuk kunci sandi baru</string>
+    <string name="passkey_prf_setting_hint">Situs dapat mengenkripsi data dengan kunci sandi baru di brankas lokal, KeePass, atau MDBX. Kunci sandi yang ada tidak berubah.</string>
+    <string name="passkey_prf_bitwarden_label">PRF · Tidak dapat ditransfer ke Bitwarden</string>
+    <string name="passkey_prf_portability_hint">Pindahkan atau salin hanya ke tujuan yang mempertahankan rahasia PRF. Cadangan Monica yang terenkripsi mempertahankannya.</string>
+    <string name="passkey_prf_transfer_reason">Transfer ini tidak dapat mempertahankan rahasia PRF. Kunci sandi tetap di lokasi asal.</string>
 </resources>

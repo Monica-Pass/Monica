@@ -18,4 +18,9 @@
     <string name="passkey_portability_unknown_hint">Nie można było sprawdzić możliwości klucza. Odblokuj źródłową bazę danych i spróbuj ponownie.</string>
     <string name="passkey_verifying_identity">Weryfikowanie tożsamości…</string>
     <string name="passkey_signing_in">Logowanie…</string>
+    <string name="passkey_prf_setting">Włącz PRF dla nowych kluczy dostępu</string>
+    <string name="passkey_prf_setting_hint">Witryny mogą szyfrować dane za pomocą nowych kluczy dostępu w sejfach lokalnych, KeePass lub MDBX. Istniejące klucze pozostają bez zmian.</string>
+    <string name="passkey_prf_bitwarden_label">PRF · Nie można przenieść do Bitwarden</string>
+    <string name="passkey_prf_portability_hint">Można przenosić lub kopiować tylko do miejsc, które zachowują sekret PRF. Zaszyfrowane kopie zapasowe aplikacji Monica go zachowują.</string>
+    <string name="passkey_prf_transfer_reason">Ten transfer nie zachowuje sekretu PRF. Klucz dostępu pozostanie w dotychczasowym miejscu.</string>
 </resources>

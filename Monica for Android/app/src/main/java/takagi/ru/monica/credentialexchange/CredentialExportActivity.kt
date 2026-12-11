@@ -137,6 +137,7 @@ class CredentialExportActivity : FragmentActivity() {
                     enabled = !busy, forExport = true)
                 prepared?.let {
                     TransferCredentialCounts(it.passwordCount, it.passkeyCount, it.skippedPasskeys, exporting = true)
+                    if (it.skippedPrfPasskeys > 0) Text(stringResource(R.string.exchange_export_prf_skipped, it.skippedPrfPasskeys))
                     if (it.skippedOtps > 0) Text(stringResource(R.string.exchange_export_otp_skipped, it.skippedOtps))
                     if (it.skippedSharedItems > 0) Text(stringResource(R.string.exchange_export_shared, it.skippedSharedItems))
                     if (it.passwordCount + it.passkeyCount == 0) Text(stringResource(R.string.exchange_empty))
@@ -201,7 +202,7 @@ class CredentialExportActivity : FragmentActivity() {
         busy = true
         work = lifecycleScope.launch {
             try {
-                prepared = CredentialExchangeExporter(this@CredentialExportActivity).prepare(source, incoming.request.credentialTypes)
+                prepared = CredentialExchangeExporter(this@CredentialExportActivity).prepareForAndroidReceiver(source, incoming.request.credentialTypes)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { authorization.clear(); errorText = getString(R.string.exchange_failed) }
             finally { busy = false }

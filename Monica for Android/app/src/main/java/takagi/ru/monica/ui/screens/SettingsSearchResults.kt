@@ -227,6 +227,7 @@ internal fun SettingsSearchEntry.searchResultIcon(): ImageVector = when (setting
     Setting.AUTOFILL_PASSKEY_SETTINGS_TITLE,
     Setting.AUTOFILL_PROTECTION_ENTRY_TITLE,
     Setting.AUTOFILL_V2_SET_SYSTEM_SERVICE,
+    Setting.PASSKEY_CREATE_WITH_PRF,
     Setting.AUTOFILL_SYSTEM_PASSKEY_SETTINGS,
     Setting.AUTOFILL_V2_ENABLE_SERVICE,
     Setting.AUTOFILL_AUTH_REQUIRED,

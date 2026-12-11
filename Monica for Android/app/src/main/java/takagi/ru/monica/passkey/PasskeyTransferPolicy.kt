@@ -1,5 +1,8 @@
 package takagi.ru.monica.passkey
 
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 import takagi.ru.monica.data.PasskeyEntry
@@ -38,21 +41,7 @@ internal object PasskeyTransferPolicy {
                 entry.boundPasswordId != null -> PasskeyMoveIssueReason.BOUND_PASSWORD
                 uniqueStoreCopy -> PasskeyMoveIssueReason.SAME_DATABASE_COPY
                 localMove || sameMdbxMove -> null
-                else -> when (inspect(entry)) {
-                    PasskeyPortability.PORTABLE -> null
-                    PasskeyPortability.REQUIRES_EXTENSIONS -> {
-                        // Only open source/target pairs whose writer preserves the whole credential.
-                        val nativeTarget = target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget ||
-                            target is UnifiedMoveCategoryTarget.MdbxFolderTarget
-                        val localSource = entry.keepassDatabaseId == null && entry.mdbxDatabaseId == null && entry.bitwardenVaultId == null
-                        val compatible = (nativeTarget && (localSource || entry.mdbxDatabaseId != null)) ||
-                            (localSource && (target is UnifiedMoveCategoryTarget.KeePassDatabaseTarget ||
-                                target is UnifiedMoveCategoryTarget.KeePassGroupTarget))
-                        if (compatible) null else PasskeyMoveIssueReason.TRANSFER_RESTRICTED
-                    }
-                    PasskeyPortability.KEY_UNAVAILABLE -> PasskeyMoveIssueReason.KEY_UNAVAILABLE
-                    else -> PasskeyMoveIssueReason.TRANSFER_RESTRICTED
-                }
+                else -> transferRestriction(entry, target, inspect(entry))
             }
             if (reason == null) eligible += entry else issues += PasskeyMoveIssue(
                 entry.userName.ifBlank { entry.userDisplayName },
@@ -60,5 +49,48 @@ internal object PasskeyTransferPolicy {
             )
         }
         return PasskeyTransferPlan(eligible, issues)
+    }
+
+    /** Recheck the stored source at the writer. Mixed selections and bindings can bypass the list preview. */
+    suspend fun requirePreservedExtensions(context: Context?, source: PasskeyEntry, requested: PasskeyEntry, copy: Boolean) {
+        if (!PasskeyPrivateKeyStore.containsBlobs(source.privateKeyAlias) && !PasskeyPrivateKeyStore.containsBlobs(requested.privateKeyAlias)) return
+        check(source.credentialId == requested.credentialId && source.privateKeyAlias == requested.privateKeyAlias) {
+            "Passkey material changed; retry the transfer"
+        }
+        val bw = requested.bitwardenVaultId
+        val kp = requested.keepassDatabaseId
+        val mdbx = requested.mdbxDatabaseId
+        require(listOfNotNull(bw, kp, mdbx).size <= 1) { "Ambiguous passkey destination" }
+        if (!copy && source.bitwardenVaultId == bw && source.keepassDatabaseId == kp && source.mdbxDatabaseId == mdbx &&
+            (kp == null || source.keepassGroupPath == requested.keepassGroupPath)) return // Metadata edit, no key export.
+        val target = when {
+            bw != null -> UnifiedMoveCategoryTarget.BitwardenVaultTarget(bw)
+            kp != null -> UnifiedMoveCategoryTarget.KeePassDatabaseTarget(kp)
+            mdbx != null -> UnifiedMoveCategoryTarget.MdbxDatabaseTarget(mdbx)
+            else -> UnifiedMoveCategoryTarget.Uncategorized
+        }
+        val action = if (copy) UnifiedMoveAction.COPY else UnifiedMoveAction.MOVE
+        val planned = plan(listOf(source), target, action) {
+            withContext(Dispatchers.IO) { PasskeyPortability.inspect(requireNotNull(context), it) }
+        }
+        planned.issues.firstOrNull()?.let { throw PasskeyTransferBlockedException(it.reason) }
+    }
+
+    private fun transferRestriction(entry: PasskeyEntry, target: UnifiedMoveCategoryTarget, status: PasskeyPortability): PasskeyMoveIssueReason? {
+        val key = (status as? PasskeyPortability.WithPrf)?.signingKeyStatus ?: status
+        return when (key) {
+            PasskeyPortability.KEY_UNAVAILABLE -> PasskeyMoveIssueReason.KEY_UNAVAILABLE
+            PasskeyPortability.PORTABLE, PasskeyPortability.REQUIRES_EXTENSIONS -> {
+                if (status == PasskeyPortability.PORTABLE) return null
+                // Only these source/target pairs preserve the complete extension bundle.
+                val mdbx = target is UnifiedMoveCategoryTarget.MdbxDatabaseTarget || target is UnifiedMoveCategoryTarget.MdbxFolderTarget
+                val keepass = target is UnifiedMoveCategoryTarget.KeePassDatabaseTarget || target is UnifiedMoveCategoryTarget.KeePassGroupTarget
+                val local = entry.keepassDatabaseId == null && entry.mdbxDatabaseId == null && entry.bitwardenVaultId == null
+                if ((mdbx && (local || entry.mdbxDatabaseId != null)) || (keepass && local)) null
+                else if (status is PasskeyPortability.WithPrf) PasskeyMoveIssueReason.PRF_UNSUPPORTED_TARGET
+                else PasskeyMoveIssueReason.TRANSFER_RESTRICTED
+            }
+            else -> PasskeyMoveIssueReason.TRANSFER_RESTRICTED
+        }
     }
 }

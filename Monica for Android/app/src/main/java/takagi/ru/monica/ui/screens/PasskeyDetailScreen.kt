@@ -43,7 +43,8 @@ import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.bitwarden.BitwardenPendingOperation
 import takagi.ru.monica.data.model.PasskeyBinding
 import takagi.ru.monica.data.model.PasskeyBindingCodec
-import takagi.ru.monica.passkey.PasskeyPrivateKeyStore
+import takagi.ru.monica.ui.components.bitwardenBindingHint
+import takagi.ru.monica.passkey.PasskeyPortability
 import takagi.ru.monica.passkey.managementRecordIdOrNull
 import takagi.ru.monica.ui.PasskeyDetailPane
 import takagi.ru.monica.ui.components.ActionStrip
@@ -266,10 +267,10 @@ fun PasskeyDetailScreen(
                     }
 
                     is PasskeyBindResult.Success -> {
-                        if (result.showLegacyHint) {
+                        if (result.bindingHint != null) {
                             Toast.makeText(
                                 context,
-                                screenStrings.get(R.string.passkey_bitwarden_legacy_hint),
+                                screenStrings.get(result.bindingHint),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -316,7 +317,7 @@ fun PasskeyDetailScreen(
 }
 
 private sealed interface PasskeyBindResult {
-    data class Success(val showLegacyHint: Boolean) : PasskeyBindResult
+    data class Success(val bindingHint: Int?) : PasskeyBindResult
     data object UpdateFailed : PasskeyBindResult
     data object DeleteQueueFailed : PasskeyBindResult
 }
@@ -331,8 +332,10 @@ private suspend fun bindPasskey(
     context: Context
 ): PasskeyBindResult {
     val previousPasswordId = passkey.boundPasswordId
-    val nonMigratableForBitwarden = password.bitwardenVaultId != null &&
-        !withContext(Dispatchers.IO) { isPasskeyMigratableToBitwarden(context, passkey) }
+    val bindingHint = if (password.bitwardenVaultId == null) null else withContext(Dispatchers.IO) {
+        PasskeyPortability.inspect(context, passkey).bitwardenBindingHint(passkey)
+    }
+    val nonMigratableForBitwarden = bindingHint != null
 
     val newBinding = PasskeyBinding(
         credentialId = passkey.credentialId,
@@ -361,7 +364,7 @@ private suspend fun bindPasskey(
         passkey.managementRecordIdOrNull()?.let { recordId ->
             passkeyViewModel.updateBoundPassword(recordId, password.id)
         }
-        return PasskeyBindResult.Success(showLegacyHint = false)
+        return PasskeyBindResult.Success(null)
     }
 
     val targetVaultId = when {
@@ -412,9 +415,9 @@ private suspend fun bindPasskey(
     val updateResult = passkeyViewModel.updatePasskey(
         passkey.copy(
             boundPasswordId = password.id,
-            categoryId = password.categoryId,
-            keepassDatabaseId = password.keepassDatabaseId,
-            keepassGroupPath = password.keepassGroupPath,
+            categoryId = if (nonMigratableForBitwarden) passkey.categoryId else password.categoryId,
+            keepassDatabaseId = if (nonMigratableForBitwarden) passkey.keepassDatabaseId else password.keepassDatabaseId,
+            keepassGroupPath = if (nonMigratableForBitwarden) passkey.keepassGroupPath else password.keepassGroupPath,
             bitwardenVaultId = targetVaultId,
             bitwardenFolderId = targetFolderId,
             bitwardenCipherId = if (keepExistingCipher) currentCipherId else null,
@@ -426,7 +429,7 @@ private suspend fun bindPasskey(
         return PasskeyBindResult.UpdateFailed
     }
 
-    return PasskeyBindResult.Success(showLegacyHint = nonMigratableForBitwarden)
+    return PasskeyBindResult.Success(bindingHint)
 }
 
 private fun unbindPasskey(
@@ -446,10 +449,4 @@ private fun unbindPasskey(
     if (recordId > 0L) {
         passkeyViewModel.updateBoundPassword(recordId, null)
     }
-}
-
-private fun isPasskeyMigratableToBitwarden(context: Context, passkey: PasskeyEntry): Boolean {
-    if (passkey.passkeyMode != PasskeyEntry.MODE_BW_COMPAT) return false
-    if (passkey.syncStatus == "REFERENCE") return false
-    return PasskeyPrivateKeyStore.hasBitwardenCompatiblePrivateKey(context, passkey.privateKeyAlias)
 }

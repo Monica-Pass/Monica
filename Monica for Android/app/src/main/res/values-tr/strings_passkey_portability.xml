@@ -18,4 +18,9 @@
     <string name="passkey_portability_unknown_hint">Anahtar özelliği kontrol edilemedi. Kaynak veritabanının kilidini açın ve tekrar deneyin.</string>
     <string name="passkey_verifying_identity">Kimlik doğrulanıyor…</string>
     <string name="passkey_signing_in">Oturum açılıyor…</string>
+    <string name="passkey_prf_setting">Yeni geçiş anahtarları için PRF kullan</string>
+    <string name="passkey_prf_setting_hint">Siteler verileri yerel, KeePass veya MDBX kasalarındaki yeni geçiş anahtarlarıyla şifreleyebilir. Mevcut anahtarlar değişmez.</string>
+    <string name="passkey_prf_bitwarden_label">PRF · Bitwarden’a aktarılamaz</string>
+    <string name="passkey_prf_portability_hint">Yalnızca PRF sırrını koruyan bir hedefe taşıyabilir veya kopyalayabilirsiniz. Monica’nın şifreli yedekleri bu sırrı korur.</string>
+    <string name="passkey_prf_transfer_reason">Bu aktarım PRF sırrını koruyamıyor. Geçiş anahtarı bulunduğu yerde kalacak.</string>
 </resources>

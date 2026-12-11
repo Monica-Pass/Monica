@@ -18,4 +18,9 @@
     <string name="passkey_portability_unknown_hint">未能核查密钥能力。请启封来源库后重试。</string>
     <string name="passkey_verifying_identity">正驗身分…</string>
     <string name="passkey_signing_in">正登入…</string>
+    <string name="passkey_prf_setting">新建通行密鑰啟用 PRF</string>
+    <string name="passkey_prf_setting_hint">許網站以新鑰加密資料，惟本機、KeePass、MDBX 庫可用。舊鑰不變。</string>
+    <string name="passkey_prf_bitwarden_label">PRF · 不可遷入 Bitwarden</string>
+    <string name="passkey_prf_portability_hint">惟能存 PRF 密材之處可遷、可複。Monica 加密備份亦存之。</string>
+    <string name="passkey_prf_transfer_reason">此遷不能保 PRF，密鑰仍留原處。</string>
 </resources>

@@ -57,6 +57,8 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import takagi.ru.monica.R
+import takagi.ru.monica.autofill_ng.AutofillPreferences
+import kotlinx.coroutines.flow.first
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.Category
 import takagi.ru.monica.data.LocalKeePassDatabase
@@ -875,7 +877,8 @@ class PasskeyCreateActivity : FragmentActivity() {
 
             val extensions = json.optJSONObject("extensions")
             val registrationPrf = if (extensions?.has("prf") == true) withContext(Dispatchers.IO) {
-                PasskeyRegistrationPrf.prepare(extensions, credentialIdB64, canStoreSeeds = initialBitwardenVaultId == null) {
+                val enabled = initialBitwardenVaultId == null && AutofillPreferences(applicationContext).createPasskeysWithPrfEnabled.first()
+                PasskeyRegistrationPrf.prepare(extensions, credentialIdB64, canStoreSeeds = enabled) {
                     // Match the assertion path: compatibility origin fallbacks cannot authorize PRF.
                     takagi.ru.monica.passkey.hardware.HardwareRequestOrigin.resolve(
                         this@PasskeyCreateActivity, requireNotNull(pendingCallingAppInfo), normalizedRpId,

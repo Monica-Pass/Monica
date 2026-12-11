@@ -18,4 +18,9 @@
     <string name="passkey_portability_unknown_hint">لا يمكن التحقق من القدرة الأساسية. افتح قاعدة البيانات المصدر وحاول مرة أخرى.</string>
     <string name="passkey_verifying_identity">جارٍ التحقق من الهوية…</string>
     <string name="passkey_signing_in">جارٍ تسجيل الدخول…</string>
+    <string name="passkey_prf_setting">تفعيل PRF لمفاتيح المرور الجديدة</string>
+    <string name="passkey_prf_setting_hint">يمكن للمواقع تشفير البيانات باستخدام مفاتيح المرور الجديدة في الخزنات المحلية أو KeePass أو MDBX. لا تتغير مفاتيح المرور الحالية.</string>
+    <string name="passkey_prf_bitwarden_label">PRF · لا يمكن النقل إلى Bitwarden</string>
+    <string name="passkey_prf_portability_hint">لا يمكن النقل أو النسخ إلا إلى وجهة تحفظ سر PRF. وتحتفظ به نسخ Monica الاحتياطية المشفرة.</string>
+    <string name="passkey_prf_transfer_reason">لا يحفظ هذا النقل سر PRF، لذا سيبقى مفتاح المرور في مكانه الأصلي.</string>
 </resources>
