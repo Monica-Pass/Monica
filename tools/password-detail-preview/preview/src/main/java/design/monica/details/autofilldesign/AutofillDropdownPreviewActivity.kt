@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.LayoutDirection
  * - `fontScale` (Float, default `1.0`, range `0.8..2.0`): Text scale for fixture and RemoteViews.
  * - `language` (String, default `"zh"`): `"zh"` (Simplified Chinese) or `"en"` (English).
  * - `scenario` (String, default `"qq_pair"`):
- *   `"qq_pair"` | `"single"` | `"single_only"` | `"action_only"` | `"locked"` | `"dense_long"` | `"gallery"`.
+ *   `"qq_pair"` | `"new_password"` | `"single"` | `"single_only"` | `"action_only"` | `"locked"` | `"dense_long"` | `"gallery"`.
  * - `rtl` (Boolean, default `false`): Force RTL layout direction.
  * - `reduceMotion` (Boolean, default `false`): Disable preview transitions.
  * - `compactChrome` (Boolean, default `false`): Hide bottom control deck for clean framing.

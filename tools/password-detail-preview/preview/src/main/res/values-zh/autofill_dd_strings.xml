@@ -8,22 +8,43 @@
     <string name="autofill_dd_credential_cd">填充 %2$s 的账号 %1$s</string>
     <string name="autofill_dd_manual_cd">打开 Monica 手动选择账号</string>
     <string name="autofill_dd_unlock_cd">解锁 Monica 以自动填充</string>
+    <string name="autofill_dd_suggest_row_title">生成强密码</string>
+    <string name="autofill_dd_suggest_row_subtitle">Monica 随机生成</string>
+    <string name="autofill_dd_suggest_row_cd">使用 Monica 生成强密码</string>
 
     <!-- Preview studio UI copy -->
     <string name="autofill_dd_studio_title">自动填充下拉菜单</string>
     <string name="autofill_dd_studio_badge">RemoteViews · M3E</string>
     <string name="autofill_dd_host_label">模拟宿主登录框</string>
+    <string name="autofill_dd_host_label_signup">模拟新密码输入框</string>
     <string name="autofill_dd_host_account_hint">输入账号或邮箱</string>
     <string name="autofill_dd_host_password_hint">输入密码</string>
+    <string name="autofill_dd_host_new_password_hint">设置新密码</string>
     <string name="autofill_dd_host_sign_in">登录</string>
     <string name="autofill_dd_popup_caption">系统下拉弹窗 · %1$ddp</string>
     <string name="autofill_dd_reset_sample">重置</string>
     <string name="autofill_dd_feedback_filled">已模拟填充 %1$s（仅示例，不触碰真实数据）</string>
     <string name="autofill_dd_feedback_manual">示例反馈：将打开 Monica 手动选择页</string>
     <string name="autofill_dd_feedback_unlock">示例反馈：将弹出 Monica 解锁验证</string>
+    <string name="autofill_dd_feedback_suggest_used">已模拟确认使用建议密码（仅示例，未实际填充或保存）</string>
+    <string name="autofill_dd_feedback_suggest_copied">已模拟复制建议密码（仅示例，未写入剪贴板）</string>
+
+    <!-- Strong password confirmation dialog -->
+    <string name="autofill_dd_suggest_dialog_title">生成强密码</string>
+    <string name="autofill_dd_suggest_strength_label">密码强度</string>
+    <string name="autofill_dd_suggest_strength_strong">极强</string>
+    <string name="autofill_dd_suggest_strength_detail">16 位 · 含大小写、数字与符号</string>
+    <string name="autofill_dd_suggest_show">显示密码</string>
+    <string name="autofill_dd_suggest_hide">隐藏密码</string>
+    <string name="autofill_dd_suggest_regenerate">重新生成</string>
+    <string name="autofill_dd_suggest_copy">复制</string>
+    <string name="autofill_dd_suggest_copied_inline">已在预览中模拟复制（未写入剪贴板）</string>
+    <string name="autofill_dd_suggest_cancel">取消</string>
+    <string name="autofill_dd_suggest_use">使用此密码</string>
 
     <!-- Scenarios -->
     <string name="autofill_dd_scenario_qq_pair">双 QQ 账号</string>
+    <string name="autofill_dd_scenario_new_password">生成强密码</string>
     <string name="autofill_dd_scenario_single">单条+手动</string>
     <string name="autofill_dd_scenario_single_only">仅单条账号</string>
     <string name="autofill_dd_scenario_action_only">仅手动入口</string>

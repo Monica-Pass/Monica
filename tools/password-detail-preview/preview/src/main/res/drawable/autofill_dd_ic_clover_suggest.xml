@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <!-- Material 3 Expressive 4-Leaf Clover silhouette in Celadon Teal -->
+    <path
+        android:fillColor="@color/autofill_dd_suggest_emblem_fill"
+        android:pathData="M20,4.8C22.2,4.8 29.2,0.6 34.3,5.7C39.4,10.8 35.2,17.8 35.2,20C35.2,22.2 39.4,29.2 34.3,34.3C29.2,39.4 22.2,35.2 20,35.2C17.8,35.2 10.8,39.4 5.7,34.3C0.6,29.2 4.8,22.2 4.8,20C4.8,17.8 0.6,10.8 5.7,5.7C10.8,0.6 17.8,4.8 20,4.8Z" />
+
+    <!-- Primary 4-point sparkle (Material auto_awesome geometry) -->
+    <path
+        android:fillColor="@color/autofill_dd_suggest_emblem_icon"
+        android:pathData="M18.6,11.6L20.55,16.45L25.4,18.4L20.55,20.35L18.6,25.2L16.65,20.35L11.8,18.4L16.65,16.45Z" />
+
+    <!-- Secondary accent sparkle -->
+    <path
+        android:fillColor="@color/autofill_dd_suggest_emblem_icon"
+        android:pathData="M25.6,22.2L26.55,24.65L29,25.6L26.55,26.55L25.6,29L24.65,26.55L22.2,25.6L24.65,24.65Z" />
+</vector>

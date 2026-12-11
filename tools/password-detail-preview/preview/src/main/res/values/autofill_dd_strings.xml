@@ -8,22 +8,43 @@
     <string name="autofill_dd_credential_cd">Autofill %1$s for %2$s</string>
     <string name="autofill_dd_manual_cd">Open Monica to pick an account</string>
     <string name="autofill_dd_unlock_cd">Unlock Monica to autofill</string>
+    <string name="autofill_dd_suggest_row_title">Generate strong password</string>
+    <string name="autofill_dd_suggest_row_subtitle">Random by Monica</string>
+    <string name="autofill_dd_suggest_row_cd">Generate a strong password with Monica</string>
 
     <!-- Preview studio UI copy -->
     <string name="autofill_dd_studio_title">Autofill Dropdown</string>
     <string name="autofill_dd_studio_badge">RemoteViews · M3E</string>
     <string name="autofill_dd_host_label">Simulated Host Login</string>
+    <string name="autofill_dd_host_label_signup">Simulated New Password</string>
     <string name="autofill_dd_host_account_hint">Account or email</string>
     <string name="autofill_dd_host_password_hint">Password</string>
+    <string name="autofill_dd_host_new_password_hint">Create new password</string>
     <string name="autofill_dd_host_sign_in">Sign in</string>
     <string name="autofill_dd_popup_caption">Android Dropdown · %1$ddp</string>
     <string name="autofill_dd_reset_sample">Reset</string>
     <string name="autofill_dd_feedback_filled">Sample filled %1$s (inert preview)</string>
     <string name="autofill_dd_feedback_manual">Sample action: opens Monica picker</string>
     <string name="autofill_dd_feedback_unlock">Sample action: prompts Monica unlock</string>
+    <string name="autofill_dd_feedback_suggest_used">Sample confirmed suggested password (inert preview)</string>
+    <string name="autofill_dd_feedback_suggest_copied">Sample copied password (preview only, no clipboard write)</string>
+
+    <!-- Strong password confirmation dialog -->
+    <string name="autofill_dd_suggest_dialog_title">Use strong password</string>
+    <string name="autofill_dd_suggest_strength_label">Strength</string>
+    <string name="autofill_dd_suggest_strength_strong">Very strong</string>
+    <string name="autofill_dd_suggest_strength_detail">16 chars · Upper, lower, digits &amp; symbols</string>
+    <string name="autofill_dd_suggest_show">Show password</string>
+    <string name="autofill_dd_suggest_hide">Hide password</string>
+    <string name="autofill_dd_suggest_regenerate">Regenerate</string>
+    <string name="autofill_dd_suggest_copy">Copy</string>
+    <string name="autofill_dd_suggest_copied_inline">Copied in preview (no clipboard write)</string>
+    <string name="autofill_dd_suggest_cancel">Cancel</string>
+    <string name="autofill_dd_suggest_use">Use this password</string>
 
     <!-- Scenarios -->
     <string name="autofill_dd_scenario_qq_pair">QQ Pair</string>
+    <string name="autofill_dd_scenario_new_password">Strong Password</string>
     <string name="autofill_dd_scenario_single">Single + Action</string>
     <string name="autofill_dd_scenario_single_only">Single Only</string>
     <string name="autofill_dd_scenario_action_only">Action Only</string>

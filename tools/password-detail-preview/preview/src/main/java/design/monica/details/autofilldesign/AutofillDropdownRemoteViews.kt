@@ -105,6 +105,26 @@ internal object AutofillDropdownRemoteViews {
         }
     }
 
+    fun createPasswordSuggestionRow(
+        context: Context,
+        position: AutofillRowGroupPosition = AutofillRowGroupPosition.SINGLE,
+    ): RemoteViews {
+        return RemoteViews(context.packageName, R.layout.autofill_dd_row_action).apply {
+            setInt(R.id.autofill_dd_action_card, "setBackgroundResource", position.credentialBgRes)
+            setImageViewResource(R.id.autofill_dd_action_emblem, R.drawable.autofill_dd_ic_clover_suggest)
+            setTextViewText(R.id.autofill_dd_action_title, context.getString(R.string.autofill_dd_suggest_row_title))
+            setTextViewText(
+                R.id.autofill_dd_action_subtitle,
+                context.getString(R.string.autofill_dd_suggest_row_subtitle),
+            )
+            setViewVisibility(R.id.autofill_dd_action_subtitle, View.VISIBLE)
+            setContentDescription(
+                R.id.autofill_dd_action_card,
+                context.getString(R.string.autofill_dd_suggest_row_cd),
+            )
+        }
+    }
+
     fun createRow(
         context: Context,
         spec: AutofillDropdownRowSpec,
@@ -112,6 +132,7 @@ internal object AutofillDropdownRemoteViews {
     ): RemoteViews = when (spec) {
         is AutofillDropdownRowSpec.Credential -> createCredentialRow(context, spec, position)
         is AutofillDropdownRowSpec.ManualAction -> createActionRow(context, spec, position)
+        is AutofillDropdownRowSpec.PasswordSuggestion -> createPasswordSuggestionRow(context, position)
     }
 
     /**

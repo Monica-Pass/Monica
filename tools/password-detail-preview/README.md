@@ -12,7 +12,10 @@
 
 ```bash
 adb shell am start -n design.monica.details.preview20261208/design.monica.details.autofilldesign.AutofillDropdownPreviewActivity --ez dark true --ei widthDp 244 --es scenario qq_pair
+adb shell am start -n design.monica.details.preview20261208/design.monica.details.autofilldesign.AutofillDropdownPreviewActivity --ez dark true --ei widthDp 244 --es scenario new_password
 ```
+
+新密码场景单独预览正式版已存在的「生成强密码」建议和确认弹窗。显示、换一个、复制和使用只操作预置示例。
 
 [行布局及示例入口](preview/src/main/java/design/monica/details/autofilldesign)没有接入正式自动填充服务。Android 和 OEM 控制系统弹窗的外框及定位；预览外框用于展示行的尺寸和对比。
 

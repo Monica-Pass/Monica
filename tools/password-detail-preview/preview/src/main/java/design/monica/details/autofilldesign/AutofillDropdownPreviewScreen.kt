@@ -81,6 +81,7 @@ private val FontScalePresets = listOf(1.0f, 1.3f, 1.5f)
 
 internal data class SampleTapFeedback(
     val filledAccount: String?,
+    val filledPassword: Boolean = false,
     val message: String,
     val isActionEvent: Boolean,
 )
@@ -102,32 +103,45 @@ internal fun AutofillDropdownPreviewScreen(
     var feedback by remember(state.scenario, state.language) {
         mutableStateOf<SampleTapFeedback?>(null)
     }
+    var activeSuggestionTarget by remember(state.scenario) {
+        mutableStateOf<String?>(null)
+    }
     val localizedContext = LocalContext.current
     val motion = LocalAutofillStudioMotion.current
     val scrollState = rememberScrollState()
 
     val onRowTapped: (AutofillDropdownRowSpec) -> Unit = { spec ->
-        feedback = when (spec) {
-            is AutofillDropdownRowSpec.Credential -> SampleTapFeedback(
-                filledAccount = spec.accountIdentifier.ifBlank { spec.serviceTitle },
-                message = localizedContext.getString(
-                    R.string.autofill_dd_feedback_filled,
-                    spec.accountIdentifier.ifBlank { spec.serviceTitle },
-                ),
-                isActionEvent = false,
-            )
+        when (spec) {
+            is AutofillDropdownRowSpec.Credential -> {
+                feedback = SampleTapFeedback(
+                    filledAccount = spec.accountIdentifier.ifBlank { spec.serviceTitle },
+                    filledPassword = true,
+                    message = localizedContext.getString(
+                        R.string.autofill_dd_feedback_filled,
+                        spec.accountIdentifier.ifBlank { spec.serviceTitle },
+                    ),
+                    isActionEvent = false,
+                )
+            }
 
-            is AutofillDropdownRowSpec.ManualAction -> SampleTapFeedback(
-                filledAccount = null,
-                message = localizedContext.getString(
-                    if (spec.isLockedPrompt) {
-                        R.string.autofill_dd_feedback_unlock
-                    } else {
-                        R.string.autofill_dd_feedback_manual
-                    },
-                ),
-                isActionEvent = true,
-            )
+            is AutofillDropdownRowSpec.ManualAction -> {
+                feedback = SampleTapFeedback(
+                    filledAccount = null,
+                    filledPassword = false,
+                    message = localizedContext.getString(
+                        if (spec.isLockedPrompt) {
+                            R.string.autofill_dd_feedback_unlock
+                        } else {
+                            R.string.autofill_dd_feedback_manual
+                        },
+                    ),
+                    isActionEvent = true,
+                )
+            }
+
+            is AutofillDropdownRowSpec.PasswordSuggestion -> {
+                activeSuggestionTarget = spec.targetSite
+            }
         }
     }
 
@@ -164,6 +178,7 @@ internal fun AutofillDropdownPreviewScreen(
                     oemStyle = oemStyle,
                     motionEnabled = motionEnabled,
                     filledAccount = feedback?.filledAccount,
+                    filledPassword = feedback?.filledPassword == true,
                     onRowTapped = onRowTapped,
                 )
             }
@@ -203,6 +218,31 @@ internal fun AutofillDropdownPreviewScreen(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        activeSuggestionTarget?.let { targetSite ->
+            AutofillPasswordSuggestionDialog(
+                targetSite = targetSite,
+                motionEnabled = motionEnabled,
+                onDismiss = { activeSuggestionTarget = null },
+                onSampleCopied = {
+                    feedback = SampleTapFeedback(
+                        filledAccount = null,
+                        filledPassword = feedback?.filledPassword == true,
+                        message = localizedContext.getString(R.string.autofill_dd_feedback_suggest_copied),
+                        isActionEvent = false,
+                    )
+                },
+                onSampleUsePassword = {
+                    activeSuggestionTarget = null
+                    feedback = SampleTapFeedback(
+                        filledAccount = null,
+                        filledPassword = true,
+                        message = localizedContext.getString(R.string.autofill_dd_feedback_suggest_used),
+                        isActionEvent = false,
+                    )
+                },
+            )
         }
     }
 }
@@ -280,9 +320,11 @@ private fun SimulatedHostLoginStage(
     oemStyle: OemPopupSurfaceStyle,
     motionEnabled: Boolean,
     filledAccount: String?,
+    filledPassword: Boolean,
     onRowTapped: (AutofillDropdownRowSpec) -> Unit,
 ) {
     val rows = remember(state.scenario) { state.scenario.rows() }
+    val isNewPasswordScenario = state.scenario == AutofillPreviewScenario.NEW_PASSWORD
 
     Surface(
         modifier = Modifier
@@ -345,7 +387,13 @@ private fun SimulatedHostLoginStage(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Text(
-                        text = stringResource(R.string.autofill_dd_host_label),
+                        text = stringResource(
+                            if (isNewPasswordScenario) {
+                                R.string.autofill_dd_host_label_signup
+                            } else {
+                                R.string.autofill_dd_host_label
+                            },
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -353,11 +401,24 @@ private fun SimulatedHostLoginStage(
                 }
             }
 
-            // Focused host account field (anchor for Android's dropdown popup)
-            SimulatedFocusedInputField(
-                value = filledAccount,
-                placeholder = stringResource(R.string.autofill_dd_host_account_hint),
-            )
+            if (isNewPasswordScenario) {
+                // Prefilled synthetic account above the focused new-password field
+                SimulatedInactiveAccountField(
+                    value = "alex.chen@work.example",
+                )
+                SimulatedFocusedInputField(
+                    value = if (filledPassword) "••••••••••••••••" else null,
+                    placeholder = stringResource(R.string.autofill_dd_host_new_password_hint),
+                    isPasswordField = true,
+                )
+            } else {
+                // Focused host account field (anchor for Android's dropdown popup)
+                SimulatedFocusedInputField(
+                    value = filledAccount,
+                    placeholder = stringResource(R.string.autofill_dd_host_account_hint),
+                    isPasswordField = false,
+                )
+            }
 
             // Anchored simulated Android/OEM dropdown popup containing REAL RemoteViews rows
             Column(
@@ -386,12 +447,43 @@ private fun SimulatedHostLoginStage(
                 )
             }
 
-            // Secondary password input field below to complete realistic host context
-            SimulatedInactivePasswordField(
-                isFilled = filledAccount != null,
-                placeholder = stringResource(R.string.autofill_dd_host_password_hint),
-            )
+            if (!isNewPasswordScenario) {
+                // Secondary password input field below to complete realistic host context
+                SimulatedInactivePasswordField(
+                    isFilled = filledPassword,
+                    placeholder = stringResource(R.string.autofill_dd_host_password_hint),
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun SimulatedInactiveAccountField(
+    value: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.AlternateEmail,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -399,6 +491,7 @@ private fun SimulatedHostLoginStage(
 private fun SimulatedFocusedInputField(
     value: String?,
     placeholder: String,
+    isPasswordField: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -410,7 +503,7 @@ private fun SimulatedFocusedInputField(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(
-            imageVector = Icons.Rounded.AlternateEmail,
+            imageVector = if (isPasswordField) Icons.Rounded.Password else Icons.Rounded.AlternateEmail,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp),

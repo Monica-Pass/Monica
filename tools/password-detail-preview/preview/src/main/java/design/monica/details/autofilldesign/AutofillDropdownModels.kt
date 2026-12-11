@@ -86,7 +86,19 @@ internal sealed interface AutofillDropdownRowSpec {
         override val stableId: String = "manual_action",
         val isLockedPrompt: Boolean = false,
     ) : AutofillDropdownRowSpec
+
+    @Immutable
+    data class PasswordSuggestion(
+        override val stableId: String = "password_suggestion",
+        val targetSite: String = "GitHub · github.com",
+    ) : AutofillDropdownRowSpec
 }
+
+internal val SyntheticSuggestedPasswords: List<String> = listOf(
+    "K9#mP2\$vL8@xQ4!n",
+    "R4@wT7&bN3#zY9*e",
+    "M6!fC8\$pK2@vW5#q",
+)
 
 internal enum class AutofillPreviewScenario(
     val wireKey: String,
@@ -99,6 +111,12 @@ internal enum class AutofillPreviewScenario(
         chipLabelRes = R.string.autofill_dd_scenario_qq_pair,
         hostAppTitle = "QQ",
         hostAppHandle = "com.tencent.mobileqq · sample",
+    ),
+    NEW_PASSWORD(
+        wireKey = "new_password",
+        chipLabelRes = R.string.autofill_dd_scenario_new_password,
+        hostAppTitle = "GitHub",
+        hostAppHandle = "github.com · sample",
     ),
     SINGLE(
         wireKey = "single",
@@ -148,6 +166,13 @@ internal enum class AutofillPreviewScenario(
                 stableId = "qq_10000002",
                 serviceTitle = "QQ",
                 accountIdentifier = "10000002",
+            ),
+            AutofillDropdownRowSpec.ManualAction(),
+        )
+
+        NEW_PASSWORD -> listOf(
+            AutofillDropdownRowSpec.PasswordSuggestion(
+                targetSite = "GitHub · github.com",
             ),
             AutofillDropdownRowSpec.ManualAction(),
         )
