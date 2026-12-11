@@ -1,280 +1,251 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 顶部栏与底部导航操作 -->
-    <string name="qs_design_step_counter">第 %1$d / %2$d 步</string>
-    <string name="qs_design_skip">跳过</string>
-    <string name="qs_design_back">上一步</string>
-    <string name="qs_design_next">继续</string>
-    <string name="qs_design_start">开始配置</string>
-    <string name="qs_design_start_revisit">查看与调整</string>
-    <string name="qs_design_apply_preset_continue">应用预设并继续</string>
-    <string name="qs_design_keep_continue">保留当前并继续</string>
-    <string name="qs_design_enter_monica">进入 Monica</string>
-    <string name="qs_design_done_revisit">完成</string>
-    <string name="qs_design_back_to_review">返回总览</string>
-    <string name="qs_design_apply_preset_review">应用预设并返回</string>
-    <string name="qs_design_expand">展开分组</string>
-    <string name="qs_design_collapse">收起分组</string>
-    <string name="qs_design_close">关闭</string>
+    <string name="qs_step_counter">%1$d / %2$d</string>
+    <string name="qs_step_counter_cd">第 %1$d 步，共 %2$d 步</string>
+    <string name="qs_skip">跳过</string>
+    <string name="qs_previous">上一步</string>
+    <string name="qs_start">开始</string>
+    <string name="qs_start_revisit">查看与调整</string>
+    <string name="qs_next">下一步</string>
+    <string name="qs_use_preset">使用预设</string>
+    <string name="qs_keep_and_next">保留当前</string>
+    <string name="qs_use_preset_return">应用预设并返回</string>
+    <string name="qs_return_summary">返回总览</string>
+    <string name="qs_enter_monica">进入 Monica</string>
+    <string name="qs_done_revisit">完成</string>
+    <string name="qs_expand">展开</string>
+    <string name="qs_collapse">收起</string>
+    <string name="qs_close">关闭</string>
+    <string name="qs_change">更改</string>
+
+    <!-- 步骤短标 -->
+    <string name="qs_chip_welcome">欢迎</string>
+    <string name="qs_chip_preset">预设方案</string>
+    <string name="qs_chip_dock">底部导航</string>
+    <string name="qs_chip_customize">页面微调</string>
+    <string name="qs_chip_security">安全与填充</string>
+    <string name="qs_chip_import">数据导入</string>
+    <string name="qs_chip_ready">总览</string>
 
     <!-- 各步骤标题与副标题 -->
-    <string name="qs_design_step_welcome_title">欢迎使用 Monica</string>
-    <string name="qs_design_step_welcome_revisit_title">随时微调你的 Monica</string>
-    <string name="qs_design_step_welcome_subtitle">先选语言和常用页面，其他设置之后也能调整。</string>
-    <string name="qs_design_step_welcome_revisit_subtitle">已有布局会保留，只有主动应用预设才会替换。</string>
+    <string name="qs_welcome_heading">你的 Monica，由你安排</string>
+    <string name="qs_welcome_revisit_heading">随时微调当前布局</string>
+    <string name="qs_welcome_desc">主密码已设置好。接下来选择页面布局、调整常用入口，并按需接入数据。</string>
+    <string name="qs_welcome_revisit_desc">现有布局会保持不变，直到你主动应用预设。如果只想改某一项，也可以直接跳到总览。</string>
+    <string name="qs_welcome_badge_first">主密码已就绪</string>
+    <string name="qs_welcome_badge_revisit">重新初始化</string>
+    <string name="qs_welcome_reentry_hint">以后可随时在「设置 → 功能拓展 → 重新进行快速初始化」再次打开。</string>
+    <string name="qs_welcome_jump_summary">直接查看总览</string>
+    <string name="qs_welcome_pillar_preset">布局预设</string>
+    <string name="qs_welcome_pillar_dock">底栏排序</string>
+    <string name="qs_welcome_pillar_pages">页面与配色</string>
+    <string name="qs_welcome_pillar_security">安全与导入</string>
 
-    <string name="qs_design_step_presets_title">选择一个布局起点</string>
-    <string name="qs_design_step_presets_subtitle">先预览布局，再选择应用或保留现有设置。</string>
+    <string name="qs_step_presets_title">从一套方案开始</string>
+    <string name="qs_step_presets_subtitle">先选布局方向；预设只调整导航和展示方式，不会改动你的数据库。</string>
 
-    <string name="qs_design_step_dock_title">自定义底部导航</string>
-    <string name="qs_design_step_dock_subtitle">按住把手拖动排序，底栏实时更新。</string>
+    <string name="qs_step_dock_title">底部导航栏</string>
+    <string name="qs_step_dock_subtitle">开启需要的页面，按住右侧手柄直接拖动排序，设置入口始终固定。</string>
 
-    <string name="qs_design_step_interface_title">界面与卡片样式</string>
-    <string name="qs_design_step_interface_subtitle">实时预览主题配色、界面密度，以及密码卡片和验证器卡片的展示细节。</string>
+    <string name="qs_step_customize_title">页面微调</string>
+    <string name="qs_step_customize_subtitle">实时切换配色，并只展开当前底栏已启用的页面细节。</string>
 
-    <string name="qs_design_step_protection_title">保护你的密码库</string>
-    <string name="qs_design_step_protection_subtitle">解锁和自动填充都可以之后设置。</string>
+    <string name="qs_step_security_title">安全与自动填充</string>
+    <string name="qs_step_security_subtitle">确认密码库保护状态，并按需开启系统自动填充。</string>
 
-    <string name="qs_design_step_migration_title">迁入已有数据</string>
-    <string name="qs_design_step_migration_subtitle">完全可选。随时可连接 Bitwarden、KeePass 或 WebDAV，或从其他密码管理器导入。</string>
+    <string name="qs_step_import_title">数据导入</string>
+    <string name="qs_step_import_subtitle">接入已有密码库或导入备份，也可以先跳过，直接从空库开始。</string>
 
-    <string name="qs_design_step_review_title">一切准备就绪</string>
-    <string name="qs_design_step_review_revisit_title">当前配置总览</string>
-    <string name="qs_design_step_review_subtitle">确认最终底栏与各项选择，点击任意项即可直接跳回对应步骤调整。</string>
-
-    <!-- 欢迎页 -->
-    <string name="qs_design_welcome_badge_first">快速引导</string>
-    <string name="qs_design_welcome_badge_revisit">重新调整</string>
-    <string name="qs_design_welcome_jump_review">直达配置总览</string>
-    <string name="qs_design_pillar_offline_title">本地优先</string>
-    <string name="qs_design_pillar_offline_desc">数据在设备端加密</string>
-    <string name="qs_design_pillar_modular_title">模块化底栏</string>
-    <string name="qs_design_pillar_modular_desc">只留常用页面</string>
-    <string name="qs_design_pillar_open_title">开放格式</string>
-    <string name="qs_design_pillar_open_desc">支持 KDBX / BW / CSV</string>
+    <string name="qs_step_ready_title">准备就绪</string>
+    <string name="qs_step_ready_revisit_title">当前配置总览</string>
+    <string name="qs_step_ready_subtitle">核对你的最终布局，或点按下方任意条目返回微调。</string>
 
     <!-- 语言选择 -->
-    <string name="qs_design_lang_section_title">界面语言</string>
-    <string name="qs_design_lang_section_subtitle">在此预览中可直接实时切换中英文，也可体验其他语言示例项。</string>
-    <string name="qs_design_lang_system">跟随系统</string>
-    <string name="qs_design_lang_system_sub">使用当前设备语言</string>
-    <string name="qs_design_lang_more">更多示例语言</string>
-    <string name="qs_design_lang_live_badge">实时</string>
-    <string name="qs_design_lang_sample_note">已选择 %1$s 作为示例目标语言。独立设计预览仅内置中英文资源，正式版 Monica 将加载完整多语言翻译。</string>
+    <string name="qs_language_selection">语言选择</string>
+    <string name="qs_lang_system">跟随系统</string>
+    <string name="qs_lang_chinese_expand">展开中文选项</string>
+    <string name="qs_lang_chinese_collapse">收起中文选项</string>
+    <string name="qs_lang_preview_only_note">已选择「%1$s」。当前独立预览仅内置简体中文与英文文案，完整多语言会在正式版 Monica 中加载。</string>
 
-    <!-- 底栏标签 -->
-    <string name="qs_design_tab_vault">密码库</string>
-    <string name="qs_design_tab_vault_short">密码库</string>
-    <string name="qs_design_tab_vault_desc">融合总览卡片与多级文件夹的统一入口</string>
-
-    <string name="qs_design_tab_passwords">密码</string>
-    <string name="qs_design_tab_passwords_short">密码</string>
-    <string name="qs_design_tab_passwords_desc">快速检索与分组筛选的账号密码列表</string>
-
-    <string name="qs_design_tab_authenticator">验证器</string>
-    <string name="qs_design_tab_authenticator_short">验证器</string>
-    <string name="qs_design_tab_authenticator_desc">两步验证码与实时倒计时进度条</string>
-
-    <string name="qs_design_tab_cards">卡包</string>
-    <string name="qs_design_tab_cards_short">卡包</string>
-    <string name="qs_design_tab_cards_desc">银行卡、证件与常用会员卡</string>
-
-    <string name="qs_design_tab_notes">安全笔记</string>
-    <string name="qs_design_tab_notes_short">笔记</string>
-    <string name="qs_design_tab_notes_desc">加密备忘、恢复码与私密草稿</string>
-
-    <string name="qs_design_tab_steam">Steam</string>
-    <string name="qs_design_tab_steam_short">Steam</string>
-    <string name="qs_design_tab_steam_desc">Steam 令牌</string>
-
-    <string name="qs_design_tab_generator">生成器</string>
-    <string name="qs_design_tab_generator_short">生成</string>
-    <string name="qs_design_tab_generator_desc">随机强密码、易记短语与用户名</string>
-
-    <string name="qs_design_tab_send">Send</string>
-    <string name="qs_design_tab_send_short">Send</string>
-    <string name="qs_design_tab_send_desc">阅后即焚的加密文本与文件分享</string>
-
-    <string name="qs_design_tab_settings">设置</string>
-    <string name="qs_design_tab_settings_short">设置</string>
+    <!-- 底栏页签 -->
+    <string name="qs_tab_vault">密码库</string>
+    <string name="qs_tab_vault_short">密码库</string>
+    <string name="qs_tab_passwords">密码</string>
+    <string name="qs_tab_passwords_short">密码</string>
+    <string name="qs_tab_authenticator">验证器</string>
+    <string name="qs_tab_authenticator_short">验证</string>
+    <string name="qs_tab_card_wallet">卡包</string>
+    <string name="qs_tab_card_wallet_short">卡包</string>
+    <string name="qs_tab_generator">生成器</string>
+    <string name="qs_tab_generator_short">生成</string>
+    <string name="qs_tab_notes">笔记</string>
+    <string name="qs_tab_notes_short">笔记</string>
+    <string name="qs_tab_send">发送</string>
+    <string name="qs_tab_send_short">发送</string>
+    <string name="qs_tab_steam">Steam</string>
+    <string name="qs_tab_steam_short">Steam</string>
+    <string name="qs_tab_settings">设置</string>
+    <string name="qs_tab_settings_short">设置</string>
 
     <!-- 预设 -->
-    <string name="qs_design_preset_active_label">当前生效布局</string>
-    <string name="qs_design_preset_custom_name">自定义布局</string>
-    <string name="qs_design_preset_staged_banner">正在预览「%1$s」。点击应用才会替换当前底栏与页面偏好，取消则保留原有编辑。</string>
-    <string name="qs_design_preset_apply_now">立即应用</string>
-    <string name="qs_design_preset_clear">取消选择</string>
-    <string name="qs_design_preset_applied_badge">当前使用</string>
-    <string name="qs_design_preset_selected_badge">待应用</string>
-    <string name="qs_design_preset_tabs_count">%1$d 个内容页 + 设置</string>
+    <string name="qs_preset_bitwarden_preview">Bitwarden · 预览</string>
+    <string name="qs_preset_bitwarden_preview_desc">从密码库概览进入，底栏搭配发送与生成器。</string>
+    <string name="qs_preset_bitwarden_list">Bitwarden · 列表</string>
+    <string name="qs_preset_bitwarden_list_desc">直接进入密码库列表，底栏搭配发送与生成器。</string>
+    <string name="qs_preset_authenticator">验证器专用</string>
+    <string name="qs_preset_authenticator_desc">保留验证器与 Steam，专注动态验证码。</string>
+    <string name="qs_preset_paged">分页管理</string>
+    <string name="qs_preset_paged_desc">密码、验证器、卡包与笔记各用一页。</string>
+    <string name="qs_preset_everyday">日常常用</string>
+    <string name="qs_preset_everyday_desc">密码、验证器与生成器，常用功能随手打开。</string>
+    <string name="qs_preset_minimal">极简密码</string>
+    <string name="qs_preset_minimal_desc">只保留密码与生成器，减少底栏入口。</string>
+    <string name="qs_keep_layout">保留当前布局</string>
+    <string name="qs_keep_layout_desc">沿用已有底栏与页面配置，下一步按需微调。</string>
+    <string name="qs_current_layout">当前布局</string>
+    <string name="qs_presets_hint">所有方案均保留设置入口，适用于本地库、KeePass、Bitwarden 与 MDBX。</string>
+    <string name="qs_preset_badge_active">当前生效</string>
+    <string name="qs_preset_badge_overview">概览首页</string>
+    <string name="qs_preset_badge_list">直接列表</string>
+    <string name="qs_preset_tabs_count">%1$d 个入口 + 设置</string>
+    <string name="qs_preview_dock_label">底部导航预览</string>
 
-    <string name="qs_design_preset_bw_overview_title">Bitwarden 总览</string>
-    <string name="qs_design_preset_bw_overview_desc">密码库总览、Send 和生成器。</string>
-    <string name="qs_design_preset_bw_overview_tag">总览首页</string>
+    <!-- 底栏步骤 -->
+    <string name="qs_dock_visible_pos">显示中 · 第 %1$d 位</string>
+    <string name="qs_dock_visible_with_passkey">显示中 · 第 %1$d 位 · 含通行密钥</string>
+    <string name="qs_dock_hidden">已隐藏</string>
+    <string name="qs_dock_hidden_with_passkey">已隐藏 · 含通行密钥</string>
+    <string name="qs_dock_min_guard">至少保留一个内容入口</string>
+    <string name="qs_dock_settings_kept">固定在末尾 · 始终保留</string>
+    <string name="qs_dock_move_up">上移 %1$s</string>
+    <string name="qs_dock_move_down">下移 %1$s</string>
+    <string name="qs_dock_drag_cd">拖动以调整 %1$s 顺序</string>
+    <string name="qs_dock_passkey_note">通行密钥与验证器共用底部导航入口。</string>
 
-    <string name="qs_design_preset_bw_list_title">Bitwarden 列表</string>
-    <string name="qs_design_preset_bw_list_desc">密码库列表、Send 和生成器。</string>
-    <string name="qs_design_preset_bw_list_tag">高效列表</string>
+    <!-- 页面微调 -->
+    <string name="qs_color_scheme">外观配色</string>
+    <string name="qs_color_scheme_default">默认</string>
+    <string name="qs_color_scheme_ocean_blue">海洋蓝</string>
+    <string name="qs_color_scheme_forest_green">森林绿</string>
+    <string name="qs_color_scheme_sunset_orange">日落橙</string>
+    <string name="qs_color_scheme_grey_style">小黑紫</string>
+    <string name="qs_color_scheme_black_mamba">黑曼巴</string>
 
-    <string name="qs_design_preset_auth_title">验证器优先</string>
-    <string name="qs_design_preset_auth_desc">验证器和 Steam 令牌，快捷进入。</string>
-    <string name="qs_design_preset_auth_tag">2FA 优先</string>
+    <string name="qs_section_vault">密码库页面</string>
+    <string name="qs_section_vault_sub_overview">概览首页</string>
+    <string name="qs_section_vault_sub_list">直接列表</string>
+    <string name="qs_section_vault_sub_hierarchy">分层文件夹</string>
+    <string name="qs_vault_overview">从概览进入密码库</string>
+    <string name="qs_vault_overview_desc">打开密码库时先展示卡片、常用项和分类概览。</string>
+    <string name="qs_vault_hierarchy">密码库分层文件夹布局</string>
+    <string name="qs_vault_hierarchy_desc">按存储源与文件夹层级浏览，文件夹显示在条目前。</string>
+    <string name="qs_vault_preview_overview">概览卡片页</string>
+    <string name="qs_vault_preview_flat">平铺条目列表</string>
+    <string name="qs_vault_preview_folders">文件夹置顶</string>
 
-    <string name="qs_design_preset_paged_title">分页工作台</string>
-    <string name="qs_design_preset_paged_desc">密码、验证器、卡包和笔记各有入口。</string>
-    <string name="qs_design_preset_paged_tag">完整功能</string>
+    <string name="qs_section_password_list">密码列表</string>
+    <string name="qs_quick_access">显示最近/常用快捷入口</string>
+    <string name="qs_quick_filters">显示快捷筛选</string>
+    <string name="qs_category_quick_filters">显示分类快捷筛选</string>
+    <string name="qs_pw_list_sample_recent">最近常用</string>
+    <string name="qs_pw_list_sample_fav">收藏</string>
+    <string name="qs_pw_list_sample_2fa">2FA</string>
+    <string name="qs_pw_list_sample_passkey">通行密钥</string>
+    <string name="qs_pw_list_sample_cat_all">全部</string>
+    <string name="qs_pw_list_sample_cat_work">工作</string>
+    <string name="qs_pw_list_sample_cat_bank">金融</string>
 
-    <string name="qs_design_preset_everyday_title">日常均衡</string>
-    <string name="qs_design_preset_everyday_desc">密码、验证器和生成器。</string>
-    <string name="qs_design_preset_everyday_tag">日常推荐</string>
+    <string name="qs_section_password_card">密码卡片</string>
+    <string name="qs_live_preview">实时预览</string>
+    <string name="qs_show_username">显示用户名</string>
+    <string name="qs_show_website">显示网站</string>
+    <string name="qs_show_bound_authenticator">显示绑定验证器</string>
+    <string name="qs_hide_other_when_authenticator">显示验证器时隐藏其他内容</string>
+    <string name="qs_preview_note_3_fields">卡片上最多显示已选字段中的前 3 项；切换时保留其他既有字段。</string>
+    <string name="qs_pw_extra_fields_kept">已保留既有字段：%1$s</string>
+    <string name="qs_pw_field_app_name">应用名称</string>
+    <string name="qs_pw_field_note_preview">备注摘要</string>
+    <string name="qs_pw_field_updated_at">更新时间</string>
+    <string name="qs_sample_pw_title">GitHub</string>
+    <string name="qs_sample_pw_username">alex.chen</string>
+    <string name="qs_sample_pw_website">github.com</string>
+    <string name="qs_sample_pw_app">GitHub Mobile</string>
+    <string name="qs_sample_pw_note">主开发账号</string>
+    <string name="qs_sample_pw_updated">今天更新</string>
 
-    <string name="qs_design_preset_minimal_title">极简专注</string>
-    <string name="qs_design_preset_minimal_desc">保留密码和生成器，设置始终可用。</string>
-    <string name="qs_design_preset_minimal_tag">轻简模式</string>
+    <string name="qs_section_authenticator_card">验证器卡片</string>
+    <string name="qs_show_issuer">显示发行方</string>
+    <string name="qs_show_account_name">显示账号名</string>
+    <string name="qs_unified_progress_bar">启用统一进度条</string>
+    <string name="qs_smooth_progress_animation">启用平滑进度动画</string>
+    <string name="qs_authenticator_preview_note">验证器卡片按当前字段与进度方式实时展示。</string>
+    <string name="qs_auth_unified_label">顶部统一 30 秒倒计时</string>
+    <string name="qs_sample_auth_issuer">GitHub</string>
+    <string name="qs_sample_auth_account">alex@example.com</string>
+    <string name="qs_seconds_short">%1$d 秒</string>
 
-    <!-- 底部导航编辑 -->
-    <string name="qs_design_dock_preview_title">底栏实时预览</string>
-    <string name="qs_design_dock_preview_hint">点击可试切选中态 · 大字号支持横滑</string>
-    <string name="qs_design_dock_tab_shown">已显示 · 第 %1$d 位</string>
-    <string name="qs_design_dock_tab_hidden">已从底栏隐藏</string>
-    <string name="qs_design_dock_min_guard">保持开启 — 至少需保留一个内容页面</string>
-    <string name="qs_design_dock_move_up">将 %1$s 上移</string>
-    <string name="qs_design_dock_move_down">将 %1$s 下移</string>
-    <string name="qs_design_dock_drag_label">调整%1$s的位置</string>
-    <string name="qs_design_dock_settings_locked">固定保留 · 始终显示在底部导航</string>
-    <string name="qs_design_dock_footer_note">底部导航至少需要保留 1 个内容页面；被隐藏的功能依然可以在设置中进入。</string>
+    <!-- 安全步骤 -->
+    <string name="qs_security_group_vault">密码库保护</string>
+    <string name="qs_security_group_autofill">系统自动填充</string>
+    <string name="qs_master_password">主密码</string>
+    <string name="qs_master_password_set">已设置，可用于解锁和保护密码库</string>
+    <string name="qs_master_password_unset">建议先设置一个主密码</string>
+    <string name="qs_status_set">已设置</string>
+    <string name="qs_status_optional">可选</string>
+    <string name="qs_biometric">生物验证</string>
+    <string name="qs_biometric_desc">通过系统身份验证后开启，使用指纹或面容更快解锁</string>
+    <string name="qs_security_questions">密保问题</string>
+    <string name="qs_security_questions_set">已设置，用于忘记主密码时验证身份</string>
+    <string name="qs_security_questions_unset">可选，设置后忘记主密码时更容易找回</string>
+    <string name="qs_autofill_enable">开启自动填充</string>
+    <string name="qs_autofill_enable_desc">在登录表单里提供账号、密码、卡包与验证器候选。</string>
+    <string name="qs_open_autofill_settings">打开自动填充设置</string>
+    <string name="qs_autofill_hint">如果系统已开启自动填充，直接下一步即可；所有安全项随时可在设置里调整。</string>
 
-    <!-- 界面与卡片 -->
-    <string name="qs_design_ui_theme_section">主题、配色与界面密度</string>
-    <string name="qs_design_ui_theme_mode">深浅模式</string>
-    <string name="qs_design_ui_mode_system">跟随系统</string>
-    <string name="qs_design_ui_mode_light">浅色</string>
-    <string name="qs_design_ui_mode_dark">深色</string>
-    <string name="qs_design_ui_palette">主题配色</string>
-    <string name="qs_design_palette_indigo">鸢尾靛蓝</string>
-    <string name="qs_design_palette_sage">青瓷鼠尾</string>
-    <string name="qs_design_palette_terracotta">暖陶赭石</string>
-    <string name="qs_design_palette_cobalt">矿岩钴蓝</string>
-    <string name="qs_design_palette_plum">暮色紫晶</string>
-    <string name="qs_design_ui_scale">排版密度</string>
-    <string name="qs_design_scale_compact">紧凑</string>
-    <string name="qs_design_scale_standard">标准</string>
-    <string name="qs_design_scale_comfortable">舒展</string>
+    <!-- 数据导入步骤 -->
+    <string name="qs_data_optional">可选。可以现在接入数据库或导入数据，也可以稍后在设置中完成。</string>
+    <string name="qs_import_group_sync">同步与外部密码库</string>
+    <string name="qs_import_group_migrate">迁移与文件导入</string>
+    <string name="qs_import_from_apps">从其他应用导入</string>
+    <string name="qs_import_from_apps_desc">迁移密码与通行密钥，完成后返回初始化。</string>
+    <string name="qs_link_bitwarden">链接到 Bitwarden</string>
+    <string name="qs_link_bitwarden_desc">打开 Bitwarden 同步设置页，连接已有密码库。</string>
+    <string name="qs_link_keepass">链接到 KeePass</string>
+    <string name="qs_link_keepass_desc">打开本地 KeePass 设置页，连接本地 KDBX 密码库。</string>
+    <string name="qs_link_webdav">链接 WebDAV</string>
+    <string name="qs_link_webdav_desc">配置 WebDAV 快照备份，保存你的 Monica 数据。</string>
+    <string name="qs_manual_import">手动文件导入</string>
+    <string name="qs_manual_import_desc">进入导入页面，从本地文件手动导入数据。</string>
+    <string name="qs_go_import">去导入</string>
+    <string name="qs_go_link">去链接</string>
+    <string name="qs_go_setup">去配置</string>
 
-    <string name="qs_design_ui_vault_list_section">密码库与密码列表</string>
-    <string name="qs_design_ui_vault_list_sub">总览视图、多级文件夹与快捷筛选</string>
-    <string name="qs_design_ui_vault_overview">密码库总览卡片</string>
-    <string name="qs_design_ui_vault_overview_sub">在密码库顶部展示分类数量总览</string>
-    <string name="qs_design_ui_vault_hierarchy">层级文件夹浏览</string>
-    <string name="qs_design_ui_vault_hierarchy_sub">按目录树浏览条目，而非单一平铺列表</string>
-    <string name="qs_design_ui_pw_quick_filters">快捷筛选栏</string>
-    <string name="qs_design_ui_pw_quick_filters_sub">一键筛出收藏、含 2FA 或通行密钥的条目</string>
-    <string name="qs_design_ui_pw_category_filters">分类筛选胶囊</string>
-    <string name="qs_design_ui_pw_category_filters_sub">在密码列表上方常驻自定义分类标签</string>
-    <string name="qs_design_ui_pw_quick_access">常用快速访问</string>
-    <string name="qs_design_ui_pw_quick_access_sub">把高频打开的账号置顶便于单手点按</string>
-    <string name="qs_design_ui_tab_hidden_note">提示：部分选项对应当前已隐藏的底栏页面，日后重新开启该页面时会自动生效。</string>
+    <!-- 总览步骤 -->
+    <string name="qs_ready_change_preset">换预设</string>
+    <string name="qs_ready_edit_section">按需返回微调</string>
+    <string name="qs_ready_reentry_title">下次进入方式</string>
+    <string name="qs_ready_reentry_body">设置 → 功能拓展 → 重新进行快速初始化</string>
+    <string name="qs_plus_title">Monica Plus</string>
+    <string name="qs_plus_activated">Monica Plus 已开启</string>
+    <string name="qs_plus_prompt">是否要开启 Monica Plus？</string>
+    <string name="qs_plus_activated_desc">Plus 能力已可用，完成初始化即可继续使用。</string>
+    <string name="qs_plus_prompt_desc">需要 Plus 配色、更多同步或扩展能力？可现在去了解，也可以直接完成。</string>
+    <string name="qs_open_monica_plus">打开 Monica Plus</string>
 
-    <string name="qs_design_ui_pw_card_section">密码卡片样式</string>
-    <string name="qs_design_ui_pw_card_sub">展示字段与卡片内联验证码</string>
-    <string name="qs_design_ui_sample_preview_badge">实时样例</string>
-    <string name="qs_design_ui_pw_fields_label">展示信息</string>
-    <string name="qs_design_field_username">用户名</string>
-    <string name="qs_design_field_website">网址</string>
-    <string name="qs_design_field_notes">备注摘要</string>
-    <string name="qs_design_field_category">分类标签</string>
-    <string name="qs_design_ui_pw_show_totp">卡片直接显示 2FA 验证码</string>
-    <string name="qs_design_ui_pw_show_totp_sub">在关联了验证器的账号卡片内直接查看动态码</string>
-    <string name="qs_design_ui_pw_hide_others_totp">显示验证码时精简其余内容</string>
-    <string name="qs_design_ui_pw_hide_others_totp_sub">隐藏次要行，让动态验证码更醒目易读</string>
-    <string name="qs_design_sample_pw_title">Nordic Cloud 工作台</string>
-    <string name="qs_design_sample_pw_user">alex.chen@example.com</string>
-    <string name="qs_design_sample_pw_url">cloud.example.org</string>
-    <string name="qs_design_sample_pw_note">团队空间 · 已备份硬件密钥恢复码</string>
-    <string name="qs_design_sample_pw_category">工作</string>
-
-    <string name="qs_design_ui_auth_card_section">验证器卡片样式</string>
-    <string name="qs_design_ui_auth_card_sub">验证码信息与倒计时样式</string>
-    <string name="qs_design_ui_auth_fields_label">展示元素</string>
-    <string name="qs_design_auth_field_issuer">服务商</string>
-    <string name="qs_design_auth_field_account">账号</string>
-    <string name="qs_design_auth_field_next">下一组码</string>
-    <string name="qs_design_ui_auth_unified_bar">统一倒计时进度条</string>
-    <string name="qs_design_ui_auth_unified_bar_sub">多张卡片共用同一条清爽的周期进度条</string>
-    <string name="qs_design_ui_auth_smooth">平滑进度过渡</string>
-    <string name="qs_design_ui_auth_smooth_sub">让倒计时条连续顺滑推进，而非逐秒跳格</string>
-    <string name="qs_design_sample_auth_issuer">GitHub</string>
-    <string name="qs_design_sample_auth_account">dev@example.com</string>
-    <string name="qs_design_sample_auth_next">下一组：514 826</string>
-    <string name="qs_design_sample_auth_remaining">18 秒</string>
-
-    <!-- 安全保护 -->
-    <string name="qs_design_protect_status_pill">预览中已就绪 %1$d / 4 项</string>
-    <string name="qs_design_protect_master_title">主密码</string>
-    <string name="qs_design_protect_master_desc">设置用于解锁密码库的主密码。</string>
-    <string name="qs_design_protect_master_set">预览状态：已配置</string>
-    <string name="qs_design_protect_master_unset">尚未设置</string>
-    <string name="qs_design_protect_questions_title">安全问题</string>
-    <string name="qs_design_protect_questions_desc">查看本地恢复选项。</string>
-    <string name="qs_design_protect_biometric_title">生物识别解锁</string>
-    <string name="qs_design_protect_biometric_desc">使用指纹或面部快捷解锁。此处仅作预览开关，不会调用真实 Keystore。</string>
-    <string name="qs_design_protect_autofill_title">Android 系统自动填充</string>
-    <string name="qs_design_protect_autofill_desc">设置如何在其他应用中自动填充密码。</string>
-    <string name="qs_design_status_ready">已就绪</string>
-    <string name="qs_design_status_optional">可选</string>
-    <string name="qs_design_action_configure">去设置</string>
-    <string name="qs_design_action_review">查看</string>
-    <string name="qs_design_action_open_route">打开入口</string>
-
-    <!-- 数据迁移 -->
-    <string name="qs_design_migrate_optional_banner">这一步完全可选：你可以直接从空白本地库开始，之后随时在设置里连接云端或导入数据。</string>
-    <string name="qs_design_migrate_group_sync">连接与同步</string>
-    <string name="qs_design_migrate_group_import">一次性导入</string>
-    <string name="qs_design_migrate_bitwarden_title">Bitwarden</string>
-    <string name="qs_design_migrate_bitwarden_desc">连接官方美区/欧区服务器，或你自建的 Vaultwarden 服务。</string>
-    <string name="qs_design_migrate_keepass_title">KeePass (KDBX)</string>
-    <string name="qs_design_migrate_keepass_desc">打开或创建 KeePass 密码库。</string>
-    <string name="qs_design_migrate_webdav_title">WebDAV 云备份</string>
-    <string name="qs_design_migrate_webdav_desc">配置 WebDAV 备份。</string>
-    <string name="qs_design_migrate_apps_title">从其他应用迁移</string>
-    <string name="qs_design_migrate_apps_desc">按步骤从 Chrome、1Password、Bitwarden、KeePassDX 与验证器迁入。</string>
-    <string name="qs_design_migrate_files_title">从文件手动导入</string>
-    <string name="qs_design_migrate_files_desc">从设备中选择支持的导入文件。</string>
-    <string name="qs_design_status_planned">已计划</string>
-
-    <!-- 总览确认 -->
-    <string name="qs_design_review_layout_section">最终底部导航</string>
-    <string name="qs_design_review_summary_section">已选配置总览</string>
-    <string name="qs_design_review_change">去修改</string>
-    <string name="qs_design_review_lang_theme_title">语言与外观</string>
-    <string name="qs_design_review_dock_title">布局与底部导航</string>
-    <string name="qs_design_review_dock_summary">%1$s · %2$d 个内容页 + 设置</string>
-    <string name="qs_design_review_dock_count">%1$d 个内容页 + 设置</string>
-    <string name="qs_design_review_protect_title">安全保护与自动填充</string>
-    <string name="qs_design_review_protect_none">尚未标记任何保护入口，随时可在设置中补齐</string>
-    <string name="qs_design_review_migrate_title">数据与迁移</string>
-    <string name="qs_design_review_migrate_fresh">从全新本地密码库开始</string>
-    <string name="qs_design_review_migrate_planned">计划接入：%1$s</string>
-    <string name="qs_design_review_plus_title">了解 Monica Plus</string>
-    <string name="qs_design_review_plus_sub">完全自愿 · 核心加密与存储功能永久免费</string>
-    <string name="qs_design_review_plus_body">Monica 坚持免费开源。如果你喜欢这套体验，随时可以在设置里了解自愿支持方式。</string>
-    <string name="qs_design_review_plus_action">了解详情</string>
-
-    <!-- 诚实占位面板 -->
-    <string name="qs_design_sheet_badge">预览占位说明</string>
-    <string name="qs_design_sheet_honest_note">这是设计预览，这里的操作只会更新示例。</string>
-    <string name="qs_design_sheet_destination_label">正式版对应入口</string>
-    <string name="qs_design_sheet_mark_ready">在预览中模拟“已配置”</string>
-    <string name="qs_design_sheet_unmark_ready">重置模拟状态</string>
-    <string name="qs_design_sheet_mark_planned">在总览中标记为“计划接入”</string>
-    <string name="qs_design_sheet_unmark_planned">取消标记</string>
-    <string name="qs_design_sheet_dest_master">主密码设置</string>
-    <string name="qs_design_sheet_dest_questions">安全问题设置</string>
-    <string name="qs_design_sheet_dest_autofill">Android 自动填充设置</string>
-    <string name="qs_design_sheet_dest_bitwarden">Bitwarden 设置</string>
-    <string name="qs_design_sheet_dest_keepass">KeePass 密码库管理</string>
-    <string name="qs_design_sheet_dest_webdav">WebDAV 备份设置</string>
-    <string name="qs_design_sheet_dest_import_apps">从其他应用导入</string>
-    <string name="qs_design_sheet_dest_import_files">从文件导入</string>
-    <string name="qs_design_sheet_dest_plus">Monica Plus</string>
+    <!-- 独立预览诚实说明弹层 -->
+    <string name="qs_preview_sheet_badge">独立设计预览</string>
+    <string name="qs_preview_sheet_dest_label">正式版接入目标</string>
+    <string name="qs_preview_sheet_notice">当前为独立界面预览，不会执行生物识别、修改安全状态、读取文件或联网同步。接入正式版 Monica 后，此处将直接进入原有功能页面并返回向导。</string>
+    <string name="qs_preview_sheet_ack">知道了</string>
+    <string name="qs_route_master_password">主密码设置页（修改 / 重置主密码）</string>
+    <string name="qs_route_biometric">Android 系统生物识别验证（BiometricPrompt）</string>
+    <string name="qs_route_security_questions">密保问题设置页</string>
+    <string name="qs_route_autofill">Monica 自动填充设置页</string>
+    <string name="qs_route_import_apps">从其他应用导入页（密码与通行密钥）</string>
+    <string name="qs_route_bitwarden">Bitwarden 同步设置页</string>
+    <string name="qs_route_keepass">本地 KeePass（KDBX）管理页</string>
+    <string name="qs_route_webdav">WebDAV 快照备份设置页</string>
+    <string name="qs_route_import_files">手动文件导入页</string>
+    <string name="qs_route_monica_plus">Monica Plus 页面</string>
 </resources>

@@ -1,4 +1,54 @@
-plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.plugin.compose' }
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose'
+    alias(productionLibs.plugins.kotlin.serialization)
+}
+
+// Use the app's theme and settings models without including its application or data layer.
+abstract class QuickSetupSourceSync extends Sync {
+    @OutputDirectory abstract DirectoryProperty getGeneratedDirectory()
+}
+
+def productionMain = rootProject.layout.projectDirectory.dir('../../Monica for Android/app/src/main')
+def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSourceSync) {
+    into(generatedDirectory)
+    from(productionMain.dir('java')) {
+        filteringCharset = 'UTF-8'
+        include 'takagi/ru/monica/data/AppSettings.kt',
+            'takagi/ru/monica/data/InterfaceScale.kt',
+            'takagi/ru/monica/data/PaletteTuning.kt',
+            'takagi/ru/monica/data/QuickSetupPreset.kt',
+            'takagi/ru/monica/data/VaultListSort.kt',
+            'takagi/ru/monica/data/VaultOverviewConfig.kt',
+            'takagi/ru/monica/ui/theme/Color.kt',
+            'takagi/ru/monica/ui/theme/CustomColorSchemeGenerator.kt',
+            'takagi/ru/monica/ui/theme/MonetPalette.kt',
+            'takagi/ru/monica/ui/theme/PaletteAdjustment.kt',
+            'takagi/ru/monica/ui/theme/PaletteMotion.kt',
+            'takagi/ru/monica/ui/theme/Theme.kt',
+            'takagi/ru/monica/ui/theme/Type.kt'
+        filesMatching('**/MonetPalette.kt') {
+            filter { line ->
+                line == 'import takagi.ru.monica.R' ? 'import design.monica.details.R' : line
+            }
+        }
+    }
+}
+def copyQuickSetupResources = tasks.register('copyQuickSetupResources', QuickSetupSourceSync) {
+    into(generatedDirectory)
+    // MonetPalette references these titles even though the wizard only offers its six original choices.
+    from(productionMain.file('res/values/strings.xml')) {
+        into('values')
+        rename { 'production_monet_titles.xml' }
+        filteringCharset = 'UTF-8'
+        filter { line ->
+            def value = line.trim()
+            value == '<resources>' || value == '</resources>' ||
+                value ==~ /<string name="(water_lilies|impression_sunrise|japanese_bridge|haystacks|rouen_cathedral|parliament_fog)_scheme">.*<\/string>/ ? line : null
+        }
+    }
+}
+
 android {
     namespace 'design.monica.details'
     compileSdk 37
@@ -12,6 +62,11 @@ android {
     buildFeatures { compose true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
 }
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    variant.sources.kotlin.addGeneratedSourceDirectory(copyQuickSetupKotlin) { it.generatedDirectory }
+    variant.sources.res.addGeneratedSourceDirectory(copyQuickSetupResources) { it.generatedDirectory }
+}
+
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11 } }
 dependencies {
     implementation platform('androidx.compose:compose-bom:2026.09.00')
@@ -20,6 +75,9 @@ dependencies {
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'sh.calvin.reorderable:reorderable:3.0.0'
     implementation 'com.google.zxing:core:3.5.3'
+    implementation productionLibs.material
+    implementation productionLibs.materialkolor.utilities
+    implementation productionLibs.kotlinx.serialization.json
     implementation 'androidx.compose.ui:ui-tooling-preview'
     debugImplementation 'androidx.compose.ui:ui-tooling'
 }

@@ -21,7 +21,9 @@ adb shell am start -n design.monica.details.preview20261208/design.monica.detail
 
 ## 快速初始化
 
-独立的 M3 Expressive 七步预览：欢迎与语言、布局预设、底栏编辑、界面与卡片、安全、迁移和总览。选中预设后先看底栏，再决定是否应用。底栏编辑可拖住行尾把手直接换序，屏幕阅读器也可执行上移、下移；“设置”始终固定。总览可打开相应设置并直接返回。安全和迁移入口使用模拟面板，所有设置只保留在预览状态。
+这一版替换前一稿。页面内容以正式向导为准：欢迎与语言、布局预设、底栏、页面微调、安全与自动填充、导入和准备就绪。默认保留当前布局；只有确认后才应用预设。两个 Bitwarden 风格预设的底栏相同，预览区会分别显示密码库总览和列表，它们都能用于其他类型的数据库。底栏可直接拖动行尾把手；设置入口固定。提交布局后还可以从准备页返回编辑，再直接回到准备页。
+
+在构建时引用正式版的 `AppSettings`、`QuickSetupPreset`、主题代码和字体。六套配色沿用向导原有选项，默认跟随 Android 动态色（Android 12 及以上）。界面和可选项使用纯预览状态；安全、自动填充、导入和 Monica Plus 只说明在正式版会打开的页面。语言可以在中文和英文之间实时预览。
 
 安装本工程的 Debug 包后，可直接打开中文浅色方案，或验证窄屏、大字号、深色和再次初始化：
 
@@ -30,7 +32,7 @@ adb shell am start -n design.monica.details.preview20261208/design.monica.detail
 adb shell am start -n design.monica.details.preview20261208/design.monica.details.quicksetup.QuickSetupPreviewActivity --ez dark true --ez revisit true --ef fontScale 1.5 --ei densityDpi 520 --ez reduceMotion true
 ```
 
-预览入口位于 [quicksetup](preview/src/main/java/design/monica/details/quicksetup)，与正式应用的路由、登录、设置存储及导入流程分开。从设计接入正式应用时，应保留生产回调及原有确认规则，并补齐生产语言资源。
+预览入口位于 [quicksetup](preview/src/main/java/design/monica/details/quicksetup)，与正式应用的导航、登录、设置和导入分开。正式版首次向导仍在设置主密码之后。接入时需继续使用正式应用的认证、系统状态和导入回调，并补齐新增文案的翻译。预览测试不代表正式版的退出、冷启动续接或自动检查更新已修复。
 
 ---
 
