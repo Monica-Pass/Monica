@@ -66,7 +66,6 @@ import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.utils.BiometricHelper
 import takagi.ru.monica.utils.ClipboardUtils
 import takagi.ru.monica.utils.PasskeySupportCatalog
-import takagi.ru.monica.utils.PasswordWebsiteCodec
 import takagi.ru.monica.utils.PasswordStrengthAnalyzer
 import takagi.ru.monica.utils.decodeKeePassPathForDisplay
 
@@ -361,10 +360,12 @@ fun PasswordDetailScreen(
             .filterNot { it.title == takagi.ru.monica.data.model.EntryContentFields.ORDER ||
                 takagi.ru.monica.ui.components.EntrySupplementalSpecs.spec(it.title) != null }
     }
+    val selectedFields = frame?.selected?.fields ?: initialSnapshot?.fields.orEmpty()
     val currentBitwardenSnapshotPreview = remember(
         passwordEntry,
         displayPasswords,
-        displayCustomFields
+        displayCustomFields,
+        selectedFields
     ) {
         passwordEntry?.takeIf {
             it.bitwardenVaultId != null && !it.bitwardenCipherId.isNullOrBlank()
@@ -376,7 +377,7 @@ fun PasswordDetailScreen(
                 username = entry.username,
                 password = displayPasswords[entry.id].orEmpty(),
                 totp = entry.authenticatorKey,
-                websites = listOfNotNull(entry.website.takeIf { it.isNotBlank() }),
+                websites = detailWebsiteRules(entry.website, selectedFields).map { it.url },
                 notes = entry.notes,
                 customFields = displayCustomFields.map { field ->
                     BitwardenSyncSnapshotFieldPreview(
@@ -866,7 +867,9 @@ fun PasswordDetailScreen(
                     !displayPasswords[passwordEntry.id].isNullOrBlank() || unavailablePasswordSources[passwordEntry.id] != null
                 }
             }
-            val websiteTargets = remember(entry.website) { normalizeWebsiteUrls(entry.website) }
+            val websiteFields = frame?.fields ?: selectedFields
+            val websites = remember(entry.website, websiteFields) { detailWebsites(detailWebsiteRules(entry.website, websiteFields)) }
+            val primaryWebsite = websites.firstNotNullOfOrNull { it.browserUrl }
             val bindingSummaries = remember(entry.passkeyBindings, boundPasskeys) {
                 val fromField = PasskeyBindingCodec.decodeList(entry.passkeyBindings)
                     .map { binding ->
@@ -932,7 +935,7 @@ fun PasswordDetailScreen(
                 }
                 if (entry.loginType == "WIFI") item("wifi_core") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HeaderSection(entry = entry, iconCardsEnabled = iconCardsEnabled,
+                        HeaderSection(entry = entry, primaryWebsite = primaryWebsite, iconCardsEnabled = iconCardsEnabled,
                             unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy)
                         takagi.ru.monica.ui.components.WifiDetailContent(entry, displayPasswords[entry.id])
                     }
@@ -940,6 +943,7 @@ fun PasswordDetailScreen(
                 if (entry.loginType != "WIFI") item("header") {
                     HeaderSection(
                         entry = entry,
+                        primaryWebsite = primaryWebsite,
                         iconCardsEnabled = iconCardsEnabled,
                         unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy
                     )
@@ -1011,10 +1015,10 @@ fun PasswordDetailScreen(
                     }
                 }
 
-                if (websiteTargets.isNotEmpty()) {
+                if (websites.isNotEmpty()) {
                     item("websites") {
                         WebsiteCard(
-                            websites = websiteTargets,
+                            websites = websites,
                             context = context
                         )
                     }
@@ -1170,7 +1174,7 @@ fun PasswordDetailScreen(
                             hasTwoFactor = detailTotp != null,
                             hasBoundPasskey = boundPasskeys.isNotEmpty() || entry.passkeyBindings.isNotBlank(),
                             passkeyAvailable = isPasskeyAvailableForEntry(
-                                entry = entry,
+                                websites = websites,
                                 signinDomains = passkeySigninDomains,
                                 catalog = passkeySupportCatalog
                             )
@@ -1789,6 +1793,7 @@ internal fun HistoryPasswordConfirmDialog(
 @Composable
 private fun HeaderSection(
     entry: PasswordEntry,
+    primaryWebsite: String?,
     iconCardsEnabled: Boolean,
     unmatchedIconHandlingStrategy: UnmatchedIconHandlingStrategy
 ) {
@@ -1799,9 +1804,9 @@ private fun HeaderSection(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )
-        if (entry.website.isNotEmpty()) {
+        if (primaryWebsite != null) {
             Text(
-                text = entry.website,
+                text = primaryWebsite,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1818,7 +1823,7 @@ private fun HeaderSection(
         ) {
             Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Box(Modifier.padding(8.dp)) {
-                    PasswordDetailIcon(entry, unmatchedIconHandlingStrategy)
+                    PasswordDetailIcon(entry, unmatchedIconHandlingStrategy, primaryWebsite)
                 }
             }
             Column(
@@ -1842,7 +1847,8 @@ private fun HeaderSection(
 @Composable
 internal fun PasswordDetailIcon(
     entry: PasswordEntry,
-    unmatchedIconHandlingStrategy: UnmatchedIconHandlingStrategy
+    unmatchedIconHandlingStrategy: UnmatchedIconHandlingStrategy,
+    primaryWebsite: String?,
 ) {
     val keePassIcon = takagi.ru.monica.ui.icons.rememberKeePassCustomIcon(entry.keepassDatabaseId, entry.keepassEntryUuid,
         enabled = entry.customIconType == takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_NONE)
@@ -1862,18 +1868,17 @@ internal fun PasswordDetailIcon(
     val primaryAppPackageName = entry.primaryLinkedAppPackageName()
     val appIcon = if (
         primaryAppPackageName.isNotBlank() &&
-        !takagi.ru.monica.autofill_ng.ui.isWebAddress(entry.website)
+        primaryWebsite == null
     ) {
         rememberAppIcon(primaryAppPackageName)
     } else null
     val autoMatchedSimpleIcon = rememberAutoMatchedSimpleIcon(
-        website = entry.website,
+        website = primaryWebsite.orEmpty(),
         title = entry.title,
         appPackageName = primaryAppPackageName,
         tintColor = MaterialTheme.colorScheme.primary,
         enabled = keePassIcon == null && entry.customIconType == takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_NONE
     )
-    val primaryWebsite = remember(entry.website) { normalizeWebsiteUrl(entry.website) }
     val favicon = if (!primaryWebsite.isNullOrBlank()) {
         rememberFavicon(
             url = primaryWebsite,
@@ -1935,7 +1940,7 @@ internal fun PasswordDetailIcon(
         shouldShowFallbackSlot(unmatchedIconHandlingStrategy) -> {
             UnmatchedIconFallback(
                 strategy = unmatchedIconHandlingStrategy,
-                primaryText = entry.website,
+                primaryText = primaryWebsite.orEmpty(),
                 secondaryText = entry.title,
                 defaultIcon = Icons.Default.Key,
                 iconSize = 52.dp
@@ -1946,17 +1951,21 @@ internal fun PasswordDetailIcon(
 
 @Composable
 internal fun WebsiteCard(
-    websites: List<String>,
+    websites: List<DetailWebsite>,
     context: Context
 ) {
     DetailSectionLayout(stringResource(R.string.website_url)) {
         websites.forEachIndexed { index, website ->
-            Surface(onClick = { openWebsiteInBrowser(context, website) }, modifier = Modifier.fillMaxWidth(),
+            val target = website.browserUrl
+            Surface(modifier = Modifier.fillMaxWidth().then(
+                if (target != null) Modifier.clip(entryGroupShape(index, websites.size)).clickable { openWebsiteInBrowser(context, target) }
+                else Modifier
+            ),
                 shape = entryGroupShape(index, websites.size), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 ListItem(
-                    headlineContent = { Text(website, style = MaterialTheme.typography.bodyLarge) },
+                    headlineContent = { Text(website.label, style = MaterialTheme.typography.bodyLarge) },
                     leadingContent = { Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.primary) },
-                    trailingContent = { Icon(Icons.Default.OpenInNew, null, Modifier.size(20.dp)) },
+                    trailingContent = if (target != null) ({ Icon(Icons.Default.OpenInNew, null, Modifier.size(20.dp)) }) else null,
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                 )
             }
@@ -2046,15 +2055,12 @@ private fun SecurityStatusChip(
 }
 
 private fun isPasskeyAvailableForEntry(
-    entry: PasswordEntry,
+    websites: List<DetailWebsite>,
     signinDomains: List<String>,
     catalog: PasskeySupportCatalog
 ): Boolean {
-    return normalizeWebsiteUrls(entry.website).any { website ->
-        val host = runCatching {
-            val uri = Uri.parse(if (website.contains("://")) website else "https://$website")
-            uri.host ?: website.substringBefore('/').substringBefore(':')
-        }.getOrDefault(website)
+    return websites.any { website ->
+        val host = website.browserUrl?.let { Uri.parse(it).host } ?: return@any false
         catalog.findMatchingDomain(host, signinDomains) != null
     }
 }
@@ -2489,8 +2495,7 @@ private fun CollapsibleSection(
 // 🔧 辅助函数
 // ============================================
 
-private fun openWebsiteInBrowser(context: Context, website: String) {
-    val target = normalizeWebsiteUrl(website) ?: return
+private fun openWebsiteInBrowser(context: Context, target: String) {
     runCatching {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -2503,14 +2508,6 @@ private fun openWebsiteInBrowser(context: Context, website: String) {
             Toast.LENGTH_SHORT
         ).show()
     }
-}
-
-internal fun normalizeWebsiteUrls(input: String): List<String> {
-    return PasswordWebsiteCodec.normalizeForDisplay(input)
-}
-
-internal fun normalizeWebsiteUrl(input: String): String? {
-    return PasswordWebsiteCodec.normalizeSingleOrNull(input)
 }
 
 private fun buildPasswordStorageInfo(

@@ -61,7 +61,7 @@ class PasswordDetailM3eTest {
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 BasicInfoCard(PasswordEntry(title = "示例账户", username = "example@domain.test", password = "", website = ""),
                     context, true, "Monica Example", null)
-                WebsiteCard(listOf("https://domain.test", "https://accounts.domain.test/recovery"), context)
+                WebsiteCard(detailWebsites(detailWebsiteRules("https://domain.test, https://accounts.domain.test/recovery", emptyList())), context)
                 NotesCard("恢复说明\n这里保留多行文本，内容自然撑开，不截断。")
                 TimeInfoCard("2026/09/30 10:30", "2026/09/30 11:20")
             }

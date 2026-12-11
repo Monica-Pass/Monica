@@ -601,6 +601,50 @@ class KeePassManagementUiTest {
         }
     }
 
+    @Test fun protectedMultilineUrlRevealsSeparateBrowserActions() {
+        Fixture().use { fixture ->
+            val database = fixture.createDatabase()
+            val urls = listOf("https://one.invalid/login", "https://two.invalid/?columns=name,email")
+            val entry = runBlocking {
+                val browser = fixture.model.openNativeBrowser(database.id).getOrThrow()
+                fixture.model.createNativeEntry(database.id, browser.rootGroup.identity.groupUuid, listOf(
+                    KeePassFieldChange("Title", "Website fixture"), KeePassFieldChange("URL", urls.joinToString("\n"), true)
+                ), browser.sourceRevision.sha256).getOrThrow()
+            }
+            assertTrue("Fixture must have a protected URL", requireNotNull(entry.field("URL")).isProtected)
+            show(shell = false) { TestNativeDetail(entry, false) }
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(label(R.string.website_url)))
+            val open = label(R.string.open_link)
+            compose.onAllNodesWithContentDescription(open).assertCountEquals(0)
+            compose.onNodeWithText(urls.last(), useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithContentDescription(label(R.string.show)).performSemanticsAction(SemanticsActions.OnClick)
+            val started = mutableListOf<android.content.Intent>()
+            val monitor = object : android.app.Instrumentation.ActivityMonitor() {
+                override fun onStartActivity(intent: android.content.Intent): android.app.Instrumentation.ActivityResult {
+                    started += android.content.Intent(intent)
+                    return android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null)
+                }
+            }
+            val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            instrumentation.addMonitor(monitor)
+            try {
+                compose.onAllNodesWithContentDescription(open).assertCountEquals(2)
+                urls.forEachIndexed { index, url ->
+                    compose.onNodeWithText(url, useUnmergedTree = true).assertExists()
+                    compose.onAllNodesWithContentDescription(open)[index]
+                        .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+                }
+                compose.runOnIdle {
+                    assertEquals(urls, started.map { it.dataString })
+                    assertTrue(started.all { it.action == android.content.Intent.ACTION_VIEW })
+                }
+                val stored = runBlocking { fixture.model.openNativeBrowser(database.id).getOrThrow().entry(entry.identity)!!.field("URL")!! }
+                assertTrue(stored.isProtected)
+                assertEquals(urls.joinToString("\n"), stored.rawValue)
+            } finally { instrumentation.removeMonitor(monitor) }
+        }
+    }
+
     @Test fun nativeDetailRefreshesResolvedFieldsForTheSameUuidAtLargeFont() {
         fontScale.floatValue = 1.8f
         frameWidth.value = 320.dp

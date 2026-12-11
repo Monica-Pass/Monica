@@ -74,7 +74,7 @@ class KeePassCustomIconUiTest {
                 compose.setContent { MonicaTheme { Column {
                     PasswordEntryCard(row, onClick = {}, iconCardsEnabled = true)
                     MultiPasswordEntryCard(listOf(row), onClick = {}, iconCardsEnabled = true)
-                    PasswordDetailIcon(row, UnmatchedIconHandlingStrategy.DEFAULT_ICON)
+                    PasswordDetailIcon(row, UnmatchedIconHandlingStrategy.DEFAULT_ICON, primaryWebsite = null)
                     VaultItemIcon(row.website, row.title, "", row.customIconType, row.customIconValue, Icons.Default.Key,
                         keepassDatabaseId = id, keepassEntryUuid = row.keepassEntryUuid)
                     OverviewItemRow(buildVaultV2PasswordItems(listOf(row)).single(), androidx.compose.foundation.shape.RoundedCornerShape(12.dp),

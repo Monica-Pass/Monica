@@ -19,17 +19,6 @@ object PasswordWebsiteCodec {
             .joinToString(", ")
     }
 
-    fun normalizeForDisplay(input: String): List<String> {
-        return parse(input)
-            .filter { it.isNotBlank() }
-            .map(::normalizeSingle)
-            .distinct()
-    }
-
-    fun normalizeSingleOrNull(input: String): String? {
-        return normalizeForDisplay(input).firstOrNull()
-    }
-
     fun normalizeForKey(value: String): String {
         val raw = value.trim()
         if (raw.isEmpty()) return ""
@@ -41,13 +30,4 @@ object PasswordWebsiteCodec {
             .trimEnd('/')
     }
 
-    fun normalizeSingle(value: String): String {
-        return if (value.startsWith("http://", ignoreCase = true) ||
-            value.startsWith("https://", ignoreCase = true)
-        ) {
-            value
-        } else {
-            "https://$value"
-        }
-    }
 }

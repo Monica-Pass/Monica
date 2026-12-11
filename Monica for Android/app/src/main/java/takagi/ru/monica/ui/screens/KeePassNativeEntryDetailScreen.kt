@@ -341,22 +341,29 @@ internal fun NativeEntryDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             standardFields.forEach { field ->
-                                NativeDetailFieldRow(
-                                    field = field,
-                                    label = nativeEntryDetailLabel(field.slot),
-                                    revealed = field.id in revealedIds,
-                                    onReveal = {
-                                        revealedIds = if (field.id in revealedIds) revealedIds - field.id else revealedIds + field.id
-                                    },
-                                    onCopy = { copyValue(field.value, copyLabel) },
-                                    onOpen = if (field.slot == NativeEntryStandardSlot.URL) {
-                                        {
-                                            runCatching {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(field.value)))
-                                            }
-                                        }
-                                    } else null,
-                                )
+                                val revealed = field.id in revealedIds
+                                val isUrl = field.slot == NativeEntryStandardSlot.URL
+                                val urls = remember(field) { if (isUrl) legacyWebsiteValues(field.value) else emptyList() }
+                                val split = urls.size > 1 && (!field.protected || revealed)
+                                val values = if (split) urls else listOf(field.value)
+                                values.forEach { value ->
+                                    val target = when {
+                                        !isUrl -> null
+                                        split -> browserWebsite(value)
+                                        urls.size > 1 -> null // Reveal the protected field before choosing a link.
+                                        else -> urls.singleOrNull() // Preserve native single-URI handlers.
+                                    }
+                                    NativeDetailFieldRow(
+                                        field = field.copy(value = value),
+                                        label = nativeEntryDetailLabel(field.slot),
+                                        revealed = revealed,
+                                        onReveal = { revealedIds = if (revealed) revealedIds - field.id else revealedIds + field.id },
+                                        onCopy = { copyValue(value, copyLabel) },
+                                        onOpen = if (target == null) null else ({
+                                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
+                                        }),
+                                    )
+                                }
                             }
                         }
                     }

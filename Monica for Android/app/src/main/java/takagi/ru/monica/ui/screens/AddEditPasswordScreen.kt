@@ -6331,7 +6331,7 @@ private fun getSsoProviderIcon(providerName: String): ImageVector {
 }
 
 private fun parsePasswordWebsiteUrls(rawValue: String): List<String> {
-    return PasswordWebsiteCodec.parse(rawValue)
+    return legacyWebsiteValues(rawValue).ifEmpty { listOf("") }
 }
 
 private fun encodePasswordWebsiteUrls(urls: List<String>): String {
