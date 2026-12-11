@@ -8,4 +8,5 @@
     <string name="kp_list_unlock_help">Bu veritabanını kayıtlı kimlik bilgileriyle açmak için Monica ana şifrenizi doğrulayın.</string>
     <string name="kp_list_auth_failed">Doğrulama başarısız oldu veya zaman aşımına uğradı. Lütfen tekrar deneyin.</string>
     <string name="kp_list_loading_databases">Yükleniyor… · %1$d kasaları</string>
+    <string name="kp_list_reselect_folder">Klasör belirlenemedi. Veritabanına dönüp klasörü yeniden seçin.</string>
 </resources>

@@ -2147,12 +2147,18 @@ fun VaultV2Pane(
 			else -> CategoryFilter.All
 		}
 	}
+	val selectedKeePassGroupsFlow = remember(localKeePassViewModel, selectedKeePassDatabaseId, showOverview) {
+		if (showOverview) flowOf(emptyList())
+		else selectedKeePassDatabaseId?.let(localKeePassViewModel::getGroups) ?: flowOf(emptyList())
+	}
+	val selectedKeePassGroups = key(selectedKeePassDatabaseId) { selectedKeePassGroupsFlow.collectAsState(initial = emptyList()).value }
 	val pathBreadcrumbs = rememberVaultV2AsyncComputed(
 		vaultRemarks,
 		breadcrumbCategoryFilter,
 		quickFolderCurrentPath,
 		quickFolderNodeByPath,
 		keepassDatabases,
+		selectedKeePassGroups,
 		bitwardenVaults,
 		selectedBitwardenFolders,
 		selectedMdbxFolders,
@@ -2169,6 +2175,7 @@ fun VaultV2Pane(
 			quickFolderNodeByPath = quickFolderNodeByPath,
 			quickFolderRootFilter = breadcrumbRootFilter,
 			keepassDatabases = keepassDatabases,
+			keepassGroups = selectedKeePassGroups,
 			mdbxDatabases = mdbxDatabases,
 			selectedMdbxFolders = selectedMdbxFolders,
 			bitwardenVaults = bitwardenVaults,
@@ -2232,11 +2239,6 @@ fun VaultV2Pane(
 			}
 		}
 	}
-	val selectedKeePassGroupsFlow = remember(localKeePassViewModel, selectedKeePassDatabaseId, showOverview) {
-		if (showOverview) flowOf(emptyList())
-		else selectedKeePassDatabaseId?.let(localKeePassViewModel::getGroups) ?: flowOf(emptyList())
-	}
-	val selectedKeePassGroups = key(selectedKeePassDatabaseId) { selectedKeePassGroupsFlow.collectAsState(initial = emptyList()).value }
 	val quickFilterVisibleTypes = remember {
 		resolvePasswordPageVisibleTypes(
 			aggregateEnabled = true,

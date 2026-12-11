@@ -8,4 +8,5 @@
     <string name="kp_list_unlock_help">Potwierdź hasło główne Monica, aby otworzyć tę bazę danych za pomocą zapisanych danych uwierzytelniających.</string>
     <string name="kp_list_auth_failed">Weryfikacja nie powiodła się lub przekroczono limit czasu. Spróbuj ponownie.</string>
     <string name="kp_list_loading_databases">Wczytywanie… · %1$d baz</string>
+    <string name="kp_list_reselect_folder">Nie udało się rozpoznać folderu. Wróć do bazy danych i wybierz go ponownie.</string>
 </resources>

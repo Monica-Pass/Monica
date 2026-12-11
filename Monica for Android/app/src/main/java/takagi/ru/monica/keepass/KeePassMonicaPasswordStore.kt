@@ -463,9 +463,16 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val snapshot = snapshots.value[scope.databaseId] ?: return false
         val identity = identities[row.id] ?: return false
         val record = snapshot.browser.entriesByIdentity[identity]?.singleOrNull() ?: return false
-        val group = scope.initialGroup(snapshot.browser)
+        val group = scope.resolveGroup(snapshot.browser)?.identity ?: return false
         !record.isInRecycleBin && record.parentGroup in snapshot.browser.descendantGroupIdentities(group) &&
             (!scope.starred || row.isFavorite) && (!scope.uncategorized || record.parentGroup == snapshot.browser.rootGroup.identity)
+    }
+
+    /** The portable passkey row has only a path; its native entry carries the actual parent UUID. */
+    fun passkeysInGroup(snapshot: Snapshot, group: KeePassNativeGroupIdentity): List<PasskeyEntry> = synchronized(this) {
+        snapshot.passkeys.filter { row ->
+            passkeyIdentities[row.id]?.let { snapshot.browser.entriesByIdentity[it]?.singleOrNull()?.parentGroup } == group
+        }
     }
 
     fun fields(id: Long): List<CustomField> = synchronized(this) {

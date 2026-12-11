@@ -8,4 +8,5 @@
     <string name="kp_list_unlock_help">Verifica la password principale di Monica per aprire questo database con le credenziali salvate.</string>
     <string name="kp_list_auth_failed">Verifica non riuscita o tempo scaduto. Riprova.</string>
     <string name="kp_list_loading_databases">Caricamento… · %1$d archivi</string>
+    <string name="kp_list_reselect_folder">Impossibile identificare la cartella. Torna al database e selezionala di nuovo.</string>
 </resources>

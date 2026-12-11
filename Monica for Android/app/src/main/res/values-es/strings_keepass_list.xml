@@ -8,4 +8,5 @@
     <string name="kp_list_unlock_help">Verifica tu contraseña maestra de Monica para abrir esta base de datos con las credenciales guardadas.</string>
     <string name="kp_list_auth_failed">La verificación falló o agotó el tiempo de espera. Inténtalo de nuevo.</string>
     <string name="kp_list_loading_databases">Cargando… · %1$d bases</string>
+    <string name="kp_list_reselect_folder">No se pudo identificar la carpeta. Vuelve a la base de datos y selecciónala de nuevo.</string>
 </resources>

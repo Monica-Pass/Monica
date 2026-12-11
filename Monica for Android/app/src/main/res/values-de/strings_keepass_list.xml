@@ -8,4 +8,5 @@
     <string name="kp_list_unlock_help">Bestätige dein Monica-Hauptpasswort, um diese Datenbank mit den gespeicherten Zugangsdaten zu öffnen.</string>
     <string name="kp_list_auth_failed">Überprüfung fehlgeschlagen oder Zeitlimit überschritten. Bitte erneut versuchen.</string>
     <string name="kp_list_loading_databases">Laden… · %1$d Datenbanken</string>
+    <string name="kp_list_reselect_folder">Der Ordner konnte nicht eindeutig zugeordnet werden. Kehre zur Datenbank zurück und wähle ihn erneut aus.</string>
 </resources>

@@ -8,4 +8,5 @@
     <string name="kp_list_unlock_help">Verifikasi kata sandi utama Monica Anda untuk membuka database ini dengan kredensial yang disimpannya.</string>
     <string name="kp_list_auth_failed">Verifikasi gagal atau waktu habis. Silakan coba lagi.</string>
     <string name="kp_list_loading_databases">Memuat… · %1$d brankas</string>
+    <string name="kp_list_reselect_folder">Folder tidak dapat dikenali. Kembali ke basis data lalu pilih folder lagi.</string>
 </resources>

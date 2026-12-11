@@ -8,4 +8,5 @@
     <string name="kp_list_unlock_help">تحقق من كلمة المرور الرئيسية Monica لفتح قاعدة البيانات هذه ببيانات الاعتماد المحفوظة الخاصة بها.</string>
     <string name="kp_list_auth_failed">فشل التحقق أو انتهت مهلته. يرجى المحاولة مرة أخرى.</string>
     <string name="kp_list_loading_databases">جاري التحميل... · خزائن %1$d</string>
+    <string name="kp_list_reselect_folder">تعذّر تحديد المجلد. ارجع إلى قاعدة البيانات واختره من جديد.</string>
 </resources>

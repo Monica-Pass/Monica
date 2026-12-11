@@ -8,4 +8,5 @@
     <string name="kp_list_unlock_help">Verify your Monica master password to open this database with its saved credentials.</string>
     <string name="kp_list_auth_failed">Verification failed or timed out. Please try again.</string>
     <string name="kp_list_loading_databases">Loading… · %1$d vaults</string>
+    <string name="kp_list_reselect_folder">This folder could not be identified. Return to the database and select it again.</string>
 </resources>

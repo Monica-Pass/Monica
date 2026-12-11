@@ -12,19 +12,26 @@ internal data class KeePassPasswordNativeScope(
     val uncategorized: Boolean = false,
     val passwordsOnly: Boolean = true,
 ) {
-    fun initialGroup(browser: KeePassNativeBrowserSnapshot): KeePassNativeGroupIdentity {
-        require(browser.databaseId == databaseId)
-        if (groupUuid != null) {
-            val identity = KeePassNativeGroupIdentity(databaseId, UUID.fromString(groupUuid))
-            require(browser.groupsByIdentity[identity]?.size == 1) { "KeePass group is missing or ambiguous" }
-            return identity
+    /** A saved selection may outlive a file revision; only an unscoped database selects the root. */
+    fun resolveGroup(browser: KeePassNativeBrowserSnapshot): KeePassNativeGroupRecord? {
+        if (browser.databaseId != databaseId) return null
+        val identity = when {
+            groupUuid != null -> {
+                val uuid = try { UUID.fromString(groupUuid) } catch (_: IllegalArgumentException) { return null }
+                if (!uuid.toString().equals(groupUuid, ignoreCase = true)) return null
+                KeePassNativeGroupIdentity(databaseId, uuid)
+            }
+            groupPath == null -> browser.rootGroup.identity
+            groupPath.isBlank() -> return null
+            else -> browser.uniqueGroupsByReadPath[groupPath]?.identity ?: return null
         }
-        if (!groupPath.isNullOrBlank()) {
-            return browser.groups.singleOrNull { it.legacyPath == groupPath }?.identity
-                ?: error("KeePass group is missing or ambiguous")
-        }
-        return browser.rootGroup.identity
+        return browser.groupsByIdentity[identity]?.singleOrNull()
     }
+
+    fun initialGroup(browser: KeePassNativeBrowserSnapshot): KeePassNativeGroupIdentity =
+        checkNotNull(resolveGroup(browser)?.takeIf { groupUuid != null || groupPath == null || it.legacyPath == groupPath }) {
+            "KeePass group is missing or ambiguous"
+        }.identity
 
     fun entries(
         browser: KeePassNativeBrowserSnapshot,

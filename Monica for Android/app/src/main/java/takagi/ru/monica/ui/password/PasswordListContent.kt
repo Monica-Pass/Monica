@@ -361,6 +361,25 @@ fun PasswordListContent(
     val coroutineScope = rememberCoroutineScope()
     val sharedPasswordEntries by viewModel.passwordEntries.collectAsState()
     val nativeListRead = rememberKeePassListRead(nativeScope?.databaseId, viewModel, localKeePassViewModel)
+    val folderFilter = nativeFilter as? CategoryFilter.KeePassGroupFilter
+    val snapshot = nativeListRead.snapshot
+    val selectedGroup = remember(folderFilter, snapshot) {
+        if (folderFilter != null && snapshot != null) nativeScope?.resolveGroup(snapshot.browser) else null
+    }
+    if (folderFilter != null && snapshot != null && selectedGroup == null) {
+        LaunchedEffect(folderFilter) {
+            onSelectionModeChange(false, 0, {}, {}, null, null, null, {})
+            onBackToTopVisibilityChange(false)
+        }
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.kp_list_reselect_folder), style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = takagi.ru.monica.ui.haptic.hapticClick {
+                viewModel.setCategoryFilter(CategoryFilter.KeePassDatabase(folderFilter.databaseId))
+            }) { Text(stringResource(R.string.move_folder_database_root_target)) }
+        }
+        return
+    }
     val nativeSearch by viewModel.searchQuery.collectAsState()
     val nativeRows = key(nativeListRead.snapshot, nativeScope, nativeSearch) {
         produceState<List<PasswordEntry>?>(null) {
@@ -377,7 +396,7 @@ fun PasswordListContent(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val categories by viewModel.categories.collectAsState()
     val categoriesReady by viewModel.categoriesReady.collectAsState()
-    val currentFilter by viewModel.categoryFilter.collectAsState()
+    val currentFilter = nativeFilter
     val isAuthenticated by viewModel.isAuthenticated.collectAsState()
     val aggregateRetainedStateViewModel: PasswordAggregateRetainedStateViewModel = viewModel()
     LaunchedEffect(isAuthenticated) {
@@ -396,15 +415,22 @@ fun PasswordListContent(
     val mdbxDatabasesLoaded by remember(mdbxViewModel) {
         mdbxViewModel?.allDatabasesLoaded ?: kotlinx.coroutines.flow.flowOf(true)
     }.collectAsState(initial = mdbxViewModel == null)
+    // Supplementary items in a folder are direct children; paths alone can also name its sibling.
+    val aggregateSnapshot = remember(snapshot, selectedGroup) {
+        if (snapshot == null || selectedGroup == null) snapshot else snapshot.copy(
+            secureItems = snapshot.secureItems.filter { it.keepassGroupUuid == selectedGroup.identity.groupUuid.toString() },
+            passkeys = viewModel.monicaKeePassStore?.passkeysInGroup(snapshot, selectedGroup.identity).orEmpty(),
+        )
+    }
     val aggregateUiState = rememberPasswordAggregateUiState(
         aggregateConfig = aggregateConfig,
         searchQuery = searchQuery,
-        currentFilter = currentFilter,
+        currentFilter = selectedGroup?.let { CategoryFilter.KeePassDatabase(it.identity.databaseId) } ?: currentFilter,
         localCategoryIdsInScope = localCategoryIdsInScope,
         appSettings = appSettings,
         retainedState = aggregateRetainedStateViewModel.retainedState,
         useNativeSource = nativeScope != null,
-        nativeSnapshot = nativeListRead.snapshot,
+        nativeSnapshot = aggregateSnapshot,
     )
     val fastScrollRequestKey by viewModel.fastScrollRequestKey.collectAsState()
     val quickStatusTransferState by PasswordBatchTransferProgressTracker.progress.collectAsState()

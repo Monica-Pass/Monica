@@ -259,19 +259,7 @@ internal fun rememberPasswordListQuickFolderUiState(
                     }
                 }
 
-                is CategoryFilter.KeePassGroupFilter -> {
-                    val currentPath = filter.groupPath.trim('/').trim()
-                    if (currentPath.isBlank()) {
-                        null
-                    } else {
-                        val parentPath = currentPath.substringBeforeLast('/', missingDelimiterValue = "")
-                        if (parentPath.isBlank()) {
-                            CategoryFilter.KeePassDatabase(filter.databaseId)
-                        } else {
-                            CategoryFilter.KeePassGroupFilter(filter.databaseId, parentPath)
-                        }
-                    }
-                }
+                is CategoryFilter.KeePassGroupFilter -> keepassParentFilter(filter, keepassGroupsForSelectedDb)
 
                 is CategoryFilter.BitwardenFolderFilter -> {
                     CategoryFilter.BitwardenVault(filter.vaultId)
@@ -407,6 +395,7 @@ internal fun rememberPasswordListQuickFolderUiState(
         quickFolderNodeByPath,
         quickFolderRootFilter,
         keepassDatabases,
+        keepassGroupsForSelectedDb,
         mdbxDatabases,
         bitwardenVaults,
         selectedBitwardenFolders,
@@ -423,6 +412,7 @@ internal fun rememberPasswordListQuickFolderUiState(
             quickFolderNodeByPath = quickFolderNodeByPath,
             quickFolderRootFilter = quickFolderRootFilter,
             keepassDatabases = keepassDatabases,
+            keepassGroups = keepassGroupsForSelectedDb,
             mdbxDatabases = mdbxDatabases,
             selectedMdbxFolders = selectedMdbxFolders,
             bitwardenVaults = bitwardenVaults,

@@ -6,6 +6,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.Category
 import takagi.ru.monica.data.isMonicaLocalCategory
 import takagi.ru.monica.repository.MdbxStoredFolderEntry
+import takagi.ru.monica.ui.vaultv2.KeePassFolderHierarchy
 import takagi.ru.monica.utils.KeePassGroupInfo
 import takagi.ru.monica.utils.decodeKeePassPathForDisplay
 import takagi.ru.monica.viewmodel.CategoryFilter
@@ -200,7 +201,7 @@ internal fun buildQuickFolderShortcuts(
 
     when (val filter = currentFilter) {
         is CategoryFilter.KeePassDatabase -> {
-            shortcuts += buildKeePassDatabaseQuickFolderShortcuts(
+            shortcuts += buildKeePassGroupQuickFolderShortcuts(
                 context = context,
                 databaseId = filter.databaseId,
                 keepassGroups = keepassGroupsForSelectedDb,
@@ -211,14 +212,9 @@ internal fun buildQuickFolderShortcuts(
 
         is CategoryFilter.KeePassGroupFilter -> {
             val databaseId = filter.databaseId
-            val currentPath = filter.groupPath.trim('/').trim()
-            val parentPath = currentPath.substringBeforeLast('/', missingDelimiterValue = "")
+            val currentPath = filter.groupPath
             if (includeBackNavigation) {
-                val backTarget = if (parentPath.isBlank()) {
-                    CategoryFilter.KeePassDatabase(databaseId)
-                } else {
-                    CategoryFilter.KeePassGroupFilter(databaseId, parentPath)
-                }
+                val backTarget = keepassParentFilter(filter, keepassGroupsForSelectedDb)
                 shortcuts += PasswordQuickFolderShortcut(
                     key = "back_keepass_${databaseId}_$currentPath",
                     title = context.getString(R.string.password_list_quick_folder_back),
@@ -232,6 +228,7 @@ internal fun buildQuickFolderShortcuts(
                 context = context,
                 databaseId = databaseId,
                 currentPath = currentPath,
+                currentUuid = filter.groupUuid,
                 keepassGroups = keepassGroupsForSelectedDb,
                 allPasswords = quickFolderSourceEntries,
                 isSearchActive = isSearchActive
@@ -411,7 +408,7 @@ internal fun buildCategoryMenuFolderShortcuts(
 
     when (val filter = currentFilter) {
         is CategoryFilter.KeePassDatabase -> {
-            shortcuts += buildKeePassDatabaseQuickFolderShortcuts(
+            shortcuts += buildKeePassGroupQuickFolderShortcuts(
                 context = context,
                 databaseId = filter.databaseId,
                 keepassGroups = keepassGroupsForSelectedDb,
@@ -421,13 +418,8 @@ internal fun buildCategoryMenuFolderShortcuts(
         }
 
         is CategoryFilter.KeePassGroupFilter -> {
-            val currentPath = filter.groupPath.trim('/').trim()
-            val parentPath = currentPath.substringBeforeLast('/', missingDelimiterValue = "")
-            val backTarget = if (parentPath.isBlank()) {
-                CategoryFilter.KeePassDatabase(filter.databaseId)
-            } else {
-                CategoryFilter.KeePassGroupFilter(filter.databaseId, parentPath)
-            }
+            val currentPath = filter.groupPath
+            val backTarget = keepassParentFilter(filter, keepassGroupsForSelectedDb)
             shortcuts += PasswordQuickFolderShortcut(
                 key = "menu_back_keepass_${filter.databaseId}_$currentPath",
                 title = context.getString(R.string.password_list_quick_folder_back),
@@ -440,6 +432,7 @@ internal fun buildCategoryMenuFolderShortcuts(
                 context = context,
                 databaseId = filter.databaseId,
                 currentPath = currentPath,
+                currentUuid = filter.groupUuid,
                 keepassGroups = keepassGroupsForSelectedDb,
                 allPasswords = menuSourceEntries,
                 isSearchActive = isSearchActive
@@ -561,6 +554,7 @@ internal fun buildQuickFolderBreadcrumbs(
     selectedBitwardenFolders: List<takagi.ru.monica.data.bitwarden.BitwardenFolder>,
     categories: List<Category>,
     vaultRemarks: Map<String, String> = emptyMap(),
+    keepassGroups: List<KeePassGroupInfo> = emptyList(),
 ): List<PasswordQuickFolderBreadcrumb> {
     if (!quickFolderPathBannerEnabledForCurrentFilter || !currentFilter.supportsQuickFolderBreadcrumbs()) {
         return emptyList()
@@ -645,16 +639,14 @@ internal fun buildQuickFolderBreadcrumbs(
         is CategoryFilter.KeePassDatabase -> Unit
 
         is CategoryFilter.KeePassGroupFilter -> {
-            var cumulative = ""
-            val parts = filter.groupPath.split("/").filter { it.isNotBlank() }
-            parts.forEachIndexed { index, part ->
-                cumulative = if (cumulative.isBlank()) part else "$cumulative/$part"
-                crumbs += PasswordQuickFolderBreadcrumb(
-                    key = "keepass_path_${filter.databaseId}_$cumulative",
-                    title = decodeKeePassPathForDisplay(part),
-                    targetFilter = CategoryFilter.KeePassGroupFilter(filter.databaseId, cumulative),
-                    isCurrent = index == parts.lastIndex
-                )
+            val chain = KeePassFolderHierarchy(keepassGroups).lineage(filter.groupPath, filter.groupUuid)
+            if (chain.isEmpty()) {
+                crumbs += PasswordQuickFolderBreadcrumb("keepass_current_${filter.databaseId}",
+                    decodeKeePassPathForDisplay(filter.groupPath), filter, true)
+            } else chain.forEachIndexed { index, group ->
+                crumbs += PasswordQuickFolderBreadcrumb("keepass_path_${filter.databaseId}_${group.uuid ?: group.path}",
+                    group.name, CategoryFilter.KeePassGroupFilter(filter.databaseId, group.path, group.uuid),
+                    index == chain.lastIndex)
             }
         }
 
@@ -707,29 +699,24 @@ private fun appendRootDatabaseShortcuts(
 ) {
     if (currentFilter !is CategoryFilter.All) return
 
-    val keepassGroups = quickFolderSourceEntries
-        .asSequence()
-        .mapNotNull { entry ->
-            val databaseId = entry.keepassDatabaseId
-            val groupPath = entry.keepassGroupPath?.trim()?.takeIf { it.isNotBlank() }
-            if (databaseId != null && groupPath != null) databaseId to groupPath else null
-        }
-        .groupingBy { it }
-        .eachCount()
-        .toList()
-        .sortedWith(compareBy({ it.first.first }, { it.first.second }))
+    val keepassGroups = quickFolderSourceEntries.asSequence()
+        .filter { it.keepassDatabaseId != null && !it.keepassGroupPath.isNullOrBlank() }
+        .groupBy { row -> row.keepassDatabaseId to (row.keepassGroupUuid?.let { "uuid:$it" } ?: "path:${row.keepassGroupPath}") }
+        .values.sortedWith(compareBy({ it.first().keepassDatabaseId }, { it.first().keepassGroupPath }, { it.first().keepassGroupUuid }))
 
-    keepassGroups.forEach { (key, count) ->
-        val databaseId = key.first
-        val groupPath = key.second
+    keepassGroups.forEach { rows ->
+        val entry = rows.first()
+        val databaseId = requireNotNull(entry.keepassDatabaseId)
+        val groupPath = requireNotNull(entry.keepassGroupPath)
+        val groupUuid = entry.keepassGroupUuid
         val databaseName = keepassDatabases.find { it.id == databaseId }?.name ?: "KeePass"
         shortcuts += PasswordQuickFolderShortcut(
-            key = "keepass_${databaseId}_${groupPath}",
+            key = "keepass_${databaseId}_${groupUuid?.let { "uuid:$it" } ?: "path:$groupPath"}",
             title = decodeKeePassPathForDisplay(groupPath),
             subtitle = context.getString(R.string.legacy_ui_keepass_group_database, databaseName),
             isBack = false,
-            targetFilter = CategoryFilter.KeePassGroupFilter(databaseId, groupPath),
-            passwordCount = count
+            targetFilter = CategoryFilter.KeePassGroupFilter(databaseId, groupPath, groupUuid),
+            passwordCount = rows.size
         )
     }
 
@@ -775,95 +762,42 @@ private fun appendRootDatabaseShortcuts(
     }
 }
 
-internal fun buildKeePassDatabaseQuickFolderShortcuts(
-    context: Context,
-    databaseId: Long,
-    keepassGroups: List<KeePassGroupInfo>,
-    allPasswords: List<takagi.ru.monica.data.PasswordEntry>,
-    isSearchActive: Boolean
-): List<PasswordQuickFolderShortcut> {
-    val groupNameByPath = LinkedHashMap<String, String>()
-    val directChildPaths = linkedSetOf<String>()
-    for (group in keepassGroups) {
-        val path = group.path.trim()
-        if (path.isBlank()) continue
-        groupNameByPath[path] = group.name.trim()
-        if (path.substringBeforeLast('/', missingDelimiterValue = "").isBlank()) {
-            directChildPaths += path
-        }
-    }
-    if (directChildPaths.isEmpty()) return emptyList()
-
-    val subtreeCountByPath = countKeePassSubtreePasswords(databaseId, directChildPaths, allPasswords)
-    return directChildPaths.sorted().mapNotNull { childPath ->
-        val subtreeCount = subtreeCountByPath[childPath] ?: 0
-        if (isSearchActive && subtreeCount <= 0) return@mapNotNull null
-        PasswordQuickFolderShortcut(
-            key = "keepass_${databaseId}_${childPath}",
-            title = groupNameByPath[childPath]?.takeIf { it.isNotBlank() } ?: decodeKeePassPathForDisplay(childPath),
-            subtitle = context.getString(R.string.legacy_ui_keepass_group),
-            isBack = false,
-            targetFilter = CategoryFilter.KeePassGroupFilter(databaseId, childPath),
-            passwordCount = subtreeCount
-        )
-    }
+internal fun keepassParentFilter(filter: CategoryFilter.KeePassGroupFilter, groups: List<KeePassGroupInfo>): CategoryFilter {
+    val parent = KeePassFolderHierarchy(groups).lineage(filter.groupPath, filter.groupUuid).dropLast(1).lastOrNull()
+    return if (parent == null) CategoryFilter.KeePassDatabase(filter.databaseId)
+        else CategoryFilter.KeePassGroupFilter(filter.databaseId, parent.path, parent.uuid)
 }
 
 internal fun buildKeePassGroupQuickFolderShortcuts(
     context: Context,
     databaseId: Long,
-    currentPath: String,
     keepassGroups: List<KeePassGroupInfo>,
     allPasswords: List<takagi.ru.monica.data.PasswordEntry>,
-    isSearchActive: Boolean
+    isSearchActive: Boolean,
+    currentPath: String? = null,
+    currentUuid: String? = null,
 ): List<PasswordQuickFolderShortcut> {
-    val groupNameByPath = LinkedHashMap<String, String>()
-    val directChildPaths = linkedSetOf<String>()
-    for (group in keepassGroups) {
-        val path = group.path.trim()
-        if (path.isBlank()) continue
-        groupNameByPath[path] = group.name.trim()
-        val childParent = path.substringBeforeLast('/', missingDelimiterValue = "")
-        if (childParent == currentPath) directChildPaths += path
+    val hierarchy = KeePassFolderHierarchy(keepassGroups)
+    val children = hierarchy.children(currentPath, currentUuid).filter { hierarchy.resolve(it.path, it.uuid) == it }
+    if (children.isEmpty()) return emptyList()
+    val childByGroup = buildMap {
+        for (child in children) hierarchy.descendants(child).forEach { put(it, child) }
     }
-    if (directChildPaths.isEmpty()) return emptyList()
-
-    val subtreeCountByPath = countKeePassSubtreePasswords(databaseId, directChildPaths, allPasswords)
-    return directChildPaths.sorted().mapNotNull { childPath ->
-        val subtreeCount = subtreeCountByPath[childPath] ?: 0
-        if (isSearchActive && subtreeCount <= 0) return@mapNotNull null
+    val counts = allPasswords.asSequence().filter { it.keepassDatabaseId == databaseId }
+        .mapNotNull { row -> childByGroup[hierarchy.resolve(row.keepassGroupPath, row.keepassGroupUuid)] }
+        .groupingBy { it }.eachCount()
+    return children.sortedBy { it.path }.mapNotNull { child ->
+        val count = counts[child] ?: 0
+        if (isSearchActive && count == 0) return@mapNotNull null
         PasswordQuickFolderShortcut(
-            key = "keepass_${databaseId}_${childPath}",
-            title = groupNameByPath[childPath]?.takeIf { it.isNotBlank() } ?: decodeKeePassPathForDisplay(childPath),
-            subtitle = context.getString(R.string.legacy_ui_keepass_subgroup),
+            key = "keepass_${databaseId}_${child.uuid?.let { "uuid:$it" } ?: "path:${child.path}"}",
+            title = child.name.ifBlank { decodeKeePassPathForDisplay(child.path) },
+            subtitle = context.getString(if (currentPath == null) R.string.legacy_ui_keepass_group else R.string.legacy_ui_keepass_subgroup),
             isBack = false,
-            targetFilter = CategoryFilter.KeePassGroupFilter(databaseId, childPath),
-            passwordCount = subtreeCount
+            targetFilter = CategoryFilter.KeePassGroupFilter(databaseId, child.path, child.uuid),
+            passwordCount = count,
         )
     }
-}
-
-internal fun countKeePassSubtreePasswords(
-    databaseId: Long,
-    childPaths: Set<String>,
-    allPasswords: List<takagi.ru.monica.data.PasswordEntry>
-): Map<String, Int> {
-    val counts = childPaths.associateWith { 0 }.toMutableMap()
-    if (counts.isEmpty()) return counts
-
-    val sortedPaths = childPaths.sortedByDescending { it.length }
-    for (entry in allPasswords) {
-        if (entry.keepassDatabaseId != databaseId) continue
-        val groupPath = entry.keepassGroupPath?.trim().orEmpty()
-        if (groupPath.isBlank()) continue
-
-        val matchPath = sortedPaths.firstOrNull { childPath ->
-            groupPath == childPath || groupPath.startsWith("$childPath/")
-        } ?: continue
-        counts[matchPath] = (counts[matchPath] ?: 0) + 1
-    }
-
-    return counts
 }
 
 internal fun buildMdbxFolderQuickFolderShortcuts(

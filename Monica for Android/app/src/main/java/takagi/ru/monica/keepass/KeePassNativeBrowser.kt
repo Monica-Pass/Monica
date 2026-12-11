@@ -39,6 +39,8 @@ internal data class KeePassNativeBrowserSnapshot(
     /** Optional in-memory membership using the same compatibility classification as the overview. */
     val passwordEntryUuids: Set<UUID>? = null,
 ) {
+    val uniqueGroupsByReadPath by lazy { uniqueKeePassFolderReadPaths(groups) { it.legacyPath } }
+
     fun group(identity: KeePassNativeGroupIdentity): KeePassNativeGroupRecord? =
         groupsByIdentity[identity]?.firstOrNull()
 

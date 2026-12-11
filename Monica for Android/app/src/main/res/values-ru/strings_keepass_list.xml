@@ -8,4 +8,5 @@
     <string name="kp_list_unlock_help">Подтвердите мастер-пароль Monica, чтобы открыть эту базу данных с сохранёнными учётными данными.</string>
     <string name="kp_list_auth_failed">Проверка не удалась или истекло время ожидания. Повторите попытку.</string>
     <string name="kp_list_loading_databases">Загрузка… · %1$d баз</string>
+    <string name="kp_list_reselect_folder">Не удалось определить папку. Вернитесь в базу данных и выберите её снова.</string>
 </resources>

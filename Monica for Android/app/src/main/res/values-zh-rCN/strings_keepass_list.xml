@@ -8,4 +8,5 @@
     <string name="kp_list_unlock_help">验证 Monica 主密码后，使用已保存的凭据打开此数据库。</string>
     <string name="kp_list_auth_failed">验证失败或超时，请重试。</string>
     <string name="kp_list_loading_databases">加载中… · %1$d 个库</string>
+    <string name="kp_list_reselect_folder">无法确定之前选择的文件夹。请返回数据库重新选择。</string>
 </resources>

@@ -8,4 +8,5 @@
     <string name="kp_list_unlock_help">Verifique sua senha mestra do Monica para abrir este banco de dados com as credenciais salvas.</string>
     <string name="kp_list_auth_failed">A verificação falhou ou excedeu o tempo limite. Tente novamente.</string>
     <string name="kp_list_loading_databases">Carregando… · %1$d bases</string>
+    <string name="kp_list_reselect_folder">Não foi possível identificar a pasta. Volte ao banco de dados e selecione-a novamente.</string>
 </resources>
