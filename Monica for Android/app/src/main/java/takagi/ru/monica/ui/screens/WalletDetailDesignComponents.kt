@@ -447,23 +447,25 @@ private fun WalletHeroSpotlightTile(
         null
     }
 
-    PasswordFieldActionMenuHost(
-        state = menu,
-        label = field.label,
-        value = field.copyValue,
-        displayValue = if (field.protected && !visible) FIXED_SINGLE_LINE_MASK else field.value,
-        context = context,
-        includeVisibilityToggle = field.protected,
-        isVisible = visible,
-        onToggleVisibility = onToggleVisibility,
-        onCopy = performCopy,
-    )
-
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
         color = colorScheme.surfaceContainerHigh,
     ) {
+        // Popup emits an anchor Layout node. Keep it inside the tile so the outer
+        // spaced Column / weighted Row still receives exactly one child per tile.
+        PasswordFieldActionMenuHost(
+            state = menu,
+            label = field.label,
+            value = field.copyValue,
+            displayValue = if (field.protected && !visible) FIXED_SINGLE_LINE_MASK else field.value,
+            context = context,
+            includeVisibilityToggle = field.protected,
+            isVisible = visible,
+            onToggleVisibility = onToggleVisibility,
+            onCopy = performCopy,
+        )
+
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -654,18 +656,6 @@ private fun WalletBentoMetricTile(
         else -> colorScheme.primary
     }
 
-    PasswordFieldActionMenuHost(
-        state = menu,
-        label = field.label,
-        value = field.copyValue,
-        displayValue = if (field.protected && !visible) FIXED_SINGLE_LINE_MASK else field.value,
-        context = context,
-        includeVisibilityToggle = field.protected,
-        isVisible = visible,
-        onToggleVisibility = onToggleVisibility,
-        onCopy = performCopy,
-    )
-
     val valueTriggerModifier = Modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(8.dp))
@@ -687,6 +677,20 @@ private fun WalletBentoMetricTile(
         shape = shape,
         color = containerColor,
     ) {
+        // Popup emits an anchor Layout node. Keep it inside the tile so the outer
+        // spaced Column / weighted Row still receives exactly one child per tile.
+        PasswordFieldActionMenuHost(
+            state = menu,
+            label = field.label,
+            value = field.copyValue,
+            displayValue = if (field.protected && !visible) FIXED_SINGLE_LINE_MASK else field.value,
+            context = context,
+            includeVisibilityToggle = field.protected,
+            isVisible = visible,
+            onToggleVisibility = onToggleVisibility,
+            onCopy = performCopy,
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -87,6 +87,34 @@ class WalletExpiryDeviceTest {
         compose.waitForIdle()
         capture(name)
     }
+    private fun assertFieldPopupDoesNotMovePage(label: String, title: String) {
+        revealText(label)
+        val marker = compose.onNodeWithText(label, useUnmergedTree = true)
+        fun pagePositions() = listOf(marker.fetchSemanticsNode().boundsInWindow) +
+            compose.onAllNodesWithText(title, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInWindow }
+        val more = compose.onAllNodesWithContentDescription("更多字段操作").onFirst()
+        more.performScrollTo().assertIsDisplayed()
+        // Scrolling to the trigger is allowed; opening the menu itself must not scroll or reflow.
+        val atTrigger = pagePositions()
+        assertTrue("The page title and card-face title must both remain present", atTrigger.size >= 3)
+        more.performClick()
+        compose.onNodeWithTag("password_field_action_popup").assertIsDisplayed()
+        compose.waitForIdle()
+        assertEquals(atTrigger, pagePositions())
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithTag("password_field_action_popup").assertDoesNotExist()
+        assertEquals(atTrigger, pagePositions())
+    }
+    @Test fun actualBankCardMenuKeepsThePageStationary() {
+        val id = insert(card())
+        show(dark = true) { BankCardDetailScreen(bank, id, {}, {}) }
+        assertFieldPopupDoesNotMovePage("已到期", "示例银行卡")
+    }
+    @Test fun actualDocumentMenuKeepsThePageStationary() {
+        val id = insert(document(today.minusDays(1)))
+        show(dark = false) { DocumentDetailScreen(docs, id, {}, {}) }
+        assertFieldPopupDoesNotMovePage("证件号码", "示例护照")
+    }
     @Test fun bankShowsBadgeWithoutRevealingCvv() {
         val id = insert(card())
         show(dark = true) { BankCardDetailScreen(bank, id, {}, {}) }
