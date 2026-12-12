@@ -1,9 +1,12 @@
 package takagi.ru.monica.utils
 
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.preferencesDataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +35,7 @@ import takagi.ru.monica.data.PaletteTuning
 import takagi.ru.monica.data.InterfaceScale
 import takagi.ru.monica.data.Language
 import takagi.ru.monica.data.PasswordPageContentType
+import takagi.ru.monica.data.PasswordCardDisplayMode
 import takagi.ru.monica.data.PasswordListQuickFilterItem
 import takagi.ru.monica.data.PasswordListQuickFolderStyle
 import takagi.ru.monica.data.PasswordSwipeSelectionMode
@@ -49,9 +53,10 @@ import takagi.ru.monica.data.VaultOverviewConfig
 import takagi.ru.monica.data.QuickSetupPreset
 import takagi.ru.monica.data.quickSetupNavigationVisibility
 
+private const val SETTINGS_STORE_NAME = "settings"
 private val Context.dataStore by preferencesDataStore(
-    name = "settings",
-    produceMigrations = { listOf(RetiredFeaturesMigration) },
+    name = SETTINGS_STORE_NAME,
+    produceMigrations = { context -> listOf(SettingsManager.NewInstallPageDefaults(context), RetiredFeaturesMigration) },
 )
 
 data class RememberedStorageTarget(
@@ -320,6 +325,42 @@ class SettingsManager(private val context: Context) {
         private val sharedSettingsFlowLock = Any()
         @Volatile
         private var sharedSettingsFlow: SharedFlow<AppSettings>? = null
+    }
+
+    /** Seed the first settings snapshot. Missing keys on older installations keep their original meaning. */
+    internal class NewInstallPageDefaults(private val context: Context) : DataMigration<Preferences> {
+        override suspend fun shouldMigrate(currentData: Preferences): Boolean {
+            if (currentData.asMap().isNotEmpty() || context.preferencesDataStoreFile(SETTINGS_STORE_NAME).exists()) return false
+            val info = try {
+                context.packageManager.getPackageInfo(context.packageName, 0)
+            } catch (_: PackageManager.NameNotFoundException) {
+                return false
+            } catch (_: SecurityException) {
+                return false
+            }
+            // An upgrade can have no settings file. firstInstallTime belongs to this Android user;
+            // on a newly added profile it can be later than the package's last update.
+            return info.lastUpdateTime > 0 && info.firstInstallTime >= info.lastUpdateTime
+        }
+
+        override suspend fun migrate(currentData: Preferences): Preferences = currentData.toMutablePreferences().apply {
+            this[VAULT_V2_LAYOUT_MODE_KEY] = VaultV2LayoutMode.HIERARCHICAL.name
+            this[VAULT_OVERVIEW_ENABLED_KEY] = false
+            this[PASSWORD_LIST_QUICK_FILTERS_ENABLED_KEY] = true
+            this[PASSWORD_LIST_CATEGORY_QUICK_FILTERS_ENABLED_KEY] = true
+            this[PASSWORD_LIST_QUICK_FOLDER_PATH_BANNER_ENABLED_KEY] = true
+            this[PASSWORD_LIST_SYSTEM_BACK_TO_PARENT_FOLDER_ENABLED_KEY] = true
+            // The fields list is derived from this mode until the user customizes it.
+            this[PASSWORD_CARD_DISPLAY_MODE_KEY] = PasswordCardDisplayMode.TITLE_USERNAME.name
+            this[PASSWORD_CARD_SHOW_AUTHENTICATOR_KEY] = true
+            this[PASSWORD_CARD_HIDE_OTHER_CONTENT_WHEN_AUTHENTICATOR_KEY] = true
+            this[PASSWORD_WEBSITE_STACK_MATCH_MODE_KEY] = "relaxed"
+            this[AUTHENTICATOR_LAYOUT_MODE_KEY] = AuthenticatorLayoutMode.TILE.name
+            this[VALIDATOR_PROGRESS_BAR_STYLE_KEY] = ProgressBarStyle.WAVE.name
+            this[COPY_NEXT_CODE_WHEN_EXPIRING_KEY] = true
+        }
+
+        override suspend fun cleanUp() = Unit
     }
 
     object StorageTargetScope {
