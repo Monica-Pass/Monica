@@ -68,15 +68,18 @@ internal class KeePassPasswordEntryWriter(
         ssoRefUuid: String? = null,
         boundNoteUuid: String? = null,
     ): List<KeePassFieldChange> {
-        val keptCustomNames = customFields.mapTo(hashSetOf()) { it.title }
+        val physical = KeePassPortableFields.encode(row, customFields, original?.nativeEntry?.fields.orEmpty())
+        val owned = original?.nativeEntry?.fields?.let(KeePassPortableFields::nativeLayout)?.owned.orEmpty()
+        val keptCustomNames = physical.mapTo(hashSetOf()) { it.title }
         val base = original?.nativeEntry?.let { entry ->
             entry.copy(fields = EntryFields.of(*entry.fields.entries.filterNot {
-                it.key in previousCustomFieldNames && it.key !in keptCustomNames
+                it.key !in keptCustomNames && (it.key in owned ||
+                    (it.key in previousCustomFieldNames && !KeePassFieldRegistry.isReservedPasswordProjectionField(it.key)))
             }.map { it.key to it.value }.toTypedArray()))
         }
         val safeRow = row.copy(id = 0L)
-        val updated = if (base == null) buildEntry(safeRow, row.password, customFields)
-            else buildUpdatedEntry(base, safeRow, row.password, customFields)
+        val updated = if (base == null) buildPhysicalEntry(safeRow, row.password, physical)
+            else applyPasswordEntryPresentation(physicalFieldPatch(safeRow, row.password, physical, base).applyTo(base), safeRow)
         val values = updated.fields.toMutableMap()
         // A transient presentation ID must never replace the original file's compatibility ID.
         original?.nativeEntry?.fields?.get(FIELD_MONICA_LOCAL_ID)?.let { values[FIELD_MONICA_LOCAL_ID] = it }
@@ -96,13 +99,13 @@ internal class KeePassPasswordEntryWriter(
         passwordEntryOverlaySpecs(row, ssoRefUuid, boundNoteUuid).forEach { spec ->
             optional(spec.name, spec.value, spec.default)
         }
-        requireCustomFieldsPreserved(values, customFields)
+        requireCustomFieldsPreserved(values, physical)
         return values.map { (name, value) ->
             val previous = original?.field(name)
             // Preserve REF syntax and the native protection bit when the displayed value is unchanged.
             val retained = previous?.takeIf { it.displayValue == value.content }
             KeePassFieldChange(name, retained?.rawValue ?: value.content,
-                retained?.isProtected ?: (value is EntryValue.Encrypted))
+                if (name in keptCustomNames) value is EntryValue.Encrypted else retained?.isProtected ?: (value is EntryValue.Encrypted))
         }
     }
 
@@ -151,6 +154,12 @@ internal class KeePassPasswordEntryWriter(
         entry: PasswordEntry,
         plainPassword: String,
         customFields: List<KeePassCustomFieldData> = emptyList()
+    ): Entry = buildPhysicalEntry(entry, plainPassword, KeePassPortableFields.encode(entry, customFields))
+
+    private fun buildPhysicalEntry(
+        entry: PasswordEntry,
+        plainPassword: String,
+        customFields: List<KeePassCustomFieldData>
     ): Entry {
         val base = Entry(
             uuid = parseUuid(entry.keepassEntryUuid) ?: UUID.randomUUID(),
@@ -178,6 +187,14 @@ internal class KeePassPasswordEntryWriter(
         plainPassword: String,
         customFields: List<KeePassCustomFieldData> = emptyList(),
         existingEntry: Entry? = null
+    ): KeePassEntryFieldPatch = physicalFieldPatch(entry, plainPassword,
+        KeePassPortableFields.encode(entry, customFields, existingEntry?.fields.orEmpty()), existingEntry)
+
+    private fun physicalFieldPatch(
+        entry: PasswordEntry,
+        plainPassword: String,
+        customFields: List<KeePassCustomFieldData>,
+        existingEntry: Entry?,
     ): KeePassEntryFieldPatch {
         val replacementFields = buildEntryFields(entry, plainPassword, customFields)
         val replacesOtp = entry.authenticatorKey.isNotBlank()
@@ -192,7 +209,7 @@ internal class KeePassPasswordEntryWriter(
             },
             // Explicit removals survive conversion to the persisted change-set patch.
             // GPG custom fields are not part of the generic PASSWORD managed scope.
-            removeFieldNames = replacementFields.keys + customFields.map { it.title.trim() } +
+            removeFieldNames = replacementFields.keys + existingEntry?.fields?.let(KeePassPortableFields::nativeLayout)?.let { it.names + it.manifest }.orEmpty() +
                 (if (replacesOtp) existingEntry?.fields?.keys.orEmpty().filter {
                     KeePassTotpCodec.isOtpField(it)
                 } else emptyList()) +
@@ -338,6 +355,10 @@ internal class KeePassPasswordEntryWriter(
         addPlain(FIELD_CARD_EXPIRY, entry.creditCardExpiry)
         addProtected(FIELD_CARD_CVV, entry.creditCardCVV)
 
+        if (entry.loginType == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE ||
+            entry.loginType == takagi.ru.monica.data.model.LOGIN_TYPE_STEAM_MAFILE) {
+            addPlain(FIELD_MONICA_LOGIN_TYPE, entry.loginType)
+        }
         if (entry.loginType.equals("SSO", ignoreCase = true)) {
             pairs += FIELD_MONICA_LOGIN_TYPE to EntryValue.Plain("SSO")
             addPlain(FIELD_SSO_PROVIDER, entry.ssoProvider)

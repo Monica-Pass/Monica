@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">I dati di origine o la chiave necessari non sono disponibili</string>
     <string name="bw_json_item">Elemento %1$d</string>
     <string name="bw_json_plain_warning">Il JSON non cifrato contiene password e chiavi private leggibili. Conserva il file in modo sicuro.</string>
+    <string name="bw_json_import_boundary">Importazione solo nella cassaforte locale. Sono esclusi i file allegati, Send e lo stato archiviato. Gli elementi compatibili possono essere importati dopo la verifica; le voci con dati non supportati o non validi vengono saltate interamente.</string>
+    <string name="bw_json_recheck">Ricontrolla file</string>
+    <string name="bw_json_metric_will_import">Da importare</string>
+    <string name="bw_json_metric_skipped">Voci saltate</string>
+    <string name="bw_json_partial_notice">Verranno importati %1$d elementi compatibili nella cassaforte locale. Verranno saltate interamente %2$d voci; controlla i motivi di seguito.</string>
+    <string name="bw_json_skipped_reasons_title">Voci saltate e motivi</string>
+    <string name="bw_json_partial_consent">Ho verificato le %2$d voci saltate e confermo di importare solo i %1$d elementi compatibili.</string>
+    <string name="bw_json_confirm_partial">Importa %1$d elementi</string>
+    <string name="bw_json_all_invalid">Nessun elemento compatibile può essere importato. Tutte le voci contengono dati non supportati o non validi; controlla i dettagli seguenti.</string>
+    <string name="bw_json_password_required_hint">Questo file è cifrato. Inserisci la password del file e controllalo per verificarne gli elementi.</string>
 </resources>

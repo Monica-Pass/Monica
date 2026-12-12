@@ -173,7 +173,8 @@ class WalletPassTemplatesDeviceTest {
         assertEquals("Gate42", data.walletFields["gate"])
         assertEquals(originalCode, data.boardingPassBarcode)
         assertFalse(row.itemData.contains(raw))
-        assertTrue(row.itemData.startsWith("C2|") || row.itemData.startsWith("V2|"))
+        assertTrue(f.security.looksLikeMonicaCiphertext(row.itemData))
+        assertEquals(originalCode, CardWalletDataCodec.parseDocumentData(f.security.decryptData(row.itemData))!!.boardingPassBarcode)
         compose.runOnIdle { detailId = row.id }
         compose.waitUntil(15000) { compose.onAllNodesWithTag("boarding_pass_show_code").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("boarding_pass_show_code").performScrollTo().assertIsDisplayed()

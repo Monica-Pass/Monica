@@ -22,6 +22,8 @@ internal object KeePassFieldReferenceResolver {
     )
     private val standardFieldNames = standardFieldByCode.values.toSet()
 
+    fun hasExpression(text: String) = '{' in text && (refPattern.containsMatchIn(text) || localPattern.containsMatchIn(text))
+
     fun buildContext(entries: Iterable<Entry>): KeePassEntryResolutionContext {
         val entryList = entries.toList()
         return KeePassEntryResolutionContext(

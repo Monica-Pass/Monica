@@ -134,6 +134,7 @@ class DatabaseTransferInstrumentedTest {
                     assertContentFields(imported)
                     assertEquals(0, model.importZipBackup(Uri.fromFile(file), archivePassword, target).getOrThrow())
                     assertEquals(key, importedKeys(target).single())
+                    if (target == ImportDestination.Local) retainPortabilityFixture("monica-local.enc.zip", file)
                 }
             } finally { helper.setEncryptionConfig(previous.enabled, previous.password) }
         }

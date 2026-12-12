@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">Os dados de origem ou a chave necessários não estão disponíveis</string>
     <string name="bw_json_item">Item %1$d</string>
     <string name="bw_json_plain_warning">O JSON não encriptado contém palavras-passe e chaves privadas legíveis. Guarde o ficheiro em segurança.</string>
+    <string name="bw_json_import_boundary">Importação apenas para o cofre local. Não inclui ficheiros anexos, Send nem o estado de arquivo. Os itens compatíveis podem ser importados após revisão; as entradas com dados não suportados ou inválidos são ignoradas na íntegra.</string>
+    <string name="bw_json_recheck">Verificar ficheiro novamente</string>
+    <string name="bw_json_metric_will_import">A importar</string>
+    <string name="bw_json_metric_skipped">Entradas ignoradas</string>
+    <string name="bw_json_partial_notice">Serão importados %1$d itens compatíveis para o cofre local. Serão ignoradas na íntegra %2$d entradas; reveja os motivos abaixo.</string>
+    <string name="bw_json_skipped_reasons_title">Entradas ignoradas e motivos</string>
+    <string name="bw_json_partial_consent">Revi as %2$d entradas ignoradas e confirmo importar apenas os %1$d itens compatíveis.</string>
+    <string name="bw_json_confirm_partial">Importar %1$d itens</string>
+    <string name="bw_json_all_invalid">Não é possível importar nenhum item compatível. Todas as entradas têm dados não suportados ou inválidos; reveja os problemas abaixo.</string>
+    <string name="bw_json_password_required_hint">Este ficheiro está encriptado. Introduza a palavra-passe do ficheiro e verifique-o para rever os itens.</string>
 </resources>

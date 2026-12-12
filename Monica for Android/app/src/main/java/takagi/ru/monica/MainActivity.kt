@@ -2986,8 +2986,8 @@ fun MonicaContent(
                 onPreviewBitwardenJson = { uri, password ->
                     dataExportImportViewModel.previewBitwardenJson(uri, password)
                 },
-                onImportBitwardenJson = { uri, password ->
-                    dataExportImportViewModel.importBitwardenJson(uri, password, importDestination)
+                onImportBitwardenJson = { uri, password, approved ->
+                    dataExportImportViewModel.importBitwardenJson(uri, password, importDestination, approved)
                 },
                 onImportBitwardenAuthenticatorCsv = { uri ->
                     dataExportImportViewModel.importBitwardenAuthenticatorCsv(uri, destination = importDestination)

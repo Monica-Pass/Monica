@@ -84,13 +84,14 @@ object KeePassFieldRegistry {
     )
 
     /** 标准字段拼写的权威集合（internal 只读视图，语义同谓词 [standardFieldKeys]）。 */
-    internal val standardFields = setOf(
-        "Title", "Name",
-        "UserName", "Username", "User", "Login",
-        "Password", "Pass", "pass", "pwd", "PWD", "密码", "口令",
-        "URL", "Url", "Website", "URI",
-        "Notes", "Note", "Comment"
+    internal val standardAliases = listOf(
+        listOf("Title", "Name"),
+        listOf("UserName", "Username", "User", "Login"),
+        listOf("Password", "Pass", "pass", "pwd", "PWD", "密码", "口令"),
+        listOf("URL", "Url", "Website", "URI"),
+        listOf("Notes", "Note", "Comment")
     )
+    internal val standardFields = standardAliases.flatten().toSet()
 
     /** Monica 密码条目兼容字段拼写的权威集合（internal 只读视图）。 */
     internal val monicaPasswordFields = setOf(

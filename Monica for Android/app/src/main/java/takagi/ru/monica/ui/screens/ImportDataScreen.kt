@@ -154,7 +154,7 @@ fun ImportDataScreen(
         DataExportImportManager.PasswordKeyboardTagHandling
     ) -> Result<Int> = { _, _ -> Result.failure(Exception("Not implemented")) }, // 密码键盘软件 CSV导入
     onPreviewBitwardenJson: suspend (Uri, String?) -> Result<takagi.ru.monica.bitwarden.export.BitwardenJsonPreview> = { _, _ -> Result.failure(IllegalStateException("JSON preview unavailable")) },
-    onImportBitwardenJson: suspend (Uri, String?) -> Result<Int> = { _, _ -> Result.failure(IllegalStateException("JSON import unavailable")) },
+    onImportBitwardenJson: suspend (Uri, String?, takagi.ru.monica.bitwarden.export.BitwardenJsonPreview) -> Result<Int> = { _, _, _ -> Result.failure(IllegalStateException("JSON import unavailable")) },
     initialApplicationSource: Boolean = true,
     initialBackupUri: Uri? = null,
 ) {

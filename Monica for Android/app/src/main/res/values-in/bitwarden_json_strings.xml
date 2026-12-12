@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">Sumber data atau kunci yang diperlukan tidak tersedia</string>
     <string name="bw_json_item">Barang %1$d</string>
     <string name="bw_json_plain_warning">JSON yang tidak terenkripsi berisi kata sandi dan kunci pribadi yang dapat dibaca. Simpan file dengan aman.</string>
+    <string name="bw_json_import_boundary">Impor ke brankas lokal saja. File lampiran, Send, dan status arsip tidak disertakan. Item yang kompatibel dapat diimpor setelah ditinjau; entri dengan data yang tidak didukung atau tidak valid dilewati sepenuhnya.</string>
+    <string name="bw_json_recheck">Periksa ulang file</string>
+    <string name="bw_json_metric_will_import">Akan diimpor</string>
+    <string name="bw_json_metric_skipped">Entri dilewati</string>
+    <string name="bw_json_partial_notice">%1$d item yang kompatibel akan diimpor ke brankas lokal. %2$d entri utuh akan dilewati; tinjau alasannya di bawah.</string>
+    <string name="bw_json_skipped_reasons_title">Entri yang dilewati dan alasannya</string>
+    <string name="bw_json_partial_consent">Saya telah meninjau %2$d entri yang dilewati dan mengonfirmasi untuk hanya mengimpor %1$d item yang kompatibel.</string>
+    <string name="bw_json_confirm_partial">Impor %1$d item</string>
+    <string name="bw_json_all_invalid">Tidak ada item kompatibel yang dapat diimpor. Semua entri memiliki data yang tidak didukung atau tidak valid; tinjau masalah di bawah.</string>
+    <string name="bw_json_password_required_hint">File ini terenkripsi. Masukkan kata sandi berkas dan periksa file untuk meninjau itemnya.</string>
 </resources>

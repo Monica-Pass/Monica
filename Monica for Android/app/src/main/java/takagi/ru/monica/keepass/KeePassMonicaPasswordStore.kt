@@ -300,8 +300,12 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
             val record = browser.entriesByIdentity[identity]?.singleOrNull()
                 ?: error("KeePass entry identity is missing or ambiguous")
             val id = idFor(identity)
-            custom[id] = source.customFields.filterNot { it.title in UI_FIELDS }.mapIndexed { index, field ->
-                CustomField(id = auxiliaryId(identity, "field:${field.title}"), entryId = id, title = field.title,
+            val occurrences = mutableMapOf<String, Int>()
+            custom[id] = source.customFields.filterNot { !it.fromPortableField && it.title in UI_FIELDS }.mapIndexed { index, field ->
+                val count = occurrences.getOrDefault(field.title, 0)
+                occurrences[field.title] = count + 1
+                val slot = if (count == 0) "field:${field.title}" else "repeat-field:$count:${field.title}"
+                CustomField(id = auxiliaryId(identity, slot), entryId = id, title = field.title,
                     value = field.value, isProtected = field.isProtected, sortOrder = index)
             }.let { fields -> previous?.customFields?.get(id)?.takeIf { it == fields } ?: fields }
             source.toRow(id, databaseId).copy(
@@ -643,6 +647,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
             val snapshot = requireNotNull(snapshots.value[databaseId]) { "KeePass database must be reloaded" }
             check(rows.all { get(it.id) == it }) { "KeePass selection changed; reload before transferring" }
             val selected = rows.map { requireNotNull(identities[it.id]).entryUuid }.toSet()
+            snapshot.browser.entries.filter { it.identity.entryUuid in selected }.forEach(KeePassPortableFields::requireProjectable)
             KeePassTransferReferences.requireTransfer(snapshot.browser, selected, removeSource)
             snapshot.browser.sourceRevision.sha256
         }

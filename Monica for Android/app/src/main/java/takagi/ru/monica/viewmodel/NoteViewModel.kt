@@ -1005,11 +1005,12 @@ class NoteViewModel internal constructor(
                 if (vaultId == null || cipherId.isNullOrBlank()) {
                     Result.failure(IllegalStateException(strings.get(R.string.entry_message_bitwarden_sync_id_missing)))
                 } else {
-                    bitwardenRepository?.queueCipherDelete(
+                    bitwardenRepository?.queueTransferredCipherDelete(
                         vaultId = vaultId,
                         cipherId = cipherId,
                         entryId = item.id,
-                        itemType = BitwardenPendingOperation.ITEM_TYPE_NOTE
+                        itemType = BitwardenPendingOperation.ITEM_TYPE_NOTE,
+                        reviewedRevision = item.bitwardenRevisionDate
                     ) ?: Result.failure(IllegalStateException(strings.get(R.string.entry_message_bitwarden_unavailable)))
                 }
             }
@@ -1273,11 +1274,12 @@ class NoteViewModel internal constructor(
         forcePendingWhenKeepingCipher = forcePendingWhenKeepingCipher,
         abortOnQueueFailure = abortOnQueueFailure
     ) { vaultId, cipherId, entryId ->
-        bitwardenRepository?.queueCipherDelete(
+        bitwardenRepository?.queueTransferredCipherDelete(
             vaultId = vaultId,
             cipherId = cipherId,
             entryId = entryId,
-            itemType = BitwardenPendingOperation.ITEM_TYPE_NOTE
+            itemType = BitwardenPendingOperation.ITEM_TYPE_NOTE,
+            reviewedRevision = existingItem?.bitwardenRevisionDate
         )
     }
 }

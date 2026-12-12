@@ -19,8 +19,9 @@ internal object BitwardenJsonLocalMapper {
         val secureItem: SecureItem? = null, val fields: List<CustomField> = emptyList(),
         val history: List<PasswordHistoryEntry> = emptyList(), val passkeys: List<PasskeyEntry> = emptyList())
 
-    fun problems(document: BitwardenJsonDocument): List<BitwardenJsonIssue> = buildList {
+    fun problems(document: BitwardenJsonDocument, exclude: Set<Int> = emptySet()): List<BitwardenJsonIssue> = buildList {
         document.items.forEachIndexed { index, element ->
+            if (index in exclude) return@forEachIndexed
             val item = element.jsonObject
             fun issue(path: String, reason: BitwardenJsonIssue.Reason = BitwardenJsonIssue.Reason.UNSUPPORTED_VALUE) {
                 add(BitwardenJsonIssue(index, item.string("name")?.take(200), "items[$index].$path", reason))

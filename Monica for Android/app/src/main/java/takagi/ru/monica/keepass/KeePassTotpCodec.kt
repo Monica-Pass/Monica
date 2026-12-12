@@ -176,11 +176,11 @@ object KeePassTotpCodec {
                 }
             } else {
                 put(FIELD_OTP_TYPE, normalized.otpType.name)
-                put(FIELD_TOTP_SEED, normalized.secret)
-                put(FIELD_TOTP_SETTINGS, "${normalized.period};${if (normalized.otpType == OtpType.STEAM) "S" else normalized.digits}")
-                put(FIELD_TOTP_PERIOD, normalized.period.toString())
-                put(FIELD_TOTP_DIGITS, normalized.digits.toString())
-                put(FIELD_TOTP_ALGORITHM, normalized.algorithm)
+                // KeePassXC 2.7 reads the legacy seed/settings before the URI. That
+                // format only carries period and digits, so it would calculate SHA-1.
+                if (normalized.algorithm == "SHA1") {
+                    putAll(trayFields(normalized))
+                }
                 if (normalized.otpType == OtpType.TOTP && normalized.digits <= 8) {
                     put("TimeOtp-Secret-Base32", normalized.secret)
                     put("TimeOtp-Length", normalized.digits.toString())
@@ -189,6 +189,22 @@ object KeePassTotpCodec {
                 }
             }
         }
+    }
+
+    private fun trayFields(data: TotpData) = mapOf(
+        FIELD_TOTP_SEED to data.secret,
+        FIELD_TOTP_SETTINGS to "${data.period};${if (data.otpType == OtpType.STEAM) "S" else data.digits}",
+        FIELD_TOTP_PERIOD to data.period.toString(),
+        FIELD_TOTP_DIGITS to data.digits.toString(),
+        FIELD_TOTP_ALGORITHM to data.algorithm
+    )
+
+    /** Older Monica files wrote these five redundant attributes alongside the authoritative URI.
+     * Only the complete, agreeing profile is evidence of the same credential. Never write it for SHA-2. */
+    internal fun previousSha2TrayFields(uri: String): Map<String, String> {
+        val data = parseOtpAuthUri(uri, "", "", "") ?: return emptyMap()
+        return if (data.otpType == OtpType.TOTP && data.algorithm in setOf("SHA256", "SHA512"))
+            trayFields(data) else emptyMap()
     }
 
     fun normalizeSecret(value: String): String {

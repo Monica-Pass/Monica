@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">Wymagane dane źródłowe lub klucz są niedostępne</string>
     <string name="bw_json_item">Element %1$d</string>
     <string name="bw_json_plain_warning">Nieszyfrowany JSON zawiera czytelne hasła i klucze prywatne. Przechowuj plik bezpiecznie.</string>
+    <string name="bw_json_import_boundary">Import tylko do lokalnego sejfu. Pliki załączników, Send i stan archiwizacji nie są uwzględniane. Zgodne elementy można zaimportować po sprawdzeniu; wpisy z nieobsługiwanymi lub nieprawidłowymi danymi są w całości pomijane.</string>
+    <string name="bw_json_recheck">Sprawdź plik ponownie</string>
+    <string name="bw_json_metric_will_import">Do importu</string>
+    <string name="bw_json_metric_skipped">Pominięte wpisy</string>
+    <string name="bw_json_partial_notice">Do lokalnego sejfu zostanie zaimportowanych %1$d zgodnych elementów. Pominiętych w całości zostanie %2$d wpisów; sprawdź przyczyny poniżej.</string>
+    <string name="bw_json_skipped_reasons_title">Pominięte wpisy i przyczyny</string>
+    <string name="bw_json_partial_consent">Sprawdziłem %2$d pominiętych wpisów i potwierdzam zaimportowanie tylko %1$d zgodnych elementów.</string>
+    <string name="bw_json_confirm_partial">Importuj %1$d elem.</string>
+    <string name="bw_json_all_invalid">Nie można zaimportować żadnych zgodnych elementów. Wszystkie wpisy zawierają nieobsługiwane lub nieprawidłowe dane; sprawdź szczegóły poniżej.</string>
+    <string name="bw_json_password_required_hint">Ten plik jest zaszyfrowany. Wpisz hasło pliku i sprawdź plik, aby przejrzeć jego elementy.</string>
 </resources>

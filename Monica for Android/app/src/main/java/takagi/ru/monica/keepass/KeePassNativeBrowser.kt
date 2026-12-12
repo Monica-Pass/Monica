@@ -420,10 +420,15 @@ internal object KeePassNativeBrowserBuilder {
 
         val hasCredential = sequenceOf("UserName", "Password", "URL")
             .any { fieldName -> fields.findValue(fieldName).isNotBlank() }
+        // An SSH login stores its credential in dedicated fields and can legitimately
+        // have an empty username, password and URL.
+        val hasSshKey = fields.findValue(KeePassCompatibilityFieldNames.FIELD_MONICA_LOGIN_TYPE) == "SSH_KEY" &&
+            (fields.findValue(KeePassCompatibilityFieldNames.FIELD_MONICA_SSH_PUBLIC_KEY).isNotBlank() ||
+                fields.findValue(KeePassCompatibilityFieldNames.FIELD_MONICA_SSH_PRIVATE_KEY).isNotBlank())
         val hasTotp = sequenceOf("otp", "TOTP Seed")
             .any { fieldName -> fields.findValue(fieldName).isNotBlank() }
         return when {
-            hasCredential -> KeePassNativeEntryKind.PASSWORD
+            hasCredential || hasSshKey -> KeePassNativeEntryKind.PASSWORD
             hasTotp -> KeePassNativeEntryKind.TOTP
             else -> KeePassNativeEntryKind.UNKNOWN
         }

@@ -234,8 +234,7 @@ class ImportDestinationWriter(
                 PasskeyCredentialIdCodec.normalize(entry.credentialId)
         }
 
-    fun canImportSecureItem(type: ItemType) = destination.bitwardenId == null ||
-        type in setOf(ItemType.TOTP, ItemType.NOTE, ItemType.BANK_CARD, ItemType.DOCUMENT)
+    fun canImportSecureItem(type: ItemType) = destination.supportsWalletItem(type)
 
     fun canImportPasskey(entry: PasskeyEntry): Boolean =
         (destination.bitwardenId == null || !PasskeyPrivateKeyStore.containsBlobs(entry.privateKeyAlias)) &&

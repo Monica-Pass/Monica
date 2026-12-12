@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">Нужные исходные данные или ключ недоступны</string>
     <string name="bw_json_item">Элемент %1$d</string>
     <string name="bw_json_plain_warning">Незашифрованный JSON содержит читаемые пароли и закрытые ключи. Храните файл в безопасном месте.</string>
+    <string name="bw_json_import_boundary">Импорт только в локальное хранилище. Файлы вложений, Send и статус архивации не включаются. Совместимые элементы можно импортировать после проверки; записи с неподдерживаемыми или повреждёнными данными пропускаются целиком.</string>
+    <string name="bw_json_recheck">Проверить файл снова</string>
+    <string name="bw_json_metric_will_import">Будет импортировано</string>
+    <string name="bw_json_metric_skipped">Пропущено записей</string>
+    <string name="bw_json_partial_notice">В локальное хранилище будет импортировано совместимых элементов: %1$d. Записей, пропущенных целиком: %2$d; проверьте причины ниже.</string>
+    <string name="bw_json_skipped_reasons_title">Пропущенные записи и причины</string>
+    <string name="bw_json_partial_consent">Я проверил пропущенные записи (%2$d) и подтверждаю импорт только совместимых элементов (%1$d).</string>
+    <string name="bw_json_confirm_partial">Импортировать (%1$d)</string>
+    <string name="bw_json_all_invalid">Нет совместимых элементов для импорта. Все записи содержат неподдерживаемые или недопустимые данные; проверьте подробности ниже.</string>
+    <string name="bw_json_password_required_hint">Этот файл зашифрован. Введите пароль файла и проверьте его, чтобы просмотреть элементы.</string>
 </resources>

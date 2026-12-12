@@ -58,12 +58,12 @@ internal object BitwardenCustomFieldRecovery {
 
     internal fun ownsCompoundMetadata(name: String): Boolean =
         ApiKeyEntryFields.owns(name) || GpgEntryFields.owns(name) ||
-            name == "monica_login_type" || name.startsWith("monica_ssh_") ||
+            name in setOf("monica_login_type", "monica_wifi_data", "monica_sso_provider") || name.startsWith("monica_ssh_") ||
             name.startsWith("monica.content.") || name == "monica_passkey_bindings" ||
             name == takagi.ru.monica.data.model.PasswordUrlRules.FIELD ||
             name.trim().equals(SteamExternalMaFileContract.MARKER_FIELD, ignoreCase = true)
 
-    private fun readableValue(value: String?, key: SymmetricCryptoKey): String? {
+    internal fun readableValue(value: String?, key: SymmetricCryptoKey): String? {
         if (value.isNullOrEmpty()) return ""
         val separator = value.indexOf('.')
         // Keep compatibility with historical plaintext extension metadata.

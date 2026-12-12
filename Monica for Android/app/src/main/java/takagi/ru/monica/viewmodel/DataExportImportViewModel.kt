@@ -93,8 +93,8 @@ class DataExportImportViewModel(
             catch (error: Exception) { Result.failure(error) }
         }
 
-    suspend fun importBitwardenJson(uri: Uri, password: String?, destination: ImportDestination): Result<Int> =
-        targetedImport { bitwardenJsonTransfer.importLocal(uri, password, destination, importProgressReporter) }
+    suspend fun importBitwardenJson(uri: Uri, password: String?, destination: ImportDestination, approved: takagi.ru.monica.bitwarden.export.BitwardenJsonPreview): Result<Int> =
+        targetedImport { bitwardenJsonTransfer.importLocal(uri, password, destination, importProgressReporter, approved) }
 
     suspend fun exportBitwardenJson(uri: Uri, password: String?, source: ImportDestination,
         permit: takagi.ru.monica.bitwarden.export.BitwardenJsonExportPermit,

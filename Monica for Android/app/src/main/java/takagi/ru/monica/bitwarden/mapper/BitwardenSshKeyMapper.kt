@@ -111,18 +111,19 @@ internal object BitwardenSshKeyMapper {
         keyFingerprint = encryptOptional(ssh.fingerprintSha256, key)
     )
 
-    private fun withMetadata(fields: List<CipherFieldApiData>?, ssh: SshKeyData, key: SymmetricCryptoKey): List<CipherFieldApiData> {
-        val metadata = JsonObject(ssh.additionalFields + mapOf(
+    fun metadata(ssh: SshKeyData): JsonObject = JsonObject(ssh.additionalFields + mapOf(
             "algorithm" to JsonPrimitive(ssh.algorithm), "keySize" to JsonPrimitive(ssh.keySize),
             "comment" to JsonPrimitive(ssh.comment), "format" to JsonPrimitive(ssh.format),
             "schema" to JsonPrimitive(ssh.schema)
-        ))
+    ))
+
+    private fun withMetadata(fields: List<CipherFieldApiData>?, ssh: SshKeyData, key: SymmetricCryptoKey): List<CipherFieldApiData> {
         val preserved = fields.orEmpty().filterNot { field ->
             field.name?.let { runCatching { BitwardenCrypto.decryptToString(it, key) == METADATA_FIELD }.getOrDefault(false) } == true
         }
         return preserved + CipherFieldApiData(
             name = BitwardenCrypto.encryptString(METADATA_FIELD, key),
-            value = BitwardenCrypto.encryptString(metadata.toString(), key), type = 1
+            value = BitwardenCrypto.encryptString(metadata(ssh).toString(), key), type = 1
         )
     }
 

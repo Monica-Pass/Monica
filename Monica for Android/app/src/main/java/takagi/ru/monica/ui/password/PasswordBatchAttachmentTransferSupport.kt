@@ -212,10 +212,11 @@ internal suspend fun completePasswordBatchBitwardenAttachments(
             val targetCipherId = targetEntriesById[targetId]?.bitwardenCipherId
                 ?: awaitBitwardenTargetPassword(viewModel, targetId)?.bitwardenCipherId
             if (sourceVaultId == targetVault.id && sourceCipherId == targetCipherId) return@forEach
-            val queued = bitwardenRepository.queueCipherDelete(
+            val queued = bitwardenRepository.queueTransferredCipherDelete(
                 vaultId = sourceVaultId,
                 cipherId = sourceCipherId,
-                entryId = sourceId
+                entryId = sourceId,
+                reviewedRevision = sourceEntry.bitwardenRevisionDate
             )
             if (queued.isSuccess) {
                 sourceVaultsNeedingDelete += sourceVaultId

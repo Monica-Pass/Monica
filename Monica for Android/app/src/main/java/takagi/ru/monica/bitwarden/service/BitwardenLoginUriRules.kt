@@ -9,6 +9,19 @@ import takagi.ru.monica.data.model.PasswordUrlRules.Mode
 
 /** Native URI rows are authoritative; the shared editor keeps their order and exact spelling. */
 internal object BitwardenLoginUriRules {
+    /** Build the same ordered rules for the upload and its cross-vault acknowledgement. */
+    fun forUpload(website: String, appPackage: String, metadata: String?): List<PasswordUrlRules.Rule> {
+        val rows = if (metadata != null) requireNotNull(PasswordUrlRules.decode(metadata)) { "Unsupported URL matching metadata" }
+        else takagi.ru.monica.utils.PasswordWebsiteCodec.parse(website).filter { it.isNotBlank() }.map { raw ->
+            val trimmed = raw.trim()
+            val url = if (listOf("http://", "https://", "androidapp://").any { trimmed.startsWith(it, true) }) trimmed else "https://" + trimmed
+            PasswordUrlRules.Rule(url)
+        }.distinct()
+        if (appPackage.isBlank()) return rows
+        val appUri = "androidapp://" + appPackage.removePrefix("androidapp://")
+        return if (rows.any { it.url == appUri }) rows else rows + PasswordUrlRules.Rule(appUri)
+    }
+
     fun mode(value: Int?): Mode = when (value) {
         null -> Mode.DEFAULT
         0 -> Mode.BASE_DOMAIN

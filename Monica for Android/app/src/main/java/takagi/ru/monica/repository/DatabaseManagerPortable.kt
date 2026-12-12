@@ -14,6 +14,7 @@ import takagi.ru.monica.attachments.model.AttachmentSource
 import takagi.ru.monica.credentialexchange.*
 import takagi.ru.monica.data.*
 import takagi.ru.monica.data.model.PasskeyBindingCodec
+import takagi.ru.monica.data.model.isSshKeyEntry
 import takagi.ru.monica.keepass.*
 import takagi.ru.monica.transfer.*
 import takagi.ru.monica.util.TotpDataResolver
@@ -23,6 +24,9 @@ import java.util.Date
 import java.util.UUID
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.data.bitwarden.BitwardenPendingOperation
+import takagi.ru.monica.bitwarden.sync.syncViaCoordinator
+import takagi.ru.monica.sync.SyncMode
+import takagi.ru.monica.sync.SyncTrigger
 
 internal suspend fun managerLocalRevision(repo: DatabaseManagerRepository): String {
     val passwords = repo.db.passwordEntryDao().getDeviceSyncLocalPasswords().sortedBy { it.id }
@@ -37,13 +41,14 @@ internal suspend fun managerLocalRevision(repo: DatabaseManagerRepository): Stri
     finally { bytes.fill(0) }
 }
 
-internal suspend fun managerPreflightPortable(repo: DatabaseManagerRepository, source: DatabaseManagerLocation, row: MdbxStructureNode) {
+internal suspend fun managerPreflightPortable(repo: DatabaseManagerRepository, source: DatabaseManagerLocation,
+    row: MdbxStructureNode, target: DatabaseManagerLocation, copy: Boolean) {
     when (source.database.kind) {
         ImportDestinationKind.BITWARDEN -> {
             val id = row.id.substringAfter(':').toLongOrNull() ?: error("Unsupported Bitwarden source")
             when {
-                row.id.startsWith("password:") -> takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(repo.context, requireNotNull(repo.db.passwordEntryDao().getPasswordEntryById(id)))
-                row.id.startsWith("item:") -> takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(repo.context, requireNotNull(repo.db.secureItemDao().getItemById(id)))
+                row.id.startsWith("password:") -> takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(repo.context, requireNotNull(repo.db.passwordEntryDao().getPasswordEntryById(id)), target.database.bitwardenId, copy)
+                row.id.startsWith("item:") -> takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(repo.context, requireNotNull(repo.db.secureItemDao().getItemById(id)), target.database.bitwardenId, copy)
                 else -> error("Unsupported Bitwarden transfer source")
             }
         }
@@ -56,12 +61,24 @@ internal suspend fun managerPreflightPortable(repo: DatabaseManagerRepository, s
                     "login_type", "sso_provider", "is_archived", "ssh_key_data", "authenticator_key", "passkey_bindings", "custom_fields", "bitwarden_mode", "keepass_mode",
                     "email", "wifi_metadata", "phone", "address_line", "city", "state", "zip_code", "country", "credit_card_number_plain",
                     "credit_card_holder", "credit_card_expiry", "credit_card_cvv_plain", "item_data", "image_paths", "bound_password_entry_id")
-                check(JSONObject(value.payload).keys().asSequence().all { it in allowed }) { "The entry contains fields unknown to the destination format. Its source is unchanged." }
+                val raw = JSONObject(value.payload)
+                val known = raw.keys().asSequence().all { it in allowed } && (!raw.has("custom_fields") ||
+                    raw.optJSONArray("custom_fields")?.let { rows -> (0 until rows.length()).all { index ->
+                        val field = rows.optJSONObject(index) ?: return@all false
+                        field.keys().asSequence().all { it in setOf("title", "value", "is_protected", "sort_order") } &&
+                            field.opt("title") is String && field.opt("value") is String &&
+                            (!field.has("is_protected") || field.opt("is_protected") is Boolean)
+                    } } == true)
+                check(known) { "The entry contains fields unknown to the destination format. Its source is unchanged." }
             } finally { value.clear() }
         }
         ImportDestinationKind.KEEPASS -> {
             val entry = repo.keepass.openNativeBrowser(source.database.databaseId).getOrThrow().entries.single { it.identity.entryUuid.toString() == row.id }
-            check(entry.kind in setOf(KeePassNativeEntryKind.PASSWORD, KeePassNativeEntryKind.TOTP, KeePassNativeEntryKind.NOTE,
+            val walletPayload = entry.kind == KeePassNativeEntryKind.UNKNOWN &&
+                entry.field("MonicaItemType")?.rawValue in setOf("BILLING_ADDRESS", "PAYMENT_ACCOUNT") &&
+                entry.field("MonicaItemData")?.isProtected == true
+            if (entry.kind == KeePassNativeEntryKind.PASSWORD) KeePassPortableFields.requireProjectable(entry)
+            check(walletPayload || entry.kind in setOf(KeePassNativeEntryKind.PASSWORD, KeePassNativeEntryKind.TOTP, KeePassNativeEntryKind.NOTE,
                 KeePassNativeEntryKind.BANK_CARD, KeePassNativeEntryKind.DOCUMENT)) { "This native entry type requires a KeePass destination." }
             check(entry.history.isEmpty() && entry.customData.isEmpty() && entry.customIcon == null &&
                 entry.customIconUuid == null && entry.tags.isEmpty() && entry.times?.expires != true &&
@@ -341,6 +358,13 @@ internal suspend fun managerPreflightTransferBindings(repo: DatabaseManagerRepos
         else -> "passkey:${value.id}"
     }
 
+    val walletTarget = target.database.bitwardenId
+    check(snapshot.secureItems.none { itemKey(it) in selectedKeys && (!target.database.supportsWalletItem(it.itemType) ||
+        (walletTarget != null && source.database != target.database &&
+            !takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(repo.context).canTransferWallet(walletTarget, it))) }) {
+        repo.context.getString(takagi.ru.monica.R.string.transfer_unsupported_records)
+    }
+
     val passwordKeyByRoomId = snapshot.passwords.mapNotNull { value -> passwordKey(value)?.let { value.id to it } }.toMap()
     val itemKeyByRoomId = snapshot.secureItems.mapNotNull { value -> itemKey(value)?.let { value.id to it } }.toMap()
     val passkeyKeyByRoomId = snapshot.passkeys.mapNotNull { value -> passkeyKey(value)?.let { value.id to it } }.toMap()
@@ -522,11 +546,20 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
         transfer.transfer(recordId, target.database.databaseId, target.folderId, copy, acknowledgeResult = true)
         return
     }
-    managerPreflightPortable(repo, source, row)
+    managerPreflightPortable(repo, source, row, target, copy)
+    val appGeneration = SessionManager.lockGeneration.value
+    val bw = takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(repo.context)
+    val generations = listOfNotNull(source.database.bitwardenId, target.database.bitwardenId).associateWith(bw::getVaultSessionGeneration)
+    fun checkSessions() {
+        check(SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == appGeneration &&
+            generations.all { (id, generation) -> bw.isVaultUnlocked(id) && bw.getVaultSessionGeneration(id) == generation }) {
+            "The vault session changed. The source was retained."
+        }
+    }
     val loader = DatabaseExportSnapshotLoader(repo.context)
     val sourceRevision = repo.browse(source).revision
     val snapshot = batch.portableSnapshot?.takeIf { batch.portableSnapshotRevision == sourceRevision }
-        ?: loader.load(source.database, BackupPreferences()).also {
+        ?: loader.forManager(source.database, BackupPreferences()).also {
             batch.portableSnapshot = it
             batch.portableSnapshotRevision = sourceRevision
         }
@@ -544,6 +577,13 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
         else -> value.keepassEntryUuid
     }
     val password = snapshot.passwords.singleOrNull { passwordId(it) == logicalId && !it.isDeleted }
+    val historyDao = repo.db.passwordHistoryDao()
+    val history = if (password != null && source.database.kind in setOf(ImportDestinationKind.LOCAL, ImportDestinationKind.BITWARDEN))
+        historyDao.getHistoryByEntryIdSync(password.id) else emptyList()
+    if (history.isNotEmpty()) check(target.database.kind == ImportDestinationKind.LOCAL ||
+        (target.database.bitwardenId != null && history.size <= takagi.ru.monica.bitwarden.service.BitwardenPasswordHistory.MAX_ENTRIES)) {
+        repo.context.getString(takagi.ru.monica.R.string.transfer_unsupported_records)
+    }
     val item = snapshot.secureItems.singleOrNull { itemId(it) == logicalId && !it.isDeleted }
     check(password != null || item != null) { "This type cannot be converted losslessly. Use a destination with the same database format." }
     if (password != null) check(password.boundNoteId == null && password.passkeyBindings.isBlank() && password.ssoRefEntryId == null) {
@@ -556,9 +596,28 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
         val native = repo.keepass.openNativeBrowser(source.database.databaseId).getOrThrow().entries.single { it.identity.entryUuid.toString() == row.id }
         // Older writers emitted these literal defaults; missing fields now carry the
         // same meaning. Every other native field still requires an exact match.
-        val portableFields = mapOf("MonicaImagePaths" to "", "MonicaIsFavorite" to "false") +
-            repo.kdbx.portableSecureItemFields(item)
-        check(native.fields.all { it.name == "MonicaSecureItemId" || portableFields[it.name] == it.rawValue }) {
+        val portableFields = repo.kdbx.buildSecureItemEntry(item).fields
+        val legacyDefaults = mapOf("MonicaImagePaths" to "", "MonicaIsFavorite" to "false")
+        val otp = takagi.ru.monica.keepass.KeePassTotpCodec
+        val nativeUri = native.fields.singleOrNull { it.name == otp.FIELD_OTP && it.isProtected }?.rawValue
+        val legacyOtpNames = if (item.itemType == ItemType.TOTP && nativeUri != null &&
+            portableFields[otp.FIELD_OTP]?.content == nativeUri &&
+            native.fields.any { it.name == "MonicaItemData" && it.isProtected }) {
+            otp.previousSha2TrayFields(nativeUri).takeIf { profile ->
+                profile.all { (name, expected) -> native.fields.any { field ->
+                    field.name == name && field.rawValue == expected && field.isProtected == otp.isSecretField(name)
+                } }
+            }?.keys.orEmpty()
+        } else emptySet()
+        check(native.fields.all { field ->
+            val rebuilt = portableFields[field.name]
+            when {
+                field.name == "MonicaSecureItemId" -> true // source-local database identity
+                rebuilt == null -> field.name in legacyOtpNames || (!field.isProtected && legacyDefaults[field.name] == field.rawValue)
+                else -> rebuilt.content == field.rawValue &&
+                    (!field.isProtected || rebuilt is app.keemobile.kotpass.models.EntryValue.Encrypted)
+            }
+        }) {
             "This entry has native fields that cannot be transferred losslessly. Choose a KeePass destination."
         }
     }
@@ -571,6 +630,11 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
     } else null
     val sourceOwner = password?.let { AttachmentOwner.password(it.id) } ?: AttachmentOwner.secureItem(item!!.id)
     val assets = snapshot.attachments.filter { it.owner == sourceOwner }
+    item?.let { walletFaceAttachment(it.itemType, it.itemData, repo.security::decryptDataIfMonicaCiphertext) }?.let { name ->
+        check(assets.count { it.fileName == name } == 1) {
+            repo.context.getString(takagi.ru.monica.R.string.transfer_unsupported_records)
+        }
+    }
     check(assets.sumOf { it.sizeBytes } <= 64L * 1024 * 1024) { "Attachments exceed the safe transfer limit (64 MiB)." }
     val attachmentBytes = mutableListOf<Pair<ExportAttachment, ByteArray>>()
     var sourceCommitted = false
@@ -607,11 +671,22 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
                     repo.security.encryptData(managerDecryptStoredSensitiveValue(repo, original.creditCardCVV)),
             )
         }
-        val id = if (mappedPassword != null) writer.insertPassword(mappedPassword, fields) else writer.insertSecureItem(item!!)
-        fields.forEachIndexed { order, field ->
-            repo.db.customFieldDao().insert(CustomField(entryId = id, title = field.title, value = field.value,
-                isProtected = field.isProtected, sortOrder = order))
+        checkSessions()
+        suspend fun stage(): Long {
+            val id = if (mappedPassword != null) writer.insertPassword(mappedPassword, fields) else writer.insertSecureItem(item!!)
+            // DAO order is newest first, with descending IDs breaking ties. Preserve equal-date occurrences.
+            history.asReversed().forEach { historyDao.insert(it.copy(id = 0, entryId = id)) }
+            fields.forEachIndexed { order, field ->
+                repo.db.customFieldDao().insert(CustomField(entryId = id, title = field.title, value = field.value,
+                    isProtected = field.isProtected, sortOrder = order))
+            }
+            if (mappedPassword != null) target.database.bitwardenId?.let { vault ->
+                takagi.ru.monica.bitwarden.service.BitwardenTransferredLoginCreate.remember(repo.db, vault, id, mappedPassword.title)
+            }
+            return id
         }
+        // Sync cannot observe a partly staged login or lose the evidence for an intentional duplicate.
+        val id = if (target.database.bitwardenId != null) repo.db.withTransaction { stage() } else stage()
         val newOwner = if (password != null) AttachmentOwner.password(id) else AttachmentOwner.secureItem(id)
         // MDBX attachment uploads mirror immediately and require a committed native parent.
         // KeePass uploads are staged locally until the final finish() call instead.
@@ -631,7 +706,31 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
         check(writer.supplementalFailures == 0 && writer.uncommittedPasswordCount == 0 && writer.uncommittedSecureItemCount == 0) {
             "The destination write was incomplete. The source was retained."
         }
-        val targetSnapshot = loader.load(target.database, BackupPreferences())
+        checkSessions()
+        target.database.bitwardenId?.let { vault ->
+            if (!copy) {
+                // A pending Room mirror is sufficient for an offline copy but cannot retire a
+                // native source. The normal upload path checks the server's create response.
+                // Another entry can have a sync issue; only the selected entry's authenticated
+                // create acknowledgement below is evidence that it reached this account.
+                bw.syncViaCoordinator(vault, "bw-transfer", SyncTrigger.MANUAL, mode = SyncMode.FOREGROUND)
+                checkSessions()
+                if (password != null) {
+                    val ack = requireNotNull(repo.db.passwordEntryDao().getPasswordEntryById(id))
+                    check(ack.bitwardenVaultId == vault && !ack.bitwardenLocalModified && !ack.bitwardenCipherId.isNullOrBlank()) {
+                        repo.context.getString(takagi.ru.monica.R.string.transfer_sync_before_return)
+                    }
+                    takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(repo.context, ack)
+                } else {
+                    val ack = requireNotNull(repo.db.secureItemDao().getItemById(id))
+                    check(ack.bitwardenVaultId == vault && !ack.bitwardenLocalModified && !ack.bitwardenCipherId.isNullOrBlank()) {
+                        repo.context.getString(takagi.ru.monica.R.string.transfer_sync_before_return)
+                    }
+                    takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(repo.context, ack)
+                }
+            }
+        }
+        val targetSnapshot = loader.forManager(target.database, BackupPreferences())
         val storedPassword = if (password != null) requireNotNull(repo.db.passwordEntryDao().getPasswordEntryById(id)) else null
         val storedItem = if (item != null) requireNotNull(repo.db.secureItemDao().getItemById(id)) else null
         val targetPassword = storedPassword?.let { stored -> targetSnapshot.passwords.singleOrNull {
@@ -653,10 +752,27 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
             check(targetPassword != null && managerPasswordContent(requireNotNull(mappedPassword), ::plain) == managerPasswordContent(targetPassword, ::plain)) {
                 "The destination did not preserve all credential fields. The source was retained."
             }
-            check(targetSnapshot.fields[targetPassword.id].orEmpty() == fields) { "Custom field verification failed. The source was retained." }
+            val actual = targetSnapshot.fields[targetPassword.id].orEmpty()
+            val ruleName = takagi.ru.monica.data.model.PasswordUrlRules.FIELD
+            val verified = actual == fields || (target.database.bitwardenId != null && run {
+                val sourceRules = fields.filter { it.title == ruleName }
+                val ack = actual.singleOrNull { it.title == ruleName }
+                ack != null && !ack.isProtected && sourceRules.size <= 1 && sourceRules.none { it.isProtected } &&
+                    actual.filterNot { it.title == ruleName } == fields.filterNot { it.title == ruleName } &&
+                    takagi.ru.monica.data.model.PasswordUrlRules.decode(ack.value) ==
+                        takagi.ru.monica.bitwarden.service.BitwardenLoginUriRules.forUpload(password.website,
+                            password.appPackageName, sourceRules.singleOrNull()?.value)
+            })
+            check(verified) { "Custom field verification failed. The source was retained." }
+            if (history.isNotEmpty()) {
+                fun contents(rows: List<PasswordHistoryEntry>) = rows.map { plain(it.password) to it.lastUsedAt.time }
+                check(contents(historyDao.getHistoryByEntryIdSync(id)) == contents(history)) { "The destination password history differs. The source was retained." }
+            }
         } else {
-            check(targetItem != null && targetItem.title == item!!.title && plain(targetItem.itemData) == plain(item.itemData) &&
-                targetItem.itemType == item.itemType && targetItem.notes == item.notes) { "Entry content verification failed. The source was retained." }
+            check(targetItem != null && targetItem.title == item!!.title && targetItem.itemType == item.itemType &&
+                walletTransferContentMatches(item.itemType, plain(item.itemData), plain(targetItem.itemData)) &&
+                targetItem.notes == item.notes && targetItem.isFavorite == item.isFavorite &&
+                targetItem.isArchived == item.isArchived) { "Entry content verification failed. The source was retained." }
         }
         val verifyOwner = targetPassword?.let { AttachmentOwner.password(it.id) } ?: AttachmentOwner.secureItem(targetItem!!.id)
         val copiedAssets = targetSnapshot.attachments.filter { it.owner == verifyOwner }
@@ -669,19 +785,24 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
             finally { bytes.fill(0) }
         }.sortedBy { it.toString() }
         check(expectedAssets == actualAssets) { "Attachment content differs. The source was retained." }
-        check(SessionManager.isUnlocked.value) { "The vault is locked; both copies were retained." }
+        checkSessions()
         // Reached only after the destination was written and read back. Once source removal
         // commits, later publication failures must not report that the source was retained.
         if (!copy) {
             currentCoroutineContext().ensureActive()
             try {
                 withContext(NonCancellable) {
+                    checkSessions()
                     when (source.database.kind) {
                         ImportDestinationKind.BITWARDEN -> {
                             // Queue remote removal only after the independent destination and all
                             // attachment bytes have been read back. This is not a cross-server transaction.
                             check(repo.browse(source).revision == sourceRevision) { "The source changed; both copies were retained." }
                             val cipherId = password?.bitwardenCipherId ?: item?.bitwardenCipherId
+                            if (password != null) takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(
+                                repo.context, password, target.database.bitwardenId, copy = false)
+                            else takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(
+                                repo.context, requireNotNull(item), target.database.bitwardenId, copy = false)
                             val type = password?.let { BitwardenPendingOperation.ITEM_TYPE_PASSWORD } ?: when (item!!.itemType) {
                                 ItemType.NOTE -> BitwardenPendingOperation.ITEM_TYPE_NOTE
                                 ItemType.TOTP -> BitwardenPendingOperation.ITEM_TYPE_TOTP
@@ -692,7 +813,8 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
                                 else -> error("Unsupported Bitwarden source")
                             }
                             takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(repo.context)
-                                .queueCipherDelete(source.database.databaseId, requireNotNull(cipherId), password?.id ?: item!!.id, type).getOrThrow()
+                                .queueTransferredCipherDelete(source.database.databaseId, requireNotNull(cipherId), password?.id ?: item!!.id,
+                                    type, requireNotNull(password?.bitwardenRevisionDate ?: item?.bitwardenRevisionDate)).getOrThrow()
                         }
                         ImportDestinationKind.MDBX -> repo.mdbx.managerDeleteVerifiedSource(
                             source.database.databaseId,
@@ -706,6 +828,7 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
                         ImportDestinationKind.LOCAL -> repo.db.withTransaction {
                             if (password != null) {
                                 check(repo.db.passwordEntryDao().getPasswordEntryById(password.id) == password) { "The source changed; both copies were retained." }
+                                check(historyDao.getHistoryByEntryIdSync(password.id) == history) { "The source history changed; both copies were retained." }
                                 val liveFields = repo.db.customFieldDao().getFieldsByEntryIds(listOf(password.id)).sortedBy { it.sortOrder }
                                     .map { CustomFieldBackupEntry(it.title, it.value, it.isProtected) }
                                 check(liveFields == fields) { "The source fields changed; both copies were retained." }
@@ -761,6 +884,9 @@ internal fun managerPasswordContent(value: PasswordEntry, plain: (String) -> Str
     id = 0, createdAt = Date(0), updatedAt = Date(0), categoryId = null, keepassDatabaseId = null,
     keepassEntryUuid = null, keepassGroupUuid = null, keepassGroupPath = null, mdbxDatabaseId = null, mdbxFolderId = null, mdbxNativeRef = null,
     bitwardenVaultId = null, bitwardenCipherId = null, bitwardenFolderId = null, bitwardenRevisionDate = null,
+    // MDBX has no Bitwarden cipher discriminator. SSH type and the full key payload are
+    // compared independently below through the unchanged loginType and sshKeyData properties.
+    bitwardenCipherType = if (value.bitwardenCipherType == 5 && value.isSshKeyEntry()) 1 else value.bitwardenCipherType,
     bitwardenLocalModified = false, replicaGroupId = null, password = plain(value.password),
     authenticatorKey = plain(value.authenticatorKey), creditCardNumber = plain(value.creditCardNumber), creditCardCVV = plain(value.creditCardCVV),
 )

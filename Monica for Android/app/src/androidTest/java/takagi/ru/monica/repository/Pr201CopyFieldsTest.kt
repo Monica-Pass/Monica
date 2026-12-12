@@ -14,6 +14,28 @@ import takagi.ru.monica.viewmodel.*
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 
 class Pr201CopyFieldsTest {
+    @Test fun listCannotRetireALoginWithAnIndependentFidoCredential() = runBlocking {
+        val f = TransferFixture()
+        val vm = PasswordViewModel(f.passwords, f.security, f.secureItems, CustomFieldRepository(f.db.customFieldDao()),
+            context = f.context, strings = AppLocaleStringResolver(f.context), runStartupMaintenance = false)
+        try {
+            val cloud = f.bitwarden()
+            val cipherId = java.util.UUID.randomUUID().toString()
+            f.syncSharedLogin(cloud, cipherId)
+            val entry = f.importedPasswords(cloud).single()
+            val key = f.db.passkeyDao().getByBitwardenVaultId(cloud.databaseId).single()
+            val before = f.remote.created.single().toString()
+            assertTrue(vm.moveBitwardenPasswordToMonicaLocal(entry, null).isFailure)
+            assertTrue(f.importedPasswords(takagi.ru.monica.credentialexchange.ImportDestination.Local).isEmpty())
+            assertEquals(entry, f.db.passwordEntryDao().getPasswordEntryById(entry.id))
+            assertEquals(key, f.db.passkeyDao().getPasskeyByRecordId(key.id))
+            assertEquals(before, f.remote.created.single().toString())
+            assertFalse(f.db.bitwardenPendingOperationDao().hasActiveDeleteByCipher(cloud.databaseId, cipherId))
+        } finally {
+            withContext(Dispatchers.Main) { vm.viewModelScope.cancel() }
+            f.close()
+        }
+    }
     @Test fun mixedCopyToKeePassWritesProtectedAndEmptyFieldsToTheFile() = runBlocking {
         checkCopy(keepass = true, local = false)
     }
@@ -26,10 +48,10 @@ class Pr201CopyFieldsTest {
     @Test fun localCopyRetainsEmptyFieldsAndHistory() = runBlocking {
         checkCopy(keepass = false, local = true)
     }
-    @Test fun duplicateFieldsAbortCompatibilityKeePassCopyAndRetainSource() = runBlocking {
+    @Test fun duplicateFieldsRoundTripThroughCompatibilityKeePassAndRetainSource() = runBlocking {
         checkCopy(keepass = true, local = false, duplicateFields = true)
     }
-    @Test fun duplicateFieldsAbortNativeKeePassCopyAndRetainSource() = runBlocking {
+    @Test fun duplicateFieldsRoundTripThroughNativeKeePassAndRetainSource() = runBlocking {
         checkCopy(keepass = true, local = false, native = true, duplicateFields = true)
     }
     private suspend fun checkCopy(keepass: Boolean, local: Boolean, native: Boolean = false, duplicateFields: Boolean = false) {
@@ -81,15 +103,6 @@ class Pr201CopyFieldsTest {
                 f.security, vm, PasswordBatchMoveViewModels(), BitwardenRepository.getInstance(f.context),
                 sourceDeleteGate = gate)
             assertEquals(if (keepass) 1 else 0, mappingReviews)
-            if (duplicateFields) {
-                assertEquals(result.toString(), 0, result.successCount)
-                assertEquals(1, result.failedCount)
-                assertTrue(f.keepassEntries(requireNotNull(destination).databaseId).isEmpty())
-                assertEquals(source, repository.getPasswordEntryById(sourceId))
-                assertEquals(2, fields.getFieldsByEntryIdSync(sourceId).size)
-                assertEquals(history, repository.getPasswordHistoryByEntryIdSync(sourceId).single())
-                return
-            }
             assertEquals(result.toString(), 1, result.successCount)
             assertEquals(0, result.failedCount)
             val newId = result.copiedPasswordIds.single()
@@ -99,7 +112,10 @@ class Pr201CopyFieldsTest {
                 assertNotNull("Stored empty fields must survive the file write", native.fields["Protected empty"])
                 assertEquals("", native.fields["Protected empty"]!!.content)
                 assertTrue(native.fields["Protected empty"] is app.keemobile.kotpass.models.EntryValue.Encrypted)
-                assertEquals("Synthetic value", native.fields["Second"]!!.content)
+                val returned = takagi.ru.monica.utils.extractKeePassCustomFieldsForPasswordEntry(native.fields.map { (key,value) ->
+                    takagi.ru.monica.utils.KeePassRawStringField(key,value.content,value is app.keemobile.kotpass.models.EntryValue.Encrypted) })
+                assertEquals(expectedFields.map { Triple(it.title, it.value, it.isProtected) },
+                    returned.map { Triple(it.title, it.value, it.isProtected) })
                 assertEquals("synthetic password", native.fields["Password"]!!.content)
             } else {
                 val copied = fields.getFieldsByEntryIdSync(newId)

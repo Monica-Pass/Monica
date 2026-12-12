@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">Erforderliche Quelldaten oder Schlüssel sind nicht verfügbar</string>
     <string name="bw_json_item">Eintrag %1$d</string>
     <string name="bw_json_plain_warning">Unverschlüsseltes JSON enthält lesbare Passwörter und private Schlüssel. Bewahren Sie die Datei sicher auf.</string>
+    <string name="bw_json_import_boundary">Import nur in den lokalen Tresor. Anhangdateien, Send und Archivstatus sind nicht enthalten. Kompatible Einträge können nach Prüfung importiert werden; Einträge mit nicht unterstützten oder ungültigen Daten werden vollständig übersprungen.</string>
+    <string name="bw_json_recheck">Datei erneut prüfen</string>
+    <string name="bw_json_metric_will_import">Wird importiert</string>
+    <string name="bw_json_metric_skipped">Übersprungen</string>
+    <string name="bw_json_partial_notice">%1$d kompatible Einträge werden in den lokalen Tresor importiert. %2$d vollständige Einträge werden übersprungen; prüfen Sie die Gründe unten.</string>
+    <string name="bw_json_skipped_reasons_title">Übersprungene Einträge und Gründe</string>
+    <string name="bw_json_partial_consent">Ich habe die %2$d übersprungenen Einträge geprüft und bestätige, nur die %1$d kompatiblen Einträge zu importieren.</string>
+    <string name="bw_json_confirm_partial">%1$d Einträge importieren</string>
+    <string name="bw_json_all_invalid">Es können keine kompatiblen Einträge importiert werden. Alle Einträge enthalten nicht unterstützte oder ungültige Daten; prüfen Sie die Hinweise unten.</string>
+    <string name="bw_json_password_required_hint">Diese Datei ist verschlüsselt. Geben Sie das Dateipasswort ein und prüfen Sie die Datei, um die Einträge anzusehen.</string>
 </resources>

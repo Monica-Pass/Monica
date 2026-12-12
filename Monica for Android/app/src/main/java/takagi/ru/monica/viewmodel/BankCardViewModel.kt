@@ -494,11 +494,12 @@ class BankCardViewModel internal constructor(
                 val vaultRepository = bitwardenRepository
                 if (vaultRepository == null) null else {
                     pendingSourceDelete = {
-                        vaultRepository.queueCipherDelete(
+                        vaultRepository.queueTransferredCipherDelete(
                             vaultId = vaultId,
                             cipherId = cipherId,
                             entryId = entryId,
-                            itemType = BitwardenPendingOperation.ITEM_TYPE_CARD
+                            itemType = BitwardenPendingOperation.ITEM_TYPE_CARD,
+                            reviewedRevision = existingItem.bitwardenRevisionDate
                         )
                     }
                     Result.success(Unit)
@@ -613,11 +614,12 @@ class BankCardViewModel internal constructor(
                 val vaultRepository = bitwardenRepository
                 if (vaultRepository == null) null else {
                     pendingSourceDelete = {
-                        vaultRepository.queueCipherDelete(
+                        vaultRepository.queueTransferredCipherDelete(
                             vaultId = vaultId,
                             cipherId = cipherId,
                             entryId = entryId,
-                            itemType = BitwardenPendingOperation.ITEM_TYPE_CARD
+                            itemType = BitwardenPendingOperation.ITEM_TYPE_CARD,
+                            reviewedRevision = existingItem.bitwardenRevisionDate
                         )
                     }
                     Result.success(Unit)
@@ -897,11 +899,12 @@ class BankCardViewModel internal constructor(
                 if (vaultId == null || cipherId.isNullOrBlank()) {
                     Result.failure(IllegalStateException(strings.get(R.string.entry_message_bitwarden_sync_id_missing)))
                 } else {
-                    bitwardenRepository?.queueCipherDelete(
+                    bitwardenRepository?.queueTransferredCipherDelete(
                         vaultId = vaultId,
                         cipherId = cipherId,
                         entryId = item.id,
-                        itemType = BitwardenPendingOperation.ITEM_TYPE_CARD
+                        itemType = BitwardenPendingOperation.ITEM_TYPE_CARD,
+                        reviewedRevision = item.bitwardenRevisionDate
                     ) ?: Result.failure(IllegalStateException(strings.get(R.string.entry_message_bitwarden_unavailable)))
                 }
             }

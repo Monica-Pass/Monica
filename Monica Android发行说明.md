@@ -4,6 +4,13 @@
 
 ## 中文
 
+- [#201](https://github.com/Monica-Pass/Monica/pull/201) 后续修复：跨库移动和复制登录时，KeePass 可往返保存重名、自定义保留名和隐藏字段。移动前会核对目标能否完整保存；遇到无法转换的原生字段或来源已被修改，会保留原记录。
+- 修复 SSH 密钥从 KeePass 移回时被识别为未知条目，以及条码移库后变成普通密码的问题。笔记的标签、Markdown 格式和独立备注也可通过 Bitwarden 往返保留。
+- Bitwarden JSON 导入现在会列出不兼容的条目和原因。确认后只导入完整、兼容的条目；文件损坏或文件夹归属不明确时不会写入。
+- 将带附件的笔记嵌入 MDBX 登录条目时，保存会核对附件内容，再写入关联；附件本身引起的版本变化不会再导致误报冲突。
+- KeePass 银行卡往返后保留卡面和编辑区顺序；验证码保留设置链接、mOTP 与 Steam 的附加参数。其他客户端更换 Steam 密钥后，Monica 不会沿用旧账号的撤销码等秘密。
+- 修复 KeePassXC 从 Monica 写入的 KeePass 条目生成错误验证码：SHA-256、SHA-512 验证码不再被旧式字段误读为 SHA-1。
+
 - 网页自动填充会跳过放不下完整密码的表单和标注冲突的栏位，仍可识别缺少标注的登录框。支持六格验证码、四格卡号，以及从证件填写分开的电话区号和号码。
 - 精简「密码列表自定义」的开关标题和说明，路径与返回设置只显示标题。
 - 系统自动填充推荐列表调整了首尾圆角和留白。开启「网站图标」后，绑定当前应用且未自定义图标的账号可显示应用图标；网页和其他账号使用统一的钥匙图标。新密码栏可查看、重新生成、复制或使用强密码。
@@ -23,6 +30,13 @@
 - 设置 → 自动填充与通行密钥中可为新通行密钥启用 WebAuthn PRF，默认关闭。仅在网站请求且保存到本地、KeePass 或 MDBX 时生效；已有密钥不变。含 PRF 的密钥标明不能迁入 Bitwarden，无法保留 PRF 的移动和复制会被阻止。通过 Android 向其他密码管理器发送凭据时，会跳过未验证可保留 PRF 的通行密钥，并保留原件。
 
 ## English
+
+- Follow-up to [#201](https://github.com/Monica-Pass/Monica/pull/201): KeePass round trips now preserve repeated, reserved-name and hidden login fields. Cross-vault moves check the destination and retain the source when native fields cannot be represented or the source has changed.
+- SSH keys can move back out of KeePass, and barcodes keep their type when moved between vaults. Bitwarden notes also retain tags, Markdown formatting and separate notes on a round trip.
+- Bitwarden JSON import lists incompatible entries and their reasons. After review, you can import the complete compatible entries. An invalid file or an ambiguous folder definition prevents writes.
+- Saving an embedded note with attachments to an MDBX login now checks the attachment contents before linking them. Adding those attachments no longer causes a false edit conflict.
+- KeePass cards retain their card face and editor section order. OTP round trips preserve setup links and mOTP and Steam metadata. If another KeePass client changes a Steam secret, Monica no longer reuses the old account’s revocation code or secondary secrets.
+- KeePassXC now generates the correct codes for SHA-256 and SHA-512 authenticators written by Monica. Legacy KeePass fields no longer override the selected algorithm with SHA-1.
 
 - Web autofill skips logins that cannot fit and fields with conflicting roles. It still recognizes unlabeled logins and can fill six-part verification codes, four-part card numbers, and split phone numbers from an identity.
 - Shortened the labels and descriptions in Password List Customization.

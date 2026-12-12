@@ -1,0 +1,15 @@
+[
+  {"case":"sha1","type":"TOTP","fields":{"period":30,"digits":6,"algorithm":"SHA1"}},
+  {"case":"sha512","type":"TOTP","fields":{"period":60,"digits":8,"algorithm":"SHA512"}},
+  {"case":"counter","type":"TOTP","fields":{"otpType":"HOTP","counter":1099511627777,"link":"https://otp.example.invalid/setup","associatedApp":"org.example.fixture","customIconType":"SIMPLE_ICON","customIconValue":"keepass","customIconUpdatedAt":1700000000123}},
+  {"case":"mobile-pin","type":"TOTP","fields":{"otpType":"MOTP","pin":"0071","period":10,"digits":6}},
+  {"case":"yandex","type":"TOTP","fields":{"otpType":"YANDEX","pin":"0016"}},
+  {"case":"steam","type":"TOTP","fields":{"otpType":"STEAM","digits":5,"steamFingerprint":"fixture-fingerprint","steamDeviceId":"android:fixture","steamSerialNumber":"0017","steamSharedSecretBase64":"dGVzdC1vbmx5","steamRevocationCode":"R-Fixture","steamIdentitySecret":"aW5lcnQ=","steamTokenGid":"00021","steamRawJson":"{\"serial_number\":\"0017\",\"future\":false}"}},
+  {"case":"steam-standard","type":"TOTP","fields":{"otpType":"STEAM","period":30,"digits":5,"algorithm":"SHA1","steamSharedSecretBase64":"SGVsbG8h3q2+7w==","steamSerialNumber":"0021"}},
+  {"case":"card-layout","type":"BANK_CARD","fields":{"editorSectionOrder":["bank","identity"]}},
+  {"case":"travel","type":"DOCUMENT","fields":{"walletTemplate":"TRAVEL","walletFields":{"seat":"12A","future":"keep","points":"0001.05"},"editorSectionOrder":["travel","dates"],"boardingPassBarcode":{"payload":"FIXTURE\n 0001 ","format":"AZTEC"}}},
+  {"case":"missing-bank-face","type":"BANK_CARD","unresolved":true,"fields":{"cardFace":{"imageAttachmentName":"monica_card_face_0123456789abcdef.jpg","displayMode":"CARD_NUMBER_ONLY","showBrandIcon":false}}},
+  {"case":"missing-id-face","type":"DOCUMENT","unresolved":true,"fields":{"cardFace":{"imageAttachmentName":"monica_card_face_0123456789abcdef.jpg","displayMode":"HIDDEN","showBrandIcon":false}}},
+  {"case":"missing-address-face","type":"BILLING_ADDRESS","unresolved":true,"fields":{"cardFace":{"imageAttachmentName":"monica_card_face_0123456789abcdef.jpg","displayMode":"ALL","showBrandIcon":true}}},
+  {"case":"unresolved-otp-owner","type":"TOTP","unresolved":true,"fields":{"boundPasswordId":987654321,"categoryId":987654322,"keepassDatabaseId":987654323}}
+]

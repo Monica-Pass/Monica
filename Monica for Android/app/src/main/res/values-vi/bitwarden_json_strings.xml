@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">Dữ liệu nguồn hoặc khóa cần thiết không khả dụng</string>
     <string name="bw_json_item">Mục %1$d</string>
     <string name="bw_json_plain_warning">JSON không mã hóa chứa mật khẩu và khóa riêng có thể đọc được. Hãy lưu tệp ở nơi an toàn.</string>
+    <string name="bw_json_import_boundary">Chỉ nhập vào kho cục bộ. Không bao gồm tệp đính kèm, Send và trạng thái lưu trữ. Các mục tương thích có thể được nhập sau khi xem lại; các mục chứa dữ liệu không được hỗ trợ hoặc không hợp lệ sẽ bị bỏ qua toàn bộ.</string>
+    <string name="bw_json_recheck">Kiểm tra lại tệp</string>
+    <string name="bw_json_metric_will_import">Sẽ nhập</string>
+    <string name="bw_json_metric_skipped">Mục bỏ qua</string>
+    <string name="bw_json_partial_notice">Sẽ nhập %1$d mục tương thích vào kho cục bộ và bỏ qua toàn bộ %2$d mục; hãy xem lý do bên dưới.</string>
+    <string name="bw_json_skipped_reasons_title">Các mục bị bỏ qua và lý do</string>
+    <string name="bw_json_partial_consent">Tôi đã xem lại %2$d mục bị bỏ qua và xác nhận chỉ nhập %1$d mục tương thích.</string>
+    <string name="bw_json_confirm_partial">Nhập %1$d mục</string>
+    <string name="bw_json_all_invalid">Không có mục tương thích nào có thể nhập. Tất cả mục đều chứa dữ liệu không được hỗ trợ hoặc không hợp lệ; hãy xem chi tiết bên dưới.</string>
+    <string name="bw_json_password_required_hint">Tệp này đã được mã hóa. Nhập mật khẩu tệp và kiểm tra tệp để xem các mục bên trong.</string>
 </resources>

@@ -906,6 +906,9 @@ interface PasswordEntryDao {
     )
     suspend fun getByBitwardenCipherIdInVault(vaultId: Long, cipherId: String): PasswordEntry?
 
+    @Query("SELECT DISTINCT bitwarden_cipher_id FROM password_entries WHERE bitwarden_vault_id = :vaultId AND title = :title AND bitwarden_cipher_id IS NOT NULL AND bitwarden_cipher_id != ''")
+    suspend fun knownBitwardenCipherIdsWithTitle(vaultId: Long, title: String): List<String>
+
     /**
      * 根据 Bitwarden Cipher ID 获取所有条目（用于清理历史重复数据）
      */

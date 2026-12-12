@@ -196,13 +196,16 @@ class PasskeyMdbxTransferTest {
 
     @Test fun bitwardenCopyRetainsSharedCipherAndUnsupportedMoveHasNoSideEffects() = runBlocking { fixture { f ->
         val local = seed(f); val vault = f.bitwarden()
-        val source = local.copy(bitwardenVaultId = vault.databaseId, bitwardenCipherId = "synthetic-shared-cipher", syncStatus = "SYNCED")
-        f.db.passkeyDao().update(source)
-        val loginId = f.db.passwordEntryDao().insertPasswordEntry(PasswordEntry(title = f.prefix,
-            website = "", username = "synthetic", password = f.security.encryptData("synthetic"),
-            bitwardenVaultId = vault.databaseId, bitwardenCipherId = source.bitwardenCipherId))
+        val cipherId = java.util.UUID.randomUUID().toString()
+        f.db.passkeyDao().update(local.copy(bitwardenVaultId = vault.databaseId, bitwardenCipherId = cipherId, syncStatus = "SYNCED"))
         val target = f.mdbx()
+        assertTrue(runCatching { f.passkeys.transferToMdbx(local.id, target.databaseId, copy = true) }.isFailure)
+        assertTrue(f.mdbx.nativeBrowser(target.databaseId).objects.isEmpty())
+        f.syncSharedLogin(vault, cipherId)
+        val source = requireNotNull(f.db.passkeyDao().getPasskeyByRecordId(local.id))
+        val loginId = f.importedPasswords(vault).single().id
         f.passkeys.transferToMdbx(source.id, target.databaseId, copy = true)
+        assertTarget(f, source, target)
         assertEquals(source, f.db.passkeyDao().getPasskeyByRecordId(source.id))
         assertNotNull(f.db.passwordEntryDao().getPasswordEntryById(loginId))
         val rejected = f.mdbx()

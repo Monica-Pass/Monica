@@ -272,7 +272,8 @@ data class KeePassCustomFieldData(
     val title: String,
     val value: String,
     val isProtected: Boolean,
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    val fromPortableField: Boolean = false
 )
 
 /** Minimal request-lifetime projection; no photo restoration or Room mirror writes. */
@@ -455,7 +456,14 @@ internal fun extractKeePassCustomFieldsForPasswordEntry(
     fields: List<KeePassRawStringField>,
     preserveOpaqueMetadata: Boolean = false
 ): List<KeePassCustomFieldData> {
-    return fields
+    val layout = if (fields.any { it.key.startsWith("Monica.PortableMap.v1.") })
+        takagi.ru.monica.keepass.KeePassPortableFields.layout(fields.associate { it.key to (it.value to it.isProtected) }) else null
+    val ordered = if (layout == null) fields else {
+        val remaining = fields.associateByTo(linkedMapOf()) { it.key }
+        remaining.remove(layout.manifest)
+        layout.names.mapNotNull(remaining::remove) + remaining.values
+    }
+    return ordered
         .asSequence()
         .filter { field ->
             val normalizedKey = field.key.trim()
@@ -465,7 +473,7 @@ internal fun extractKeePassCustomFieldsForPasswordEntry(
                         KeePassFieldRegistry.roleOf(normalizedKey) == takagi.ru.monica.keepass.KeePassFieldRole.KEEPASS_PASSKEY)))
         }
         .mapIndexed { index, field ->
-            KeePassCustomFieldData(
+            (if (layout != null && field.key in layout.wrappers) takagi.ru.monica.keepass.KeePassPortableFields.decode(field.key, field.value, field.isProtected)?.copy(sortOrder = index) else null) ?: KeePassCustomFieldData(
                 title = field.key,
                 value = field.value,
                 isProtected = field.isProtected,
@@ -6220,6 +6228,10 @@ class KeePassKdbxService(
             }
             monicaLoginType.equals("SSO", ignoreCase = true) || ssoProvider.isNotBlank() -> "SSO" to ""
             monicaLoginType.equals("SSH_KEY", ignoreCase = true) -> "SSH_KEY" to ""
+            monicaLoginType == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE -> monicaLoginType to ""
+            monicaLoginType == takagi.ru.monica.data.model.LOGIN_TYPE_STEAM_MAFILE ||
+                takagi.ru.monica.steam.data.SteamExternalMaFileContract.isMarked(customFields.map { it.title to it.value }) ->
+                takagi.ru.monica.data.model.LOGIN_TYPE_STEAM_MAFILE to ""
             else -> "PASSWORD" to ""
         }
         val data = KeePassEntryData(

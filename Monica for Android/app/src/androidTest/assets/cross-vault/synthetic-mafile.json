@@ -1,0 +1,9 @@
+{
+  "account_name": "portability-fixture",
+  "steamid": "76561198000000000",
+  "shared_secret": "AAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  "identity_secret": "AAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  "device_id": "android:00000000-0000-4000-8000-000000000019",
+  "revocation_code": "R00000",
+  "vendor_extension": {"preserve": ["unused", 19]}
+}

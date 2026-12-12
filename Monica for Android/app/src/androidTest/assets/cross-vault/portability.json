@@ -1,0 +1,187 @@
+{
+  "login": {
+    "username": "portability@example.invalid",
+    "password": "synthetic only: \n雪",
+    "notes": "two lines\nsecond line",
+    "fields": [
+      {
+        "name": "ProtonPass Extra",
+        "value": "opaque vendor text",
+        "hidden": false
+      },
+      {
+        "name": "Recovery",
+        "value": "synthetic secret",
+        "hidden": true
+      },
+      {
+        "name": "Optional",
+        "value": "",
+        "hidden": true
+      }
+    ]
+  },
+  "wallet": {
+    "NOTE": {
+      "content": "# Sample\nbody",
+      "tags": [
+        "synthetic",
+        "跨库"
+      ],
+      "isMarkdown": true,
+      "customFields": [
+        {
+          "label": "Hidden",
+          "value": "note-value",
+          "type": "HIDDEN"
+        },
+        {
+          "label": "Monica.Note.v1.0",
+          "value": "monica-note-v1:{\"tags\":[],\"markdown\":false,\"separateNotes\":null,\"formattedBody\":null}",
+          "type": "HIDDEN"
+        }
+      ]
+    },
+    "TOTP": {
+      "secret": "JBSWY3DPEHPK3PXP",
+      "issuer": "Fixture",
+      "accountName": "synthetic",
+      "period": 45,
+      "digits": 8,
+      "algorithm": "SHA256"
+    },
+    "BANK_CARD": {
+      "cardNumber": "4111111111111111",
+      "cardholderName": "Synthetic",
+      "expiryMonth": "09",
+      "expiryYear": "2031",
+      "cvv": "000",
+      "bankBranch": "Test branch",
+      "pin": "0000",
+      "customFields": [
+        {
+          "label": "Code",
+          "value": "card-value",
+          "type": "HIDDEN"
+        }
+      ],
+      "bankName": "Example Bank",
+      "brand": "Visa",
+      "cardType": "DEBIT",
+      "billingAddress": "1 Fixture Road",
+      "nickname": "Sample",
+      "validFromMonth": "01",
+      "validFromYear": "2024",
+      "iban": "FIXTURE-IBAN",
+      "swiftBic": "FIXTBIC",
+      "routingNumber": "000000000",
+      "accountNumber": "0001234",
+      "branchCode": "0001",
+      "currency": "USD",
+      "customerServicePhone": "+1 202 555 0100",
+      "cardholderFirstName": "Alice",
+      "cardholderMiddleName": "M",
+      "cardholderLastName": "Example"
+    },
+    "DOCUMENT": {
+      "documentType": "PASSPORT",
+      "documentNumber": "TEST-0000",
+      "fullName": "Synthetic",
+      "expiryDate": "2031-09-30",
+      "issuedBy": "Fixture",
+      "passportNumber": "TEST-0000",
+      "customFields": [
+        {
+          "label": "Alias",
+          "value": "document-value",
+          "type": "TEXT"
+        }
+      ],
+      "title": "Dr",
+      "firstName": "Alice",
+      "middleName": "M",
+      "lastName": "Example",
+      "issuedDate": "2021-09-30",
+      "nationality": "XX",
+      "additionalInfo": "Second line\nsynthetic",
+      "address1": "1 Fixture Road",
+      "address2": "Suite B",
+      "address3": "Unit 6",
+      "city": "Example City",
+      "stateProvince": "XY",
+      "postalCode": "00000",
+      "country": "XX",
+      "company": "Fixture",
+      "email": "id@example.invalid",
+      "phone": "+1 202 555 0111",
+      "ssn": "SYNTHETIC-SSN",
+      "username": "sample",
+      "licenseNumber": "SYNTHETIC-LICENCE",
+      "district": "District",
+      "homeEmail": "home@example.invalid",
+      "homePhone": "100",
+      "workEmail": "work@example.invalid",
+      "workPhone": "200"
+    },
+    "BILLING_ADDRESS": {
+      "fullName": "Synthetic",
+      "streetAddress": "Fixture Street",
+      "district": "Example District",
+      "addressLine3": "B-2",
+      "postalCode": "00000",
+      "workEmail": "work@example.invalid",
+      "company": "Billing fixture",
+      "apartment": "B",
+      "city": "Example City",
+      "stateProvince": "XY",
+      "country": "XX",
+      "phone": "100",
+      "email": "billing@example.invalid",
+      "isDefault": true,
+      "firstName": "Alice",
+      "middleName": "M",
+      "lastName": "Example",
+      "homeEmail": "home@example.invalid",
+      "homePhone": "101",
+      "workPhone": "102",
+      "editorSectionOrder": [
+        "address",
+        "contact"
+      ],
+      "customFields": [
+        {
+          "label": "Gate",
+          "value": "fixture",
+          "type": "HIDDEN"
+        }
+      ]
+    },
+    "PAYMENT_ACCOUNT": {
+      "paymentType": "DIGITAL_WALLET",
+      "provider": "Example",
+      "accountId": "synthetic-account",
+      "linkedCardLast4": "1111",
+      "currency": "USD",
+      "notes": "fixture only",
+      "accountName": "Fixture",
+      "accountHolderName": "Alice Example",
+      "email": "pay@example.invalid",
+      "phone": "103",
+      "username": "alice",
+      "maskedAccountNumber": "••12",
+      "routingNumber": "000000000",
+      "iban": "FIXTURE",
+      "swiftBic": "FIXTBIC",
+      "billingAddress": "Example City",
+      "website": "https://example.invalid/pay",
+      "isDefault": true,
+      "customFields": [
+        {
+          "label": "Verified",
+          "value": "true",
+          "type": "BOOLEAN"
+        }
+      ]
+    }
+  }
+}

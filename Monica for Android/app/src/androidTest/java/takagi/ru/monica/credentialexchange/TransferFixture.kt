@@ -147,6 +147,26 @@ internal class TransferFixture {
 
     fun keepassFile(id: Long) = keepassFiles.getValue(id)
 
+    /** Author the shared login and its credential on the synthetic server, then download them
+     * through production sync so the accepted revision is available to both transfer entry points. */
+    suspend fun syncSharedLogin(destination: ImportDestination, cipherId: String) {
+        fun enc(v: String) = BitwardenCrypto.encryptString(v, vaultKey)
+        val credential = JSONObject().apply {
+            mapOf("credentialId" to credentialId, "rpId" to rpId, "rpName" to prefix,
+                "userHandle" to userHandle, "userName" to rawUsername, "userDisplayName" to prefix,
+                "keyValue" to Base64.getEncoder().encodeToString(pair.private.encoded), "counter" to "0",
+                "keyAlgorithm" to "ECDSA", "keyCurve" to "P-256", "keyType" to "public-key",
+                "discoverable" to "true").forEach { (name, value) -> put(name, enc(value)) }
+        }
+        val wire = JSONObject().put("id", cipherId).put("type", 1).put("name", enc(prefix))
+            .put("revisionDate", "2026-10-10T00:00:00Z").put("login", JSONObject()
+                .put("username", enc(rawUsername)).put("password", enc(rawPassword)).put("fido2Credentials", JSONArray().put(credential)))
+        synchronized(remote.created) { remote.created += wire }
+        val account = requireNotNull(db.bitwardenVaultDao().getVaultById(destination.databaseId))
+        assertTrue(takagi.ru.monica.bitwarden.service.BitwardenSyncService(context).fullSync(account, accessToken, vaultKey) is
+            takagi.ru.monica.bitwarden.service.SyncResult.Success)
+    }
+
     suspend fun importedPasswords(destination: ImportDestination) = db.passwordEntryDao().getAllPasswordEntriesSync()
         .filter { destination.contains(it) && it.title.startsWith(prefix) }
     suspend fun importedKeys(destination: ImportDestination) = db.passkeyDao().getAllPasskeysSync()
@@ -225,6 +245,8 @@ internal class TransferFixture {
         val folders = mutableListOf<JSONObject>()
         private val profiles = linkedMapOf<String, JSONObject>()
         val profileReads = java.util.concurrent.atomic.AtomicInteger()
+        val cipherReads = java.util.concurrent.atomic.AtomicInteger()
+        val trashRequests = java.util.concurrent.atomic.AtomicInteger()
         fun registerAccount(userId: String, email: String) = synchronized(created) {
             check(UUID.fromString(userId).toString() == userId)
             profiles[userId] = JSONObject().put("id", userId).put("email", email)
@@ -295,9 +317,19 @@ internal class TransferFixture {
                                 .put("size", metadata.optString("fileSize")).toString())
                         } ?: MockResponse().setResponseCode(404)
                 }
-                request.method == "GET" && request.path.orEmpty().startsWith("/ciphers/") ->
+                request.method == "GET" && request.path.orEmpty().startsWith("/ciphers/") -> {
+                    cipherReads.incrementAndGet()
                     created.firstOrNull { it.optString("id") == request.path!!.substringAfterLast('/') }
                         ?.let { MockResponse().setBody(it.toString()) } ?: MockResponse().setResponseCode(404)
+                }
+                request.method == "PUT" && request.path.orEmpty().matches(Regex("/ciphers/[^/]+/delete")) -> {
+                    trashRequests.incrementAndGet()
+                    val id = request.path!!.split('/')[2]
+                    created.firstOrNull { it.optString("id") == id }?.let {
+                        it.put("deletedDate", "2026-09-17T00:00:00Z").put("revisionDate", "2026-09-17T00:00:00Z")
+                        MockResponse().setResponseCode(200)
+                    } ?: MockResponse().setResponseCode(404)
+                }
                 else -> MockResponse().setResponseCode(404)
             }
         }

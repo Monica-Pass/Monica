@@ -5,7 +5,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** Publish a copied item's metadata only after all its independently owned bytes exist. */
 class DeferredEmbeddedContentSave(private val pendingSnapshotIds: Set<String>) {
-    data class Commit(val fields: List<CustomFieldDraft>, val boundNoteId: Long?)
+    data class Commit(val fields: List<CustomFieldDraft>, val boundNoteId: Long?,
+        val assets: List<EmbeddedWalletContent.Asset> = emptyList())
     private val commits = ConcurrentHashMap<Long, Commit>()
     private fun pending(field: CustomFieldDraft): Boolean =
         EmbeddedWalletContent.isMetadata(field.title) &&
@@ -18,7 +19,11 @@ class DeferredEmbeddedContentSave(private val pendingSnapshotIds: Set<String>) {
     }
     fun replacesNote(fields: List<CustomFieldDraft>) = fields.any { pending(it) && it.title == EmbeddedWalletContent.fieldName(EmbeddedWalletContent.Kind.NOTE) }
     fun record(id: Long, fields: List<CustomFieldDraft>, boundNoteId: Long?) {
-        if (hasPending(fields)) commits[id] = Commit(fields.toList(), boundNoteId)
+        val pending = fields.filter(::pending)
+        if (pending.isNotEmpty()) {
+            val assets = pending.flatMap { (EmbeddedWalletContent.read(it.value) as EmbeddedWalletContent.ReadResult.Available).snapshot.assets }
+            commits[id] = Commit(fields.toList(), boundNoteId, assets)
+        }
     }
     fun commit(id: Long): Commit? = commits[id]
 }

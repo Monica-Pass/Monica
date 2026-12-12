@@ -1141,6 +1141,15 @@ class BitwardenRepository(
         return BitwardenVaultPremiumStore.isPremium(context, vaultId)
     }
 
+    internal fun canTransferWallet(vaultId: Long, item: takagi.ru.monica.data.SecureItem): Boolean {
+        val key = getCachedSymmetricKey(vaultId) ?: return false
+        return try { syncService.walletTransferRoundTrips(item, key) } finally { key.clear() }
+    }
+
+    internal fun walletRepresentsSource(item: takagi.ru.monica.data.SecureItem,
+        source: takagi.ru.monica.bitwarden.api.CipherApiResponse, key: SymmetricCryptoKey): Boolean =
+        syncService.walletRepresentsSource(item, source, key)
+
     fun getCachedSymmetricKey(vaultId: Long): SymmetricCryptoKey? {
         if (!isVaultUnlocked(vaultId)) return null
         val key = symmetricKeyCache[vaultId] ?: return null
@@ -2587,19 +2596,31 @@ class BitwardenRepository(
         catch (_: Exception) { Log.w(TAG, "Pending local create scheduling deferred"); false }
     }
 
+    /** Transfer retirement always binds the queued trash to the reviewed server revision. */
+    internal suspend fun queueTransferredCipherDelete(
+        vaultId: Long, cipherId: String, entryId: Long?, itemType: String = BitwardenPendingOperation.ITEM_TYPE_PASSWORD,
+        reviewedRevision: String?
+    ): Result<Unit> = if (reviewedRevision.isNullOrBlank()) {
+        Result.failure(IllegalStateException(strings.get(R.string.transfer_sync_before_return)))
+    } else queueCipherDelete(vaultId, cipherId, entryId, itemType, reviewedRevision)
+
     suspend fun queueCipherDelete(
         vaultId: Long,
         cipherId: String,
         entryId: Long? = null,
-        itemType: String = BitwardenPendingOperation.ITEM_TYPE_PASSWORD
+        itemType: String = BitwardenPendingOperation.ITEM_TYPE_PASSWORD,
+        reviewedRevision: String? = null
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val vault = vaultDao.getVaultById(vaultId)
                 ?: return@withContext Result.failure(IllegalStateException(strings.get(R.string.bitwarden_message_vault_missing)))
 
-            // 已有待删除操作时直接复用，保证幂等。
+            val payload = org.json.JSONObject().apply {
+                reviewedRevision?.let { put("transferRevision", BitwardenWireTime.parse(it).toString()) }
+            }.toString()
             val existingDelete = pendingOpDao.findActiveDeleteByCipher(vaultId, cipherId)
             if (existingDelete != null) {
+                check(reviewedRevision == null || existingDelete.payloadJson == payload) { strings.get(R.string.transfer_binding_changed) }
                 requestLocalMutationSync(vaultId)
                 return@withContext Result.success(Unit)
             }
@@ -2618,7 +2639,7 @@ class BitwardenRepository(
                     itemType = itemType,
                     operationType = BitwardenPendingOperation.OP_DELETE,
                     targetType = BitwardenPendingOperation.TARGET_CIPHER,
-                    payloadJson = "{}",
+                    payloadJson = payload,
                     status = BitwardenPendingOperation.STATUS_PENDING
                 )
             )

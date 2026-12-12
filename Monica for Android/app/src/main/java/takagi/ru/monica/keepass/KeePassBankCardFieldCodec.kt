@@ -3,7 +3,10 @@ package takagi.ru.monica.keepass
 import app.keemobile.kotpass.cryptography.EncryptedValue
 import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.EntryValue
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import takagi.ru.monica.data.model.BankCardData
+import takagi.ru.monica.data.model.CardFaceConfig
 import takagi.ru.monica.data.model.CardType
 import takagi.ru.monica.data.model.CardWalletDataCodec
 import takagi.ru.monica.data.model.SecureCustomField
@@ -42,6 +45,22 @@ import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_CARD_CVV
 
 /** Native card field names, aliases and custom-field rules. No image, key or storage access. */
 internal object KeePassBankCardFieldCodec {
+    // Card number, PIN and other editable native fields have a single source of
+    // truth. Keep only the presentation properties that have no KDBX equivalent.
+    @Serializable private data class Presentation(
+        val cardFace: CardFaceConfig? = null, val editorSectionOrder: List<String> = emptyList()
+    )
+    private const val PRESENTATION = "monica-card-presentation-v1:"
+
+    private fun presentation(entry: Entry): Presentation {
+        val raw = (entry.fields[FIELD_MONICA_ITEM_DATA] as? EntryValue.Encrypted)?.content
+        if (raw == null || !raw.startsWith(PRESENTATION)) return Presentation()
+        return try {
+            Json.decodeFromString(Presentation.serializer(),
+                java.util.Base64.getDecoder().decode(raw.substring(PRESENTATION.length)).toString(Charsets.UTF_8))
+        } catch (_: IllegalArgumentException) { Presentation() }
+    }
+
     fun appendBankCardFields(
         pairs: MutableList<Pair<String, EntryValue>>,
         cardData: BankCardData
@@ -87,6 +106,11 @@ internal object KeePassBankCardFieldCodec {
         addPlain(FIELD_BRANCH_CODE, cardData.branchCode)
         addPlain(FIELD_CURRENCY, cardData.currency)
         addPlain(FIELD_CUSTOMER_SERVICE_PHONE, cardData.customerServicePhone)
+        val presentation = Presentation(cardData.cardFace, cardData.editorSectionOrder)
+        if (presentation != Presentation()) {
+            val json = Json.encodeToString(Presentation.serializer(), presentation)
+            addProtected(FIELD_MONICA_ITEM_DATA, PRESENTATION + java.util.Base64.getEncoder().encodeToString(json.toByteArray(Charsets.UTF_8)))
+        }
         appendSecureItemCustomFields(pairs, cardData.customFields)
     }
 
@@ -127,6 +151,7 @@ internal object KeePassBankCardFieldCodec {
                 "Expiry Date"
             )
         )
+        val presentation = presentation(entry)
         val data = BankCardData(
             cardNumber = getFieldValueIgnoreCase(
                 entry,
@@ -167,7 +192,8 @@ internal object KeePassBankCardFieldCodec {
             branchCode = getFieldValueIgnoreCase(entry, resolutionContext, FIELD_BRANCH_CODE),
             currency = getFieldValueIgnoreCase(entry, resolutionContext, FIELD_CURRENCY),
             customerServicePhone = getFieldValueIgnoreCase(entry, resolutionContext, FIELD_CUSTOMER_SERVICE_PHONE),
-            customFields = extractStructuredSecureItemCustomFields(entry, resolutionContext)
+            customFields = extractStructuredSecureItemCustomFields(entry, resolutionContext),
+            cardFace = presentation.cardFace, editorSectionOrder = presentation.editorSectionOrder
         )
         val hasAnyCardField = listOf(
             data.cardNumber,
@@ -192,7 +218,7 @@ internal object KeePassBankCardFieldCodec {
             data.branchCode,
             data.currency,
             data.customerServicePhone
-        ).any { it.isNotBlank() } || data.customFields.isNotEmpty()
+        ).any { it.isNotBlank() } || data.customFields.isNotEmpty() || presentation != Presentation()
 
         return if (hasAnyCardField) {
             CardWalletDataCodec.encodeBankCardData(data)

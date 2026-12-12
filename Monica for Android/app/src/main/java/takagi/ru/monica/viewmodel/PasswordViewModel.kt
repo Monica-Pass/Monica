@@ -3081,15 +3081,17 @@ class PasswordViewModel internal constructor(
                 ?: return@forEach
 
             if (entry.hasBitwardenCipherBinding()) {
+                takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, entry, copy = false)
                 val vaultId = entry.bitwardenVaultId
                     ?: throw IllegalStateException("Bitwarden vault binding is missing")
                 val cipherId = entry.bitwardenCipherId
                     ?.takeIf { it.isNotBlank() }
                     ?: throw IllegalStateException("Bitwarden cipher binding is missing")
-                val queueResult = bitwardenRepository?.queueCipherDelete(
+                val queueResult = bitwardenRepository?.queueTransferredCipherDelete(
                     vaultId = vaultId,
                     cipherId = cipherId,
-                    entryId = entry.id
+                    entryId = entry.id,
+                    reviewedRevision = entry.bitwardenRevisionDate
                 ) ?: Result.failure(IllegalStateException(strings.get(R.string.entry_message_bitwarden_unavailable)))
                 if (queueResult.isFailure) {
                     throw queueResult.exceptionOrNull()
@@ -3455,10 +3457,11 @@ class PasswordViewModel internal constructor(
                 val cipherId = entry.bitwardenCipherId
                 if (vaultId == null || cipherId.isNullOrBlank()) return@forEach
 
-                val queueResult = bitwardenRepository?.queueCipherDelete(
+                val queueResult = bitwardenRepository?.queueTransferredCipherDelete(
                     vaultId = vaultId,
                     cipherId = cipherId,
-                    entryId = entry.id
+                    entryId = entry.id,
+                    reviewedRevision = entry.bitwardenRevisionDate
                 ) ?: Result.failure(IllegalStateException(strings.get(R.string.entry_message_bitwarden_unavailable)))
                 if (queueResult.isFailure) {
                     throw queueResult.exceptionOrNull()
@@ -3617,10 +3620,11 @@ class PasswordViewModel internal constructor(
         sourceEntries.forEach { entry ->
             val vaultId = entry.bitwardenVaultId ?: return@forEach
             val cipherId = entry.bitwardenCipherId?.takeIf(String::isNotBlank) ?: return@forEach
-            val result = repositoryInstance.queueCipherDelete(
+            val result = repositoryInstance.queueTransferredCipherDelete(
                 vaultId = vaultId,
                 cipherId = cipherId,
-                entryId = entry.id
+                entryId = entry.id,
+                reviewedRevision = entry.bitwardenRevisionDate
             )
             if (result.isFailure) {
                 Log.e(
@@ -3957,7 +3961,8 @@ class PasswordViewModel internal constructor(
         try {
             entries.forEach { source ->
                 check(store.get(source.id) == source) { "KeePass selection changed; reload before moving" }
-                val fields = store.fields(source.id).map(CustomFieldDraft::fromCustomField)
+                val sourceFields = store.fields(source.id)
+                val fields = sourceFields.map(CustomFieldDraft::fromCustomField)
                 // 字段保存随物化挂点提前到 Room 提交相位内、镜像写出之前（U6/KTD-5）：
                 // 修复此前"字段保存晚于 mirror 写出"导致目标载荷 custom_fields 为空。
                 // 挂点内先登记回滚 id 再保存字段：保存抛出仍由既有 catch 按原顺序
@@ -3969,12 +3974,16 @@ class PasswordViewModel internal constructor(
                     onEntryPersisted = { newId ->
                         registeredByHook = true
                         created += newId
-                        saveCustomFieldsForEntry(newId, fields)
+                        if (sourceFields.isNotEmpty()) requireNotNull(customFieldRepository).saveFieldsForEntries(
+                            mapOf(newId to sourceFields.map { it.copy(id = 0, entryId = newId) }))
                     })
                     ?: error("Destination password could not be saved; source retained")
                 // 挂点未触达的创建分支（编辑器会话/原库直写）沿用旧登记时机。
                 if (!registeredByHook) created += id
                 val saved = requireNotNull(repository.getPasswordEntryById(id))
+                check(getCustomFieldsByEntryIdSync(id).matchesKeePassCustomFields(sourceFields)) {
+                    "Destination custom fields differ; source retained"
+                }
                 copyProjectCredentialAttachments(source, saved)
                 check(inspectSecretState(saved).plainValueOrEmpty() == source.password) { "Destination password validation failed; source retained" }
             }
@@ -4060,7 +4069,8 @@ class PasswordViewModel internal constructor(
                 check(current == entry) { strings.get(R.string.transfer_binding_changed) }
                 takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, current)
                 ReviewedBitwardenNotes.restoreReturnedLink(context, newId)
-                requireNotNull(bitwardenRepository).queueCipherDelete(vaultId, cipherId, entry.id).getOrThrow()
+                requireNotNull(bitwardenRepository).queueTransferredCipherDelete(vaultId, cipherId, entry.id,
+                    reviewedRevision = requireNotNull(current.bitwardenRevisionDate)).getOrThrow()
             } }
             if (queueResult.isFailure) {
                 if (facade != null) runCatching { facade.purgeByPassword(newId) }
@@ -6721,6 +6731,10 @@ class PasswordViewModel internal constructor(
      */
     /** Called only after every attachment referenced by the final metadata was uploaded. */
     suspend fun publishEmbeddedContent(entryId: Long, commit: takagi.ru.monica.data.model.DeferredEmbeddedContentSave.Commit) {
+        mdbxPasswordEditor?.takeIf { it.entry(entryId) != null }?.let {
+            it.publishEmbeddedContent(entryId, commit)
+            return
+        }
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(entryId)) {
             requireNotNull(monicaKeePassStore).publishEmbeddedContent(entryId, commit)
             return

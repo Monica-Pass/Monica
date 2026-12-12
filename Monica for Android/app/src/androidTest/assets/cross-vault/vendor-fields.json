@@ -1,0 +1,12 @@
+[
+  {"name":"Recovery","value":"first","hidden":false},
+  {"name":"Recovery","value":"second","hidden":true},
+  {"name":"recovery","value":"","hidden":true},
+  {"name":"Password","value":"a separate field, not the login password","hidden":true},
+  {"name":"MonicaIsFavorite","value":"literal user field","hidden":false},
+  {"name":"_etm_plugin","value":"inert imported text","hidden":true},
+  {"name":"","value":"unnamed","hidden":false},
+  {"name":"literal","value":"{PASSWORD} / {S:Recovery} / {UUID} / {REF:P@T:fixture}","hidden":true},
+  {"name":"Control","value":"line 1\r\nline 2\u0001","hidden":false},
+  {"name":"Monica.PortableField.v1.0","value":"foreign lookalike","hidden":true}
+]

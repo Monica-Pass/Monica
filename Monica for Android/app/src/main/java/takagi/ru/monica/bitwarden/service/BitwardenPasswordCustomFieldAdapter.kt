@@ -163,6 +163,8 @@ internal object BitwardenPasswordCustomFieldAdapter {
         }
     }
 
+    fun isReservedName(name: String) = name in reservedPasswordFieldNames
+
     private fun isEditableUserField(field: BitwardenPlainCustomField): Boolean {
         val name = field.name
         return !name.isNullOrBlank() &&

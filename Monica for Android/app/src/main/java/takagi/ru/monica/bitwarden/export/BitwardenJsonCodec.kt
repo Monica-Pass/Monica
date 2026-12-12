@@ -51,12 +51,20 @@ object BitwardenJsonCodec {
     }
 
     fun requiresPassword(bytes: ByteArray): Boolean {
-        val root = readRoot(bytes, MAX_FILE_BYTES)
+        val root = readRoot(bytes, MAX_FILE_BYTES, mutableSetOf())
         return root["encrypted"] == JsonPrimitive(true) && root["passwordProtected"] == JsonPrimitive(true)
     }
 
     fun decode(bytes: ByteArray, password: String? = null): BitwardenJsonDocument {
-        var root = readRoot(bytes, MAX_FILE_BYTES)
+        val (document, issues) = forImport(bytes, password, deferItemIds = false)
+        if (issues.isNotEmpty()) throw BitwardenJsonRejected(issues)
+        return document
+    }
+
+    /** Only item-indexed validation issues can be isolated. Envelope and folder failures stay fatal. */
+    internal fun forImport(bytes: ByteArray, password: String?, deferItemIds: Boolean = true): Pair<BitwardenJsonDocument, List<BitwardenJsonIssue>> {
+        val duplicates = mutableSetOf<Int>()
+        var root = readRoot(bytes, MAX_FILE_BYTES, duplicates)
         if (root["encrypted"] == JsonPrimitive(true)) {
             require(root["passwordProtected"] == JsonPrimitive(true)) {
                 "Account-bound encrypted JSON is not supported; export password-protected JSON in Bitwarden"
@@ -71,12 +79,14 @@ object BitwardenJsonCodec {
                 val validation = decryptEnvelope(requireNotNull(root.string("encKeyValidation_DO_NOT_EDIT")), key, 128)
                 try { require(uuid.matches(utf8(validation))) { "Invalid export key validation" } } finally { validation.fill(0) }
                 val plain = decryptEnvelope(requireNotNull(root.string("data")), key, MAX_PLAINTEXT_BYTES)
-                try { root = readRoot(plain, MAX_PLAINTEXT_BYTES) } finally { plain.fill(0) }
+                try { root = readRoot(plain, MAX_PLAINTEXT_BYTES, duplicates) } finally { plain.fill(0) }
             } finally { key.clear() }
         } else require(bytes.size <= MAX_PLAINTEXT_BYTES) { "Bitwarden JSON plaintext exceeds 8 MiB" }
-        val issues = validate(root)
-        if (issues.isNotEmpty()) throw BitwardenJsonRejected(issues)
-        return BitwardenJsonDocument(root.getValue("folders").jsonArray, root.getValue("items").jsonArray)
+        val issues = validate(root, deferItemIds) + duplicates.map { index ->
+            BitwardenJsonIssue(index, null, "items[$index]", BitwardenJsonIssue.Reason.INVALID)
+        }
+        if (issues.any { it.itemIndex == null }) throw BitwardenJsonRejected(issues)
+        return BitwardenJsonDocument(root.getValue("folders").jsonArray, root.getValue("items").jsonArray) to issues
     }
 
     fun encode(document: BitwardenJsonDocument, password: String? = null, kdf: Kdf = Kdf()): ByteArray {
@@ -123,16 +133,16 @@ object BitwardenJsonCodec {
         } finally { iv.fill(0); data.fill(0); mac.fill(0) }
     }
 
-    private fun readRoot(bytes: ByteArray, limit: Int): JsonObject {
+    private fun readRoot(bytes: ByteArray, limit: Int, duplicates: MutableSet<Int>): JsonObject {
         require(bytes.size <= limit) { "Bitwarden JSON file exceeds size limit" }
-        return BitwardenWireJson.parseObject(utf8(bytes).removePrefix("\uFEFF"), limit)
+        return BitwardenWireJson.parseForItemReview(utf8(bytes).removePrefix("\uFEFF"), limit, duplicates)
     }
 
     private fun utf8(bytes: ByteArray): String = Charsets.UTF_8.newDecoder()
         .onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
         .decode(ByteBuffer.wrap(bytes)).toString()
 
-    fun validate(root: JsonObject): List<BitwardenJsonIssue> {
+    fun validate(root: JsonObject, deferItemIds: Boolean = false): List<BitwardenJsonIssue> {
         val check = Validator()
         check.obj(root, setOf("encrypted", "folders", "items"), "")
         if (root["encrypted"] != JsonPrimitive(false)) check.issue("encrypted")
@@ -143,7 +153,7 @@ object BitwardenJsonCodec {
             val folder = check.obj(element, setOf("id", "name"), path) ?: return@forEachIndexed
             check.string(folder, "id", path, required = true)
             check.string(folder, "name", path, required = true)
-            folder.string("id")?.let { if (!uuid.matches(it) || !folderIds.add(it)) check.issue("$path.id") }
+            folder.string("id")?.let { if (!uuid.matches(it) || !folderIds.add(it.lowercase())) check.issue("$path.id") }
         }
         val items = check.array(root["items"], "items", MAX_ITEMS, required = true)
         val itemIds = mutableSetOf<String>()
@@ -153,8 +163,8 @@ object BitwardenJsonCodec {
             val item = check.obj(element, setOf("id", "folderId", "organizationId", "collectionIds", "name", "notes", "type", "favorite", "reprompt", "fields", "passwordHistory", "revisionDate", "creationDate", "deletedDate") + sections.values, path) ?: return@forEachIndexed
             check.string(item, "name", path, required = true)
             listOf("id", "folderId", "organizationId", "notes").forEach { check.string(item, it, path) }
-            item.string("id")?.let { if (!uuid.matches(it) || !itemIds.add(it)) check.issue("$path.id") }
-            item.string("folderId")?.let { if (it !in folderIds) check.issue("$path.folderId") }
+            item.string("id")?.let { if (!uuid.matches(it) || (!deferItemIds && !itemIds.add(it.lowercase()))) check.issue("$path.id") }
+            item.string("folderId")?.let { if (it.lowercase() !in folderIds) check.issue("$path.folderId") }
             if (item["organizationId"].present()) check.issue("$path.organizationId", BitwardenJsonIssue.Reason.ORGANIZATION)
             val collections = check.array(item["collectionIds"], "$path.collectionIds", MAX_CHILDREN)
             if (!collections.isNullOrEmpty()) check.issue("$path.collectionIds", BitwardenJsonIssue.Reason.ORGANIZATION)
@@ -232,7 +242,7 @@ object BitwardenJsonCodec {
         }
         fun date(data: JsonObject, key: String, path: String, required: Boolean = false) {
             string(data, key, path, required)
-            data.string(key)?.let { if (runCatching { BitwardenWireTime.parse(it) }.isFailure) issue("$path.$key") }
+            data.string(key)?.let { if (runCatching { BitwardenWireTime.parse(it).toEpochMilli() }.isFailure) issue("$path.$key") }
         }
         fun login(value: JsonElement?, path: String) {
             val data = obj(value, setOf("username", "password", "uris", "totp", "fido2Credentials"), path) ?: return

@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">필요한 원본 데이터 또는 키를 사용할 수 없습니다</string>
     <string name="bw_json_item">항목 %1$d</string>
     <string name="bw_json_plain_warning">암호화되지 않은 JSON에는 읽을 수 있는 비밀번호와 개인 키가 포함됩니다. 파일을 안전하게 보관하세요.</string>
+    <string name="bw_json_import_boundary">로컬 보관함으로만 가져올 수 있습니다. 첨부 파일, Send 및 보관 상태는 포함되지 않습니다. 검토 후 호환되는 항목을 가져올 수 있으며, 지원하지 않거나 잘못된 데이터가 포함된 항목은 전체가 건너뛰어집니다.</string>
+    <string name="bw_json_recheck">파일 다시 확인</string>
+    <string name="bw_json_metric_will_import">가져올 항목</string>
+    <string name="bw_json_metric_skipped">건너뛸 항목</string>
+    <string name="bw_json_partial_notice">호환되는 항목 %1$d개를 로컬 보관함으로 가져오고, 항목 %2$d개 전체를 건너뜁니다. 아래 사유를 확인하세요.</string>
+    <string name="bw_json_skipped_reasons_title">건너뛴 항목 및 사유</string>
+    <string name="bw_json_partial_consent">건너뛴 항목 %2$d개를 확인했으며 호환되는 항목 %1$d개만 가져오는 것에 동의합니다.</string>
+    <string name="bw_json_confirm_partial">%1$d개 항목 가져오기</string>
+    <string name="bw_json_all_invalid">가져올 수 있는 호환 항목이 없습니다. 모든 항목에 지원하지 않거나 잘못된 데이터가 포함되어 있습니다. 아래 내용을 확인하세요.</string>
+    <string name="bw_json_password_required_hint">이 파일은 암호화되어 있습니다. 파일 비밀번호를 입력하고 파일을 확인하여 항목을 검토하세요.</string>
 </resources>

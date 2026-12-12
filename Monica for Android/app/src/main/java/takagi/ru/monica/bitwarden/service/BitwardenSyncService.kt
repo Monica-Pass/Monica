@@ -26,6 +26,7 @@ import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
 import takagi.ru.monica.bitwarden.sync.EmptyVaultProtection
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.model.LOGIN_TYPE_SSH_KEY
 import takagi.ru.monica.data.model.LOGIN_TYPE_STEAM_MAFILE
 import takagi.ru.monica.data.model.SshKeyData
@@ -94,6 +95,35 @@ class BitwardenSyncService(
     )
     private val cipherSourceStore = BitwardenCipherSourceStore(context)
     private val passwordHistoryStore by lazy { BitwardenPasswordHistoryStore(context) }
+
+    internal fun walletTransferRoundTrips(item: SecureItem, key: SymmetricCryptoKey): Boolean {
+        val wire = cipherUploadProcessor.walletRequest(item, key) ?: return false
+        return cipherSyncProcessor.walletMatchesFreshDownload(item, CipherApiResponse(type = wire.type,
+            name = wire.name, notes = wire.notes, login = wire.login, card = wire.card, identity = wire.identity,
+            secureNote = wire.secureNote, fields = wire.fields, favorite = wire.favorite, archivedDate = wire.archivedDate), key)
+    }
+
+    /** A cached row can look complete even if decoding an unknown card type, template or
+     * other reserved field replaced a value with a default. Check the authenticated source. */
+    internal fun walletRepresentsSource(item: SecureItem, source: CipherApiResponse, key: SymmetricCryptoKey): Boolean {
+        if (!cipherSyncProcessor.walletMatchesFreshDownload(item, source, key)) return false
+        fun slotValue(field: CipherFieldApiData): Pair<String, Pair<Int, String>>? {
+            val name = BitwardenCustomFieldRecovery.readableValue(field.name, key) ?: return null
+            val slot = CipherSyncProcessor.structuredWalletSlot(source.type, name) ?: return null
+            val value = requireNotNull(BitwardenCustomFieldRecovery.readableValue(field.value, key))
+            return slot to (field.type to value)
+        }
+        val stored = source.fields.orEmpty().mapNotNull(::slotValue)
+        if (stored.isEmpty()) return true
+        val generated = cipherUploadProcessor.walletRequest(item, key) ?: return false
+        val represented = generated.fields.orEmpty().mapNotNull(::slotValue).toMap()
+        return stored.all { (slot, original) ->
+            val restored = represented[slot] ?: return@all false
+            original == restored || (original.first == restored.first &&
+                slot in setOf("monica_wallet_fields", "monica_boarding_pass", "monica card face") &&
+                runCatching { Json.parseToJsonElement(original.second) == Json.parseToJsonElement(restored.second) }.getOrDefault(false))
+        }
+    }
 
     private suspend fun issueTitle(vault: BitwardenVault, cipher: CipherApiResponse,
         key: SymmetricCryptoKey, organizationKeys: Map<String, SymmetricCryptoKey>): String? {
@@ -866,6 +896,7 @@ class BitwardenSyncService(
                     isSteamMaFileEntry -> LOGIN_TYPE_STEAM_MAFILE
                     // monica_login_type 是 Monica 写出侧的权威记录；SSO 值只出自非 SSH 分支。
                     customFields["monica_login_type"] == "SSO" -> "SSO"
+                    customFields["monica_login_type"] == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE -> takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE
                     sshKeyData.isNotBlank() -> LOGIN_TYPE_SSH_KEY
                     else -> "PASSWORD"
                 },
@@ -961,6 +992,7 @@ class BitwardenSyncService(
                     takagi.ru.monica.data.model.GpgEntryFields.isGpg(customFields) -> "GPG_KEY"
                     isSteamMaFileEntry -> LOGIN_TYPE_STEAM_MAFILE
                     remoteSshKeyData.isNotBlank() -> LOGIN_TYPE_SSH_KEY
+                    customFields["monica_login_type"] == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE -> takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE
                     entry.loginType.equals(LOGIN_TYPE_STEAM_MAFILE, ignoreCase = true) -> "PASSWORD"
                     else -> entry.loginType
                 },
@@ -1096,7 +1128,8 @@ class BitwardenSyncService(
         val entry = passwordEntryDao.getPasswordEntryById(entryId) ?: return false
         if (entry.bitwardenVaultId != vault.id) return false
         if (!entry.bitwardenCipherId.isNullOrBlank()) return true
-        val mayCreate = reconcilePendingPasswordUploadsFromRemote(vault, accessToken, symmetricKey, listOf(entry))
+        val mayCreate = reconcilePendingPasswordUploadsFromRemote(vault, accessToken, symmetricKey, listOf(entry),
+            previouslyOwnedIds = BitwardenTransferredLoginCreate.priorIds(op.payloadJson))
         val current = passwordEntryDao.getPasswordEntryById(entryId) ?: return false
         if (current.bitwardenVaultId != vault.id) return false
         if (!current.bitwardenCipherId.isNullOrBlank()) return true
@@ -1121,6 +1154,19 @@ class BitwardenSyncService(
         accessToken: String
     ): Boolean {
         val cipherId = op.bitwardenCipherId ?: return false
+        val payload = org.json.JSONObject(op.payloadJson)
+        if (payload.has("transferRevision")) {
+            val expected = BitwardenWireTime.parse(payload.getString("transferRevision"))
+            val fetched = apiManager.getVaultApi(vault).getCipherSource("Bearer $accessToken", cipherId)
+            if (!fetched.isSuccessful) {
+                fetched.errorBody()?.close()
+                return fetched.code() == 404
+            }
+            val current = BitwardenCipherDocument.decode(BitwardenCipherDocument.read(fetched.body() ?: return false))
+            if (current.id != cipherId) return false
+            if (!current.deletedDate.isNullOrBlank()) return true
+            if (current.revisionDate?.let(BitwardenWireTime::parse) != expected) return false
+        }
         return deleteRemoteCipher(vault, cipherId, accessToken)
     }
 
@@ -2034,20 +2080,10 @@ class BitwardenSyncService(
             .filter { it.title == takagi.ru.monica.data.model.PasswordUrlRules.FIELD }
         require(nativeFields.size <= 1) { "Ambiguous URL matching metadata" }
         val nativeField = nativeFields.singleOrNull()
-        val uris = if (nativeField != null) {
-            BitwardenLoginUriRules.encrypted(securityManager.decryptDataIfMonicaCiphertext(nativeField.value), symmetricKey).toMutableList()
-        } else {
-            PasswordWebsiteCodec.parse(entry.website).filter { it.isNotBlank() }
-                .map(::normalizeBitwardenWebsite).distinct()
-                .map { CipherUriApiData(uri = crypto.encryptString(it, symmetricKey), match = null) }.toMutableList()
-        }
-        if (entry.appPackageName.isNotBlank()) {
-            val uri = "androidapp://${entry.appPackageName.removePrefix("androidapp://") }"
-            if (uris.none { it.uri?.let { raw -> crypto.decryptToString(raw, symmetricKey) } == uri }) {
-                uris.add(CipherUriApiData(uri = crypto.encryptString(uri, symmetricKey), match = null))
-            }
-        }
-        return uris.ifEmpty { null }
+        return BitwardenLoginUriRules.forUpload(entry.website, entry.appPackageName,
+            nativeField?.value?.let(securityManager::decryptDataIfMonicaCiphertext)).map {
+            CipherUriApiData(uri = crypto.encryptString(it.url, symmetricKey), match = BitwardenLoginUriRules.match(it.mode))
+        }.ifEmpty { null }
     }
 
     private fun normalizeBitwardenWebsite(rawWebsite: String): String {
@@ -2068,7 +2104,8 @@ class BitwardenSyncService(
         vault: BitwardenVault,
         accessToken: String,
         symmetricKey: SymmetricCryptoKey,
-        pendingEntries: List<PasswordEntry>
+        pendingEntries: List<PasswordEntry>,
+        previouslyOwnedIds: Set<String> = emptySet()
     ): Set<PasswordEntry> {
         if (pendingEntries.isEmpty()) return emptySet()
         val appGeneration = takagi.ru.monica.security.SessionManager.lockGeneration.value
@@ -2095,7 +2132,7 @@ class BitwardenSyncService(
             requireCurrent()
             // A local create targets a personal login. Unknown readbacks retain the pending create.
             val candidates = syncResponse.ciphers.filter {
-                it.type == 1 && it.deletedDate == null && it.organizationId.isNullOrBlank()
+                it.type == 1 && it.deletedDate == null && it.organizationId.isNullOrBlank() && it.id !in previouslyOwnedIds
             }
             if (candidates.any { it.id.isBlank() || !BitwardenCipherDocument.canProject(it) }) return emptySet()
             val mayCreate = mutableSetOf<PasswordEntry>()

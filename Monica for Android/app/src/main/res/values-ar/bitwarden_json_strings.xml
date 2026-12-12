@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">البيانات المصدر المطلوبة أو المفتاح غير متوفر</string>
     <string name="bw_json_item">العنصر %1$d</string>
     <string name="bw_json_plain_warning">يحتوي JSON غير المشفر على كلمات مرور قابلة للقراءة ومفاتيح خاصة. قم بتخزين الملف بشكل آمن.</string>
+    <string name="bw_json_import_boundary">الاستيراد إلى المخزن المحلي فقط. لا يتم تضمين الملفات المرفقة وحالة Send والأرشفة. يمكن استيراد العناصر المتوافقة بعد المراجعة؛ يتم تخطي الإدخالات التي تحتوي على بيانات غير مدعومة أو غير صالحة بالكامل.</string>
+    <string name="bw_json_recheck">إعادة فحص الملف</string>
+    <string name="bw_json_metric_will_import">سيتم استيرادها</string>
+    <string name="bw_json_metric_skipped">إدخالات متخطاة</string>
+    <string name="bw_json_partial_notice">سيتم استيراد %1$d عنصراً متوافقاً إلى المخزن المحلي، وتخطي %2$d إدخالاً بالكامل؛ راجع الأسباب أدناه.</string>
+    <string name="bw_json_skipped_reasons_title">الإدخالات المتخطاة والأسباب</string>
+    <string name="bw_json_partial_consent">لقد راجعت %2$d إدخالاً متخطى وأؤكد استيراد %1$d عنصراً متوافقاً فقط.</string>
+    <string name="bw_json_confirm_partial">استيراد %1$d عنصر</string>
+    <string name="bw_json_all_invalid">لا توجد عناصر متوافقة يمكن استيرادها. يحتوي كل إدخال على بيانات غير مدعومة أو غير صالحة؛ راجع التفاصيل أدناه.</string>
+    <string name="bw_json_password_required_hint">هذا الملف مشفر. أدخل كلمة مرور الملف وافحص الملف لمراجعة عناصره.</string>
 </resources>

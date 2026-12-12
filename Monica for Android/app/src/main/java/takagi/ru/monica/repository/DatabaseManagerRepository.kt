@@ -82,7 +82,7 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
             ImportDestinationKind.BITWARDEN -> {
                 // Used by the existing list transfer action. The manager does not expose
                 // Bitwarden as an editable filesystem or invent native folder semantics.
-                val data = takagi.ru.monica.transfer.DatabaseExportSnapshotLoader(context).load(source, BackupPreferences(includeImages = false))
+                val data = takagi.ru.monica.transfer.DatabaseExportSnapshotLoader(context).forManager(source, BackupPreferences(includeImages = false))
                 val nodes = data.passwords.filterNot { it.isDeleted }.map {
                     node("password:${it.id}", null, it.title, false, it.loginType.lowercase())
                 } + data.secureItems.filterNot { it.isDeleted }.map {
@@ -206,9 +206,9 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
                     leaves.forEach { managerPreflightNativeTransfer(this@DatabaseManagerRepository, source, resolvedTarget, it) }
                     managerPreflightNativeTransferBindings(this@DatabaseManagerRepository, source, nodes)
                 } else {
-                    leaves.forEach { managerPreflightPortable(this@DatabaseManagerRepository, source, it) }
+                    leaves.forEach { managerPreflightPortable(this@DatabaseManagerRepository, source, it, resolvedTarget, copy) }
                     val portableSnapshot = DatabaseExportSnapshotLoader(this@DatabaseManagerRepository.context)
-                        .load(source.database, BackupPreferences())
+                        .forManager(source.database, BackupPreferences())
                     managerPreflightTransferBindings(this@DatabaseManagerRepository, source, resolvedTarget,
                         nodes, portableSnapshot, copy)
                 }
@@ -350,7 +350,7 @@ internal class DatabaseManagerRepository(context: Context, databaseOverride: Pas
             }
             // Preflight every leaf before creating destination folders.
             val leaves = descendants.filter { it.type == MdbxStructureNodeType.ENTRY }
-            if (from.kind != to.kind) leaves.forEach { managerPreflightPortable(this, source, it) }
+            if (from.kind != to.kind) leaves.forEach { managerPreflightPortable(this, source, it, target, copy) }
             val targetId = createFolder(target, row.name)
             if (from.kind == ImportDestinationKind.KEEPASS && to.kind == ImportDestinationKind.KEEPASS) {
                 val group = keepass.openNativeBrowser(from.databaseId).getOrThrow().groups.single { it.identity.groupUuid.toString() == row.id }

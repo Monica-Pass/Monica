@@ -1,0 +1,10 @@
+{
+  "WIFI": {"fields":{"monica_wifi_data":"{\"ssid\":\"Synthetic WLAN\",\"security\":\"WPA2_ENTERPRISE\",\"hiddenNetwork\":true,\"eap\":{\"method\":\"TTLS\",\"phase2\":\"PAP\",\"anonymousIdentity\":\"anonymous\",\"caCertificate\":\"fixture-ca\",\"domain\":\"wifi.example.invalid\"},\"macRandomization\":\"RANDOMIZED\",\"proxy\":{\"kind\":\"takagi.ru.monica.data.model.WifiProxy.Manual\",\"host\":\"proxy.example.invalid\",\"port\":8080,\"bypassList\":\"localhost\"},\"ip\":{\"kind\":\"takagi.ru.monica.data.model.WifiIp.Static\",\"ipAddress\":\"192.0.2.19\",\"gateway\":\"192.0.2.1\",\"networkPrefixLength\":24,\"dns1\":\"192.0.2.53\",\"dns2\":\"192.0.2.54\"},\"bssid\":\"02:00:00:00:00:19\"}"}},
+  "SSO": {"fields":{"monica_login_type":"SSO","monica_sso_provider":"GOOGLE"}},
+  "API_KEY": {"fields":{"monica_api_key_type":"API_KEY","monica_api_key_url":"https://api.example.invalid/v1"}},
+  "GPG_KEY": {"fields":{"monica_gpg_type":"GPG_KEY","monica_gpg_fingerprint":"SYNTHETIC","monica_gpg_user_id":"Fixture <fixture@example.invalid>","monica_gpg_encoding":"base64","monica_gpg_public_0000":"c3lu","monica_gpg_public_0001":"dGhldGlj"}},
+  "BARCODE": {"password":"0012345678905", "fields":{"monica_login_type":"BARCODE"}},
+  "STEAM_MAFILE": {"fields":{"Monica.Type":"steam_mafile_v1"}},
+  "SSH_KEY": {"sshKey":{"privateKey":"synthetic private material","publicKey":"ssh-ed25519 synthetic","keyFingerprint":"SHA256:synthetic"},
+    "metadata":{"algorithm":"ED25519","keySize":256,"comment":"Fixture comment with spaces","format":"OPENSSH","schema":"monica.ssh-key.v1"}}
+}

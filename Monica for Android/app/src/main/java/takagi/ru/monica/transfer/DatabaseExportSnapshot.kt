@@ -84,7 +84,15 @@ internal class DatabaseExportSnapshotLoader(context: Context) {
     private val strings = AppLocaleStringResolver(context)
     private val security = SecurityManager(this.context)
 
-    suspend fun load(source: ImportDestination, preferences: BackupPreferences): DatabaseExportSnapshot = withContext(Dispatchers.IO) {
+    suspend fun load(source: ImportDestination, preferences: BackupPreferences): DatabaseExportSnapshot =
+        load(source, preferences, validateEntireVault = true)
+
+    /** The manager reads all rows to resolve links, but independently validates every selected
+     * leaf before copying it. An unrelated opaque cipher is not part of this selection. */
+    suspend fun forManager(source: ImportDestination, preferences: BackupPreferences): DatabaseExportSnapshot =
+        load(source, preferences, validateEntireVault = false)
+
+    private suspend fun load(source: ImportDestination, preferences: BackupPreferences, validateEntireVault: Boolean): DatabaseExportSnapshot = withContext(Dispatchers.IO) {
         source.bitwardenId?.let { id ->
             check(db.bitwardenVaultDao().getVaultById(id)?.isConnected == true &&
                 BitwardenRepository.getInstance(context).isVaultUnlocked(id)) {
@@ -110,10 +118,10 @@ internal class DatabaseExportSnapshotLoader(context: Context) {
         }
         var passwords = roomPasswords
         var items = roomItems
-        if (source.bitwardenId != null) {
+        if (source.bitwardenId != null && validateEntireVault) {
             // Portable snapshots contain projections, not opaque sealed content. Never present
             // a partial snapshot as a complete cross-vault copy or export.
-            passwords.forEach { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, it) }
+            passwords.forEach { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, it, singleLogin = false) }
             items.forEach { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, it) }
             roomKeys.forEach { takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(context, it) }
         }
@@ -306,7 +314,9 @@ internal class DatabaseExportSnapshotLoader(context: Context) {
             }
             else -> Unit
         }
-        val steam = if (!preferences.includeAuthenticators) emptyList() else loadSteamAccounts(source)
+        // Steam accounts use the dedicated maFile transfer. The item manager never
+        // consumes them; opening every attachment here can block an unrelated selection.
+        val steam = if (validateEntireVault && preferences.includeAuthenticators) loadSteamAccounts(source) else emptyList()
         passwords = passwords.filterNot { it.isExternalSteamMaFileEntry() }
         if (preferences.includeImages && source.kind in setOf(ImportDestinationKind.LOCAL, ImportDestinationKind.BITWARDEN)) {
             val facade = AttachmentContainer.facade(context)

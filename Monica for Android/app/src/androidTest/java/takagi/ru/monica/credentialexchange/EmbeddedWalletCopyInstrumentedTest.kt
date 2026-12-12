@@ -111,6 +111,8 @@ class EmbeddedWalletCopyInstrumentedTest {
             context = fixture.context, localKeePassDatabaseDao = fixture.db.localKeePassDatabaseDao(),
             strings = takagi.ru.monica.utils.AppLocaleStringResolver(fixture.context))
         val store = EmbeddedWalletDraftStore(fixture.context)
+        // The actual editor opens this session on entry and closes it on leaving the screen.
+        val editor = model.beginNativePasswordEditor()
         var stage = "prepare source"
         var failure: Throwable? = null
         try {
@@ -140,9 +142,21 @@ class EmbeddedWalletCopyInstrumentedTest {
                 stage = "read destination $index"
                 assertFalse(model.getCustomFieldsByEntryIdSync(id).any { EmbeddedWalletContent.isMetadata(it.title) })
                 val entry = requireNotNull(model.getPasswordEntryById(id))
+                if (target is takagi.ru.monica.data.model.StorageTarget.Mdbx) {
+                    val commit = requireNotNull(deferred.commit(id))
+                    assertTrue("Do not publish a reference to missing native bytes",
+                        runCatching { model.publishEmbeddedContent(id, commit) }.isFailure)
+                    assertFalse(model.getCustomFieldsByEntryIdSync(id).any { EmbeddedWalletContent.isMetadata(it.title) })
+                }
                 stage = "persist assets destination $index"
                 store.persist(entry, listOf(prepared.snapshot), true)
                 stage = "publish destination $index"
+                if (target is takagi.ru.monica.data.model.StorageTarget.Mdbx) {
+                    val commit = requireNotNull(deferred.commit(id))
+                    val wrong = commit.assets.single().copy(sha256 = "0".repeat(64))
+                    assertTrue("The right filename with the wrong digest must not be accepted",
+                        runCatching { model.publishEmbeddedContent(id, commit.copy(assets = listOf(wrong))) }.isFailure)
+                }
                 model.publishEmbeddedContent(id, requireNotNull(deferred.commit(id)))
                 val saved = requireNotNull(model.getPasswordEntryById(id))
                 assertEquals(entry.keepassDatabaseId, saved.keepassDatabaseId)
@@ -160,7 +174,7 @@ class EmbeddedWalletCopyInstrumentedTest {
         } catch (error: Throwable) {
             throw AssertionError("Copied content failed at $stage", error).also { failure = it }
         } finally {
-            store.close(); model.viewModelScope.cancel()
+            editor.close(); store.close(); model.viewModelScope.cancel()
             try { fixture.close() } catch (cleanupError: Throwable) {
                 if (failure != null) failure!!.addSuppressed(cleanupError) else throw cleanupError
             }

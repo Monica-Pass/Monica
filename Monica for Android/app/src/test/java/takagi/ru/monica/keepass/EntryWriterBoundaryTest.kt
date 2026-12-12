@@ -20,7 +20,10 @@ import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasskeyEntry
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.SecureItem
+import takagi.ru.monica.data.model.BankCardData
+import takagi.ru.monica.data.model.CardFaceConfig
 import takagi.ru.monica.data.model.NoteData
+import takagi.ru.monica.data.model.OtpType
 import takagi.ru.monica.data.model.TotpData
 import java.time.Instant
 import java.util.UUID
@@ -31,7 +34,58 @@ import java.util.UUID
 class EntryWriterBoundaryTest {
     private val nativeMutation = KeePassNativeMutation { Instant.parse("2026-11-10T00:00:00Z") }
 
-    @Test fun unrepresentableCustomFieldsAbortBeforeCreatingOrPatchingAnEntry() {
+    @Test fun steamNativeCredentialAndLegacyMetadataRoundTripWithoutReusingAReplacedSeed() {
+        val saved = TotpData(secret = "JBSWY3DPEHPK3PXP", issuer = "Fixture", accountName = "Steam",
+            otpType = OtpType.STEAM, digits = 5, period = 45, algorithm = "SHA256", associatedApp = "fixture",
+            steamFingerprint = "fingerprint", steamDeviceId = "device", steamSerialNumber = "0021",
+            steamSharedSecretBase64 = "SGVsbG8h3q2+7w==", steamRevocationCode = "revocation", steamIdentitySecret = "identity",
+            steamTokenGid = "0042", steamRawJson = "{\"future\":false}")
+        val raw = Json.encodeToString(TotpData.serializer(), saved)
+        val item = SecureItem(itemType = ItemType.TOTP, title = "Fixture", itemData = raw)
+        val entry = KeePassSecureItemFieldCodec(nativeMutation) { it.itemData }.buildSecureItemEntry(item)
+        val native = requireNotNull(KeePassTotpCodec.parseFields({ entry.fields[it]?.content.orEmpty() }, "", "", ""))
+        assertEquals(30, native.period)
+        assertEquals("SHA1", native.algorithm)
+        val stored = (entry.fields.getValue("MonicaItemData") as EntryValue.Encrypted).content
+        assertEquals(saved, KeePassSecureItemPayload.resolveTotp(stored, native))
+        val edit = native.copy(period = 60, algorithm = "SHA512")
+        assertEquals(saved.copy(period = 60, algorithm = "SHA512"), KeePassSecureItemPayload.resolveTotp(stored, edit))
+        val rotated = native.copy(secret = "GEZDGNBVGY3TQOJQ")
+        assertEquals(rotated.copy(associatedApp = "fixture"), KeePassSecureItemPayload.resolveTotp(stored, rotated))
+    }
+
+    @Test fun nativeCardEditsAndMonicaLayoutSurviveIndependently() {
+        val card = BankCardData("0001", "Fixture", "06", "2030", pin = "0103",
+            cardFace = CardFaceConfig("monica_card_face_0123456789abcdef.jpg"),
+            editorSectionOrder = listOf("bank", "identity"))
+        val codec = KeePassSecureItemFieldCodec(nativeMutation) { it.itemData }
+        fun row(value: BankCardData) = SecureItem(itemType = ItemType.BANK_CARD, title = "Fixture",
+            itemData = Json.encodeToString(BankCardData.serializer(), value))
+        val native = codec.buildSecureItemEntry(row(card))
+        assertTrue(native.fields.getValue("MonicaItemData") is EntryValue.Encrypted)
+        val fields = native.fields.toMutableMap()
+        fields[KeePassCompatibilityFieldNames.FIELD_CARD_NUMBER] = protectedValue("0002")
+        val edited = native.copy(fields = EntryFields.of(*fields.toList().toTypedArray()))
+        val read = requireNotNull(KeePassBankCardFieldCodec.buildBankCardItemDataFromEntry(edited, null))
+        val projected = Json.decodeFromString(BankCardData.serializer(), read)
+        assertEquals(card.copy(cardNumber = "0002"), projected)
+        val cleared = codec.buildSecureItemEntryFieldPatch(row(projected.copy(cardFace = null, editorSectionOrder = emptyList())), edited)
+            .applyTo(edited)
+        assertFalse(cleared.fields.containsKey("MonicaItemData"))
+        assertEquals("0002", cleared.fields.getValue(KeePassCompatibilityFieldNames.FIELD_CARD_NUMBER).content)
+    }
+
+    @Test fun nativeOtpEditsOverrideOnlyPropertiesRepresentedInTheNativeFormat() {
+        val original = TotpData(secret = "JBSWY3DPEHPK3PXP", issuer = "Fixture", accountName = "test",
+            otpType = OtpType.MOTP, algorithm = "SHA256", link = "https://fixture.invalid/setup", pin = "0071")
+        val raw = Json.encodeToString(TotpData.serializer(), original)
+        val native = original.copy(link = "", algorithm = "SHA1", pin = "0072")
+        assertEquals(original.copy(pin = "0072"), KeePassSecureItemPayload.resolveTotp(raw, native))
+        val replacement = native.copy(secret = "MZXW6YTBOI", link = "https://changed.invalid/")
+        assertEquals(replacement, KeePassSecureItemPayload.resolveTotp(raw, replacement))
+    }
+
+    @Test fun conflictingFieldsRoundTripWithoutOverwritingNativeFields() {
         val writer = KeePassPasswordEntryWriter(nativeMutation) { it }
         val invalid = listOf(
             listOf(takagi.ru.monica.utils.KeePassCustomFieldData("", "stored value", false, 0)),
@@ -41,18 +95,37 @@ class EntryWriterBoundaryTest {
                 takagi.ru.monica.utils.KeePassCustomFieldData("name", "two", true, 1)),
             listOf(takagi.ru.monica.utils.KeePassCustomFieldData("MonicaIsFavorite", "not a flag", true, 0)),
         )
-        invalid.forEach { fields ->
-            assertTrue(runCatching { writer.buildEntry(passwordRow(), "secret", fields) }.isFailure)
-            assertTrue(runCatching {
-                writer.buildMonicaPasswordFields(null, passwordRow(), emptySet(), fields)
-            }.isFailure)
-        }
         val original = mixedEntry()
         val before = fieldSnapshot(original)
-        assertTrue(runCatching {
-            writer.buildUpdatedEntry(original, passwordRow(), "secret", invalid[3])
-        }.isFailure)
+        invalid.forEach { fields ->
+            val expected = fields.map { Triple(it.title, it.value, it.isProtected) }
+            for (entry in listOf(writer.buildEntry(passwordRow(), "secret", fields),
+                writer.buildUpdatedEntry(original, passwordRow(), "secret", fields))) {
+                val layout = requireNotNull(KeePassPortableFields.nativeLayout(entry.fields))
+                val restored = takagi.ru.monica.utils.extractKeePassCustomFieldsForPasswordEntry(
+                    entry.fields.filterKeys { it == layout.manifest || it in layout.names }.map { (key, value) ->
+                        takagi.ru.monica.utils.KeePassRawStringField(key, value.content, value is EntryValue.Encrypted)
+                    })
+                assertEquals(expected, restored.map { Triple(it.title, it.value, it.isProtected) })
+                assertEquals("secret", entry.fields.getValue("Password").content)
+                assertEquals(null, entry.fields["_etm_plugin"])
+            }
+        }
         assertEquals(before, fieldSnapshot(original))
+    }
+
+    @Test fun editingAPortableFieldSetRemovesOnlyItsOldPhysicalKeys() {
+        val writer = KeePassPasswordEntryWriter(nativeMutation) { it }
+        val direct = takagi.ru.monica.utils.KeePassCustomFieldData("Visible vendor field", "remove on edit", false, 0)
+        val collision = takagi.ru.monica.utils.KeePassCustomFieldData("Password", "keep as hidden field", true, 1)
+        val migrated = writer.buildUpdatedEntry(mixedEntry(), passwordRow(), "primary", listOf(direct, collision))
+        val edited = writer.buildUpdatedEntry(migrated, passwordRow(), "primary", listOf(collision))
+        assertFalse(edited.fields.containsKey(direct.title))
+        assertEquals("primary", edited.fields.getValue("Password").content)
+        val layout = requireNotNull(KeePassPortableFields.nativeLayout(edited.fields))
+        val key = layout.wrappers.single()
+        assertEquals(collision.value, KeePassPortableFields.decode(key, edited.fields.getValue(key).content, true)?.value)
+        assertRetainedFields(migrated, edited, "_etm_plugin_state")
     }
 
     @Test

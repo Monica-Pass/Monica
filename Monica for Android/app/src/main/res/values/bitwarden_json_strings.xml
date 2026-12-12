@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">Required source data or key is unavailable</string>
     <string name="bw_json_item">Item %1$d</string>
     <string name="bw_json_plain_warning">Unencrypted JSON contains readable passwords and private keys. Store the file securely.</string>
+    <string name="bw_json_import_boundary">Import into the local vault only. Attachment files, Send and archived state are not included. Compatible items can be imported after review; entries with unsupported or invalid data are skipped in full.</string>
+    <string name="bw_json_recheck">Recheck file</string>
+    <string name="bw_json_metric_will_import">Will import</string>
+    <string name="bw_json_metric_skipped">Skipped entries</string>
+    <string name="bw_json_partial_notice">%1$d compatible items will be imported into the local vault. %2$d entire entries will be skipped; review the reasons below.</string>
+    <string name="bw_json_skipped_reasons_title">Skipped entries and reasons</string>
+    <string name="bw_json_partial_consent">I reviewed the %2$d skipped entries and confirm importing only the %1$d compatible items.</string>
+    <string name="bw_json_confirm_partial">Import %1$d items</string>
+    <string name="bw_json_all_invalid">No compatible items can be imported. Every entry has unsupported or invalid data; review the issues below.</string>
+    <string name="bw_json_password_required_hint">This file is encrypted. Enter the file password and check the file to review its items.</string>
 </resources>

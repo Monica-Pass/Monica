@@ -106,6 +106,111 @@ class BitwardenJsonTransferInstrumentedTest {
         } finally { output.delete() }
     } }
 
+    @Test fun reviewedMixedFileImportsAllFiveTypesAndSkipsOnlyWholeInvalidItems() = withFixture { f -> runBlocking {
+        val doc = BitwardenJsonCodec.decode(f.file.readBytes())
+        val good = doc.items[0].jsonObject
+        val future = JsonObject((good - "id") + ("vendorExtension" to JsonPrimitive("unmapped")) )
+        val restricted = JsonObject((good - "id") + ("reprompt" to JsonPrimitive(1)))
+        f.file.writeText(doc.copy(items = JsonArray(listOf(future) + doc.items + restricted)).json().toString())
+        val before = f.file.readBytes()
+        val preview = f.transfer.previewImport(f.uri, null)
+        assertEquals(7, preview.items); assertEquals(5, preview.importableItems); assertEquals(2, preview.skippedItems)
+        assertEquals(setOf(0, 6), preview.issues.mapNotNull { it.itemIndex }.toSet())
+        assertTrue(runCatching { f.transfer.importLocal(f.uri, null, ImportDestination.Local) }.exceptionOrNull() is BitwardenJsonRejected)
+        assertTrue(f.passwords().isEmpty())
+        val result = f.transfer.importLocal(f.uri, null, ImportDestination.Local, approved = preview)
+        assertEquals(5, result.imported); assertEquals(2, result.skipped); assertEquals(0, result.failed)
+        assertEquals(2, f.passwords().size); assertEquals(3, f.secureItems().size)
+        assertArrayEquals(before, f.file.readBytes())
+        takagi.ru.monica.credentialexchange.retainPortabilityFixture("bitwarden-mixed.json", f.file)
+    } }
+
+    @Test fun partialApprovalDoesNotSurviveAValidReplacementOrAuthorizeEmptyFolderWrites() = withFixture { f -> runBlocking {
+        val doc = BitwardenJsonCodec.decode(f.file.readBytes())
+        val invalid = JsonPrimitive(false)
+        f.file.writeText(doc.copy(items = JsonArray(doc.items + invalid)).json().toString())
+        val preview = f.transfer.previewImport(f.uri, null)
+        assertTrue(preview.canImport)
+        val changed = doc.items.map { JsonObject(it.jsonObject + ("notes" to JsonPrimitive("Changed after review"))) }
+        f.file.writeText(doc.copy(items = JsonArray(changed + invalid)).json().toString())
+        assertTrue(runCatching { f.transfer.importLocal(f.uri, null, ImportDestination.Local, approved = preview) }.exceptionOrNull() is BitwardenJsonRejected)
+        f.file.writeText(doc.copy(items = JsonArray(listOf(invalid))).json().toString())
+        val none = f.transfer.previewImport(f.uri, null)
+        assertFalse(none.canImport)
+        assertTrue(runCatching { f.transfer.importLocal(f.uri, null, ImportDestination.Local, approved = none) }.exceptionOrNull() is BitwardenJsonRejected)
+        assertTrue(f.passwords().isEmpty())
+        assertFalse(f.db.categoryDao().getAllCategories().first().any { it.name.startsWith(f.prefix) })
+    } }
+
+    @Test fun rejectedRecordsCannotReserveTheirItemIdOrTheirOtherPasskeys() = withFixture { f -> runBlocking {
+        val doc = BitwardenJsonCodec.decode(f.file.readBytes())
+        val good = doc.items[0].jsonObject
+        val login = good.getValue("login").jsonObject
+        val x = login.array("fido2Credentials").single().jsonObject
+        val y = JsonObject(x + ("credentialId" to JsonPrimitive("b64.AQECAwQFBgcICQoLDA0ODw")))
+        fun item(keys: List<JsonObject>, id: String) = JsonObject(good + mapOf("id" to JsonPrimitive(id),
+            "login" to JsonObject(login + ("fido2Credentials" to JsonArray(keys)))))
+        val sharedId = UUID.randomUUID().toString()
+        val rejected = JsonObject(item(listOf(y), sharedId) + ("reprompt" to JsonPrimitive(1)))
+        val mixed = item(listOf(x, y), sharedId)
+        val valid = item(listOf(y), sharedId)
+        f.file.writeText(doc.copy(items=JsonArray(listOf(good, rejected, mixed, valid))).json().toString())
+        val review = f.transfer.previewImport(f.uri,null)
+        assertEquals(setOf(1,2), review.excluded)
+        assertEquals(2,f.transfer.importLocal(f.uri,null,ImportDestination.Local,approved=review).imported)
+        assertEquals(2,f.db.passkeyDao().getAllPasskeysSync().count { it.rpId==f.rpId })
+    } }
+
+    @Test fun duplicateKeysInsideAnItemSkipOnlyThatItemButAmbiguousFolderRemainsFatal() = withFixture { f -> runBlocking {
+        val doc=BitwardenJsonCodec.decode(f.file.readBytes())
+        val good=doc.items[1].jsonObject
+        val raw="""{"encrypted":false,"folders":${doc.folders},"items":[{"type":1,"name":"ambiguous","login":{"username":"one","username":"two"}},$good]}"""
+        f.file.writeText(raw)
+        val review=f.transfer.previewImport(f.uri,null)
+        assertEquals(setOf(0),review.excluded)
+        assertEquals(1,f.transfer.importLocal(f.uri,null,ImportDestination.Local,approved=review).imported)
+        f.file.writeText(raw.replace("\"folders\":","\"folders\":[],\"folders\":"))
+        assertTrue(runCatching { f.transfer.previewImport(f.uri,null) }.isFailure)
+        assertEquals(1,f.secureItems().size)
+    } }
+
+    @Test fun folderUuidCaseMatchesTheSameFolderAndCannotCreateAmbiguousFolders() = withFixture { f -> runBlocking {
+        val doc = BitwardenJsonCodec.decode(f.file.readBytes())
+        val folderId = "aa11bb22-cc33-4dd4-8ee5-ff6677889900"
+        val folder = JsonObject(doc.folders.first().jsonObject + ("id" to JsonPrimitive(folderId.uppercase())))
+        val note = JsonObject(doc.items.single { it.jsonObject["type"] == JsonPrimitive(2) }.jsonObject +
+            ("folderId" to JsonPrimitive(folderId)))
+        val sample = doc.copy(folders = JsonArray(listOf(folder)), items = JsonArray(listOf(note)))
+        f.file.writeText(sample.copy(folders = JsonArray(listOf(folder,
+            JsonObject(folder + ("id" to JsonPrimitive(folderId)))))).json().toString())
+        assertFalse(f.transfer.previewImport(f.uri, null).canImport)
+        assertTrue(runCatching { f.transfer.importLocal(f.uri, null, ImportDestination.Local) }.isFailure)
+        assertTrue(f.db.categoryDao().getAllCategories().first().none { it.name.startsWith(f.prefix) })
+        f.file.writeText(sample.json().toString())
+        val review = f.transfer.previewImport(f.uri, null)
+        assertTrue(review.issues.isEmpty())
+        assertEquals(1, f.transfer.importLocal(f.uri, null, ImportDestination.Local, approved = review).imported)
+        val category = f.db.categoryDao().getAllCategories().first().single { it.name == folder.string("name") }
+        assertEquals(category.id, f.secureItems().single().categoryId)
+    } }
+
+    @Test fun partialReviewNeedsConsentBeforeWritingCompatibleEntries() = withFixture { f ->
+        val doc = BitwardenJsonCodec.decode(f.file.readBytes())
+        f.file.writeText(doc.copy(items = JsonArray(doc.items + JsonPrimitive(false))).json().toString())
+        var imported by mutableStateOf(0)
+        var visible by mutableStateOf(true)
+        compose.setContent { JsonTheme { if (visible) BitwardenJsonImportDialog(f.uri,
+            onPreview = { uri, password -> runCatching { f.transfer.previewImport(uri, password) } },
+            onImport = { uri, password, approved -> runCatching { f.transfer.importLocal(uri, password, ImportDestination.Local, approved = approved).imported } },
+            onDismiss = { visible = false }, onImported = { imported = it; visible = false }) } }
+        compose.waitUntil(15000) { compose.onAllNodesWithTag("bw_json_partial_consent").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bw_json_confirm_import").assertIsNotEnabled()
+        assertTrue(runBlocking { f.passwords().isEmpty() })
+        compose.onNodeWithTag("bw_json_partial_consent").performScrollTo().performClick()
+        compose.onNodeWithTag("bw_json_confirm_import").assertIsEnabled().performClick()
+        compose.waitUntil(15000) { imported == 5 }
+    }
+
     @Test fun lockWhileActuallyWritingExportTruncatesThePartialDocument() = withFixture { f -> runBlocking {
         val original = BitwardenJsonCodec.decode(f.file.readBytes())
         f.file.writeText(original.copy(items = JsonArray(original.items.mapIndexed { index, item ->
@@ -163,7 +268,7 @@ class BitwardenJsonTransferInstrumentedTest {
         var visible by mutableStateOf(true)
         compose.setContent { JsonTheme { if (visible) BitwardenJsonImportDialog(f.uri,
             onPreview = { uri, password -> runCatching { f.transfer.previewImport(uri, password) } },
-            onImport = { uri, password -> runCatching { f.transfer.importLocal(uri, password, ImportDestination.Local).imported } },
+            onImport = { uri, password, preview -> runCatching { f.transfer.importLocal(uri, password, ImportDestination.Local, approved = preview).imported } },
             onDismiss = { visible = false }, onImported = { imported = it; visible = false }) } }
         compose.waitUntil(15000) { compose.onAllNodesWithTag("bw_json_confirm_import").fetchSemanticsNodes().any {
             !it.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
@@ -183,10 +288,10 @@ class BitwardenJsonTransferInstrumentedTest {
         var visible by mutableStateOf(true)
         compose.setContent { JsonTheme { if (visible) BitwardenJsonImportDialog(f.uri,
             onPreview = { uri, password -> runCatching { f.transfer.previewImport(uri, password) } },
-            onImport = { _, _ -> error("Blocked import must not be called") },
+            onImport = { _, _, _ -> error("Unconfirmed import must not be called") },
             onDismiss = { visible = false }, onImported = { error("Blocked import must not complete") }) } }
         compose.waitUntil(15000) { compose.onAllNodesWithText(f.prefix + " type 1").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("bw_json_confirm_import").assertIsNotEnabled()
+        assertTrue(runBlocking { f.passwords().isEmpty() })
         compose.onNodeWithText(f.prefix + " type 1").performScrollTo().assertIsDisplayed()
         screenshotIfRequested("review-issues")
         compose.runOnIdle { SessionManager.markLocked() }
@@ -207,7 +312,7 @@ class BitwardenJsonTransferInstrumentedTest {
                         "LATE_SYNTHETIC_TITLE", "items[0]", BitwardenJsonIssue.Reason.INVALID))))
                 }
             },
-            onImport = { _, _ -> error("Cancelled preview must never import") },
+            onImport = { _, _, _ -> error("Cancelled preview must never import") },
             onDismiss = { visible = false }, onImported = { error("Cancelled preview must never finish") }) } }
         compose.waitUntil(10000) { started.get() }
         compose.onNodeWithTag("bw_json_cancel_import").assertIsEnabled().performClick()
@@ -224,10 +329,10 @@ class BitwardenJsonTransferInstrumentedTest {
         var imported by mutableStateOf(0)
         compose.setContent { JsonTheme { if (visible) BitwardenJsonImportDialog(f.uri,
             onPreview = { uri, password -> runCatching { f.transfer.previewImport(uri, password) } },
-            onImport = { uri, password ->
+            onImport = { uri, password, preview ->
                 try { runCatching { f.transfer.importLocal(uri, password, ImportDestination.Local, TransferProgressReporter {
                     if (it.completed == 1L) { firstWrite.countDown(); check(resumeWrite.await(15, TimeUnit.SECONDS)) }
-                }).imported } } finally { finished.set(true) }
+                }, approved = preview).imported } } finally { finished.set(true) }
             }, onDismiss = { visible = false }, onImported = { imported = it }) } }
         compose.waitUntil(15000) { compose.onAllNodesWithTag("bw_json_confirm_import").fetchSemanticsNodes().any {
             !it.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)

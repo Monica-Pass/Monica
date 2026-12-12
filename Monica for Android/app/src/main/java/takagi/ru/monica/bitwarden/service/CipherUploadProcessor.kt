@@ -166,13 +166,8 @@ class CipherUploadProcessor(
         symmetricKey: SymmetricCryptoKey
     ): UploadItemResult {
         return try {
-            val unpreparedRequest = when (item.itemType) {
-                ItemType.TOTP -> createTotpCipherRequest(item, symmetricKey)
-                ItemType.BANK_CARD -> createCardCipherRequest(item, symmetricKey)
-                ItemType.NOTE -> createSecureNoteCipherRequest(item, symmetricKey)
-                ItemType.DOCUMENT -> createIdentityCipherRequest(item, symmetricKey)
-                else -> return UploadItemResult.Error("Unsupported item type: ${item.itemType}")
-            }
+            val unpreparedRequest = walletRequest(item, symmetricKey)
+                ?: return UploadItemResult.Error("Unsupported item type: ${item.itemType}")
             val vaultApi = apiManager.getVaultApi(vault)
             val request = BitwardenCipherUploadProtocol.create(unpreparedRequest,
                 BitwardenCipherUploadProtocol.userId(vault, vaultApi, accessToken), symmetricKey)
@@ -300,13 +295,8 @@ class CipherUploadProcessor(
     ): UploadItemResult {
         return try {
             BitwardenCipherFieldValidator.validate(baselineCipher, symmetricKey)
-            val unpreparedRequest = when (item.itemType) {
-                ItemType.TOTP -> createTotpCipherRequest(item, symmetricKey)
-                ItemType.BANK_CARD -> createCardCipherRequest(item, symmetricKey)
-                ItemType.NOTE -> createSecureNoteCipherRequest(item, symmetricKey)
-                ItemType.DOCUMENT -> createIdentityCipherRequest(item, symmetricKey)
-                else -> return UploadItemResult.Error("Unsupported item type: ${item.itemType}")
-            }
+            val unpreparedRequest = walletRequest(item, symmetricKey)
+                ?: return UploadItemResult.Error("Unsupported item type: ${item.itemType}")
 
             val vaultApi = apiManager.getVaultApi(vault)
             val mergedRequest = mergeRequestWithCipherBaseline(unpreparedRequest, baselineCipher, symmetricKey)
@@ -1004,22 +994,19 @@ class CipherUploadProcessor(
     
     // ========== 创建各类型 Cipher 请求 ==========
     
+    internal fun walletRequest(item: SecureItem, key: SymmetricCryptoKey): CipherCreateRequest? = when (item.itemType) {
+        ItemType.TOTP -> createTotpCipherRequest(item, key)
+        ItemType.BANK_CARD -> createCardCipherRequest(item, key)
+        ItemType.NOTE -> createSecureNoteCipherRequest(item, key)
+        ItemType.DOCUMENT -> createIdentityCipherRequest(item, key)
+        else -> null
+    }
+
     private fun createTotpCipherRequest(
         item: SecureItem,
         symmetricKey: SymmetricCryptoKey
     ): CipherCreateRequest {
-        val totpData = parseTotpData(item)
-        val normalizedTotp = TotpDataResolver.normalizeTotpData(
-            TotpData(
-                secret = totpData.secret,
-                issuer = totpData.issuer,
-                accountName = totpData.account,
-                algorithm = totpData.algorithm,
-                digits = totpData.digits,
-                period = totpData.period,
-                otpType = OtpType.TOTP
-            )
-        )
+        val normalizedTotp = TotpDataResolver.normalizeTotpData(parseTotpData(item))
         val totpPayload = TotpDataResolver.toBitwardenPayload(item.title, normalizedTotp)
         
         val crypto = BitwardenCrypto
@@ -1103,7 +1090,8 @@ class CipherUploadProcessor(
             fields = buildEncryptedFields(
                 symmetricKey = symmetricKey,
                 reservedFields = emptyList(),
-                customFields = noteData.customFields
+                customFields = BitwardenNoteDetails.encode(
+                    NoteData(noteData.content, noteData.tags, noteData.isMarkdown, noteData.customFields), item.notes, externalContent)
             )
         )
     }
@@ -1203,24 +1191,20 @@ class CipherUploadProcessor(
         )
     }
 
-    private fun parseTotpData(item: SecureItem): TotpItemData {
+    private fun parseTotpData(item: SecureItem): TotpData {
         return try {
             val appData = TotpDataResolver.parseStoredItemData(
                 itemData = item.itemData,
                 fallbackIssuer = item.title,
                 decryptIfNeeded = securityManager::decryptDataIfMonicaCiphertext
             ) ?: throw IllegalArgumentException("Unable to parse Monica TOTP payload")
-            TotpItemData(
-                secret = appData.secret,
-                issuer = appData.issuer,
-                account = appData.accountName,
-                algorithm = appData.algorithm,
-                digits = appData.digits,
-                period = appData.period
-            )
+            appData
         } catch (_: Exception) {
             try {
-                json.decodeFromString(TotpItemData.serializer(), item.itemData)
+                json.decodeFromString(TotpItemData.serializer(), item.itemData).let {
+                    TotpData(secret = it.secret, issuer = it.issuer, accountName = it.account,
+                        algorithm = it.algorithm, digits = it.digits, period = it.period)
+                }
             } catch (_: Exception) {
                 throw IllegalArgumentException(
                     "Unsupported TOTP payload for SecureItem#${item.id}; update skipped to prevent data loss"
@@ -1240,8 +1224,9 @@ class CipherUploadProcessor(
     }
 
     private fun parseNoteData(item: SecureItem): NoteItemData {
+        val plain = securityManager.decryptDataIfMonicaCiphertext(item.itemData)
         return try {
-            val appData = json.decodeFromString<NoteData>(item.itemData)
+            val appData = json.decodeFromString<NoteData>(plain)
             NoteItemData(
                 content = appData.content,
                 isMarkdown = appData.isMarkdown,
@@ -1250,7 +1235,7 @@ class CipherUploadProcessor(
             )
         } catch (_: Exception) {
             try {
-                json.decodeFromString(NoteItemData.serializer(), item.itemData)
+                json.decodeFromString(NoteItemData.serializer(), plain)
             } catch (_: Exception) {
                 if (item.itemData.isBlank() && item.notes.isNotBlank()) {
                     NoteItemData(content = item.notes)

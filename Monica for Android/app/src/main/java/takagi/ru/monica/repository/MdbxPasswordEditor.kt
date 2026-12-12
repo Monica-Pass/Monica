@@ -7,6 +7,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
 import takagi.ru.monica.data.*
+import takagi.ru.monica.data.model.DeferredEmbeddedContentSave
+import takagi.ru.monica.data.model.EmbeddedWalletContent
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import uniffi.mdbx_ffi.*
@@ -257,7 +259,32 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
         MdbxPublicationBoundary.local { save(databaseId, rows, removedIds) }
 
     suspend fun save(databaseId: Long, rows: List<Pair<PasswordEntry, List<CustomFieldDraft>>>,
-        removedIds: List<Long> = emptyList()): List<PasswordEntry> {
+        removedIds: List<Long> = emptyList()): List<PasswordEntry> = saveChecked(databaseId, rows, removedIds, null)
+
+    suspend fun publishEmbeddedContent(entryId: Long, commit: DeferredEmbeddedContentSave.Commit) {
+        val owner = requireNotNull(entry(entryId))
+        val draft = owner.copy(password = security.decryptData(owner.password), boundNoteId = commit.boundNoteId)
+        saveChecked(requireNotNull(owner.mdbxDatabaseId), listOf(draft to commit.fields), emptyList(), commit.assets)
+    }
+
+    // Adding the copied files advances the vault revision. Accept only those additions to the
+    // reviewed login, and require the native bytes referenced by every pending field to exist.
+    private fun verifyEmbeddedAssets(before: MdbxNativeObjectDetail, now: MdbxNativeObjectDetail,
+        assets: List<EmbeddedWalletContent.Asset>) {
+        check(before.summary == now.summary && before.payload == now.payload) { "MDBX login changed before publishing copied content" }
+        val present = now.attachmentRecords
+        check(present.containsAll(before.attachmentRecords)) { "An existing MDBX attachment changed" }
+        val expected = assets.associateBy { it.name }
+        check(expected.size == assets.size && (present - before.attachmentRecords.toSet()).all { it.fileName in expected })
+        for (asset in assets) {
+            val file = present.singleOrNull { it.fileName == asset.name }
+            check(file != null && file.size == asset.size && file.sha256.equals(asset.sha256, ignoreCase = true) &&
+                file.mimeType == asset.mimeType) { "Copied MDBX attachment is missing or changed" }
+        }
+    }
+
+    private suspend fun saveChecked(databaseId: Long, rows: List<Pair<PasswordEntry, List<CustomFieldDraft>>>,
+        removedIds: List<Long>, embeddedAssets: List<EmbeddedWalletContent.Asset>?): List<PasswordEntry> {
         val token = epoch; checkSession(token)
         val requestedSource = withContext(Dispatchers.IO) {
             MdbxOperationJournal.source(checkNotNull(db.localMdbxDatabaseDao().getDatabaseById(databaseId)))
@@ -303,14 +330,20 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
             val vaultId = revision.vaultId
             val expected = existing.firstOrNull()?.branches ?: revision.branches
             check(existing.all { it.vaultId == vaultId && sameSource(it.source, source) && frontier(it.branches) == frontier(expected) })
-            check(frontier(revision.branches) == frontier(expected)) { "MDBX changed; reload before saving" }
+            if (embeddedAssets.isNullOrEmpty()) {
+                check(frontier(revision.branches) == frontier(expected)) { "MDBX changed; reload before saving" }
+            } else check(rows.size == 1 && existing.size == 1 && removedIds.isEmpty())
             val root = Mdbx2VaultSessionExecutor.rootProjectId(vaultId)
             val commands = mutableListOf<MdbxWriteCommand>()
             val targets = rows.mapIndexed { index, (draft, fields) ->
                 require(draft.keepassDatabaseId == null && draft.bitwardenVaultId == null && draft.mdbxDatabaseId == databaseId)
                 val baseline = baselines[draft.id]
                 val original = baseline?.detail
-                if (original != null) check(readObject(vault, original.summary.id) == original) { "MDBX entry changed" }
+                if (original != null) {
+                    val now = readObject(vault, original.summary.id)
+                    if (embeddedAssets != null) verifyEmbeddedAssets(original, now, embeddedAssets)
+                    else check(now == original) { "MDBX entry changed" }
+                }
                 val id = original?.summary?.id ?: previous?.targets?.get(index)?.objectId ?: UUID.randomUUID().toString()
                 val folder = draft.mdbxFolderId?.takeIf(String::isNotBlank) ?: root
                 if (folder == root && vault.getCollectionSummary(root) == null && commands.none { it is MdbxWriteCommand.CreateProject })

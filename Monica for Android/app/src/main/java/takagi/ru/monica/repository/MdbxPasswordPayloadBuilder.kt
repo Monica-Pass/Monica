@@ -95,12 +95,11 @@ internal object MdbxPasswordPayloadBuilder {
 
     /**
      * 自定义字段通道的共享形状（`title`/`value`/`is_protected`/`sort_order`）：沿用两个写入器
-     * 的既有口径——空标题过滤、按 (sort_order, id) 排序、标题不归一化（跨端契约 §5）。
+     * 的排序规则。已保存的无名字段也可能有值；不把迁移中的字段当作未填写的编辑器草稿。
      */
     private fun customFieldsPayload(fields: List<CustomField>): JSONArray =
         JSONArray().also { array ->
             fields
-                .filter { it.title.isNotBlank() }
                 .sortedWith(compareBy({ it.sortOrder }, { it.id }))
                 .forEach { field ->
                     array.put(

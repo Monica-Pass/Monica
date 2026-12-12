@@ -1,6 +1,7 @@
 package takagi.ru.monica.credentialexchange
 
 import takagi.ru.monica.data.PasskeyEntry
+import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.SecureItem
 import java.util.UUID
@@ -58,6 +59,9 @@ data class ImportDestination(val kind: ImportDestinationKind, val databaseId: Lo
         replicaGroupId = mdbxId?.let { "password:${UUID.randomUUID()}" },
         boundNoteId = null, passkeyBindings = "", ssoRefEntryId = null,
     )
+
+    fun supportsWalletItem(type: ItemType) = bitwardenId == null ||
+        type in setOf(ItemType.TOTP, ItemType.NOTE, ItemType.BANK_CARD, ItemType.DOCUMENT)
 
     fun secureItem(entry: SecureItem) = entry.copy(
         id = 0, keepassDatabaseId = keepassId, keepassGroupPath = null,

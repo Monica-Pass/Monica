@@ -224,17 +224,27 @@ class KeePassTotpCodecTest {
             title = "GitHub"
         )
 
-        assertEquals("JBSWY3DPEHPK3PXP", fields.getValue(KeePassTotpCodec.FIELD_TOTP_SEED))
-        assertEquals("45", fields.getValue(KeePassTotpCodec.FIELD_TOTP_PERIOD))
-        assertEquals("8", fields.getValue(KeePassTotpCodec.FIELD_TOTP_DIGITS))
-        assertEquals("SHA256", fields.getValue(KeePassTotpCodec.FIELD_TOTP_ALGORITHM))
+        assertNull(fields[KeePassTotpCodec.FIELD_TOTP_SEED])
+        assertNull(fields[KeePassTotpCodec.FIELD_TOTP_SETTINGS])
+        assertEquals("JBSWY3DPEHPK3PXP", fields.getValue("TimeOtp-Secret-Base32"))
+        assertEquals("45", fields.getValue("TimeOtp-Period"))
+        assertEquals("8", fields.getValue("TimeOtp-Length"))
         assertEquals("TOTP", fields.getValue(KeePassTotpCodec.FIELD_OTP_TYPE))
-        assertEquals("45;8", fields.getValue(KeePassTotpCodec.FIELD_TOTP_SETTINGS))
         assertEquals("HMAC-SHA-256", fields.getValue("TimeOtp-Algorithm"))
         assertEquals(
             "otpauth://totp/GitHub%3Auser%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub&algorithm=SHA256&digits=8&period=45",
             fields.getValue(KeePassTotpCodec.FIELD_OTP)
         )
+    }
+
+    @Test fun legacySeedIsOnlyPublishedForSha1Totp() {
+        val base = TotpData(secret = "JBSWY3DPEHPK3PXP", period = 45, digits = 8)
+        for (algorithm in listOf("SHA1", "SHA256", "SHA512")) {
+            val fields = KeePassTotpCodec.toKeePassFields(base.copy(algorithm = algorithm), "Fixture")
+            assertEquals(algorithm == "SHA1", fields.containsKey(KeePassTotpCodec.FIELD_TOTP_SEED))
+            assertEquals(if (algorithm == "SHA1") "45;8" else null, fields[KeePassTotpCodec.FIELD_TOTP_SETTINGS])
+            assertEquals(algorithm, KeePassTotpCodec.parseFields({ fields[it].orEmpty() })?.algorithm)
+        }
     }
 
     @Test

@@ -79,6 +79,8 @@ internal fun buildPasswordSystemFields(entry: PasswordEntry): List<PasswordPlain
     addField("monica_passkey_bindings", entry.passkeyBindings)
     // U5 通道补齐：WIFI 元数据随条目写出（TYPE_HIDDEN，语义归位表 Bitwarden 列）。
     addField("monica_wifi_data", entry.wifiMetadata, BitwardenPasswordCustomFieldAdapter.TYPE_HIDDEN)
+    if (entry.isWifiEntry()) addField("monica_login_type", "WIFI")
+    if (entry.loginType == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE) addField("monica_login_type", entry.loginType)
     // U5 通道补齐：SSO 登录类型与提供方（SSH 分支已在早返回写 SSH_KEY，不会双写）。
     if (entry.isSsoLogin()) {
         addField("monica_login_type", "SSO")

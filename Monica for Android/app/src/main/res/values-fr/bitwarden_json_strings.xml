@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">Les données source ou la clé requises sont indisponibles</string>
     <string name="bw_json_item">Élément %1$d</string>
     <string name="bw_json_plain_warning">Le JSON non chiffré contient des mots de passe et des clés privées lisibles. Conservez le fichier en lieu sûr.</string>
+    <string name="bw_json_import_boundary">Importation dans le coffre local uniquement. Les fichiers joints, Send et l’état archivé sont exclus. Les éléments compatibles peuvent être importés après vérification ; les entrées contenant des données non prises en charge ou invalides sont entièrement ignorées.</string>
+    <string name="bw_json_recheck">Revérifier le fichier</string>
+    <string name="bw_json_metric_will_import">À importer</string>
+    <string name="bw_json_metric_skipped">Ignorées</string>
+    <string name="bw_json_partial_notice">%1$d éléments compatibles seront importés dans le coffre local. %2$d entrées complètes seront ignorées ; consultez les motifs ci-dessous.</string>
+    <string name="bw_json_skipped_reasons_title">Entrées ignorées et motifs</string>
+    <string name="bw_json_partial_consent">J’ai vérifié les %2$d entrées ignorées et je confirme n’importer que les %1$d éléments compatibles.</string>
+    <string name="bw_json_confirm_partial">Importer %1$d éléments</string>
+    <string name="bw_json_all_invalid">Aucun élément compatible ne peut être importé. Toutes les entrées contiennent des données non prises en charge ou invalides ; consultez les détails ci-dessous.</string>
+    <string name="bw_json_password_required_hint">Ce fichier est chiffré. Saisissez le mot de passe du fichier et vérifiez-le pour examiner son contenu.</string>
 </resources>

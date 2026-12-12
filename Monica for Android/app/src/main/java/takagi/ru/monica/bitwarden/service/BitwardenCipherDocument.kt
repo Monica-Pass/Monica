@@ -68,8 +68,7 @@ internal object BitwardenCipherDocument {
     fun confirmsCreatedHistory(expected: JsonElement?, actual: JsonElement?): Boolean =
         (emptyFields(expected) && emptyFields(actual)) || confirmsPasswordHistory(expected, actual)
 
-    private fun equalSection(expected: JsonElement?, actual: JsonElement?, section: String): Boolean {
-        val schema = when (section) {
+    private fun sectionNames(section: String): Map<String, String>? = when (section) {
             "cipher" -> topNames
             "login" -> loginNames
             "uris" -> uriNames
@@ -82,8 +81,31 @@ internal object BitwardenCipherDocument {
             "attachments" -> attachmentNames
             "fido2Credentials" -> fidoNames
             "legacy1", "legacy2", "legacy3", "legacy4", "legacy5" -> legacyNames(section.last().digitToInt())
-            else -> return expected == actual
+            else -> null
         }
+
+    /** A field-level update can retain extensions in place. A projected cross-vault copy cannot. */
+    internal fun hasOnlyPortableMembers(cipher: CipherApiResponse): Boolean {
+        val source = cipher.sourceDocument ?: return false
+        fun known(value: JsonElement, section: String): Boolean {
+            val schema = sectionNames(section) ?: return true
+            if (value is JsonArray) return value.all { known(it, section) }
+            if (value !is JsonObject) return true
+            return normalize(value, schema).all { (name, child) ->
+                when {
+                    section == "cipher" && name in setOf("bankAccount", "driversLicense", "passport") -> child == JsonNull
+                    name !in schema.values -> false
+                    section == "cipher" && name == "data" && present(child) ->
+                        parseLegacyData(child, cipher.type)?.let { known(it, "legacy" + cipher.type) } == true
+                    else -> known(child, name)
+                }
+            }
+        }
+        return canProject(cipher) && known(source, "cipher")
+    }
+
+    private fun equalSection(expected: JsonElement?, actual: JsonElement?, section: String): Boolean {
+        val schema = sectionNames(section) ?: return expected == actual
         if (expected is JsonArray && actual is JsonArray) {
             return expected.size == actual.size && expected.indices.all { equalSection(expected[it], actual[it], section) }
         }

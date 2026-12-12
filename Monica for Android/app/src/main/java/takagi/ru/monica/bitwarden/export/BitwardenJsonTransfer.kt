@@ -20,7 +20,14 @@ import takagi.ru.monica.transfer.*
 import java.io.ByteArrayOutputStream
 
 data class BitwardenJsonPreview(val items: Int, val folders: Int, val requiresPassword: Boolean,
-    val issues: List<BitwardenJsonIssue> = emptyList())
+    val issues: List<BitwardenJsonIssue> = emptyList(), internal val fileDigest: String? = null,
+    internal val generation: Long? = null) {
+    internal val excluded = issues.mapNotNullTo(mutableSetOf()) { it.itemIndex }
+    val skippedItems get() = excluded.size
+    val importableItems get() = if (issues.any { it.itemIndex == null }) 0 else items - skippedItems
+    val canImport get() = fileDigest != null && issues.none { it.itemIndex == null } &&
+        (importableItems > 0 || (items == 0 && folders > 0))
+}
 internal fun bitwardenJsonAccountFingerprint(vault: takagi.ru.monica.data.bitwarden.BitwardenVault): String =
     takagi.ru.monica.bitwarden.sync.notificationAccountFingerprint(vault) + "\u0000" + vault.accountKey + "\u0000" +
         vault.canonicalEmail + "\u0000" + vault.eventsUrl.orEmpty()
@@ -80,30 +87,40 @@ internal class BitwardenJsonTransfer(context: Context) {
         try {
             val encrypted = BitwardenJsonCodec.requiresPassword(bytes)
             if (encrypted && password == null) return@withContext BitwardenJsonPreview(0, 0, true)
-            val document = try { BitwardenJsonCodec.decode(bytes, password) } catch (error: BitwardenJsonRejected) {
+            try { review(bytes, password, encrypted, epoch).second } catch (error: BitwardenJsonRejected) {
                 requireCurrent(epoch)
-                return@withContext BitwardenJsonPreview(0, 0, encrypted, error.issues)
+                BitwardenJsonPreview(0, 0, encrypted, error.issues)
             }
-            currentCoroutineContext().ensureActive()
-            val issues = BitwardenJsonLocalMapper.problems(document) + duplicatePasskeyProblems(document)
-            requireCurrent(epoch)
-            BitwardenJsonPreview(document.items.size, document.folders.size, encrypted, issues)
         } finally { bytes.fill(0) }
     }
 
+    private suspend fun review(bytes: ByteArray, password: String?, encrypted: Boolean, epoch: Long): Pair<BitwardenJsonDocument, BitwardenJsonPreview> {
+        val (document, structural) = BitwardenJsonCodec.forImport(bytes, password)
+        val skipped = structural.mapNotNullTo(mutableSetOf()) { it.itemIndex }
+        val semantic = BitwardenJsonLocalMapper.problems(document, skipped)
+        semantic.mapNotNullTo(skipped) { it.itemIndex }
+        currentCoroutineContext().ensureActive()
+        val issues = structural + semantic + duplicateIdentityProblems(document, skipped)
+        requireCurrent(epoch)
+        val digest = java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))
+        return document to BitwardenJsonPreview(document.items.size, document.folders.size, encrypted, issues, digest, epoch)
+    }
+
     suspend fun importLocal(uri: Uri, password: String?, destination: ImportDestination,
-        progress: TransferProgressReporter = TransferProgressReporter.None): ImportResultSummary = withContext(Dispatchers.IO) {
+        progress: TransferProgressReporter = TransferProgressReporter.None, approved: BitwardenJsonPreview? = null): ImportResultSummary = withContext(Dispatchers.IO) {
         if (destination != ImportDestination.Local) throw BitwardenJsonRejected(listOf(
             BitwardenJsonIssue(null, null, "destination", BitwardenJsonIssue.Reason.DESTINATION)))
         mutex.withLock {
             val epoch = epoch()
             val bytes = read(uri, epoch)
-            val document = try { BitwardenJsonCodec.decode(bytes, password) } finally { bytes.fill(0) }
+            val (document, current) = try { review(bytes, password, BitwardenJsonCodec.requiresPassword(bytes), epoch) } finally { bytes.fill(0) }
             currentCoroutineContext().ensureActive()
-            val issues = BitwardenJsonLocalMapper.problems(document) + duplicatePasskeyProblems(document)
-            if (issues.isNotEmpty()) throw BitwardenJsonRejected(issues)
+            if (approved != null && current != approved) throw BitwardenJsonRejected(listOf(
+                BitwardenJsonIssue(null, null, "file", BitwardenJsonIssue.Reason.UNAVAILABLE)))
+            if ((!current.canImport || approved == null) && current.issues.isNotEmpty()) throw BitwardenJsonRejected(current.issues)
             requireCurrent(epoch)
-            val converted = document.items.mapIndexed { index, item ->
+            val converted = document.items.mapIndexedNotNull { index, item ->
+                if (index in current.excluded) return@mapIndexedNotNull null
                 currentCoroutineContext().ensureActive(); requireCurrent(epoch)
                 BitwardenJsonLocalMapper.fromJson(item.jsonObject, index, security::encryptData)
             }
@@ -122,15 +139,15 @@ internal class BitwardenJsonTransfer(context: Context) {
                 currentCoroutineContext().ensureActive()
                 db.withTransaction {
                     currentCoroutineContext().ensureActive(); requireCurrent(epoch)
-                    val duplicate = duplicatePasskeyProblems(document)
+                    val duplicate = duplicateIdentityProblems(document, current.excluded)
                     if (duplicate.isNotEmpty()) throw BitwardenJsonRejected(duplicate)
                     val folderIds = document.folders.associate { element ->
                         val folder = element.jsonObject
-                        folder.string("id")!! to db.categoryDao().insert(Category(name = folder.string("name")!!))
+                        folder.string("id")!!.lowercase() to db.categoryDao().insert(Category(name = folder.string("name")!!))
                     }
                     local.forEachIndexed { index, item ->
                         currentCoroutineContext().ensureActive(); requireCurrent(epoch)
-                        val category = item.sourceFolder?.let { folderIds.getValue(it) }
+                        val category = item.sourceFolder?.let { folderIds.getValue(it.lowercase()) }
                         val passwordId = item.password?.let {
                             db.passwordEntryDao().insertPasswordEntry(it.copy(categoryId = category)).also { id ->
                                 check(id > 0)
@@ -146,7 +163,7 @@ internal class BitwardenJsonTransfer(context: Context) {
                     currentCoroutineContext().ensureActive(); requireCurrent(epoch)
                 }
                 committed = true
-                ImportResultSummary(document.items.size, 0, 0, false)
+                ImportResultSummary(converted.size, current.skippedItems, 0, false)
             } finally {
                 if (!committed && protectedRefs.isNotEmpty()) withContext(NonCancellable) {
                     // A reference can already be shared by another source; remove only proven unreferenced keys.
@@ -226,16 +243,27 @@ internal class BitwardenJsonTransfer(context: Context) {
         } finally { buffer.fill(0) }
     }
 
-    private suspend fun duplicatePasskeyProblems(document: BitwardenJsonDocument): List<BitwardenJsonIssue> {
+    private suspend fun duplicateIdentityProblems(document: BitwardenJsonDocument, exclude: Set<Int>): List<BitwardenJsonIssue> {
+        val ids = mutableSetOf<String>()
         val existing = db.passkeyDao().getAllPasskeysSync().filter { it.bitwardenVaultId == null && it.keepassDatabaseId == null && it.mdbxDatabaseId == null }
             .map { it.rpId to PasskeyCredentialIdCodec.normalize(it.credentialId) }.toMutableSet()
         return buildList { document.items.forEachIndexed { index, element ->
+            if (index in exclude) return@forEachIndexed
             val item = element.jsonObject
+            val id = item.string("id")?.lowercase()
+            val before = size
+            if (id != null && id in ids) add(BitwardenJsonIssue(index, item.string("name")?.take(200), "items[$index].id", BitwardenJsonIssue.Reason.INVALID))
+            val candidate = mutableSetOf<Pair<String, String?>>()
             (item["login"] as? kotlinx.serialization.json.JsonObject)?.array("fido2Credentials")?.forEachIndexed { n, element ->
                 val key = element.jsonObject
-                if (!existing.add(key.string("rpId").orEmpty() to PasskeyCredentialIdCodec.normalize(key.string("credentialId").orEmpty()))) {
+                val credential = key.string("rpId").orEmpty() to PasskeyCredentialIdCodec.normalize(key.string("credentialId").orEmpty())
+                if (credential in existing || !candidate.add(credential)) {
                     add(BitwardenJsonIssue(index, item.string("name")?.take(200), "items[$index].login.fido2Credentials[$n]", BitwardenJsonIssue.Reason.UNSUPPORTED_VALUE))
                 }
+            }
+            if (size == before) {
+                if (id != null) ids += id
+                existing += candidate
             }
         } }
     }

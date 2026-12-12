@@ -118,6 +118,17 @@ class CipherSyncProcessor(
             "monica card face",
             "monica_card_face"
         )
+
+        /** Keys consumed by a single model property (unrelated repeated custom fields remain a list). */
+        internal fun structuredWalletSlot(type: Int, name: String): String? {
+            val key = name.lowercase()
+            return when {
+                type == 3 && key in LEGACY_CARD_FIELD_NAMES -> key.removePrefix("monica_").replace('_', ' ').replace("swift bic", "swift/bic")
+                type == 3 && key in READABLE_CARD_FIELD_NAMES -> key.replace("monica_card_face", "monica card face")
+                type == 4 && key in DOCUMENT_RESERVED_FIELD_NAMES -> key.replace("monica_card_face", "monica card face")
+                else -> null
+            }
+        }
     }
 
     private data class ParsedLoginUris(
@@ -476,13 +487,19 @@ class CipherSyncProcessor(
         val remoteCountry = customFields["monica_country"] ?: customFields["country"] ?: ""
         val remotePasskeyBindings = customFields["monica_passkey_bindings"].orEmpty()
         val remoteSshKeyData = buildSshKeyDataFromCustomFields(customFields)
+        val remoteWifi = customFields["monica_wifi_data"]
+        val remoteSso = customFields["monica_sso_provider"]
         val remoteLoginType = when {
             takagi.ru.monica.data.model.ApiKeyEntryFields.isApiKey(customFields) -> takagi.ru.monica.data.model.ApiKeyEntryFields.TYPE
             takagi.ru.monica.data.model.GpgEntryFields.isGpg(customFields) -> "GPG_KEY"
-                    isSteamMaFileEntry -> LOGIN_TYPE_STEAM_MAFILE
+            isSteamMaFileEntry -> LOGIN_TYPE_STEAM_MAFILE
             remoteSshKeyData.isNotBlank() -> LOGIN_TYPE_SSH_KEY
             customFields["monica_login_type"]?.equals(LOGIN_TYPE_SSH_KEY, ignoreCase = true) == true ->
                 LOGIN_TYPE_SSH_KEY
+            customFields["monica_login_type"]?.equals("SSO", true) == true -> "SSO"
+            customFields["monica_login_type"] == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE -> takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE
+            customFields["monica_login_type"]?.equals("WIFI", true) == true ||
+                (customFields["monica_login_type"].isNullOrBlank() && !remoteWifi.isNullOrBlank()) -> "WIFI"
             else -> if (hasUnreadableCustomFields) existing?.loginType ?: "PASSWORD" else "PASSWORD"
         }
         if (hasUnreadableCustomFields) {
@@ -520,6 +537,8 @@ class CipherSyncProcessor(
                 country = remoteCountry,
                 passkeyBindings = remotePasskeyBindings,
                 sshKeyData = remoteSshKeyData,
+                wifiMetadata = remoteWifi.orEmpty(),
+                ssoProvider = remoteSso.orEmpty(),
                 loginType = remoteLoginType,
                 isFavorite = cipher.favorite == true,
                 createdAt = Date(),
@@ -562,6 +581,8 @@ class CipherSyncProcessor(
                         country = remoteCountry.ifBlank { existing.country },
                         passkeyBindings = remotePasskeyBindings.ifBlank { existing.passkeyBindings },
                         sshKeyData = remoteSshKeyData.ifBlank { existing.sshKeyData },
+                        wifiMetadata = remoteWifi ?: existing.wifiMetadata,
+                        ssoProvider = remoteSso ?: existing.ssoProvider,
                         loginType = resolveRemoteLoginType(
                             existing = existing,
                             remoteLoginType = remoteLoginType
@@ -631,6 +652,8 @@ class CipherSyncProcessor(
                     existing = existing,
                     remoteLoginType = remoteLoginType
                 ),
+                wifiMetadata = remoteWifi ?: existing.wifiMetadata,
+                ssoProvider = remoteSso ?: existing.ssoProvider,
                 isFavorite = cipher.favorite == true,
                 isDeleted = false,
                 deletedAt = null,
@@ -964,42 +987,46 @@ class CipherSyncProcessor(
         }
     }
     
-    /**
-     * 同步独立 TOTP
-     */
-    private suspend fun syncTotpCipher(
-        vault: BitwardenVault,
-        cipher: CipherApiResponse,
-        symmetricKey: SymmetricCryptoKey,
-        serverDeletedAt: Date?
-    ): CipherSyncResult {
-        val login = cipher.login ?: return CipherSyncResult.Skipped("No login data")
-        val isServerDeleted = serverDeletedAt != null
-        val existing = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)
+    private data class WalletContents(val name: String, val notes: String, val json: String)
 
-        if (existing != null && !isServerDeleted) {
-            resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
-            if (shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
-                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
-            }
-        }
-        
+    /** The same decoders used by a new device, with no previous Room row, writes or network access. */
+    internal fun walletMatchesFreshDownload(item: SecureItem, cipher: CipherApiResponse, key: SymmetricCryptoKey): Boolean {
+        val contents = when (item.itemType) {
+            ItemType.TOTP -> if (TotpMapper.isStandaloneTotpCipher(cipher)) readTotp(cipher, key, null) else null
+            ItemType.NOTE -> if (cipher.type == 2 && cipher.secureNote?.type == 0) readNote(cipher, key) else null
+            ItemType.BANK_CARD -> cipher.card?.takeIf { cipher.type == 3 }?.let { readCard(cipher, it, key, null, decryptCustomFields(cipher.fields, key)) }
+            ItemType.DOCUMENT -> cipher.identity?.takeIf { cipher.type == 4 }?.let { readIdentity(cipher, it, key, null) }
+            else -> null
+        } ?: return false
+        return contents.name == item.title && contents.notes == item.notes && (cipher.favorite == true) == item.isFavorite &&
+            !cipher.archivedDate.isNullOrBlank() == item.isArchived &&
+            takagi.ru.monica.repository.walletTransferContentMatches(item.itemType,
+                securityManager.decryptDataIfMonicaCiphertext(item.itemData), contents.json)
+    }
+
+    private fun readTotp(cipher: CipherApiResponse, symmetricKey: SymmetricCryptoKey, existing: SecureItem?): WalletContents? {
+        val login = cipher.login ?: return null
         // 解密 TOTP 密钥
         val decryptedTotp = decryptString(login.totp, symmetricKey) ?: ""
         if (decryptedTotp.isBlank()) {
-            return CipherSyncResult.Skipped("No TOTP secret")
+            return null
         }
-        
+
         val name = decryptString(cipher.name, symmetricKey) ?: "Authenticator"
         val notes = decryptString(cipher.notes, symmetricKey) ?: ""
         val account = decryptString(login.username, symmetricKey) ?: ""
 
+        // Standalone Monica logins use this URI for their issuer even when the TOTP field
+        // is just a native base32 secret. A separately chosen entry title need not match it.
+        val issuer = login.uris.orEmpty().singleOrNull()?.takeIf { it.match == null }?.uri
+            ?.let { decryptString(it, symmetricKey) }?.takeIf { it.startsWith("otpauth://totp/") }
+            ?.substringAfter("otpauth://totp/")?.takeIf { it.isNotBlank() } ?: name
         val resolvedTotpData = TotpDataResolver.fromAuthenticatorKey(
             rawKey = decryptedTotp,
-            fallbackIssuer = name,
+            fallbackIssuer = issuer,
             fallbackAccountName = account
-        ) ?: return CipherSyncResult.Skipped("Invalid TOTP payload")
-        
+        ) ?: return null
+
         // 构建 TOTP 数据
         // 从已有条目解析图标字段，同步时保留用户手动设置的图标
         val existingIconFields = existing?.itemData?.let {
@@ -1015,8 +1042,174 @@ class CipherSyncProcessor(
             customIconValue = existingIconFields?.customIconValue,
             customIconUpdatedAt = existingIconFields?.customIconUpdatedAt ?: 0L
         )
-        val itemData = securityManager.encryptDataLegacyCompat(json.encodeToString(totpData))
+        return WalletContents(name, notes, json.encodeToString(totpData))
+    }
+
+    private fun readNote(cipher: CipherApiResponse, symmetricKey: SymmetricCryptoKey): WalletContents {
+        val name = decryptString(cipher.name, symmetricKey) ?: "Note"
+        val body = decryptString(cipher.notes, symmetricKey) ?: ""
+        val customFields = decryptCustomFields(cipher.fields, symmetricKey)
+            .map { it.toSecureCustomField() }
+
+        // 构建笔记数据
+        val (noteData, notes) = BitwardenNoteDetails.decode(body, customFields)
+        return WalletContents(name, notes, json.encodeToString(noteData))
+    }
+
+    private fun readCard(cipher: CipherApiResponse, card: CipherCardApiData, symmetricKey: SymmetricCryptoKey,
+        existing: SecureItem?, decryptedFields: List<DecryptedCustomField>): WalletContents {
+        val name = decryptString(cipher.name, symmetricKey) ?: "Card"
+        val notes = decryptString(cipher.notes, symmetricKey) ?: ""
+
+        // 解密卡片字段
+        val cardNumber = decryptString(card.number, symmetricKey) ?: ""
+        val cardHolder = decryptString(card.cardholderName, symmetricKey) ?: ""
+        val expMonth = decryptString(card.expMonth, symmetricKey) ?: ""
+        val expYear = decryptString(card.expYear, symmetricKey) ?: ""
+        val cvv = decryptString(card.code, symmetricKey) ?: ""
+        val brand = decryptString(card.brand, symmetricKey) ?: ""
+        val fieldMap = decryptedFields.associate { it.name to it.value }
+        val existingCardData = existing?.let {
+            CardWalletDataCodec.parseBankCardData(it.itemData) { encrypted ->
+                securityManager.decryptData(encrypted)
+            }
+        }
+        val remoteBillingAddress = fieldMap.valueByNames("Billing Address", "monica_billing_address")
+
+        val cardData = BankCardData(
+            cardNumber = cardNumber,
+            cardholderName = cardHolder,
+            expiryMonth = expMonth,
+            expiryYear = expYear,
+            cvv = cvv,
+            bankName = fieldMap.valueByNames("Bank Name", "monica_bank_name"),
+            bankBranch = fieldMap.valueByNames("Bank Branch", "monica_bank_branch"),
+            cardholderFirstName = fieldMap.valueByNames("Cardholder First Name"),
+            cardholderMiddleName = fieldMap.valueByNames("Cardholder Middle Name"),
+            cardholderLastName = fieldMap.valueByNames("Cardholder Last Name"),
+
+            cardType = parseCardType(fieldMap.valueByNames("Card Type", "monica_card_type")),
+            billingAddress = resolveSyncedCardBillingAddress(existingCardData, remoteBillingAddress),
+            brand = brand,
+            nickname = fieldMap.valueByNames("Nickname", "monica_nickname"),
+            validFromMonth = fieldMap.valueByNames("Valid From Month", "monica_valid_from_month"),
+            validFromYear = fieldMap.valueByNames("Valid From Year", "monica_valid_from_year"),
+            pin = fieldMap.valueByNames("PIN", "monica_pin"),
+            iban = fieldMap.valueByNames("IBAN", "monica_iban"),
+            swiftBic = fieldMap.valueByNames("SWIFT/BIC", "monica_swift_bic"),
+            routingNumber = fieldMap.valueByNames("Routing Number", "monica_routing_number"),
+            accountNumber = fieldMap.valueByNames("Account Number", "monica_account_number"),
+            branchCode = fieldMap.valueByNames("Branch Code", "monica_branch_code"),
+            currency = fieldMap.valueByNames("Currency", "monica_currency"),
+            customerServicePhone = fieldMap.valueByNames("Customer Service Phone", "monica_customer_service_phone"),
+            editorSectionOrder = existingCardData?.editorSectionOrder.orEmpty(),
+            customFields = decryptedFields.toCardCustomFields(),
+            cardFace = CardWalletDataCodec.parseCardFaceConfig(
+                fieldMap.valueByNames(CARD_FACE_FIELD_NAME, "monica_card_face")
+            )
+        )
+        return WalletContents(name, notes, CardWalletDataCodec.encodeBankCardData(cardData))
+    }
+
+    private fun readIdentity(cipher: CipherApiResponse, identity: CipherIdentityApiData, symmetricKey: SymmetricCryptoKey,
+        existing: SecureItem?): WalletContents {
+        val name = decryptString(cipher.name, symmetricKey) ?: "Identity"
+        val notes = decryptString(cipher.notes, symmetricKey) ?: ""
+        val decryptedFields = decryptCustomFields(cipher.fields, symmetricKey)
+        val customFieldMap = decryptedFields.associate { it.name to it.value }
+        val fieldDocumentType = parseDocumentType(customFieldMap["monica_document_type"])
+        val resolvedDocumentType = fieldDocumentType ?: guessDocumentType(identity)
+
+        // 解密身份字段
+        val firstName = decryptString(identity.firstName, symmetricKey) ?: ""
+        val middleName = decryptString(identity.middleName, symmetricKey) ?: ""
+        val lastName = decryptString(identity.lastName, symmetricKey) ?: ""
+        val passportNumber = decryptString(identity.passportNumber, symmetricKey).orEmpty()
+        val licenseNumber = decryptString(identity.licenseNumber, symmetricKey).orEmpty()
+        val ssn = decryptString(identity.ssn, symmetricKey).orEmpty()
+        val idNumber = when (resolvedDocumentType) {
+            DocumentType.PASSPORT -> passportNumber.ifBlank { ssn.ifBlank { licenseNumber } }
+            DocumentType.DRIVER_LICENSE -> licenseNumber.ifBlank { ssn.ifBlank { passportNumber } }
+            DocumentType.ID_CARD, DocumentType.SOCIAL_SECURITY, DocumentType.OTHER -> {
+                ssn.ifBlank { licenseNumber.ifBlank { passportNumber } }
+            }
+        }
+
+        val existingDocument = existing?.let {
+            CardWalletDataCodec.parseDocumentData(it.itemData, securityManager::decryptData)
+        }
+        val docData = DocumentData(
+            walletTemplate = customFieldMap["monica_wallet_template"] ?: existingDocument?.walletTemplate.orEmpty(),
+            boardingPassBarcode = if (customFieldMap.containsKey("monica_boarding_pass"))
+                takagi.ru.monica.data.model.BoardingPassBarcodeCodec.decode(customFieldMap["monica_boarding_pass"].orEmpty())
+                else existingDocument?.boardingPassBarcode,
+            walletFields = customFieldMap["monica_wallet_fields"]?.let(takagi.ru.monica.data.model.WalletPassFieldsCodec::decode) ?: existingDocument?.walletFields.orEmpty(),
+            documentType = resolvedDocumentType,
+            documentNumber = customFieldMap["monica_wallet_number"] ?: idNumber,
+            // Older remote identities have no full-name field; keep an existing local value.
+            // A present empty field is an explicit clear, never rebuilt from the name parts.
+            fullName = customFieldMap["monica_full_name"] ?: existingDocument?.fullName.orEmpty(),
+            district = customFieldMap["monica_district"].orEmpty(),
+            homeEmail = customFieldMap["monica_home_email"].orEmpty(),
+            homePhone = customFieldMap["monica_home_phone"].orEmpty(),
+            workEmail = customFieldMap["monica_work_email"].orEmpty(),
+            workPhone = customFieldMap["monica_work_phone"].orEmpty(),
+
+            issuedDate = customFieldMap["monica_issue_date"].orEmpty(),
+            expiryDate = customFieldMap["monica_expiry_date"].orEmpty(),
+            issuedBy = customFieldMap["monica_issued_by"].orEmpty(),
+            nationality = customFieldMap["monica_nationality"].orEmpty(),
+            additionalInfo = customFieldMap["monica_additional_info"].orEmpty(),
+            title = decryptString(identity.title, symmetricKey) ?: "",
+            firstName = firstName,
+            middleName = middleName,
+            lastName = lastName,
+            address1 = decryptString(identity.address1, symmetricKey) ?: "",
+            address2 = decryptString(identity.address2, symmetricKey) ?: "",
+            address3 = decryptString(identity.address3, symmetricKey) ?: "",
+            city = decryptString(identity.city, symmetricKey) ?: "",
+            stateProvince = decryptString(identity.state, symmetricKey) ?: "",
+            postalCode = decryptString(identity.postalCode, symmetricKey) ?: "",
+            country = decryptString(identity.country, symmetricKey) ?: "",
+            company = decryptString(identity.company, symmetricKey) ?: "",
+            email = decryptString(identity.email, symmetricKey) ?: "",
+            phone = decryptString(identity.phone, symmetricKey) ?: "",
+            ssn = ssn,
+            username = decryptString(identity.username, symmetricKey) ?: "",
+            passportNumber = passportNumber,
+            licenseNumber = licenseNumber,
+            editorSectionOrder = existingDocument?.editorSectionOrder.orEmpty(),
+            customFields = decryptedFields.toDocumentCustomFields(),
+            cardFace = CardWalletDataCodec.parseCardFaceConfig(
+                customFieldMap.valueByNames(CARD_FACE_FIELD_NAME, "monica_card_face")
+            )
+        )
+        return WalletContents(name, notes, CardWalletDataCodec.encodeDocumentData(docData))
+    }
+
+    /**
+     * 同步独立 TOTP
+     */
+    private suspend fun syncTotpCipher(
+        vault: BitwardenVault,
+        cipher: CipherApiResponse,
+        symmetricKey: SymmetricCryptoKey,
+        serverDeletedAt: Date?
+    ): CipherSyncResult {
+        if (cipher.login == null) return CipherSyncResult.Skipped("No login data")
+        val isServerDeleted = serverDeletedAt != null
+        val existing = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)
+
+        if (existing != null && !isServerDeleted) {
+            resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
+            if (shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
+                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
+            }
+        }
         
+        val (name, notes, raw) = readTotp(cipher, symmetricKey, existing) ?: return CipherSyncResult.Skipped("Invalid TOTP payload")
+        val itemData = securityManager.encryptDataLegacyCompat(raw)
+
         if (existing == null) {
             val newItem = SecureItem(
                 itemType = ItemType.TOTP,
@@ -1106,15 +1299,8 @@ class CipherSyncProcessor(
             }
         }
 
-        val name = decryptString(cipher.name, symmetricKey) ?: "Note"
-        val notes = decryptString(cipher.notes, symmetricKey) ?: ""
-        val customFields = decryptCustomFields(cipher.fields, symmetricKey)
-            .map { it.toSecureCustomField() }
-        
-        // 构建笔记数据
-        val noteData = NoteData(content = notes, customFields = customFields)
-        val itemData = json.encodeToString(noteData)
-        
+        val (name, notes, itemData) = readNote(cipher, symmetricKey)
+
         if (existing == null) {
             val newItem = SecureItem(
                 itemType = ItemType.NOTE,
@@ -1194,18 +1380,7 @@ class CipherSyncProcessor(
         val card = cipher.card ?: return CipherSyncResult.Skipped("No card data")
         val isServerDeleted = serverDeletedAt != null
         
-        val name = decryptString(cipher.name, symmetricKey) ?: "Card"
-        val notes = decryptString(cipher.notes, symmetricKey) ?: ""
-        
-        // 解密卡片字段
-        val cardNumber = decryptString(card.number, symmetricKey) ?: ""
-        val cardHolder = decryptString(card.cardholderName, symmetricKey) ?: ""
-        val expMonth = decryptString(card.expMonth, symmetricKey) ?: ""
-        val expYear = decryptString(card.expYear, symmetricKey) ?: ""
-        val cvv = decryptString(card.code, symmetricKey) ?: ""
-        val brand = decryptString(card.brand, symmetricKey) ?: ""
         val decryptedFields = decryptCustomFields(cipher.fields, symmetricKey)
-        val fieldMap = decryptedFields.associate { it.name to it.value }
         val hasLegacyCardFields = !isServerDeleted &&
             decryptedFields.any { isLegacyCardCleanupFieldName(it.name) }
         
@@ -1216,49 +1391,9 @@ class CipherSyncProcessor(
                 return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
             }
         }
-        val existingCardData = existing?.let {
-            CardWalletDataCodec.parseBankCardData(it.itemData) { encrypted ->
-                securityManager.decryptData(encrypted)
-            }
-        }
-        val remoteBillingAddress = fieldMap.valueByNames("Billing Address", "monica_billing_address")
-        
-        val cardData = BankCardData(
-            cardNumber = cardNumber,
-            cardholderName = cardHolder,
-            expiryMonth = expMonth,
-            expiryYear = expYear,
-            cvv = cvv,
-            bankName = fieldMap.valueByNames("Bank Name", "monica_bank_name"),
-            bankBranch = fieldMap.valueByNames("Bank Branch", "monica_bank_branch"),
-            cardholderFirstName = fieldMap.valueByNames("Cardholder First Name"),
-            cardholderMiddleName = fieldMap.valueByNames("Cardholder Middle Name"),
-            cardholderLastName = fieldMap.valueByNames("Cardholder Last Name"),
+        val (name, notes, raw) = readCard(cipher, card, symmetricKey, existing, decryptedFields)
+        val itemData = encodeSecureItemDataForLocalStorage(raw)
 
-            cardType = parseCardType(fieldMap.valueByNames("Card Type", "monica_card_type")),
-            billingAddress = resolveSyncedCardBillingAddress(existingCardData, remoteBillingAddress),
-            brand = brand,
-            nickname = fieldMap.valueByNames("Nickname", "monica_nickname"),
-            validFromMonth = fieldMap.valueByNames("Valid From Month", "monica_valid_from_month"),
-            validFromYear = fieldMap.valueByNames("Valid From Year", "monica_valid_from_year"),
-            pin = fieldMap.valueByNames("PIN", "monica_pin"),
-            iban = fieldMap.valueByNames("IBAN", "monica_iban"),
-            swiftBic = fieldMap.valueByNames("SWIFT/BIC", "monica_swift_bic"),
-            routingNumber = fieldMap.valueByNames("Routing Number", "monica_routing_number"),
-            accountNumber = fieldMap.valueByNames("Account Number", "monica_account_number"),
-            branchCode = fieldMap.valueByNames("Branch Code", "monica_branch_code"),
-            currency = fieldMap.valueByNames("Currency", "monica_currency"),
-            customerServicePhone = fieldMap.valueByNames("Customer Service Phone", "monica_customer_service_phone"),
-            editorSectionOrder = existingCardData?.editorSectionOrder.orEmpty(),
-            customFields = decryptedFields.toCardCustomFields(),
-            cardFace = CardWalletDataCodec.parseCardFaceConfig(
-                fieldMap.valueByNames(CARD_FACE_FIELD_NAME, "monica_card_face")
-            )
-        )
-        val itemData = encodeSecureItemDataForLocalStorage(
-            CardWalletDataCodec.encodeBankCardData(cardData)
-        )
-        
         if (existing == null) {
             val newItem = SecureItem(
                 itemType = ItemType.BANK_CARD,
@@ -1339,28 +1474,6 @@ class CipherSyncProcessor(
         val identity = cipher.identity ?: return CipherSyncResult.Skipped("No identity data")
         val isServerDeleted = serverDeletedAt != null
         
-        val name = decryptString(cipher.name, symmetricKey) ?: "Identity"
-        val notes = decryptString(cipher.notes, symmetricKey) ?: ""
-        val decryptedFields = decryptCustomFields(cipher.fields, symmetricKey)
-        val customFieldMap = decryptedFields.associate { it.name to it.value }
-        val fieldDocumentType = parseDocumentType(customFieldMap["monica_document_type"])
-        val resolvedDocumentType = fieldDocumentType ?: guessDocumentType(identity)
-        
-        // 解密身份字段
-        val firstName = decryptString(identity.firstName, symmetricKey) ?: ""
-        val middleName = decryptString(identity.middleName, symmetricKey) ?: ""
-        val lastName = decryptString(identity.lastName, symmetricKey) ?: ""
-        val passportNumber = decryptString(identity.passportNumber, symmetricKey).orEmpty()
-        val licenseNumber = decryptString(identity.licenseNumber, symmetricKey).orEmpty()
-        val ssn = decryptString(identity.ssn, symmetricKey).orEmpty()
-        val idNumber = when (resolvedDocumentType) {
-            DocumentType.PASSPORT -> passportNumber.ifBlank { ssn.ifBlank { licenseNumber } }
-            DocumentType.DRIVER_LICENSE -> licenseNumber.ifBlank { ssn.ifBlank { passportNumber } }
-            DocumentType.ID_CARD, DocumentType.SOCIAL_SECURITY, DocumentType.OTHER -> {
-                ssn.ifBlank { licenseNumber.ifBlank { passportNumber } }
-            }
-        }
-        
         val existing = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)
         if (existing != null && !isServerDeleted) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
@@ -1369,59 +1482,9 @@ class CipherSyncProcessor(
             }
         }
         
-        val existingDocument = existing?.let {
-            CardWalletDataCodec.parseDocumentData(it.itemData, securityManager::decryptData)
-        }
-        val docData = DocumentData(
-            walletTemplate = customFieldMap["monica_wallet_template"] ?: existingDocument?.walletTemplate.orEmpty(),
-            boardingPassBarcode = if (customFieldMap.containsKey("monica_boarding_pass"))
-                takagi.ru.monica.data.model.BoardingPassBarcodeCodec.decode(customFieldMap["monica_boarding_pass"].orEmpty())
-                else existingDocument?.boardingPassBarcode,
-            walletFields = customFieldMap["monica_wallet_fields"]?.let(takagi.ru.monica.data.model.WalletPassFieldsCodec::decode) ?: existingDocument?.walletFields.orEmpty(),
-            documentType = resolvedDocumentType,
-            documentNumber = customFieldMap["monica_wallet_number"] ?: idNumber,
-            // Older remote identities have no full-name field; keep an existing local value.
-            // A present empty field is an explicit clear, never rebuilt from the name parts.
-            fullName = customFieldMap["monica_full_name"] ?: existingDocument?.fullName.orEmpty(),
-            district = customFieldMap["monica_district"].orEmpty(),
-            homeEmail = customFieldMap["monica_home_email"].orEmpty(),
-            homePhone = customFieldMap["monica_home_phone"].orEmpty(),
-            workEmail = customFieldMap["monica_work_email"].orEmpty(),
-            workPhone = customFieldMap["monica_work_phone"].orEmpty(),
+        val (name, notes, raw) = readIdentity(cipher, identity, symmetricKey, existing)
+        val itemData = encodeSecureItemDataForLocalStorage(raw)
 
-            issuedDate = customFieldMap["monica_issue_date"].orEmpty(),
-            expiryDate = customFieldMap["monica_expiry_date"].orEmpty(),
-            issuedBy = customFieldMap["monica_issued_by"].orEmpty(),
-            nationality = customFieldMap["monica_nationality"].orEmpty(),
-            additionalInfo = customFieldMap["monica_additional_info"].orEmpty(),
-            title = decryptString(identity.title, symmetricKey) ?: "",
-            firstName = firstName,
-            middleName = middleName,
-            lastName = lastName,
-            address1 = decryptString(identity.address1, symmetricKey) ?: "",
-            address2 = decryptString(identity.address2, symmetricKey) ?: "",
-            address3 = decryptString(identity.address3, symmetricKey) ?: "",
-            city = decryptString(identity.city, symmetricKey) ?: "",
-            stateProvince = decryptString(identity.state, symmetricKey) ?: "",
-            postalCode = decryptString(identity.postalCode, symmetricKey) ?: "",
-            country = decryptString(identity.country, symmetricKey) ?: "",
-            company = decryptString(identity.company, symmetricKey) ?: "",
-            email = decryptString(identity.email, symmetricKey) ?: "",
-            phone = decryptString(identity.phone, symmetricKey) ?: "",
-            ssn = ssn,
-            username = decryptString(identity.username, symmetricKey) ?: "",
-            passportNumber = passportNumber,
-            licenseNumber = licenseNumber,
-            editorSectionOrder = existingDocument?.editorSectionOrder.orEmpty(),
-            customFields = decryptedFields.toDocumentCustomFields(),
-            cardFace = CardWalletDataCodec.parseCardFaceConfig(
-                customFieldMap.valueByNames(CARD_FACE_FIELD_NAME, "monica_card_face")
-            )
-        )
-        val itemData = encodeSecureItemDataForLocalStorage(
-            CardWalletDataCodec.encodeDocumentData(docData)
-        )
-        
         if (existing == null) {
             val newItem = SecureItem(
                 itemType = ItemType.DOCUMENT,
@@ -1988,7 +2051,8 @@ class CipherSyncProcessor(
         existing: PasswordEntry,
         remoteLoginType: String
     ): String = when {
-        remoteLoginType == takagi.ru.monica.data.model.ApiKeyEntryFields.TYPE -> remoteLoginType
+        remoteLoginType in setOf(takagi.ru.monica.data.model.ApiKeyEntryFields.TYPE,
+            takagi.ru.monica.data.model.GpgEntryFields.TYPE, takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE, "WIFI", "SSO") -> remoteLoginType
         remoteLoginType.equals(LOGIN_TYPE_STEAM_MAFILE, ignoreCase = true) ->
             LOGIN_TYPE_STEAM_MAFILE
         remoteLoginType.equals(LOGIN_TYPE_SSH_KEY, ignoreCase = true) ->

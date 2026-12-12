@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">Gerekli kaynak verisi veya anahtarı mevcut değil</string>
     <string name="bw_json_item">Öğe %1$d</string>
     <string name="bw_json_plain_warning">Şifrelenmemiş JSON, okunabilir şifreler ve özel anahtarlar içerir. Dosyayı güvenli bir şekilde saklayın.</string>
+    <string name="bw_json_import_boundary">Yalnızca yerel kasaya aktarın. Ek dosyalar, Send ve arşivlenme durumu dahil değildir. Uyumlu öğeler incelendikten sonra içe aktarılabilir; desteklenmeyen veya geçersiz veri içeren kayıtlar tamamen atlanır.</string>
+    <string name="bw_json_recheck">Dosyayı yeniden kontrol et</string>
+    <string name="bw_json_metric_will_import">İçe aktarılacak</string>
+    <string name="bw_json_metric_skipped">Atlanan kayıtlar</string>
+    <string name="bw_json_partial_notice">Yerel kasaya %1$d uyumlu öğe içe aktarılacak. %2$d kayıt tamamen atlanacak; nedenleri aşağıda inceleyin.</string>
+    <string name="bw_json_skipped_reasons_title">Atlanan kayıtlar ve nedenleri</string>
+    <string name="bw_json_partial_consent">Atlanan %2$d kaydı inceledim ve yalnızca %1$d uyumlu öğeyi içe aktarmayı onaylıyorum.</string>
+    <string name="bw_json_confirm_partial">%1$d öğeyi içe aktar</string>
+    <string name="bw_json_all_invalid">İçe aktarılabilecek uyumlu öğe yok. Tüm kayıtlar desteklenmeyen veya geçersiz veriler içeriyor; aşağıdaki sorunları inceleyin.</string>
+    <string name="bw_json_password_required_hint">Bu dosya şifrelenmiştir. Öğeleri incelemek için dosya şifresini girin ve dosyayı kontrol edin.</string>
 </resources>

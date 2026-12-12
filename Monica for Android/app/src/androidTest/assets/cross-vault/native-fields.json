@@ -1,0 +1,15 @@
+{
+  "keepass": {"pluginName":"_etm_position","pluginValue":"plug-in payload","reference":"{S:Vendor field}","secondPasswordAlias":"pwd","walletExtra":{"name":"Vendor receipt","value":"independent native value"}},
+  "cardTypeExtension": {"name":"Card Type","value":"FUTURE_VENDOR_TYPE"},
+  "collisions": [
+    {"type":1,"first":"monica_email","second":"email"},
+    {"type":3,"first":"Bank Branch","second":"Bank Branch"}
+  ],
+  "mdbx": {"vendorExtension":{"version":2,"attributes":["one","two"],"enabled":false}},
+  "bitwarden": [
+    {"case":"boolean","name":"External switch","type":2,"value":"true"},
+    {"case":"linked","name":"Account reference","type":3,"linkedId":100},
+    {"case":"padded","name":" name with padding ","type":1,"value":"keep spelling"},
+    {"case":"unknown","name":"External text","type":0,"value":"keep extension","extension":{"futureVersion":4}}
+  ]
+}

@@ -181,6 +181,20 @@ class BitwardenListReturnTest {
     @Test fun moveBoundNoteAndWebsiteBackFromVaultwardenStyleRootReplyWithoutPull() =
         scenario { roundTrip(it, UnifiedMoveAction.MOVE, true, normalizedReply = true) }
     @Test fun moveBackAfterFullSyncControl() = scenario { roundTrip(it, UnifiedMoveAction.MOVE, false, pull = true) }
+    @Test fun listMoveOfOnlyTheLoginCannotRetireItsServerPasskey() = scenario { vm ->
+        val cloud = bitwarden()
+        val cipherId = java.util.UUID.randomUUID().toString()
+        syncSharedLogin(cloud, cipherId)
+        val login = importedPasswords(cloud).single()
+        val key = importedKeys(cloud).single()
+        val before = remote.created.single().toString()
+        assertTrue(vm.moveBitwardenPasswordToMonicaLocal(login, null).isFailure)
+        assertTrue(importedPasswords(ImportDestination.Local).isEmpty())
+        assertEquals(login, importedPasswords(cloud).single())
+        assertEquals(key, importedKeys(cloud).single())
+        assertFalse(db.bitwardenPendingOperationDao().hasActiveDeleteByCipher(cloud.databaseId, cipherId))
+        assertEquals(before, remote.created.single().toString())
+    }
     @Test fun confirmedMoveKeepsSeparateNoteOnDevice() = scenario { roundTrip(it, UnifiedMoveAction.MOVE, true, pull = true) }
     @Test fun confirmedCopyRestoresAnIndependentBindingFromTheWire() = scenario { roundTrip(it, UnifiedMoveAction.COPY, true, freshDownload = true) }
     @Test fun omittingOnlyTransfersThePasswordAndKeepsTheOriginalNote() = scenario { roundTrip(it, UnifiedMoveAction.MOVE, true, preserve = false) }

@@ -25,4 +25,14 @@
     <string name="bw_json_reason_unavailable">所需来源数据或密钥不可用</string>
     <string name="bw_json_item">第 %1$d 个项目</string>
     <string name="bw_json_plain_warning">未加密 JSON 含可直接读取的密码和私钥。请妥善保管文件。</string>
+    <string name="bw_json_import_boundary">仅可导入本地保险库。不含附件文件、Send 和归档状态。查看确认后可导入兼容项目；包含不支持或无效数据的条目将整条跳过。</string>
+    <string name="bw_json_recheck">重新检查文件</string>
+    <string name="bw_json_metric_will_import">将导入</string>
+    <string name="bw_json_metric_skipped">整条跳过</string>
+    <string name="bw_json_partial_notice">将向本地保险库导入 %1$d 个兼容项目，整条跳过 %2$d 个条目；请查看下方原因。</string>
+    <string name="bw_json_skipped_reasons_title">跳过的条目与原因</string>
+    <string name="bw_json_partial_consent">我已查看 %2$d 个跳过条目，确认仅导入 %1$d 个兼容项目。</string>
+    <string name="bw_json_confirm_partial">导入 %1$d 项</string>
+    <string name="bw_json_all_invalid">没有可导入的兼容项目。所有条目均包含不支持或无效的数据，请查看下方详情。</string>
+    <string name="bw_json_password_required_hint">此文件已加密。请输入文件密码并检查文件以查看项目。</string>
 </resources>
