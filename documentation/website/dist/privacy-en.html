@@ -83,27 +83,20 @@
     <main class="container">
         <p class="lang-switch">Chinese: <a href="./privacy.html">Privacy Policy (ZH)</a> | Terms: <a href="./terms.html">Terms of Service (ZH)</a></p>
         <h1>Monica Privacy Policy</h1>
-        <p class="meta">Last updated: 2026-04-18</p>
-
-        <h2>1. Google Drive Access Authorization</h2>
-        <p>Monica accesses Google Drive only after you explicitly grant permission. Without your consent, the app will not connect to or read your Google Drive data.</p>
-
-        <h2>2. Scope of Access</h2>
-        <p>Monica only operates on the folder you select or files created by Monica for backup and sync purposes. It does not access unrelated files in your Drive.</p>
-
-        <h2>3. Credentials and Account Security</h2>
-        <p>Monica does not store your Google account password and does not ask for third-party account passwords. Authorization tokens are used only to perform actions you initiate, and you can revoke access at any time.</p>
-
-        <h2>4. Data Usage and Sharing</h2>
-        <p>Monica does not sell your data and does not share your personal data with third parties. Your data is only used for user-triggered functions such as backup, restore, and sync.</p>
-
-        <h2>5. User Control</h2>
-        <p>You can stop using the feature at any time, delete backup files from cloud storage, or revoke Monica's Google Drive access from your Google account permissions page.</p>
-
-        <h2>6. Contact</h2>
-        <p>If you have any questions about this Privacy Policy, please contact the project maintainer via <a href="https://github.com/JoyinJoester/Monica" target="_blank" rel="noopener noreferrer">Monica GitHub</a>.</p>
-
-        <p class="note">This page is intended for public policy disclosure and Google Drive integration review.</p>
+        <p class="meta">Last updated: 2026-12-12</p>
+        <p>Monica uses local-first storage. The following explains Android data flows and authorizations; local storage does not mean the app never connects to a network.</p>
+        <h2>1. Google Drive and OneDrive authorization</h2>
+        <p>The ordinary edition connects to Google Drive through Google authorization; review the permissions displayed on the consent page for the requested access scope. OneDrive uses User.Read and Files.ReadWrite. Authorization tokens serve configured file access and synchronization; Google/Microsoft sign-in does not require giving Monica the account password. Existing grants can be reviewed or revoked in the provider account. F-Droid does not integrate these sign-in methods.</p>
+        <h2>2. Services and data flows</h2>
+        <p>Bitwarden/Vaultwarden, WebDAV, Steam and nearby transfers contact their respective services or devices when used. Servers can process account, IP, timing and file metadata; whether contents are readable depends on the actual encryption format and credentials. A system document provider may upload a selected folder to cloud storage.</p>
+        <p>Monica does not sell your data. Selected services, authorized devices and file recipients receive the data needed for their functions; this does not mean no data is ever transferred to third parties.</p>
+        <h2>3. Other network requests</h2>
+        <p>Local use needs no cloud account, but the app declares network permissions. Besides configured sync, backups and updates, website icons can send domains to Google S2, and breach checks send the first five hexadecimal SHA-1 characters to Pwned Passwords. Displaying a page or an automatic task can initiate requests.</p>
+        <h2>4. Data controls</h2>
+        <p>You can stop synchronization, forget paired devices, revoke access at the provider and manage cloud backups. Revocation cannot retrieve copies already made by a recipient. Deleting a local entry does not erase backups, history or other devices.</p>
+        <h2>5. Diagnostics and contact</h2>
+        <p>Logs, screenshots and diagnostics may contain device information, item identifiers, websites and timestamps. Review them before sharing. Do not publish real vaults, recovery files, passwords, tokens, private keys or OTP setup codes. Report suspected vulnerabilities privately to the maintainer first.</p>
+        <p><a href="https://github.com/Monica-Pass/Monica">Monica GitHub</a> · <a href="mailto:lichaoran8@gmail.com">lichaoran8@gmail.com</a></p>
     </main>
 </body>
 

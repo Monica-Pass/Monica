@@ -28,7 +28,7 @@ Version 1.0.331 adds an explicitly confirmed recovery path using the original ma
 
 **Monica for Android** manages passwords, authenticators, cards and notes, with local storage and optional connections to Bitwarden/Vaultwarden, KeePass and cloud backup providers. Sensitive local fields use AES-GCM; connected vaults retain their own encryption and storage formats.
 
-The development version is **1.0.329 (unreleased)**. See the root release notes for the complete changes.
+See the [release notes](../Monica%20Android发行说明.md) and [GitHub Releases](https://github.com/Monica-Pass/Monica/releases) for changes and available downloads.
 
 With a stunning **Material You** interface, seamless **Autofill** integration, and advanced features like **KeePass support** and **TOTP generation**, Monica brings desktop-class power to your mobile device.
 
@@ -86,14 +86,14 @@ The vault scrollbar style is inspired by [PixelPlayer](https://github.com/PixelP
 
 ## 🔒 Security Architecture
 
-- Sensitive fields in Monica's local Room-backed storage use AES-GCM.
-- Local master-password verification and derivation of the password-based MDK wrapping key: PBKDF2-HMAC-SHA256, with 600,000 iterations for new credentials in 1.0.327. Legacy 100,000-iteration PBKDF2 and Argon2id credentials remain readable and migrate after successful verification of the original password, preserving the MDK and record ciphertext.
+- Sensitive local fields use AES-256-GCM. Room storage uses field encryption; titles, websites, usernames and other metadata are not all guaranteed to be encrypted. This is not whole-database encryption.
+- Local master-password verification and MDK password wrapping use PBKDF2-HMAC-SHA256 with 600,000 iterations. Historical 100,000-iteration credentials without KDF metadata upgrade only after successful original-password verification, preserving the MDK and record ciphertext. Local Argon2id markers and unknown parameters are rejected. Bitwarden, KDBX and MDBX retain their own formats and KDFs.
 - Portable encrypted backups: compatible V1 uses PBKDF2-HMAC-SHA256 with 100,000 iterations; enhanced V2 uses 600,000. Backup formats are handled separately from local master-password protection.
 - Master-password recovery requires security answers and fresh system device-credential confirmation (Android 11+). A one-use permit is revoked on cancel, background or lock. New answers use random salts and 600,000-iteration PBKDF2-HMAC-SHA256; legacy SHA-256 answers and backups remain readable, and attempt limits persist across navigation and process restarts.
 - Bitwarden, KDBX and MDBX keep their own KDFs and formats.
 - Android Keystore protects local key material where used. Hardware-backed protection depends on the device and does not guarantee safety on a compromised operating system.
 - Screenshot protection and lock behavior follow the application's settings and platform capabilities. Keep an independent encrypted backup; recovery depends on the original password and available recovery material.
-- Network permission supports configured providers, transfers and update checks. Local use does not require a cloud account; optional automatic update checks can be disabled.
+- Local use needs no cloud account, but the app declares network permissions. Besides configured sync, backups and updates, website icons can send domains to Google S2, and breach checks send the first five hexadecimal SHA-1 characters to Pwned Passwords. Displaying a page or an automatic task can initiate requests.
 
 ---
 

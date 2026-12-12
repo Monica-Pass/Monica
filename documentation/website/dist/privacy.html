@@ -83,27 +83,20 @@
     <main class="container">
         <p class="lang-switch">English: <a href="./privacy-en.html">Privacy Policy (EN)</a> | 服务条款：<a href="./terms.html">应用服务条款</a></p>
         <h1>Monica 隐私权政策</h1>
-        <p class="meta">最后更新：2026-04-18</p>
-
-        <h2>1. Google Drive 访问授权</h2>
-        <p>Monica 仅会在用户明确同意并授权后访问 Google Drive。未授权时，App 不会主动连接或读取你的 Google Drive 数据。</p>
-
-        <h2>2. 访问范围</h2>
-        <p>Monica 仅操作用户主动选择的文件夹或由 Monica 创建、用于备份/同步的文件，不会访问与你的使用无关的其他文件内容。</p>
-
-        <h2>3. 凭证与账号安全</h2>
-        <p>Monica 不会存储你的 Google 账号密码，不会要求你提供第三方平台登录口令。授权凭据仅用于完成你发起的同步功能，并可由你随时撤销。</p>
-
-        <h2>4. 数据使用与共享</h2>
-        <p>Monica 不会出售你的数据，也不会将你的个人数据分享给第三方。你的数据仅用于你主动触发的功能（如备份、恢复、同步）。</p>
-
-        <h2>5. 数据控制权</h2>
-        <p>你可以随时停止使用相关功能、删除云端备份文件，或在 Google 账号权限管理中撤销 Monica 的访问权限。</p>
-
-        <h2>6. 联系方式</h2>
-        <p>如对本隐私政策有疑问，请联系项目维护者：<a href="https://github.com/JoyinJoester/Monica" target="_blank" rel="noopener noreferrer">Monica GitHub 项目页</a>。</p>
-
-        <p class="note">如需英文版本，请访问本页顶部的 Privacy Policy (EN) 链接。</p>
+        <p class="meta">最后更新：2026-12-12</p>
+        <p>Monica 采用本地优先的存储方式。以下说明 Android 功能涉及的数据流和授权；本地保存不意味着应用完全不联网。</p>
+        <h2>1. Google Drive 与 OneDrive 授权</h2>
+        <p>普通版通过 Google 授权连接 Google Drive，具体访问范围以授权页面显示的权限为准。OneDrive 使用 User.Read 和 Files.ReadWrite。授权令牌用于所配置的文件访问与同步；Google/Microsoft 登录不要求把账户密码交给 Monica。可以在服务商账户中查看或撤销已有授权。F-Droid 不集成这两种登录。</p>
+        <h2>2. 服务与数据流</h2>
+        <p>Bitwarden/Vaultwarden、WebDAV、Steam 和附近设备等按启用的功能连接对应服务或设备。服务器可处理账号、IP、时间及文件元数据；文件内容是否可读取决于实际加密格式和凭据。系统文件提供器也可能把选定目录上传到网盘。</p>
+        <p>Monica 不出售你的数据。你选择的服务、获授权设备及文件接收方会接收完成相应功能所需的数据；这与“任何数据都不向第三方传输”不同。</p>
+        <h2>3. 其他网络请求</h2>
+        <p>本地使用无需云账号，但应用声明网络权限。除配置的同步、备份与更新外，网站图标可向 Google S2 发送域名，泄露检查向 Pwned Passwords 发送 SHA-1 摘要前 5 位；显示页面或自动任务也可能联网。</p>
+        <h2>4. 数据控制</h2>
+        <p>可以停止同步、取消设备配对、在服务商账户中撤销授权，并管理云端备份。撤销不能收回对方已经复制的内容；删除本机记录也不代表备份、历史或其他设备上的副本被擦除。</p>
+        <h2>5. 日志与联系</h2>
+        <p>日志、截图和诊断可能包含设备信息、条目标识、网址和时间。提交前检查并删去秘密，不要公开真实库、恢复文件、密码、令牌、私钥或验证码二维码。疑似漏洞先私下联系维护者。</p>
+        <p><a href="https://github.com/Monica-Pass/Monica">Monica GitHub</a> · <a href="mailto:lichaoran8@gmail.com">lichaoran8@gmail.com</a></p>
     </main>
 </body>
 

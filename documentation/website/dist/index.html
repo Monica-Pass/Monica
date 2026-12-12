@@ -73,7 +73,7 @@
         <i class='bx bxs-key bento-icon'></i>
         <div>
           <h3 data-i18n="features.password_manager_title">密码管理器</h3>
-          <p data-i18n="features.password_manager_desc">支持账号密码自动填充、多字段存储。采用 AES-256 加密，数据仅存储在你的设备本地。</p>
+          <p data-i18n="features.password_manager_desc">本地保存密码及自定义字段，支持自动填充，并可按配置连接外部密码库和备份服务。</p>
         </div>
       </div>
 
@@ -113,21 +113,18 @@
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px;">
       <div class="bento-item" style="padding: 24px; text-align: center; height: auto; min-height: 200px;">
         <i class='bx bxs-lock-alt' style="font-size: 40px; color: var(--sys-light-primary); margin-bottom: 16px;"></i>
-        <h3 data-i18n="security.encryption_title">军工级加密</h3>
-        <p data-i18n="security.encryption_desc" style="color: var(--sys-light-secondary); margin-top: 8px;">数据库采用
-          AES-256-GCM 加密保护。</p>
+        <h3 data-i18n="security.encryption_title">本地字段加密</h3>
+        <p data-i18n="security.encryption_desc" style="color: var(--sys-light-secondary); margin-top: 8px;">敏感字段使用 AES-256-GCM；本地主密码使用 PBKDF2-HMAC-SHA256／600,000 次。标题、网址等元数据不保证全部加密。</p>
       </div>
       <div class="bento-item" style="padding: 24px; text-align: center; height: auto; min-height: 200px;">
         <i class='bx bxs-microchip' style="font-size: 40px; color: var(--sys-light-primary); margin-bottom: 16px;"></i>
-        <h3 data-i18n="security.keystore_title">硬件级密钥库</h3>
-        <p data-i18n="security.keystore_desc" style="color: var(--sys-light-secondary); margin-top: 8px;">密钥由 Android
-          Keystore System (TEE) 保护。</p>
+        <h3 data-i18n="security.keystore_title">Android Keystore</h3>
+        <p data-i18n="security.keystore_desc" style="color: var(--sys-light-secondary); margin-top: 8px;">保护相应本地密钥材料，硬件支持取决于设备。独立加密备份及实际恢复验证仍然必要。</p>
       </div>
       <div class="bento-item" style="padding: 24px; text-align: center; height: auto; min-height: 200px;">
         <i class='bx bxs-no-wifi' style="font-size: 40px; color: var(--sys-light-primary); margin-bottom: 16px;"></i>
-        <h3 data-i18n="security.network_title">零知识证明</h3>
-        <p data-i18n="security.network_desc" style="color: var(--sys-light-secondary); margin-top: 8px;">
-          无需网络权限，默认完全离线运行。</p>
+        <h3 data-i18n="security.network_title">网络与外部服务</h3>
+        <p data-i18n="security.network_desc" style="color: var(--sys-light-secondary); margin-top: 8px;">应用具有网络权限。同步、备份、更新、网站图标与密码泄露检查可能联网；本地使用不需要云账号。</p>
       </div>
     </div>
   </section>

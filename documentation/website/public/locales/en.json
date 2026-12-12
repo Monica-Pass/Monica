@@ -13,7 +13,7 @@
     "features": {
         "title": "Features Overview",
         "password_manager_title": "Password Manager",
-        "password_manager_desc": "Supports autofill and custom fields. Uses AES-256 encryption. Your data never leaves your device.",
+        "password_manager_desc": "Store passwords and custom fields locally, use autofill, and optionally connect external vaults and backup services.",
         "2fa_title": "2FA Authenticator",
         "2fa_desc": "Built-in TOTP support. Scan QR codes instantly. Auto-copy next code when expiring.",
         "cards_notes_title": "Cards & Notes",
@@ -23,12 +23,12 @@
     },
     "security": {
         "title": "Security Architecture",
-        "encryption_title": "Military-Grade Encryption",
-        "encryption_desc": "Database protected by AES-256-GCM. Master password hashed with PBKDF2-HMAC-SHA256 (100k+ iterations).",
+        "encryption_title": "Local field encryption",
+        "encryption_desc": "Sensitive fields use AES-256-GCM; local master passwords use PBKDF2-HMAC-SHA256 with 600,000 iterations. Titles, websites and other metadata are not all encrypted.",
         "keystore_title": "Android Keystore",
-        "keystore_desc": "Keys are wrapped by the hardware-backed Android Keystore System (TEE/SE), resistant to extraction.",
-        "network_title": "Zero Knowledge",
-        "network_desc": "No internet permissions required. Your vault is offline by default."
+        "keystore_desc": "Protects relevant local key material; hardware backing depends on the device. Keep independent encrypted backups and test restoration.",
+        "network_title": "Network and external services",
+        "network_desc": "The app has network permissions. Sync, backups, updates, website icons and breach checks can connect to services. Local use needs no cloud account."
     },
     "community": {
         "title": "Community & Timeline",

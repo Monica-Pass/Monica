@@ -13,7 +13,7 @@
     "features": {
         "title": "功能一览",
         "password_manager_title": "密码管理器",
-        "password_manager_desc": "支持账号密码自动填充、多字段存储。采用 AES-256 加密，数据仅存储在你的设备本地。",
+        "password_manager_desc": "本地保存密码及自定义字段，支持自动填充，并可按配置连接外部密码库和备份服务。",
         "2fa_title": "2FA 验证器",
         "2fa_desc": "内置 TOTP 验证器，扫码即用。支持即将过期自动复制下一码。",
         "cards_notes_title": "卡包 & 笔记",
@@ -23,12 +23,12 @@
     },
     "security": {
         "title": "安全架构",
-        "encryption_title": "军工级加密",
-        "encryption_desc": "数据库采用 AES-256-GCM 加密保护。主密码使用 PBKDF2-HMAC-SHA256 (10万次迭代) 哈希处理。",
-        "keystore_title": "硬件级密钥库",
-        "keystore_desc": "加密密钥由 Android Keystore System (TEE/SE) 硬件保护，即使在 Root 设备上也难以提取。",
-        "network_title": "零知识证明",
-        "network_desc": "应用无需网络权限。你的保险箱默认完全离线运行。"
+        "encryption_title": "本地字段加密",
+        "encryption_desc": "敏感字段使用 AES-256-GCM；本地主密码使用 PBKDF2-HMAC-SHA256／600,000 次。标题、网址等元数据不保证全部加密。",
+        "keystore_title": "Android Keystore",
+        "keystore_desc": "保护相应本地密钥材料，硬件支持取决于设备。独立加密备份及实际恢复验证仍然必要。",
+        "network_title": "网络与外部服务",
+        "network_desc": "应用具有网络权限。同步、备份、更新、网站图标与密码泄露检查可能联网；本地使用不需要云账号。"
     },
     "community": {
         "title": "社区动态",

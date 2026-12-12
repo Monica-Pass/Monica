@@ -84,12 +84,12 @@ Neu ban muon tich hop MDBX vao client khac, hay bat dau voi [MDBX workspace READ
 - Giao thuc va tich hop: Retrofit + OkHttp (Bitwarden API), kotpass (KeePass), sardine-android (WebDAV).
 
 ### Mo hinh bao mat
-- Các trường do `SecurityManager` cục bộ quản lý được mã hóa bằng AES-256-GCM.
-- Xác minh mật khẩu chính cục bộ và dẫn xuất khóa bọc MDK dùng PBKDF2-HMAC-SHA256 với 600,000 vòng lặp cho thông tin xác thực được ghi mới trong 1.0.327; MDK được bọc bằng AES-GCM. Thông tin xác thực PBKDF2 cũ với 100,000 vòng lặp và Argon2id vẫn đọc được, rồi được chuyển đổi sau khi xác minh thành công mật khẩu gốc, giữ nguyên MDK và bản mã của các bản ghi.
+- Các trường nhạy cảm cục bộ dùng AES-256-GCM. Room mã hóa từng trường; tiêu đề, website, tên người dùng và siêu dữ liệu khác không được đảm bảo mã hóa toàn bộ. Đây không phải mã hóa toàn bộ cơ sở dữ liệu.
+- Xác minh mật khẩu chính cục bộ và bảo vệ MDK bằng mật khẩu dùng PBKDF2-HMAC-SHA256 với 600,000 vòng. Dữ liệu cũ 100,000 vòng không có siêu dữ liệu KDF chỉ được nâng cấp sau khi xác minh mật khẩu gốc, giữ nguyên MDK và bản mã. Dấu Argon2id cục bộ và tham số không rõ bị từ chối. Bitwarden, KDBX và MDBX có định dạng và KDF riêng.
 - Bản sao lưu mã hóa có thể chuyển giữa các thiết bị: V1 tương thích dùng PBKDF2-HMAC-SHA256 với 100,000 vòng lặp; V2 tăng cường dùng 600,000. Định dạng sao lưu được xử lý riêng với cơ chế bảo vệ mật khẩu chính cục bộ.
 - Bitwarden, KeePass/KDBX và MDBX tuân theo định dạng cùng thuật toán mã hóa/KDF riêng. Mô tả trên không có nghĩa toàn bộ kho dùng chung một thuật toán mã hóa hay một KDF.
 - Bao ve local: hash master password va cai dat bao mat duoc quan ly tren thiet bi.
-- Ranh gioi mang: ung dung co khai bao quyen mang, chu yeu de tich hop Bitwarden va dong bo/backup WebDAV.
+- Dùng cục bộ không cần tài khoản đám mây nhưng ứng dụng có quyền mạng. Ngoài đồng bộ, sao lưu và cập nhật, biểu tượng website có thể gửi tên miền tới Google S2; kiểm tra rò rỉ gửi năm ký tự SHA-1 hệ thập lục phân đầu tiên tới Pwned Passwords. Hiển thị trang hoặc tác vụ tự động cũng có thể gửi yêu cầu.
 
 ---
 
