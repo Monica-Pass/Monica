@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">Base de dados predefinida em ALL</string>
+    <string name="all_create_default_database_summary">Onde guardar novos itens na vista ALL</string>
+    <string name="all_create_default_database_remember">Memorizar a última localização</string>
+    <string name="all_create_default_database_remember_desc">Usar a base de dados e a pasta do último item criado.</string>
+    <string name="all_create_default_database_fixed_section">Base de dados predefinida fixa</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · Indisponível</string>
+    <string name="all_create_default_database_unavailable_notice">Esta base de dados já não está disponível. Escolha outra ou a última localização.</string>
+    <string name="all_create_billing_select_location">Selecione Monica local ou MDBX para esta morada de faturação.</string>
+</resources>

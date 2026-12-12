@@ -781,6 +781,10 @@ class BankCardViewModel internal constructor(
             } finally {
                 ownedImageBytes?.fill(0)
             }
+            if (id == null && result.isSuccess) transferContext?.let {
+                takagi.ru.monica.utils.SettingsManager(it).rememberCreatedLocation(targets.first(),
+                    takagi.ru.monica.utils.SettingsManager.StorageTargetScope.BANK_CARD)
+            }
             onComplete(result)
         }
     }

@@ -82,7 +82,13 @@ fun AddEditApiTokenScreen(
             }
         }
     }
-    LaunchedEffect(state.saved) { state.saved?.let(onSaved) }
+    LaunchedEffect(state.saved) {
+        state.saved?.let { saved ->
+            if (!editing) takagi.ru.monica.utils.SettingsManager(context).rememberCreatedLocation(
+                takagi.ru.monica.data.model.StorageTarget.Mdbx(saved.databaseId, saved.collectionId.takeUnless { saved.isRootCollection }))
+            onSaved(saved)
+        }
+    }
     var showDiscard by remember { mutableStateOf(false) }
     var pendingType by remember { mutableStateOf<EntryTypeChipOption?>(null) }
     var revealToken by remember { mutableStateOf(false) }

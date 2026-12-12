@@ -2,6 +2,7 @@ package takagi.ru.monica.ui
 
 import androidx.compose.runtime.saveable.Saver
 import takagi.ru.monica.data.PasswordPageContentType
+import takagi.ru.monica.data.model.StorageTarget
 import takagi.ru.monica.ui.password.sanitizeSelectedPasswordPageTypes
 import takagi.ru.monica.viewmodel.CategoryFilter
 
@@ -52,7 +53,11 @@ internal data class NewItemStorageDefaults(
     val bitwardenVaultId: Long? = null,
     val bitwardenFolderId: String? = null,
     val explicit: Boolean = false,
-)
+) : java.io.Serializable
+
+internal fun NewItemStorageDefaults.prepare(prepare: (Long?, Long?, String?, Long?, String?, Long?, String?, Boolean) -> Unit) {
+    prepare(categoryId, keepassDatabaseId, keepassGroupPath, mdbxDatabaseId, mdbxFolderId, bitwardenVaultId, bitwardenFolderId, explicit)
+}
 
 internal fun NewItemStorageDefaults.hasAnyValue(): Boolean {
     return explicit || categoryId != null ||
@@ -105,6 +110,19 @@ internal fun defaultsFromTotpFilter(filter: takagi.ru.monica.viewmodel.TotpCateg
         else -> NewItemStorageDefaults()
     }
 }
+
+internal fun aggregateCreateDefaults(filter: CategoryFilter, vaultView: Boolean, location: StorageTarget): NewItemStorageDefaults {
+    if (filter != CategoryFilter.All) return defaultsFromPasswordFilter(filter).copy(explicit =
+        vaultView || filter == CategoryFilter.Local || filter == CategoryFilter.LocalStarred || filter == CategoryFilter.LocalUncategorized)
+    return location.toNewItemDefaults()
+}
+
+internal fun StorageTarget.toNewItemDefaults(): NewItemStorageDefaults = when (this) {
+    is StorageTarget.MonicaLocal -> NewItemStorageDefaults(categoryId = categoryId)
+    is StorageTarget.KeePass -> NewItemStorageDefaults(keepassDatabaseId = databaseId, keepassGroupPath = groupPath)
+    is StorageTarget.Mdbx -> NewItemStorageDefaults(mdbxDatabaseId = databaseId, mdbxFolderId = folderId)
+    is StorageTarget.Bitwarden -> NewItemStorageDefaults(bitwardenVaultId = vaultId, bitwardenFolderId = folderId)
+}.copy(explicit = true)
 
 internal fun defaultsFromPasswordFilter(filter: CategoryFilter): NewItemStorageDefaults {
     return when (filter) {

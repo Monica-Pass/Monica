@@ -99,6 +99,7 @@ fun AddEditBillingAddressScreen(
     initialCategoryId: Long? = null,
     initialMdbxDatabaseId: Long? = null,
     initialMdbxFolderId: String? = null,
+    requiresSupportedLocation: Boolean = false,
     showTopBar: Boolean = true,
     showFab: Boolean = true,
     onFavoriteStateChanged: ((Boolean) -> Unit)? = null,
@@ -153,9 +154,10 @@ fun AddEditBillingAddressScreen(
     var selectedCategoryId by rememberSaveable { mutableStateOf<Long?>(initialCategoryId) }
     var mdbxDatabaseId by rememberSaveable { mutableStateOf(initialMdbxDatabaseId) }
     var mdbxFolderId by rememberSaveable { mutableStateOf(initialMdbxFolderId) }
+    var needsLocation by rememberSaveable { mutableStateOf(addressId == null && requiresSupportedLocation) }
     var showStorageTargetSheet by remember { mutableStateOf(false) }
     var customFields by rememberSaveable(stateSaver = takagi.ru.monica.ui.components.EntryFieldDraftSaver) { mutableStateOf<List<CustomFieldDraft>>(emptyList()) }
-    val selectedStorageTargets = remember { mutableStateListOf<StorageTarget>() }
+    val selectedStorageTargets = rememberDraftStorageTargets(creating = addressId == null && embeddedDraft == null)
 
     fun syncStorageState(targets: List<StorageTarget>) {
         when (val target = targets.firstOrNull()) {
@@ -193,7 +195,7 @@ fun AddEditBillingAddressScreen(
         } else {
             StorageTarget.MonicaLocal(initialCategoryId)
         }
-        setSelectedStorageTargets(listOf(target))
+        if (!needsLocation) setSelectedStorageTargets(listOf(target))
         hasAppliedInitialStorage = true
     }
 
@@ -287,7 +289,7 @@ fun AddEditBillingAddressScreen(
             }
         }
     }
-    val canSave = !addressData.isEmpty()
+    val canSave = !addressData.isEmpty() && !needsLocation
 
     val save: () -> Unit = {
         if (!canSave || isSaving) {
@@ -331,6 +333,7 @@ fun AddEditBillingAddressScreen(
                             cardFaceImageBytes = cardFaceEditor.imageBytes
                         ).await()
                     }
+                    if (addressId == null) takagi.ru.monica.utils.SettingsManager(context).rememberCreatedLocation(target)
                     cardFaceEditor.clearPendingBytes()
                     onNavigateBack()
                 } catch (error: kotlinx.coroutines.CancellationException) {
@@ -413,6 +416,8 @@ fun AddEditBillingAddressScreen(
             modifier = modifier.fillMaxSize().testTag("billing_item_editor")
                 .padding(paddingValues).consumeWindowInsets(paddingValues).imePadding(),
             primary = {
+            if (needsLocation) Text(stringResource(R.string.all_create_billing_select_location),
+                modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (embeddedDraft == null) MultiStorageTargetSelectorCard(
                 selectedTargets = selectedStorageTargets.toList(),
                 existingTargetKeys = emptySet(),
@@ -633,7 +638,7 @@ fun AddEditBillingAddressScreen(
         getBitwardenFolders = { flowOf(emptyList()) },
         getKeePassGroups = { flowOf(emptyList()) },
         onDismiss = { showStorageTargetSheet = false },
-        onSelectedTargetsChange = ::setSelectedStorageTargets,
+        onSelectedTargetsChange = { targets -> setSelectedStorageTargets(targets); needsLocation = false },
         showSelectionModeToggle = false
     )
 }

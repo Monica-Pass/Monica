@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">База по умолчанию в ALL</string>
+    <string name="all_create_default_database_summary">Где сохранять новые записи в представлении ALL</string>
+    <string name="all_create_default_database_remember">Запоминать последнее место</string>
+    <string name="all_create_default_database_remember_desc">Использовать базу и папку последней созданной записи.</string>
+    <string name="all_create_default_database_fixed_section">Постоянная база по умолчанию</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · Недоступна</string>
+    <string name="all_create_default_database_unavailable_notice">Эта база больше недоступна. Выберите другую или используйте последнее место.</string>
+    <string name="all_create_billing_select_location">Для платёжного адреса выберите локальную базу Monica или MDBX.</string>
+</resources>

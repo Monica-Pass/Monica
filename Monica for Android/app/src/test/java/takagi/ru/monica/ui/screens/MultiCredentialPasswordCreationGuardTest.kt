@@ -27,7 +27,12 @@ class MultiCredentialPasswordCreationGuardTest {
         assertTrue(screen.contains("selectedAuthenticatorCredentialIndex"))
         assertTrue(screen.contains("credentialAttachmentDrafts"))
         assertFalse(screen.contains("selectedAttachmentCredentialIndex"))
-        assertTrue(screen.contains("entry.passwordProjectKey()"))
+        val editorSource = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/screens/PasswordEditorSource.kt"
+        ).readText().substringAfter("internal suspend fun readPasswordEditorSource(", missingDelimiterValue = "")
+        assertTrue(screen.contains("readPasswordEditorSource(viewModel, security, id,"))
+        assertTrue(editorSource.contains("val key = selected.passwordProjectKey()"))
+        assertTrue(editorSource.contains("entries.filter { it.passwordProjectKey() == key }"))
         assertTrue(viewModel.contains("fun saveCredentialsAcrossTargets("))
         assertTrue(viewModel.contains("SavedPasswordCredential"))
         assertFalse(screen.contains("passwords = credentialDrafts.map { it.password }"))

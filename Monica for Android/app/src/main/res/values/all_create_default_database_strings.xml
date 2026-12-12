@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">Default database in ALL</string>
+    <string name="all_create_default_database_summary">Choose where new items are saved in the ALL view</string>
+    <string name="all_create_default_database_remember">Remember the last location</string>
+    <string name="all_create_default_database_remember_desc">Use the database and folder from the last new item.</string>
+    <string name="all_create_default_database_fixed_section">Default database</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · Unavailable</string>
+    <string name="all_create_default_database_unavailable_notice">This database is no longer available. Choose another or remember the last location.</string>
+    <string name="all_create_billing_select_location">Choose Monica Local or MDBX for this billing address.</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">قاعدة البيانات الافتراضية في ALL</string>
+    <string name="all_create_default_database_summary">اختر مكان حفظ العناصر الجديدة في عرض ALL</string>
+    <string name="all_create_default_database_remember">تذكّر آخر موقع</string>
+    <string name="all_create_default_database_remember_desc">استخدم قاعدة بيانات آخر عنصر تم إنشاؤه ومجلده.</string>
+    <string name="all_create_default_database_fixed_section">قاعدة بيانات افتراضية ثابتة</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · غير متاحة</string>
+    <string name="all_create_default_database_unavailable_notice">لم تعد قاعدة البيانات هذه متاحة. اختر قاعدة أخرى أو استخدم آخر موقع.</string>
+    <string name="all_create_billing_select_location">اختر قاعدة Monica المحلية أو MDBX لحفظ عنوان الفوترة هذا.</string>
+</resources>

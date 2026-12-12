@@ -150,6 +150,7 @@ class NoteEditorViewModel(
         draftStorageTarget: NoteDraftStorageTarget,
         rememberedStorageTarget: RememberedStorageTarget?,
         initialStorageExplicit: Boolean = false,
+        initialMdbxFolderId: String? = null,
     ) {
         val current = _uiState.value
         if (isEditing || current.hasAppliedInitialStorage) return
@@ -210,7 +211,7 @@ class NoteEditorViewModel(
                 databaseId = resolvedKeepassDatabaseId,
                 groupPath = resolvedKeepassGroupPath
             )
-            resolvedMdbxDatabaseId != null -> StorageTarget.Mdbx(resolvedMdbxDatabaseId)
+            resolvedMdbxDatabaseId != null -> StorageTarget.Mdbx(resolvedMdbxDatabaseId, if (explicit) initialMdbxFolderId else fallback?.mdbxFolderId)
             else -> StorageTarget.MonicaLocal(resolvedCategoryId)
         }
 

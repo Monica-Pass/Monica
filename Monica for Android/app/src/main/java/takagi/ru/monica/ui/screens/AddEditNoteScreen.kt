@@ -126,6 +126,7 @@ fun AddEditNoteScreen(
     initialKeePassDatabaseId: Long? = null,
     initialKeePassGroupPath: String? = null,
     initialMdbxDatabaseId: Long? = null,
+    initialMdbxFolderId: String? = null,
     initialBitwardenVaultId: Long? = null,
     initialBitwardenFolderId: String? = null,
     viewModel: NoteViewModel = viewModel(),
@@ -510,6 +511,7 @@ fun AddEditNoteScreen(
         initialKeePassDatabaseId,
         initialKeePassGroupPath,
         initialMdbxDatabaseId,
+        initialMdbxFolderId,
         initialBitwardenVaultId,
         initialBitwardenFolderId,
         draftStorageTarget,
@@ -523,6 +525,7 @@ fun AddEditNoteScreen(
             initialKeePassDatabaseId = initialKeePassDatabaseId,
             initialKeePassGroupPath = initialKeePassGroupPath,
             initialMdbxDatabaseId = initialMdbxDatabaseId,
+            initialMdbxFolderId = initialMdbxFolderId,
             initialBitwardenVaultId = initialBitwardenVaultId,
             initialBitwardenFolderId = initialBitwardenFolderId,
             draftStorageTarget = draftStorageTarget,
@@ -623,7 +626,6 @@ fun AddEditNoteScreen(
             return
         }
 
-        val primaryTarget = effectiveTargets.first()
 
         val shouldFlushAttachmentDrafts = shouldNavigateBack && !isEditing && pendingAttachmentDrafts.isNotEmpty()
         viewModel.saveNotesAcrossTargets(
@@ -680,19 +682,6 @@ fun AddEditNoteScreen(
         )
         if (currentState.deletedImagePaths.isNotEmpty()) {
             viewModel.cleanupUnreferencedNoteImages(currentState.deletedImagePaths)
-        }
-        scope.launch {
-            settingsManager.updateRememberedStorageTarget(
-                scope = SettingsManager.StorageTargetScope.NOTE,
-                target = RememberedStorageTarget(
-                    categoryId = (primaryTarget as? StorageTarget.MonicaLocal)?.categoryId,
-                    keepassDatabaseId = (primaryTarget as? StorageTarget.KeePass)?.databaseId,
-                    keepassGroupPath = (primaryTarget as? StorageTarget.KeePass)?.groupPath,
-                    mdbxDatabaseId = (primaryTarget as? StorageTarget.Mdbx)?.databaseId,
-                    bitwardenVaultId = (primaryTarget as? StorageTarget.Bitwarden)?.vaultId,
-                    bitwardenFolderId = (primaryTarget as? StorageTarget.Bitwarden)?.folderId
-                )
-            )
         }
         editorViewModel.stopSaving()
         editorViewModel.clearDraft(noteId)

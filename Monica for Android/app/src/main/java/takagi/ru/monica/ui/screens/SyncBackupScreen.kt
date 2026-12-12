@@ -84,6 +84,7 @@ fun SyncBackupScreen(
                     Setting.MDBX_UI_MANAGER_ENTRY_TITLE.summary(), onNavigateToMdbx)
                 SyncBackupItem(Icons.Default.Key, Setting.LOCAL_KEEPASS_DATABASE,
                     Setting.LOCAL_KEEPASS_DATABASE.summary(), onNavigateToLocalKeePass)
+                AllCreateDefaultDatabaseSettingItem()
             }
             SyncBackupSection(title = stringResource(R.string.nav_v2_sync)) {
                 SyncBackupItem(Icons.Default.Wifi, Setting.LAN_TITLE,

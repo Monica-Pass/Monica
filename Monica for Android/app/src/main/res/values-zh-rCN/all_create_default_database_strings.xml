@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">ALL 视图默认数据库选择</string>
+    <string name="all_create_default_database_summary">在 ALL 视图新建时使用的位置</string>
+    <string name="all_create_default_database_remember">记住上次新建的位置</string>
+    <string name="all_create_default_database_remember_desc">沿用上次新建时的数据库和文件夹。</string>
+    <string name="all_create_default_database_fixed_section">固定默认数据库</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · 不可用</string>
+    <string name="all_create_default_database_unavailable_notice">原数据库已不可用，可另选一个或切回记住上次的位置。</string>
+    <string name="all_create_billing_select_location">请选择 Monica 本地库或 MDBX 来保存账单地址。</string>
+</resources>

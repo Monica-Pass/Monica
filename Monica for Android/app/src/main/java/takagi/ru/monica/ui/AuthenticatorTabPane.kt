@@ -113,6 +113,8 @@ internal fun AuthenticatorDetailPaneContent(
                     initialStorageExplicit = totpNewItemDefaults.explicit,
             initialKeePassDatabaseId = totpNewItemDefaults.keepassDatabaseId,
             initialKeePassGroupPath = totpNewItemDefaults.keepassGroupPath,
+            initialMdbxDatabaseId = totpNewItemDefaults.mdbxDatabaseId,
+            initialMdbxFolderId = totpNewItemDefaults.mdbxFolderId,
             initialBitwardenVaultId = totpNewItemDefaults.bitwardenVaultId,
             initialBitwardenFolderId = totpNewItemDefaults.bitwardenFolderId,
             initialIsFavorite = false,

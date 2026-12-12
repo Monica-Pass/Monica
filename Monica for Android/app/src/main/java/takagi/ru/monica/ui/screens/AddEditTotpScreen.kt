@@ -110,6 +110,7 @@ fun AddEditTotpScreen(
     initialKeePassDatabaseId: Long? = null,
     initialKeePassGroupPath: String? = null,
     initialMdbxDatabaseId: Long? = null,
+    initialMdbxFolderId: String? = null,
     initialBitwardenVaultId: Long? = null,
     initialBitwardenFolderId: String? = null,
     initialReplicaGroupId: String? = null,
@@ -191,8 +192,10 @@ fun AddEditTotpScreen(
     var bitwardenVaultId by rememberSaveable { mutableStateOf(initialBitwardenVaultId) }
     var bitwardenFolderId by rememberSaveable { mutableStateOf(initialBitwardenFolderId) }
     var mdbxDatabaseId by rememberSaveable { mutableStateOf(initialMdbxDatabaseId) }
+    var mdbxFolderId by rememberSaveable { mutableStateOf(initialMdbxFolderId) }
     var hasAppliedInitialStorage by rememberSaveable { mutableStateOf(false) }
-    val selectedStorageTargets = remember { mutableStateListOf<StorageTarget>() }
+    val isEditing = totpId != null && totpId > 0
+    val selectedStorageTargets = rememberDraftStorageTargets(creating = !isEditing)
     var existingReplicaTargetKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var currentReplicaGroupId by rememberSaveable(totpId) { mutableStateOf(initialReplicaGroupId) }
     var showStorageTargetSheet by remember { mutableStateOf(false) }
@@ -210,6 +213,7 @@ fun AddEditTotpScreen(
                 keepassDatabaseId = null
                 keepassGroupPath = null
                 mdbxDatabaseId = null
+                mdbxFolderId = null
                 bitwardenVaultId = null
                 bitwardenFolderId = null
             }
@@ -218,6 +222,7 @@ fun AddEditTotpScreen(
                 keepassDatabaseId = primaryTarget.databaseId
                 keepassGroupPath = primaryTarget.groupPath
                 mdbxDatabaseId = null
+                mdbxFolderId = null
                 bitwardenVaultId = null
                 bitwardenFolderId = null
             }
@@ -226,6 +231,7 @@ fun AddEditTotpScreen(
                 keepassDatabaseId = null
                 keepassGroupPath = null
                 mdbxDatabaseId = primaryTarget.databaseId
+                mdbxFolderId = primaryTarget.folderId
                 bitwardenVaultId = null
                 bitwardenFolderId = null
             }
@@ -234,6 +240,7 @@ fun AddEditTotpScreen(
                 keepassDatabaseId = null
                 keepassGroupPath = null
                 mdbxDatabaseId = null
+                mdbxFolderId = null
                 bitwardenVaultId = primaryTarget.vaultId
                 bitwardenFolderId = primaryTarget.folderId
             }
@@ -242,6 +249,7 @@ fun AddEditTotpScreen(
                 keepassDatabaseId = null
                 keepassGroupPath = null
                 mdbxDatabaseId = null
+                mdbxFolderId = null
                 bitwardenVaultId = null
                 bitwardenFolderId = null
             }
@@ -377,7 +385,6 @@ fun AddEditTotpScreen(
         }
     }
     
-    val isEditing = totpId != null && totpId > 0
     LaunchedEffect(
         isEditing,
         hasAppliedInitialStorage,
@@ -386,6 +393,7 @@ fun AddEditTotpScreen(
         initialKeePassDatabaseId,
         initialKeePassGroupPath,
         initialMdbxDatabaseId,
+        initialMdbxFolderId,
         initialBitwardenVaultId,
         initialBitwardenFolderId,
         rememberedStorageTarget
@@ -401,14 +409,13 @@ fun AddEditTotpScreen(
             initialBitwardenVaultId != null ||
             explicitFolderId != null
         if (!hasExplicitInitialStorage && remembered == null) {
-            setSelectedStorageTargets(listOf(StorageTarget.MonicaLocal(null)))
-            hasAppliedInitialStorage = true
             return@LaunchedEffect
         }
         selectedCategoryId = if (hasExplicitInitialStorage) initialCategoryId else remembered?.categoryId
         keepassDatabaseId = if (hasExplicitInitialStorage) initialKeePassDatabaseId else remembered?.keepassDatabaseId
         keepassGroupPath = if (hasExplicitInitialStorage) explicitGroupPath else remembered?.keepassGroupPath
         mdbxDatabaseId = if (hasExplicitInitialStorage) initialMdbxDatabaseId else remembered?.mdbxDatabaseId
+        mdbxFolderId = if (hasExplicitInitialStorage) initialMdbxFolderId else remembered?.mdbxFolderId
         bitwardenVaultId = if (hasExplicitInitialStorage) initialBitwardenVaultId else remembered?.bitwardenVaultId
         bitwardenFolderId = if (hasExplicitInitialStorage) explicitFolderId else remembered?.bitwardenFolderId
         setSelectedStorageTargets(
@@ -418,6 +425,7 @@ fun AddEditTotpScreen(
                     keepassDatabaseId = keepassDatabaseId,
                     keepassGroupPath = keepassGroupPath,
                     mdbxDatabaseId = mdbxDatabaseId,
+                    mdbxFolderId = mdbxFolderId,
                     bitwardenVaultId = bitwardenVaultId,
                     bitwardenFolderId = bitwardenFolderId
                 )
@@ -436,6 +444,7 @@ fun AddEditTotpScreen(
         keepassDatabaseId,
         keepassGroupPath,
         mdbxDatabaseId,
+        mdbxFolderId,
         bitwardenVaultId,
         bitwardenFolderId
     ) {
@@ -450,6 +459,7 @@ fun AddEditTotpScreen(
             keepassDatabaseId = keepassDatabaseId,
             keepassGroupPath = keepassGroupPath,
             mdbxDatabaseId = mdbxDatabaseId,
+            mdbxFolderId = mdbxFolderId,
             bitwardenVaultId = bitwardenVaultId,
             bitwardenFolderId = bitwardenFolderId
         )
@@ -589,12 +599,12 @@ fun AddEditTotpScreen(
                     keepassDatabaseId = keepassDatabaseId,
                     keepassGroupPath = keepassGroupPath,
                     mdbxDatabaseId = mdbxDatabaseId,
+                    mdbxFolderId = mdbxFolderId,
                     bitwardenVaultId = bitwardenVaultId,
                     bitwardenFolderId = bitwardenFolderId
                 )
             )
         }
-        val primaryTarget = effectiveTargets.first()
         val totpData = (resolvedInitialData ?: TotpData(secret = "")).copy(
             secret = secret.trim(),
             issuer = issuer.trim(),
@@ -635,19 +645,6 @@ fun AddEditTotpScreen(
             }
             isSaving = false
             hasSavedSuccessfully = true
-            coroutineScope.launch {
-                settingsManager.updateRememberedStorageTarget(
-                    scope = SettingsManager.StorageTargetScope.TOTP,
-                    target = RememberedStorageTarget(
-                        categoryId = (primaryTarget as? StorageTarget.MonicaLocal)?.categoryId,
-                        keepassDatabaseId = (primaryTarget as? StorageTarget.KeePass)?.databaseId,
-                        keepassGroupPath = (primaryTarget as? StorageTarget.KeePass)?.groupPath,
-                        mdbxDatabaseId = (primaryTarget as? StorageTarget.Mdbx)?.databaseId,
-                        bitwardenVaultId = (primaryTarget as? StorageTarget.Bitwarden)?.vaultId,
-                        bitwardenFolderId = (primaryTarget as? StorageTarget.Bitwarden)?.folderId
-                    )
-                )
-            }
         }
     }
     

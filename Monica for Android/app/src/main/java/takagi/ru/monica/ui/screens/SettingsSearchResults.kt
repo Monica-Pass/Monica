@@ -189,7 +189,8 @@ internal fun SettingsSearchEntry.searchResultIcon(): ImageVector = when (setting
     Setting.DEVELOPER_BITWARDEN_FORENSICS_CLEAR_DIR -> Icons.Rounded.DeleteForever
     Setting.LOCAL_KEEPASS_DATABASE,
     Setting.MDBX_UI_MANAGER_ENTRY_TITLE,
-    Setting.MDBX_FORMAT_TITLE -> Icons.Rounded.Storage
+    Setting.MDBX_FORMAT_TITLE,
+    Setting.ALL_CREATE_DEFAULT_DATABASE -> Icons.Rounded.Storage
     Setting.SYNC_BACKUP_BITWARDEN_SYNC_TITLE,
     Setting.BITWARDEN_VAULT_REMARK,
     Setting.WEBDAV_BACKUP,

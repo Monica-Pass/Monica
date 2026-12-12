@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">Basis data bawaan di ALL</string>
+    <string name="all_create_default_database_summary">Pilih lokasi penyimpanan item baru dalam tampilan ALL</string>
+    <string name="all_create_default_database_remember">Ingat lokasi terakhir</string>
+    <string name="all_create_default_database_remember_desc">Gunakan basis data dan folder item yang terakhir dibuat.</string>
+    <string name="all_create_default_database_fixed_section">Basis data bawaan tetap</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · Tidak tersedia</string>
+    <string name="all_create_default_database_unavailable_notice">Basis data ini tidak lagi tersedia. Pilih basis data lain atau gunakan lokasi terakhir.</string>
+    <string name="all_create_billing_select_location">Pilih Monica lokal atau MDBX untuk alamat penagihan ini.</string>
+</resources>

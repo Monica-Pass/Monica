@@ -12,10 +12,14 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import takagi.ru.monica.data.AppSettings
+import takagi.ru.monica.data.PasswordDatabase
+import takagi.ru.monica.data.model.StorageTarget
+import takagi.ru.monica.data.model.uncategorizedPeer
 import takagi.ru.monica.data.AddButtonBehaviorMode
 import takagi.ru.monica.data.AddButtonMenuAction
 import takagi.ru.monica.data.AppLauncherIcon
@@ -1820,6 +1824,47 @@ class SettingsManager(private val context: Context) {
         }
     }
 
+    private val fixedCreateDatabaseKey = stringPreferencesKey("all_create_fixed_database")
+    private val lastCreateLocationKey = stringPreferencesKey("all_create_last_location")
+
+    val allCreateDefaultDatabaseFlow: Flow<StorageTarget?> = dataStore.data.map {
+        decodeCreateLocation(it[fixedCreateDatabaseKey])?.uncategorizedPeer()
+    }.distinctUntilChanged()
+
+    suspend fun setAllCreateDefaultDatabase(target: StorageTarget?) {
+        dataStore.edit { prefs ->
+            if (target == null) prefs.remove(fixedCreateDatabaseKey)
+            else prefs[fixedCreateDatabaseKey] = target.uncategorizedPeer().stableKey
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal fun allCreateLocationFlow(database: PasswordDatabase): Flow<StorageTarget> =
+        dataStore.data.map {
+            AllCreateLocations(decodeCreateLocation(it[fixedCreateDatabaseKey])?.uncategorizedPeer(),
+                decodeCreateLocation(it[lastCreateLocationKey]))
+        }.distinctUntilChanged().flatMapLatest { it.observe(database) }.distinctUntilChanged()
+
+    /** A preference write cannot turn a completed vault write into a failed save or a duplicate retry. */
+    internal suspend fun rememberCreatedLocation(target: StorageTarget, scope: String? = null) {
+        try {
+            dataStore.edit { prefs ->
+                prefs[lastCreateLocationKey] = target.stableKey
+                if (scope != null) writeRememberedStorageTarget(prefs, scope, RememberedStorageTarget(
+                    categoryId = (target as? StorageTarget.MonicaLocal)?.categoryId,
+                    keepassDatabaseId = (target as? StorageTarget.KeePass)?.databaseId,
+                    keepassGroupPath = (target as? StorageTarget.KeePass)?.groupPath,
+                    mdbxDatabaseId = (target as? StorageTarget.Mdbx)?.databaseId,
+                    mdbxFolderId = (target as? StorageTarget.Mdbx)?.folderId,
+                    bitwardenVaultId = (target as? StorageTarget.Bitwarden)?.vaultId,
+                    bitwardenFolderId = (target as? StorageTarget.Bitwarden)?.folderId
+                ))
+            }
+        } catch (_: java.io.IOException) {
+            android.util.Log.w("SettingsManager", "Could not remember the new item location")
+        }
+    }
+
     fun rememberedStorageTargetFlow(scope: String): Flow<RememberedStorageTarget> = dataStore.data.map { preferences ->
         RememberedStorageTarget(
             categoryId = preferences[storageCategoryKey(scope)],
@@ -1833,23 +1878,25 @@ class SettingsManager(private val context: Context) {
     }
 
     suspend fun updateRememberedStorageTarget(scope: String, target: RememberedStorageTarget) {
-        dataStore.edit { preferences ->
-            val categoryKey = storageCategoryKey(scope)
-            val keepassKey = storageKeePassKey(scope)
-            val keepassGroupPathKey = storageKeePassGroupPathKey(scope)
-            val mdbxKey = storageMdbxKey(scope)
-            val mdbxFolderKey = storageMdbxFolderKey(scope)
-            val bitwardenVaultKey = storageBitwardenVaultKey(scope)
-            val bitwardenFolderKey = storageBitwardenFolderKey(scope)
+        dataStore.edit { writeRememberedStorageTarget(it, scope, target) }
+    }
 
-            if (target.categoryId != null) preferences[categoryKey] = target.categoryId else preferences.remove(categoryKey)
-            if (target.keepassDatabaseId != null) preferences[keepassKey] = target.keepassDatabaseId else preferences.remove(keepassKey)
-            if (target.keepassGroupPath.isNullOrBlank()) preferences.remove(keepassGroupPathKey) else preferences[keepassGroupPathKey] = target.keepassGroupPath
-            if (target.mdbxDatabaseId != null) preferences[mdbxKey] = target.mdbxDatabaseId else preferences.remove(mdbxKey)
-            if (target.mdbxFolderId.isNullOrBlank()) preferences.remove(mdbxFolderKey) else preferences[mdbxFolderKey] = target.mdbxFolderId
-            if (target.bitwardenVaultId != null) preferences[bitwardenVaultKey] = target.bitwardenVaultId else preferences.remove(bitwardenVaultKey)
-            if (target.bitwardenFolderId.isNullOrBlank()) preferences.remove(bitwardenFolderKey) else preferences[bitwardenFolderKey] = target.bitwardenFolderId
-        }
+    private fun writeRememberedStorageTarget(preferences: MutablePreferences, scope: String, target: RememberedStorageTarget) {
+        val categoryKey = storageCategoryKey(scope)
+        val keepassKey = storageKeePassKey(scope)
+        val keepassGroupPathKey = storageKeePassGroupPathKey(scope)
+        val mdbxKey = storageMdbxKey(scope)
+        val mdbxFolderKey = storageMdbxFolderKey(scope)
+        val bitwardenVaultKey = storageBitwardenVaultKey(scope)
+        val bitwardenFolderKey = storageBitwardenFolderKey(scope)
+
+        if (target.categoryId != null) preferences[categoryKey] = target.categoryId else preferences.remove(categoryKey)
+        if (target.keepassDatabaseId != null) preferences[keepassKey] = target.keepassDatabaseId else preferences.remove(keepassKey)
+        if (target.keepassGroupPath.isNullOrBlank()) preferences.remove(keepassGroupPathKey) else preferences[keepassGroupPathKey] = target.keepassGroupPath
+        if (target.mdbxDatabaseId != null) preferences[mdbxKey] = target.mdbxDatabaseId else preferences.remove(mdbxKey)
+        if (target.mdbxFolderId.isNullOrBlank()) preferences.remove(mdbxFolderKey) else preferences[mdbxFolderKey] = target.mdbxFolderId
+        if (target.bitwardenVaultId != null) preferences[bitwardenVaultKey] = target.bitwardenVaultId else preferences.remove(bitwardenVaultKey)
+        if (target.bitwardenFolderId.isNullOrBlank()) preferences.remove(bitwardenFolderKey) else preferences[bitwardenFolderKey] = target.bitwardenFolderId
     }
 
     fun categoryFilterStateFlow(scope: String): Flow<SavedCategoryFilterState> = dataStore.data.map { preferences ->

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">ALL 覽圖預設之庫</string>
+    <string name="all_create_default_database_summary">於 ALL 覽圖新建所用之處</string>
+    <string name="all_create_default_database_remember">記上次新建之處</string>
+    <string name="all_create_default_database_remember_desc">沿用前次新建之庫及其夾。</string>
+    <string name="all_create_default_database_fixed_section">指定預設之庫</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · 不可用</string>
+    <string name="all_create_default_database_unavailable_notice">舊庫已不可用，請另擇一庫或沿用前處。</string>
+    <string name="all_create_billing_select_location">請擇 Monica 本機庫或 MDBX 以存帳單地址。</string>
+</resources>

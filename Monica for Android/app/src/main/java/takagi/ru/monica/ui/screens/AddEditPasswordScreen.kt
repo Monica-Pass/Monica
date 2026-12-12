@@ -815,8 +815,8 @@ private fun PasswordEntryEditor(
     val passwordAttachmentEdits = remember(context) { takagi.ru.monica.attachments.ui.PasswordAttachmentEdits(context) }
     var originalAttachmentVaultId by remember(passwordId) { mutableStateOf<Long?>(entry?.bitwardenVaultId) }
     val bitwardenVaults by bitwardenRepository.getAllVaultsFlow().collectAsState(initial = emptyList())
-    val selectedStorageTargets = remember {
-        (if (isEditing) source?.inputs?.targets.orEmpty().normalizedStorageTargets() else emptyList()).toMutableStateList()
+    val selectedStorageTargets = rememberDraftStorageTargets(creating = !isEditing) {
+        source?.inputs?.targets.orEmpty().normalizedStorageTargets()
     }
     var existingReplicaTargetKeys by remember { mutableStateOf<Set<String>>(source?.inputs?.targets.orEmpty().map(StorageTarget::stableKey).toSet()) }
     var currentReplicaGroupId by rememberSaveable { mutableStateOf<String?>(entry?.replicaGroupId) }
@@ -2725,6 +2725,7 @@ private fun PasswordEntryEditor(
                             )
                         }
                             check(pendingAttachmentOwners.all { it.second.isEmpty() })
+                            if (!isEditing) settingsManager.rememberCreatedLocation(storageTargetsForSave.first())
                             hasSavedSuccessfully = true
                             retryWalletSave = null
                             if (awaitingBitwardenUnlock) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
@@ -3143,7 +3144,7 @@ private fun PasswordEntryEditor(
         if (!isEditing) {
             existingReplicaTargetKeys = emptySet()
             currentReplicaGroupId = null
-            setSelectedStorageTargets(creationTargets)
+            setSelectedStorageTargets(selectedStorageTargets.toList().ifEmpty { creationTargets })
         }
     }
 

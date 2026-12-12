@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">Base par défaut dans ALL</string>
+    <string name="all_create_default_database_summary">Choisir où enregistrer les nouveaux éléments de la vue ALL</string>
+    <string name="all_create_default_database_remember">Mémoriser le dernier emplacement</string>
+    <string name="all_create_default_database_remember_desc">Réutiliser la base et le dossier du dernier élément créé.</string>
+    <string name="all_create_default_database_fixed_section">Base par défaut</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · Indisponible</string>
+    <string name="all_create_default_database_unavailable_notice">Cette base est indisponible. Choisissez une autre base ou le dernier emplacement.</string>
+    <string name="all_create_billing_select_location">Choisissez Monica local ou MDBX pour cette adresse de facturation.</string>
+</resources>

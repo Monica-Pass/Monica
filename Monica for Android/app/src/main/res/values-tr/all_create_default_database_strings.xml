@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">ALL görünümünde varsayılan veritabanı</string>
+    <string name="all_create_default_database_summary">ALL görünümünde yeni öğelerin kaydedileceği konum</string>
+    <string name="all_create_default_database_remember">Son konumu hatırla</string>
+    <string name="all_create_default_database_remember_desc">Son oluşturulan öğenin veritabanını ve klasörünü kullan.</string>
+    <string name="all_create_default_database_fixed_section">Sabit varsayılan veritabanı</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · Kullanılamıyor</string>
+    <string name="all_create_default_database_unavailable_notice">Bu veritabanı artık kullanılamıyor. Başka bir veritabanı veya son konumu seçin.</string>
+    <string name="all_create_billing_select_location">Bu fatura adresi için yerel Monica veritabanını veya MDBX seçin.</string>
+</resources>

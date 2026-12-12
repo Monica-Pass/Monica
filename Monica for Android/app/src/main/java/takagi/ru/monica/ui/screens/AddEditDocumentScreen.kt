@@ -77,7 +77,6 @@ import takagi.ru.monica.ui.components.buildMultiStorageTarget
 import takagi.ru.monica.ui.components.rememberCommonNameSuggestionState
 import takagi.ru.monica.ui.cardwallet.resolveCardWalletInitialStorageTarget
 import takagi.ru.monica.security.SecurityManager
-import takagi.ru.monica.utils.RememberedStorageTarget
 import takagi.ru.monica.utils.SettingsManager
 import takagi.ru.monica.viewmodel.DocumentViewModel
 import takagi.ru.monica.viewmodel.LocalKeePassViewModel
@@ -209,7 +208,7 @@ fun AddEditDocumentScreen(
     var bitwardenVaultId by rememberSaveable { mutableStateOf<Long?>(null) }
     var bitwardenFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var hasAppliedInitialStorage by rememberSaveable { mutableStateOf(false) }
-    val selectedStorageTargets = remember { mutableStateListOf<StorageTarget>() }
+    val selectedStorageTargets = rememberDraftStorageTargets(creating = documentId == null && embeddedDraft == null)
     var existingReplicaTargetKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var currentReplicaGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     var showStorageTargetSheet by remember { mutableStateOf(false) }
@@ -640,7 +639,6 @@ fun AddEditDocumentScreen(
                 target is StorageTarget.Mdbx && target.databaseId !in availableMdbxDatabaseIds
             }
             .normalizedStorageTargets()
-        val primaryTarget = effectiveTargets.first()
         val syncVaultIds = effectiveTargets
             .filterIsInstance<StorageTarget.Bitwarden>()
             .map { it.vaultId }
@@ -724,20 +722,6 @@ fun AddEditDocumentScreen(
                 }
             }
         )
-        coroutineScope.launch {
-            settingsManager.updateRememberedStorageTarget(
-                scope = SettingsManager.StorageTargetScope.DOCUMENT,
-                target = RememberedStorageTarget(
-                    categoryId = (primaryTarget as? StorageTarget.MonicaLocal)?.categoryId,
-                    keepassDatabaseId = (primaryTarget as? StorageTarget.KeePass)?.databaseId,
-                    keepassGroupPath = (primaryTarget as? StorageTarget.KeePass)?.groupPath,
-                    mdbxDatabaseId = (primaryTarget as? StorageTarget.Mdbx)?.databaseId,
-                    mdbxFolderId = (primaryTarget as? StorageTarget.Mdbx)?.folderId,
-                    bitwardenVaultId = (primaryTarget as? StorageTarget.Bitwarden)?.vaultId,
-                    bitwardenFolderId = (primaryTarget as? StorageTarget.Bitwarden)?.folderId
-                )
-            )
-        }
 
     }
     val toggleFavoriteAction: () -> Unit = {

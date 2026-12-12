@@ -107,6 +107,8 @@ import takagi.ru.monica.bitwarden.sync.VaultSyncStatus
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.screens.AddEditBankCardScreen
 import takagi.ru.monica.ui.screens.AddEditBillingAddressScreen
+import takagi.ru.monica.ui.cardwallet.toCreateStorageTargetOrNull
+import takagi.ru.monica.utils.SettingsManager
 import takagi.ru.monica.ui.screens.AddEditDocumentScreen
 
 // Keep this file as orchestration layer: state wiring + tab routing + pane transitions.
@@ -222,6 +224,7 @@ fun UnifiedWalletAddScreen(
                             initialCategoryId = initialCategoryId,
                             initialMdbxDatabaseId = initialMdbxDatabaseId,
                             initialMdbxFolderId = initialMdbxFolderId,
+                            requiresSupportedLocation = initialKeePassDatabaseId != null || initialBitwardenVaultId != null,
                             showTopBar = false,
                             showFab = false,
                             onFavoriteStateChanged = { isFavorite = it },
@@ -846,10 +849,10 @@ fun SimpleMainScreen(
     val bitwardenSyncStatusByVault by bitwardenViewModel.syncStatusByVault.collectAsState()
     val totpFilter by totpViewModel.categoryFilter.collectAsState()
     val totpNewItemDefaults = remember(totpFilter) { defaultsFromTotpFilter(totpFilter) }
-    var pendingInlinePasswordAddStorageDefaults by remember { mutableStateOf<NewItemStorageDefaults?>(null) }
-    var pendingInlineTotpAddStorageDefaults by remember { mutableStateOf<NewItemStorageDefaults?>(null) }
-    var pendingInlineNoteAddStorageDefaults by remember { mutableStateOf<NewItemStorageDefaults?>(null) }
-    var pendingInlineWalletAddStorageDefaults by remember { mutableStateOf<NewItemStorageDefaults?>(null) }
+    var pendingInlinePasswordAddStorageDefaults by rememberSaveable { mutableStateOf<NewItemStorageDefaults?>(null) }
+    var pendingInlineTotpAddStorageDefaults by rememberSaveable { mutableStateOf<NewItemStorageDefaults?>(null) }
+    var pendingInlineNoteAddStorageDefaults by rememberSaveable { mutableStateOf<NewItemStorageDefaults?>(null) }
+    var pendingInlineWalletAddStorageDefaults by rememberSaveable { mutableStateOf<NewItemStorageDefaults?>(null) }
     val selectedGeneratorType by generatorViewModel.selectedGenerator.collectAsState()
     val symbolGeneratorResult by generatorViewModel.symbolResult.collectAsState()
     val passwordGeneratorResult by generatorViewModel.passwordResult.collectAsState()
@@ -1074,8 +1077,28 @@ fun SimpleMainScreen(
     val newItemFilter = if (currentTab == BottomNavItem.VaultV2) {
         vaultV2PaneState.toUnifiedCategoryFilterSelection().toCategoryFilterOrNull() ?: CategoryFilter.All
     } else currentFilter
-    val passwordNewItemDefaults = remember(newItemFilter, currentTab) {
-        defaultsFromPasswordFilter(newItemFilter).copy(explicit = currentTab == BottomNavItem.VaultV2)
+    val aggregateAll = (currentTab == BottomNavItem.VaultV2 || currentTab == BottomNavItem.Passwords) &&
+        newItemFilter == CategoryFilter.All
+    val createSettings = remember(context) { SettingsManager(context) }
+    val listScope = when (currentTab) {
+        BottomNavItem.Notes -> SettingsManager.CategoryFilterScope.NOTE
+        BottomNavItem.Authenticator -> SettingsManager.CategoryFilterScope.TOTP
+        BottomNavItem.CardWallet -> SettingsManager.CategoryFilterScope.CARD_WALLET
+        else -> null
+    }
+    val listFilter = if (listScope != null) key(listScope) {
+        remember(createSettings) { createSettings.categoryFilterStateFlow(listScope) }
+            .collectAsState(initial = null).value
+    } else null
+    val usesAllLocation = aggregateAll || listFilter?.type == "all"
+    val allLocation = if (usesAllLocation) remember(createSettings) {
+        createSettings.allCreateLocationFlow(takagi.ru.monica.data.PasswordDatabase.getDatabase(context))
+    }.collectAsState(initial = null).value else null
+    val listCreateDefaults = (if (listFilter?.type == "all") allLocation
+        else listFilter?.toCreateStorageTargetOrNull())?.toNewItemDefaults()
+    val passwordNewItemDefaults = remember(newItemFilter, currentTab, allLocation) {
+        aggregateCreateDefaults(newItemFilter, currentTab == BottomNavItem.VaultV2,
+            allLocation ?: takagi.ru.monica.data.model.StorageTarget.MonicaLocal(null))
     }
 
     val openTrashPage: () -> Unit = {
@@ -1248,10 +1271,16 @@ fun SimpleMainScreen(
             closeInlinePasswordEditor()
         }
         val handleTotpAddOpen: () -> Unit = {
+            if (currentTab == BottomNavItem.Authenticator && listCreateDefaults != null) {
+                if (isCompactWidth) listCreateDefaults.prepare(onPrepareTotpAddStorageDefaults)
+                else pendingInlineTotpAddStorageDefaults = listCreateDefaults
+            }
             if (isCompactWidth) {
                 onNavigateToAddTotp(null)
             } else {
+                val location = pendingInlineTotpAddStorageDefaults
                 prepareVaultV2WideDetail(VaultV2DetailKind.AUTHENTICATOR)
+                pendingInlineTotpAddStorageDefaults = location
                 openInlineTotpAdd()
             }
         }
@@ -1320,15 +1349,22 @@ fun SimpleMainScreen(
             closeInlineBillingAddressEditor()
         }
         val handleWalletAddOpen: () -> Unit = {
+            listCreateDefaults?.prepare(onPrepareWalletAddStorageDefaults)
             onNavigateToWalletAdd(if (cardWalletSubTab == CardWalletTab.ALL) walletUnifiedAddType else cardWalletSubTab)
         }
 
         val handleNoteOpen: (Long?) -> Unit = { noteId ->
+            if (noteId == null && currentTab == BottomNavItem.Notes && listCreateDefaults != null) {
+                if (isCompactWidth) listCreateDefaults.prepare(onPrepareNoteAddStorageDefaults)
+                else pendingInlineNoteAddStorageDefaults = listCreateDefaults
+            }
             if (noteId != null) recordOverviewOpen { noteViewModel.allNotes.value.firstOrNull { it.id == noteId }?.vaultOverviewKey() }
             if (isCompactWidth) {
                 onNavigateToAddNote(noteId)
             } else {
+                val location = pendingInlineNoteAddStorageDefaults.takeIf { noteId == null }
                 prepareVaultV2WideDetail(VaultV2DetailKind.NOTE)
+                pendingInlineNoteAddStorageDefaults = location
                 openInlineNoteEditor(noteId)
             }
         }
@@ -1951,6 +1987,7 @@ fun SimpleMainScreen(
                         initialKeePassDatabaseId = pendingInlineNoteAddStorageDefaults?.keepassDatabaseId,
                         initialKeePassGroupPath = pendingInlineNoteAddStorageDefaults?.keepassGroupPath,
                         initialMdbxDatabaseId = pendingInlineNoteAddStorageDefaults?.mdbxDatabaseId,
+                        initialMdbxFolderId = pendingInlineNoteAddStorageDefaults?.mdbxFolderId,
                         initialBitwardenVaultId = pendingInlineNoteAddStorageDefaults?.bitwardenVaultId,
                         initialBitwardenFolderId = pendingInlineNoteAddStorageDefaults?.bitwardenFolderId
                     )
@@ -2298,6 +2335,7 @@ fun SimpleMainScreen(
                         initialKeePassDatabaseId = pendingInlineNoteAddStorageDefaults?.keepassDatabaseId,
                         initialKeePassGroupPath = pendingInlineNoteAddStorageDefaults?.keepassGroupPath,
                         initialMdbxDatabaseId = pendingInlineNoteAddStorageDefaults?.mdbxDatabaseId,
+                        initialMdbxFolderId = pendingInlineNoteAddStorageDefaults?.mdbxFolderId,
                         initialBitwardenVaultId = pendingInlineNoteAddStorageDefaults?.bitwardenVaultId,
                         initialBitwardenFolderId = pendingInlineNoteAddStorageDefaults?.bitwardenFolderId,
                         showStandaloneSettingsEntry = shouldHideBottomNavigation,
@@ -2503,26 +2541,15 @@ fun SimpleMainScreen(
         }
     }
     val prepareWalletAddStorageDefaults: (Long?, Long?, String?, Long?, String?, Long?, String?, Boolean) -> Unit = { categoryId, keepassDatabaseId, keepassGroupPath, mdbxDatabaseId, mdbxFolderId, bitwardenVaultId, bitwardenFolderId, explicit ->
-        if (isCompactWidth) {
-            pendingInlineWalletAddStorageDefaults = null
-            onPrepareWalletAddStorageDefaults(categoryId, keepassDatabaseId, keepassGroupPath, mdbxDatabaseId, mdbxFolderId, bitwardenVaultId, bitwardenFolderId, explicit)
-        } else {
-            pendingInlineWalletAddStorageDefaults = NewItemStorageDefaults(
-                categoryId = categoryId,
-                keepassDatabaseId = keepassDatabaseId,
-                keepassGroupPath = keepassGroupPath,
-                mdbxDatabaseId = mdbxDatabaseId,
-                mdbxFolderId = mdbxFolderId,
-                bitwardenVaultId = bitwardenVaultId,
-                bitwardenFolderId = bitwardenFolderId,
-                explicit = explicit
-            ).takeIf { it.hasAnyValue() }
-        }
+        // WalletAdd is a navigation destination at both widths.
+        onPrepareWalletAddStorageDefaults(categoryId, keepassDatabaseId, keepassGroupPath, mdbxDatabaseId, mdbxFolderId, bitwardenVaultId, bitwardenFolderId, explicit)
     }
 
     val passwordFastScrollStripProgress by passwordViewModel.fastScrollProgress.collectAsState()
     MainScreenFabOverlay(
         currentTab = currentTab,
+        createLocationReady = (currentTab != BottomNavItem.VaultV2 || vaultV2PaneState.hasInitializedStorageFilter) &&
+            (listScope == null || listFilter != null) && (!usesAllLocation || allLocation != null),
         isCompactWidth = isCompactWidth,
         shouldHideBottomNavigation = shouldHideBottomNavigation,
         wideFabHostWidth = wideFabHostWidth,

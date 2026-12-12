@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 在「数据库与备份 → 数据库工具」可为 ALL 视图固定新建数据库。默认沿用上次新建的位置，包括文件夹；在指定库中新建仍跟随当前库。
 - [#201](https://github.com/Monica-Pass/Monica/pull/201) 后续修复：跨库移动和复制登录时，KeePass 可往返保存重名、自定义保留名和隐藏字段。移动前会核对目标能否完整保存；遇到无法转换的原生字段或来源已被修改，会保留原记录。
 - 修复 SSH 密钥从 KeePass 移回时被识别为未知条目，以及条码移库后变成普通密码的问题。笔记的标签、Markdown 格式和独立备注也可通过 Bitwarden 往返保留。
 - Bitwarden JSON 导入现在会列出不兼容的条目和原因。确认后只导入完整、兼容的条目；文件损坏或文件夹归属不明确时不会写入。
@@ -31,6 +32,7 @@
 
 ## English
 
+- In Database & Backup → Database tools, choose a default database for new items in ALL. By default, Monica remembers the database and folder from the last new item. Creating from a specific database still uses that database.
 - Follow-up to [#201](https://github.com/Monica-Pass/Monica/pull/201): KeePass round trips now preserve repeated, reserved-name and hidden login fields. Cross-vault moves check the destination and retain the source when native fields cannot be represented or the source has changed.
 - SSH keys can move back out of KeePass, and barcodes keep their type when moved between vaults. Bitwarden notes also retain tags, Markdown formatting and separate notes on a round trip.
 - Bitwarden JSON import lists incompatible entries and their reasons. After review, you can import the complete compatible entries. An invalid file or an ambiguous folder definition prevents writes.

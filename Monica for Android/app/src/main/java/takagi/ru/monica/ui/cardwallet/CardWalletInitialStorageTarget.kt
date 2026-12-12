@@ -10,11 +10,11 @@ internal fun resolveCardWalletInitialStorageTarget(
     rememberedTarget: RememberedStorageTarget
 ): StorageTarget {
     return explicitTarget
-        ?: filterState.toCardWalletStorageTargetOrNull()
+        ?: filterState.toCreateStorageTargetOrNull()
         ?: rememberedTarget.toStorageTarget()
 }
 
-private fun SavedCategoryFilterState.toCardWalletStorageTargetOrNull(): StorageTarget? {
+internal fun SavedCategoryFilterState.toCreateStorageTargetOrNull(): StorageTarget? {
     return when (type) {
         "local", "local_starred", "local_uncategorized" -> StorageTarget.MonicaLocal(null)
         "custom" -> primaryId?.let { StorageTarget.MonicaLocal(it) }

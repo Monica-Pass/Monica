@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">Standarddatenbank in ALL</string>
+    <string name="all_create_default_database_summary">Speicherort für neue Einträge in der ALL-Ansicht</string>
+    <string name="all_create_default_database_remember">Letzten Speicherort merken</string>
+    <string name="all_create_default_database_remember_desc">Datenbank und Ordner des zuletzt erstellten Eintrags verwenden.</string>
+    <string name="all_create_default_database_fixed_section">Feste Standarddatenbank</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · Nicht verfügbar</string>
+    <string name="all_create_default_database_unavailable_notice">Diese Datenbank ist nicht mehr verfügbar. Eine andere Datenbank oder den letzten Speicherort wählen.</string>
+    <string name="all_create_billing_select_location">Für diese Rechnungsadresse Monica Lokal oder MDBX wählen.</string>
+</resources>

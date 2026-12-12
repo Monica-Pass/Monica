@@ -1397,6 +1397,7 @@ class TotpViewModel internal constructor(
                 onFailure(failureMessage)
                 false
             }
+            if (id == null && saved) settingsManager?.rememberCreatedLocation(targets.first(), SettingsManager.StorageTargetScope.TOTP)
             onComplete(saved)
         }
     }

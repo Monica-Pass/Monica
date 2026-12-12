@@ -61,6 +61,7 @@ internal data class VaultV2FabMenuAction(
 @Composable
 internal fun BoxScope.MainScreenFabOverlay(
     currentTab: BottomNavItem,
+    createLocationReady: Boolean,
     isCompactWidth: Boolean,
     shouldHideBottomNavigation: Boolean,
     wideFabHostWidth: Dp,
@@ -399,7 +400,7 @@ internal fun BoxScope.MainScreenFabOverlay(
                 }
             }
 
-            MainScreenAddFab(
+            if (createLocationReady) MainScreenAddFab(
                 visible = !fastScrollStripVisible && !hideForVaultFastScroll,
                 fabBottomOffset = fabBottomOffset,
                 fabContainerColor = fabContainerColor,

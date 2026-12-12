@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">Cơ sở dữ liệu mặc định trong ALL</string>
+    <string name="all_create_default_database_summary">Nơi lưu mục mới trong chế độ xem ALL</string>
+    <string name="all_create_default_database_remember">Ghi nhớ vị trí gần nhất</string>
+    <string name="all_create_default_database_remember_desc">Dùng cơ sở dữ liệu và thư mục của mục vừa tạo.</string>
+    <string name="all_create_default_database_fixed_section">Cố định cơ sở dữ liệu mặc định</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · Không khả dụng</string>
+    <string name="all_create_default_database_unavailable_notice">Cơ sở dữ liệu này không còn khả dụng. Hãy chọn cơ sở dữ liệu khác hoặc dùng vị trí gần nhất.</string>
+    <string name="all_create_billing_select_location">Chọn Monica cục bộ hoặc MDBX để lưu địa chỉ thanh toán này.</string>
+</resources>

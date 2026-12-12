@@ -602,6 +602,15 @@ class NoteViewModel internal constructor(
                 emptyMap()
             }
 
+            var remainingCreates = distinctTargets.size
+            suspend fun onCopyCreated(newId: Long, primary: Boolean) {
+                if (primary) onPrimaryCreated(newId)
+                if (id == null && --remainingCreates == 0) transferContext?.let {
+                    takagi.ru.monica.utils.SettingsManager(it).rememberCreatedLocation(currentTarget,
+                        takagi.ru.monica.utils.SettingsManager.StorageTargetScope.NOTE)
+                }
+            }
+
             when (currentTarget) {
                 is StorageTarget.MonicaLocal -> {
                     if (existingItem == null) {
@@ -615,7 +624,7 @@ class NoteViewModel internal constructor(
                             categoryId = currentTarget.categoryId,
                             imagePaths = imagePaths,
                             replicaGroupId = replicaGroupId,
-                            onCreated = onPrimaryCreated
+                            onCreated = { onCopyCreated(it, primary = true) }
                         )
                     } else {
                         updateNote(
@@ -647,7 +656,7 @@ class NoteViewModel internal constructor(
                             keepassDatabaseId = currentTarget.databaseId,
                             keepassGroupPath = currentTarget.groupPath,
                             replicaGroupId = replicaGroupId,
-                            onCreated = onPrimaryCreated
+                            onCreated = { onCopyCreated(it, primary = true) }
                         )
                     } else {
                         updateNote(
@@ -680,7 +689,7 @@ class NoteViewModel internal constructor(
                             mdbxDatabaseId = currentTarget.databaseId,
                             mdbxFolderId = currentTarget.folderId,
                             replicaGroupId = replicaGroupId,
-                            onCreated = onPrimaryCreated
+                            onCreated = { onCopyCreated(it, primary = true) }
                         )
                     } else {
                         updateNote(
@@ -713,7 +722,7 @@ class NoteViewModel internal constructor(
                             bitwardenVaultId = currentTarget.vaultId,
                             bitwardenFolderId = currentTarget.folderId,
                             replicaGroupId = replicaGroupId,
-                            onCreated = onPrimaryCreated
+                            onCreated = { onCopyCreated(it, primary = true) }
                         )
                     } else {
                         updateNote(
@@ -749,7 +758,8 @@ class NoteViewModel internal constructor(
                             isFavorite = isFavorite,
                             categoryId = target.categoryId,
                             imagePaths = imagePaths,
-                            replicaGroupId = replicaGroupId
+                            replicaGroupId = replicaGroupId,
+                            onCreated = { onCopyCreated(it, primary = false) }
                         ) else updateNote(
                             expectedMdbxRef = expectedMdbxRef,
                             id = existingReplica.id,
@@ -774,7 +784,8 @@ class NoteViewModel internal constructor(
                             imagePaths = imagePaths,
                             keepassDatabaseId = target.databaseId,
                             keepassGroupPath = target.groupPath,
-                            replicaGroupId = replicaGroupId
+                            replicaGroupId = replicaGroupId,
+                            onCreated = { onCopyCreated(it, primary = false) }
                         ) else updateNote(
                             expectedMdbxRef = expectedMdbxRef,
                             id = existingReplica.id,
@@ -800,7 +811,8 @@ class NoteViewModel internal constructor(
                             imagePaths = imagePaths,
                             mdbxDatabaseId = target.databaseId,
                             mdbxFolderId = target.folderId,
-                            replicaGroupId = replicaGroupId
+                            replicaGroupId = replicaGroupId,
+                            onCreated = { onCopyCreated(it, primary = false) }
                         ) else updateNote(
                             expectedMdbxRef = expectedMdbxRef,
                             id = existingReplica.id,
@@ -826,7 +838,8 @@ class NoteViewModel internal constructor(
                             imagePaths = imagePaths,
                             bitwardenVaultId = target.vaultId,
                             bitwardenFolderId = target.folderId,
-                            replicaGroupId = replicaGroupId
+                            replicaGroupId = replicaGroupId,
+                            onCreated = { onCopyCreated(it, primary = false) }
                         ) else updateNote(
                             expectedMdbxRef = expectedMdbxRef,
                             id = existingReplica.id,

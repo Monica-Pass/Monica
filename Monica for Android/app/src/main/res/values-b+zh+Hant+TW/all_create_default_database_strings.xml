@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">ALL 檢視預設資料庫</string>
+    <string name="all_create_default_database_summary">在 ALL 檢視新增項目時使用的位置</string>
+    <string name="all_create_default_database_remember">記住上次新增的位置</string>
+    <string name="all_create_default_database_remember_desc">沿用上次新增時的資料庫和資料夾。</string>
+    <string name="all_create_default_database_fixed_section">指定預設資料庫</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · 無法使用</string>
+    <string name="all_create_default_database_unavailable_notice">原資料庫已無法使用，可另選資料庫或記住上次的位置。</string>
+    <string name="all_create_billing_select_location">請選擇 Monica 本機資料庫或 MDBX 來儲存帳單地址。</string>
+</resources>

@@ -39,6 +39,7 @@ internal fun NotePane(
     initialKeePassDatabaseId: Long? = null,
     initialKeePassGroupPath: String? = null,
     initialMdbxDatabaseId: Long? = null,
+    initialMdbxFolderId: String? = null,
     initialBitwardenVaultId: Long? = null,
     initialBitwardenFolderId: String? = null,
     showStandaloneSettingsEntry: Boolean = false,
@@ -73,6 +74,7 @@ internal fun NotePane(
                     initialKeePassDatabaseId = initialKeePassDatabaseId,
                     initialKeePassGroupPath = initialKeePassGroupPath,
                     initialMdbxDatabaseId = initialMdbxDatabaseId,
+                    initialMdbxFolderId = initialMdbxFolderId,
                     initialBitwardenVaultId = initialBitwardenVaultId,
                     initialBitwardenFolderId = initialBitwardenFolderId
                 ) }
@@ -90,6 +92,7 @@ internal fun NoteDetailPaneContent(
     initialKeePassDatabaseId: Long? = null,
     initialKeePassGroupPath: String? = null,
     initialMdbxDatabaseId: Long? = null,
+    initialMdbxFolderId: String? = null,
     initialBitwardenVaultId: Long? = null,
     initialBitwardenFolderId: String? = null
 ) {
@@ -101,6 +104,7 @@ internal fun NoteDetailPaneContent(
             initialKeePassDatabaseId = initialKeePassDatabaseId,
             initialKeePassGroupPath = initialKeePassGroupPath,
             initialMdbxDatabaseId = initialMdbxDatabaseId,
+            initialMdbxFolderId = initialMdbxFolderId,
             initialBitwardenVaultId = initialBitwardenVaultId,
             initialBitwardenFolderId = initialBitwardenFolderId,
             onNavigateBack = onInlineNoteEditorBack,

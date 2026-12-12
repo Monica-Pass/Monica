@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">Domyślna baza w widoku ALL</string>
+    <string name="all_create_default_database_summary">Miejsce zapisu nowych elementów w widoku ALL</string>
+    <string name="all_create_default_database_remember">Zapamiętaj ostatnią lokalizację</string>
+    <string name="all_create_default_database_remember_desc">Użyj bazy i folderu ostatnio utworzonego elementu.</string>
+    <string name="all_create_default_database_fixed_section">Stała domyślna baza</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · Niedostępna</string>
+    <string name="all_create_default_database_unavailable_notice">Ta baza nie jest już dostępna. Wybierz inną lub użyj ostatniej lokalizacji.</string>
+    <string name="all_create_billing_select_location">Dla tego adresu rozliczeniowego wybierz lokalną bazę Monica lub MDBX.</string>
+</resources>

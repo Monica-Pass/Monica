@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_create_default_database_title">ALL ビューの既定のデータベース</string>
+    <string name="all_create_default_database_summary">ALL ビューで新規項目を保存する場所</string>
+    <string name="all_create_default_database_remember">前回の保存先を使う</string>
+    <string name="all_create_default_database_remember_desc">前回の新規作成時と同じデータベースとフォルダを使います。</string>
+    <string name="all_create_default_database_fixed_section">既定のデータベースを指定</string>
+    <string name="all_create_default_database_unavailable_typed">%1$s · 使用不可</string>
+    <string name="all_create_default_database_unavailable_notice">このデータベースは使用できません。別のデータベースまたは前回の保存先を選んでください。</string>
+    <string name="all_create_billing_select_location">請求先住所の保存先に Monica ローカルまたは MDBX を選んでください。</string>
+</resources>

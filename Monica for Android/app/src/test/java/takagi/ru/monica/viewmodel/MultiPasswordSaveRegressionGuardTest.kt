@@ -303,7 +303,7 @@ class MultiPasswordSaveRegressionGuardTest {
                 targetResolver.contains("mdbxDatabaseId = mdbxId, mdbxFolderId = mdbxFolder") &&
                 targetResolver.contains("is CategoryFilter.MdbxFolderFilter -> StorageTarget.Mdbx(filter.databaseId, filter.folderId)") &&
                 initialTargetEffect.contains("if (!isEditing)") &&
-                initialTargetEffect.contains("setSelectedStorageTargets(creationTargets)") &&
+                initialTargetEffect.contains("setSelectedStorageTargets(selectedStorageTargets.toList().ifEmpty { creationTargets })") &&
                 targetSelection.contains("selectedStorageTargets.addAll(normalizedTargets)") &&
                 targetSelection.contains("syncLegacyStorageState(normalizedTargets)") &&
                 addPasswordSource.contains("mdbxFolderId = primaryTarget.folderId") &&
@@ -3253,7 +3253,7 @@ class MultiPasswordSaveRegressionGuardTest {
         val syncServiceSource = projectFile(
             "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncService.kt"
         ).readSourceText()
-        val successFullSyncCapture = syncServiceSource.substringAfter("val syncResponse = response.body()")
+        val successFullSyncCapture = syncServiceSource.substringAfter("val response = vaultApi.syncSource(", missingDelimiterValue = "")
             .substringBefore("runCatching {\n                BitwardenSyncForensicsLogger.captureSyncCipherSnapshots")
 
         assertTrue(
