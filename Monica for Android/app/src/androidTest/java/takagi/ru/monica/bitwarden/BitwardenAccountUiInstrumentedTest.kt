@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden
 
+import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
@@ -188,6 +189,71 @@ class BitwardenAccountUiInstrumentedTest {
         }
     }
 
+    @Test fun loginReviewRequiresPhraseAndClosesOnLock() = reviewLogin(lockBeforeAnswer = true)
+
+    @Test fun verifiedApprovalReachesOnlyTheReviewedDevice() = reviewLogin(lockBeforeAnswer = false)
+
+    private fun reviewLogin(lockBeforeAnswer: Boolean) {
+        val user = android.os.Process.myUid() / 100000
+        check(user > 0 && InstrumentationRegistry.getArguments().getString("autofillBatchUser") == user.toString())
+        check(InstrumentationRegistry.getArguments().getString("isolatedPackage") == context.packageName)
+        MockWebServer().use { server ->
+            val fixture = DeviceFixture(server)
+            val prefs = context.getSharedPreferences("bitwarden_device", Context.MODE_PRIVATE)
+            val oldDevice = prefs.getString("device_id", null)
+            try {
+                if (oldDevice == null) prefs.edit().putString("device_id", UUID.randomUUID().toString()).commit()
+                val password = "Approval-fixture-335-local!"
+                val manager = takagi.ru.monica.security.SecurityManager(context)
+                if (!manager.isMasterPasswordSet()) check(manager.setMasterPassword(password))
+                check(manager.unlockVaultWithPassword(password))
+                runBlocking { fixture.initialize() }
+                val pair = java.security.KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+                val publicKey = pair.public
+                val encoded = java.util.Base64.getEncoder().encodeToString(publicKey.encoded)
+                fixture.logins = """{"data":[{"id":"demo","requestDeviceType":"Chrome","requestIpAddress":"192.0.2.1","requestDeviceIdentifier":"new","publicKey":"$encoded","creationDate":"${java.time.Instant.now().minusSeconds(15)}"}]}"""
+                val vm = model()
+                show { BitwardenAccountScreen(vm, fixture.vaultId) {} }
+                waitForTag("bitwarden_account_login_requests")
+                compose.onNodeWithTag("bitwarden_account_login_requests").performScrollTo().performClick()
+                waitForTag("bw_request_review_demo")
+                screenshotIfRequested("login-list")
+                compose.onNodeWithTag("bw_request_review_demo").performScrollTo().performClick()
+                waitForTag("bw_request_match")
+                compose.onNodeWithTag("bw_request_approve").assertIsNotEnabled()
+                compose.onNodeWithTag("bw_request_match").performScrollTo().performClick()
+                compose.onNodeWithTag("bw_request_approve").assertIsEnabled()
+                screenshotIfRequested("login-review")
+                compose.onNodeWithTag("bw_request_approve").performScrollTo().performClick()
+                waitForText(localized.getString(R.string.verify_identity))
+                if (lockBeforeAnswer) {
+                    runBlocking { fixture.repository.forceLock(fixture.vaultId) }
+                    compose.waitUntil(10_000) { compose.onAllNodesWithTag("bw_request_match").fetchSemanticsNodes().isEmpty() }
+                    compose.onNodeWithText(localized.getString(R.string.verify_identity)).assertDoesNotExist()
+                    assertFalse(fixture.paths.contains("/api/auth-requests/demo"))
+                } else {
+                    compose.onNode(hasSetTextAction()).performTextInput(password)
+                    compose.onNodeWithText(localized.getString(R.string.confirm)).performClick()
+                    waitForText(localized.getString(R.string.bw_login_requests_empty_title))
+                    val body = json.parseToJsonElement(requireNotNull(fixture.answer.get())).jsonObject
+                    assertEquals(setOf("deviceIdentifier", "key", "requestApproved"), body.keys)
+                    assertEquals("true", body.getValue("requestApproved").jsonPrimitive.content)
+                    val payload = body.getValue("key").jsonPrimitive.content
+                    check(payload.startsWith("4."))
+                    val rsa = javax.crypto.Cipher.getInstance("RSA/ECB/OAEPWithSHA-1AndMGF1Padding")
+                    rsa.init(javax.crypto.Cipher.DECRYPT_MODE, pair.private)
+                    assertArrayEquals(ByteArray(32) { 7 } + ByteArray(32) { 11 },
+                        rsa.doFinal(java.util.Base64.getDecoder().decode(payload.substring(2))))
+                    assertEquals(1, fixture.paths.count { it == "/api/auth-requests/demo" })
+                }
+            } finally {
+                compose.runOnIdle { models.clear() }
+                runBlocking { fixture.close() }
+                if (oldDevice == null) prefs.edit().remove("device_id").commit()
+            }
+        }
+    }
+
     @Test fun nativeDeviceListClearsOnLockAndReloadsAfterReturningToForeground() {
         MockWebServer().use { server ->
             val fixture = DeviceFixture(server)
@@ -339,6 +405,16 @@ class BitwardenAccountUiInstrumentedTest {
     }
 
     private fun waitForTag(tag: String) {
+        if (tag == "bitwarden_account_device_owned-device") {
+            // The lazy list may not compose the devices section in a short landscape viewport.
+            val list = compose.onNodeWithTag("bitwarden_account_screen")
+            compose.waitUntil(20_000) {
+                val node = compose.onAllNodesWithTag("bitwarden_account_screen").fetchSemanticsNodes().singleOrNull()
+                val index = node?.config?.getOrNull(SemanticsProperties.IndexForKey)
+                index != null && compose.runOnIdle { index("owned-device") >= 0 }
+            }
+            list.performScrollToKey("owned-device")
+        }
         compose.waitUntil(20_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
     }
@@ -355,7 +431,7 @@ class BitwardenAccountUiInstrumentedTest {
         if (InstrumentationRegistry.getArguments().getString("authAccountScreenshots") != "true") return
         compose.waitForIdle()
         val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
-        File(context.getExternalFilesDir(null), "auth-account-$name.png").outputStream().use {
+        File(if (name.startsWith("login-")) context.filesDir else context.getExternalFilesDir(null), "auth-account-$name.png").outputStream().use {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
         bitmap.recycle()
@@ -370,6 +446,8 @@ class BitwardenAccountUiInstrumentedTest {
         private val uuid = UUID.randomUUID().toString()
         private val email = "native-account-$uuid@example.invalid"
         private val originallyUnlocked = SessionManager.isUnlocked.value
+        val answer = AtomicReference<String?>()
+        @Volatile var logins = """{"data":[]}"""
         val deviceResponseEntered = CountDownLatch(1)
         @Volatile var deviceResponseGate: CountDownLatch? = null
         var vaultId = 0L
@@ -398,6 +476,13 @@ class BitwardenAccountUiInstrumentedTest {
                     }
                     return when (path) {
                         "/api/accounts/profile" -> ok("{\"id\":\"$uuid\",\"email\":\"$email\",\"securityStamp\":\"${stamp.get()}\"}")
+                        "/api/auth-requests/pending" -> ok(logins)
+                        "/api/auth-requests/demo" -> {
+                            if (request.method != "PUT") return MockResponse().setResponseCode(405)
+                            answer.set(request.body.readUtf8())
+                            logins = """{"data":[]}"""
+                            ok("{}")
+                        }
                         "/api/devices" -> {
                             deviceResponseEntered.countDown()
                             deviceResponseGate?.await(20, TimeUnit.SECONDS)

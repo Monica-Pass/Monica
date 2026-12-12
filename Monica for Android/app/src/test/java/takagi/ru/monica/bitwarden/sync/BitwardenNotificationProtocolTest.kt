@@ -14,6 +14,16 @@ class BitwardenNotificationProtocolTest {
         assertNull(BitwardenNotificationProtocol.hubUrl("https://example.invalid/?access_token=secret"))
     }
 
+    @Test fun loginEventsAreOnlyHintsForTheirOwnAccount() {
+        fun decode(type: Int, owner: String, id: String) = BitwardenNotificationProtocol.decode(
+            BitwardenNotificationTestFrames.document(listOf(1, emptyMap<String, Any>(), null, "ReceiveMessage",
+                listOf(mapOf("Type" to type, "Payload" to mapOf("UserId" to owner, "Id" to id))))), "mine", null)
+        assertEquals(BitwardenNotificationProtocol.Message.LOGIN_REQUEST, decode(15, "mine", "req"))
+        assertEquals(BitwardenNotificationProtocol.Message.LOGIN_ANSWER, decode(16, "mine", "req"))
+        assertEquals(BitwardenNotificationProtocol.Message.IGNORE, decode(15, "other", "req"))
+        assertEquals(BitwardenNotificationProtocol.Message.IGNORE, decode(15, "mine", ""))
+    }
+
     @Test fun accountTypeAndDeviceAreCheckedBeforeScheduling() {
         fun decode(user: String?, type: Int = 1, device: String? = null, org: String? = null): BitwardenNotificationProtocol.Message {
             var result = BitwardenNotificationProtocol.Message.IGNORE

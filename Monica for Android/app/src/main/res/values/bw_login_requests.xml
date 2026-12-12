@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_login_requests_title">Login requests</string>
+    <string name="bw_login_requests_review_title">Review request</string>
+    <string name="bw_login_requests_back">Back</string>
+    <string name="bw_login_requests_refresh">Refresh</string>
+    <string name="bw_login_requests_retry">Retry</string>
+    <string name="bw_login_requests_loading">Checking requests…</string>
+    <string name="bw_login_requests_empty_title">No pending requests</string>
+    <string name="bw_login_requests_empty_subtitle">Login requests from other devices appear here.</string>
+    <string name="bw_login_requests_pending_section">Pending requests</string>
+    <string name="bw_login_requests_active_count">%1$d pending</string>
+    <string name="bw_login_requests_review_action">Review fingerprint</string>
+    <string name="bw_login_requests_expires_in">Expires in %1$s</string>
+    <string name="bw_login_requests_expires_label">Expires in</string>
+    <string name="bw_login_requests_expired">Expired</string>
+    <string name="bw_login_requests_expired_banner">This request has expired. Refresh to check for new requests.</string>
+    <string name="bw_login_requests_all_expired">All shown requests have expired.</string>
+    <string name="bw_login_requests_phrase_title">Fingerprint phrase</string>
+    <string name="bw_login_requests_phrase_hint">Compare with the requesting device.</string>
+    <string name="bw_login_requests_details_title">Request details</string>
+    <string name="bw_login_requests_device_label">Device</string>
+    <string name="bw_login_requests_ip_label">IP address</string>
+    <string name="bw_login_requests_account_label">Account</string>
+    <string name="bw_login_requests_requested_label">Requested</string>
+    <string name="bw_login_requests_unknown_device">Unknown device</string>
+    <string name="bw_login_requests_unknown_ip">Unknown IP</string>
+    <string name="bw_login_requests_match_label">Fingerprint phrase matches</string>
+    <string name="bw_login_requests_match_hint">Confirm before approving.</string>
+    <string name="bw_login_requests_approve">Approve</string>
+    <string name="bw_login_requests_deny">Deny</string>
+</resources>

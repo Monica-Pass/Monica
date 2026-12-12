@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">تمت الموافقة على الدخول</string>
+    <string name="bw_login_denied">تم رفض الدخول</string>
+    <string name="bw_login_changed">تغير الطلب أو انتهت صلاحيته. حدّث القائمة.</string>
+    <string name="bw_login_uncertain">تعذر تأكيد النتيجة. حدّث القائمة أولاً.</string>
+    <string name="bw_login_verify">تحقق من كلمة مرور Monica الرئيسية للموافقة على الدخول إلى %1$s.</string>
+    <string name="bw_login_prompt">يطلب جهاز تسجيل الدخول إلى %1$s.</string>
+    <string name="bw_login_review">مراجعة</string>
+</resources>

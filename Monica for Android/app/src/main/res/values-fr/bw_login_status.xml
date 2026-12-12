@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">Connexion approuvée</string>
+    <string name="bw_login_denied">Connexion refusée</string>
+    <string name="bw_login_changed">Demande modifiée ou expirée. Actualisez la liste.</string>
+    <string name="bw_login_uncertain">Résultat incertain. Actualisez d’abord.</string>
+    <string name="bw_login_verify">Vérifiez le mot de passe maître de Monica pour autoriser la connexion à %1$s.</string>
+    <string name="bw_login_prompt">Un appareil souhaite se connecter à %1$s.</string>
+    <string name="bw_login_review">Examiner</string>
+</resources>

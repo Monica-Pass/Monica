@@ -66,6 +66,14 @@ class AutofillOtpActionSafetyTest {
         assertTrue(AutofillOtpActions.hasUsableSecret(TotpData(secret = "0123456789abcdef", otpType = OtpType.MOTP)))
     }
 
+    @Test fun nativeAutoCopyReadsOnlyTimeBasedUsableSecrets() {
+        val seed = "JBSWY3DPEHPK3PXP"
+        assertEquals(seed, AutofillOtpActions.nativeCodeData("otpauth://totp/Synthetic?secret=$seed")?.secret)
+        assertNull(AutofillOtpActions.nativeCodeData("otpauth://hotp/Synthetic?secret=$seed&counter=1"))
+        assertNull(AutofillOtpActions.nativeCodeData("MDK|ciphertext"))
+        assertNull(AutofillOtpActions.nativeCodeData(""))
+    }
+
     @Test fun deniedNotificationsNeverStartForegroundService() {
         val context = RuntimeEnvironment.getApplication()
         val manager = context.getSystemService(NotificationManager::class.java)

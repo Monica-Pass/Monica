@@ -56,6 +56,7 @@ internal class BitwardenNotificationConnection(
         if (!isCurrent()) return@coroutineScope BitwardenNotificationDisconnect.INVALID_SESSION
         val disconnected = CompletableDeferred<BitwardenNotificationDisconnect>()
         val requests = Channel<Unit>(Channel.CONFLATED)
+        val logins = Channel<Boolean>(Channel.CONFLATED)
         val connected = AtomicBoolean(false)
         val lastMessage = AtomicLong(System.nanoTime())
         val openedAt = System.nanoTime()
@@ -107,6 +108,8 @@ internal class BitwardenNotificationConnection(
                     frames.accept(remaining) { body ->
                         when (BitwardenNotificationProtocol.decode(body, session.userId, session.deviceId)) {
                             BitwardenNotificationProtocol.Message.SYNC -> requests.trySend(Unit)
+                            BitwardenNotificationProtocol.Message.LOGIN_REQUEST -> logins.trySend(true)
+                            BitwardenNotificationProtocol.Message.LOGIN_ANSWER -> logins.trySend(false)
                             BitwardenNotificationProtocol.Message.CLOSE -> disconnected.complete(BitwardenNotificationDisconnect.CLOSED)
                             else -> Unit
                         }
@@ -127,6 +130,13 @@ internal class BitwardenNotificationConnection(
                 response?.close()
             }
         })
+        val loginDispatch = launch {
+            for (pending in logins) {
+                if (!disconnected.isCompleted && isCurrent()) {
+                    LoginRequestEvents.offer(session.vaultId, session.generation, session.appGeneration, pending)
+                }
+            }
+        }
         val dispatch = launch {
             for (ignored in requests) {
                 delay(coalesceMs)
@@ -158,6 +168,8 @@ internal class BitwardenNotificationConnection(
         try { disconnected.await() } finally {
             disconnected.complete(BitwardenNotificationDisconnect.CLOSED)
             socket.cancel()
+            logins.close()
+            loginDispatch.cancel()
             requests.close()
             dispatch.cancel()
             watchdog.cancel()

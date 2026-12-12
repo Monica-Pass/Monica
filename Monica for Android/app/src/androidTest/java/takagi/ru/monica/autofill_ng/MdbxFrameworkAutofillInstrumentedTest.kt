@@ -83,6 +83,8 @@ class MdbxFrameworkAutofillInstrumentedTest {
     private var ownedUserVerified = false
     private var successfulScrollActions = 0
 
+    @get:org.junit.Rule val testName = org.junit.rules.TestName()
+
     @Before fun prepare(): Unit = runBlocking {
         check(user > 0 && InstrumentationRegistry.getArguments().getString("autofillBatchUser") == user.toString()) {
             "Requires the explicitly owned secondary user and -e autofillBatchUser <id>"
@@ -200,6 +202,13 @@ class MdbxFrameworkAutofillInstrumentedTest {
         assertNoRoomChanges()
         AutofillSessionGrants.clear()
         SessionManager.markLocked()
+    }
+
+    @Test fun selectedMdbxLoginCopiesOnlyItsNativeTimeCode() = runBlocking {
+        val source = AutofillPasswordSource(context, security, SecurityManager.dataReadGeneration.value, { true })
+        val entry = source.load(AutofillScope.Mdbx(databaseId)).first { it.title == title(0) }
+        assertNativeOtpCopied(context, preferences, source, entry)
+        assertNoRoomChanges()
     }
 
     @Test fun frameworkSuggestionsOpenRealMdbxCallbacksAndFillLiteralValues(): Unit = runBlocking {
@@ -419,6 +428,8 @@ class MdbxFrameworkAutofillInstrumentedTest {
     }
 
     private fun payload(index: Int, password: String = PASSWORDS[index]) = buildJsonObject {
+        if (index == 0 && testName.methodName == "selectedMdbxLoginCopiesOnlyItsNativeTimeCode")
+            put("authenticator_key", "otpauth://totp/Fixture?secret=JBSWY3DPEHPK3PXP")
         put("username", username(index)); put("password_plain", password)
         put("app_package_name", fixturePackage); put("website", "https://mdbx-framework.example")
     }.toString()

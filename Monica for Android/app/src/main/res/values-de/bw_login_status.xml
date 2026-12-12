@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">Anmeldung genehmigt</string>
+    <string name="bw_login_denied">Anmeldung abgelehnt</string>
+    <string name="bw_login_changed">Anfrage geändert oder abgelaufen. Bitte aktualisieren.</string>
+    <string name="bw_login_uncertain">Ergebnis unklar. Bitte zuerst aktualisieren.</string>
+    <string name="bw_login_verify">Bestätige dein Monica-Masterpasswort für die Anmeldung bei %1$s.</string>
+    <string name="bw_login_prompt">Ein Gerät möchte sich bei %1$s anmelden.</string>
+    <string name="bw_login_review">Prüfen</string>
+</resources>

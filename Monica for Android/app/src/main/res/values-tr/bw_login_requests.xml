@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">Giriş istekleri</string>
+    <string name="bw_login_requests_review_title">İsteği incele</string>
+    <string name="bw_login_requests_back">Geri</string>
+    <string name="bw_login_requests_refresh">Yenile</string>
+    <string name="bw_login_requests_retry">Tekrar dene</string>
+    <string name="bw_login_requests_loading">İstekler kontrol ediliyor…</string>
+    <string name="bw_login_requests_empty_title">Bekleyen istek yok</string>
+    <string name="bw_login_requests_empty_subtitle">Diğer cihazlardan gelen istekler burada gösterilir.</string>
+    <string name="bw_login_requests_pending_section">Bekleyen istekler</string>
+    <string name="bw_login_requests_active_count">%1$d bekliyor</string>
+    <string name="bw_login_requests_review_action">Parmak izini kontrol et</string>
+    <string name="bw_login_requests_expires_in">Kalan süre: %1$s</string>
+    <string name="bw_login_requests_expires_label">Kalan süre</string>
+    <string name="bw_login_requests_expired">Süresi doldu</string>
+    <string name="bw_login_requests_expired_banner">İsteğin süresi doldu. Yenileyin.</string>
+    <string name="bw_login_requests_all_expired">Tüm isteklerin süresi doldu.</string>
+    <string name="bw_login_requests_phrase_title">Parmak izi ifadesi</string>
+    <string name="bw_login_requests_phrase_hint">İstekte bulunan cihazla karşılaştırın.</string>
+    <string name="bw_login_requests_details_title">İstek ayrıntıları</string>
+    <string name="bw_login_requests_device_label">Cihaz</string>
+    <string name="bw_login_requests_ip_label">IP adresi</string>
+    <string name="bw_login_requests_account_label">Hesap</string>
+    <string name="bw_login_requests_requested_label">İstek zamanı</string>
+    <string name="bw_login_requests_unknown_device">Bilinmeyen cihaz</string>
+    <string name="bw_login_requests_unknown_ip">Bilinmeyen IP</string>
+    <string name="bw_login_requests_match_label">İfadeler eşleşiyor</string>
+    <string name="bw_login_requests_match_hint">Onaylamadan önce doğrulayın.</string>
+    <string name="bw_login_requests_approve">Onayla</string>
+    <string name="bw_login_requests_deny">Reddet</string>
+</resources>

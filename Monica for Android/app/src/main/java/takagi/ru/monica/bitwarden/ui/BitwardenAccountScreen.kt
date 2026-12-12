@@ -65,6 +65,7 @@ fun BitwardenAccountScreen(viewModel: BitwardenViewModel, vaultId: Long, onNavig
     var devices by remember(vaultId, accountIdentity, vaultGeneration, appGeneration) { mutableStateOf<List<BitwardenAccountDevice>>(emptyList()) }
     var error by remember(vaultId, accountIdentity, vaultGeneration, appGeneration) { mutableStateOf<String?>(null) }
     var showFingerprint by remember(vaultId, accountIdentity, vaultGeneration, appGeneration) { mutableStateOf(false) }
+    var showLogins by remember(vaultId, accountIdentity, vaultGeneration, appGeneration) { mutableStateOf(false) }
     var showManagement by remember(vaultId, accountIdentity, appGeneration) { mutableStateOf(false) }
     var fingerprint by remember(vaultId, accountIdentity, vaultGeneration, appGeneration) { mutableStateOf<String?>(null) }
     var fingerprintError by remember(vaultId, accountIdentity, vaultGeneration, appGeneration) { mutableStateOf<String?>(null) }
@@ -93,6 +94,7 @@ fun BitwardenAccountScreen(viewModel: BitwardenViewModel, vaultId: Long, onNavig
                 Lifecycle.Event.ON_STOP -> {
                     foregroundGeneration++
                     resumed = false
+                    showLogins = false
                     clearVisibleDevices()
                     // An already formed edit session survives a normal trip to email/OTP apps.
                     // Only a still-pending local preparation is cancelled here.
@@ -224,8 +226,11 @@ fun BitwardenAccountScreen(viewModel: BitwardenViewModel, vaultId: Long, onNavig
                 }
             })
     }
-    MonicaPageContent(pageKey = editing?.lockedGeneration, modifier = Modifier.fillMaxSize()) {
-    if (editing != null) {
+    MonicaPageContent(pageKey = if (showLogins) "logins" else editing?.lockedGeneration, modifier = Modifier.fillMaxSize()) {
+    if (showLogins && unlocked && resumed && vault != null) {
+        LoginRequestsScreen(repository, vaultId, vault.email, vault.serverUrl,
+            isCurrent = ::fingerprintSessionCurrent, onBack = { showLogins = false })
+    } else if (editing != null) {
         key(editing) {
             BitwardenLoginScreen(viewModel,
                 onNavigateBack = { discardConfiguration(); reload++ },
@@ -249,6 +254,7 @@ fun BitwardenAccountScreen(viewModel: BitwardenViewModel, vaultId: Long, onNavig
             fingerprintEnabled = unlocked && resumed,
             onServerConfiguration = ::prepareConfiguration,
             serverConfigurationEnabled = unlocked && resumed && !configurationLoading && !repository.isAccountMutationBlocked(vaultId),
+            onLogins = { if (fingerprintSessionCurrent()) showLogins = true },
             onNativeManagement = { showManagement = true },
             nativeManagementEnabled = appUnlocked && resumed && (unlocked || repository.isAccountMutationBlocked(vaultId)),
             webSettingsEnabled = unlocked && resumed,
@@ -281,6 +287,7 @@ internal fun BitwardenAccountContent(
     onServerConfiguration: (() -> Unit)? = null, serverConfigurationEnabled: Boolean = false,
     webSettingsEnabled: Boolean = true,
     onNativeManagement: (() -> Unit)? = null, nativeManagementEnabled: Boolean = false,
+    onLogins: (() -> Unit)? = null,
 ) {
     LazyColumn(modifier.testTag("bitwarden_account_screen"),
         contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -299,15 +306,20 @@ internal fun BitwardenAccountContent(
             }
         }
         item { BitwardenSectionTitle(stringResource(R.string.bitwarden_settings_account_management)) }
+        if (onLogins != null) item {
+            BitwardenSettingRow(stringResource(R.string.bw_login_requests_title), Icons.Outlined.Devices,
+                first = true, last = false, onClick = onLogins, enabled = serverConfigurationEnabled,
+                modifier = Modifier.testTag("bitwarden_account_login_requests"))
+        }
         if (onNativeManagement != null) item {
             BitwardenSettingRow(stringResource(R.string.bitwarden_account_security), Icons.Outlined.ManageAccounts,
-                first = true, last = false, onClick = onNativeManagement, enabled = nativeManagementEnabled,
+                first = onLogins == null, last = false, onClick = onNativeManagement, enabled = nativeManagementEnabled,
                 modifier = Modifier.testTag("bitwarden_account_native_management"))
         }
         item {
             BitwardenSettingRow(stringResource(R.string.bitwarden_account_web_settings), Icons.Outlined.OpenInNew,
                 supporting = stringResource(R.string.bitwarden_account_web_settings_hint),
-                onClick = onWebSettings, enabled = webSettingsEnabled && serverUrl.isNotBlank(), first = onNativeManagement == null,
+                onClick = onWebSettings, enabled = webSettingsEnabled && serverUrl.isNotBlank(), first = onNativeManagement == null && onLogins == null,
                 last = onFingerprint == null && onServerConfiguration == null,
                 modifier = Modifier.testTag("bitwarden_account_web_settings"))
         }

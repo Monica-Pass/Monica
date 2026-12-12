@@ -1337,6 +1337,10 @@ fun MonicaContent(
         takagi.ru.monica.ui.LocalHapticFeedbackEnabled provides settings.hapticFeedbackEnabled
     ) {
         takagi.ru.monica.ui.screens.NearbyDeletionReviewHost()
+        if (settingsLoaded && isAuthenticated && !shouldRequireAuthentication && !isOnAuthRoute &&
+            currentRoute != "bitwarden/account/{vaultId}") {
+            takagi.ru.monica.bitwarden.ui.LoginRequestPrompt()
+        }
         takagi.ru.monica.update.AppUpdateHost(
             controller = appUpdateController,
             eligible = settingsLoaded && isAuthenticated && !shouldRequireAuthentication && !isOnAuthRoute,

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_login_requests_title">登录请求</string>
+    <string name="bw_login_requests_review_title">核对请求</string>
+    <string name="bw_login_requests_back">返回</string>
+    <string name="bw_login_requests_refresh">刷新</string>
+    <string name="bw_login_requests_retry">重试</string>
+    <string name="bw_login_requests_loading">正在检查请求…</string>
+    <string name="bw_login_requests_empty_title">暂无待处理请求</string>
+    <string name="bw_login_requests_empty_subtitle">其他设备的登录请求会显示在这里。</string>
+    <string name="bw_login_requests_pending_section">待处理请求</string>
+    <string name="bw_login_requests_active_count">%1$d 条待处理</string>
+    <string name="bw_login_requests_review_action">核对指纹短语</string>
+    <string name="bw_login_requests_expires_in">剩余 %1$s</string>
+    <string name="bw_login_requests_expires_label">剩余时间</string>
+    <string name="bw_login_requests_expired">已过期</string>
+    <string name="bw_login_requests_expired_banner">此请求已过期，请刷新查看最新请求。</string>
+    <string name="bw_login_requests_all_expired">当前显示的请求均已过期。</string>
+    <string name="bw_login_requests_phrase_title">指纹短语</string>
+    <string name="bw_login_requests_phrase_hint">请与请求设备核对是否一致。</string>
+    <string name="bw_login_requests_details_title">请求信息</string>
+    <string name="bw_login_requests_device_label">设备</string>
+    <string name="bw_login_requests_ip_label">IP 地址</string>
+    <string name="bw_login_requests_account_label">账号</string>
+    <string name="bw_login_requests_requested_label">请求时间</string>
+    <string name="bw_login_requests_unknown_device">未知设备</string>
+    <string name="bw_login_requests_unknown_ip">未知 IP</string>
+    <string name="bw_login_requests_match_label">确认指纹短语一致</string>
+    <string name="bw_login_requests_match_hint">批准前需确认匹配。</string>
+    <string name="bw_login_requests_approve">批准</string>
+    <string name="bw_login_requests_deny">拒绝</string>
+</resources>

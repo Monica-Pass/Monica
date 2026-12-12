@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">Solicitudes de acceso</string>
+    <string name="bw_login_requests_review_title">Revisar solicitud</string>
+    <string name="bw_login_requests_back">Atrás</string>
+    <string name="bw_login_requests_refresh">Actualizar</string>
+    <string name="bw_login_requests_retry">Reintentar</string>
+    <string name="bw_login_requests_loading">Buscando solicitudes…</string>
+    <string name="bw_login_requests_empty_title">Sin solicitudes pendientes</string>
+    <string name="bw_login_requests_empty_subtitle">Aquí aparecen las solicitudes de otros dispositivos.</string>
+    <string name="bw_login_requests_pending_section">Solicitudes pendientes</string>
+    <string name="bw_login_requests_active_count">Pendientes: %1$d</string>
+    <string name="bw_login_requests_review_action">Verificar huella</string>
+    <string name="bw_login_requests_expires_in">Caduca en %1$s</string>
+    <string name="bw_login_requests_expires_label">Caduca en</string>
+    <string name="bw_login_requests_expired">Caducada</string>
+    <string name="bw_login_requests_expired_banner">Solicitud caducada. Actualiza la lista.</string>
+    <string name="bw_login_requests_all_expired">Todas las solicitudes han caducado.</string>
+    <string name="bw_login_requests_phrase_title">Frase de huella digital</string>
+    <string name="bw_login_requests_phrase_hint">Compárala con la del dispositivo solicitante.</string>
+    <string name="bw_login_requests_details_title">Detalles</string>
+    <string name="bw_login_requests_device_label">Dispositivo</string>
+    <string name="bw_login_requests_ip_label">Dirección IP</string>
+    <string name="bw_login_requests_account_label">Cuenta</string>
+    <string name="bw_login_requests_requested_label">Fecha de solicitud</string>
+    <string name="bw_login_requests_unknown_device">Dispositivo desconocido</string>
+    <string name="bw_login_requests_unknown_ip">IP desconocida</string>
+    <string name="bw_login_requests_match_label">Las frases coinciden</string>
+    <string name="bw_login_requests_match_hint">Confírmalo antes de aprobar.</string>
+    <string name="bw_login_requests_approve">Aprobar</string>
+    <string name="bw_login_requests_deny">Rechazar</string>
+</resources>

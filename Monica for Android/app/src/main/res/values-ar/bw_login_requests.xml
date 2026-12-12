@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">طلبات الدخول</string>
+    <string name="bw_login_requests_review_title">مراجعة الطلب</string>
+    <string name="bw_login_requests_back">رجوع</string>
+    <string name="bw_login_requests_refresh">تحديث</string>
+    <string name="bw_login_requests_retry">إعادة المحاولة</string>
+    <string name="bw_login_requests_loading">جارٍ التحقق…</string>
+    <string name="bw_login_requests_empty_title">لا طلبات معلقة</string>
+    <string name="bw_login_requests_empty_subtitle">تظهر هنا طلبات الدخول من الأجهزة الأخرى.</string>
+    <string name="bw_login_requests_pending_section">الطلبات المعلقة</string>
+    <string name="bw_login_requests_active_count">المعلقة: %1$d</string>
+    <string name="bw_login_requests_review_action">مراجعة البصمة</string>
+    <string name="bw_login_requests_expires_in">ينتهي خلال %1$s</string>
+    <string name="bw_login_requests_expires_label">الوقت المتبقي</string>
+    <string name="bw_login_requests_expired">منتهي الصلاحية</string>
+    <string name="bw_login_requests_expired_banner">انتهت صلاحية الطلب. حدّث القائمة.</string>
+    <string name="bw_login_requests_all_expired">انتهت صلاحية كل الطلبات.</string>
+    <string name="bw_login_requests_phrase_title">عبارة البصمة</string>
+    <string name="bw_login_requests_phrase_hint">قارنها بالعبارة على الجهاز الطالب.</string>
+    <string name="bw_login_requests_details_title">تفاصيل الطلب</string>
+    <string name="bw_login_requests_device_label">الجهاز</string>
+    <string name="bw_login_requests_ip_label">عنوان IP</string>
+    <string name="bw_login_requests_account_label">الحساب</string>
+    <string name="bw_login_requests_requested_label">وقت الطلب</string>
+    <string name="bw_login_requests_unknown_device">جهاز غير معروف</string>
+    <string name="bw_login_requests_unknown_ip">عنوان IP غير معروف</string>
+    <string name="bw_login_requests_match_label">عبارة البصمة متطابقة</string>
+    <string name="bw_login_requests_match_hint">تأكد قبل الموافقة.</string>
+    <string name="bw_login_requests_approve">موافقة</string>
+    <string name="bw_login_requests_deny">رفض</string>
+</resources>

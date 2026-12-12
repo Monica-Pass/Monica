@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">ログインリクエスト</string>
+    <string name="bw_login_requests_review_title">リクエストを確認</string>
+    <string name="bw_login_requests_back">戻る</string>
+    <string name="bw_login_requests_refresh">更新</string>
+    <string name="bw_login_requests_retry">再試行</string>
+    <string name="bw_login_requests_loading">確認中…</string>
+    <string name="bw_login_requests_empty_title">保留中のリクエストはありません</string>
+    <string name="bw_login_requests_empty_subtitle">他の端末からのログインリクエストがここに表示されます。</string>
+    <string name="bw_login_requests_pending_section">保留中</string>
+    <string name="bw_login_requests_active_count">保留中：%1$d 件</string>
+    <string name="bw_login_requests_review_action">フィンガープリントを確認</string>
+    <string name="bw_login_requests_expires_in">残り %1$s</string>
+    <string name="bw_login_requests_expires_label">残り時間</string>
+    <string name="bw_login_requests_expired">期限切れ</string>
+    <string name="bw_login_requests_expired_banner">期限切れです。更新してください。</string>
+    <string name="bw_login_requests_all_expired">すべて期限切れです。</string>
+    <string name="bw_login_requests_phrase_title">フィンガープリントフレーズ</string>
+    <string name="bw_login_requests_phrase_hint">リクエスト元の端末と照合してください。</string>
+    <string name="bw_login_requests_details_title">リクエストの詳細</string>
+    <string name="bw_login_requests_device_label">端末</string>
+    <string name="bw_login_requests_ip_label">IP アドレス</string>
+    <string name="bw_login_requests_account_label">アカウント</string>
+    <string name="bw_login_requests_requested_label">リクエスト日時</string>
+    <string name="bw_login_requests_unknown_device">不明な端末</string>
+    <string name="bw_login_requests_unknown_ip">不明な IP</string>
+    <string name="bw_login_requests_match_label">フレーズが一致しました</string>
+    <string name="bw_login_requests_match_hint">承認前に一致を確認してください。</string>
+    <string name="bw_login_requests_approve">承認</string>
+    <string name="bw_login_requests_deny">拒否</string>
+</resources>

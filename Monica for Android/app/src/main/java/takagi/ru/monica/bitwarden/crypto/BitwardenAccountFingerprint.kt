@@ -34,6 +34,15 @@ internal object BitwardenAccountFingerprint {
 
     fun phrase(userId: String, publicKeySpki: ByteArray, words: List<String>): String {
         require(userId.isNotBlank() && userId.length <= 128)
+        return derive(userId, publicKeySpki, words)
+    }
+
+    fun loginPhrase(email: String, publicKeySpki: ByteArray, words: List<String>): String {
+        require(email.isNotBlank() && email.length <= 320)
+        return derive(email.lowercase(), publicKeySpki, words)
+    }
+
+    private fun derive(userId: String, publicKeySpki: ByteArray, words: List<String>): String {
         require(publicKeySpki.size in 256..2048)
         val publicKey = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(publicKeySpki))
         require(publicKey is RSAPublicKey && publicKey.modulus.bitLength() in 2048..8192)

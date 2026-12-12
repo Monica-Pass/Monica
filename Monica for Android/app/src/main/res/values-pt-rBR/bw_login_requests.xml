@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">Pedidos de acesso</string>
+    <string name="bw_login_requests_review_title">Rever pedido</string>
+    <string name="bw_login_requests_back">Voltar</string>
+    <string name="bw_login_requests_refresh">Atualizar</string>
+    <string name="bw_login_requests_retry">Tentar novamente</string>
+    <string name="bw_login_requests_loading">A verificar pedidos…</string>
+    <string name="bw_login_requests_empty_title">Sem pedidos pendentes</string>
+    <string name="bw_login_requests_empty_subtitle">Os pedidos de outros dispositivos aparecem aqui.</string>
+    <string name="bw_login_requests_pending_section">Pedidos pendentes</string>
+    <string name="bw_login_requests_active_count">Pendentes: %1$d</string>
+    <string name="bw_login_requests_review_action">Verificar impressão digital</string>
+    <string name="bw_login_requests_expires_in">Expira em %1$s</string>
+    <string name="bw_login_requests_expires_label">Expira em</string>
+    <string name="bw_login_requests_expired">Expirado</string>
+    <string name="bw_login_requests_expired_banner">O pedido expirou. Atualize a lista.</string>
+    <string name="bw_login_requests_all_expired">Todos os pedidos expiraram.</string>
+    <string name="bw_login_requests_phrase_title">Frase de impressão digital</string>
+    <string name="bw_login_requests_phrase_hint">Compare com a do dispositivo solicitante.</string>
+    <string name="bw_login_requests_details_title">Detalhes do pedido</string>
+    <string name="bw_login_requests_device_label">Dispositivo</string>
+    <string name="bw_login_requests_ip_label">Endereço IP</string>
+    <string name="bw_login_requests_account_label">Conta</string>
+    <string name="bw_login_requests_requested_label">Hora do pedido</string>
+    <string name="bw_login_requests_unknown_device">Dispositivo desconhecido</string>
+    <string name="bw_login_requests_unknown_ip">IP desconhecido</string>
+    <string name="bw_login_requests_match_label">As frases coincidem</string>
+    <string name="bw_login_requests_match_hint">Confirme antes de aprovar.</string>
+    <string name="bw_login_requests_approve">Aprovar</string>
+    <string name="bw_login_requests_deny">Recusar</string>
+</resources>

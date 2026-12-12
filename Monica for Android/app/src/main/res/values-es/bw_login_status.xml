@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">Acceso aprobado</string>
+    <string name="bw_login_denied">Acceso rechazado</string>
+    <string name="bw_login_changed">La solicitud cambió o caducó. Actualiza la lista.</string>
+    <string name="bw_login_uncertain">No se pudo confirmar el resultado. Actualiza primero.</string>
+    <string name="bw_login_verify">Verifica la contraseña maestra de Monica para autorizar el acceso a %1$s.</string>
+    <string name="bw_login_prompt">Un dispositivo solicita acceso a %1$s.</string>
+    <string name="bw_login_review">Revisar</string>
+</resources>

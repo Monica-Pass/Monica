@@ -4,6 +4,9 @@
 
 ## 中文
 
+- Bitwarden 账号安全页新增「登录请求」：核对设备、IP 和指纹短语后，可批准或拒绝新设备登录。前台实时连接收到请求时会提醒，批准前需验证 Monica 主密码。
+- 开启自动填充的验证码自动复制后，原生 KeePass、MDBX 登录也可复制内置的动态验证码。自动复制使用敏感剪贴板，并遵循剪贴板清理设置。
+
 - 普通 Android 版新增 Google 云端硬盘：可为 Monica 本地数据创建加密备份或恢复，在 KeePass 和 MDBX 管理页连接云端数据库。只申请应用文件访问权限；切换 Google 账号不会解除原账号的授权。
 
 - 修复银行卡和证件详情展开字段菜单时，卡片位置和间距发生跳动的问题。
@@ -36,6 +39,9 @@
 - 设置 → 自动填充与通行密钥中可为新通行密钥启用 WebAuthn PRF，默认关闭。仅在网站请求且保存到本地、KeePass 或 MDBX 时生效；已有密钥不变。含 PRF 的密钥标明不能迁入 Bitwarden，无法保留 PRF 的移动和复制会被阻止。通过 Android 向其他密码管理器发送凭据时，会跳过未验证可保留 PRF 的通行密钥，并保留原件。
 
 ## English
+
+- Review Bitwarden login requests in Account security. Check the device, IP address and fingerprint phrase, then approve or deny the login. An active foreground connection can alert you to new requests. Approval requires your Monica master password.
+- Optional OTP copying after autofill now supports time-based codes stored directly in native KeePass and MDBX logins. Copies use the sensitive clipboard and respect the clipboard clearing setting.
 
 - The regular Android app adds Google Drive for encrypted backup and restore of Monica local data, and for cloud databases in the KeePass and MDBX managers. Monica requests per-file access; switching Google accounts keeps the previous account’s grant intact.
 

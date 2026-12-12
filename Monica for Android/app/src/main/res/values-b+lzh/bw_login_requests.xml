@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">登入之請</string>
+    <string name="bw_login_requests_review_title">核請</string>
+    <string name="bw_login_requests_back">返</string>
+    <string name="bw_login_requests_refresh">更新</string>
+    <string name="bw_login_requests_retry">重試</string>
+    <string name="bw_login_requests_loading">查驗中…</string>
+    <string name="bw_login_requests_empty_title">暫無所請</string>
+    <string name="bw_login_requests_empty_subtitle">他機求登入，列於此。</string>
+    <string name="bw_login_requests_pending_section">待核</string>
+    <string name="bw_login_requests_active_count">待核 %1$d 項</string>
+    <string name="bw_login_requests_review_action">核指紋詞</string>
+    <string name="bw_login_requests_expires_in">尚餘 %1$s</string>
+    <string name="bw_login_requests_expires_label">餘時</string>
+    <string name="bw_login_requests_expired">已逾期</string>
+    <string name="bw_login_requests_expired_banner">此請已逾期，請更新。</string>
+    <string name="bw_login_requests_all_expired">諸請皆逾期。</string>
+    <string name="bw_login_requests_phrase_title">指紋詞</string>
+    <string name="bw_login_requests_phrase_hint">請與彼機所示相核。</string>
+    <string name="bw_login_requests_details_title">詳情</string>
+    <string name="bw_login_requests_device_label">機具</string>
+    <string name="bw_login_requests_ip_label">IP 位址</string>
+    <string name="bw_login_requests_account_label">帳號</string>
+    <string name="bw_login_requests_requested_label">所請之時</string>
+    <string name="bw_login_requests_unknown_device">機具未詳</string>
+    <string name="bw_login_requests_unknown_ip">IP 未詳</string>
+    <string name="bw_login_requests_match_label">指紋詞相合</string>
+    <string name="bw_login_requests_match_hint">許之前須核之。</string>
+    <string name="bw_login_requests_approve">許</string>
+    <string name="bw_login_requests_deny">拒</string>
+</resources>

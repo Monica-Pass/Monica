@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">已批准登录</string>
+    <string name="bw_login_denied">已拒绝登录</string>
+    <string name="bw_login_changed">请求已变更或过期，请刷新查看。</string>
+    <string name="bw_login_uncertain">无法确认结果，请先刷新再操作。</string>
+    <string name="bw_login_verify">验证 Monica 主密码，批准新设备登录 %1$s。</string>
+    <string name="bw_login_prompt">有设备请求登录 %1$s。</string>
+    <string name="bw_login_review">查看请求</string>
+</resources>

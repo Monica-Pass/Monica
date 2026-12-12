@@ -1086,8 +1086,17 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                             "PICKER",
                             "Returning auth result: mode=${if (args.responseAuthMode) "fill_response" else "dataset"}, passwordId=${password.id}"
                         )
-                        if (!deliverAutofillResult(resultIntent, prepared.values, source.selection(password),
-                                expectedEntry = password, onFilled = { launchPasswordAutofillSideEffects(password) })) return@launch
+                        val selected = source.selection(password)
+                        val filledPassword = hints.orEmpty().withIndex().any { (i, hint) ->
+                            hint.equals("password", true) && autofillIds.getOrNull(i) in prepared.values
+                        }
+                        if (!deliverAutofillResult(resultIntent, prepared.values, selected,
+                                expectedEntry = password, onFilled = {
+                                    launchPasswordAutofillSideEffects(password)
+                                    if (filledPassword && !preparation.hasOtpHint) {
+                                        AutofillOtpActions.launchAfterFill(applicationContext, password.id, selected, generation)
+                                    }
+                                })) return@launch
                         finish()
                     }
                 }
@@ -1825,16 +1834,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                 rememberLastFilledCredential(password.id)
             }
             rememberLearnedFieldSignature()
-            processSelectedOtpActions(password)
         }
-    }
-
-    private suspend fun processSelectedOtpActions(password: PasswordEntry) {
-        if (args.autofillHints?.any { isOtpHint(it.trim().lowercase()) } == true) return
-        val source = nativePasswordSource
-        AutofillOtpActions(applicationContext).process(password, isAuthorized = {
-            !AutofillPasswordSource.isNative(password) || source?.isCurrent(password) == true
-        })
     }
 
     private suspend fun generateOtpCodeForPassword(password: PasswordEntry): String? {

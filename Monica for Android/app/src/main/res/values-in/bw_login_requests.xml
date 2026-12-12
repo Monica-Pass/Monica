@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">Permintaan login</string>
+    <string name="bw_login_requests_review_title">Tinjau permintaan</string>
+    <string name="bw_login_requests_back">Kembali</string>
+    <string name="bw_login_requests_refresh">Muat ulang</string>
+    <string name="bw_login_requests_retry">Coba lagi</string>
+    <string name="bw_login_requests_loading">Memeriksa permintaan…</string>
+    <string name="bw_login_requests_empty_title">Tidak ada permintaan tertunda</string>
+    <string name="bw_login_requests_empty_subtitle">Permintaan dari perangkat lain muncul di sini.</string>
+    <string name="bw_login_requests_pending_section">Permintaan tertunda</string>
+    <string name="bw_login_requests_active_count">%1$d tertunda</string>
+    <string name="bw_login_requests_review_action">Periksa sidik jari</string>
+    <string name="bw_login_requests_expires_in">Berakhir dalam %1$s</string>
+    <string name="bw_login_requests_expires_label">Sisa waktu</string>
+    <string name="bw_login_requests_expired">Kedaluwarsa</string>
+    <string name="bw_login_requests_expired_banner">Permintaan kedaluwarsa. Muat ulang.</string>
+    <string name="bw_login_requests_all_expired">Semua permintaan kedaluwarsa.</string>
+    <string name="bw_login_requests_phrase_title">Frasa sidik jari</string>
+    <string name="bw_login_requests_phrase_hint">Bandingkan dengan perangkat pemohon.</string>
+    <string name="bw_login_requests_details_title">Detail permintaan</string>
+    <string name="bw_login_requests_device_label">Perangkat</string>
+    <string name="bw_login_requests_ip_label">Alamat IP</string>
+    <string name="bw_login_requests_account_label">Akun</string>
+    <string name="bw_login_requests_requested_label">Waktu permintaan</string>
+    <string name="bw_login_requests_unknown_device">Perangkat tak dikenal</string>
+    <string name="bw_login_requests_unknown_ip">IP tak dikenal</string>
+    <string name="bw_login_requests_match_label">Frasa cocok</string>
+    <string name="bw_login_requests_match_hint">Konfirmasi sebelum menyetujui.</string>
+    <string name="bw_login_requests_approve">Setujui</string>
+    <string name="bw_login_requests_deny">Tolak</string>
+</resources>

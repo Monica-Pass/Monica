@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">Giriş onaylandı</string>
+    <string name="bw_login_denied">Giriş reddedildi</string>
+    <string name="bw_login_changed">İstek değişti veya süresi doldu. Yenileyin.</string>
+    <string name="bw_login_uncertain">Sonuç doğrulanamadı. Önce yenileyin.</string>
+    <string name="bw_login_verify">%1$s için girişi onaylamak üzere Monica ana parolanızı doğrulayın.</string>
+    <string name="bw_login_prompt">Bir cihaz %1$s hesabına giriş yapmak istiyor.</string>
+    <string name="bw_login_review">İncele</string>
+</resources>

@@ -1,6 +1,7 @@
 package takagi.ru.monica.bitwarden.sync
 
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import okhttp3.*
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -47,6 +48,13 @@ class BitwardenNotificationConnectionTest {
                 assertNull(upgrade.requestUrl!!.query)
                 assertEquals("Bearer synthetic-secret-token", upgrade.getHeader("Authorization"))
                 assertEquals("/sync", initialPull.path)
+                // Login events wake the correct account without starting a vault sync.
+                for (type in listOf(15, 16)) {
+                    val hint = async(start = CoroutineStart.UNDISPATCHED) { LoginRequestEvents.hints.first() }
+                    hub.send(BitwardenNotificationTestFrames.event("second", type).toByteString())
+                    hub.send(BitwardenNotificationTestFrames.event("first", type).toByteString())
+                    assertEquals(LoginRequestEvents.Hint(1, 1, 1, type == 15), withTimeout(5_000) { hint.await() })
+                }
                 hub.send(BitwardenNotificationTestFrames.event("second").toByteString())
                 hub.send(BitwardenNotificationTestFrames.event("first", device = "local-device").toByteString())
                 delay(150); assertEquals(1, pulls.get())
@@ -102,7 +110,9 @@ class BitwardenNotificationConnectionTest {
 
     @Test fun monitorReconnectsAndRequestsCatchupEachTime(): Unit = runBlocking {
         MockWebServer().use { server ->
+            val initial = CompletableDeferred<WebSocket>()
             repeat(2) { server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) { initial.complete(webSocket) }
                 override fun onMessage(webSocket: WebSocket, text: String) { webSocket.send("{}\u001e") }
             })) }
             val pulls = AtomicInteger()
@@ -111,11 +121,17 @@ class BitwardenNotificationConnectionTest {
             val job = launch {
                 BitwardenNotificationMonitor(sessionProvider = { connections.incrementAndGet(); session },
                     isCurrent = { true }, requestSync = { pulls.incrementAndGet() },
-                    connection = BitwardenNotificationConnection(silenceTimeoutMs = 150, handshakeTimeoutMs = 50, coalesceMs = 10),
+                    connection = BitwardenNotificationConnection(coalesceMs = 10),
                     retryDelay = { 10 }).run()
             }
             try {
-                withTimeout(5_000) { while (pulls.get() < 2) delay(10) }
+                withTimeout(5_000) {
+                    while (pulls.get() < 1) delay(10)
+                    // Trigger a real disconnect after catch-up, not a race with a 50 ms handshake.
+                    assertTrue(initial.await().close(1000, "reconnect"))
+                    while (pulls.get() < 2) delay(10)
+                }
+                assertEquals(2, pulls.get())
                 assertEquals(2, connections.get())
             } finally { job.cancelAndJoin() }
         }

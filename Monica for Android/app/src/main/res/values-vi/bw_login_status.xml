@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">Đã duyệt đăng nhập</string>
+    <string name="bw_login_denied">Đã từ chối đăng nhập</string>
+    <string name="bw_login_changed">Yêu cầu đã thay đổi hoặc hết hạn. Hãy làm mới.</string>
+    <string name="bw_login_uncertain">Chưa xác nhận được kết quả. Hãy làm mới trước.</string>
+    <string name="bw_login_verify">Xác minh mật khẩu chính Monica để duyệt đăng nhập vào %1$s.</string>
+    <string name="bw_login_prompt">Một thiết bị yêu cầu đăng nhập vào %1$s.</string>
+    <string name="bw_login_review">Xem xét</string>
+</resources>

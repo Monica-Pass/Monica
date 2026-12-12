@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">登入請求</string>
+    <string name="bw_login_requests_review_title">核對請求</string>
+    <string name="bw_login_requests_back">返回</string>
+    <string name="bw_login_requests_refresh">重新整理</string>
+    <string name="bw_login_requests_retry">重試</string>
+    <string name="bw_login_requests_loading">正在檢查請求…</string>
+    <string name="bw_login_requests_empty_title">暫無待處理請求</string>
+    <string name="bw_login_requests_empty_subtitle">其他裝置的登入請求會顯示在這裡。</string>
+    <string name="bw_login_requests_pending_section">待處理請求</string>
+    <string name="bw_login_requests_active_count">%1$d 筆待處理</string>
+    <string name="bw_login_requests_review_action">核對指紋短語</string>
+    <string name="bw_login_requests_expires_in">剩餘 %1$s</string>
+    <string name="bw_login_requests_expires_label">剩餘時間</string>
+    <string name="bw_login_requests_expired">已過期</string>
+    <string name="bw_login_requests_expired_banner">請求已過期，請重新整理。</string>
+    <string name="bw_login_requests_all_expired">所有請求均已過期。</string>
+    <string name="bw_login_requests_phrase_title">指紋短語</string>
+    <string name="bw_login_requests_phrase_hint">請與提出請求的裝置核對。</string>
+    <string name="bw_login_requests_details_title">請求資訊</string>
+    <string name="bw_login_requests_device_label">裝置</string>
+    <string name="bw_login_requests_ip_label">IP 位址</string>
+    <string name="bw_login_requests_account_label">帳號</string>
+    <string name="bw_login_requests_requested_label">請求時間</string>
+    <string name="bw_login_requests_unknown_device">未知裝置</string>
+    <string name="bw_login_requests_unknown_ip">未知 IP</string>
+    <string name="bw_login_requests_match_label">確認指紋短語一致</string>
+    <string name="bw_login_requests_match_hint">核准前請確認相符。</string>
+    <string name="bw_login_requests_approve">核准</string>
+    <string name="bw_login_requests_deny">拒絕</string>
+</resources>

@@ -161,6 +161,16 @@ interface BitwardenVaultApi {
     @POST("accounts/password-hint")
     suspend fun requestPasswordHint(@Body request: BitwardenEmailRequest): Response<Unit>
 
+    @GET("auth-requests/pending")
+    suspend fun pendingLogins(@Header("Authorization") authorization: String): Response<kotlinx.serialization.json.JsonObject>
+
+    @GET("auth-requests")
+    suspend fun allLogins(@Header("Authorization") authorization: String): Response<kotlinx.serialization.json.JsonObject>
+
+    @PUT("auth-requests/{id}")
+    suspend fun answerLogin(@Header("Authorization") authorization: String, @Path("id") id: String,
+        @Body answer: okhttp3.RequestBody): Response<Unit>
+
     @GET("devices")
     suspend fun getAccountDevices(@Header("Authorization") authorization: String): Response<BitwardenAccountDevicesResponse>
 

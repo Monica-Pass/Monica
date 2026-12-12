@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">Login approved</string>
+    <string name="bw_login_denied">Login denied</string>
+    <string name="bw_login_changed">Request changed or expired. Refresh to check again.</string>
+    <string name="bw_login_uncertain">Could not confirm the result. Refresh before trying again.</string>
+    <string name="bw_login_verify">Verify your Monica master password to approve a new login to %1$s.</string>
+    <string name="bw_login_prompt">A device wants to sign in to %1$s.</string>
+    <string name="bw_login_review">Review</string>
+</resources>

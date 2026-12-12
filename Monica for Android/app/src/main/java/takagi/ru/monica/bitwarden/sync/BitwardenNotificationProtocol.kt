@@ -25,7 +25,7 @@ internal object BitwardenNotificationProtocol {
         return base.newBuilder().encodedPath(base.encodedPath.trimEnd('/') + "/notifications/hub").build()
     }
 
-    enum class Message { SYNC, HEARTBEAT, IGNORE, CLOSE }
+    enum class Message { SYNC, LOGIN_REQUEST, LOGIN_ANSWER, HEARTBEAT, IGNORE, CLOSE }
 
     fun decode(body: ByteArray, userId: String, deviceId: String?): Message {
         val packet = Reader(body).readDocument() as? List<*> ?: error("Invalid hub message")
@@ -40,12 +40,16 @@ internal object BitwardenNotificationProtocol {
                 if (arguments.size != 1) return Message.IGNORE
                 val envelope = arguments[0] as? Map<*, *> ?: return Message.IGNORE
                 val type = envelope.field("Type") as? Long ?: return Message.IGNORE
-                if (type !in 0L..14L) return Message.IGNORE
+                if (type !in 0L..16L) return Message.IGNORE
                 val context = envelope.field("ContextId") as? String
                 if (!deviceId.isNullOrBlank() && context == deviceId) return Message.IGNORE
                 val payload = envelope.field("Payload") as? Map<*, *> ?: return Message.IGNORE
                 val owner = payload.field("UserId")
                 if (owner != null && owner != userId) return Message.IGNORE
+                if (type == 15L || type == 16L) {
+                    if (owner != userId || (payload.field("Id") as? String).isNullOrBlank()) return Message.IGNORE
+                    return if (type == 15L) Message.LOGIN_REQUEST else Message.LOGIN_ANSWER
+                }
                 // Organization events may omit UserId on an already authenticated account socket.
                 if (owner == null && (payload.field("OrganizationId") as? String).isNullOrBlank()) return Message.IGNORE
                 Message.SYNC

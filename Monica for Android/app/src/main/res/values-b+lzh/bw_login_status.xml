@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">已許登入</string>
+    <string name="bw_login_denied">已拒登入</string>
+    <string name="bw_login_changed">所請已變或逾期，請更新。</string>
+    <string name="bw_login_uncertain">結果未明，請先更新。</string>
+    <string name="bw_login_verify">請驗 Monica 主密碼，以許新機登入 %1$s。</string>
+    <string name="bw_login_prompt">有新機請登入 %1$s。</string>
+    <string name="bw_login_review">詳閱</string>
+</resources>

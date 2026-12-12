@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">ログインを承認しました</string>
+    <string name="bw_login_denied">ログインを拒否しました</string>
+    <string name="bw_login_changed">リクエストが変更されたか期限切れです。更新してください。</string>
+    <string name="bw_login_uncertain">結果を確認できません。まず更新してください。</string>
+    <string name="bw_login_verify">Monica のマスターパスワードを確認して %1$s へのログインを承認します。</string>
+    <string name="bw_login_prompt">端末が %1$s へのログインを求めています。</string>
+    <string name="bw_login_review">確認</string>
+</resources>

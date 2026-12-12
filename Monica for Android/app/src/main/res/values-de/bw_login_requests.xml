@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">Anmeldeanfragen</string>
+    <string name="bw_login_requests_review_title">Anfrage prüfen</string>
+    <string name="bw_login_requests_back">Zurück</string>
+    <string name="bw_login_requests_refresh">Aktualisieren</string>
+    <string name="bw_login_requests_retry">Erneut versuchen</string>
+    <string name="bw_login_requests_loading">Anfragen werden geprüft…</string>
+    <string name="bw_login_requests_empty_title">Keine offenen Anfragen</string>
+    <string name="bw_login_requests_empty_subtitle">Hier erscheinen Anfragen von anderen Geräten.</string>
+    <string name="bw_login_requests_pending_section">Offene Anfragen</string>
+    <string name="bw_login_requests_active_count">%1$d offen</string>
+    <string name="bw_login_requests_review_action">Fingerabdruck prüfen</string>
+    <string name="bw_login_requests_expires_in">Noch %1$s</string>
+    <string name="bw_login_requests_expires_label">Restzeit</string>
+    <string name="bw_login_requests_expired">Abgelaufen</string>
+    <string name="bw_login_requests_expired_banner">Anfrage abgelaufen. Bitte aktualisieren.</string>
+    <string name="bw_login_requests_all_expired">Alle Anfragen sind abgelaufen.</string>
+    <string name="bw_login_requests_phrase_title">Fingerabdruckphrase</string>
+    <string name="bw_login_requests_phrase_hint">Mit dem anfragenden Gerät vergleichen.</string>
+    <string name="bw_login_requests_details_title">Details</string>
+    <string name="bw_login_requests_device_label">Gerät</string>
+    <string name="bw_login_requests_ip_label">IP-Adresse</string>
+    <string name="bw_login_requests_account_label">Konto</string>
+    <string name="bw_login_requests_requested_label">Angefragt am</string>
+    <string name="bw_login_requests_unknown_device">Unbekanntes Gerät</string>
+    <string name="bw_login_requests_unknown_ip">Unbekannte IP</string>
+    <string name="bw_login_requests_match_label">Die Phrase stimmt überein</string>
+    <string name="bw_login_requests_match_hint">Vor der Freigabe bestätigen.</string>
+    <string name="bw_login_requests_approve">Genehmigen</string>
+    <string name="bw_login_requests_deny">Ablehnen</string>
+</resources>

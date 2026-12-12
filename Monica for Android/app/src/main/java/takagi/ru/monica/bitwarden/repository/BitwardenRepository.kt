@@ -801,6 +801,41 @@ class BitwardenRepository(
             it.syncEnabled && takagi.ru.monica.bitwarden.sync.notificationAccountFingerprint(it) == session.accountFingerprint
         } == true
 
+    internal suspend fun loginRequests(
+        vaultId: Long,
+        foreground: () -> Boolean,
+        decision: Pair<takagi.ru.monica.bitwarden.service.LoginRequest, Boolean>? = null,
+    ): List<takagi.ru.monica.bitwarden.service.LoginRequest> = withContext(Dispatchers.IO) {
+        val vault = requireNotNull(vaultDao.getVaultById(vaultId))
+        val key = requireNotNull(symmetricKeyCache[vaultId])
+        val generation = getVaultSessionGeneration(vaultId)
+        val appGeneration = takagi.ru.monica.security.SessionManager.lockGeneration.value
+        val device = requireNotNull(context.getSharedPreferences("bitwarden_device", Context.MODE_PRIVATE)
+            .getString("device_id", null)?.takeIf { it.isNotBlank() })
+        val email = BitwardenVaultIdentity.resolveCanonicalEmail(vault)
+        fun current() = foreground() && !vault.isLocked && isTransportCurrent(vault) &&
+            symmetricKeyCache[vaultId] === key && generation == getVaultSessionGeneration(vaultId) &&
+            appGeneration == takagi.ru.monica.security.SessionManager.lockGeneration.value
+        check(current())
+        val api = apiManager.getVaultApi(vault)
+        val token = requireNotNull(accessTokenCache[vaultId])
+        val response = api.profile("Bearer $token")
+        response.errorBody()?.close()
+        check(response.isSuccessful && current())
+        val profile = requireNotNull(response.body())
+        check(profile.id.isNotBlank() && profile.id == vault.userId &&
+            BitwardenVaultIdentity.canonicalizeEmail(profile.email) == email &&
+            validateBitwardenSessionProfile(vaultId, token, profile, ::current))
+        val words = context.resources.openRawResource(R.raw.bitwarden_fingerprint_words)
+            .bufferedReader().use { it.readLines() }
+        val requests = takagi.ru.monica.bitwarden.service.BitwardenLoginRequests(
+            api, "Bearer $token", vaultId, generation, appGeneration, email, device, words, ::current)
+        if (decision != null) {
+            requests.answer(decision.first, decision.second, key)
+            emptyList()
+        } else requests.pending().also { check(current()) }
+    }
+
     /** Account-bound native device list; no encrypted key material is exposed to UI. */
     suspend fun getAccountDevices(vaultId: Long): Result<List<BitwardenAccountDevice>> = withContext(Dispatchers.IO) {
         try {

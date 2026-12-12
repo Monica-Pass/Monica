@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">Acesso aprovado</string>
+    <string name="bw_login_denied">Acesso recusado</string>
+    <string name="bw_login_changed">O pedido mudou ou expirou. Atualize a lista.</string>
+    <string name="bw_login_uncertain">Resultado incerto. Atualize primeiro.</string>
+    <string name="bw_login_verify">Confirme a senha mestra do Monica para autorizar o acesso a %1$s.</string>
+    <string name="bw_login_prompt">Um dispositivo pede acesso a %1$s.</string>
+    <string name="bw_login_review">Rever</string>
+</resources>

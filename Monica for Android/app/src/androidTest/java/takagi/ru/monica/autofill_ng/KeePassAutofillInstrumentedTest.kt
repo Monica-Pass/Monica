@@ -258,6 +258,20 @@ class KeePassAutofillInstrumentedTest {
         assertNoRoomMirror()
     }
 
+    @Test fun selectedKdbxLoginCopiesOnlyItsNativeTimeCode() = runBlocking {
+        val root = fixture.modifyParentGroup {
+            copy(groups = groups.map { folder -> folder.copy(entries = folder.entries.map { entry ->
+                entry.copy(fields = entry.fields + ("otp" to EntryValue.Encrypted(
+                    EncryptedValue.fromString("otpauth://totp/Fixture?secret=JBSWY3DPEHPK3PXP"))))
+            }) })
+        }
+        writeFixture(root)
+        val source = source()
+        val entry = source.load().first { it.keepassDatabaseId == databaseId }
+        assertNativeOtpCopied(context, preferences, source, entry)
+        assertNoRoomMirror()
+    }
+
     @Test fun nativeDeferredActionReopensAfterSourceClosesButCannotOutliveReplacementOrExpiry() = runBlocking {
         val source = source()
         val entry = source.load().first { it.keepassDatabaseId == databaseId }

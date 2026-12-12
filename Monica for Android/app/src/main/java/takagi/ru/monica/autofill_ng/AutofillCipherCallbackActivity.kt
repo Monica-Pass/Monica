@@ -383,9 +383,10 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
             }
         )
         resultPublished = true
-        if (resolvedTargets.hints.any { it.equals(FieldHint.PASSWORD.name, ignoreCase = true) } &&
-            resolvedTargets.hints.none { it.equals(FieldHint.OTP_CODE.name, ignoreCase = true) }
-        ) AutofillOtpActions.launchAfterFill(applicationContext, passwordEntry.id)
+        if (resolvedTargets.hints.withIndex().any { (i, hint) ->
+                hint.equals(FieldHint.PASSWORD.name, true) && resolvedTargets.ids.getOrNull(i) in filledValues
+            } && resolvedTargets.hints.none { it.equals(FieldHint.OTP_CODE.name, true) || it == "one-time-code" }
+        ) AutofillOtpActions.launchAfterFill(applicationContext, passwordEntry.id, expectedSelection, generation)
         finishWithoutAnimation()
     }
 
@@ -425,7 +426,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
             }
         })
         resultPublished = true
-        AutofillOtpActions.launchAfterFill(applicationContext, args.passwordId)
+        AutofillOtpActions.launchAfterFill(applicationContext, args.passwordId, generation = generation)
         finishWithoutAnimation()
     }
 

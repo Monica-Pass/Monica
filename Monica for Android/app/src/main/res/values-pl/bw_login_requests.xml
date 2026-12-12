@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">Prośby o logowanie</string>
+    <string name="bw_login_requests_review_title">Sprawdź prośbę</string>
+    <string name="bw_login_requests_back">Wstecz</string>
+    <string name="bw_login_requests_refresh">Odśwież</string>
+    <string name="bw_login_requests_retry">Ponów</string>
+    <string name="bw_login_requests_loading">Sprawdzanie…</string>
+    <string name="bw_login_requests_empty_title">Brak oczekujących próśb</string>
+    <string name="bw_login_requests_empty_subtitle">Tu pojawią się prośby z innych urządzeń.</string>
+    <string name="bw_login_requests_pending_section">Oczekujące prośby</string>
+    <string name="bw_login_requests_active_count">Oczekujące: %1$d</string>
+    <string name="bw_login_requests_review_action">Sprawdź odcisk</string>
+    <string name="bw_login_requests_expires_in">Wygasa za %1$s</string>
+    <string name="bw_login_requests_expires_label">Wygasa za</string>
+    <string name="bw_login_requests_expired">Wygasła</string>
+    <string name="bw_login_requests_expired_banner">Prośba wygasła. Odśwież listę.</string>
+    <string name="bw_login_requests_all_expired">Wszystkie prośby wygasły.</string>
+    <string name="bw_login_requests_phrase_title">Fraza odcisku</string>
+    <string name="bw_login_requests_phrase_hint">Porównaj z frazą na drugim urządzeniu.</string>
+    <string name="bw_login_requests_details_title">Szczegóły prośby</string>
+    <string name="bw_login_requests_device_label">Urządzenie</string>
+    <string name="bw_login_requests_ip_label">Adres IP</string>
+    <string name="bw_login_requests_account_label">Konto</string>
+    <string name="bw_login_requests_requested_label">Czas prośby</string>
+    <string name="bw_login_requests_unknown_device">Nieznane urządzenie</string>
+    <string name="bw_login_requests_unknown_ip">Nieznany IP</string>
+    <string name="bw_login_requests_match_label">Frazy są zgodne</string>
+    <string name="bw_login_requests_match_hint">Potwierdź przed zatwierdzeniem.</string>
+    <string name="bw_login_requests_approve">Zatwierdź</string>
+    <string name="bw_login_requests_deny">Odrzuć</string>
+</resources>

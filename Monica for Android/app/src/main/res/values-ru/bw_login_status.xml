@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">Вход одобрен</string>
+    <string name="bw_login_denied">Вход отклонён</string>
+    <string name="bw_login_changed">Запрос изменился или истёк. Обновите список.</string>
+    <string name="bw_login_uncertain">Результат неизвестен. Сначала обновите список.</string>
+    <string name="bw_login_verify">Подтвердите мастер-пароль Monica, чтобы разрешить вход в %1$s.</string>
+    <string name="bw_login_prompt">Устройство запрашивает вход в %1$s.</string>
+    <string name="bw_login_review">Проверить</string>
+</resources>

@@ -10,6 +10,15 @@ internal class BitwardenAuthenticatedApi(
     override suspend fun profileDocument(authorization: String): Response<kotlinx.serialization.json.JsonObject> =
         session.execute(authorization) { delegate.profileDocument(it) }
 
+    override suspend fun pendingLogins(authorization: String) =
+        session.execute(authorization) { delegate.pendingLogins(it) }
+
+    override suspend fun allLogins(authorization: String) =
+        session.execute(authorization) { delegate.allLogins(it) }
+
+    override suspend fun answerLogin(authorization: String, id: String, answer: okhttp3.RequestBody) =
+        session.execute(authorization, replayable = false) { delegate.answerLogin(it, id, answer) }
+
     override suspend fun getAccountDevices(
         authorization: String,
     ): Response<BitwardenAccountDevicesResponse> = session.execute(authorization) { delegate.getAccountDevices(it) }

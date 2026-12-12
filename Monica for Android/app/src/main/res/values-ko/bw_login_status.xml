@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">로그인을 승인했습니다</string>
+    <string name="bw_login_denied">로그인을 거부했습니다</string>
+    <string name="bw_login_changed">요청이 변경되었거나 만료되었습니다. 새로고침하세요.</string>
+    <string name="bw_login_uncertain">결과를 확인할 수 없습니다. 먼저 새로고침하세요.</string>
+    <string name="bw_login_verify">%1$s 로그인을 승인하려면 Monica 마스터 비밀번호를 확인하세요.</string>
+    <string name="bw_login_prompt">기기에서 %1$s 로그인을 요청했습니다.</string>
+    <string name="bw_login_review">검토</string>
+</resources>

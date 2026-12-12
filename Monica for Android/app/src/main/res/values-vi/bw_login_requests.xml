@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">Yêu cầu đăng nhập</string>
+    <string name="bw_login_requests_review_title">Xem yêu cầu</string>
+    <string name="bw_login_requests_back">Quay lại</string>
+    <string name="bw_login_requests_refresh">Làm mới</string>
+    <string name="bw_login_requests_retry">Thử lại</string>
+    <string name="bw_login_requests_loading">Đang kiểm tra…</string>
+    <string name="bw_login_requests_empty_title">Không có yêu cầu chờ duyệt</string>
+    <string name="bw_login_requests_empty_subtitle">Yêu cầu từ thiết bị khác sẽ hiện ở đây.</string>
+    <string name="bw_login_requests_pending_section">Yêu cầu chờ duyệt</string>
+    <string name="bw_login_requests_active_count">%1$d chờ duyệt</string>
+    <string name="bw_login_requests_review_action">Kiểm tra dấu vân tay</string>
+    <string name="bw_login_requests_expires_in">Còn %1$s</string>
+    <string name="bw_login_requests_expires_label">Thời gian còn lại</string>
+    <string name="bw_login_requests_expired">Đã hết hạn</string>
+    <string name="bw_login_requests_expired_banner">Yêu cầu hết hạn. Hãy làm mới.</string>
+    <string name="bw_login_requests_all_expired">Tất cả yêu cầu đã hết hạn.</string>
+    <string name="bw_login_requests_phrase_title">Cụm từ dấu vân tay</string>
+    <string name="bw_login_requests_phrase_hint">So sánh với thiết bị yêu cầu.</string>
+    <string name="bw_login_requests_details_title">Chi tiết yêu cầu</string>
+    <string name="bw_login_requests_device_label">Thiết bị</string>
+    <string name="bw_login_requests_ip_label">Địa chỉ IP</string>
+    <string name="bw_login_requests_account_label">Tài khoản</string>
+    <string name="bw_login_requests_requested_label">Thời gian yêu cầu</string>
+    <string name="bw_login_requests_unknown_device">Thiết bị không xác định</string>
+    <string name="bw_login_requests_unknown_ip">IP không xác định</string>
+    <string name="bw_login_requests_match_label">Cụm từ trùng khớp</string>
+    <string name="bw_login_requests_match_hint">Xác nhận trước khi duyệt.</string>
+    <string name="bw_login_requests_approve">Duyệt</string>
+    <string name="bw_login_requests_deny">Từ chối</string>
+</resources>

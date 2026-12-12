@@ -1,7 +1,6 @@
 package takagi.ru.monica.autofill_ng
 
-import android.content.ClipData
-import android.content.ClipboardManager
+import takagi.ru.monica.utils.ClipboardUtils
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +65,7 @@ internal class AutofillOtpActions(context: Context, private val bindingCache: Au
             val copy = preferences.isAutoCopyOtpEnabled.first()
             if (!notify && !copy) return@optional
             val data = resolveData(password) ?: return@optional
-            val code = TotpGenerator.generateOtp(data).takeIf { it.isNotBlank() } ?: return@optional
+            if (data.otpType == OtpType.HOTP) return@optional
             currentCoroutineContext().ensureActive()
             if (!isAuthorized()) return@optional
             // Failure in either optional action must not prevent the other action or autofill.
@@ -75,8 +74,7 @@ internal class AutofillOtpActions(context: Context, private val bindingCache: Au
                 if (current !is AutofillRoomCredentialReader.Result.Available || current.entry != password) return@optional
                 withContext(Dispatchers.Main.immediate) {
                     if (!isAuthorized()) return@withContext
-                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
-                        ?.setPrimaryClip(ClipData.newPlainText("OTP Code", code))
+                    copyCode(context, data)
                 }
             }
             if (notify) {
@@ -144,20 +142,48 @@ internal class AutofillOtpActions(context: Context, private val bindingCache: Au
         private val postFillScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         /** Like the full picker: finish the system fill immediately, then perform optional work. */
-        fun launchAfterFill(context: Context, passwordId: Long) {
-            if (AutofillPasswordSource.isNativeId(passwordId)) return
+        private val latestFill = java.util.concurrent.atomic.AtomicLong()
+
+        private fun copyCode(context: Context, data: TotpData) {
+            val code = TotpGenerator.generateOtp(data).takeIf { it.isNotBlank() } ?: return
+            ClipboardUtils.copyToClipboard(context, code, "OTP Code", sensitive = true)
+        }
+
+        // Native secrets never enter the Room binding index or the long-lived notification service.
+        internal fun nativeCodeData(key: String): TotpData? =
+            TotpDataResolver.fromAuthenticatorKey(key)?.takeIf { it.otpType != OtpType.HOTP && hasUsableSecret(it) }
+
+        fun launchAfterFill(context: Context, passwordId: Long, selection: NativeAutofillSelection? = null,
+            generation: Long = SecurityManager.dataReadGeneration.value) {
+            val operation = latestFill.incrementAndGet()
+            if (AutofillPasswordSource.isNativeId(passwordId) != (selection != null)) return
             val appContext = context.applicationContext
             postFillScope.launch {
                 try {
                     withTimeoutOrNull(5000) {
+                        fun current() = operation == latestFill.get() && SecurityManager.dataReadGeneration.value == generation &&
+                            appContext.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
+                            appContext.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == false
+                        if (!current()) return@withTimeoutOrNull
                         val security = SecurityManager(appContext)
-                        val generation = SecurityManager.dataReadGeneration.value
+                        if (selection != null) {
+                            val prefs = AutofillPreferences(appContext)
+                            if (!prefs.isAutoCopyOtpEnabled.first() || selection.generation != generation) return@withTimeoutOrNull
+                            val source = AutofillPasswordSource(appContext, security, generation, ::current)
+                            try {
+                                val entry = source.getSelected(selection)?.takeIf { it.id == passwordId } ?: return@withTimeoutOrNull
+                                val data = nativeCodeData(entry.authenticatorKey) ?: return@withTimeoutOrNull
+                                if (!prefs.isAutoCopyOtpEnabled.first()) return@withTimeoutOrNull
+                                withContext(Dispatchers.Main.immediate) {
+                                    if (current() && source.matchesSelection(entry, selection)) copyCode(appContext, data)
+                                }
+                            } finally { source.clear() }
+                            return@withTimeoutOrNull
+                        }
                         val password = (AutofillRoomCredentialReader.read(PasswordDatabase.getDatabase(appContext), passwordId)
                             as? AutofillRoomCredentialReader.Result.Available)?.entry
                         if (password != null) AutofillOtpActions(appContext).process(password) {
-                            security.isDataReadCurrent(generation) &&
-                                appContext.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
-                                appContext.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == false
+                            current() && security.isDataReadCurrent(generation)
                         }
                     }
                 } catch (_: Exception) {

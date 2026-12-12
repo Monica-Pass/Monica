@@ -1,0 +1,9 @@
+<resources>
+    <string name="bw_login_approved">Zatwierdzono logowanie</string>
+    <string name="bw_login_denied">Odrzucono logowanie</string>
+    <string name="bw_login_changed">Prośba zmieniła się lub wygasła. Odśwież listę.</string>
+    <string name="bw_login_uncertain">Nie można potwierdzić wyniku. Najpierw odśwież listę.</string>
+    <string name="bw_login_verify">Potwierdź hasło główne Monica, aby zezwolić na logowanie do %1$s.</string>
+    <string name="bw_login_prompt">Urządzenie prosi o dostęp do %1$s.</string>
+    <string name="bw_login_review">Sprawdź</string>
+</resources>

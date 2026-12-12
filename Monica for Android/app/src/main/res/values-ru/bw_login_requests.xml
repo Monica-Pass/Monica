@@ -1,0 +1,31 @@
+<resources>
+    <string name="bw_login_requests_title">Запросы на вход</string>
+    <string name="bw_login_requests_review_title">Проверка запроса</string>
+    <string name="bw_login_requests_back">Назад</string>
+    <string name="bw_login_requests_refresh">Обновить</string>
+    <string name="bw_login_requests_retry">Повторить</string>
+    <string name="bw_login_requests_loading">Проверка запросов…</string>
+    <string name="bw_login_requests_empty_title">Нет ожидающих запросов</string>
+    <string name="bw_login_requests_empty_subtitle">Здесь появятся запросы с других устройств.</string>
+    <string name="bw_login_requests_pending_section">Ожидают ответа</string>
+    <string name="bw_login_requests_active_count">В ожидании: %1$d</string>
+    <string name="bw_login_requests_review_action">Сверить фразу</string>
+    <string name="bw_login_requests_expires_in">Осталось %1$s</string>
+    <string name="bw_login_requests_expires_label">Осталось</string>
+    <string name="bw_login_requests_expired">Истёк</string>
+    <string name="bw_login_requests_expired_banner">Запрос истёк. Обновите список.</string>
+    <string name="bw_login_requests_all_expired">Все запросы истекли.</string>
+    <string name="bw_login_requests_phrase_title">Фраза отпечатка</string>
+    <string name="bw_login_requests_phrase_hint">Сверьте с фразой на другом устройстве.</string>
+    <string name="bw_login_requests_details_title">Сведения</string>
+    <string name="bw_login_requests_device_label">Устройство</string>
+    <string name="bw_login_requests_ip_label">IP-адрес</string>
+    <string name="bw_login_requests_account_label">Аккаунт</string>
+    <string name="bw_login_requests_requested_label">Время запроса</string>
+    <string name="bw_login_requests_unknown_device">Неизвестное устройство</string>
+    <string name="bw_login_requests_unknown_ip">Неизвестный IP</string>
+    <string name="bw_login_requests_match_label">Фразы совпадают</string>
+    <string name="bw_login_requests_match_hint">Подтвердите перед одобрением.</string>
+    <string name="bw_login_requests_approve">Одобрить</string>
+    <string name="bw_login_requests_deny">Отклонить</string>
+</resources>
