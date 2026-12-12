@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_chip_preset">Preset</string>
+    <string name="qs_chip_customize">Halaman</string>
+    <string name="qs_chip_ready">Ringkasan</string>
+    <string name="qs_return_summary">Kembali ke ringkasan</string>
+    <string name="qs_dock_min_guard">Setidaknya satu halaman harus tetap terlihat.</string>
+    <string name="qs_preset_tabs_count">Jumlah tab: %1$d</string>
+    <string name="qs_dock_visible_pos">Posisi %1$d</string>
+    <string name="qs_includes_passkeys">Termasuk kunci sandi</string>
+    <string name="qs_welcome_pillar_dock">Urutkan bilah bawah</string>
+</resources>

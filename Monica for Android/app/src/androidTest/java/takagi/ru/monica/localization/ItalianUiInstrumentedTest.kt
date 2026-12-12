@@ -179,7 +179,7 @@ class ItalianUiInstrumentedTest {
         compose.onNodeWithTag("language_option_ITALIAN").performClick()
         compose.waitUntil(10_000) { viewModel.settings.value.language == Language.ITALIAN }
         val italian = LocaleHelper.setLocale(context, Language.ITALIAN)
-        compose.onNodeWithText(italian.getString(R.string.qs_welcome_heading), useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+        compose.onNodeWithText(italian.getString(R.string.qs_welcome_heading), useUnmergedTree = true).assertIsDisplayed().assertNoTextOverflow()
         compose.onNodeWithText("Italiano", useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertNoTextOverflow()
         assertEquals(Language.ITALIAN, StartupLanguageCache.read(context))
         screenshot("quick-setup")

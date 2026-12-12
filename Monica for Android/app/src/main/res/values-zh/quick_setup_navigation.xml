@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_chip_preset">预设</string>
+    <string name="qs_chip_customize">页面</string>
+    <string name="qs_chip_ready">总览</string>
+    <string name="qs_return_summary">返回总览</string>
+    <string name="qs_dock_min_guard">至少保留一个可见页面。</string>
+    <string name="qs_preset_tabs_count">%1$d 个标签页</string>
+    <string name="qs_dock_visible_pos">第 %1$d 位</string>
+    <string name="qs_includes_passkeys">包含通行密钥</string>
+    <string name="qs_welcome_pillar_dock">底栏排序</string>
+</resources>

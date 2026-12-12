@@ -81,6 +81,9 @@ class ClassicalChineseUiInstrumentedTest {
         }
         compose.onNodeWithTag("language_option_ENGLISH").assertIsSelected()
         compose.onNodeWithTag("language_options")
+            .performScrollToNode(hasTestTag("language_chinese_expand"))
+        compose.onNodeWithTag("language_chinese_expand").performClick()
+        compose.onNodeWithTag("language_options")
             .performScrollToNode(hasTestTag("language_option_CLASSICAL_CHINESE"))
         compose.onNodeWithText("文言文（华夏）").assertIsDisplayed()
         compose.onNodeWithText("Classical Chinese (Huaxia)").assertIsDisplayed()
@@ -112,11 +115,14 @@ class ClassicalChineseUiInstrumentedTest {
         compose.waitUntil(10_000) { viewModel.settings.value.language == Language.ENGLISH }
         compose.onNodeWithText(english.getString(R.string.qs_change)).performScrollTo().performClick()
         compose.onNodeWithTag("language_options")
+            .performScrollToNode(hasTestTag("language_chinese_expand"))
+        compose.onNodeWithTag("language_chinese_expand").performClick()
+        compose.onNodeWithTag("language_options")
             .performScrollToNode(hasTestTag("language_option_CLASSICAL_CHINESE"))
         compose.onNodeWithTag("language_option_CLASSICAL_CHINESE").performClick()
         compose.waitUntil(10_000) { viewModel.settings.value.language == Language.CLASSICAL_CHINESE }
         val classical = LocaleHelper.setLocale(context, Language.CLASSICAL_CHINESE)
-        compose.onNodeWithText(classical.getString(R.string.qs_welcome_heading)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(classical.getString(R.string.qs_welcome_heading)).assertIsDisplayed()
         compose.onNodeWithText(label).assertIsDisplayed()
         assertEquals(Language.CLASSICAL_CHINESE, StartupLanguageCache.read(context))
         capture("classical-chinese-quick-setup.png")

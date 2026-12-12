@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_chip_preset">Ön ayarlar</string>
+    <string name="qs_chip_customize">Sayfalar</string>
+    <string name="qs_chip_ready">Özet</string>
+    <string name="qs_return_summary">Özete dön</string>
+    <string name="qs_dock_min_guard">En az bir sayfa görünür kalmalı.</string>
+    <string name="qs_preset_tabs_count">Sekme sayısı: %1$d</string>
+    <string name="qs_dock_visible_pos">Sıra: %1$d</string>
+    <string name="qs_includes_passkeys">Geçiş anahtarlarını içerir</string>
+    <string name="qs_welcome_pillar_dock">Alt çubuğu sırala</string>
+</resources>

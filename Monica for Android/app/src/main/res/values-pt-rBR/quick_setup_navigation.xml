@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_chip_preset">Predefinições</string>
+    <string name="qs_chip_customize">Páginas</string>
+    <string name="qs_chip_ready">Resumo</string>
+    <string name="qs_return_summary">Voltar ao resumo</string>
+    <string name="qs_dock_min_guard">Mantenha pelo menos uma página visível.</string>
+    <string name="qs_preset_tabs_count">Abas: %1$d</string>
+    <string name="qs_dock_visible_pos">Posição %1$d</string>
+    <string name="qs_includes_passkeys">Inclui chaves de acesso</string>
+    <string name="qs_welcome_pillar_dock">Reordenar a barra</string>
+</resources>

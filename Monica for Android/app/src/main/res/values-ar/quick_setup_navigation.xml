@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_chip_preset">إعدادات مسبقة</string>
+    <string name="qs_chip_customize">الصفحات</string>
+    <string name="qs_chip_ready">الملخص</string>
+    <string name="qs_return_summary">العودة إلى الملخص</string>
+    <string name="qs_dock_min_guard">يجب أن تبقى صفحة واحدة ظاهرة على الأقل.</string>
+    <string name="qs_preset_tabs_count">عدد علامات التبويب: %1$d</string>
+    <string name="qs_dock_visible_pos">الموضع %1$d</string>
+    <string name="qs_includes_passkeys">يشمل مفاتيح المرور</string>
+    <string name="qs_welcome_pillar_dock">ترتيب الشريط السفلي</string>
+</resources>

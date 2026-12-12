@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_chip_preset">Bố cục mẫu</string>
+    <string name="qs_chip_customize">Trang</string>
+    <string name="qs_chip_ready">Tóm tắt</string>
+    <string name="qs_return_summary">Trở về tóm tắt</string>
+    <string name="qs_dock_min_guard">Cần giữ lại ít nhất một trang hiển thị.</string>
+    <string name="qs_preset_tabs_count">Số thẻ: %1$d</string>
+    <string name="qs_dock_visible_pos">Vị trí %1$d</string>
+    <string name="qs_includes_passkeys">Bao gồm khoá truy cập</string>
+    <string name="qs_welcome_pillar_dock">Sắp xếp thanh dưới</string>
+</resources>

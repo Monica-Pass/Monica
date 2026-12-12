@@ -268,7 +268,7 @@ class IndonesianTurkishUiInstrumentedTest(private val selectedLanguage: Language
         compose.onNodeWithTag("language_option_${selectedLanguage.name}").performClick()
         compose.waitUntil(10_000) { viewModel.settings.value.language == selectedLanguage }
         val idtr = LocaleHelper.setLocale(context, selectedLanguage)
-        compose.onNodeWithText(idtr.getString(R.string.qs_welcome_heading), useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+        compose.onNodeWithText(idtr.getString(R.string.qs_welcome_heading), useUnmergedTree = true).assertIsDisplayed().assertNoTextOverflow()
         compose.onNodeWithText(nativeName, useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertNoTextOverflow()
         assertEquals(selectedLanguage, StartupLanguageCache.read(context))
         screenshot("quick-setup")

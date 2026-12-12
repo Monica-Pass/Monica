@@ -79,6 +79,9 @@ class NewInstallPageDefaultsTest {
             assertEquals(1, hapticFeedbackStrength)
         }
         assertFalse(manager.settingsFlow.first().isPlusActivated)
+        assertTrue(manager.settingsFlow.first().noteGridLayout)
+        manager.updateNoteGridLayout(false)
+        assertFalse(withTimeout(5_000) { manager.settingsFlow.first { !it.noteGridLayout } }.noteGridLayout)
         val restored = page.copy(vaultOverviewEnabled = true, passwordListQuickFiltersEnabled = false,
             passwordWebsiteStackMatchMode = "strict", authenticatorLayoutMode = "STANDARD", copyNextCodeWhenExpiring = false)
         manager.importPageAdjustmentSettings(restored)
@@ -99,6 +102,7 @@ class NewInstallPageDefaultsTest {
         val prefs = listOf(emptyPreferences(), preferencesOf(stringPreferencesKey("language") to "ITALIAN"),
             preferencesOf(booleanPreferencesKey("password_list_quick_filters_enabled") to false,
                 stringPreferencesKey("authenticator_card_display_fields") to "",
+                booleanPreferencesKey("note_grid_layout") to false,
                 stringPreferencesKey("password_card_display_mode") to "TITLE_ONLY"))
         for (expected in prefs) {
             open(withDefaults = false) { store ->

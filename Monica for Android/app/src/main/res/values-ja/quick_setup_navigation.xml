@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_chip_preset">プリセット</string>
+    <string name="qs_chip_customize">ページ</string>
+    <string name="qs_chip_ready">設定のまとめ</string>
+    <string name="qs_return_summary">まとめに戻る</string>
+    <string name="qs_dock_min_guard">少なくとも1ページは表示してください。</string>
+    <string name="qs_preset_tabs_count">%1$d 個のタブ</string>
+    <string name="qs_dock_visible_pos">%1$d 番目</string>
+    <string name="qs_includes_passkeys">パスキーを含む</string>
+    <string name="qs_welcome_pillar_dock">ドックを並べ替える</string>
+</resources>

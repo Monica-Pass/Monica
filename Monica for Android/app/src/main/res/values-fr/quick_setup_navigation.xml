@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_chip_preset">Préréglages</string>
+    <string name="qs_chip_customize">Pages</string>
+    <string name="qs_chip_ready">Résumé</string>
+    <string name="qs_return_summary">Revenir au résumé</string>
+    <string name="qs_dock_min_guard">Gardez au moins une page visible.</string>
+    <string name="qs_preset_tabs_count">Onglets : %1$d</string>
+    <string name="qs_dock_visible_pos">Position %1$d</string>
+    <string name="qs_includes_passkeys">Inclut les clés d’accès</string>
+    <string name="qs_welcome_pillar_dock">Réorganiser la barre</string>
+</resources>

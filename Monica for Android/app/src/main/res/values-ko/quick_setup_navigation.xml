@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_chip_preset">프리셋</string>
+    <string name="qs_chip_customize">페이지</string>
+    <string name="qs_chip_ready">요약</string>
+    <string name="qs_return_summary">요약으로 돌아가기</string>
+    <string name="qs_dock_min_guard">적어도 한 페이지는 표시해야 합니다.</string>
+    <string name="qs_preset_tabs_count">탭 %1$d개</string>
+    <string name="qs_dock_visible_pos">%1$d번째</string>
+    <string name="qs_includes_passkeys">패스키 포함</string>
+    <string name="qs_welcome_pillar_dock">하단 바 순서 변경</string>
+</resources>

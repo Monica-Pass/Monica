@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qs_chip_preset">Наборы</string>
+    <string name="qs_chip_customize">Страницы</string>
+    <string name="qs_chip_ready">Итоги</string>
+    <string name="qs_return_summary">К итогам</string>
+    <string name="qs_dock_min_guard">Оставьте хотя бы одну страницу видимой.</string>
+    <string name="qs_preset_tabs_count">Вкладок: %1$d</string>
+    <string name="qs_dock_visible_pos">Позиция %1$d</string>
+    <string name="qs_includes_passkeys">Включая ключи доступа</string>
+    <string name="qs_welcome_pillar_dock">Порядок вкладок</string>
+</resources>

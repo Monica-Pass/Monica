@@ -74,7 +74,6 @@ import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.LocalMdbxDatabase
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.bitwarden.BitwardenVault
-import takagi.ru.monica.data.isUsable
 import takagi.ru.monica.data.model.StorageTarget
 import takagi.ru.monica.data.model.uncategorizedPeer
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
@@ -132,23 +131,18 @@ internal fun AllCreateDefaultDatabaseSettingItem(
     }
     val targetState by targetStateFlow.collectAsState(initial = AllCreateDefaultTargetState.Loading)
 
-    val mdbxFlow = remember(database) { database.localMdbxDatabaseDao().getAvailableDatabases() }
-    val keepassFlow = remember(database) { database.localKeePassDatabaseDao().getAllDatabases() }
-    val bitwardenFlow = remember(database) { database.bitwardenVaultDao().getAllVaultsFlow() }
-
-    val mdbxRegistrations by mdbxFlow.collectAsState(initial = null)
-    val mdbxDatabases = remember(mdbxRegistrations) { mdbxRegistrations?.filter { it.isUsable } }
-    val keepassDatabases by keepassFlow.collectAsState(initial = null)
-    val bitwardenVaults by bitwardenFlow.collectAsState(initial = null)
+    val registry = remember(database) { database.allCreateDatabaseRegistrations() }
+    val registrations by registry.collectAsState(initial = null)
+    val mdbxDatabases = registrations?.mdbx
+    val keepassDatabases = registrations?.keepass
+    val bitwardenVaults = registrations?.bitwarden
     val vaultRemarks = rememberBitwardenVaultRemarks()
 
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
 
     val ready = targetState is AllCreateDefaultTargetState.Loaded &&
-        mdbxDatabases != null &&
-        keepassDatabases != null &&
-        bitwardenVaults != null
+        registrations != null
 
     val currentTarget = (targetState as? AllCreateDefaultTargetState.Loaded)?.target
     val display = resolveAllCreateDefaultDisplay(
