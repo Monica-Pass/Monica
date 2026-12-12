@@ -55,7 +55,8 @@ class StoragePickerPresentationTest {
             density = base.density * scale
             CompositionLocalProvider(LocalDensity provides Density(density, font),
                 LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
-                LocalReduceAnimations provides reduceMotion,
+                // Match MainActivity: shared transitions stay off even when local motion is enabled.
+                LocalReduceAnimations provides true,
                 LocalExpansionAnimationsEnabled provides !reduceMotion) {
                 MonicaTheme(darkTheme = dark) {
                     MultiStorageTargetPickerBottomSheet(

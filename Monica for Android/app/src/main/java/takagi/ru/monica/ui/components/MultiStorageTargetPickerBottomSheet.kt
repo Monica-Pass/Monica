@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import kotlin.math.roundToInt
-import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
@@ -700,7 +699,8 @@ private fun StoragePickerBrowserContent(
     header: @Composable (revealProgress: () -> Float) -> Unit,
     content: @Composable (Boolean) -> Unit,
 ) {
-    val animate = localExpressiveMotionEnabled() && !LocalReduceAnimations.current
+    // Local expansion follows the user preference, not the shared-transition safeguard.
+    val animate = localExpressiveMotionEnabled()
     val visibility = remember(animate) { MutableTransitionState(browsingSources) }
     visibility.targetState = browsingSources
     val transition = rememberTransition(visibility, label = "storagePickerBrowser")
