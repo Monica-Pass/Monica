@@ -35,7 +35,8 @@ enum class SyncItemKind {
 enum class SyncBackupProvider {
     WEBDAV,
     ONEDRIVE,
-    LOCAL_FILE
+    LOCAL_FILE,
+    GOOGLE_DRIVE
 }
 
 enum class SyncAutofillDestination {

@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">ドライブに同名の項目が複数あります。名前を変更してから再試行してください。</string>
+    <string name="drive_conditional_unavailable">安全な上書きを確認できないため、リモートのデータベースは変更していません。</string>
+    <string name="drive_oauth_setup">このアプリの署名では Google ログインが設定されていません（コード 10）。</string>
+    <string name="drive_visible_files">Monica が作成したファイルと、Google ドライブで Monica にアクセスを許可したファイルを表示します。</string>
+</resources>

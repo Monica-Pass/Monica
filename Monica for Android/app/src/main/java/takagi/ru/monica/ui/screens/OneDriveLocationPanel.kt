@@ -58,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.utils.FileSourceEntry
-import takagi.ru.monica.utils.OneDriveAccountSession
 
 /**
  * Shared Material 3 Expressive OneDrive context for backup and database flows.
@@ -66,7 +65,8 @@ import takagi.ru.monica.utils.OneDriveAccountSession
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun OneDriveLocationPanel(
-    session: OneDriveAccountSession?,
+    session: CloudLocationAccount?,
+    provider: String = "OneDrive",
     isConnecting: Boolean,
     accountActionLabel: String,
     connectionLabel: String,
@@ -118,6 +118,7 @@ internal fun OneDriveLocationPanel(
         ) {
             OneDriveAccountRow(
                 session = session,
+                provider = provider,
                 isConnecting = isConnecting,
                 actionLabel = accountActionLabel,
                 connectionLabel = connectionLabel,
@@ -197,7 +198,8 @@ internal fun OneDriveLocationPanel(
 
 @Composable
 private fun OneDriveAccountRow(
-    session: OneDriveAccountSession?,
+    session: CloudLocationAccount?,
+    provider: String = "OneDrive",
     isConnecting: Boolean,
     actionLabel: String,
     connectionLabel: String,
@@ -210,6 +212,7 @@ private fun OneDriveAccountRow(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OneDriveAccountIdentity(
                     session = session,
+                    provider = provider,
                     isConnecting = isConnecting,
                     connectionLabel = connectionLabel,
                     connectionFailed = connectionFailed,
@@ -235,6 +238,7 @@ private fun OneDriveAccountRow(
             ) {
                 OneDriveAccountIdentity(
                     session = session,
+                    provider = provider,
                     isConnecting = isConnecting,
                     connectionLabel = connectionLabel,
                     connectionFailed = connectionFailed,
@@ -254,14 +258,15 @@ private fun OneDriveAccountRow(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun OneDriveAccountIdentity(
-    session: OneDriveAccountSession?,
+    session: CloudLocationAccount?,
+    provider: String = "OneDrive",
     isConnecting: Boolean,
     connectionLabel: String,
     connectionFailed: Boolean,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    val title = session?.displayName?.ifBlank { session.username } ?: "OneDrive"
+    val title = session?.displayName?.ifBlank { session.username } ?: provider
     val accountName = session?.username?.takeIf { it.isNotBlank() && it != title }
     val targetPolygon = when {
         connectionFailed -> MaterialShapes.SoftBurst
@@ -331,7 +336,7 @@ private fun OneDriveAccountIdentity(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun OneDriveAccountAction(
-    session: OneDriveAccountSession?,
+    session: CloudLocationAccount?,
     isConnecting: Boolean,
     actionLabel: String,
     onAction: () -> Unit,
@@ -497,7 +502,7 @@ private fun OneDriveEntryList(
             modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
             verticalArrangement = Arrangement.spacedBy(DatabaseManagementGroupSpacing),
         ) {
-            itemsIndexed(entries, key = { _, it -> "${it.path}:${it.isDirectory}" }) { index, entry ->
+            itemsIndexed(entries, key = { _, it -> it.id ?: "${it.path}:${it.isDirectory}" }) { index, entry ->
                 val enabled = entryEnabled(entry)
                 val selected = entrySelected(entry)
                 val interactionSource = remember { MutableInteractionSource() }

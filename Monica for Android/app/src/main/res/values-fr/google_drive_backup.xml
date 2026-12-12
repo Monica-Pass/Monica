@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">Sauvegarde Google Drive</string>
+    <string name="google_drive_backup_description">Sauvegardez les données Monica dans un dossier Google Drive et restaurez-y à partir des fichiers de sauvegarde.</string>
+    <string name="google_drive_no_folders">Aucun dossier trouvé dans ce répertoire Google Drive</string>
+    <string name="google_drive_backup_local_changed">Les données locales ont changé pendant la préparation de la sauvegarde. Réessayez.</string>
+</resources>

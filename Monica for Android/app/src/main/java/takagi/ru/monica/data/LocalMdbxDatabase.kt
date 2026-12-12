@@ -26,7 +26,8 @@ enum class MdbxSourceType {
     LOCAL_INTERNAL,
     LOCAL_EXTERNAL,
     REMOTE_WEBDAV,
-    REMOTE_ONEDRIVE
+    REMOTE_ONEDRIVE,
+    REMOTE_GOOGLE_DRIVE
 }
 
 enum class MdbxEngineType {
@@ -241,6 +242,7 @@ data class LocalMdbxDatabase(
 
 fun LocalMdbxDatabase.isRemoteSource(): Boolean = when (sourceTypeEnum) {
     MdbxSourceType.REMOTE_WEBDAV,
+    MdbxSourceType.REMOTE_GOOGLE_DRIVE,
     MdbxSourceType.REMOTE_ONEDRIVE -> true
     MdbxSourceType.LOCAL_INTERNAL,
     MdbxSourceType.LOCAL_EXTERNAL -> false

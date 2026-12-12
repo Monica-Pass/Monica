@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">النسخ الاحتياطي Google Drive</string>
+    <string name="google_drive_backup_description">قم بعمل نسخة احتياطية لبيانات Monica إلى مجلد Google Drive واستعادتها من ملفات النسخ الاحتياطي هناك.</string>
+    <string name="google_drive_no_folders">لم يتم العثور على مجلدات في دليل Google Drive هذا</string>
+    <string name="google_drive_backup_local_changed">تغيرت البيانات المحلية أثناء إعداد النسخة الاحتياطية. أعد المحاولة.</string>
+</resources>

@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">Có nhiều mục trùng tên. Hãy đổi tên một mục trên Drive rồi thử lại.</string>
+    <string name="drive_conditional_unavailable">Không thể xác nhận ghi đè an toàn. Cơ sở dữ liệu từ xa chưa bị thay đổi.</string>
+    <string name="drive_oauth_setup">Chưa cấu hình đăng nhập Google cho chữ ký ứng dụng này (mã 10).</string>
+    <string name="drive_visible_files">Hiển thị các tệp do Monica tạo hoặc được cấp quyền truy cập qua Google Drive.</string>
+</resources>

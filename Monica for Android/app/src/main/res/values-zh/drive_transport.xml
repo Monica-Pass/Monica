@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">云端有多个同名项目。请在 Google 云端硬盘中重命名后重试。</string>
+    <string name="drive_conditional_unavailable">无法确认 Google 云端硬盘支持安全覆盖，未改动远端数据库。</string>
+    <string name="drive_oauth_setup">当前应用签名未配置 Google 登录（错误 10）。</string>
+    <string name="drive_visible_files">仅显示 Monica 创建的文件和已通过 Google 云端硬盘授权给 Monica 的文件。</string>
+</resources>

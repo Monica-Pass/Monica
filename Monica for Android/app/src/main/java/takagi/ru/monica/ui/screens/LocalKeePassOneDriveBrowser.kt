@@ -230,7 +230,7 @@ fun KeepassOneDriveBrowserBottomSheet(
         }
 
         OneDriveLocationPanel(
-            session = session,
+            session = session?.locationAccount(),
             isConnecting = isConnecting,
             accountActionLabel = if (session == null) {
                 stringResource(R.string.keepass_onedrive_sign_in_action)

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">Kopia w Google Drive</string>
+    <string name="google_drive_backup_description">Zapisuj kopie danych Moniki w folderze Google Drive i przywracaj je stamtąd.</string>
+    <string name="google_drive_no_folders">W tym katalogu Google Drive nie znaleziono folderów</string>
+    <string name="google_drive_backup_local_changed">Podczas przygotowywania kopii zapasowej dane lokalne uległy zmianie. Spróbuj ponownie.</string>
+</resources>

@@ -2,14 +2,8 @@ package takagi.ru.monica.ui.screens
 
 import takagi.ru.monica.ui.haptic.switchClick
 
-import takagi.ru.monica.utils.AppLocaleStringResolver
-
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -66,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.data.KeePassDatabaseCreationOptions
@@ -73,8 +68,6 @@ import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.utils.FileSourceEntry
 import takagi.ru.monica.utils.GoogleDriveAccountSession
 import takagi.ru.monica.utils.GoogleDriveAuthManager
-import takagi.ru.monica.utils.GoogleDriveAuthorizationStep
-import takagi.ru.monica.utils.GoogleDriveKeePassFileSource
 import takagi.ru.monica.viewmodel.LocalKeePassViewModel
 
 private enum class KeepassGoogleDriveConnectionState {
@@ -93,7 +86,6 @@ fun KeepassGoogleDriveBrowserBottomSheet(
 ) {
     val context = LocalContext.current
     val screenStrings = rememberScreenStrings()
-    val activity = remember(context) { context.findActivity() }
     val coroutineScope = rememberCoroutineScope()
     val authManager = remember { GoogleDriveAuthManager(context) }
 
@@ -117,113 +109,74 @@ fun KeepassGoogleDriveBrowserBottomSheet(
     }
 
 
+    // Names are display paths. Drive permits duplicate sibling names, including folders.
+    var parents by remember { mutableStateOf(emptyList<Pair<String, String?>>()) }
+    var requestNumber by remember { mutableStateOf(0L) }
+
     fun loadDirectory(
         targetPath: String = currentPath,
-        targetFolderId: String? = currentFolderId
+        targetFolderId: String? = currentFolderId,
+        targetParents: List<Pair<String, String?>> = parents,
     ) {
         val activeSession = session ?: return
+        val request = ++requestNumber
+        isLoadingEntries = true
+        browserError = null
         coroutineScope.launch {
-            isLoadingEntries = true
-            browserError = null
-            val result = viewModel.listGoogleDriveDirectory(
-                accountId = activeSession.accountId,
-                currentPath = targetPath,
-                currentFolderId = targetFolderId
-            )
+            val result = viewModel.listGoogleDriveDirectory(activeSession.accountId, targetPath, targetFolderId)
+            if (request != requestNumber || session?.accountId != activeSession.accountId) return@launch
             result.fold(
                 onSuccess = { listing ->
                     currentPath = listing.currentPath
                     currentFolderId = listing.currentFolderId
+                    parents = targetParents
                     entries = listing.entries
                     connectionState = KeepassGoogleDriveConnectionState.Connected
                 },
                 onFailure = { error ->
+                    if (error is CancellationException) throw error
                     browserError = error.message ?: screenStrings.get(R.string.keepass_gdrive_load_files_failed)
                     connectionState = KeepassGoogleDriveConnectionState.Failed
-                }
+                },
             )
             isLoadingEntries = false
-            isConnecting = false
         }
     }
 
-    val authorizationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartIntentSenderForResult()
-    ) { result ->
-        coroutineScope.launch {
-            isConnecting = true
-            browserError = null
-            runCatching {
-                authManager.completeAuthorization(result.data)
-            }.onSuccess { resolvedSession ->
-                session = resolvedSession
-                currentPath = ""
-                currentFolderId = null
-                loadDirectory("", null)
-            }.onFailure { error ->
-                isConnecting = false
-                connectionState = KeepassGoogleDriveConnectionState.Failed
+    fun openAccount(account: GoogleDriveAccountSession) {
+        session = account.copy(accessToken = null)
+        entries = emptyList()
+        parents = emptyList()
+        currentPath = ""
+        currentFolderId = null
+        selectedDatabaseEntry = null
+        showCreateFolderDialog = false
+        showCreateDatabaseDialog = false
+        isConnecting = false
+        connectionState = KeepassGoogleDriveConnectionState.Connecting
+        loadDirectory()
+    }
+
+    val signIn = rememberGoogleDriveSignIn(
+        onAccount = { openAccount(it) },
+        onError = { error ->
+            isConnecting = false
+            if (error !is CancellationException) {
                 browserError = error.message ?: screenStrings.get(R.string.keepass_gdrive_sign_in_failed)
             }
-        }
-    }
-
-    fun beginAuthorization(forceSwitch: Boolean) {
-        if (activity == null) {
-            browserError = screenStrings.get(R.string.keepass_gdrive_activity_missing)
-            connectionState = KeepassGoogleDriveConnectionState.Failed
-            return
-        }
-
-        coroutineScope.launch {
-            isConnecting = true
-            browserError = null
-            connectionState = KeepassGoogleDriveConnectionState.Connecting
-
-            if (forceSwitch) {
-                session?.let { activeSession ->
-                    runCatching { authManager.revokeAccess(activeSession.accountId) }
-                }
-                session = null
-                entries = emptyList()
-                currentPath = ""
-                currentFolderId = null
-            }
-
-            runCatching { authManager.beginAuthorization() }
-                .onSuccess { step ->
-                    when (step) {
-                        is GoogleDriveAuthorizationStep.Authorized -> {
-                            session = step.session
-                            currentPath = ""
-                            currentFolderId = null
-                            loadDirectory("", null)
-                        }
-                        is GoogleDriveAuthorizationStep.ResolutionRequired -> {
-                            authorizationLauncher.launch(
-                                IntentSenderRequest.Builder(step.pendingIntent.intentSender).build()
-                            )
-                        }
-                    }
-                }
-                .onFailure { error ->
-                    isConnecting = false
-                    connectionState = KeepassGoogleDriveConnectionState.Failed
-                    browserError = error.message ?: screenStrings.get(R.string.keepass_gdrive_sign_in_failed)
-                }
-        }
-    }
-
+        },
+    )
     LaunchedEffect(Unit) {
-        runCatching { authManager.getCachedSession() }
-            .getOrNull()
-            ?.let { cached ->
-                session = cached
-                currentPath = ""
-                currentFolderId = null
-                loadDirectory("", null)
-            }
+        val request = requestNumber
+        val cached = try { authManager.getCachedSession() } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (request == requestNumber) browserError = error.message ?: screenStrings.get(R.string.keepass_gdrive_sign_in_failed)
+            null
+        }
+        if (cached != null && request == requestNumber && !isConnecting) openAccount(cached)
     }
+    val ready = !isLoadingEntries && !isConnecting && connectionState == KeepassGoogleDriveConnectionState.Connected
 
     val currentPathLabel = if (currentPath.isBlank()) {
         stringResource(R.string.keepass_webdav_root_path)
@@ -238,7 +191,7 @@ fun KeepassGoogleDriveBrowserBottomSheet(
             if (session != null) {
                 Button(
                     onClick = { showCreateDatabaseDialog = true },
-                    enabled = !isLoadingEntries,
+                    enabled = ready,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
@@ -255,7 +208,7 @@ fun KeepassGoogleDriveBrowserBottomSheet(
         )
 
         Text(
-            stringResource(R.string.keepass_gdrive_browser_message),
+            stringResource(R.string.drive_visible_files),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -288,7 +241,12 @@ fun KeepassGoogleDriveBrowserBottomSheet(
                         )
                     }
                     Button(
-                        onClick = { beginAuthorization(forceSwitch = session != null) },
+                        onClick = {
+                            ++requestNumber
+                            isConnecting = true
+                            browserError = null
+                            signIn()
+                        },
                         enabled = !isConnecting && !isLoadingEntries
                     ) {
                         if (isConnecting) {
@@ -361,8 +319,8 @@ fun KeepassGoogleDriveBrowserBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedButton(
-                        onClick = { loadDirectory(currentPath, currentFolderId) },
-                        enabled = !isLoadingEntries,
+                        onClick = { loadDirectory() },
+                        enabled = !isLoadingEntries && !isConnecting,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
@@ -371,12 +329,11 @@ fun KeepassGoogleDriveBrowserBottomSheet(
                     }
                     OutlinedButton(
                         onClick = {
-                            loadDirectory(
-                                GoogleDriveKeePassFileSource.parentPathOf(currentPath, strings = AppLocaleStringResolver(context)),
-                                null
-                            )
+                            parents.lastOrNull()?.let { (path, id) ->
+                                loadDirectory(path, id, parents.dropLast(1))
+                            }
                         },
-                        enabled = !isLoadingEntries,
+                        enabled = !isLoadingEntries && !isConnecting && parents.isNotEmpty(),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.ArrowUpward, contentDescription = null)
@@ -391,7 +348,7 @@ fun KeepassGoogleDriveBrowserBottomSheet(
                 ) {
                     OutlinedButton(
                         onClick = { showCreateFolderDialog = true },
-                        enabled = !isLoadingEntries,
+                        enabled = ready,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.CreateNewFolder, contentDescription = null)
@@ -430,9 +387,9 @@ fun KeepassGoogleDriveBrowserBottomSheet(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .clickable(enabled = ready && entry.id != null) {
                                             if (entry.isDirectory) {
-                                                loadDirectory(entry.path, entry.id)
+                                                loadDirectory(entry.path, entry.id, parents + (currentPath to currentFolderId))
                                             } else {
                                                 selectedDatabaseEntry = entry
                                             }
@@ -470,20 +427,21 @@ fun KeepassGoogleDriveBrowserBottomSheet(
         CreateGoogleDriveFolderDialog(
             onDismiss = { showCreateFolderDialog = false },
             onCreate = { folderName ->
+                val activeSession = session ?: return@CreateGoogleDriveFolderDialog
+                val request = ++requestNumber
+                val folderPath = currentPath
+                val folderId = currentFolderId
+                showCreateFolderDialog = false
+                isLoadingEntries = true
                 coroutineScope.launch {
-                    val result = viewModel.createGoogleDriveFolder(
-                        accountId = session!!.accountId,
-                        currentPath = currentPath,
-                        currentFolderId = currentFolderId,
-                        folderName = folderName
-                    )
+                    val result = viewModel.createGoogleDriveFolder(activeSession.accountId, folderPath, folderId, folderName)
+                    if (request != requestNumber || session?.accountId != activeSession.accountId) return@launch
+                    isLoadingEntries = false
                     result.onSuccess { listing ->
-                        currentPath = listing.currentPath
-                        currentFolderId = listing.currentFolderId
                         entries = listing.entries
-                        showCreateFolderDialog = false
                         browserError = null
                     }.onFailure { error ->
+                        if (error is CancellationException) throw error
                         browserError = error.message ?: screenStrings.get(R.string.keepass_webdav_create_folder_failed)
                     }
                 }
@@ -834,8 +792,8 @@ private fun CreateGoogleDriveDatabaseDialog(
                         description.takeIf { it.isNotBlank() }
                     )
                 },
-                enabled = name.isNotBlank() &&
-                    ((password.isNotBlank() && password == confirmPassword) || (useKeyFile && keyFileUri != null))
+                enabled = name.isNotBlank() && password == confirmPassword &&
+                    (password.isNotBlank() || useKeyFile) && (!useKeyFile || keyFileUri != null)
             ) {
                 Text(stringResource(R.string.keepass_gdrive_create_confirm))
             }
@@ -844,10 +802,4 @@ private fun CreateGoogleDriveDatabaseDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

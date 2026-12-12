@@ -179,6 +179,7 @@ import takagi.ru.monica.keepass.KeePassNativeEntryTransferPayload
 import takagi.ru.monica.keepass.KeePassRecycleBinPolicy
 import takagi.ru.monica.keepass.KeePassRecoveryStore
 import takagi.ru.monica.keepass.KeePassRecoveryRecord
+import takagi.ru.monica.keepass.GoogleDriveKeePassRevision
 import takagi.ru.monica.keepass.KeePassRemoteVersionPolicy
 import takagi.ru.monica.keepass.KeePassSourceRevision
 import takagi.ru.monica.keepass.KeePassSourceChangedException
@@ -900,6 +901,11 @@ class KeePassKdbxService(
         }
     }
 
+    internal suspend fun inspectGoogleDriveBytes(bytes: ByteArray, password: String, keyFileUri: Uri?): KeePassDatabaseDiagnostics {
+        val (vault, _) = decodeDatabaseWithFallback(bytes, buildCredentialsFromRaw(password, keyFileUri), "google-drive-attach")
+        return buildDiagnostics(vault)
+    }
+
     suspend fun inspectExternalDatabase(
         fileUri: Uri,
         password: String,
@@ -958,8 +964,13 @@ class KeePassKdbxService(
             val baseHash = syncState?.baseHash
             syncService.markComparing(databaseId, workingHash)
 
-            val remoteStat = runCatching { fileSource.stat() }.getOrDefault(FileSourceStat())
+            val google = database.sourceType == KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE
+            val remoteStat = if (google) fileSource.stat() else runCatching { fileSource.stat() }.getOrDefault(FileSourceStat())
             val remoteBytes = fileSource.read()
+            if (google) {
+                GoogleDriveKeePassRevision.requireStable(remoteStat, fileSource.stat(), remoteSource.itemId, remoteBytes.size, strings)
+                updateRemoteSourceBindingIfNeeded(database, FileSourceWriteResult(remoteId = remoteStat.remoteId))
+            }
             val remoteHash = GoogleDriveKeePassSupport.sha256Hex(remoteBytes)
             val localHasChanges = if (baseHash.isNullOrBlank()) {
                 workingHash != remoteHash
@@ -980,9 +991,15 @@ class KeePassKdbxService(
             if (remoteHasChanges) {
                 syncService.markDownloading(databaseId, workingHash)
                 if (!localHasChanges) {
-                    OneDriveKeePassSupport.writeRelativeFile(context, workingPath, remoteBytes)
+                    if (google) {
+                        // Preserve the last usable mirror if the remote file is damaged or its credentials changed.
+                        decodeDatabase(remoteBytes, loadDatabase(databaseId).credentials, sourceName = "google-drive-sync")
+                    }
+                    if (google) writeDriveMirror(workingPath, remoteBytes)
+                    else OneDriveKeePassSupport.writeRelativeFile(context, workingPath, remoteBytes)
                     database.cacheCopyPath?.let { cachePath ->
-                        OneDriveKeePassSupport.writeRelativeFile(context, cachePath, remoteBytes)
+                        if (google) writeDriveMirror(cachePath, remoteBytes)
+                        else OneDriveKeePassSupport.writeRelativeFile(context, cachePath, remoteBytes)
                     }
                     syncService.markSynchronized(
                         databaseId = databaseId,
@@ -1021,7 +1038,7 @@ class KeePassKdbxService(
             val writeResult = try {
                 fileSource.write(
                     workingBytes,
-                    expectedVersion = syncState?.remoteEtag ?: syncState?.remoteVersionToken
+                    expectedVersion = if (google) syncState?.remoteVersionToken else syncState?.remoteEtag ?: syncState?.remoteVersionToken
                 )
             } catch (error: Exception) {
                 if (isRemoteVersionConflict(error)) {
@@ -3690,7 +3707,7 @@ class KeePassKdbxService(
                                 writeInternalRelative(requireNotNull(registration.workingCopyPath), verified.bytes)
                                 writeInternalRelative(requireNotNull(registration.cacheCopyPath), verified.bytes)
                                 remoteDb.withTransaction {
-                                    updateOneDriveRemoteSourceBindingIfNeeded(registration, writeResult)
+                                    updateRemoteSourceBindingIfNeeded(registration, writeResult)
                                     RemoteKeePassSyncService(dao, remoteDb.keepassRemoteSourceDao(),
                                         remoteDb.keepassRemoteSyncStateDao(), strings = strings).markSynchronized(
                                         databaseId, versionToken = writeResult.versionToken, etag = writeResult.etag,
@@ -7524,6 +7541,7 @@ class KeePassKdbxService(
                         expectedRevision = sourceRevision,
                         sourceLabel = "foreground-googledrive"
                     )
+                    updateRemoteSourceBindingIfNeeded(database, writeResult)
                     database.cacheCopyPath?.let { cachePath ->
                         writeInternalRelative(cachePath, verifiedRemote.bytes)
                     }
@@ -7679,8 +7697,8 @@ class KeePassKdbxService(
             conflictFileSource = fileSource
             val credentials = loadDatabase(databaseId).credentials
             val expectedRemoteVersion = when (database.sourceType) {
+                KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE -> syncStateDao.getState(databaseId)?.remoteVersionToken
                 KeePassDatabaseSourceType.REMOTE_ONEDRIVE,
-                KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE,
                 KeePassDatabaseSourceType.REMOTE_WEBDAV -> {
                     syncStateDao.getState(databaseId)?.let { state ->
                         state.remoteEtag ?: state.remoteVersionToken
@@ -7696,7 +7714,7 @@ class KeePassKdbxService(
                 expectedBytes = workingBytes,
                 sourceLabel = "worker-upload"
             )
-            updateOneDriveRemoteSourceBindingIfNeeded(
+            updateRemoteSourceBindingIfNeeded(
                 database = database,
                 writeResult = writeResult
             )
@@ -7833,6 +7851,9 @@ class KeePassKdbxService(
         syncService.markDownloading(database.id, originalWorkingHash)
         val credentials = loadDatabase(database.id).credentials
         val remoteBytes = fileSource.read()
+        if (database.sourceType == KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE) {
+            GoogleDriveKeePassRevision.requireStable(remoteStat, fileSource.stat(), remoteStat.remoteId, remoteBytes.size, strings)
+        }
         val remoteDatabase = decodeDatabase(
             bytes = remoteBytes,
             credentials = credentials,
@@ -7852,7 +7873,7 @@ class KeePassKdbxService(
             expectedBytes = rebasedBytes,
             sourceLabel = "pending-rebase"
         )
-        updateOneDriveRemoteSourceBindingIfNeeded(
+        updateRemoteSourceBindingIfNeeded(
             database = database,
             writeResult = writeResult
         )
@@ -7884,11 +7905,12 @@ class KeePassKdbxService(
         else -> throw IllegalStateException(strings.get(R.string.keepass_error_source_type, database.sourceType))
     }
 
-    private suspend fun updateOneDriveRemoteSourceBindingIfNeeded(
+    private suspend fun updateRemoteSourceBindingIfNeeded(
         database: LocalKeePassDatabase,
         writeResult: FileSourceWriteResult
     ) {
-        if (database.sourceType != KeePassDatabaseSourceType.REMOTE_ONEDRIVE || database.sourceId == null) {
+        if (database.sourceType !in setOf(KeePassDatabaseSourceType.REMOTE_ONEDRIVE, KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE) ||
+            database.sourceId == null) {
             return
         }
         if (writeResult.remoteId.isNullOrBlank() && writeResult.driveId.isNullOrBlank()) {
@@ -7897,6 +7919,12 @@ class KeePassKdbxService(
         val remoteDb = PasswordDatabase.getDatabase(context)
         val remoteSourceDao = remoteDb.keepassRemoteSourceDao()
         val remoteSource = remoteSourceDao.getSourceById(database.sourceId) ?: return
+        if (database.sourceType == KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE && !remoteSource.itemId.isNullOrBlank()) {
+            if (writeResult.remoteId != null && writeResult.remoteId != remoteSource.itemId) {
+                throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+            }
+            return
+        }
         if (!remoteSource.itemId.isNullOrBlank() && !remoteSource.driveId.isNullOrBlank()) {
             return
         }
@@ -7907,6 +7935,19 @@ class KeePassKdbxService(
                 updatedAt = System.currentTimeMillis()
             )
         )
+    }
+
+    // Keep the last usable mirror in place until the complete replacement is durable.
+    private fun writeDriveMirror(relativePath: String, bytes: ByteArray) {
+        val target = File(context.filesDir, relativePath)
+        val staged = File.createTempFile(".drive-", ".part", requireNotNull(target.parentFile))
+        try {
+            staged.outputStream().use { it.write(bytes); it.fd.sync() }
+            java.nio.file.Files.move(staged.toPath(), target.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            staged.delete()
+        }
     }
 
     private fun readRemoteWorkingCopyBytes(database: LocalKeePassDatabase): ByteArray? {
@@ -8445,7 +8486,7 @@ class KeePassKdbxService(
                 writeInternalRelative(requireNotNull(context.database.workingCopyPath), verifiedBytes)
                 writeInternalRelative(requireNotNull(context.database.cacheCopyPath), verifiedBytes)
                 remoteDb.withTransaction {
-                    updateOneDriveRemoteSourceBindingIfNeeded(context.database, finalWriteResult)
+                    updateRemoteSourceBindingIfNeeded(context.database, finalWriteResult)
                     val latestRegistration = requireNotNull(dao.getDatabaseById(databaseId))
                     // Metadata writes copy the registration, so do this before marking it in sync.
                     updateStoredDatabaseMetadata(latestRegistration, verifiedDatabase)
@@ -8495,6 +8536,9 @@ class KeePassKdbxService(
         val fileSource = createRemoteFileSource(database, remoteSource)
         val remoteStat = fileSource.stat()
         val remoteBytes = fileSource.read()
+        if (database.sourceType == KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE) {
+            GoogleDriveKeePassRevision.requireStable(remoteStat, fileSource.stat(), remoteSource.itemId, remoteBytes.size, strings)
+        }
         val loaded = loadDatabase(databaseId)
         val localBytes = readDatabaseSnapshot(database).bytes
         val cachePath = database.cacheCopyPath

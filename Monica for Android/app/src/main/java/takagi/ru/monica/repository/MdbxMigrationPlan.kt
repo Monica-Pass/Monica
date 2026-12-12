@@ -148,7 +148,7 @@ object MdbxMigrationPlanner {
         if (source.engineTypeEnum != MdbxEngineType.KOTLIN_MDBX1) {
             block(MdbxMigrationBlockerKind.SOURCE_ENGINE_UNSUPPORTED)
         }
-        if (source.sourceTypeEnum in setOf(MdbxSourceType.REMOTE_WEBDAV, MdbxSourceType.REMOTE_ONEDRIVE)) {
+        if (source.sourceTypeEnum in setOf(MdbxSourceType.REMOTE_WEBDAV, MdbxSourceType.REMOTE_ONEDRIVE, MdbxSourceType.REMOTE_GOOGLE_DRIVE)) {
             warn(MdbxMigrationWarningKind.REMOTE_LOCAL_COPY_ONLY)
         }
 

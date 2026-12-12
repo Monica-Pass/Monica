@@ -38,7 +38,8 @@ fun SyncBackupScreen(
     onNavigateToMdbx: () -> Unit = {},
     onNavigateToBitwarden: () -> Unit = {},  // Bitwarden 集成入口
     onNavigateToLanSync: () -> Unit = {},
-    isPlusActivated: Boolean = false
+    isPlusActivated: Boolean = false,
+    onNavigateToGoogleDrive: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
 
@@ -100,6 +101,8 @@ fun SyncBackupScreen(
                     Setting.WEBDAV_BACKUP.summary(), onNavigateToWebDav)
                 SyncBackupItem(Icons.Default.CloudSync, Setting.ONEDRIVE_BACKUP_TITLE,
                     Setting.ONEDRIVE_BACKUP_TITLE.summary(), onNavigateToOneDrive)
+                SyncBackupItem(Icons.Default.Cloud, Setting.GOOGLE_DRIVE_BACKUP,
+                    Setting.GOOGLE_DRIVE_BACKUP.summary(), onNavigateToGoogleDrive)
             }
             SyncBackupSection(title = stringResource(R.string.sync_backup_import_export_low_freq)) {
                 SyncBackupItem(Icons.Default.Download, Setting.EXPORT_DATA,

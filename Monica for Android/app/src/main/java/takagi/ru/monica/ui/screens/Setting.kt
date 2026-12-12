@@ -178,6 +178,8 @@ enum class Setting(
         listOf(R.string.settings_title, R.string.sync_backup_title), summaryRes = R.string.webdav_backup_description),
     ONEDRIVE_BACKUP_TITLE(R.string.onedrive_backup_title, Screen.SyncBackup.route,
         listOf(R.string.settings_title, R.string.sync_backup_title), summaryRes = R.string.onedrive_backup_description),
+    GOOGLE_DRIVE_BACKUP(R.string.google_drive_backup_title, Screen.GoogleDriveBackup.route,
+        listOf(R.string.settings_title, R.string.sync_backup_title), summaryRes = R.string.google_drive_backup_description, focusTitleRes = 0),
     BITWARDEN_VAULT_REMARK(R.string.bitwarden_vault_remark, Screen.SyncBackup.route,
         listOf(R.string.settings_title, R.string.sync_backup_title, R.string.sync_backup_bitwarden_sync_title), summaryRes = R.string.bitwarden_vault_remark_hint),
     SYNC_BACKUP_BITWARDEN_SYNC_TITLE(R.string.sync_backup_bitwarden_sync_title, Screen.SyncBackup.route,

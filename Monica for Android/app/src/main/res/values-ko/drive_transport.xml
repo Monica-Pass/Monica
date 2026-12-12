@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">Drive에 이름이 같은 항목이 여러 개 있습니다. 이름을 변경한 후 다시 시도하세요.</string>
+    <string name="drive_conditional_unavailable">안전하게 덮어쓸 수 있는지 확인되지 않아 원격 데이터베이스를 변경하지 않았습니다.</string>
+    <string name="drive_oauth_setup">이 앱 서명에 Google 로그인이 설정되지 않았습니다(코드 10).</string>
+    <string name="drive_visible_files">Monica에서 만들었거나 Google Drive에서 Monica에 접근을 허용한 파일을 표시합니다.</string>
+</resources>

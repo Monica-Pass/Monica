@@ -141,6 +141,7 @@ import takagi.ru.monica.ui.screens.MonicaPlusScreen
 import takagi.ru.monica.ui.screens.PaymentScreen
 import takagi.ru.monica.ui.screens.SupportAuthorScreen
 import takagi.ru.monica.ui.screens.OneDriveBackupScreen
+import takagi.ru.monica.ui.screens.GoogleDriveBackupScreen
 import takagi.ru.monica.ui.screens.WebDavBackupScreen
 import takagi.ru.monica.ui.screens.MdbxManagerScreen
 import takagi.ru.monica.ui.screens.MdbxManagerInitialPage
@@ -3403,6 +3404,14 @@ fun MonicaContent(
         }
 
         composable(
+            route = Screen.GoogleDriveBackup.route,
+            enterTransition = { easyNotesScreenEnter() }, exitTransition = { easyNotesScreenExit() },
+            popEnterTransition = { easyNotesScreenEnter() }, popExitTransition = { easyNotesScreenExit() },
+        ) {
+            GoogleDriveBackupScreen(repository, secureItemRepository) { navController.popBackStack() }
+        }
+
+        composable(
             route = Screen.MdbxManager.routePattern,
             arguments = listOf(
                 navArgument(Screen.MdbxManager.ARG_DATABASE_ID) {
@@ -3456,7 +3465,9 @@ fun MonicaContent(
                 },
                 onNavigateToOneDriveOpen = {
                     navController.navigate(Screen.MdbxOneDriveOpen.route)
-                }
+                },
+                onNavigateToGoogleDriveCreate = { navController.navigate(Screen.MdbxGoogleDriveCreate.route) },
+                onNavigateToGoogleDriveOpen = { navController.navigate(Screen.MdbxGoogleDriveOpen.route) }
             )
         }
 
@@ -3613,6 +3624,34 @@ fun MonicaContent(
         ) {
             MdbxOneDriveOpenScreen(
                 viewModel = mdbxViewModel,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = Screen.MdbxGoogleDriveCreate.route,
+            enterTransition = { easyNotesScreenEnter() },
+            exitTransition = { easyNotesScreenExit() },
+            popEnterTransition = { easyNotesScreenEnter() },
+            popExitTransition = { easyNotesScreenExit() }
+        ) {
+            MdbxOneDriveCreateScreen(
+                viewModel = mdbxViewModel,
+                google = true,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = Screen.MdbxGoogleDriveOpen.route,
+            enterTransition = { easyNotesScreenEnter() },
+            exitTransition = { easyNotesScreenExit() },
+            popEnterTransition = { easyNotesScreenEnter() },
+            popExitTransition = { easyNotesScreenExit() }
+        ) {
+            MdbxOneDriveOpenScreen(
+                viewModel = mdbxViewModel,
+                google = true,
                 onNavigateBack = { navController.popBackStack() }
             )
         }
@@ -4124,6 +4163,7 @@ fun MonicaContent(
                 onNavigateToOneDrive = {
                     navController.navigate(Screen.OneDriveBackup.route)
                 },
+                onNavigateToGoogleDrive = { navController.navigate(Screen.GoogleDriveBackup.route) },
                 onNavigateToLocalKeePass = {
                     navController.navigate(Screen.LocalKeePass.route)
                 },

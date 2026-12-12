@@ -270,6 +270,7 @@ fun UnifiedMoveToCategoryBottomSheet(
                 MdbxSourceType.LOCAL_EXTERNAL -> externalStorageLabel
                 MdbxSourceType.REMOTE_WEBDAV -> "WebDAV"
                 MdbxSourceType.REMOTE_ONEDRIVE -> "OneDrive"
+                MdbxSourceType.REMOTE_GOOGLE_DRIVE -> "Google Drive"
             }
             is MovePickerSource.BitwardenVaultSource -> if (source.vault.isDefault) defaultLabel else source.vault.serverUrl
         }

@@ -22,7 +22,7 @@ class MdbxAutoSyncEligibilityTest {
 
     @Test fun originalModesKeepTheirRemoteEligibility() {
         listOf(MdbxTigaMode.SKY, MdbxTigaMode.MULTI, MdbxTigaMode.POWER).forEach { mode ->
-            listOf(MdbxSourceType.REMOTE_WEBDAV, MdbxSourceType.REMOTE_ONEDRIVE).forEach { source ->
+            listOf(MdbxSourceType.REMOTE_WEBDAV, MdbxSourceType.REMOTE_ONEDRIVE, MdbxSourceType.REMOTE_GOOGLE_DRIVE).forEach { source ->
                 assertTrue(MdbxAutoSyncWorker.eligible(row(mode, source)))
             }
             assertFalse(MdbxAutoSyncWorker.eligible(row(mode, MdbxSourceType.LOCAL_INTERNAL)))

@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">More than one Drive item has this name. Rename a duplicate in Drive and retry.</string>
+    <string name="drive_conditional_unavailable">Drive could not confirm safe replacement. The remote database was left unchanged.</string>
+    <string name="drive_oauth_setup">Google sign-in is not configured for this app signature (code 10).</string>
+    <string name="drive_visible_files">Shows files Monica created or that you shared with Monica through Google Drive.</string>
+</resources>

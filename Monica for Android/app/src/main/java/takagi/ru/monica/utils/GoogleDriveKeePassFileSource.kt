@@ -1,449 +1,73 @@
 package takagi.ru.monica.utils
 
-import takagi.ru.monica.keepass.KeePassSourceChangedException
-
-import takagi.ru.monica.R
-
 import android.content.Context
-import android.net.Uri
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import takagi.ru.monica.data.KeepassRemoteSource
-import takagi.ru.monica.keepass.KeePassRemoteVersionPolicy
 import java.io.IOException
-import java.time.Instant
 import java.util.Locale
-
-@Serializable
-private data class GoogleDriveFileDto(
-    val id: String,
-    val name: String,
-    val mimeType: String? = null,
-    val size: String? = null,
-    val version: String? = null,
-    val md5Checksum: String? = null,
-    val modifiedTime: String? = null,
-    val parents: List<String> = emptyList()
-)
-
-@Serializable
-private data class GoogleDriveFileListResponseDto(
-    val files: List<GoogleDriveFileDto> = emptyList(),
-    val nextPageToken: String? = null
-)
-
-@Serializable
-private data class GoogleDriveCreateMetadata(
-    val name: String,
-    val mimeType: String? = null,
-    val parents: List<String>? = null
-)
+import takagi.ru.monica.R
+import takagi.ru.monica.data.KeepassRemoteSource
+import takagi.ru.monica.keepass.KeePassSourceChangedException
 
 class GoogleDriveKeePassFileSource(
     context: Context,
-    private val accountIdentifier: String,
+    accountIdentifier: String,
     private val itemId: String? = null,
-    private val remotePath: String? = null
+    remotePath: String? = null,
 ) : KeePassFileSource {
     private val strings = AppLocaleStringResolver(context)
-    private val appContext = context.applicationContext
-    private val authManager = GoogleDriveAuthManager(appContext)
-    private val normalizedRemotePath = normalizeOptionalRemotePath(remotePath)
-    private val json = Json { ignoreUnknownKeys = true }
-    private val httpClient = OkHttpClient()
+    private val files = GoogleDriveFiles(context, accountIdentifier)
+    private val path = normalizeOptionalRemotePath(remotePath)
 
-    override suspend fun stat(): FileSourceStat = withContext(Dispatchers.IO) {
-        resolveFileItem().toStat()
-    }
-
-    override suspend fun read(): ByteArray = withContext(Dispatchers.IO) {
-        val fileId = resolveFileItem().id
-        executeBytesRequest(
-            absoluteUrl = "$DRIVE_API_BASE/files/${Uri.encode(fileId)}?alt=media",
-            accessToken = requireAccessToken()
-        )
-    }
-
-    override suspend fun write(
-        bytes: ByteArray,
-        expectedVersion: String?
-    ): FileSourceWriteResult = withContext(Dispatchers.IO) {
-        val fileItem = resolveFileItem()
-        if (!KeePassRemoteVersionPolicy.matches(
-                expected = expectedVersion,
-                versionToken = fileItem.version,
-                etag = fileItem.md5Checksum
-            )
-        ) {
-            throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+    private suspend fun resolve(path: String, id: String?): DriveItem {
+        if (!id.isNullOrBlank()) return files.metadata(id)
+        if (path.isBlank()) return files.metadata("root")
+        var parent = "root"
+        var item: DriveItem? = null
+        for (part in path.split('/')) {
+            if (item?.folder == false) throw IOException(strings.get(R.string.cloud_message_target_directory_invalid))
+            item = files.child(parent,part) ?: throw IOException(strings.get(R.string.cloud_message_remote_file_missing,path))
+            parent = item.id
         }
-        val payload = executeJsonRequest(
-            absoluteUrl = "$DRIVE_UPLOAD_BASE/files/${Uri.encode(fileItem.id)}?uploadType=media&fields=$FILE_FIELDS",
-            accessToken = requireAccessToken(),
-            method = "PATCH",
-            body = bytes,
-            expectedStatusCodes = setOf(200)
-        )
-        json.decodeFromString<GoogleDriveFileDto>(payload).toWriteResult()
+        return requireNotNull(item)
     }
-
-    override suspend fun listChildren(): List<FileSourceEntry> = withContext(Dispatchers.IO) {
-        val currentItem = runCatching { resolveFileItem() }.getOrNull()
-        val targetId = when {
-            currentItem == null -> null
-            currentItem.isDirectory() -> currentItem.id
-            else -> currentItem.parents.firstOrNull()
-        }
-        val targetPath = when {
-            currentItem == null -> normalizedRemotePath
-            currentItem.isDirectory() -> normalizedRemotePath
-            else -> parentPathOf(normalizedRemotePath, strings = strings)
-        }
-        listDirectory(targetPath, targetId)
+    private suspend fun directory(path: String,id: String?): String {
+        if (!id.isNullOrBlank()) return id
+        if (path.isBlank()) return "root"
+        return resolve(path,null).takeIf { it.folder }?.id ?: throw IOException(strings.get(R.string.cloud_message_target_directory_invalid))
     }
-
-    override suspend fun createFile(name: String): FileSourceEntry = withContext(Dispatchers.IO) {
-        createFileInDirectory(
-            parentPath = parentPathOf(normalizedRemotePath, strings = strings),
-            name = name
-        )
+    private fun DriveItem.entry(parent: String) = FileSourceEntry(id=id,name=name,
+        path=if (parent.isEmpty()) name else "$parent/$name", isDirectory=folder,versionToken=version,lastModified=modified,sizeBytes=size)
+    override suspend fun stat(): FileSourceStat = resolve(path,itemId).let {
+        FileSourceStat(versionToken=it.version,lastModified=it.modified,sizeBytes=it.size,remoteId=it.id,isDirectory=it.folder,displayName=it.name)
     }
-
-    override suspend fun testConnection(): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            if (itemId != null || normalizedRemotePath.isNotBlank()) {
-                val item = resolveFileItem()
-                if (item.isDirectory()) {
-                    listDirectory(
-                        directoryPath = normalizedRemotePath,
-                        directoryId = item.id
-                    )
-                } else {
-                    stat()
-                }
-            } else {
-                listDirectory("", null)
-            }
-            Unit
+    override suspend fun read(): ByteArray = files.bytes(itemId ?: resolve(path,null).id)
+    override suspend fun write(bytes: ByteArray,expectedVersion: String?): FileSourceWriteResult {
+        if (expectedVersion.isNullOrBlank()) throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+        return files.replace(itemId ?: resolve(path,null).id,expectedVersion,bytes).let {
+            FileSourceWriteResult(versionToken=it.version,lastModified=it.modified,remoteId=it.id)
         }
     }
-
-    suspend fun listDirectory(
-        directoryPath: String? = null,
-        directoryId: String? = null
-    ): List<FileSourceEntry> = withContext(Dispatchers.IO) {
-        val normalizedDirectoryPath = normalizeOptionalRemotePath(directoryPath)
-        val resolvedDirectoryId = resolveDirectoryId(normalizedDirectoryPath, directoryId)
-        val files = mutableListOf<GoogleDriveFileDto>()
-        var pageToken: String? = null
-        do {
-            val encodedQ = Uri.encode("'$resolvedDirectoryId' in parents and trashed = false")
-            val url = buildString {
-                append("$DRIVE_API_BASE/files")
-                append("?q=$encodedQ")
-                append("&fields=nextPageToken,files($FILE_FIELDS)")
-                append("&pageSize=1000")
-                pageToken?.let { append("&pageToken=${Uri.encode(it)}") }
-            }
-            val payload = executeJsonRequest(
-                absoluteUrl = url,
-                accessToken = requireAccessToken()
-            )
-            val response = json.decodeFromString<GoogleDriveFileListResponseDto>(payload)
-            files += response.files
-            pageToken = response.nextPageToken
-        } while (!pageToken.isNullOrBlank())
-
-        files.map { item ->
-            FileSourceEntry(
-                id = item.id,
-                name = item.name,
-                path = buildChildPath(normalizedDirectoryPath, item.name, strings = strings),
-                isDirectory = item.isDirectory(),
-                versionToken = item.versionToken(),
-                lastModified = item.modifiedTime?.toEpochMillis(),
-                sizeBytes = item.size?.toLongOrNull()
-            )
-        }.sortedWith(
-            compareBy<FileSourceEntry> { !it.isDirectory }
-                .thenBy { it.name.lowercase(Locale.ROOT) }
-        )
+    override suspend fun listChildren(): List<FileSourceEntry> {
+        if (path.isBlank() && itemId == null) return listDirectory()
+        val item = resolve(path,itemId)
+        return if (item.folder) listDirectory(path,item.id) else listDirectory(parentPathOf(path,strings),
+            item.parents.singleOrNull() ?: throw IOException(strings.get(R.string.cloud_message_remote_directory_unavailable)))
     }
-
-    suspend fun createDirectory(
-        parentPath: String?,
-        name: String,
-        parentId: String? = null
-    ): FileSourceEntry = withContext(Dispatchers.IO) {
-        val normalizedParentPath = normalizeOptionalRemotePath(parentPath)
-        val resolvedParentId = resolveDirectoryId(normalizedParentPath, parentId)
-        ensureChildDoesNotExist(resolvedParentId, name)
-        val metadata = GoogleDriveCreateMetadata(
-            name = name.trim(),
-            mimeType = FOLDER_MIME_TYPE,
-            parents = if (resolvedParentId == ROOT_ID) null else listOf(resolvedParentId)
-        )
-        val payload = executeJsonRequest(
-            absoluteUrl = "$DRIVE_API_BASE/files?fields=$FILE_FIELDS",
-            accessToken = requireAccessToken(),
-            method = "POST",
-            body = json.encodeToString(GoogleDriveCreateMetadata.serializer(), metadata).encodeToByteArray(),
-            contentType = "application/json; charset=utf-8",
-            expectedStatusCodes = setOf(200)
-        )
-        val item = json.decodeFromString<GoogleDriveFileDto>(payload)
-        FileSourceEntry(
-            id = item.id,
-            name = item.name,
-            path = buildChildPath(normalizedParentPath, item.name, strings = strings),
-            isDirectory = true,
-            versionToken = item.versionToken(),
-            lastModified = item.modifiedTime?.toEpochMillis(),
-            sizeBytes = item.size?.toLongOrNull()
-        )
+    override suspend fun createFile(name: String) = createFileInDirectory(parentPathOf(path,strings),name)
+    override suspend fun testConnection() = runCatching { if (itemId != null || path.isNotBlank()) stat() else files.metadata("root"); Unit }
+    suspend fun listDirectory(directoryPath: String? = null,directoryId: String? = null): List<FileSourceEntry> {
+        val parent = normalizeOptionalRemotePath(directoryPath)
+        return files.list(directory(parent,directoryId)).filter { '/' !in it.name && '\\' !in it.name }.map { it.entry(parent) }
+            .sortedWith(compareBy<FileSourceEntry> { !it.isDirectory }.thenBy { it.name.lowercase(Locale.ROOT) })
     }
-
-    suspend fun createFileInDirectory(
-        parentPath: String?,
-        name: String,
-        bytes: ByteArray = ByteArray(0),
-        parentId: String? = null
-    ): FileSourceEntry = withContext(Dispatchers.IO) {
-        val normalizedParentPath = normalizeOptionalRemotePath(parentPath)
-        val resolvedParentId = resolveDirectoryId(normalizedParentPath, parentId)
-        ensureChildDoesNotExist(resolvedParentId, name)
-
-        val metadata = GoogleDriveCreateMetadata(
-            name = name.trim(),
-            parents = if (resolvedParentId == ROOT_ID) null else listOf(resolvedParentId)
-        )
-        val boundary = "----MonicaGoogleDrive${System.currentTimeMillis()}"
-        val metadataBytes = json.encodeToString(GoogleDriveCreateMetadata.serializer(), metadata).encodeToByteArray()
-        val multipartBody = buildMultipartBody(boundary, metadataBytes, bytes)
-        val payload = executeJsonRequest(
-            absoluteUrl = "$DRIVE_UPLOAD_BASE/files?uploadType=multipart&fields=$FILE_FIELDS",
-            accessToken = requireAccessToken(),
-            method = "POST",
-            body = multipartBody,
-            contentType = "multipart/related; boundary=$boundary",
-            expectedStatusCodes = setOf(200)
-        )
-        val item = json.decodeFromString<GoogleDriveFileDto>(payload)
-        FileSourceEntry(
-            id = item.id,
-            name = item.name,
-            path = buildChildPath(normalizedParentPath, item.name, strings = strings),
-            isDirectory = false,
-            versionToken = item.versionToken(),
-            lastModified = item.modifiedTime?.toEpochMillis(),
-            sizeBytes = item.size?.toLongOrNull() ?: bytes.size.toLong()
-        )
+    suspend fun createDirectory(parentPath: String?,name: String,parentId: String? = null): FileSourceEntry {
+        val parent = normalizeOptionalRemotePath(parentPath)
+        return files.folder(directory(parent,parentId),name.trim()).entry(parent)
     }
-
-    private suspend fun resolveFileItem(): GoogleDriveFileDto {
-        return itemId?.takeIf { it.isNotBlank() }
-            ?.let { resolveItemById(it) }
-            ?: resolveItemByPath(normalizedRemotePath)
+    suspend fun createFileInDirectory(parentPath: String?,name: String,bytes: ByteArray = byteArrayOf(),parentId: String? = null): FileSourceEntry {
+        val parent = normalizeOptionalRemotePath(parentPath)
+        return files.create(directory(parent,parentId),name.trim(),bytes).entry(parent)
     }
-
-    private suspend fun resolveItemById(resolvedItemId: String): GoogleDriveFileDto {
-        val payload = executeJsonRequest(
-            absoluteUrl = "$DRIVE_API_BASE/files/${Uri.encode(resolvedItemId)}?fields=$FILE_FIELDS",
-            accessToken = requireAccessToken()
-        )
-        return json.decodeFromString(payload)
-    }
-
-    private suspend fun resolveItemByPath(path: String): GoogleDriveFileDto {
-        if (path.isBlank()) {
-            return GoogleDriveFileDto(
-                id = ROOT_ID,
-                name = ROOT_ID,
-                mimeType = FOLDER_MIME_TYPE
-            )
-        }
-
-        var currentParentId = ROOT_ID
-        var currentPath = ""
-        path.split('/')
-            .filter { it.isNotBlank() }
-            .forEachIndexed { index, segment ->
-                val child = findChildByName(
-                    parentId = currentParentId,
-                    name = segment
-                ) ?: throw IOException(strings.get(R.string.cloud_message_remote_file_missing, path))
-                val isLast = index == path.split('/').filter { it.isNotBlank() }.lastIndex
-                if (!isLast && !child.isDirectory()) {
-                    throw IOException(strings.get(R.string.cloud_message_not_directory, "$currentPath/$segment"))
-                }
-                currentParentId = child.id
-                currentPath = buildChildPath(currentPath, segment, strings = strings)
-            }
-        return resolveItemById(currentParentId)
-    }
-
-    private suspend fun findChildByName(
-        parentId: String,
-        name: String
-    ): GoogleDriveFileDto? {
-        val escapedName = escapeQueryValue(name.trim())
-        val q = "'$parentId' in parents and name = '$escapedName' and trashed = false"
-        val payload = executeJsonRequest(
-            absoluteUrl = "$DRIVE_API_BASE/files?q=${Uri.encode(q)}&fields=files($FILE_FIELDS)&pageSize=10",
-            accessToken = requireAccessToken()
-        )
-        return json.decodeFromString<GoogleDriveFileListResponseDto>(payload).files.firstOrNull()
-    }
-
-    private suspend fun ensureChildDoesNotExist(parentId: String, name: String) {
-        if (findChildByName(parentId, name) != null) {
-            throw IOException(strings.get(R.string.cloud_message_item_exists))
-        }
-    }
-
-    private suspend fun resolveDirectoryId(parentPath: String, parentId: String?): String {
-        if (!parentId.isNullOrBlank()) {
-            return parentId
-        }
-        if (parentPath.isBlank()) {
-            return ROOT_ID
-        }
-        val item = resolveItemByPath(parentPath)
-        if (!item.isDirectory()) {
-            throw IOException(strings.get(R.string.cloud_message_target_directory_invalid))
-        }
-        return item.id
-    }
-
-    private suspend fun requireAccessToken(): String {
-        return authManager.acquireAccessToken(accountIdentifier).accessToken
-            ?: throw IOException(strings.get(R.string.cloud_message_provider_token_missing, "Google Drive"))
-    }
-
-    private suspend fun executeJsonRequest(
-        absoluteUrl: String,
-        accessToken: String,
-        method: String = "GET",
-        body: ByteArray? = null,
-        contentType: String = "application/octet-stream",
-        expectedStatusCodes: Set<Int> = setOf(200)
-    ): String {
-        val requestBody = body?.toRequestBody(contentType.toMediaType())
-        val request = Request.Builder()
-            .url(absoluteUrl)
-            .header("Authorization", "Bearer $accessToken")
-            .method(method, requestBody)
-            .build()
-        httpClient.newCall(request).execute().use { response ->
-            val responseBody = response.body?.string().orEmpty()
-            if (response.code !in expectedStatusCodes) {
-                if (response.code == 401) {
-                    runCatching { authManager.clearAccessToken(accessToken) }
-                }
-                throw IOException(
-                    responseBody.ifBlank { strings.get(R.string.cloud_message_request_http, "Google Drive", response.code) }
-                )
-            }
-            return responseBody
-        }
-    }
-
-    private suspend fun executeBytesRequest(
-        absoluteUrl: String,
-        accessToken: String
-    ): ByteArray {
-        val request = Request.Builder()
-            .url(absoluteUrl)
-            .header("Authorization", "Bearer $accessToken")
-            .get()
-            .build()
-        httpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                if (response.code == 401) {
-                    runCatching { authManager.clearAccessToken(accessToken) }
-                }
-                throw IOException(response.body?.string().orEmpty().ifBlank {
-                    strings.get(R.string.cloud_message_download_http, "Google Drive", response.code)
-                })
-            }
-            return response.body?.bytes() ?: throw IOException(strings.get(R.string.cloud_message_provider_empty_content, "Google Drive"))
-        }
-    }
-
-    private fun buildMultipartBody(
-        boundary: String,
-        metadataBytes: ByteArray,
-        fileBytes: ByteArray
-    ): ByteArray {
-        val lineBreak = "\r\n"
-        val header = buildString {
-            append("--").append(boundary).append(lineBreak)
-            append("Content-Type: application/json; charset=UTF-8").append(lineBreak).append(lineBreak)
-        }.encodeToByteArray()
-        val middle = buildString {
-            append(lineBreak)
-            append("--").append(boundary).append(lineBreak)
-            append("Content-Type: application/octet-stream").append(lineBreak).append(lineBreak)
-        }.encodeToByteArray()
-        val footer = buildString {
-            append(lineBreak)
-            append("--").append(boundary).append("--")
-        }.encodeToByteArray()
-        return ByteArray(header.size + metadataBytes.size + middle.size + fileBytes.size + footer.size).also { buffer ->
-            var offset = 0
-            header.copyInto(buffer, offset)
-            offset += header.size
-            metadataBytes.copyInto(buffer, offset)
-            offset += metadataBytes.size
-            middle.copyInto(buffer, offset)
-            offset += middle.size
-            fileBytes.copyInto(buffer, offset)
-            offset += fileBytes.size
-            footer.copyInto(buffer, offset)
-        }
-    }
-
-    private fun GoogleDriveFileDto.isDirectory(): Boolean = mimeType == FOLDER_MIME_TYPE
-
-    private fun GoogleDriveFileDto.versionToken(): String? = version ?: md5Checksum
-
-    private fun GoogleDriveFileDto.toStat(): FileSourceStat {
-        return FileSourceStat(
-            versionToken = versionToken(),
-            etag = md5Checksum,
-            lastModified = modifiedTime?.toEpochMillis(),
-            sizeBytes = size?.toLongOrNull(),
-            isDirectory = isDirectory(),
-            displayName = name
-        )
-    }
-
-    private fun GoogleDriveFileDto.toWriteResult(): FileSourceWriteResult {
-        return FileSourceWriteResult(
-            versionToken = versionToken(),
-            etag = md5Checksum,
-            lastModified = modifiedTime?.toEpochMillis()
-        )
-    }
-
-    private fun escapeQueryValue(value: String): String {
-        return value.replace("\\", "\\\\").replace("'", "\\'")
-    }
-
     companion object {
-        private const val DRIVE_API_BASE = "https://www.googleapis.com/drive/v3"
-        private const val DRIVE_UPLOAD_BASE = "https://www.googleapis.com/upload/drive/v3"
-        private const val FILE_FIELDS = "id,name,mimeType,modifiedTime,md5Checksum,size,version,parents"
-        private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
-        private const val ROOT_ID = "root"
-
         internal fun normalizeRemotePath(remotePath: String, strings: StringResolver): String {
             val normalized = remotePath
                 .trim()
@@ -483,8 +107,6 @@ class GoogleDriveKeePassFileSource(
         }
     }
 }
-
-private fun String.toEpochMillis(): Long? = runCatching { Instant.parse(this).toEpochMilli() }.getOrNull()
 
 object GoogleDriveKeePassSupport {
     fun createFileSource(

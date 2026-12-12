@@ -720,6 +720,7 @@ internal class Mdbx2VaultSessionExecutor(
                 } else publishExternal(database, file, localVault, beforeMutation)
             }
             MdbxSourceType.REMOTE_WEBDAV,
+            MdbxSourceType.REMOTE_GOOGLE_DRIVE,
             MdbxSourceType.REMOTE_ONEDRIVE -> {
                 databaseDao.updateSyncStatus(database.id, MdbxSyncStatus.PENDING_UPLOAD.name, null)
                 // Scheduling failure must not turn a committed local edit into a failed save.
@@ -882,6 +883,7 @@ internal class Mdbx2VaultSessionExecutor(
             MdbxSourceType.LOCAL_INTERNAL,
             MdbxSourceType.LOCAL_EXTERNAL,
             MdbxSourceType.REMOTE_WEBDAV,
+            MdbxSourceType.REMOTE_GOOGLE_DRIVE,
             MdbxSourceType.REMOTE_ONEDRIVE
         )
 

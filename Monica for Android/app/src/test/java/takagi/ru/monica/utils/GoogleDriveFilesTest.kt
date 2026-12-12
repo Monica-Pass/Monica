@@ -1,0 +1,115 @@
+package takagi.ru.monica.utils
+
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.*
+import okhttp3.mockwebserver.*
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.rules.TemporaryFolder
+import takagi.ru.monica.keepass.KeePassSourceChangedException
+
+class GoogleDriveFilesTest {
+    @get:Rule val dir = TemporaryFolder()
+    private lateinit var server: MockWebServer
+    private lateinit var files: GoogleDriveFiles
+    private var generation = 0
+    private val strings = StringResolver { id,_ -> id.toString() }
+    private fun reply(data: String) = MockResponse().setBody(data)
+    private fun code(status: Int) = MockResponse().setResponseCode(status)
+    private fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun item(id: String,bytes: ByteArray,version: Int=1) = """{"id":"$id","name":"vault.kdbx","size":"${bytes.size}","version":"$version","sha256Checksum":"${digest(bytes)}"}"""
+    @Before fun start() {
+        server = MockWebServer().also { it.start() }
+        files = GoogleDriveFiles("test",strings,{ "test-$generation" },{ check(it == "test-$generation"); generation++ },server.url("/"))
+    }
+    @After fun stop() { server.shutdown() }
+
+    @Test fun ambiguousNamesAcrossPagesAndIncompleteSearchNeverMeanAbsent() = runBlocking {
+        server.enqueue(reply("""{"files":[{"id":"a","name":"a'b"}],"nextPageToken":"two"}"""))
+        server.enqueue(reply("""{"files":[{"id":"b","name":"a'b"}]}"""))
+        assertTrue(runCatching { files.child("root","a'b") }.isFailure)
+        assertTrue(server.takeRequest().requestUrl!!.queryParameter("q")!!.contains("a\\'b"))
+        assertEquals("two",server.takeRequest().requestUrl!!.queryParameter("pageToken"))
+        server.enqueue(reply("""{"files":[],"incompleteSearch":true}""")); assertTrue(runCatching { files.child("root","x") }.isFailure)
+        server.enqueue(code(403)); assertEquals(403,(runCatching { files.child("root","x") }.exceptionOrNull() as GoogleDriveHttpException).statusCode)
+    }
+
+    @Test fun onlyOneExplicit401RenewsThePinnedToken() = runBlocking {
+        repeat(2) { server.enqueue(code(401)) }
+        assertEquals(401,(runCatching { files.list() }.exceptionOrNull() as GoogleDriveHttpException).statusCode)
+        assertEquals("Bearer test-0",server.takeRequest().getHeader("Authorization")); assertEquals("Bearer test-1",server.takeRequest().getHeader("Authorization")); assertEquals(1,generation)
+    }
+
+    @Test fun uploadSessionCannotRedirectBearerOrContentToAnotherHost() = runBlocking {
+        val external = MockWebServer().also { it.start() }
+        try {
+            server.enqueue(reply("""{"files":[]}"""));server.enqueue(reply("""{"ids":["newid"]}"""));server.enqueue(code(200).setHeader("Location",external.url("/upload/drive/v3/files")))
+            assertTrue(runCatching { files.create("root","vault.kdbx",byteArrayOf(42)) }.isFailure)
+            assertEquals(0,external.requestCount);assertEquals(3,server.requestCount)
+        } finally { external.shutdown() }
+    }
+
+    @Test fun truncatedCorruptOrChangedDownloadsPreserveOldDestination() = runBlocking {
+        val dest = dir.newFile().apply { writeText("original") };val data="expected bytes".toByteArray()
+        server.enqueue(reply(item("id",data))); server.enqueue(reply("wrong"))
+        assertTrue(runCatching { files.download("id",dest) }.isFailure);assertEquals("original",dest.readText())
+        server.enqueue(reply(item("id",data))); server.enqueue(reply(String(data)));server.enqueue(reply(item("id",data,2)))
+        assertTrue(runCatching { files.download("id",dest) }.isFailure);assertEquals("original",dest.readText())
+        server.enqueue(reply(item("id",data))); server.enqueue(reply(String(data)));server.enqueue(reply(item("id",data)))
+        files.download("id",dest);assertArrayEquals(data,dest.readBytes())
+    }
+
+    @Test fun cancellingInFlightDownloadKeepsDestinationAndRemovesTemporaryFile() = runBlocking {
+        val dest = dir.newFile().apply { writeText("original") }
+        val bytes = ByteArray(131072) { 42 }
+        server.enqueue(reply(item("id", bytes)))
+        server.enqueue(MockResponse().setBody(okio.Buffer().write(bytes)).throttleBody(1024,50,TimeUnit.MILLISECONDS))
+        val work = launch(Dispatchers.IO) { files.download("id", dest) }
+        repeat(2) { assertNotNull(server.takeRequest(5,TimeUnit.SECONDS)) }
+        work.cancelAndJoin()
+        assertEquals("original",dest.readText())
+        assertEquals(listOf(dest),dir.root.listFiles()!!.toList())
+    }
+
+    /** A server which silently ignores a stale validator must never receive an update to the vault. */
+    private inner class Drive(val ignoresCondition: Boolean=false,val race: Boolean=false) : Dispatcher() {
+        var probe: ByteArray? = null; var probeRev=1; var vaultRev=4;var vaultBytes="original".toByteArray(); var writes=0; var trashed=false
+        override fun dispatch(request: RecordedRequest): MockResponse {
+            val target=request.requestUrl!!;val path=target.encodedPath
+            fun validator(id:String,v:Int) = reply("""{"id":"$id","etag":"\"$v\"","version":"$v"}""")
+            return when {
+                path=="/drive/v3/files" -> reply("""{"files":[${probe?.let { item("probe",it,probeRev) }.orEmpty()}]}""")
+                path.endsWith("/generateIds") -> reply("""{"ids":["probe"]}""")
+                path=="/upload/drive/v3/files" -> code(200).setHeader("Location",server.url("/upload/drive/v3/session"))
+                path.endsWith("/session") -> {probe=request.body.readByteArray();reply(item("probe",probe!!))}
+                path=="/drive/v2/files/probe" -> validator("probe",probeRev)
+                path=="/drive/v2/files/vault" -> validator("vault",vaultRev)
+                path=="/upload/drive/v2/files/probe" -> if (!ignoresCondition && request.getHeader("If-Match")!="\"$probeRev\"") code(412) else {
+                    probeRev++;probe=request.body.readByteArray();reply("""{"id":"probe","version":"$probeRev"}""")}
+                path=="/drive/v3/files/probe" && request.method=="PATCH" -> {trashed=true;reply("""{"id":"probe"}""")}
+                path=="/drive/v3/files/probe" -> MockResponse().setBody(okio.Buffer().write(probe!!))
+                path=="/upload/drive/v2/files/vault" -> {writes++; if(race){vaultRev++;vaultBytes="other client".toByteArray()}
+                    if(request.getHeader("If-Match")!="\"$vaultRev\"") code(412) else {vaultBytes=request.body.readByteArray();vaultRev++;reply("""{"id":"vault","version":"$vaultRev"}""")} }
+                path=="/drive/v3/files/vault" -> reply(item("vault",vaultBytes,vaultRev))
+                else -> code(500)
+            }
+        }
+    }
+    @Test fun unsafeProviderOnlyChangesTheDisposableProbe() = runBlocking {
+        val remote=Drive(ignoresCondition=true);server.dispatcher=remote
+        repeat(2) { assertTrue(runCatching { files.replace("vault","4",byteArrayOf(9)) }.isFailure) }
+        assertTrue(remote.trashed);assertEquals(0,remote.writes);assertEquals("original",String(remote.vaultBytes))
+    }
+    @Test fun interveningWriteWinsAndIsNeverRetriedUnconditionally() = runBlocking {
+        val remote=Drive(race=true);server.dispatcher=remote
+        assertTrue(runCatching { files.replace("vault","4",byteArrayOf(9)) }.exceptionOrNull() is KeePassSourceChangedException)
+        assertEquals(1,remote.writes);assertEquals("other client",String(remote.vaultBytes));assertTrue(remote.trashed)
+    }
+    @Test fun safeProviderAcceptsOnlyMatchingGenerationAndVerifiesWrittenBytes() = runBlocking {
+        val remote=Drive();server.dispatcher=remote
+        assertEquals("5",files.replace("vault","4",byteArrayOf(9)).version);assertArrayEquals(byteArrayOf(9),remote.vaultBytes)
+        assertTrue(runCatching { files.replace("vault","4",byteArrayOf(8)) }.exceptionOrNull() is KeePassSourceChangedException)
+        assertEquals(1,remote.writes);assertTrue(remote.trashed)
+    }
+}

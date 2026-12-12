@@ -235,25 +235,46 @@ class MdbxLayoutReachabilityTest {
     }
 
     @Test
-    fun realManagerRoutesAllSixCreateOpenActionsToTheirStorageSource() {
+    fun realManagerRoutesAllEightCreateOpenActionsToTheirStorageSource() {
         Fixture().use { fixture ->
             show(shell = false) {
                 MdbxManagerScreen(
                     fixture.model, onNavigateBack = { events += "exit" },
                     onNavigateToLocalCreate = { events += "local:create" }, onNavigateToLocalOpen = { events += "local:open" },
                     onNavigateToWebDavCreate = { events += "webdav:create" }, onNavigateToWebDavOpen = { events += "webdav:open" },
-                    onNavigateToOneDriveCreate = { events += "onedrive:create" }, onNavigateToOneDriveOpen = { events += "onedrive:open" }
+                    onNavigateToOneDriveCreate = { events += "onedrive:create" }, onNavigateToOneDriveOpen = { events += "onedrive:open" },
+                    onNavigateToGoogleDriveCreate = { events += "google:create" }, onNavigateToGoogleDriveOpen = { events += "google:open" }
                 )
             }
-            listOf(label(R.string.mdbx_ui_local_databases), "WebDAV", "OneDrive").forEach { title ->
-                compose.onNodeWithTag("mdbx_filter_" + when (title) { "WebDAV" -> "webdav"; "OneDrive" -> "onedrive"; else -> "local" }).performClick()
+            listOf(label(R.string.mdbx_ui_local_databases), "WebDAV", "OneDrive", "Google Drive").forEach { title ->
+                compose.onNodeWithTag("mdbx_filter_" + when (title) { "WebDAV" -> "webdav"; "OneDrive" -> "onedrive"; "Google Drive" -> "googledrive"; else -> "local" }).performScrollTo().performClick()
                 compose.onAllNodesWithTag("mdbx_open_database").assertCountEquals(1)
                 compose.onAllNodesWithTag("mdbx_create_database").assertCountEquals(1)
                 compose.onNodeWithTag("mdbx_open_database").assertIsDisplayed().performClick()
                 compose.onNodeWithTag("mdbx_create_database").assertIsDisplayed().performClick()
-                compose.onNodeWithTag("mdbx_filter_all").performClick()
+                compose.onNodeWithTag("mdbx_filter_all").performScrollTo().performClick()
             }
-            compose.runOnIdle { assertEquals(listOf("local:open", "local:create", "webdav:open", "webdav:create", "onedrive:open", "onedrive:create"), events) }
+            compose.runOnIdle { assertEquals(listOf("local:open", "local:create", "webdav:open", "webdav:create", "onedrive:open", "onedrive:create", "google:open", "google:create"), events) }
+        }
+    }
+
+    @Test
+    fun googleCreateAndOpenFormsRequireAnAccountBeforeSubmit() {
+        val create = mutableStateOf(true)
+        Fixture().use { fixture ->
+            show(shell = false) {
+                if (create.value) MdbxOneDriveCreateScreen(fixture.model, google = true) {}
+                else MdbxOneDriveOpenScreen(fixture.model, google = true) {}
+            }
+            for (isCreate in listOf(true, false)) {
+                compose.runOnIdle { create.value = isCreate }
+                compose.onNodeWithText("Google Drive").assertExists()
+                compose.onNodeWithText(label(R.string.keepass_gdrive_sign_in_action)).assertHasClickAction()
+                compose.onNodeWithText(label(R.string.drive_visible_files)).assertExists()
+                val action = label(if (isCreate) R.string.mdbx_create_vault_button else R.string.mdbx_connect_to_remote_vault)
+                compose.onNode(hasText(action) and hasClickAction() and hasAnyAncestor(hasTestTag("mdbx_form_actions")))
+                    .assertIsDisplayed().assertIsNotEnabled()
+            }
         }
     }
 

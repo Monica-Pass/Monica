@@ -861,7 +861,11 @@ class MdbxAndroidIntegrationGuardTest {
         )
         assertTrue(
             "Bitwarden has no first-class payment-account cipher in Monica, so the live upload boundary must reject unsupported item types explicitly.",
-            cipherUploadProcessorSource.contains("else -> return UploadItemResult.Error(\"Unsupported item type: \${item.itemType}\")") &&
+            cipherUploadProcessorSource.substringAfter("internal fun walletRequest(").substringBefore("private fun createTotpCipherRequest(")
+                .contains("else -> null") &&
+                cipherUploadProcessorSource.lines().count {
+                    it.trim() == "?: return UploadItemResult.Error(\"Unsupported item type: \${item.itemType}\")"
+                } == 2 &&
                 !cipherUploadProcessorSource.contains("ItemType.PAYMENT_ACCOUNT ->")
         )
     }

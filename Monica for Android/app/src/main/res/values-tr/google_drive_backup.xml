@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">Google Drive Yedekleme</string>
+    <string name="google_drive_backup_description">Monica verilerini bir Google Drive klasörüne yedekleyin ve buradaki yedekleme dosyalarından geri yükleyin.</string>
+    <string name="google_drive_no_folders">Bu Google Drive dizininde klasör bulunamadı</string>
+    <string name="google_drive_backup_local_changed">Yedek hazırlanırken yerel veriler değişti. Tekrar deneyin.</string>
+</resources>

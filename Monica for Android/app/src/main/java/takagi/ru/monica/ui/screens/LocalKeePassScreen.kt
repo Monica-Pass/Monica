@@ -89,9 +89,6 @@ internal fun LocalKeePassManagementScreen(
     val activeNativeManagerDatabaseId by viewModel.activeNativeManagerDatabaseId.collectAsState()
     val conflictState by viewModel.conflictResolution.state.collectAsStateWithLifecycle()
 
-    val supportedDatabases = remember(allDatabases) {
-        allDatabases.filter { it.isSupportedInManagementUi() }
-    }
     var selectedSource by rememberSaveable { mutableStateOf<KeePassManagementSource?>(null) }
     val listState = rememberLazyListState()
     var createInCloud by remember { mutableStateOf(false) }
@@ -99,6 +96,7 @@ internal fun LocalKeePassManagementScreen(
 
     // 对话框状态
     var showWebDavAttachSheet by remember { mutableStateOf(false) }
+    var showGoogleDriveAttachSheet by remember { mutableStateOf(false) }
     var showOneDriveAttachSheet by remember { mutableStateOf(false) }
     var selectedDatabase by remember { mutableStateOf<LocalKeePassDatabase?>(null) }
     var showDatabaseDetailSheet by remember { mutableStateOf(false) }
@@ -226,6 +224,7 @@ internal fun LocalKeePassManagementScreen(
             KeePassManagementSource.LOCAL -> if (create) onCreateDatabase(fromSheet)
             else filePickerLauncher.launch(arrayOf("*/*"))
             KeePassManagementSource.WEBDAV -> showWebDavAttachSheet = true
+            KeePassManagementSource.GOOGLE_DRIVE -> showGoogleDriveAttachSheet = true
             KeePassManagementSource.ONEDRIVE -> showOneDriveAttachSheet = true
         }
     }
@@ -239,11 +238,11 @@ internal fun LocalKeePassManagementScreen(
     if (operationState != LocalKeePassViewModel.OperationState.Idle) {
         lastStatusState = operationState
     }
-    val hasRemoteDatabases = remember(supportedDatabases) {
-        supportedDatabases.any { it.isRemoteSource() }
+    val hasRemoteDatabases = remember(allDatabases) {
+        allDatabases.any { it.isRemoteSource() }
     }
-    val isAnyRemoteSyncing = remember(supportedDatabases) {
-        supportedDatabases.any { it.isRemoteSource() && it.lastSyncStatus == KeePassSyncStatus.SYNCING }
+    val isAnyRemoteSyncing = remember(allDatabases) {
+        allDatabases.any { it.isRemoteSource() && it.lastSyncStatus == KeePassSyncStatus.SYNCING }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -287,7 +286,7 @@ internal fun LocalKeePassManagementScreen(
                                 containerColor = if (isAnyRemoteSyncing) colors.primaryContainer else databaseManagementCardSurfaceColor(),
                                 contentColor = if (isAnyRemoteSyncing) colors.onPrimaryContainer else colors.onSurface,
                                 onClick = {
-                                    supportedDatabases.filter {
+                                    allDatabases.filter {
                                         it.isRemoteSource() && it.lastSyncStatus != KeePassSyncStatus.SYNCING
                                     }.forEach { viewModel.syncRemoteDatabase(it.id) }
                                 },
@@ -312,7 +311,7 @@ internal fun LocalKeePassManagementScreen(
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     KeePassExpressiveManagementDashboard(
-                        allDatabases = supportedDatabases,
+                        allDatabases = allDatabases,
                         selectedSource = selectedSource,
                         onSelectSource = { selectedSource = it },
                         verificationStates = verificationStates,
@@ -345,47 +344,23 @@ internal fun LocalKeePassManagementScreen(
             }
         }
 
-        val colors = MaterialTheme.colorScheme
-        val localCount = supportedDatabases.count { KeePassManagementSource.LOCAL.contains(it) }
-        val webDavCount = supportedDatabases.count { KeePassManagementSource.WEBDAV.contains(it) }
-        val oneDriveCount = supportedDatabases.count { KeePassManagementSource.ONEDRIVE.contains(it) }
         key(sheetResetToken) {
             DatabaseManagementSourceActionSheetOverlay(
                 visible = sheetVisuallyOpen,
                 interactive = sheetInteractive,
                 title = stringResource(R.string.storage_location),
-                sources = listOf(
+                sources = KeePassManagementSource.entries.map { source ->
                     DatabaseManagementSourceActionItem(
-                        title = stringResource(R.string.mdbx_ui_local_databases),
-                        subtitle = stringResource(R.string.mdbx_ui_database_count, localCount),
-                        icon = Icons.Default.Storage,
-                        iconContainerColor = colors.primaryContainer,
-                        iconContentColor = colors.onPrimaryContainer,
-                        onOpen = { openSource(KeePassManagementSource.LOCAL, create = false, fromSheet = false) },
-                        onCreate = { openSource(KeePassManagementSource.LOCAL, create = true, fromSheet = true) },
-                        testTagPrefix = "keepass_local",
-                    ),
-                    DatabaseManagementSourceActionItem(
-                        title = "WebDAV",
-                        subtitle = stringResource(R.string.mdbx_ui_database_count, webDavCount),
-                        icon = Icons.Default.CloudSync,
-                        iconContainerColor = colors.secondaryContainer,
-                        iconContentColor = colors.onSecondaryContainer,
-                        onOpen = { openSource(KeePassManagementSource.WEBDAV, create = false, fromSheet = false) },
-                        onCreate = { openSource(KeePassManagementSource.WEBDAV, create = true, fromSheet = false) },
-                        testTagPrefix = "keepass_webdav",
-                    ),
-                    DatabaseManagementSourceActionItem(
-                        title = "OneDrive",
-                        subtitle = stringResource(R.string.mdbx_ui_database_count, oneDriveCount),
-                        icon = Icons.Default.Cloud,
-                        iconContainerColor = colors.tertiaryContainer,
-                        iconContentColor = colors.onTertiaryContainer,
-                        onOpen = { openSource(KeePassManagementSource.ONEDRIVE, create = false, fromSheet = false) },
-                        onCreate = { openSource(KeePassManagementSource.ONEDRIVE, create = true, fromSheet = false) },
-                        testTagPrefix = "keepass_onedrive",
-                    ),
-                ),
+                        title = source.title(),
+                        subtitle = stringResource(R.string.mdbx_ui_database_count, allDatabases.count(source::contains)),
+                        icon = source.icon,
+                        iconContainerColor = source.containerColor(),
+                        iconContentColor = contentColorFor(source.containerColor()),
+                        onOpen = { openSource(source, create = false) },
+                        onCreate = { openSource(source, create = true, fromSheet = source == KeePassManagementSource.LOCAL) },
+                        testTagPrefix = "keepass_${source.tag}",
+                    )
+                },
                 onDismiss = { showAddSourceSheet = false },
             )
         }
@@ -451,6 +426,14 @@ internal fun LocalKeePassManagementScreen(
             viewModel = viewModel,
             startWithCreate = createInCloud,
             onDismiss = { showWebDavAttachSheet = false },
+        )
+    }
+
+    if (showGoogleDriveAttachSheet) {
+        KeepassGoogleDriveBrowserBottomSheet(
+            viewModel = viewModel,
+            startWithCreate = createInCloud,
+            onDismiss = { showGoogleDriveAttachSheet = false },
         )
     }
 

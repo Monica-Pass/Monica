@@ -51,6 +51,7 @@
 - **搜索功能** - 快速查找您的密码和信息
 - **分组管理** - 按类型分类管理不同数据
 - **密码库与连接** - 支持 KeePass/KDBX、MDBX 和 Bitwarden/Vaultwarden，具体操作遵循各来源能力
+- **[Google 云端硬盘](docs/development/google-drive.md)** - Android 普通版可以创建和恢复本地数据的加密备份，也可连接 KeePass、MDBX 数据库。列表仅显示 Monica 创建或获准访问的文件。
 - **通行密钥** - 提供 Android 14+ 凭据提供程序入口，兼容范围取决于设备、浏览器与服务
 
 ### 🎨 界面设计

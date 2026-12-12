@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">Google Drive 备份</string>
+    <string name="google_drive_backup_description">把 Monica 数据备份到 Google Drive 文件夹，并从其中的备份文件恢复。</string>
+    <string name="google_drive_no_folders">当前 Google Drive 目录下没有文件夹</string>
+    <string name="google_drive_backup_local_changed">备份期间本地数据已更改。请重新备份。</string>
+</resources>

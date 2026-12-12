@@ -2781,6 +2781,7 @@ class MdbxVaultStore(
                     )
                 }
             }
+            MdbxSourceType.REMOTE_GOOGLE_DRIVE -> error("Legacy MDBX migration cannot overwrite a Google Drive source")
             MdbxSourceType.REMOTE_ONEDRIVE -> {
                 runCatching {
                     checkpointWorkingCopyForFlush(database, workingCopy)
@@ -2819,6 +2820,7 @@ class MdbxVaultStore(
             MdbxSourceType.LOCAL_INTERNAL -> MdbxSyncStatus.LOCAL_ONLY
             MdbxSourceType.LOCAL_EXTERNAL,
             MdbxSourceType.REMOTE_WEBDAV,
+            MdbxSourceType.REMOTE_GOOGLE_DRIVE,
             MdbxSourceType.REMOTE_ONEDRIVE -> MdbxSyncStatus.PENDING_UPLOAD
         }
         databaseDao.updateSyncStatus(database.id, status.name, null)

@@ -193,7 +193,9 @@ fun MdbxManagerScreen(
     onNavigateToWebDavCreate: () -> Unit,
     onNavigateToWebDavOpen: () -> Unit,
     onNavigateToOneDriveCreate: () -> Unit,
-    onNavigateToOneDriveOpen: () -> Unit
+    onNavigateToOneDriveOpen: () -> Unit,
+    onNavigateToGoogleDriveOpen: () -> Unit = {},
+    onNavigateToGoogleDriveCreate: () -> Unit = {},
 ) {
     val strings = rememberScreenStrings()
     val context = LocalContext.current
@@ -215,6 +217,7 @@ fun MdbxManagerScreen(
     val localGridState = rememberLazyGridState()
     val webDavGridState = rememberLazyGridState()
     val oneDriveGridState = rememberLazyGridState()
+    val googleDriveGridState = rememberLazyGridState()
     var showDeleteDialog by remember { mutableStateOf<LocalMdbxDatabase?>(null) }
     var showHealthRepairDeleteVerification by rememberSaveable { mutableStateOf(false) }
 
@@ -241,6 +244,7 @@ fun MdbxManagerScreen(
     val webDavDatabases = remember(databases) {
         databases.filter { it.sourceTypeEnum == MdbxSourceType.REMOTE_WEBDAV }
     }
+    val googleDriveDatabases = remember(databases) { databases.filter { it.sourceTypeEnum == MdbxSourceType.REMOTE_GOOGLE_DRIVE } }
     val oneDriveDatabases = remember(databases) {
         databases.filter { it.sourceTypeEnum == MdbxSourceType.REMOTE_ONEDRIVE }
     }
@@ -585,6 +589,7 @@ fun MdbxManagerScreen(
                                 MdbxManagerSource.LOCAL -> onNavigateToLocalCreate()
                                 MdbxManagerSource.WEBDAV -> onNavigateToWebDavCreate()
                                 MdbxManagerSource.ONEDRIVE -> onNavigateToOneDriveCreate()
+                                MdbxManagerSource.GOOGLE_DRIVE -> onNavigateToGoogleDriveCreate()
                             }
                         },
                         onOpenForSource = { source ->
@@ -592,6 +597,7 @@ fun MdbxManagerScreen(
                                 MdbxManagerSource.LOCAL -> onNavigateToLocalOpen()
                                 MdbxManagerSource.WEBDAV -> onNavigateToWebDavOpen()
                                 MdbxManagerSource.ONEDRIVE -> onNavigateToOneDriveOpen()
+                                MdbxManagerSource.GOOGLE_DRIVE -> onNavigateToGoogleDriveOpen()
                             }
                         },
                         onOpenAddSheet = { showAddSourceSheet = true },
@@ -602,6 +608,7 @@ fun MdbxManagerScreen(
                         MdbxManagerSource.LOCAL -> localDatabases
                         MdbxManagerSource.WEBDAV -> webDavDatabases
                         MdbxManagerSource.ONEDRIVE -> oneDriveDatabases
+                        MdbxManagerSource.GOOGLE_DRIVE -> googleDriveDatabases
                     }
                     MdbxSourceManagementPage(
                         source = current.source,
@@ -613,12 +620,14 @@ fun MdbxManagerScreen(
                             MdbxManagerSource.LOCAL -> localGridState
                             MdbxManagerSource.WEBDAV -> webDavGridState
                             MdbxManagerSource.ONEDRIVE -> oneDriveGridState
+                            MdbxManagerSource.GOOGLE_DRIVE -> googleDriveGridState
                         },
                         onCreateClick = {
                             when (current.source) {
                                 MdbxManagerSource.LOCAL -> onNavigateToLocalCreate()
                                 MdbxManagerSource.WEBDAV -> onNavigateToWebDavCreate()
                                 MdbxManagerSource.ONEDRIVE -> onNavigateToOneDriveCreate()
+                                MdbxManagerSource.GOOGLE_DRIVE -> onNavigateToGoogleDriveCreate()
                             }
                         },
                         onOpenClick = {
@@ -626,6 +635,7 @@ fun MdbxManagerScreen(
                                 MdbxManagerSource.LOCAL -> onNavigateToLocalOpen()
                                 MdbxManagerSource.WEBDAV -> onNavigateToWebDavOpen()
                                 MdbxManagerSource.ONEDRIVE -> onNavigateToOneDriveOpen()
+                                MdbxManagerSource.GOOGLE_DRIVE -> onNavigateToGoogleDriveOpen()
                             }
                         },
                         onOpenDatabase = { db ->
@@ -1011,6 +1021,16 @@ fun MdbxManagerScreen(
                     onCreate = onNavigateToOneDriveCreate,
                     testTagPrefix = "mdbx_onedrive",
                 ),
+                DatabaseManagementSourceActionItem(
+                    title = "Google Drive",
+                    subtitle = strings.get(R.string.mdbx_ui_database_count, googleDriveDatabases.size),
+                    icon = Icons.Default.Cloud,
+                    iconContainerColor = colors.tertiaryContainer,
+                    iconContentColor = colors.onTertiaryContainer,
+                    onOpen = onNavigateToGoogleDriveOpen,
+                    onCreate = onNavigateToGoogleDriveCreate,
+                    testTagPrefix = "mdbx_googledrive",
+                ),
             ),
             onDismiss = { showAddSourceSheet = false },
         )
@@ -1340,7 +1360,7 @@ private fun migrationStageText(strings: StringResolver, stage: MdbxViewModel.Mdb
 internal enum class MdbxManagerSource {
     LOCAL,
     WEBDAV,
-    ONEDRIVE
+    ONEDRIVE, GOOGLE_DRIVE
 }
 
 private fun initialMdbxManagerPage(
@@ -1445,6 +1465,7 @@ private fun MdbxManagerPage.title(strings: StringResolver): String = when (this)
         MdbxManagerSource.LOCAL -> strings.get(R.string.mdbx_ui_local_databases)
         MdbxManagerSource.WEBDAV -> "WebDAV"
         MdbxManagerSource.ONEDRIVE -> "OneDrive"
+        MdbxManagerSource.GOOGLE_DRIVE -> "Google Drive"
     }
     is MdbxManagerPage.Detail -> strings.get(R.string.mdbx_ui_database_information)
     is MdbxManagerPage.Conflict -> strings.get(R.string.mdbx_ui_manager_conflicts_title)
@@ -1486,11 +1507,13 @@ internal fun MdbxExpressiveManagementDashboard(
 ) {
     val strings = rememberScreenStrings()
     val colors = MaterialTheme.colorScheme
+    val googleDriveDatabases = remember(allDatabases) { allDatabases.filter { it.sourceTypeEnum == MdbxSourceType.REMOTE_GOOGLE_DRIVE } }
     val visibleDatabases = when (selectedSource) {
         null -> allDatabases
         MdbxManagerSource.LOCAL -> localDatabases
         MdbxManagerSource.WEBDAV -> webDavDatabases
         MdbxManagerSource.ONEDRIVE -> oneDriveDatabases
+        MdbxManagerSource.GOOGLE_DRIVE -> googleDriveDatabases
     }
 
     var preferredOrder by remember(selectedSource) { mutableStateOf<List<Long>?>(null) }
@@ -1569,6 +1592,13 @@ internal fun MdbxExpressiveManagementDashboard(
             count = oneDriveDatabases.size,
             testTag = "mdbx_filter_onedrive",
         ),
+        DatabaseManagementSourceFilterOption<MdbxManagerSource?>(
+            value = MdbxManagerSource.GOOGLE_DRIVE,
+            label = "Google Drive",
+            icon = Icons.Default.Cloud,
+            count = googleDriveDatabases.size,
+            testTag = "mdbx_filter_googledrive",
+        ),
     )
 
     val renderVaultListItems: LazyListScope.() -> Unit = {
@@ -1588,6 +1618,7 @@ internal fun MdbxExpressiveManagementDashboard(
                         MdbxManagerSource.LOCAL -> strings.get(R.string.mdbx_ui_local_databases)
                         MdbxManagerSource.WEBDAV -> "WebDAV"
                         MdbxManagerSource.ONEDRIVE -> "OneDrive"
+                        MdbxManagerSource.GOOGLE_DRIVE -> "Google Drive"
                     },
                     badgeText = visibleDatabases.size.takeIf { it > 0 }?.toString(),
                 )
@@ -1737,6 +1768,15 @@ internal fun MdbxExpressiveManagementDashboard(
                                 onOpen = { onOpenForSource(MdbxManagerSource.ONEDRIVE) },
                                 onCreate = { onCreateForSource(MdbxManagerSource.ONEDRIVE) },
                             )
+                            MdbxTwoPaneSourceCard(
+                                title = "Google Drive",
+                                count = googleDriveDatabases.size,
+                                icon = Icons.Default.Cloud,
+                                containerColor = colors.tertiaryContainer,
+                                contentColor = colors.onTertiaryContainer,
+                                onOpen = { onOpenForSource(MdbxManagerSource.GOOGLE_DRIVE) },
+                                onCreate = { onCreateForSource(MdbxManagerSource.GOOGLE_DRIVE) },
+                            )
                         }
                     }
                 }
@@ -1872,6 +1912,7 @@ private fun MdbxExpressiveEmptyCard(
                             MdbxManagerSource.LOCAL -> Icons.Default.Storage
                             MdbxManagerSource.WEBDAV -> Icons.Default.CloudSync
                             MdbxManagerSource.ONEDRIVE -> Icons.Default.Cloud
+                            MdbxManagerSource.GOOGLE_DRIVE -> Icons.Default.Cloud
                         },
                         contentDescription = null,
                         modifier = Modifier.size(28.dp),
@@ -1885,6 +1926,7 @@ private fun MdbxExpressiveEmptyCard(
                     MdbxManagerSource.LOCAL -> strings.get(R.string.mdbx_ui_local_databases_empty)
                     MdbxManagerSource.WEBDAV -> strings.get(R.string.mdbx_ui_webdav_databases_empty)
                     MdbxManagerSource.ONEDRIVE -> strings.get(R.string.mdbx_ui_onedrive_databases_empty)
+                    MdbxManagerSource.GOOGLE_DRIVE -> strings.get(R.string.mdbx_no_vaults)
                 },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -1896,6 +1938,7 @@ private fun MdbxExpressiveEmptyCard(
                     MdbxManagerSource.LOCAL -> strings.get(R.string.mdbx_ui_local_empty_description)
                     MdbxManagerSource.WEBDAV -> strings.get(R.string.mdbx_ui_webdav_empty_description)
                     MdbxManagerSource.ONEDRIVE -> strings.get(R.string.mdbx_ui_onedrive_empty_description)
+                    MdbxManagerSource.GOOGLE_DRIVE -> strings.get(R.string.drive_visible_files)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
@@ -2455,6 +2498,7 @@ private fun MdbxSourceEmptyState(source: MdbxManagerSource, modifier: Modifier =
                                 MdbxManagerSource.LOCAL -> Icons.Default.Storage
                                 MdbxManagerSource.WEBDAV -> Icons.Default.CloudSync
                                 MdbxManagerSource.ONEDRIVE -> Icons.Default.Cloud
+                                MdbxManagerSource.GOOGLE_DRIVE -> Icons.Default.Cloud
                             },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -2468,6 +2512,7 @@ private fun MdbxSourceEmptyState(source: MdbxManagerSource, modifier: Modifier =
                             MdbxManagerSource.LOCAL -> R.string.mdbx_ui_local_databases_empty
                             MdbxManagerSource.WEBDAV -> R.string.mdbx_ui_webdav_databases_empty
                             MdbxManagerSource.ONEDRIVE -> R.string.mdbx_ui_onedrive_databases_empty
+                            MdbxManagerSource.GOOGLE_DRIVE -> R.string.mdbx_no_vaults
                         }
                     ),
                     style = MaterialTheme.typography.titleMedium,
@@ -2480,6 +2525,7 @@ private fun MdbxSourceEmptyState(source: MdbxManagerSource, modifier: Modifier =
                             MdbxManagerSource.LOCAL -> R.string.mdbx_ui_local_empty_description
                             MdbxManagerSource.WEBDAV -> R.string.mdbx_ui_webdav_empty_description
                             MdbxManagerSource.ONEDRIVE -> R.string.mdbx_ui_onedrive_empty_description
+                            MdbxManagerSource.GOOGLE_DRIVE -> R.string.drive_visible_files
                         }
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -3798,6 +3844,7 @@ private fun sourceColor(database: LocalMdbxDatabase): Color =
         MdbxSourceType.LOCAL_EXTERNAL -> MaterialTheme.colorScheme.secondary
         MdbxSourceType.REMOTE_WEBDAV -> MaterialTheme.colorScheme.tertiary
         MdbxSourceType.REMOTE_ONEDRIVE -> MaterialTheme.colorScheme.secondary
+        MdbxSourceType.REMOTE_GOOGLE_DRIVE -> MaterialTheme.colorScheme.secondary
     }
 
 private fun sourceIcon(database: LocalMdbxDatabase): ImageVector =
@@ -3806,6 +3853,7 @@ private fun sourceIcon(database: LocalMdbxDatabase): ImageVector =
         MdbxSourceType.LOCAL_EXTERNAL -> Icons.Default.Folder
         MdbxSourceType.REMOTE_WEBDAV -> Icons.Default.CloudSync
         MdbxSourceType.REMOTE_ONEDRIVE -> Icons.Default.Cloud
+        MdbxSourceType.REMOTE_GOOGLE_DRIVE -> Icons.Default.Cloud
     }
 
 private fun mdbxSourceLabel(strings: StringResolver, database: LocalMdbxDatabase): String =
@@ -3814,6 +3862,7 @@ private fun mdbxSourceLabel(strings: StringResolver, database: LocalMdbxDatabase
         MdbxSourceType.LOCAL_EXTERNAL -> strings.get(R.string.mdbx_ui_local_file)
         MdbxSourceType.REMOTE_WEBDAV -> "WebDAV"
         MdbxSourceType.REMOTE_ONEDRIVE -> "OneDrive"
+        MdbxSourceType.REMOTE_GOOGLE_DRIVE -> "Google Drive"
     }
 
 private fun LocalMdbxDatabase.managerSource(): MdbxManagerSource =
@@ -3822,6 +3871,7 @@ private fun LocalMdbxDatabase.managerSource(): MdbxManagerSource =
         MdbxSourceType.LOCAL_EXTERNAL -> MdbxManagerSource.LOCAL
         MdbxSourceType.REMOTE_WEBDAV -> MdbxManagerSource.WEBDAV
         MdbxSourceType.REMOTE_ONEDRIVE -> MdbxManagerSource.ONEDRIVE
+        MdbxSourceType.REMOTE_GOOGLE_DRIVE -> MdbxManagerSource.GOOGLE_DRIVE
     }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -5132,6 +5182,7 @@ private fun LocalMdbxDatabase.displayPath(context: Context, strings: StringResol
                 .ifBlank { raw }
         }
         MdbxSourceType.REMOTE_ONEDRIVE -> "OneDrive · $raw"
+        MdbxSourceType.REMOTE_GOOGLE_DRIVE -> "Google Drive · $raw"
     }
 }
 

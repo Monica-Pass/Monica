@@ -1898,7 +1898,7 @@ class WebDavHelper(
             val steamMaFileBackups = if (preferences.includeAuthenticators) {
                 runCatching { createSteamMaFileBackups(securityManager) }
                     .onFailure { error ->
-                        android.util.Log.w("WebDavHelper", "Failed to prepare Steam maFile backups: ${error.message}")
+                        android.util.Log.w("WebDavHelper", "Failed to prepare Steam maFile backups: ${error.javaClass.simpleName}")
                         incompleteWarning(strings.get(R.string.backup_report_backup_failed, "Steam maFile", error.message ?: strings.get(R.string.import_data_unknown_error)))
                     }
                     .getOrDefault(emptyList())
@@ -2132,7 +2132,7 @@ class WebDavHelper(
                             target.writeText(json.encodeToString(PasswordBackupEntry.serializer(), backup), Charsets.UTF_8)
                             successPasswordCount++
                         } catch (e: Exception) {
-                            android.util.Log.e("WebDavHelper", "导出密码失败: ${password.id}", e)
+                            android.util.Log.e("WebDavHelper", "Password export failed: ${e.javaClass.simpleName}")
                             failedItems.add(FailedItem(
                                 id = password.id,
                                 type = strings.get(R.string.item_type_password),
@@ -2145,7 +2145,7 @@ class WebDavHelper(
                     try {
                         exportPasswordsToCSV(filteredPasswords, passwordsCsvFile, allCustomFieldsMap)
                     } catch (e: Exception) {
-                        android.util.Log.w("WebDavHelper", "CSV backup failed: ${e.message}")
+                        android.util.Log.w("WebDavHelper", "CSV backup failed: ${e.javaClass.simpleName}")
                     }
 
                     try {
@@ -2166,7 +2166,7 @@ class WebDavHelper(
                             )
                         }
                     } catch (e: Exception) {
-                        android.util.Log.w("WebDavHelper", "Password history backup failed: ${e.message}")
+                        android.util.Log.w("WebDavHelper", "Password history backup failed: ${e.javaClass.simpleName}")
                         incompleteWarning(strings.get(R.string.backup_report_backup_failed, strings.get(R.string.password_history_title), e.message ?: strings.get(R.string.import_data_unknown_error)))
                     }
 
@@ -2194,7 +2194,7 @@ class WebDavHelper(
                             )
                         }
                     } catch (e: Exception) {
-                        android.util.Log.w("WebDavHelper", "Category backup failed: ${e.message}")
+                        android.util.Log.w("WebDavHelper", "Category backup failed: ${e.javaClass.simpleName}")
                             incompleteWarning(strings.get(R.string.backup_report_backup_failed, strings.get(R.string.backup_component_settings), e.message ?: strings.get(R.string.import_data_unknown_error)))
                     }
                 }
@@ -2441,7 +2441,7 @@ class WebDavHelper(
                     } catch (e: PasskeyBackupEncryptionRequiredException) {
                         throw e
                     } catch (e: Exception) {
-                        android.util.Log.w("WebDavHelper", "Failed to backup passkeys: ${e.message}")
+                        android.util.Log.w("WebDavHelper", "Failed to backup passkeys: ${e.javaClass.simpleName}")
                         throw e
                     }
                 }
@@ -2519,7 +2519,7 @@ class WebDavHelper(
                             historyJsonFile.writeText(historyJson, Charsets.UTF_8)
                             addFileToZip(zipOut, historyJsonFile, historyJsonFile.name)
                         } catch (e: Exception) {
-                            android.util.Log.w("WebDavHelper", "Failed to export history: ${e.message}")
+                            android.util.Log.w("WebDavHelper", "Failed to export history: ${e.javaClass.simpleName}")
                             incompleteWarning(strings.get(R.string.backup_report_backup_failed, strings.get(R.string.password_history_title), e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
                     }
@@ -2669,7 +2669,7 @@ class WebDavHelper(
                             val totalTrashCount = deletedPasswords.size + deletedSecureItems.size
                             android.util.Log.d("WebDavHelper", "Backup $totalTrashCount trash items (${deletedPasswords.size} passwords, ${deletedSecureItems.size} secure items)")
                         } catch (e: Exception) {
-                            android.util.Log.w("WebDavHelper", "Failed to backup trash: ${e.message}")
+                            android.util.Log.w("WebDavHelper", "Failed to backup trash: ${e.javaClass.simpleName}")
                             incompleteWarning(strings.get(R.string.backup_report_backup_failed, strings.get(R.string.backup_content_trash), e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
                     }
@@ -2764,7 +2764,7 @@ class WebDavHelper(
                                                     val uri = android.net.Uri.parse(kpDb.filePath)
                                                     context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                                                 } catch (e: Exception) {
-                                                    android.util.Log.w("WebDavHelper", "Failed to read external KeePass file: ${e.message}")
+                                                    android.util.Log.w("WebDavHelper", "Failed to read external KeePass file: ${e.javaClass.simpleName}")
                                                     null
                                                 }
                                             }
@@ -2794,7 +2794,7 @@ class WebDavHelper(
                                     } catch (e: KeePassKeyFileBackupUnavailableException) {
                                         throw e
                                     } catch (e: Exception) {
-                                        android.util.Log.w("WebDavHelper", "Failed to backup KeePass database ${kpDb.id}: ${e.message}")
+                                        android.util.Log.w("WebDavHelper", "Failed to backup KeePass database ${kpDb.id}: ${e.javaClass.simpleName}")
                                         incompleteWarning(strings.get(R.string.backup_keepass_failed, kpDb.name))
                                     }
                                 }
@@ -2807,7 +2807,7 @@ class WebDavHelper(
                         } catch (e: KeePassKeyFileBackupUnavailableException) {
                             throw e
                         } catch (e: Exception) {
-                            android.util.Log.w("WebDavHelper", "Failed to backup KeePass databases: ${e.message}")
+                            android.util.Log.w("WebDavHelper", "Failed to backup KeePass databases: ${e.javaClass.simpleName}")
                             incompleteWarning(strings.get(R.string.backup_report_backup_failed, strings.get(R.string.backup_content_local_keepass), e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
                     }
@@ -2891,7 +2891,7 @@ class WebDavHelper(
                             }
                         }
                     } catch (e: Exception) {
-                        android.util.Log.w("WebDavHelper", "Failed to backup attachments: ${e.message}")
+                        android.util.Log.w("WebDavHelper", "Failed to backup attachments: ${e.javaClass.simpleName}")
                         incompleteWarning(strings.get(R.string.backup_report_backup_failed, strings.get(R.string.attachment_section_title), e.message ?: strings.get(R.string.import_data_unknown_error)))
                     }
                 }
@@ -3165,7 +3165,7 @@ class WebDavHelper(
                     }
                 }
             } catch (e: Exception) {
-                android.util.Log.w("WebDavHelper", "Failed to parse imagePaths for item ${item.id}: ${e.message}")
+                android.util.Log.w("WebDavHelper", "Failed to parse imagePaths for item ${item.id}: ${e.javaClass.simpleName}")
             }
         }
         
@@ -3202,7 +3202,7 @@ class WebDavHelper(
                 fileName = file.name
             )
         }.onFailure { error ->
-            android.util.Log.w("WebDavHelper", "Failed to parse Steam maFile ${file.name}: ${error.message}")
+            android.util.Log.w("WebDavHelper", "Failed to parse Steam maFile: ${error.javaClass.simpleName}")
         }.getOrNull()
     }
     
@@ -3408,7 +3408,7 @@ class WebDavHelper(
             detectedMonicaConfigEntries = runCatching {
                 detectMonicaConfigEntries(zipFile)
             }.onFailure { error ->
-                android.util.Log.w("WebDavHelper", "Failed to detect Monica config entries: ${error.message}")
+                android.util.Log.w("WebDavHelper", "Failed to detect Monica config entries: ${error.javaClass.simpleName}")
                 warnings.add(strings.get(R.string.backup_config_detection_failed))
             }.getOrDefault(emptyList())
 
@@ -3450,7 +3450,7 @@ class WebDavHelper(
                             // 防止Zip Slip漏洞
                             val entryName = entry.name.replace('\\', '/').substringAfterLast('/')
                             if (entryName.contains("..")) {
-                                 android.util.Log.w("WebDavHelper", "Skipping unsafe zip entry: ${entry.name}")
+                                 android.util.Log.w("WebDavHelper", "Skipping unsafe zip entry")
                                  entry = zipIn.nextEntry
                                  continue
                             }
@@ -3536,7 +3536,7 @@ class WebDavHelper(
                                 categoryByName[categoryName] = createdCategory
                                 android.util.Log.d("WebDavHelper", "Created category: $categoryName (id=$newId)")
                             } catch (e: Exception) {
-                                android.util.Log.w("WebDavHelper", "Failed to create category $categoryName: ${e.message}")
+                                android.util.Log.w("WebDavHelper", "Failed to create category: ${e.javaClass.simpleName}")
                             }
                         }
 
@@ -3673,7 +3673,7 @@ class WebDavHelper(
                                 restoredPasswordCount = csvPasswords.size
                                 android.util.Log.d("WebDavHelper", "Restored ${csvPasswords.size} passwords from CSV")
                             } catch (e: Exception) {
-                                android.util.Log.e("WebDavHelper", "Failed to import passwords from CSV: ${e.message}")
+                                android.util.Log.e("WebDavHelper", "Failed to import passwords from CSV: ${e.javaClass.simpleName}")
                                 warnings.add(strings.get(R.string.import_data_failed_with_reason, e.message ?: strings.get(R.string.import_data_unknown_error)))
                             }
                         }
@@ -3738,7 +3738,7 @@ class WebDavHelper(
                     if (overwrite) {
                         android.util.Log.d(
                             "WebDavHelper",
-                            "Overwrite restore requested after parse: file=${backupFile.name}, " +
+                            "Overwrite restore requested after parse: " +
                                 "passwords=${passwords.size}, secureItems=${normalizedSecureItems.size}, " +
                                 "passkeys=${passkeys.size}, steamMaFiles=${steamMaFiles.size}, " +
                                 "failedItems=${failedItems.size}, warnings=${warnings.size}"
@@ -4068,7 +4068,7 @@ class WebDavHelper(
                                 historyJson
                             )
                         } catch (e: Exception) {
-                            android.util.Log.w("WebDavHelper", "Failed to restore password history: ${e.message}")
+                            android.util.Log.w("WebDavHelper", "Failed to restore password history: ${e.javaClass.simpleName}")
                             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.password_history_title), e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
                     }
@@ -4082,7 +4082,7 @@ class WebDavHelper(
                             historyManager.importHistory(history)
                             android.util.Log.d("WebDavHelper", "Restored ${history.size} password generation history entries")
                         } catch (e: Exception) {
-                            android.util.Log.w("WebDavHelper", "Failed to restore password generation history: ${e.message}")
+                            android.util.Log.w("WebDavHelper", "Failed to restore password generation history: ${e.javaClass.simpleName}")
                             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.data_type_generator_history), e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
                     }
@@ -4134,7 +4134,7 @@ class WebDavHelper(
                         } catch (e: Exception) {
                             android.util.Log.w(
                                 "WebDavHelper",
-                                "Failed to restore portable attachment entry $entryName: ${e.message}"
+                                "Failed to restore portable attachment entry : ${e.javaClass.simpleName}"
                             )
                             warnings.add(strings.get(R.string.backup_report_file_restore_failed, entryName, e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
@@ -4164,7 +4164,7 @@ class WebDavHelper(
                         } catch (e: Exception) {
                             android.util.Log.w(
                                 "WebDavHelper",
-                                "Failed to restore attachment entry $entryName: ${e.message}"
+                                "Failed to restore attachment entry : ${e.javaClass.simpleName}"
                             )
                             warnings.add(strings.get(R.string.backup_report_file_restore_failed, entryName, e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
@@ -4182,7 +4182,7 @@ class WebDavHelper(
                             android.util.Log.d("WebDavHelper", "Restored image file: $entryName")
                             restoredImageCount++  // P0修复：记录成功
                         } catch (e: Exception) {
-                            android.util.Log.w("WebDavHelper", "Failed to restore image file $entryName: ${e.message}")
+                            android.util.Log.w("WebDavHelper", "Failed to restore image file : ${e.javaClass.simpleName}")
                             // P0修复：记录失败
                             warnings.add(strings.get(R.string.backup_report_file_restore_failed, entryName, e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
@@ -4278,7 +4278,7 @@ class WebDavHelper(
                             }
                         } catch (e: Exception) {
                             invalidKeePassRestoreIds += keePassEntry.databaseId
-                            android.util.Log.w("WebDavHelper", "Failed to stage KeePass file: ${e.message}")
+                            android.util.Log.w("WebDavHelper", "Failed to stage KeePass file: ${e.javaClass.simpleName}")
                             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.backup_component_keepass_files), e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
                     }
@@ -4313,12 +4313,12 @@ class WebDavHelper(
                         ))
                     }
                 } catch (e: Exception) {
-                    android.util.Log.w("WebDavHelper", "Failed to import category ${backup.name}: ${e.message}")
+                    android.util.Log.w("WebDavHelper", "Failed to import category: ${e.javaClass.simpleName}")
                 }
             }
             android.util.Log.d("WebDavHelper", "Restored ${categoryBackups.size} categories")
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore categories: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore categories: ${e.javaClass.simpleName}")
             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.category), e.message ?: strings.get(R.string.import_data_unknown_error)))
         }
     }
@@ -4383,14 +4383,14 @@ class WebDavHelper(
                             passwordEntryDao.insertPasswordEntry(entry)
                             importedCount++
                         } catch (e: Exception) {
-                            android.util.Log.w("WebDavHelper", "Failed to restore trash password: ${e.message}")
+                            android.util.Log.w("WebDavHelper", "Failed to restore trash password: ${e.javaClass.simpleName}")
                         }
                     }
                 }
                 android.util.Log.d("WebDavHelper", "Restored $importedCount trash passwords (${trashPasswordBackups.size - importedCount} duplicates skipped)")
             }
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore trash passwords: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore trash passwords: ${e.javaClass.simpleName}")
             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.backup_component_recycle_passwords), e.message ?: strings.get(R.string.import_data_unknown_error)))
         }
     }
@@ -4440,14 +4440,14 @@ class WebDavHelper(
                             secureItemDao.insertItem(item)
                             importedCount++
                         } catch (e: Exception) {
-                            android.util.Log.w("WebDavHelper", "Failed to restore trash item: ${e.message}")
+                            android.util.Log.w("WebDavHelper", "Failed to restore trash item: ${e.javaClass.simpleName}")
                         }
                     }
                 }
                 android.util.Log.d("WebDavHelper", "Restored $importedCount trash secure items (${trashSecureItemBackups.size - importedCount} duplicates skipped)")
             }
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore trash secure items: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore trash secure items: ${e.javaClass.simpleName}")
             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.backup_component_recycle_items), e.message ?: strings.get(R.string.import_data_unknown_error)))
         }
     }
@@ -4520,7 +4520,7 @@ class WebDavHelper(
                 "Restored common account info (merge mode, templates=${commonAccountBackup.templates.size})"
             )
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore common account info: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore common account info: ${e.javaClass.simpleName}")
             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.backup_component_common_accounts), e.message ?: strings.get(R.string.import_data_unknown_error)))
         }
     }
@@ -4553,7 +4553,7 @@ class WebDavHelper(
                 warnings.add(strings.get(R.string.backup_report_restored_count, strings.get(R.string.autofill_blocked_fields_title), autofillBlockedFieldRecords.size))
             }
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore blocked autofill fields: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore blocked autofill fields: ${e.javaClass.simpleName}")
             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.autofill_blocked_fields_title), e.message ?: strings.get(R.string.import_data_unknown_error)))
         }
     }
@@ -4576,7 +4576,7 @@ class WebDavHelper(
                 warnings.add(strings.get(R.string.backup_report_restored_count, strings.get(R.string.autofill_save_blocked_targets_title), saveBlockedTargetsBackup.blockedTargets.size))
             }
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore save-blocked targets: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore save-blocked targets: ${e.javaClass.simpleName}")
             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.autofill_save_blocked_targets_title), e.message ?: strings.get(R.string.import_data_unknown_error)))
         }
     }
@@ -4601,7 +4601,7 @@ class WebDavHelper(
             }
             warnings.add(strings.get(R.string.backup_report_restored_count, strings.get(R.string.autofill_blacklist_title), normalizedPackages.size))
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore autofill blacklist: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore autofill blacklist: ${e.javaClass.simpleName}")
             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.autofill_blacklist_title), e.message ?: strings.get(R.string.import_data_unknown_error)))
         }
     }
@@ -4798,7 +4798,7 @@ class WebDavHelper(
             )
             warnings.add(strings.get(R.string.backup_report_restored, strings.get(R.string.legacy_ui_config_page_adjustment)))
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore page adjustment settings: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore page adjustment settings: ${e.javaClass.simpleName}")
             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.legacy_ui_config_page_adjustment), e.message ?: strings.get(R.string.import_data_unknown_error)))
         }
     }
@@ -4831,7 +4831,7 @@ class WebDavHelper(
         } catch (e: Exception) {
             android.util.Log.w(
                 "WebDavHelper",
-                "Failed to restore security questions: ${e.message}"
+                "Failed to restore security questions: ${e.javaClass.simpleName}"
             )
             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.security_questions), e.message ?: strings.get(R.string.import_data_unknown_error)))
         }
@@ -4930,7 +4930,7 @@ class WebDavHelper(
                             warnings.add(strings.get(R.string.backup_webdav_config_restored, monicaConfigBackup.serverUrl))
                         }
                     } catch (e: Exception) {
-                        android.util.Log.w("WebDavHelper", "Failed to decrypt legacy Monica config WebDAV credentials: ${e.message}")
+                        android.util.Log.w("WebDavHelper", "Failed to decrypt legacy Monica config WebDAV credentials: ${e.javaClass.simpleName}")
                         warnings.add(strings.get(R.string.backup_webdav_config_decrypt_failed, e.message ?: strings.get(R.string.import_data_unknown_error)))
                     }
                 }
@@ -4998,7 +4998,7 @@ class WebDavHelper(
                             warnings.add(strings.get(R.string.backup_webdav_config_restored, webDavConfigBackup.serverUrl))
                         }
                     } catch (e: Exception) {
-                        android.util.Log.w("WebDavHelper", "Failed to decrypt WebDAV credentials: ${e.message}")
+                        android.util.Log.w("WebDavHelper", "Failed to decrypt WebDAV credentials: ${e.javaClass.simpleName}")
                         warnings.add(strings.get(R.string.backup_webdav_config_decrypt_failed, e.message ?: strings.get(R.string.import_data_unknown_error)))
                     }
                 }
@@ -5007,7 +5007,7 @@ class WebDavHelper(
                 warnings.add(strings.get(R.string.backup_webdav_config_skipped))
             }
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore WebDAV config: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore WebDAV config: ${e.javaClass.simpleName}")
             warnings.add(strings.get(R.string.backup_report_restore_failed, "WebDAV", e.message ?: strings.get(R.string.import_data_unknown_error)))
         }
     }
@@ -5138,7 +5138,7 @@ class WebDavHelper(
             }
             Pair(entry, backup.categoryName)
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to parse password JSON from ${file.name}: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to parse password JSON: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -5236,7 +5236,7 @@ class WebDavHelper(
                 entry["categoryName"]?.jsonPrimitive?.contentOrNull
             )
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore note from ${file.name}: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore note: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -5281,7 +5281,7 @@ class WebDavHelper(
                 entry["categoryName"]?.jsonPrimitive?.contentOrNull
             )
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore card wallet item from ${file.name}: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore card wallet item: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -5318,7 +5318,7 @@ class WebDavHelper(
                 entry["categoryName"]?.jsonPrimitive?.contentOrNull
             )
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore totp from ${file.name}: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore totp: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -5463,7 +5463,7 @@ class WebDavHelper(
                 nullableStringField("categoryName")
             )
         } catch (e: Exception) {
-            android.util.Log.w("WebDavHelper", "Failed to restore passkey from ${file.name}: ${e.message}")
+            android.util.Log.w("WebDavHelper", "Failed to restore passkey: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -5540,7 +5540,7 @@ class WebDavHelper(
                 null
             }
         } catch (e: Exception) {
-            android.util.Log.e("WebDavHelper", "Failed to parse APP_EXPORT password CSV line: ${e.message}")
+            android.util.Log.e("WebDavHelper", "Failed to parse APP_EXPORT password CSV line: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -5568,7 +5568,7 @@ class WebDavHelper(
                 null
             }
         } catch (e: Exception) {
-            android.util.Log.e("WebDavHelper", "Failed to parse legacy password CSV line: ${e.message}")
+            android.util.Log.e("WebDavHelper", "Failed to parse legacy password CSV line: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -5607,7 +5607,7 @@ class WebDavHelper(
                 null
             }
         } catch (e: Exception) {
-            android.util.Log.e("WebDavHelper", "Failed to parse Chrome password CSV line: ${e.message}")
+            android.util.Log.e("WebDavHelper", "Failed to parse Chrome password CSV line: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -5775,7 +5775,7 @@ class WebDavHelper(
                         runCatching { keyFileStore.deleteInternal(failedKeyFile.relativePath) }
                     }
                 }
-                android.util.Log.w("WebDavHelper", "Failed to restore KeePass database $dbId: ${e.message}")
+                android.util.Log.w("WebDavHelper", "Failed to restore KeePass database $dbId: ${e.javaClass.simpleName}")
                 warnings.add(strings.get(R.string.backup_keepass_restore_failed, metadata.name))
             }
         }

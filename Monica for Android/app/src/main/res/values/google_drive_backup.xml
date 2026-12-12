@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">Google Drive Backup</string>
+    <string name="google_drive_backup_description">Back up Monica data to a Google Drive folder and restore from backup files there.</string>
+    <string name="google_drive_no_folders">No folders found in this Google Drive directory</string>
+    <string name="google_drive_backup_local_changed">Local data changed while preparing the backup. Try again.</string>
+</resources>

@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">В Диске несколько объектов с таким именем. Переименуйте дубликат и повторите попытку.</string>
+    <string name="drive_conditional_unavailable">Безопасная замена не подтверждена. Удалённая база не изменена.</string>
+    <string name="drive_oauth_setup">Вход через Google не настроен для этой подписи приложения (код 10).</string>
+    <string name="drive_visible_files">Показаны файлы, созданные Monica или доступные ей через Google Диск.</string>
+</resources>

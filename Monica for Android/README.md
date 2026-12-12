@@ -50,6 +50,7 @@ With a stunning **Material You** interface, seamless **Autofill** integration, a
 
 ### 🔄 Sync & Backup
 *   **Optional connections**: Configure WebDAV/OneDrive backups or connect a Bitwarden/Vaultwarden account. Server capabilities and vault formats determine the available operations.
+*   **[Google Drive](docs/development/google-drive.md)** (regular Android edition): Create and restore encrypted local backups or connect KeePass and MDBX databases. The Drive browser shows files created by or explicitly authorized for Monica.
 *   **Backups**: ZIP export offers an encryption option. Retain the backup password and verify a restore before relying on a backup.
 *   **Cross-platform formats**: Use supported KeePass/MDBX formats or import/export workflows; compatibility depends on the other client version and fields involved.
 

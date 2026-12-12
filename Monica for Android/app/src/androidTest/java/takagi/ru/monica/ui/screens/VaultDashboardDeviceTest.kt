@@ -97,15 +97,15 @@ class VaultDashboardDeviceTest {
         }
     }
 
-    @Test fun keepassDashboardFiltersLegacyMetadataAndRoutesExpandedActions() {
+    @Test fun keepassDashboardFiltersDriveAndRoutesExpandedActions() {
         val source = mutableStateOf<KeePassManagementSource?>(null)
         val local = LocalKeePassDatabase(id = 1, name = "Personal vault", filePath = "/synthetic/local.kdbx", isDefault = true)
         val remote = local.copy(id = 2, name = "WebDAV vault", isDefault = false,
             sourceType = KeePassDatabaseSourceType.REMOTE_WEBDAV, lastSyncStatus = KeePassSyncStatus.CONFLICT)
-        val unsupported = local.copy(id = 3, name = "Unsupported legacy vault", sourceType = KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE)
+        val google = local.copy(id = 3, name = "Shared Google vault", isDefault = false, sourceType = KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE)
         compose.setContent { Theme {
             KeePassExpressiveManagementDashboard(
-                allDatabases = listOf(local, remote, unsupported), selectedSource = source.value,
+                allDatabases = listOf(local, remote, google), selectedSource = source.value,
                 onSelectSource = { source.value = it }, verificationStates = emptyMap(), uriPermissionStates = emptyMap(),
                 permissionResolver = { KeePassUriPermissionState.READ_WRITE }, onReorder = {},
                 onOpenNativeManager = { events += "browse:${it.id}" }, onOpenDatabaseDetail = { events += "details:${it.id}" },
@@ -114,8 +114,11 @@ class VaultDashboardDeviceTest {
                 onRequestDelete = { events += "remove:${it.id}" }, onCreateForSource = {}, onOpenForSource = {}, onOpenAddSheet = {},
             )
         } }
-        compose.onNodeWithText(unsupported.name).assertDoesNotExist()
-        compose.onNodeWithText("Google Drive").assertDoesNotExist()
+        compose.onNodeWithTag("keepass_filter_googledrive").performScrollTo().performClick()
+        compose.onNodeWithTag("keepass_database_3").assertIsDisplayed()
+        compose.onNodeWithText(local.name).assertDoesNotExist()
+        compose.onNodeWithText(remote.name).assertDoesNotExist()
+        compose.onNodeWithTag("keepass_filter_all").performScrollTo().performClick()
         capture("keepass-collapsed")
         compose.onNode(hasText(local.name) and hasClickAction()).performClick()
         compose.onNodeWithTag("keepass_card_browse_1").performScrollTo().performClick()

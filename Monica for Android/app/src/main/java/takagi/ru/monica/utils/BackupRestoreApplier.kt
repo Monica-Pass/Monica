@@ -158,7 +158,7 @@ object BackupRestoreApplier {
         android.util.Log.d(logTag, "备份中安全项数量: ${secureItems.size}")
         android.util.Log.d(logTag, "备份中通行密钥数量: ${passkeys.size}")
         android.util.Log.d(logTag, "备份中Steam maFile数量: ${steamMaFiles.size}")
-        android.util.Log.d(logTag, "报告: ${restoreResult.report.getSummary(context)}")
+        android.util.Log.d(logTag, "Restore report issues: ${restoreResult.report.hasIssues()}")
 
         val passwordIdMap = mutableMapOf<Long, Long>()
         val database = PasswordDatabase.getDatabase(context)
@@ -260,7 +260,7 @@ object BackupRestoreApplier {
                 passwordFailed++
                 val detail = "${password.title} (${password.username}): ${e.message}"
                 failedPasswordDetails.add(detail)
-                android.util.Log.e(logTag, "Failed to import password: ${e.message}")
+                android.util.Log.e(logTag, "Failed to import password: ${e.javaClass.simpleName}")
             }
         }
 
@@ -301,7 +301,7 @@ object BackupRestoreApplier {
                     if (e is CancellationException || restoreResult.overwriteLocal) {
                         throw e
                     }
-                    android.util.Log.w(logTag, "Failed to update ssoRefEntryId: ${e.message}")
+                    android.util.Log.w(logTag, "Failed to update ssoRefEntryId: ${e.javaClass.simpleName}")
                 }
             }
         }
@@ -333,7 +333,7 @@ object BackupRestoreApplier {
                             throw e
                         }
                         supplementalFailure()
-                    android.util.Log.w(logTag, "Failed to restore custom fields for password $originalId -> $newId: ${e.message}")
+                    android.util.Log.w(logTag, "Failed to restore custom fields: ${e.javaClass.simpleName}")
                     }
                 }
             }
@@ -390,7 +390,7 @@ object BackupRestoreApplier {
                     }
                     android.util.Log.w(
                         logTag,
-                        "Portable attachment restore failed for ${entry.payloadPath} -> parent $mappedParentId: ${e.message}"
+                        "Portable attachment restore failed: ${e.javaClass.simpleName}"
                     )
                 }
             }
@@ -445,7 +445,7 @@ object BackupRestoreApplier {
                     }
                     android.util.Log.w(
                         logTag,
-                        "Legacy attachment upsert failed for ${entry.localPath} -> parent $mappedParentId: ${e.message}"
+                        "Legacy attachment upsert failed: ${e.javaClass.simpleName}"
                     )
                 }
             }
@@ -481,7 +481,7 @@ object BackupRestoreApplier {
                     }
                     android.util.Log.w(
                         logTag,
-                        "Failed to restore password history for password ${historyEntry.entryId} -> $mappedEntryId: ${e.message}"
+                        "Failed to restore password history: ${e.javaClass.simpleName}"
                     )
                 }
             }
@@ -620,7 +620,7 @@ object BackupRestoreApplier {
                 secureItemFailed++
                 val detail = "${exportItem.title} (${exportItem.itemType}): ${e.message}"
                 failedSecureItemDetails.add(detail)
-                android.util.Log.e(logTag, "Failed to import secure item: ${e.message}")
+                android.util.Log.e(logTag, "Failed to import secure item: ${e.javaClass.simpleName}")
             }
         }
 
@@ -672,7 +672,7 @@ object BackupRestoreApplier {
                 if (error is CancellationException || restoreResult.overwriteLocal) throw error
                 passwordFailed++
                 failedPasswordDetails.add("${source.title} (${source.username}): ${error.message}")
-                android.util.Log.w(logTag, "Failed to restore password note binding: ${error.message}")
+                android.util.Log.w(logTag, "Failed to restore password note binding: ${error.javaClass.simpleName}")
             }
         }
 
@@ -726,8 +726,7 @@ object BackupRestoreApplier {
                     passkeyFailed++
                     android.util.Log.e(
                         logTag,
-                        "Failed to import passkey ${passkey.credentialId}: ${e.message}",
-                        e
+                        "Failed to import passkey: ${e.javaClass.simpleName}"
                     )
                 }
             }
@@ -762,7 +761,7 @@ object BackupRestoreApplier {
                     steamAccountFailed++
                     android.util.Log.e(
                         logTag,
-                        "Failed to import Steam maFile for steamId=${payload.steamId}: ${e.message}"
+                        "Failed to import Steam maFile: ${e.javaClass.simpleName}"
                     )
                 }
             }

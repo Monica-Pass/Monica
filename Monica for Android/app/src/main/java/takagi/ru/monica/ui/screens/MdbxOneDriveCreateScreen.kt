@@ -1,10 +1,5 @@
 package takagi.ru.monica.ui.screens
 
-import takagi.ru.monica.utils.AppLocaleStringResolver
-
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -17,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,11 +22,6 @@ import takagi.ru.monica.data.MdbxEngineType
 import takagi.ru.monica.data.MdbxTigaMode
 import takagi.ru.monica.data.MdbxUnlockMethod
 import takagi.ru.monica.ui.components.LocalFilledEntryForm
-import takagi.ru.monica.utils.FileSourceEntry
-import takagi.ru.monica.utils.OneDriveAccountSession
-import takagi.ru.monica.utils.OneDriveAuthManager
-import takagi.ru.monica.utils.OneDriveKeePassFileSource
-import takagi.ru.monica.utils.toOneDriveUserMessage
 import takagi.ru.monica.viewmodel.MdbxKeyFileSelection
 import takagi.ru.monica.viewmodel.MdbxViewModel
 
@@ -40,22 +29,20 @@ import takagi.ru.monica.viewmodel.MdbxViewModel
 @Composable
 fun MdbxOneDriveCreateScreen(
     viewModel: MdbxViewModel,
+    google: Boolean = false,
     onNavigateBack: () -> Unit
 ) {
     val strings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
     val operationState by viewModel.operationState.collectAsState()
 
-    val authManager = remember { OneDriveAuthManager(context) }
-    var session by remember { mutableStateOf<OneDriveAccountSession?>(null) }
-    var isConnecting by remember { mutableStateOf(false) }
-    var authError by remember { mutableStateOf<String?>(null) }
-
-    var currentPath by remember { mutableStateOf("") }
-    var entries by remember { mutableStateOf<List<FileSourceEntry>>(emptyList()) }
-    var isLoadingEntries by remember { mutableStateOf(false) }
+    val browser = rememberMdbxCloudBrowser(google)
+    val session = browser.account
+    val currentPath = browser.path
+    val entries = browser.entries
+    val isLoadingEntries = browser.loading
+    val isConnecting = browser.connecting
+    val authError = browser.error
 
     var vaultName by remember { mutableStateOf("") }
     var masterPassword by remember { mutableStateOf("") }
@@ -99,39 +86,7 @@ fun MdbxOneDriveCreateScreen(
         }
     }
 
-    fun loadDirectory(targetPath: String) {
-        val activeSession = session ?: return
-        scope.launch {
-            isLoadingEntries = true
-            viewModel.listOneDriveMdbxDirectory(
-                accountId = activeSession.accountId,
-                currentPath = targetPath
-            ).fold(
-                onSuccess = { listing ->
-                    authError = null
-                    currentPath = listing.currentPath
-                    entries = listing.entries
-                },
-                onFailure = { error ->
-                    authError = error.toOneDriveUserMessage(
-                        AppLocaleStringResolver(context),
-                        strings.get(R.string.mdbx_ui_onedrive_folder_error)
-                    )
-                }
-            )
-            isLoadingEntries = false
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        viewModel.clearOperationState()
-        runCatching { authManager.getCachedSession() }
-            .getOrNull()
-            ?.let { cached ->
-                session = cached
-                loadDirectory("")
-            }
-    }
+    LaunchedEffect(Unit) { viewModel.clearOperationState() }
     LaunchedEffect(selectedEngine) {
         if (selectedEngine == MdbxEngineType.RUST_MDBX2) {
             unlockMethod = MdbxUnlockMethod.MASTER_PASSWORD
@@ -143,26 +98,6 @@ fun MdbxOneDriveCreateScreen(
             submitted = false
             viewModel.clearOperationState()
             onNavigateBack()
-        }
-    }
-
-    fun signInOrSwitchAccount() {
-        if (activity == null) return
-        isConnecting = true
-        authError = null
-        scope.launch {
-            runCatching { authManager.signIn(activity) }
-                .onSuccess { activeSession ->
-                    session = activeSession
-                    loadDirectory("")
-                }
-                .onFailure { error ->
-                    authError = error.toOneDriveUserMessage(
-                        AppLocaleStringResolver(context),
-                        strings.get(R.string.keepass_onedrive_sign_in_failed)
-                    )
-                }
-            isConnecting = false
         }
     }
 
@@ -193,7 +128,7 @@ fun MdbxOneDriveCreateScreen(
         },
         bottomBar = {
             MdbxFormActionBar {
-                val isFormValid = session != null &&
+                val isFormValid = session != null && !isLoadingEntries && !isConnecting && authError == null &&
                     vaultName.isNotBlank() &&
                     (!passwordRequired || (
                         masterPassword.isNotBlank() &&
@@ -220,7 +155,8 @@ fun MdbxOneDriveCreateScreen(
                                     accountLabel = s.displayName.ifBlank { s.username },
                                     directoryPath = currentPath.ifBlank { null },
                                     description = null,
-                                    engineType = selectedEngine
+                                    engineType = selectedEngine,
+                                googleParentId = if (google) browser.parentId else null
                                 )
                             }
                         }
@@ -238,7 +174,7 @@ fun MdbxOneDriveCreateScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.mdbx_creating_vault), fontWeight = FontWeight.SemiBold)
                     } else {
-                        Text(strings.get(R.string.mdbx_ui_onedrive_create_vault), fontWeight = FontWeight.SemiBold)
+                        Text(strings.get(if (google) R.string.mdbx_create_vault_button else R.string.mdbx_ui_onedrive_create_vault), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -261,13 +197,15 @@ fun MdbxOneDriveCreateScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                if (google) Text(stringResource(R.string.drive_visible_files), style = MaterialTheme.typography.bodySmall)
                 OneDriveLocationPanel(
                     session = session,
+                    provider = if (google) "Google Drive" else "OneDrive",
                     isConnecting = isConnecting,
                     accountActionLabel = if (session == null) {
-                        stringResource(R.string.keepass_onedrive_sign_in_action)
+                        stringResource(if (google) R.string.keepass_gdrive_sign_in_action else R.string.keepass_onedrive_sign_in_action)
                     } else {
-                        stringResource(R.string.keepass_onedrive_switch_account)
+                        stringResource(if (google) R.string.keepass_gdrive_switch_account else R.string.keepass_onedrive_switch_account)
                     },
                     connectionLabel = when {
                         isConnecting -> stringResource(R.string.keepass_webdav_status_connecting)
@@ -277,23 +215,16 @@ fun MdbxOneDriveCreateScreen(
                     },
                     connectionFailed = authError != null,
                     errorMessage = authError,
-                    onAccountAction = ::signInOrSwitchAccount,
+                    onAccountAction = browser.connect,
                     browserTitle = stringResource(R.string.mdbx_select_directory),
                     currentPath = currentPath,
                     isLoadingEntries = isLoadingEntries,
                     entries = entries.filter { it.isDirectory },
-                    emptyMessage = stringResource(R.string.onedrive_backup_no_folders),
-                    onNavigateUp = {
-                        loadDirectory(
-                            OneDriveKeePassFileSource.parentPathOf(
-                                currentPath,
-                                strings = AppLocaleStringResolver(context)
-                            )
-                        )
-                    },
-                    onRefresh = { loadDirectory(currentPath) },
+                    emptyMessage = stringResource(if (google) R.string.google_drive_no_folders else R.string.onedrive_backup_no_folders),
+                    onNavigateUp = { browser.navigate(browser.current.dropLast(1)) },
+                    onRefresh = { browser.navigate(browser.current) },
                     entrySupportingText = { entry -> entry.path.toOneDriveDisplayPath() },
-                    onEntryClick = { entry -> loadDirectory(entry.path) }
+                    onEntryClick = { entry -> browser.navigate(browser.current + entry) }
                 ) {
                     Text(
                         text = stringResource(
@@ -360,10 +291,4 @@ fun MdbxOneDriveCreateScreen(
         }
         }
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

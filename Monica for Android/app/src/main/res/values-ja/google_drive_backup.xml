@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">Google Drive バックアップ</string>
+    <string name="google_drive_backup_description">Monica データを Google Drive フォルダーにバックアップし、そこにあるバックアップ ファイルから復元します。</string>
+    <string name="google_drive_no_folders">この Google Drive ディレクトリにはフォルダーが見つかりません</string>
+    <string name="google_drive_backup_local_changed">バックアップの準備中に端末のデータが変更されました。もう一度お試しください。</string>
+</resources>

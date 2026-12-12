@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">Più elementi hanno lo stesso nome. Rinomina un duplicato in Drive e riprova.</string>
+    <string name="drive_conditional_unavailable">Impossibile confermare la scrittura sicura. Il database remoto non è stato modificato.</string>
+    <string name="drive_oauth_setup">L’accesso con Google non è configurato per questa firma dell’app (codice 10).</string>
+    <string name="drive_visible_files">Mostra i file creati da Monica o autorizzati per Monica tramite Google Drive.</string>
+</resources>

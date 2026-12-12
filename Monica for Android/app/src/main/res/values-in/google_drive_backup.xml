@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">Cadangan Google Drive</string>
+    <string name="google_drive_backup_description">Cadangkan data Monica ke folder Google Drive dan pulihkan dari file cadangan di sana.</string>
+    <string name="google_drive_no_folders">Tidak ada folder yang ditemukan di direktori Google Drive ini</string>
+    <string name="google_drive_backup_local_changed">Data lokal berubah saat menyiapkan cadangan. Coba lagi.</string>
+</resources>

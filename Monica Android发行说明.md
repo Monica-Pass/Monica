@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 普通 Android 版新增 Google 云端硬盘：可为 Monica 本地数据创建加密备份或恢复，在 KeePass 和 MDBX 管理页连接云端数据库。只申请应用文件访问权限；切换 Google 账号不会解除原账号的授权。
+
 - 修复银行卡和证件详情展开字段菜单时，卡片位置和间距发生跳动的问题。
 - 快速初始化采用新的分页与图形动效，可预览预设、调整底栏和笔记布局。导入后有多个可用数据库时，可为 ALL 视图选择默认新建位置；只有本地库时会跳过这一步。
 - 新安装默认使用分层文件夹、密码列表快捷筛选，验证器和笔记使用磁贴，密码卡片显示绑定的验证码。升级保留原有布局，包括从未手动调整的设置。
@@ -34,6 +36,8 @@
 - 设置 → 自动填充与通行密钥中可为新通行密钥启用 WebAuthn PRF，默认关闭。仅在网站请求且保存到本地、KeePass 或 MDBX 时生效；已有密钥不变。含 PRF 的密钥标明不能迁入 Bitwarden，无法保留 PRF 的移动和复制会被阻止。通过 Android 向其他密码管理器发送凭据时，会跳过未验证可保留 PRF 的通行密钥，并保留原件。
 
 ## English
+
+- The regular Android app adds Google Drive for encrypted backup and restore of Monica local data, and for cloud databases in the KeePass and MDBX managers. Monica requests per-file access; switching Google accounts keeps the previous account’s grant intact.
 
 - Fixed card and ID detail tiles shifting when a field action menu opens.
 - Quick setup now previews presets and lets you adjust the Dock and note tiles. After importing, choose where new items in ALL are saved if you have more than one database. With only Monica Local, setup skips this step.

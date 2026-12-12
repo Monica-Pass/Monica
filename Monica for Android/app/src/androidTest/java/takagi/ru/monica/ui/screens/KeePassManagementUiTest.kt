@@ -185,21 +185,20 @@ class KeePassManagementUiTest {
         }
     }
 
-    @Test fun hubKeepsSupportedSourcesAndHidesUnsupportedGoogleDrive() {
+    @Test fun hubIncludesGoogleDriveAndRoutesEachSource() {
         val items = databases.take(2) + listOf(
             databases[2].copy(sourceType = KeePassDatabaseSourceType.REMOTE_WEBDAV),
             databases[3].copy(sourceType = KeePassDatabaseSourceType.REMOTE_ONEDRIVE),
             databases[4].copy(sourceType = KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE))
-        show(titleId = R.string.local_keepass_section_title) { KeePassManagementHub(items, googleDriveEnabled = false) { events += it.name } }
+        show(titleId = R.string.local_keepass_section_title) { KeePassManagementHub(items) { events += it.name } }
         capture("hub-light")
-        listOf(label(R.string.mdbx_ui_local_databases), "WebDAV", "OneDrive").forEach {
-            compose.onNode(hasText(it) and hasClickAction()).assertIsDisplayed().performClick()
+        listOf(label(R.string.mdbx_ui_local_databases), "WebDAV", "OneDrive", "Google Drive").forEach {
+            compose.onNode(hasText(it) and hasClickAction()).performScrollTo().assertIsDisplayed().performClick()
         }
-        assertEquals(listOf("LOCAL", "WEBDAV", "ONEDRIVE"), events)
-        compose.onNodeWithText("Google Drive").assertDoesNotExist()
+        assertEquals(listOf("LOCAL", "WEBDAV", "ONEDRIVE", "GOOGLE_DRIVE"), events)
     }
 
-    @Test fun realManagerRoutesToLocalCreateAndBothCloudForms() {
+    @Test fun realManagerRoutesToLocalCreateAndCloudForms() {
         Fixture().use { fixture ->
             show(shell = false) { LocalKeePassScreen(fixture.model, {}, {}) }
             compose.onNodeWithTag("keepass_filter_local").performClick()
@@ -209,9 +208,9 @@ class KeePassManagementUiTest {
             Espresso.pressBack()
             compose.onNodeWithTag("keepass_database_grid").assertDoesNotExist() // Empty source still keeps actions.
             compose.onNodeWithTag("keepass_open_database").assertIsDisplayed()
-            compose.onNodeWithTag("keepass_filter_all").performClick()
-            listOf("WebDAV" to "webdav", "OneDrive" to "onedrive").forEach { (title, tag) ->
-                compose.onNodeWithTag("keepass_filter_$tag").performClick()
+            compose.onNodeWithTag("keepass_filter_all").performScrollTo().performClick()
+            listOf("webdav", "onedrive", "googledrive").forEach { tag ->
+                compose.onNodeWithTag("keepass_filter_$tag").performScrollTo().performClick()
                 listOf("keepass_open_database", "keepass_create_database").forEach { action ->
                     compose.onNodeWithTag(action).performClick()
                     compose.onNodeWithTag("keepass_${tag}_fields").assertIsDisplayed()
@@ -219,7 +218,7 @@ class KeePassManagementUiTest {
                     Espresso.pressBack()
                     compose.onNodeWithTag(action).assertIsDisplayed()
                 }
-                compose.onNodeWithTag("keepass_filter_all").performClick()
+                compose.onNodeWithTag("keepass_filter_all").performScrollTo().performClick()
             }
         }
     }

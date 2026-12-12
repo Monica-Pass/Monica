@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">Резервная копия Google Drive</string>
+    <string name="google_drive_backup_description">Копирование данных Monica в папку Google Drive и восстановление оттуда.</string>
+    <string name="google_drive_no_folders">В этой папке Google Drive нет папок</string>
+    <string name="google_drive_backup_local_changed">Локальные данные изменились во время подготовки резервной копии. Повторите попытку.</string>
+</resources>

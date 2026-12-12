@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">"Backup Google Drive"</string>
+    <string name="google_drive_backup_description">"Fazer backup dos dados Monica em uma pasta Google Drive e restaurar a partir dos arquivos ali salvos."</string>
+    <string name="google_drive_no_folders">"Nenhuma pasta encontrada neste diretório Google Drive"</string>
+    <string name="google_drive_backup_local_changed">Os dados locais mudaram durante a preparação do backup. Tente novamente.</string>
+</resources>

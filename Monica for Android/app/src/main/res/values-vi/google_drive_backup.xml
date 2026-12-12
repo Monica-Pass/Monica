@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">Sao lưu Google Drive</string>
+    <string name="google_drive_backup_description">Sao lưu dữ liệu Monica vào thư mục Google Drive và khôi phục từ các tệp sao lưu ở đó.</string>
+    <string name="google_drive_no_folders">Không tìm thấy thư mục nào trong thư mục Google Drive này</string>
+    <string name="google_drive_backup_local_changed">Dữ liệu cục bộ đã thay đổi khi chuẩn bị bản sao lưu. Hãy thử lại.</string>
+</resources>

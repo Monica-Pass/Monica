@@ -10,7 +10,6 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
 import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.auth.api.identity.RevokeAccessRequest
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +28,9 @@ data class GoogleDriveAccountSession(
     val username: String,
     val displayName: String,
     val accessToken: String? = null
-)
+) {
+    override fun toString(): String = "GoogleDriveAccountSession(redacted)"
+}
 
 sealed interface GoogleDriveAuthorizationStep {
     data class Authorized(val session: GoogleDriveAccountSession) : GoogleDriveAuthorizationStep
@@ -46,7 +47,7 @@ class GoogleDriveAuthManager(context: Context) {
     private val strings = AppLocaleStringResolver(context)
     private val appContext = context.applicationContext
     private val authClient by lazy { Identity.getAuthorizationClient(appContext) }
-    private val httpClient = OkHttpClient()
+    private val verifiedAccounts = java.util.concurrent.ConcurrentHashMap<String, GoogleDriveAccountSession>()
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun beginAuthorization(expectedAccountId: String? = null): GoogleDriveAuthorizationStep =
@@ -76,16 +77,18 @@ class GoogleDriveAuthManager(context: Context) {
         }
 
     suspend fun getCachedSession(expectedAccountId: String? = null): GoogleDriveAccountSession? {
-        return runCatching {
-            when (val step = beginAuthorization(expectedAccountId)) {
-                is GoogleDriveAuthorizationStep.Authorized -> step.session
-                is GoogleDriveAuthorizationStep.ResolutionRequired -> null
-            }
-        }.getOrNull()
+        return when (val step = beginAuthorization(expectedAccountId)) {
+            is GoogleDriveAuthorizationStep.Authorized -> step.session
+            is GoogleDriveAuthorizationStep.ResolutionRequired -> null
+        }
     }
 
     suspend fun acquireAccessToken(accountId: String): GoogleDriveAccountSession {
-        return when (val step = beginAuthorization(accountId)) {
+        val step = try { beginAuthorization(accountId) } catch (error: GoogleDriveHttpException) {
+            if (error.statusCode != 401) throw error
+            beginAuthorization(accountId)
+        }
+        return when (step) {
             is GoogleDriveAuthorizationStep.Authorized -> step.session
             is GoogleDriveAuthorizationStep.ResolutionRequired -> {
                 throw IllegalStateException(strings.get(R.string.cloud_message_google_reconnect))
@@ -93,18 +96,9 @@ class GoogleDriveAuthManager(context: Context) {
         }
     }
 
-    suspend fun revokeAccess(accountId: String) {
-        withContext(Dispatchers.IO) {
-            val request = RevokeAccessRequest.builder()
-                .setAccount(Account(accountId, GOOGLE_ACCOUNT_TYPE))
-                .setScopes(SCOPES)
-                .build()
-            authClient.revokeAccess(request).await()
-        }
-    }
-
     suspend fun clearAccessToken(accessToken: String) {
         withContext(Dispatchers.IO) {
+            verifiedAccounts.remove(accessToken)
             val request = ClearTokenRequest.builder()
                 .setToken(accessToken)
                 .build()
@@ -115,6 +109,12 @@ class GoogleDriveAuthManager(context: Context) {
     private suspend fun AuthorizationResult.toSession(expectedAccountId: String? = null): GoogleDriveAccountSession {
         val token = accessToken?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException(strings.get(R.string.cloud_message_provider_token_missing, "Google Drive"))
+        // GMS supplies the access token for every request. Reuse verification only for that exact token.
+        verifiedAccounts[token]?.let { cached ->
+            check(expectedAccountId == null || cached.accountId.equals(expectedAccountId, true)) {
+                strings.get(R.string.cloud_message_google_account_mismatch, expectedAccountId)
+            }; return cached.copy(accessToken = token)
+        }
         val userInfo = fetchUserInfo(token)
         val email = userInfo.email?.trim().orEmpty()
         if (email.isBlank()) {
@@ -128,7 +128,10 @@ class GoogleDriveAuthManager(context: Context) {
             username = email,
             displayName = userInfo.name?.takeIf { it.isNotBlank() } ?: email,
             accessToken = token
-        )
+        ).also {
+            verifiedAccounts.clear()
+            verifiedAccounts[token] = it.copy(accessToken = null)
+        }
     }
 
     private suspend fun fetchUserInfo(accessToken: String): GoogleUserInfoResponse = withContext(Dispatchers.IO) {
@@ -138,13 +141,11 @@ class GoogleDriveAuthManager(context: Context) {
             .get()
             .build()
         httpClient.newCall(request).execute().use { response ->
-            val responseBody = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw IOException(
-                    responseBody.ifBlank { strings.get(R.string.cloud_message_google_account_http, response.code) }
-                )
+                if (response.code == 401) clearAccessToken(accessToken)
+                throw GoogleDriveHttpException(response.code, strings.get(R.string.cloud_message_google_account_http, response.code))
             }
-            json.decodeFromString(GoogleUserInfoResponse.serializer(), responseBody)
+            json.decodeFromString(GoogleUserInfoResponse.serializer(), requireNotNull(response.body).string())
         }
     }
 
@@ -157,8 +158,9 @@ class GoogleDriveAuthManager(context: Context) {
     }
 
     companion object {
+        private val httpClient = OkHttpClient.Builder().followRedirects(false).build()
         val SCOPES: List<Scope> = listOf(
-            Scope("https://www.googleapis.com/auth/drive"),
+            Scope("https://www.googleapis.com/auth/drive.file"),
             Scope("openid"),
             Scope("email"),
             Scope("profile")

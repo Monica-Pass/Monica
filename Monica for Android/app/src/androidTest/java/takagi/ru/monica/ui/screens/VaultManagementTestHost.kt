@@ -6,7 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 
 /** MuMu may rotate back from its landscape launcher after ActivityScenario resumes. */
-internal fun AndroidComposeTestRule<*, ComponentActivity>.awaitVaultPortraitHost() {
+internal fun AndroidComposeTestRule<*, out ComponentActivity>.awaitVaultPortraitHost() {
     runOnUiThread { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
     waitUntil(5_000) {
         activity.hasWindowFocus() && !activity.isChangingConfigurations &&

@@ -1,0 +1,107 @@
+package takagi.ru.monica.repository
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.security.MessageDigest
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import takagi.ru.monica.data.*
+import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.utils.*
+import uniffi.mdbx_ffi.MdbxTigaMode
+import uniffi.mdbx_ffi.MdbxWriteCommand
+import uniffi.mdbx_ffi.createVaultWithTigaMode
+
+/** Real native vault, real Drive adapter, and an isolated in-process Drive HTTP peer. No Google account. */
+@RunWith(AndroidJUnit4::class)
+class GoogleDriveMdbxInstrumentedTest {
+    @Test fun publishBootstrapThenReopenAndPullIncrementalCommit() = runBlocking {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val room = PasswordDatabase.getDatabase(ctx)
+        val security = SecurityManager(ctx)
+        val dao = room.localMdbxDatabaseDao()
+        val repo = Mdbx2Repository(ctx, dao, security)
+        val state = MdbxSyncStateStore(room.mdbxSyncStateDao())
+        val dir = File(ctx.filesDir, "mdbx2").apply { mkdirs() }
+        val scratch = File(ctx.cacheDir, "drive-${UUID.randomUUID()}").apply { mkdirs() }
+        val copies = List(2) { File(dir,"${UUID.randomUUID()}.mdbx") }
+        val ids = mutableListOf<Long>()
+        val password = "fixture-drive-only"
+        val vault = "test.mdbx"
+        val peer = DrivePeer()
+        val files = GoogleDriveFiles("fixture", AppLocaleStringResolver(ctx), { "offline-test-token" }, {}, peer.origin, peer.client)
+        val transport = GoogleDriveMdbxRemoteTransport(files,"fixture","root",vault,null,null,creating = true)
+        val sync = Mdbx2RemoteSyncCoordinator(scratch,Mdbx2RepositorySyncSessionProvider(repo),state)
+        suspend fun register(file: File) = dao.insertDatabase(LocalMdbxDatabase(name = "Drive fixture", filePath = vault,
+            workingCopyPath = file.absolutePath, engineType = MdbxEngineType.RUST_MDBX2.name,
+            sourceType = MdbxSourceType.REMOTE_GOOGLE_DRIVE.name, encryptedPassword = security.encryptData(password))).also(ids::add)
+        Mdbx2NativeRuntime.ensureLoaded()
+        try {
+            createVaultWithTigaMode(copies.first().absolutePath,password,"fixture",MdbxTigaMode.SKY).close()
+            val a = register(copies.first())
+            sync.publishBootstrap(a,vault,transport)
+            val binding = GoogleMdbxBinding.decode(transport.binding().encode())
+            val cold = GoogleDriveMdbxRemoteTransport(files,binding.account,binding.parent,vault,binding.bootstrap,binding.sidecar)
+            sync.downloadBootstrapTo(vault,cold,copies.last())
+            val b = register(copies.last()); sync.registerDownloadedBootstrap(b,vault)
+            repo.withVaultForSync(a) { _, opened -> opened.executeWriteOperation(UUID.randomUUID().toString(),"fixture-device",listOf(
+                MdbxWriteCommand.CreateProject(UUID.randomUUID().toString(),"Arrived via Drive"))) }
+            assertTrue(sync.synchronize(a,vault,transport).uploadedSegments > 0)
+            assertEquals(0, sync.synchronize(b,vault,cold).blockedStreams)
+            assertTrue(repo.withReadVaultForSync(b) { _, opened -> opened.listCollectionSummaries(20u,null).items.any { it.title == "Arrived via Drive" } })
+        } finally {
+            ids.forEach { Mdbx2NativeReadSessions.invalidate(it); state.delete(it); dao.deleteDatabaseById(it) }
+            copies.filter(File::exists).forEach { repo.deleteOwnedVaultFile(it) }
+            check(scratch.canonicalFile.parentFile == ctx.cacheDir.canonicalFile); scratch.deleteRecursively()
+        }
+    }
+
+    private class DrivePeer {
+        val origin = "https://drive.test/".toHttpUrl()
+        private val metadata = mutableMapOf<String,JSONObject>()
+        private val bytes = mutableMapOf<String,ByteArray>()
+        private val pending = mutableMapOf<String,JSONObject>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            require(request.url.host == origin.host && request.header("Authorization") == "Bearer offline-test-token")
+            val path = request.url.encodedPath; val id = path.substringAfterLast('/')
+            val response = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+            fun body() = Buffer().apply { request.body!!.writeTo(this) }.readByteArray()
+            val payload = when {
+                path.endsWith("/generateIds") -> JSONObject().put("ids", JSONArray().put(UUID.randomUUID().toString())).toString()
+                path == "/drive/v3/files" && request.method == "GET" -> {
+                    val query = requireNotNull(request.url.queryParameter("q"))
+                    val parent = query.substringAfter("'").substringBefore("'")
+                    val name = if (" and name = '" in query) query.substringAfter(" and name = '").substringBefore("'") else null
+                    JSONObject().put("files",JSONArray(metadata.values.filter { it.getJSONArray("parents").getString(0) == parent && (name == null || it.getString("name") == name) })).toString()
+                }
+                path == "/drive/v3/files" && request.method == "POST" -> JSONObject(String(body(),Charsets.UTF_8)).also { metadata[it.getString("id")] = it }.toString()
+                path == "/upload/drive/v3/files" && request.method == "POST" -> {
+                    val info = JSONObject(String(body(),Charsets.UTF_8)); val key = info.getString("id"); pending[key] = info
+                    response.header("Location","${origin}upload/drive/session/$key"); ""
+                }
+                path.startsWith("/upload/drive/session/") && request.method == "PUT" -> {
+                    val info = requireNotNull(pending.remove(id)); val data = body(); bytes[id] = data
+                    info.put("size",data.size.toString()).put("version","1").put("sha256Checksum",MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }); metadata[id] = info; info.toString()
+                }
+                path.startsWith("/drive/v3/files/") && request.url.queryParameter("alt") == "media" -> return@addInterceptor response.body(bytes.getValue(id).toResponseBody("application/octet-stream".toMediaType())).build()
+                path.startsWith("/drive/v3/files/") -> metadata.getValue(id).toString()
+                else -> error("Unknown synthetic Drive request")
+            }
+            response.body(payload.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+    }
+}

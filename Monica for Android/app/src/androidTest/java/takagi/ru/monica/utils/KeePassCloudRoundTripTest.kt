@@ -19,7 +19,7 @@ class KeePassCloudRoundTripTest {
         val path = "kdbx-roundtrip-${UUID.randomUUID()}.kdbx"
         val source = WebDavKeePassFileSource(endpoint, "synthetic-fixture", "synthetic-fixture", path,
             AppLocaleStringResolver(context))
-        try { exercise(source) } finally {
+        try { exercise(source) { bytes -> source.write(bytes, null) } } finally {
             com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine().delete("$endpoint/$path")
         }
     }
@@ -28,10 +28,32 @@ class KeePassCloudRoundTripTest {
         val account = requireNotNull(OneDriveAuthManager(context).getCachedSession()) { "Test OneDrive account required" }
         val path = "kdbx-roundtrip-${UUID.randomUUID()}.kdbx"
         val source = OneDriveKeePassFileSource(context, account.accountId, remotePath = path)
-        try { exercise(source) } finally { source.deleteEntry(path) }
+        try { exercise(source) { bytes -> source.write(bytes, null) } } finally { source.deleteEntry(path) }
     }
 
-    private suspend fun exercise(source: KeePassFileSource) {
+    /** Opt in only with a deliberately provisioned test account on the signed regular build. */
+    @Test fun googleDriveKdbxRoundTripRejectsStaleWriter() = runBlocking {
+        val email = InstrumentationRegistry.getArguments().getString("googleDriveTestAccount")
+        org.junit.Assume.assumeTrue("A disposable, authorized Drive test account is required", !email.isNullOrBlank())
+        val account = requireNotNull(email)
+        val files = GoogleDriveFiles(context, account)
+        val name = "monica-test-${UUID.randomUUID()}.kdbx"
+        var created: FileSourceEntry? = null
+        val root = GoogleDriveKeePassFileSource(context, account)
+        // Use the immutable ID returned by create, exactly as the normal registration does.
+        try {
+            exercise({ GoogleDriveKeePassFileSource(context, account, itemId = requireNotNull(created?.id), remotePath = name) }) { bytes ->
+                created = root.createFileInDirectory("", name, bytes)
+            }
+        } finally {
+            created?.id?.let { files.trash(it) }
+        }
+    }
+
+    private suspend fun exercise(source: KeePassFileSource, create: suspend (ByteArray) -> Unit) =
+        exercise({ source }, create)
+
+    private suspend fun exercise(sourceFactory: () -> KeePassFileSource, create: suspend (ByteArray) -> Unit) {
         val credentials = Credentials.from(EncryptedValue.fromString("synthetic-kdbx-password"))
         val created = KeePassDatabase.Ver3x.create("Root", Meta(name = "Cloud fixture"), credentials)
         val base = created.copy(header = created.header.copy(transformRounds = 100U))
@@ -48,7 +70,8 @@ class KeePassCloudRoundTripTest {
             return ByteArrayOutputStream().also { db.encode(it) }.toByteArray()
         }
         val original = payload("original")
-        source.write(original, null)
+        create(original)
+        val source = sourceFactory()
         assertArrayEquals(original, source.read())
         val oldVersion = requireNotNull(source.stat().versionToken)
         val edited = payload("edited")

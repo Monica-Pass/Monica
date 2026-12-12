@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">Copia de seguridad Google Drive</string>
+    <string name="google_drive_backup_description">Haga una copia de seguridad de los datos de Monica en una carpeta Google Drive y restáurelos desde los archivos de copia de seguridad allí.</string>
+    <string name="google_drive_no_folders">No se encontraron carpetas en este directorio Google Drive</string>
+    <string name="google_drive_backup_local_changed">Los datos locales cambiaron mientras se preparaba la copia de seguridad. Vuelve a intentarlo.</string>
+</resources>

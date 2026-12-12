@@ -1501,6 +1501,9 @@ internal fun CloudBackupFolderSheet(
     onEntryClick: (FileSourceEntry) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
+    title: String = stringResource(R.string.onedrive_backup_browser_title),
+    emptyMessage: String = stringResource(R.string.onedrive_backup_no_folders),
+    canSave: Boolean = true,
 ) {
     val window = backupWindowEnvironment()
     val listState = rememberLazyListState()
@@ -1516,7 +1519,7 @@ internal fun CloudBackupFolderSheet(
                 Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) {
                     Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = stringResource(R.string.onedrive_backup_browser_title),
+                            text = title,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -1562,7 +1565,7 @@ internal fun CloudBackupFolderSheet(
                         errorMessage?.takeIf(String::isNotBlank)?.let { item { CloudBackupNotice(it, error = true) } }
                         if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp)) }
                         if (entries.isEmpty() && !loading && errorMessage.isNullOrBlank()) {
-                            item { CloudBackupNotice(stringResource(R.string.onedrive_backup_no_folders), icon = Icons.Default.FolderOpen) }
+                            item { CloudBackupNotice(emptyMessage, icon = Icons.Default.FolderOpen) }
                         }
                         itemsIndexed(entries, key = { _, entry -> entry.path }) { index, entry ->
                             DatabaseManagementActionRow(
@@ -1582,7 +1585,7 @@ internal fun CloudBackupFolderSheet(
                         CloudBackupPrimaryButton(
                             stringResource(R.string.onedrive_backup_use_current_folder),
                             onSave,
-                            enabled = enabled && !loading,
+                            enabled = enabled && !loading && canSave,
                             icon = Icons.Default.Done,
                         )
                         TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }

@@ -101,7 +101,7 @@ class MdbxMigrationPlannerTest {
 
     @Test
     fun remoteMdbx1CopiesCanUpgradeWithAnExplicitScopeWarning() {
-        listOf(MdbxSourceType.REMOTE_WEBDAV, MdbxSourceType.REMOTE_ONEDRIVE).forEach { sourceType ->
+        listOf(MdbxSourceType.REMOTE_WEBDAV, MdbxSourceType.REMOTE_ONEDRIVE, MdbxSourceType.REMOTE_GOOGLE_DRIVE).forEach { sourceType ->
             val plan = MdbxMigrationPlanner.build(
                 source = sourceDatabase(sourceType = sourceType),
                 folders = emptyList(),

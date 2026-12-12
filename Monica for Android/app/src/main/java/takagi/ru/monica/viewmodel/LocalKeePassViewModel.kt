@@ -13,6 +13,9 @@ import android.widget.Toast
 import takagi.ru.monica.R
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
+import androidx.room.withTransaction
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.keepass.GoogleDriveKeePassRevision
 import androidx.lifecycle.viewModelScope
 import app.keemobile.kotpass.models.Meta
 import app.keemobile.kotpass.database.Credentials
@@ -839,12 +842,6 @@ class LocalKeePassViewModel(
     )
 
     private data class OneDriveAttachResult(
-        val databaseId: Long,
-        val databaseName: String,
-        val entryCount: Int
-    )
-
-    private data class GoogleDriveAttachResult(
         val databaseId: Long,
         val databaseName: String,
         val entryCount: Int
@@ -1970,12 +1967,14 @@ class LocalKeePassViewModel(
         keyFileUri: Uri? = null,
         description: String? = null
     ) {
+        val generation = SessionManager.lockGeneration.value
         viewModelScope.launch {
             _operationState.value = OperationState.Loading(strings.get(R.string.keepass_operation_connecting, "Google Drive"))
 
             try {
-                val attachResult = withContext(Dispatchers.IO) {
+                withContext(Dispatchers.IO) {
                     attachGoogleDriveDatabaseBlocking(
+                        generation = generation,
                         name = name,
                         accountId = accountId,
                         accountLabel = accountLabel,
@@ -1989,6 +1988,8 @@ class LocalKeePassViewModel(
 
                 _operationState.value = OperationState.Success(strings.get(R.string.keepass_operation_connected, "Google Drive"))
 
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 _operationState.value = OperationState.Error(strings.get(R.string.keepass_operation_connect_failed, formatOperationError(e)))
             }
@@ -2003,20 +2004,21 @@ class LocalKeePassViewModel(
         accountLabel: String,
         databasePassword: String,
         keyFileUri: Uri? = null,
-        creationOptions: KeePassDatabaseCreationOptions = KeePassDatabaseCreationOptions(),
+        creationOptions: KeePassDatabaseCreationOptions = KeePassDatabaseCreationOptions.remoteCompatibilityDefaults(),
         description: String? = null
     ) {
+        val generation = SessionManager.lockGeneration.value
         viewModelScope.launch {
             _operationState.value = OperationState.Loading(strings.get(R.string.keepass_operation_creating_remote, "Google Drive"))
 
             try {
-                val attachResult = withContext(Dispatchers.IO) {
+                withContext(Dispatchers.IO) {
                     val normalizedDirectoryPath = GoogleDriveKeePassFileSource.normalizeOptionalRemotePath(directoryPath)
                     val fileSource = GoogleDriveKeePassFileSource(
                         context = context,
                         accountIdentifier = accountId
                     )
-                    fileSource.testConnection().getOrThrow()
+                    requireGoogleDriveSession(generation)
 
                     val displayName = name.trim()
                         .removeSuffix(".kdbx")
@@ -2033,6 +2035,7 @@ class LocalKeePassViewModel(
                         options = creationOptions,
                         databaseName = displayName
                     )
+                    requireGoogleDriveSession(generation)
                     val createdFile = fileSource.createFileInDirectory(
                         parentPath = normalizedDirectoryPath,
                         parentId = folderId,
@@ -2040,10 +2043,12 @@ class LocalKeePassViewModel(
                         bytes = bytes
                     )
                     attachGoogleDriveDatabaseBlocking(
+                        generation = generation,
                         name = displayName,
                         accountId = accountId,
                         accountLabel = accountLabel,
                         remotePath = createdFile.path,
+                        expectedBytes = bytes,
                         fileId = createdFile.id ?: throw IllegalStateException(strings.get(R.string.keepass_operation_google_file_id_missing)),
                         databasePassword = databasePassword,
                         keyFileUri = keyFileUri,
@@ -2053,6 +2058,8 @@ class LocalKeePassViewModel(
 
                 _operationState.value = OperationState.Success(strings.get(R.string.keepass_operation_remote_created, "Google Drive"))
 
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 _operationState.value = OperationState.Error(strings.get(R.string.keepass_webdav_create_failed, formatOperationError(e)))
             }
@@ -2191,7 +2198,7 @@ class LocalKeePassViewModel(
                 context = context,
                 accountIdentifier = accountId
             )
-            val createdFolder = fileSource.createDirectory(
+            fileSource.createDirectory(
                 parentPath = normalizedPath,
                 parentId = currentFolderId,
                 name = folderName
@@ -3553,7 +3560,13 @@ class LocalKeePassViewModel(
         }
     }
 
+    private fun requireGoogleDriveSession(generation: Long) {
+        check(SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+            !SessionManager.isSessionExpiredForForegroundWork()) { strings.get(R.string.legacy_ui_vault_locked) }
+    }
+
     private suspend fun attachGoogleDriveDatabaseBlocking(
+        generation: Long,
         name: String,
         accountId: String,
         accountLabel: String,
@@ -3561,161 +3574,66 @@ class LocalKeePassViewModel(
         fileId: String,
         databasePassword: String,
         keyFileUri: Uri?,
-        description: String?
-    ): GoogleDriveAttachResult {
-        val normalizedRemotePath = GoogleDriveKeePassFileSource.normalizeRemotePath(remotePath, strings = strings)
-        val normalizedFileId = fileId.trim().ifBlank {
-            throw IllegalArgumentException(strings.get(R.string.keepass_operation_google_file_id_missing))
+        description: String?,
+        expectedBytes: ByteArray? = null,
+    ) {
+        requireGoogleDriveSession(generation)
+        val path = GoogleDriveKeePassFileSource.normalizeRemotePath(remotePath, strings = strings)
+        require(fileId.isNotBlank()) { strings.get(R.string.keepass_operation_google_file_id_missing) }
+        val displayName = name.ifBlank { GoogleDriveKeePassSupport.displayNameFromRemotePath(path, strings).removeSuffix(".kdbx") }
+        val registration = KeepassRemoteSource(
+            providerType = KeePassRemoteProviderType.GOOGLE_DRIVE, displayName = displayName,
+            remotePath = path, remoteParentPath = GoogleDriveKeePassFileSource.parentPathOf(path, strings),
+            itemId = fileId, accountId = accountLabel, tokenRef = accountId,
+            autoSyncEnabled = true, allowMeteredNetwork = true,
+        )
+        val fileSource = GoogleDriveKeePassSupport.createFileSource(context, registration)
+        val before = fileSource.stat()
+        val bytes = fileSource.read()
+        GoogleDriveKeePassRevision.requireStable(before, fileSource.stat(), fileId, bytes.size, strings)
+        if (expectedBytes != null && !bytes.contentEquals(expectedBytes)) {
+            throw takagi.ru.monica.keepass.KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
         }
-        val displayName = name.ifBlank {
-            GoogleDriveKeePassSupport.displayNameFromRemotePath(normalizedRemotePath, strings = strings)
-                .removeSuffix(".kdbx")
-        }
-        val remoteSourceDao = appDatabase.keepassRemoteSourceDao()
-        val syncStateDao = appDatabase.keepassRemoteSyncStateDao()
-
-        readKeyFileBytes(keyFileUri)
-
-        val existingSource = remoteSourceDao
-            .getAllSourcesSync()
-            .firstOrNull {
-                it.providerType == KeePassRemoteProviderType.GOOGLE_DRIVE &&
-                    it.tokenRef == accountId &&
-                    (it.itemId == normalizedFileId || it.remotePath == normalizedRemotePath)
-            }
-        if (existingSource != null) {
-            val duplicate = dao.getAllDatabasesSync().firstOrNull { it.sourceId == existingSource.id }
-            if (duplicate != null) {
+        requireGoogleDriveSession(generation)
+        val diagnostics = kdbxService.inspectGoogleDriveBytes(bytes, databasePassword, keyFileUri)
+        val hash = GoogleDriveKeePassSupport.sha256Hex(bytes)
+        val encrypted = databasePassword.takeIf { it.isNotBlank() }?.let(securityManager::encryptData)
+        val sourceDao = appDatabase.keepassRemoteSourceDao()
+        appDatabase.withTransaction {
+            requireGoogleDriveSession(generation)
+            val registered = dao.getAllDatabasesSync()
+            if (sourceDao.getAllSourcesSync().any { source ->
+                    GoogleDriveKeePassRevision.isBoundFile(source, accountId, fileId) && registered.any { it.sourceId == source.id }
+                }) {
                 throw IllegalArgumentException(strings.get(R.string.keepass_operation_already_connected, "Google Drive"))
             }
-        }
-
-        var createdRemoteSourceId: Long? = null
-        var createdWorkingCopyPath: String? = null
-        var createdCacheCopyPath: String? = null
-
-        try {
-            val sourceToSave = (existingSource ?: KeepassRemoteSource(
-                providerType = KeePassRemoteProviderType.GOOGLE_DRIVE,
-                displayName = displayName,
-                remotePath = normalizedRemotePath,
-                remoteParentPath = GoogleDriveKeePassFileSource.parentPathOf(normalizedRemotePath, strings = strings),
-                accountId = accountLabel,
-                itemId = normalizedFileId,
-                tokenRef = accountId,
-                autoSyncEnabled = true,
-                allowMeteredNetwork = true
-            )).copy(
-                displayName = displayName,
-                remotePath = normalizedRemotePath,
-                remoteParentPath = GoogleDriveKeePassFileSource.parentPathOf(normalizedRemotePath, strings = strings),
-                accountId = accountLabel,
-                itemId = normalizedFileId,
-                tokenRef = accountId,
-                autoSyncEnabled = true,
-                allowMeteredNetwork = true,
-                updatedAt = System.currentTimeMillis()
-            )
-
-            val remoteSourceId = if (existingSource == null) {
-                remoteSourceDao.insertSource(sourceToSave).also { createdRemoteSourceId = it }
-            } else {
-                remoteSourceDao.updateSource(sourceToSave)
-                existingSource.id
-            }
-
-            val remoteSource = remoteSourceDao.getSourceById(remoteSourceId)
-                ?: throw IllegalStateException(strings.get(R.string.keepass_operation_source_create_failed))
-            val fileSource = GoogleDriveKeePassSupport.createFileSource(context, remoteSource)
-            fileSource.testConnection().getOrThrow()
-
-            val remoteBytes = fileSource.read()
-            val remoteStat = runCatching { fileSource.stat() }.getOrDefault(takagi.ru.monica.utils.FileSourceStat())
-            val mirrorPaths = GoogleDriveKeePassSupport.buildLocalMirrorPaths(
-                sourceId = remoteSourceId,
-                remotePath = normalizedRemotePath,
-                strings = strings,
-            )
-            createdWorkingCopyPath = mirrorPaths.workingCopyPath
-            createdCacheCopyPath = mirrorPaths.cacheCopyPath
-            GoogleDriveKeePassSupport.writeRelativeFile(context, mirrorPaths.workingCopyPath, remoteBytes)
-            GoogleDriveKeePassSupport.writeRelativeFile(context, mirrorPaths.cacheCopyPath, remoteBytes)
-
-            val encryptedPassword = if (databasePassword.isNotBlank()) {
-                securityManager.encryptData(databasePassword)
-            } else {
-                null
-            }
-
-            val localDatabase = LocalKeePassDatabase(
-                name = displayName,
-                filePath = normalizedRemotePath,
-                keyFileUri = keyFileUri?.toString(),
-                storageLocation = KeePassStorageLocation.INTERNAL,
-                sourceType = KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE,
-                sourceId = remoteSourceId,
-                openMode = KeePassOpenMode.WORKING_COPY,
-                workingCopyPath = mirrorPaths.workingCopyPath,
-                cacheCopyPath = mirrorPaths.cacheCopyPath,
-                isOfflineAvailable = true,
-                encryptedPassword = encryptedPassword,
-                description = description,
-                isDefault = allDatabases.value.isEmpty(),
-                lastSyncStatus = KeePassSyncStatus.SYNCING
-            )
-            val databaseId = dao.insertDatabase(localDatabase)
-
+            val sourceId = sourceDao.insertSource(registration)
+            val mirrors = GoogleDriveKeePassSupport.buildLocalMirrorPaths(sourceId, path, strings)
             try {
-                val diagnostics = workspaceRepository.inspectDatabase(
-                    databaseId = databaseId,
-                    passwordOverride = databasePassword,
-                    keyFileUriOverride = keyFileUri
-                ).getOrElse { throw it }
+                GoogleDriveKeePassSupport.writeRelativeFile(context, mirrors.workingCopyPath, bytes)
+                GoogleDriveKeePassSupport.writeRelativeFile(context, mirrors.cacheCopyPath, bytes)
                 val now = System.currentTimeMillis()
-                dao.updateDatabase(
-                    localDatabase.copy(
-                        id = databaseId,
-                        entryCount = diagnostics.entryCount,
-                        kdbxMajorVersion = diagnostics.creationOptions.formatVersion.majorVersion,
-                        cipherAlgorithm = diagnostics.creationOptions.cipherAlgorithm.name,
-                        kdfAlgorithm = diagnostics.creationOptions.kdfAlgorithm.name,
-                        kdfTransformRounds = diagnostics.creationOptions.transformRounds,
-                        kdfMemoryBytes = diagnostics.creationOptions.memoryBytes,
-                        kdfParallelism = diagnostics.creationOptions.parallelism,
-                        lastAccessedAt = now,
-                        lastSyncedAt = now,
-                        lastSyncStatus = KeePassSyncStatus.IN_SYNC,
-                        lastSyncError = null
-                    )
-                )
-                remoteSyncService.markSynchronized(
-                    databaseId = databaseId,
-                    versionToken = remoteStat.versionToken,
-                    etag = remoteStat.etag,
-                    baseHash = GoogleDriveKeePassSupport.sha256Hex(remoteBytes),
-                    workingHash = GoogleDriveKeePassSupport.sha256Hex(remoteBytes)
-                )
-                KeePassKdbxService.invalidateProcessCache(databaseId)
-                return GoogleDriveAttachResult(
-                    databaseId = databaseId,
-                    databaseName = displayName,
-                    entryCount = diagnostics.entryCount
-                )
-            } catch (error: Exception) {
-                dao.deleteDatabaseById(databaseId)
-                syncStateDao.deleteState(databaseId)
-                if (createdRemoteSourceId != null) {
-                    remoteSourceDao.deleteSourceById(remoteSourceId)
-                }
-                cleanupRemoteLocalCopies(mirrorPaths.workingCopyPath, mirrorPaths.cacheCopyPath)
+                val id = dao.insertDatabase(LocalKeePassDatabase(
+                    name = displayName, filePath = path, keyFileUri = keyFileUri?.toString(),
+                    storageLocation = KeePassStorageLocation.INTERNAL, sourceType = KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE,
+                    sourceId = sourceId, openMode = KeePassOpenMode.WORKING_COPY,
+                    workingCopyPath = mirrors.workingCopyPath, cacheCopyPath = mirrors.cacheCopyPath,
+                    isOfflineAvailable = true, encryptedPassword = encrypted, description = description,
+                    isDefault = registered.isEmpty(), entryCount = diagnostics.entryCount,
+                    kdbxMajorVersion = diagnostics.creationOptions.formatVersion.majorVersion,
+                    cipherAlgorithm = diagnostics.creationOptions.cipherAlgorithm.name,
+                    kdfAlgorithm = diagnostics.creationOptions.kdfAlgorithm.name,
+                    kdfTransformRounds = diagnostics.creationOptions.transformRounds,
+                    kdfMemoryBytes = diagnostics.creationOptions.memoryBytes,
+                    kdfParallelism = diagnostics.creationOptions.parallelism,
+                    lastAccessedAt = now, lastSyncedAt = now, lastSyncStatus = KeePassSyncStatus.IN_SYNC,
+                ))
+                remoteSyncService.markSynchronized(id, before.versionToken, before.etag, hash, hash)
+                requireGoogleDriveSession(generation)
+            } catch (error: Throwable) {
+                cleanupRemoteLocalCopies(mirrors.workingCopyPath, mirrors.cacheCopyPath)
                 throw error
             }
-        } catch (error: Exception) {
-            if (createdRemoteSourceId != null) {
-                remoteSourceDao.deleteSourceById(createdRemoteSourceId!!)
-            }
-            cleanupRemoteLocalCopies(createdWorkingCopyPath, createdCacheCopyPath)
-            throw error
         }
     }
 

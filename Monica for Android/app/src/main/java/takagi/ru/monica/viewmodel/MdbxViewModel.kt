@@ -119,6 +119,9 @@ import takagi.ru.monica.sync.SyncTaskRunner
 import takagi.ru.monica.sync.SyncTrigger
 import takagi.ru.monica.utils.FileSourceEntry
 import takagi.ru.monica.utils.WebDavKeePassFileSource
+import takagi.ru.monica.utils.GoogleDriveFiles
+import takagi.ru.monica.utils.GoogleDriveMdbxRemoteTransport
+import takagi.ru.monica.utils.GoogleMdbxBinding
 import takagi.ru.monica.utils.OneDriveAuthManager
 import takagi.ru.monica.utils.OneDriveKeePassFileSource
 import takagi.ru.monica.utils.OneDriveMdbxFileSource
@@ -1400,7 +1403,8 @@ class MdbxViewModel(
         databaseDao.getAllDatabasesSnapshot()
             .filter { database ->
                 database.sourceTypeEnum == MdbxSourceType.REMOTE_WEBDAV ||
-                    database.sourceTypeEnum == MdbxSourceType.REMOTE_ONEDRIVE
+                    database.sourceTypeEnum == MdbxSourceType.REMOTE_ONEDRIVE ||
+                    database.sourceTypeEnum == MdbxSourceType.REMOTE_GOOGLE_DRIVE
             }
             .forEach { database ->
                 val displayName = remoteVaultDisplayName(database.filePath)
@@ -1451,14 +1455,16 @@ class MdbxViewModel(
         accountLabel: String,
         directoryPath: String?,
         description: String?,
-        engineType: MdbxEngineType = MdbxEngineType.RUST_MDBX2
+        engineType: MdbxEngineType = MdbxEngineType.RUST_MDBX2,
+        googleParentId: String? = null
     ) {
         if (engineType != MdbxEngineType.RUST_MDBX2) {
             _operationState.value = OperationState.Error(strings.get(R.string.mdbx_legacy_creation_disabled))
             return
         }
+        val provider = if (googleParentId != null) "Google Drive" else "OneDrive"
         viewModelScope.launch {
-            _operationState.value = OperationState.Loading("Creating MDBX vault on OneDrive...")
+            _operationState.value = OperationState.Loading("Creating MDBX vault on $provider...")
 
             try {
                 withContext(Dispatchers.IO) {
@@ -1470,16 +1476,17 @@ class MdbxViewModel(
                         tigaMode = tigaMode,
                         accountId = accountId,
                         directoryPath = directoryPath,
-                        description = description
+                        description = description,
+                        googleParentId = googleParentId
                     )
                 }
 
                 _operationState.value = OperationState.Success(
-                    "MDBX vault \"$name\" created on OneDrive"
+                    "MDBX vault \"$name\" created on $provider"
                 )
             } catch (e: Exception) {
                 _operationState.value = OperationState.Error(
-                    "Failed to create vault on OneDrive: ${e.message ?: "unknown error"}"
+                    "Failed to create vault on $provider: ${e.message ?: "unknown error"}"
                 )
             }
         }
@@ -1494,11 +1501,14 @@ class MdbxViewModel(
         accountLabel: String,
         remoteFilePath: String,
         description: String?,
-        engineType: MdbxEngineType = MdbxEngineType.RUST_MDBX2
+        engineType: MdbxEngineType = MdbxEngineType.RUST_MDBX2,
+        googleParentId: String? = null,
+        googleFileId: String? = null
     ) {
         val displayName = remoteVaultDisplayName(remoteFilePath)
+        val provider = if (googleParentId != null) "Google Drive" else "OneDrive"
         viewModelScope.launch {
-            _operationState.value = OperationState.Loading("Connecting to OneDrive MDBX vault...")
+            _operationState.value = OperationState.Loading("Connecting to $provider MDBX vault...")
 
             try {
                 withContext(Dispatchers.IO) {
@@ -1510,21 +1520,26 @@ class MdbxViewModel(
                             keyFile = keyFile,
                             accountId = accountId,
                             remoteFilePath = remoteFilePath,
-                            description = description
+                            description = description,
+                            googleParentId = googleParentId, googleFileId = googleFileId
                         )
                         return@withContext
                     }
-                    val fileSource = OneDriveMdbxFileSource(context, accountId)
-                    fileSource.testConnection().getOrThrow()
-
-                    val remoteBytes = fileSource.readFile(remoteFilePath)
-
                     val vaultDir = File(context.filesDir, "mdbx")
                     check(vaultDir.mkdirs() || vaultDir.exists()) {
                         "Unable to create MDBX directory"
                     }
                     val localFile = File(vaultDir, "onedrive_${UUID.randomUUID()}.mdbx")
-                    localFile.writeBytes(remoteBytes)
+                    if (googleParentId != null) {
+                        val files = GoogleDriveFiles(context, accountId)
+                        requireNotNull(googleFileId)
+                        check(files.child(googleParentId, remoteFilePath)?.id == googleFileId)
+                        files.download(googleFileId, localFile)
+                    } else {
+                        val fileSource = OneDriveMdbxFileSource(context, accountId)
+                        fileSource.testConnection().getOrThrow()
+                        localFile.writeBytes(fileSource.readFile(remoteFilePath))
+                    }
 
                     legacyVaultStore.validateExistingVaultFile(localFile)
                     val detectedMode = legacyVaultStore.readTigaModeFromVaultFile(localFile)
@@ -1536,18 +1551,18 @@ class MdbxViewModel(
                     val remoteParentPath = OneDriveKeePassFileSource.parentPathOf(remoteFilePath, strings = strings)
 
                     val encryptedAccountId = securityManager.encryptData(accountId)
-                    val accessTokenSession = OneDriveAuthManager(context).acquireAccessToken(accountId)
-                    val encryptedAccessToken = securityManager.encryptData(
-                        accessTokenSession.accessToken ?: throw IllegalStateException("OneDrive access token unavailable")
-                    )
+                    val encryptedAccessToken = if (googleParentId == null) securityManager.encryptData(
+                        requireNotNull(OneDriveAuthManager(context).acquireAccessToken(accountId).accessToken)
+                    ) else null
 
                     val sourceId = remoteSourceDao.insertSource(
                         MdbxRemoteSource(
                             displayName = displayName,
                             remotePath = remoteFilePath,
-                            remoteParentPath = remoteParentPath,
+                            remoteParentPath = googleParentId ?: remoteParentPath,
                             baseUrl = null,
-                            usernameEncrypted = encryptedAccountId,
+                            usernameEncrypted = if (googleParentId == null) encryptedAccountId else securityManager.encryptData(
+                                GoogleMdbxBinding(accountId, googleParentId, requireNotNull(googleFileId), "").encode()),
                             passwordEncrypted = encryptedAccessToken
                         )
                     )
@@ -1560,7 +1575,7 @@ class MdbxViewModel(
                             name = displayName,
                             filePath = remoteFilePath,
                             storageLocation = MdbxStorageLocation.REMOTE_WEBDAV.name,
-                            sourceType = MdbxSourceType.REMOTE_ONEDRIVE.name,
+                            sourceType = if (googleParentId != null) MdbxSourceType.REMOTE_GOOGLE_DRIVE.name else MdbxSourceType.REMOTE_ONEDRIVE.name,
                             sourceId = sourceId,
                             tigaMode = detectedMode.name,
                             encryptedPassword = encryptedMasterPassword,
@@ -1582,11 +1597,11 @@ class MdbxViewModel(
                 }
 
                 _operationState.value = OperationState.Success(
-                    "Connected to OneDrive MDBX vault \"$displayName\""
+                    "Connected to $provider MDBX vault \"$displayName\""
                 )
             } catch (e: Exception) {
                 _operationState.value = OperationState.Error(
-                    "Failed to connect to OneDrive vault: ${e.message ?: "unknown error"}"
+                    "Failed to connect to $provider vault: ${e.message ?: "unknown error"}"
                 )
             }
         }
@@ -1756,25 +1771,28 @@ class MdbxViewModel(
         tigaMode: MdbxTigaMode,
         accountId: String,
         directoryPath: String?,
-        description: String?
+        description: String?,
+        googleParentId: String?
     ) {
         require(tigaMode != MdbxTigaMode.GLITTER) {
             strings.get(R.string.mdbx_client_mode_unsupported)
         }
         require(masterPassword.isNotBlank()) { "MDBX2 requires a master password" }
-        val normalizedDir = OneDriveKeePassFileSource.normalizeOptionalRemotePath(directoryPath)
+        val normalizedDir = if (googleParentId != null) "" else OneDriveKeePassFileSource.normalizeOptionalRemotePath(directoryPath)
         val displayName = name.trim().ifBlank { throw IllegalArgumentException("Vault name cannot be empty") }
         val remoteFileName = if (displayName.endsWith(".mdbx", ignoreCase = true)) displayName else "$displayName.mdbx"
         val remotePath = MdbxRemoteSyncPaths.normalizePath(
             OneDriveKeePassFileSource.buildChildPath(normalizedDir, remoteFileName, strings = strings)
         )
-        val transport = OneDriveMdbxRemoteTransport(context, accountId)
+        val drive = googleParentId?.let { parent -> GoogleDriveMdbxRemoteTransport(
+            GoogleDriveFiles(context, accountId), accountId, parent, remotePath, null, null, creating = true) }
+        val transport = drive ?: OneDriveMdbxRemoteTransport(context, accountId)
         transport.testConnection()
         val credential = buildCredential(unlockMethod, masterPassword, keyFile)
         val protectedCredential = protectMdbxCredential(tigaMode, credential)
         val localVaultFile = mdbx2Repository.createInitializedVaultFile(tigaMode, credential)
-        val accessToken = OneDriveAuthManager(context).acquireAccessToken(accountId).accessToken
-            ?: throw IllegalStateException("OneDrive access token unavailable")
+        val encryptedToken = if (drive == null) securityManager.encryptData(
+            requireNotNull(OneDriveAuthManager(context).acquireAccessToken(accountId).accessToken)) else null
         val sourceId = remoteSourceDao.insertSource(
             MdbxRemoteSource(
                 displayName = displayName,
@@ -1782,7 +1800,7 @@ class MdbxViewModel(
                 remoteParentPath = normalizedDir.ifBlank { null },
                 baseUrl = null,
                 usernameEncrypted = securityManager.encryptData(accountId),
-                passwordEncrypted = securityManager.encryptData(accessToken)
+                passwordEncrypted = encryptedToken
             )
         )
         val databaseId = databaseDao.insertDatabase(
@@ -1790,7 +1808,7 @@ class MdbxViewModel(
                 name = displayName,
                 filePath = remotePath,
                 storageLocation = MdbxStorageLocation.REMOTE_WEBDAV.name,
-                sourceType = MdbxSourceType.REMOTE_ONEDRIVE.name,
+                sourceType = if (drive == null) MdbxSourceType.REMOTE_ONEDRIVE.name else MdbxSourceType.REMOTE_GOOGLE_DRIVE.name,
                 sourceId = sourceId,
                 engineType = MdbxEngineType.RUST_MDBX2.name,
                 tigaMode = tigaMode.name,
@@ -1809,6 +1827,10 @@ class MdbxViewModel(
         )
         try {
             val bootstrap = mdbx2RemoteSyncCoordinator.publishBootstrap(databaseId, remotePath, transport)
+            if (drive != null) {
+                val registered = requireNotNull(remoteSourceDao.getSourceById(sourceId))
+                remoteSourceDao.updateSource(registered.copy(usernameEncrypted = securityManager.encryptData(drive.binding().encode())))
+            }
             importEntriesFromVault(databaseId)
             mdbx2Repository.completeRemoteSync(databaseId, Mdbx2RemoteSyncReport(
                 vaultId = bootstrap.vaultId, publishedCheckpoint = bootstrap.checkpoint))
@@ -1825,12 +1847,15 @@ class MdbxViewModel(
         keyFile: MdbxKeyFileSelection?,
         accountId: String,
         remoteFilePath: String,
-        description: String?
+        description: String?,
+        googleParentId: String?, googleFileId: String?
     ) {
         require(masterPassword.isNotBlank()) { "MDBX2 requires a master password" }
         val displayName = name.trim().ifBlank { throw IllegalArgumentException("Vault name cannot be empty") }
         val normalizedRemotePath = MdbxRemoteSyncPaths.normalizePath(remoteFilePath)
-        val transport = OneDriveMdbxRemoteTransport(context, accountId)
+        val drive = googleParentId?.let { parent -> GoogleDriveMdbxRemoteTransport.open(
+            context, accountId, parent, normalizedRemotePath, requireNotNull(googleFileId)) }
+        val transport = drive ?: OneDriveMdbxRemoteTransport(context, accountId)
         transport.testConnection()
         val localVaultFile = File(
             File(context.filesDir, "mdbx2").also { check(it.exists() || it.mkdirs()) },
@@ -1841,16 +1866,16 @@ class MdbxViewModel(
             mdbx2RemoteSyncCoordinator.downloadBootstrapTo(normalizedRemotePath, transport, destination)
         }
         val protectedCredential = protectMdbxCredential(detectedMode, credential)
-        val accessToken = OneDriveAuthManager(context).acquireAccessToken(accountId).accessToken
-            ?: throw IllegalStateException("OneDrive access token unavailable")
+        val encryptedToken = if (drive == null) securityManager.encryptData(
+            requireNotNull(OneDriveAuthManager(context).acquireAccessToken(accountId).accessToken)) else null
         val sourceId = remoteSourceDao.insertSource(
             MdbxRemoteSource(
                 displayName = displayName,
                 remotePath = normalizedRemotePath,
                 remoteParentPath = normalizedRemotePath.substringBeforeLast('/', "").ifBlank { null },
                 baseUrl = null,
-                usernameEncrypted = securityManager.encryptData(accountId),
-                passwordEncrypted = securityManager.encryptData(accessToken)
+                usernameEncrypted = securityManager.encryptData(drive?.binding()?.encode() ?: accountId),
+                passwordEncrypted = encryptedToken
             )
         )
         val databaseId = databaseDao.insertDatabase(
@@ -1858,7 +1883,7 @@ class MdbxViewModel(
                 name = displayName,
                 filePath = normalizedRemotePath,
                 storageLocation = MdbxStorageLocation.REMOTE_WEBDAV.name,
-                sourceType = MdbxSourceType.REMOTE_ONEDRIVE.name,
+                sourceType = if (drive == null) MdbxSourceType.REMOTE_ONEDRIVE.name else MdbxSourceType.REMOTE_GOOGLE_DRIVE.name,
                 sourceId = sourceId,
                 engineType = MdbxEngineType.RUST_MDBX2.name,
                 tigaMode = detectedMode.name,
@@ -2157,6 +2182,7 @@ class MdbxViewModel(
     private fun LocalMdbxDatabase.mdbxSyncNetworkPolicy(): SyncNetworkPolicy {
         return when (sourceTypeEnum) {
             MdbxSourceType.REMOTE_WEBDAV,
+            MdbxSourceType.REMOTE_GOOGLE_DRIVE,
             MdbxSourceType.REMOTE_ONEDRIVE -> SyncNetworkPolicy.REQUIRED
             MdbxSourceType.LOCAL_INTERNAL,
             MdbxSourceType.LOCAL_EXTERNAL -> SyncNetworkPolicy.ALLOWED
@@ -4027,6 +4053,7 @@ class MdbxViewModel(
                     hasReadableFile(workingCopyPath)
             }
             MdbxSourceType.REMOTE_WEBDAV -> true
+            MdbxSourceType.REMOTE_GOOGLE_DRIVE,
             MdbxSourceType.REMOTE_ONEDRIVE -> true
         }
     }
@@ -4591,6 +4618,7 @@ class MdbxViewModel(
                     }
                 }
             }
+            MdbxSourceType.REMOTE_GOOGLE_DRIVE -> error("Google Drive legacy copies are only available for migration")
             MdbxSourceType.REMOTE_ONEDRIVE -> {
                 val source = database.sourceId?.let { remoteSourceDao.getSourceById(it) }
                     ?: throw IllegalStateException("MDBX OneDrive source not found")
@@ -4662,6 +4690,10 @@ class MdbxViewModel(
                 val password = source.passwordEncrypted?.let(securityManager::decryptData)
                     ?: throw IllegalStateException("MDBX WebDAV password missing")
                 WebDavMdbxRemoteTransport(baseUrl, username, password, strings = strings)
+            }
+            MdbxSourceType.REMOTE_GOOGLE_DRIVE -> {
+                val binding = GoogleMdbxBinding.decode(securityManager.decryptData(requireNotNull(source.usernameEncrypted)))
+                GoogleDriveMdbxRemoteTransport.bound(context, binding, remotePath)
             }
             MdbxSourceType.REMOTE_ONEDRIVE -> {
                 val accountId = source.usernameEncrypted?.let(securityManager::decryptData)

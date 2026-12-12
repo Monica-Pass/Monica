@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">Google Drive 备份</string>
+    <string name="google_drive_backup_description">将 Monica 数据备份至 Google Drive 卷夹，并可自其中备份复原。</string>
+    <string name="google_drive_no_folders">此 Google Drive 目录无卷夹</string>
+    <string name="google_drive_backup_local_changed">備份方作，本機資料已更。請重試。</string>
+</resources>

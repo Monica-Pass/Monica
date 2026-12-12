@@ -409,6 +409,23 @@ class CloudBackupUiTest {
         capture("webdav-settings-light")
     }
 
+    @Test fun googleDriveShowsSignInAndHidesContentWhenLocked() {
+        check(InstrumentationRegistry.getArguments().getString("isolatedPackage") == targetContext.packageName)
+        compose.awaitVaultPortraitHost()
+        val session = takagi.ru.monica.security.SessionManager
+        session.markUnlocked()
+        room = Room.inMemoryDatabaseBuilder(targetContext, PasswordDatabase::class.java).build()
+        show { GoogleDriveBackupScreen(PasswordRepository(room!!.passwordEntryDao()), SecureItemRepository(room!!.secureItemDao()), {}) }
+        compose.waitUntil(5000) {
+            compose.onAllNodes(hasTestTag("cloud_backup_primary") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("cloud_backup_primary").assertIsDisplayed().assertTextContains(label(R.string.keepass_gdrive_sign_in_action))
+        compose.onNodeWithText(label(R.string.drive_visible_files)).assertExists()
+        compose.runOnIdle { session.markLocked() }
+        compose.onNodeWithTag("cloud_backup_primary").assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.drive_visible_files)).assertDoesNotExist()
+    }
+
     @Test fun realWebDavConnectionFormKeepsTestButtonAboveTheKeyboard() {
         compose.activityRule.scenario.onActivity { activity ->
             WindowCompat.setDecorFitsSystemWindows(activity.window, false)

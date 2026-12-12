@@ -1,0 +1,217 @@
+package takagi.ru.monica.ui.screens
+
+import android.text.format.Formatter
+import android.widget.Toast
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import takagi.ru.monica.R
+import takagi.ru.monica.backup.*
+import takagi.ru.monica.data.BackupPreferences
+import takagi.ru.monica.data.ItemType
+import takagi.ru.monica.data.PasswordDatabase
+import takagi.ru.monica.repository.PasswordRepository
+import takagi.ru.monica.repository.SecureItemRepository
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.components.SelectiveBackupCard
+import takagi.ru.monica.utils.*
+
+@Composable
+internal fun GoogleDriveBackupScreen(passwords: PasswordRepository, items: SecureItemRepository, onBack: () -> Unit) {
+    val unlocked by SessionManager.isUnlocked.collectAsState()
+    val generation by SessionManager.lockGeneration.collectAsState()
+    if (!unlocked) return
+    key(generation) { GoogleBackupAccountScreen(passwords, items, onBack) }
+}
+
+@Composable
+private fun GoogleBackupAccountScreen(passwords: PasswordRepository, items: SecureItemRepository, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var account by remember { mutableStateOf<String?>(null) }
+    var location by remember { mutableStateOf<GoogleBackupLocation?>(null) }
+    var initializing by remember { mutableStateOf(true) }
+    var signing by remember { mutableStateOf(false) }
+    var accountError by remember { mutableStateOf<String?>(null) }
+    val picker = rememberGoogleDriveSignIn(onAccount = {
+        // Do not keep a bearer token in screen state. All file requests are pinned to this account.
+        account = it.accountId; signing = false; accountError = null
+    }, onError = {
+        signing = false
+        if (it !is CancellationException) accountError = it.localizedMessage ?: context.getString(R.string.keepass_gdrive_sign_in_failed)
+    })
+    LaunchedEffect(Unit) {
+        try {
+            location = withContext(Dispatchers.IO) { GoogleBackupSettings(context).read() }
+            account = location?.account
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { accountError = context.getString(R.string.folder_backup_failed) }
+        finally { initializing = false }
+    }
+    val signIn = { signing = true; accountError = null; picker() }
+    key(account) {
+        GoogleBackupContent(account, location?.takeIf { it.account == account }, { location = it },
+            initializing || signing, accountError, signIn, passwords, items, onBack)
+    }
+}
+
+@Composable
+private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation?, save: (GoogleBackupLocation) -> Unit,
+    connecting: Boolean, accountError: String?, signIn: () -> Unit, passwords: PasswordRepository,
+    items: SecureItemRepository, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val source = remember(location) { location?.let { GoogleDriveBackup(context, it) } }
+    var revision by remember { mutableIntStateOf(0) }
+    var history by remember(location) { mutableStateOf(emptyList<GoogleBackupRecord>()) }
+    var reading by remember(location) { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var folders by remember { mutableStateOf(false) }
+    var options by remember { mutableStateOf(BackupPreferences()) }
+    var create by remember { mutableStateOf(false) }
+    var restore by remember { mutableStateOf<GoogleBackupRecord?>(null) }
+    var deleting by remember { mutableStateOf<GoogleBackupRecord?>(null) }
+    val busy = connecting || reading || working || restore != null || deleting != null
+    fun action(block: suspend () -> Unit) {
+        if (working) return
+        working = true; error = null
+        scope.launch {
+            try { block() }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { error = e.localizedMessage ?: context.getString(R.string.folder_backup_failed) }
+            finally { working = false }
+        }
+    }
+    LaunchedEffect(source, revision) {
+        if (source == null) return@LaunchedEffect
+        reading = true; error = null
+        try { history = source.history() }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { history = emptyList(); error = e.localizedMessage ?: context.getString(R.string.keepass_gdrive_load_files_failed) }
+        finally { reading = false }
+    }
+    CloudBackupPage(title = Setting.GOOGLE_DRIVE_BACKUP.title(), configured = source != null,
+        backups = history.map { it.file }, loading = reading, refreshEnabled = !busy,
+        onRefresh = { revision++ }, onNavigateBack = onBack, errorMessage = accountError ?: error,
+        primaryAction = {
+            when {
+                account == null -> CloudBackupPrimaryButton(stringResource(R.string.keepass_gdrive_sign_in_action), signIn, !busy, connecting, Icons.Default.Login)
+                source == null -> CloudBackupPrimaryButton(stringResource(R.string.folder_select_folder), { folders = true }, !busy, working, Icons.Default.FolderOpen)
+                else -> CloudBackupPrimaryButton(stringResource(R.string.webdav_create_new_backup), { create = true }, !busy && options.hasAnyEnabled(), working)
+            }
+        }, location = {
+            CloudBackupLocationCard(account ?: "Google Drive", location?.label ?: stringResource(R.string.folder_select_folder),
+                onClick = if (account != null && !busy) ({ folders = true }) else null, busy = connecting,
+                actionLabel = stringResource(R.string.folder_select_folder))
+        }, connection = {
+            CloudBackupNotice(stringResource(R.string.drive_visible_files))
+            if (account != null) DatabaseManagementActionGroup(listOf(
+                DatabaseManagementAction(Icons.Default.ManageAccounts, stringResource(R.string.keepass_gdrive_switch_account), signIn, enabled = !busy)))
+        }, settings = {
+            CloudBackupConnectionSettings(stringResource(R.string.onedrive_backup_directory_label),
+                listOf(stringResource(R.string.username) to account.orEmpty(), stringResource(R.string.onedrive_backup_directory_label) to location?.label.orEmpty()),
+                listOf(DatabaseManagementAction(Icons.Default.FolderOpen, stringResource(R.string.folder_select_folder), { folders = true }, enabled = !busy),
+                    DatabaseManagementAction(Icons.Default.ManageAccounts, stringResource(R.string.keepass_gdrive_switch_account), signIn, enabled = !busy)))
+            CloudBackupNotice(stringResource(R.string.drive_visible_files))
+            BackupEncryptionFormatField(options.encryptionFormat, { options = options.copy(encryptionFormat = it) })
+            GoogleBackupChoices(options, { options = it.copy(includeWebDavConfig = false) }, passwords, items)
+        }, backupRow = { index, backup ->
+            val record = history[index]
+            CloudBackupFileRow(backup, Formatter.formatShortFileSize(context, backup.size), index, history.size,
+                onRestore = { restore = record }, onDelete = { deleting = record }, enabled = !busy)
+        })
+    if (folders && account != null) GoogleBackupFolderPicker(account, { folders = false }) { chosen ->
+        folders = false
+        action { withContext(Dispatchers.IO) { GoogleBackupSettings(context).save(chosen) }; save(chosen) }
+    }
+    if (create && source != null) {
+        var password by remember { mutableStateOf("") }
+        var confirmation by remember { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { create = false }, title = { Text(stringResource(R.string.webdav_create_new_backup)) },
+            text = { androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())) {
+                FolderPasswordForm(password, confirmation, { password = it }, { confirmation = it }, existing = false, busy = false)
+            } }, confirmButton = { TextButton(onClick = {
+                val secret = password; val selected = options
+                create = false
+                action { source.create(passwords, items, selected, secret); revision++
+                    Toast.makeText(context, R.string.webdav_backup_success, Toast.LENGTH_SHORT).show() }
+            }, enabled = password.isNotBlank() && password == confirmation) { Text(stringResource(R.string.create)) } },
+            dismissButton = { TextButton(onClick = { create = false }) { Text(stringResource(R.string.cancel)) } })
+    }
+    deleting?.let { record -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(stringResource(R.string.delete_backup)) },
+        text = { Text(stringResource(R.string.delete_backup_confirm, record.file.name)) }, confirmButton = {
+            TextButton(onClick = { deleting = null; if (source != null) action { source.trash(record); revision++ } }) { Text(stringResource(R.string.delete)) }
+        }, dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } }) }
+    restore?.let { record -> if (source != null) key(record.file.path) {
+        BackupRestoreDialogs(record.file, { password, overwrite, config -> source.read(record, password, overwrite, config) },
+            passwords, items, { revision++ }, { restore = null }, {})
+    } }
+}
+
+@Composable
+private fun GoogleBackupChoices(options: BackupPreferences, update: (BackupPreferences) -> Unit,
+    passwords: PasswordRepository, items: SecureItemRepository) {
+    val context = LocalContext.current
+    val counts by produceState<Result<List<Int>>?>(null) {
+        value = try { Result.success(withContext(Dispatchers.IO) {
+            val db = PasswordDatabase.getDatabase(context)
+            listOf(passwords.getLocalEntriesCount(), items.getLocalItemCountByType(ItemType.TOTP), items.getLocalItemCountByType(ItemType.DOCUMENT),
+                items.getLocalItemCountByType(ItemType.BANK_CARD), items.getLocalItemCountByType(ItemType.NOTE),
+                passwords.getLocalDeletedEntriesCount() + items.getLocalDeletedItemCount(), db.passkeyDao().getLocalPasskeyCount(),
+                db.localKeePassDatabaseDao().getAllDatabasesSync().size)
+        }) } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
+    }
+    val available = counts?.getOrNull()
+    if (available != null) with(available) { SelectiveBackupCard(options, update, get(0), get(1), get(2), get(3), get(4), get(5), get(6), get(7)) }
+    else if (counts?.isFailure == true) CloudBackupNotice(stringResource(R.string.folder_backup_failed), error = true)
+}
+
+@Composable
+private fun GoogleBackupFolderPicker(account: String, dismiss: () -> Unit, select: (GoogleBackupLocation) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val drive = remember(account) { GoogleDriveFiles(context, account) }
+    var trail by remember { mutableStateOf(listOf("root" to "")) }
+    val parent = trail.last().first
+    val label = trail.joinToString("/") { it.second }.ifEmpty { "/" }
+    var revision by remember { mutableIntStateOf(0) }
+    var entries by remember(parent, revision) { mutableStateOf<List<FileSourceEntry>?>(null) }
+    var error by remember(parent, revision) { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
+    LaunchedEffect(parent, revision) {
+        try { entries = drive.list(parent).filter { it.folder }.sortedBy { it.name }.map { FileSourceEntry(id = it.id, name = it.name, path = it.id, isDirectory = true) } }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { error = e.localizedMessage ?: context.getString(R.string.keepass_gdrive_load_files_failed) }
+    }
+    CloudBackupFolderSheet(account, label, entries.orEmpty(), creating || (entries == null && error == null), true, error,
+        onNavigateUp = { if (trail.size > 1) trail = trail.dropLast(1) }, onRefresh = { revision++ },
+        onCreateFolder = { editing = true }, onEntryClick = { it.id?.let { id -> trail = trail + (id to it.name) } },
+        onSave = { select(GoogleBackupLocation(account, parent, label)) }, onDismiss = dismiss,
+        title = stringResource(R.string.folder_select_folder), emptyMessage = stringResource(R.string.google_drive_no_folders), canSave = entries != null)
+    if (editing) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { editing = false }, title = { Text(stringResource(R.string.keepass_webdav_create_folder_title)) },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.folder_name)) }, singleLine = true) },
+            confirmButton = { TextButton(onClick = {
+                val childName = name.trim(); editing = false; creating = true
+                scope.launch {
+                    try { drive.folder(parent, childName); revision++ }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { error = e.localizedMessage ?: context.getString(R.string.keepass_webdav_create_folder_failed) }
+                    finally { creating = false }
+                }
+            }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) } },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) } })
+    }
+}

@@ -72,40 +72,46 @@ import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.utils.KeePassUriPermissionState
 import takagi.ru.monica.viewmodel.LocalKeePassViewModel
 
-/**
- * Supported KeePass management sources.
- * Google Drive is intentionally excluded from management UI even if legacy metadata exists.
- */
 internal enum class KeePassManagementSource {
-    LOCAL, WEBDAV, ONEDRIVE;
+    LOCAL, WEBDAV, ONEDRIVE, GOOGLE_DRIVE;
 
     fun contains(database: LocalKeePassDatabase): Boolean = when (this) {
         LOCAL -> !database.isRemoteSource()
         WEBDAV -> database.sourceType == KeePassDatabaseSourceType.REMOTE_WEBDAV
+        GOOGLE_DRIVE -> database.sourceType == KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE
         ONEDRIVE -> database.sourceType == KeePassDatabaseSourceType.REMOTE_ONEDRIVE
     }
+
+    val tag: String get() = if (this == GOOGLE_DRIVE) "googledrive" else name.lowercase()
 
     val icon: ImageVector get() = when (this) {
         LOCAL -> Icons.Default.Storage
         WEBDAV -> Icons.Default.CloudSync
+        GOOGLE_DRIVE -> Icons.Default.AddToDrive
         ONEDRIVE -> Icons.Default.Cloud
     }
 }
-
-internal fun LocalKeePassDatabase.isSupportedInManagementUi(): Boolean =
-    sourceType != KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE
 
 @Composable
 internal fun KeePassManagementSource.title(): String = when (this) {
     KeePassManagementSource.LOCAL -> stringResource(R.string.mdbx_ui_local_databases)
     KeePassManagementSource.WEBDAV -> "WebDAV"
+    KeePassManagementSource.GOOGLE_DRIVE -> stringResource(R.string.keepass_gdrive_database_badge)
     KeePassManagementSource.ONEDRIVE -> "OneDrive"
+}
+
+@Composable
+internal fun KeePassManagementSource.containerColor(): Color = when (this) {
+    KeePassManagementSource.LOCAL -> MaterialTheme.colorScheme.primaryContainer
+    KeePassManagementSource.WEBDAV -> MaterialTheme.colorScheme.secondaryContainer
+    KeePassManagementSource.ONEDRIVE -> MaterialTheme.colorScheme.tertiaryContainer
+    KeePassManagementSource.GOOGLE_DRIVE -> MaterialTheme.colorScheme.secondaryContainer
 }
 
 /**
  * Unified Material 3 Expressive KeePass management dashboard modeled after Bitwarden Settings:
  * - Direct expandable vault cards with morphing geometric medallions and spring choreography
- * - Connected M3E source filter bar (All / Local / WebDAV / OneDrive — never Google Drive)
+ * - Connected M3E source filter bar (all databases or a single source)
  * - Long-press drag-to-reorder + responsive two-pane layout on wide screens
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
@@ -131,24 +137,10 @@ internal fun KeePassExpressiveManagementDashboard(
     listState: LazyListState = rememberLazyListState(),
 ) {
     val colors = MaterialTheme.colorScheme
-    val supportedDatabases = remember(allDatabases) {
-        allDatabases.filter { it.isSupportedInManagementUi() }
+    val bySource = remember(allDatabases) {
+        KeePassManagementSource.entries.associateWith { source -> allDatabases.filter(source::contains) }
     }
-    val localDatabases = remember(supportedDatabases) {
-        supportedDatabases.filter { KeePassManagementSource.LOCAL.contains(it) }
-    }
-    val webDavDatabases = remember(supportedDatabases) {
-        supportedDatabases.filter { KeePassManagementSource.WEBDAV.contains(it) }
-    }
-    val oneDriveDatabases = remember(supportedDatabases) {
-        supportedDatabases.filter { KeePassManagementSource.ONEDRIVE.contains(it) }
-    }
-    val visibleDatabases = when (selectedSource) {
-        null -> supportedDatabases
-        KeePassManagementSource.LOCAL -> localDatabases
-        KeePassManagementSource.WEBDAV -> webDavDatabases
-        KeePassManagementSource.ONEDRIVE -> oneDriveDatabases
-    }
+    val visibleDatabases = selectedSource?.let(bySource::getValue) ?: allDatabases
 
     var preferredOrder by remember(selectedSource) { mutableStateOf<List<Long>?>(null) }
     var savingOrder by remember { mutableStateOf(false) }
@@ -202,31 +194,18 @@ internal fun KeePassExpressiveManagementDashboard(
             value = null,
             label = stringResource(R.string.filter_all),
             icon = Icons.Rounded.Apps,
-            count = supportedDatabases.size,
+            count = allDatabases.size,
             testTag = "keepass_filter_all",
         ),
+    ) + KeePassManagementSource.entries.map { source ->
         DatabaseManagementSourceFilterOption<KeePassManagementSource?>(
-            value = KeePassManagementSource.LOCAL,
-            label = stringResource(R.string.mdbx_ui_local_databases),
-            icon = Icons.Default.Storage,
-            count = localDatabases.size,
-            testTag = "keepass_filter_local",
-        ),
-        DatabaseManagementSourceFilterOption<KeePassManagementSource?>(
-            value = KeePassManagementSource.WEBDAV,
-            label = "WebDAV",
-            icon = Icons.Default.CloudSync,
-            count = webDavDatabases.size,
-            testTag = "keepass_filter_webdav",
-        ),
-        DatabaseManagementSourceFilterOption<KeePassManagementSource?>(
-            value = KeePassManagementSource.ONEDRIVE,
-            label = "OneDrive",
-            icon = Icons.Default.Cloud,
-            count = oneDriveDatabases.size,
-            testTag = "keepass_filter_onedrive",
-        ),
-    )
+            value = source,
+            label = source.title(),
+            icon = source.icon,
+            count = bySource.getValue(source).size,
+            testTag = "keepass_filter_${source.tag}",
+        )
+    }
 
     val renderVaultListItems: LazyListScope.() -> Unit = {
         item(key = "keepass_source_filter_bar") {
@@ -358,30 +337,16 @@ internal fun KeePassExpressiveManagementDashboard(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             DatabaseManagementSectionHeader(title = stringResource(R.string.storage_location))
-                            KeePassTwoPaneSourceCard(
-                                source = KeePassManagementSource.LOCAL,
-                                count = localDatabases.size,
-                                containerColor = colors.primaryContainer,
-                                contentColor = colors.onPrimaryContainer,
-                                onOpen = { onOpenForSource(KeePassManagementSource.LOCAL) },
-                                onCreate = { onCreateForSource(KeePassManagementSource.LOCAL) },
-                            )
-                            KeePassTwoPaneSourceCard(
-                                source = KeePassManagementSource.WEBDAV,
-                                count = webDavDatabases.size,
-                                containerColor = colors.secondaryContainer,
-                                contentColor = colors.onSecondaryContainer,
-                                onOpen = { onOpenForSource(KeePassManagementSource.WEBDAV) },
-                                onCreate = { onCreateForSource(KeePassManagementSource.WEBDAV) },
-                            )
-                            KeePassTwoPaneSourceCard(
-                                source = KeePassManagementSource.ONEDRIVE,
-                                count = oneDriveDatabases.size,
-                                containerColor = colors.tertiaryContainer,
-                                contentColor = colors.onTertiaryContainer,
-                                onOpen = { onOpenForSource(KeePassManagementSource.ONEDRIVE) },
-                                onCreate = { onCreateForSource(KeePassManagementSource.ONEDRIVE) },
-                            )
+                            KeePassManagementSource.entries.forEach { source ->
+                                KeePassTwoPaneSourceCard(
+                                    source = source,
+                                    count = bySource.getValue(source).size,
+                                    containerColor = source.containerColor(),
+                                    contentColor = contentColorFor(source.containerColor()),
+                                    onOpen = { onOpenForSource(source) },
+                                    onCreate = { onCreateForSource(source) },
+                                )
+                            }
                         }
                     }
                 }
@@ -646,6 +611,7 @@ private fun KeePassExpressiveVaultCard(
     }
     val medallionIcon = when (database.sourceType) {
         KeePassDatabaseSourceType.REMOTE_WEBDAV -> Icons.Default.CloudSync
+        KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE -> Icons.Default.AddToDrive
         KeePassDatabaseSourceType.REMOTE_ONEDRIVE -> Icons.Default.Cloud
         else -> Icons.Rounded.Shield
     }
@@ -921,15 +887,11 @@ private fun KeePassExpressiveVaultCard(
 @Composable
 internal fun KeePassManagementHub(
     databases: List<LocalKeePassDatabase>,
-    googleDriveEnabled: Boolean,
     onSourceSelected: (KeePassManagementSource) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val supportedDatabases = remember(databases) {
-        databases.filter { it.isSupportedInManagementUi() }
-    }
-    val counts = remember(supportedDatabases) {
-        KeePassManagementSource.entries.associateWith { source -> supportedDatabases.count(source::contains) }
+    val counts = remember(databases) {
+        KeePassManagementSource.entries.associateWith { source -> databases.count(source::contains) }
     }
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -946,7 +908,7 @@ internal fun KeePassManagementHub(
             item {
                 DatabaseManagementHubSummaryCard(
                     icon = Icons.Default.Shield,
-                    headline = stringResource(R.string.mdbx_ui_database_count, supportedDatabases.size),
+                    headline = stringResource(R.string.mdbx_ui_database_count, databases.size),
                     subtitle = "KeePass · KDBX",
                 )
             }
@@ -955,18 +917,13 @@ internal fun KeePassManagementHub(
                     title = stringResource(R.string.storage_location),
                     actions = KeePassManagementSource.entries.map { source ->
                         val count = counts.getValue(source)
-                        val tintBg = when (source) {
-                            KeePassManagementSource.LOCAL -> colors.primaryContainer.copy(alpha = 0.78f)
-                            KeePassManagementSource.WEBDAV -> colors.secondaryContainer.copy(alpha = 0.82f)
-                            KeePassManagementSource.ONEDRIVE -> colors.tertiaryContainer.copy(alpha = 0.78f)
-                        }
                         DatabaseManagementAction(
                             icon = source.icon,
                             title = source.title(),
                             onClick = { onSourceSelected(source) },
                             subtitle = stringResource(R.string.mdbx_ui_database_count, count),
                             trailingBadge = count.takeIf { it > 0 }?.toString(),
-                            iconContainerColor = tintBg,
+                            iconContainerColor = source.containerColor(),
                         )
                     }
                 )
@@ -1039,7 +996,7 @@ internal fun keePassSourceLabel(source: KeePassDatabaseSourceType): String = str
     KeePassDatabaseSourceType.LOCAL_DOCUMENT_URI -> R.string.external_storage
     KeePassDatabaseSourceType.REMOTE_WEBDAV -> R.string.keepass_webdav_database_badge
     KeePassDatabaseSourceType.REMOTE_ONEDRIVE -> R.string.keepass_onedrive_database_badge
-    KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE -> R.string.external_storage
+    KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE -> R.string.keepass_gdrive_database_badge
 })
 
 @Composable

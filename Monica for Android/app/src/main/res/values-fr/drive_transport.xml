@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">Plusieurs éléments portent le même nom. Renommez un doublon dans Drive, puis réessayez.</string>
+    <string name="drive_conditional_unavailable">Le remplacement sécurisé ne peut pas être confirmé. La base distante reste inchangée.</string>
+    <string name="drive_oauth_setup">La connexion Google n’est pas configurée pour cette signature d’application (code 10).</string>
+    <string name="drive_visible_files">Affiche les fichiers créés par Monica ou auxquels Monica a accès via Google Drive.</string>
+</resources>

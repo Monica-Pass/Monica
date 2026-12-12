@@ -175,6 +175,7 @@ sealed class Screen(val route: String) {
     object FolderBackup : Screen("folder_backup")
     object WebDavBackup : Screen("webdav_backup")
     object OneDriveBackup : Screen("onedrive_backup")
+    object GoogleDriveBackup : Screen("google_drive_backup")
     object MdbxManager : Screen("mdbx_manager") {
         const val ARG_DATABASE_ID = "databaseId"
         const val ARG_PAGE = "page"
@@ -207,6 +208,8 @@ sealed class Screen(val route: String) {
     object MdbxWebDavOpen : Screen("mdbx_webdav_open")
     object MdbxOneDriveCreate : Screen("mdbx_onedrive_create")
     object MdbxOneDriveOpen : Screen("mdbx_onedrive_open")
+    object MdbxGoogleDriveOpen : Screen("mdbx_google_drive_open")
+    object MdbxGoogleDriveCreate : Screen("mdbx_google_drive_create")
     object ExportData : Screen("export_data")
     object ImportData : Screen("import_data") {
         val routePattern = "$route?fromApps={fromApps}"

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="google_drive_backup_title">"Backup di Google Drive"</string>
+    <string name="google_drive_backup_description">"Eseguire il backup dei dati di Monica in una cartella Google Drive e ripristinare i file di backup."</string>
+    <string name="google_drive_no_folders">"Nessuna cartella trovata in questa directory di Google Drive"</string>
+    <string name="google_drive_backup_local_changed">I dati locali sono cambiati durante la preparazione del backup. Riprova.</string>
+</resources>

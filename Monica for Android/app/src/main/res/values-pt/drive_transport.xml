@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">Há vários itens com o mesmo nome. Mude o nome de um deles no Drive e tente novamente.</string>
+    <string name="drive_conditional_unavailable">Não foi possível confirmar a substituição segura. A base de dados remota não foi alterada.</string>
+    <string name="drive_oauth_setup">O início de sessão Google não está configurado para esta assinatura da aplicação (código 10).</string>
+    <string name="drive_visible_files">Mostra ficheiros criados pela Monica ou cujo acesso foi autorizado pelo Google Drive.</string>
+</resources>

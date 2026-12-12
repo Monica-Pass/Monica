@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">Drive üzerinde aynı adı taşıyan birden çok öğe var. Birinin adını değiştirip tekrar deneyin.</string>
+    <string name="drive_conditional_unavailable">Güvenli yazma doğrulanamadı. Uzak veritabanı değiştirilmedi.</string>
+    <string name="drive_oauth_setup">Bu uygulama imzası için Google oturumu yapılandırılmamış (kod 10).</string>
+    <string name="drive_visible_files">Monica tarafından oluşturulan veya Google Drive üzerinden Monica için izin verilen dosyaları gösterir.</string>
+</resources>

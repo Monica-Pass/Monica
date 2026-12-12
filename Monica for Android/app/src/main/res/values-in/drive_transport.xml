@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">Beberapa item Drive memiliki nama yang sama. Ganti nama salah satunya di Drive lalu coba lagi.</string>
+    <string name="drive_conditional_unavailable">Penggantian yang aman tidak dapat dikonfirmasi. Basis data jarak jauh tidak diubah.</string>
+    <string name="drive_oauth_setup">Login Google belum dikonfigurasi untuk tanda tangan aplikasi ini (kode 10).</string>
+    <string name="drive_visible_files">Menampilkan file yang dibuat Monica atau yang telah diizinkan untuk Monica melalui Google Drive.</string>
+</resources>

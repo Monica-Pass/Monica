@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_duplicate_name">雲端有同名者，請易名再試。</string>
+    <string name="drive_conditional_unavailable">未能驗明可安全覆寫，雲端資料庫未改。</string>
+    <string name="drive_oauth_setup">此應用簽章未設 Google 登入（錯誤 10）。</string>
+    <string name="drive_visible_files">僅示 Monica 所建及經 Google 雲端硬碟授權之檔。</string>
+</resources>
