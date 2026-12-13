@@ -19,35 +19,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Verify preview publication
+        if: github.event_name == 'workflow_run'
+        id: preview
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              ...context.repo,
+              run_id: run.id,
+              filter: 'latest',
+              per_page: 100,
+            });
+            return run.name === 'Android Preview Build' && jobs.some(job =>
+              job.name === 'Build & Publish Preview' && job.conclusion === 'success' &&
+              job.steps?.some(step => step.name === 'Publish Preview to Release' && step.conclusion === 'success'));
+
       - name: Notify documentation repository
-        uses: actions/github-script@v8
-        env:
-          SOURCE_TOKEN: ${{ github.token }}
+        if: github.event_name == 'release' || steps.preview.outputs.result == 'true'
+        uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.DOCS_REPO_TOKEN }}
           script: |
-            let type = context.eventName === 'push' ? 'monica-main-updated' : 'monica-release-published';
-            if (context.eventName === 'workflow_run') {
-              const run = context.payload.workflow_run;
-              const source = require('@actions/github').getOctokit(process.env.SOURCE_TOKEN);
-              const jobs = await source.paginate(source.rest.actions.listJobsForWorkflowRun, {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                run_id: run.id,
-                filter: 'latest',
-                per_page: 100,
-              });
-              const targets = { 'Android Preview Build': 'Build & Publish Preview' };
-              if (!targets[run.name] || !jobs.some(job => job.name === targets[run.name] && job.conclusion === 'success')) {
-                core.info('No successful publication job found; notification skipped.');
-                return;
-              }
-              type = 'monica-release-published';
-            }
             await github.rest.repos.createDispatchEvent({
               owner: 'Monica-Pass',
               repo: 'MonicaDocs',
-              event_type: type,
+              event_type: 'monica-release-published',
               client_payload: {
                 source_repository: `${context.repo.owner}/${context.repo.repo}`,
                 source_sha: context.eventName === 'workflow_run' ? context.payload.workflow_run.head_sha : context.sha,
