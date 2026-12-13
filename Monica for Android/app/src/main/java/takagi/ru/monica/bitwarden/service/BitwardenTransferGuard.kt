@@ -17,9 +17,8 @@ import takagi.ru.monica.data.model.SshKeyDataCodec
 internal class VaultTransferBlocked(context: Context, @StringRes val reason: Int) :
     IllegalStateException(context.getString(reason))
 
-/** A Room projection is not the full contents of a sealed document. Until a destination can
- * preserve the complete blob, refuse projection-based copies and ownership changes before writing.
- * Moving the original record between folders in the same account keeps its source and is allowed.
+/** Validate the original revision, including sealed-only members, before copying a Room projection.
+ * Moving the original record between folders in the same account keeps the full document.
  */
 internal object BitwardenTransferGuard {
     suspend fun requirePortable(context: Context?, entry: PasswordEntry, targetVaultId: Long? = null, copy: Boolean = true,
@@ -63,14 +62,19 @@ internal object BitwardenTransferGuard {
         val revision = readRevision(app, cipherId)
         if (revision.isNullOrBlank()) throw VaultTransferBlocked(app, R.string.transfer_sync_before_return)
         val vault = requireNotNull(PasswordDatabase.getDatabase(app).bitwardenVaultDao().getVaultById(vaultId))
-        val source = BitwardenCipherSourceStore(app).read(vault, cipherId, revision, ::current)
+        val original = BitwardenCipherSourceStore(app).read(vault, cipherId, revision, ::current)
             ?: throw VaultTransferBlocked(app, R.string.transfer_sync_before_return)
         fun blocked(): Nothing = throw VaultTransferBlocked(app, R.string.transfer_unsupported_records)
-        if (BitwardenSealedCipher.isSealed(source) || !BitwardenCipherDocument.hasOnlyPortableMembers(source) ||
-            source.reprompt != 0 || source.viewPassword == false || !source.organizationId.isNullOrBlank()) blocked()
+        if (original.reprompt != 0 || original.viewPassword == false || !original.organizationId.isNullOrBlank()) blocked()
         val parent = repository.getCachedSymmetricKey(vaultId) ?: throw VaultTransferBlocked(app, R.string.exchange_destination_unlock)
         try {
-            BitwardenCipherKeyResolver.withCipherKey(source, parent, "Transfer") { key ->
+            BitwardenCipherKeyResolver.withCipherKey(original, parent, "Transfer") { key ->
+                // Unlike the editor projection, exportDocument rejects unknown inner fields and
+                // settings that a portable copy cannot represent. Check the outer members too.
+                val source = if (BitwardenSealedCipher.isSealed(original)) {
+                    BitwardenCipherDocument.decode(BitwardenSealedCipher.exportDocument(original, key))
+                } else original
+                if (!BitwardenCipherDocument.hasOnlyPortableMembers(source)) blocked()
                 BitwardenCipherFieldValidator.validate(source, key)
                 if (wallet != null && !repository.walletRepresentsSource(wallet, source, key)) blocked()
                 if (source.type == 2 && source.secureNote?.type != 0) blocked()

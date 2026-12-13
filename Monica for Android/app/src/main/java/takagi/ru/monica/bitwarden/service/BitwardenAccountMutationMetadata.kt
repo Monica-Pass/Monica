@@ -1,6 +1,8 @@
 package takagi.ru.monica.bitwarden.service
 
 import kotlinx.serialization.json.*
+import takagi.ru.monica.bitwarden.crypto.BitwardenAccountKeys
+import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
 
 /** Missing, null and a value of the wrong JSON type are intentionally different. */
 internal object BitwardenAccountMutationMetadata {
@@ -17,14 +19,48 @@ internal object BitwardenAccountMutationMetadata {
         return value.content
     }
 
+    private fun number(document: JsonObject, name: String): Int? {
+        val value = field(document, name) ?: return null
+        if (value == JsonNull) return null
+        require(value is JsonPrimitive && !value.isString)
+        return value.int
+    }
+
+    private fun readKdf(document: JsonObject) = BitwardenAccountMutationKdf(
+        requireNotNull(number(document, "kdfType")), requireNotNull(number(document, "iterations")),
+        number(document, "memory"), number(document, "parallelism"))
+
+    fun checkPrelogin(document: JsonObject, kdf: BitwardenAccountMutationKdf, salt: String, email: String) {
+        require((string(document, "salt") ?: email) == salt && salt.isNotBlank() && salt.length <= 256)
+        val nested = field(document, "kdfSettings")?.takeUnless { it == JsonNull }
+        if (nested != null) require(readKdf(nested.jsonObject) == kdf)
+        fun matches(name: String, expected: Int?) {
+            if (nested != null && field(document, name) == null) return
+            require(number(document, name) == expected)
+        }
+        matches("kdf", kdf.type)
+        matches("kdfIterations", kdf.iterations)
+        matches("kdfMemory", kdf.memoryMiB)
+        matches("kdfParallelism", kdf.parallelism)
+    }
+
     fun snapshot(binding: BitwardenAccountMutationBinding, kdf: BitwardenAccountMutationKdf,
-        profile: JsonObject): BitwardenAccountMutationSnapshot {
+        profile: JsonObject, sessionKey: SymmetricCryptoKey? = null,
+        salt: String = binding.canonicalEmail): BitwardenAccountMutationSnapshot {
         require(string(profile, "id") == binding.userId &&
             string(profile, "email")?.trim()?.lowercase(java.util.Locale.ROOT) == binding.canonicalEmail &&
             string(profile, "securityStamp") == binding.securityStamp && !binding.securityStamp.isNullOrBlank())
         val organizations = field(profile, "organizations")
         require(organizations is JsonArray && organizations.isEmpty()) { "Organization account management is unsupported" }
-        require(field(profile, "accountKeys") in listOf(null, JsonNull)) { "Account key format is unsupported" }
+        field(profile, "organizationsNew")?.takeUnless { it == JsonNull }?.let { require(it.jsonArray.isEmpty()) }
+        val keyId = if (field(profile, "accountKeys") !in listOf(null, JsonNull)) {
+            require(sessionKey != null && BitwardenAccountKeys.requiresSignedState(sessionKey) &&
+                sessionKey.verifiedAccountId == binding.userId)
+            sessionKey.keyId.joinToString("") { "%02x".format(it) }
+        } else {
+            require(sessionKey?.isLegacy != false && salt == binding.canonicalEmail)
+            null
+        }
         require(field(profile, "usesKeyConnector") in listOf(null, JsonNull, JsonPrimitive(false)))
         val wrapped = requireNotNull(string(profile, "key"))
         val options = field(profile, "userDecryptionOptions")
@@ -32,21 +68,19 @@ internal object BitwardenAccountMutationMetadata {
             require(options is JsonObject && field(options, "hasMasterPassword") == JsonPrimitive(true))
             val unlock = field(options, "masterPasswordUnlock")
             if (unlock != null && unlock != JsonNull) {
-                require(unlock is JsonObject && string(unlock, "salt") == binding.canonicalEmail &&
-                    string(unlock, "masterKeyWrappedUserKey") == wrapped &&
-                    field(unlock, "containedKeyId") in listOf(null, JsonNull))
+                require(unlock is JsonObject && string(unlock, "salt") == salt)
+                val wrappers = listOfNotNull(string(unlock, "masterKeyEncryptedUserKey"), string(unlock, "masterKeyWrappedUserKey"))
+                require(wrappers.isNotEmpty() && wrappers.all { it == wrapped })
+                string(unlock, "containedKeyId")?.let { require(it.equals(keyId, ignoreCase = true)) }
                 val metadata = field(unlock, "kdf") as? JsonObject ?: error("Missing KDF metadata")
-                require(field(metadata, "kdfType")?.jsonPrimitive?.intOrNull == kdf.type &&
-                    field(metadata, "iterations")?.jsonPrimitive?.intOrNull == kdf.iterations &&
-                    field(metadata, "memory")?.jsonPrimitive?.intOrNull == kdf.memoryMiB &&
-                    field(metadata, "parallelism")?.jsonPrimitive?.intOrNull == kdf.parallelism)
+                require(readKdf(metadata) == kdf)
             }
         }
         val hintPresent = field(profile, "masterPasswordHint") != null
-        return BitwardenAccountMutationSnapshot(binding, kdf, binding.canonicalEmail, wrapped,
-            hasMasterPassword = true, usesKeyConnector = false, legacyUserKey = wrapped.startsWith("2."),
+        return BitwardenAccountMutationSnapshot(binding, kdf, salt, wrapped,
+            hasMasterPassword = true, usesKeyConnector = false, legacyUserKey = keyId == null,
             profileName = string(profile, "name"), hintPresent = hintPresent,
             hint = if (hintPresent) string(profile, "masterPasswordHint") else null,
-            hintEditingAllowed = true)
+            hintEditingAllowed = true, containedKeyId = keyId)
     }
 }

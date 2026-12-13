@@ -12,6 +12,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
+import takagi.ru.monica.bitwarden.crypto.BitwardenAccountKeys
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
 import takagi.ru.monica.utils.PasswordStrengthAnalyzer
 
@@ -78,6 +79,7 @@ internal class BitwardenAccountMutationSnapshot(
     val hintPresent: Boolean,
     val hint: String?,
     val hintEditingAllowed: Boolean,
+    val containedKeyId: String? = null,
 ) {
     override fun toString() = "BitwardenAccountMutationSnapshot(redacted)"
 }
@@ -147,13 +149,20 @@ internal class BitwardenAccountMutationProtocol(
         existingUserKey: SymmetricCryptoKey,
     ): BitwardenAccountMutationPrepared {
         snapshot.binding.validate()
-        require(snapshot.hasMasterPassword && !snapshot.usesKeyConnector && snapshot.legacyUserKey) {
+        require(snapshot.hasMasterPassword && !snapshot.usesKeyConnector && snapshot.legacyUserKey == existingUserKey.isLegacy) {
             "Account authentication or key format is unsupported"
         }
-        require(snapshot.salt == snapshot.binding.canonicalEmail) { "Account salt is unsupported" }
+        if (snapshot.legacyUserKey) {
+            require(snapshot.salt == snapshot.binding.canonicalEmail && snapshot.containedKeyId == null)
+        } else {
+            require(action is BitwardenAccountMutationAction.Password || action is BitwardenAccountMutationAction.Kdf)
+            require(BitwardenAccountKeys.requiresSignedState(existingUserKey) && existingUserKey.verifiedAccountId == snapshot.binding.userId)
+            require(snapshot.containedKeyId == existingUserKey.keyId.joinToString("") { "%02x".format(it) })
+            require(snapshot.salt.isNotBlank() && snapshot.salt.length <= 256)
+        }
         require(currentPassword.isNotEmpty() && currentPassword.length <= 4096)
         validateKdf(snapshot.kdf, newChoice = false)
-        requireLegacyWrapper(snapshot.wrappedUserKey)
+        requirePasswordWrapper(snapshot.wrappedUserKey)
         val kind = when (action) {
             is BitwardenAccountMutationAction.HintProfile -> BitwardenAccountMutationKind.HINT_PROFILE
             is BitwardenAccountMutationAction.HintWithPassword -> BitwardenAccountMutationKind.HINT_WITH_PASSWORD
@@ -178,7 +187,7 @@ internal class BitwardenAccountMutationProtocol(
             }
             else -> null
         }
-        require(hint == null || (hint.length <= 4096 && '\u0000' !in hint)) { "Invalid password hint" }
+        require(hint == null || (hint.length <= (if (snapshot.legacyUserKey) 4096 else 50) && '\u0000' !in hint)) { "Invalid password hint" }
         if (kind == BitwardenAccountMutationKind.HINT_WITH_PASSWORD || kind == BitwardenAccountMutationKind.PASSWORD) {
             require(snapshot.hintEditingAllowed || hint.isNullOrEmpty()) { "Server disallows password hints" }
         }
@@ -227,16 +236,18 @@ internal class BitwardenAccountMutationProtocol(
                     if (kind != BitwardenAccountMutationKind.KDF) {
                         put("masterPasswordHint", hint?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: JsonNull)
                     }
-                    // Identical compatibility aliases, matching the official Android KDF request.
-                    put("key", nextWrapper)
-                    put("newMasterPasswordHash", nextProof)
+                    if (snapshot.legacyUserKey) {
+                        put("key", nextWrapper)
+                        put("newMasterPasswordHash", nextProof)
+                    }
                     put("authenticationData", buildJsonObject {
                         put("salt", snapshot.salt); put("kdf", nextKdf.json())
                         put("masterPasswordAuthenticationHash", nextProof)
                     })
                     put("unlockData", buildJsonObject {
                         put("salt", snapshot.salt); put("kdf", nextKdf.json())
-                        put("masterKeyWrappedUserKey", nextWrapper); put("containedKeyId", JsonNull)
+                        put("masterKeyWrappedUserKey", nextWrapper)
+                        put("containedKeyId", snapshot.containedKeyId)
                     })
                 }
             }
@@ -303,7 +314,7 @@ internal class BitwardenAccountMutationProtocol(
         else -> error("Account KDF is unsupported")
     }
 
-    private fun requireLegacyWrapper(value: String) {
+    private fun requirePasswordWrapper(value: String) {
         require(value.length <= 4096 && value.startsWith("2.") && value.count { it == '|' } == 2) {
             "Account key wrapper is unsupported"
         }

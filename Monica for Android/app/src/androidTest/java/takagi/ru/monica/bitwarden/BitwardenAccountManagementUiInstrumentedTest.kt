@@ -195,13 +195,15 @@ class BitwardenAccountManagementUiInstrumentedTest {
         assertEmpty("bitwarden_management_confirm_password_value")
     }
 
-    @Test fun resettingTheReviewedAccountDiscardsAllSecretsAndRejectsItsOldCallback() {
+    @Test fun resettingTheReviewedAccountDiscardsAllSecretsAndCancelsPendingSubmit() {
         val harness = show()
         prepare("password")
         review(harness)
-        val staleSubmit = requireNotNull(compose.onNodeWithTag(SUBMIT).fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        // Complete the original gesture on the same dialog after the old button has detached.
+        compose.onNodeWithTag(SUBMIT).performTouchInput { down(center) }
         reset(harness)
-        compose.runOnUiThread { staleSubmit() }
+        compose.onNodeWithTag("bitwarden_management_dialog").performTouchInput { up() }
+        compose.waitForIdle()
         assertTrue(harness.submissions.isEmpty())
         open("password")
         assertEmpty(CURRENT)
@@ -237,11 +239,29 @@ class BitwardenAccountManagementUiInstrumentedTest {
         assertTrue(harness.submissions.isEmpty())
     }
 
-    private fun show(hintPresent: Boolean = true, scale: Float = 1f): Harness {
+    @Test fun signedAccountOffersPasswordAndKdfAndRequiresExplicitHintDecision() {
+        val harness = show(hintPresent = false, signed = true)
+        compose.onNodeWithTag("bitwarden_management_open_hint").assertDoesNotExist()
+        compose.onNodeWithTag("bitwarden_management_open_delete").assertDoesNotExist()
+        compose.onNodeWithTag("bitwarden_management_open_kdf").assertExists()
+        open("password")
+        fillPasswordFields()
+        compose.onNodeWithTag(REVIEW).assertIsNotEnabled()
+        choose("bitwarden_management_hint_replace")
+        fill("bitwarden_management_hint_value", "a".repeat(51))
+        compose.onNodeWithTag(REVIEW).assertIsNotEnabled()
+        fill("bitwarden_management_hint_value", HINT)
+        review(harness)
+        submit(harness)
+        val action = harness.submissions.single().action as BitwardenAccountMutationAction.Password
+        assertEquals(HINT, (action.hint as BitwardenAccountMutationHint.Replace).value)
+    }
+
+    private fun show(hintPresent: Boolean = true, scale: Float = 1f, signed: Boolean = false): Harness {
         val harness = Harness()
         val info = BitwardenAccountManagementInfo(73, EMAIL, "https://synthetic.example.invalid/team/vault/",
             BitwardenAccountMutationKdf(0, 600_000), hintPresent, if (hintPresent) "Existing synthetic hint" else null,
-            BitwardenAccountManagementState.READY)
+            BitwardenAccountManagementState.READY, signedAccount = signed)
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
@@ -260,7 +280,7 @@ class BitwardenAccountManagementUiInstrumentedTest {
                 }
             }
         }
-        waitForTag("bitwarden_management_open_hint")
+        waitForTag("bitwarden_management_open_password")
         screenshot("home-${scale}")
         return harness
     }
@@ -323,7 +343,9 @@ class BitwardenAccountManagementUiInstrumentedTest {
     }
     private fun waitForTag(tag: String) {
         try {
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
         } catch (timeout: ComposeTimeoutException) {
             // This class renders only hard-coded synthetic inputs; report the actual failed page.
             val tree = runCatching { compose.onNodeWithTag("bitwarden_management_dialog", useUnmergedTree = true).printToString() }

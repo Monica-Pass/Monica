@@ -8,6 +8,18 @@ import takagi.ru.monica.bitwarden.service.*
 class BitwardenAccountMutationMetadataTest {
     private val binding = BitwardenAccountMutationBinding(1, "user", "synthetic@example.test", "environment", "revision", null, 1, 2, "stamp")
     private val kdf = BitwardenAccountMutationKdf(0, 600000)
+    @Test fun preloginRequiresExactStoredSaltAndConsistentKdf() {
+        val salt = "CaseSensitive-Salt"
+        val response = buildJsonObject { put("salt", salt); put("kdfSettings", kdf.json()) }
+        BitwardenAccountMutationMetadata.checkPrelogin(response, kdf, salt, binding.canonicalEmail)
+        listOf(JsonObject(response - "salt"), JsonObject(response + ("salt" to JsonPrimitive(salt.lowercase()))),
+            JsonObject(response + ("kdfIterations" to JsonPrimitive(600001))),
+            JsonObject(response + ("kdfIterations" to JsonNull)),
+            JsonObject(response + ("kdfMemory" to JsonPrimitive(32))),
+            JsonObject(response + ("KdfSettings" to BitwardenAccountMutationKdf(1, 3, 32, 4).json()))).forEach {
+            assertThrows(Exception::class.java) { BitwardenAccountMutationMetadata.checkPrelogin(it, kdf, salt, binding.canonicalEmail) }
+        }
+    }
     private fun profile(extra: Map<String, JsonElement> = emptyMap()) = JsonObject(mapOf(
         "id" to JsonPrimitive("user"), "email" to JsonPrimitive("synthetic@example.test"),
         "securityStamp" to JsonPrimitive("stamp"), "key" to JsonPrimitive("2.iv|cipher|mac"),

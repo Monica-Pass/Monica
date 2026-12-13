@@ -379,13 +379,13 @@ internal fun BitwardenAccountManagementDialogContent(
 @Composable private fun ManagementMenu(info: BitwardenAccountManagementInfo, busy: Boolean, choose: (ManagementPage) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         ManagementIdentity(info, grouped = true)
-        ManagementMenuRow(R.string.bitwarden_management_hint, R.string.bitwarden_management_hint_summary, Icons.Outlined.Lightbulb,
+        if (!info.signedAccount) ManagementMenuRow(R.string.bitwarden_management_hint, R.string.bitwarden_management_hint_summary, Icons.Outlined.Lightbulb,
             "bitwarden_management_open_hint", busy) { choose(ManagementPage.HINT) }
         ManagementMenuRow(R.string.bitwarden_management_password, R.string.bitwarden_management_password_summary, Icons.Outlined.Password,
             "bitwarden_management_open_password", busy) { choose(ManagementPage.PASSWORD) }
         ManagementMenuRow(R.string.bitwarden_management_kdf, R.string.bitwarden_management_kdf_summary, Icons.Outlined.Tune,
-            "bitwarden_management_open_kdf", busy) { choose(ManagementPage.KDF) }
-        ManagementMenuRow(R.string.bitwarden_management_delete, R.string.bitwarden_management_delete_summary, Icons.Outlined.PersonRemove,
+            "bitwarden_management_open_kdf", busy, last = info.signedAccount) { choose(ManagementPage.KDF) }
+        if (!info.signedAccount) ManagementMenuRow(R.string.bitwarden_management_delete, R.string.bitwarden_management_delete_summary, Icons.Outlined.PersonRemove,
             "bitwarden_management_open_delete", busy, last = true) { choose(ManagementPage.DELETE) }
     }
 }
@@ -434,6 +434,10 @@ private fun managementShape(first: Boolean = false, last: Boolean = false) = Rou
             "bitwarden_management_hint_clear") { draft.hintChoice = HintChoice.CLEAR; draft.hint = "" }
     }
     if (draft.hintChoice == HintChoice.REPLACE) OutlinedTextField(draft.hint, { draft.hint = it }, enabled = !busy, saveTextState = false,
+        isError = info.signedAccount && draft.hint.length > 50,
+        supportingText = if (info.signedAccount) {
+            { Text(stringResource(R.string.transfer_items_progress, draft.hint.length, 50)) }
+        } else null,
         label = { Text(stringResource(R.string.bitwarden_management_hint_value)) }, modifier = Modifier.fillMaxWidth().testTag("bitwarden_management_hint_value"))
 }
 
@@ -568,7 +572,7 @@ private class AccountManagementDraft {
     }
     private fun hintReady(info: BitwardenAccountManagementInfo) = when (hintChoice) {
         HintChoice.PRESERVE -> info.hintPresent
-        HintChoice.REPLACE -> hint.isNotEmpty() && hint.length <= 4096 && '\u0000' !in hint
+        HintChoice.REPLACE -> hint.isNotEmpty() && hint.length <= (if (info.signedAccount) 50 else 4096) && '\u0000' !in hint
         HintChoice.CLEAR -> true
         else -> false
     }

@@ -25,8 +25,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
@@ -969,15 +967,15 @@ class BitwardenRepository(
         prelogin.errorBody()?.close()
         check(prelogin.isSuccessful && current())
         val metadata = requireNotNull(prelogin.body())
-        val salt = BitwardenAccountMutationMetadata.string(metadata, "salt")
-        check(salt == null || salt == BitwardenVaultIdentity.resolveCanonicalEmail(vault))
-        fun number(name: String) = BitwardenAccountMutationMetadata.field(metadata, name)?.jsonPrimitive?.intOrNull
-        check(number("kdf") == vault.kdfType && number("kdfIterations") == vault.kdfIterations &&
-            number("kdfMemory") == vault.kdfMemory && number("kdfParallelism") == vault.kdfParallelism)
+        val email = BitwardenVaultIdentity.resolveCanonicalEmail(vault)
+        val salt = if (key.isLegacy) email else {
+            decodeMasterRecord(decryptFromStorage(requireNotNull(vault.encryptedMasterKey)), email).first
+        }
+        BitwardenAccountMutationMetadata.checkPrelogin(metadata, accountKdf(vault), salt, email)
         val binding = accountMutationBinding(vault.copy(userId = profile.id), transportEnvironments.resolve(vault))
             .copy(accountGeneration = generation, appGeneration = appGeneration)
         check(current())
-        return BitwardenAccountMutationMetadata.snapshot(binding, accountKdf(vault), document)
+        return BitwardenAccountMutationMetadata.snapshot(binding, accountKdf(vault), document, key, salt)
     }
 
     internal suspend fun loadAccountManagement(vaultId: Long): Result<BitwardenAccountManagementInfo> = withContext(Dispatchers.IO) {
@@ -994,7 +992,7 @@ class BitwardenRepository(
             }
             val snapshot = if (state == BitwardenAccountManagementState.READY) readAccountMutationSnapshot(vaultId) else null
             Result.success(BitwardenAccountManagementInfo(vaultId, vault.email, vault.serverUrl, snapshot?.kdf ?: accountKdf(vault),
-                snapshot?.hintPresent == true, snapshot?.hint, state))
+                snapshot?.hintPresent == true, snapshot?.hint, state, signedAccount = snapshot?.containedKeyId != null))
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { Result.failure(IllegalStateException(strings.get(R.string.bitwarden_account_operation_failed))) }
     }
@@ -1116,6 +1114,11 @@ class BitwardenRepository(
         try {
             check(BitwardenAccountMutationProtocol().recoveryKeyMatches(record,
                 accountMutationBinding(original.copy(userId = profile.id), environment), result.symmetricKey, preserved))
+            if (BitwardenAccountKeys.requiresSignedState(preserved)) {
+                val email = record.binding.canonicalEmail
+                val savedSalt = decodeMasterRecord(decryptFromStorage(requireNotNull(original.encryptedMasterKey)), email).first
+                check((result.kdfSalt ?: email) == savedSalt)
+            }
             val wrapper = requireNotNull(profile.key)
             val expectedKdf = when (wrapper) {
                 record.newWrappedUserKey -> record.newKdf

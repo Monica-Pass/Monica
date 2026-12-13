@@ -11,6 +11,7 @@ internal class BitwardenAccountManagementInfo(
     val hintPresent: Boolean,
     val hint: String?,
     val state: BitwardenAccountManagementState,
+    val signedAccount: Boolean = false,
 ) {
     override fun toString() = "BitwardenAccountManagementInfo(state=$state, redacted)"
 }
