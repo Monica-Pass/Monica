@@ -562,9 +562,16 @@ class AutofillPasswordSource(
                 val verifyActive = {
                     if (revision == null) checkLoadActive(readScope, databaseId) else readScope.ensureActive()
                 }
-                if (openKeePassMenuOnly) service.readOpenAutofillMenu(databaseId, verifyActive)
-                    .also { check(revision == null || revision == it.revision.sha256) }
-                else service.readAutofillSnapshot(databaseId, revision, verifyActive).getOrThrow()
+                if (openKeePassMenuOnly) {
+                    service.readOpenAutofillMenu(databaseId, verifyActive)
+                        .also { check(revision == null || revision == it.revision.sha256) }
+                } else {
+                    // A full read can populate the shared decoded cache. Recheck the caller
+                    // inside the service so revocation during I/O also invalidates that cache.
+                    service.readAutofillSnapshot(
+                        databaseId, revision, checkActive = readScope::ensureActive, checkEntry = verifyActive,
+                    ).getOrThrow()
+                }
             }
             ensureActive()
             val activeEntries = snapshot.entries.filterNot { it.isInRecycleBin }

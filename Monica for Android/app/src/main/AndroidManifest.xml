@@ -551,9 +551,13 @@
             android:noHistory="true"
             android:taskAffinity="" />
 
+        <!-- Follow the form behind us. Rotating must not recreate the verification
+             composition and launch a second prompt for the same selection. -->
         <activity
             android:name=".autofill_ng.AutofillCipherCallbackActivity"
             android:exported="false"
+            android:screenOrientation="behind"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:theme="@style/Theme.Monica.AutofillCallback"
             android:excludeFromRecents="true"
             android:noHistory="true"
@@ -573,6 +577,7 @@
             android:name=".autofill_ng.AutofillPickerActivityV2"
             android:exported="false"
             android:screenOrientation="behind"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:theme="@style/Theme.Monica"
             android:excludeFromRecents="true" />
 

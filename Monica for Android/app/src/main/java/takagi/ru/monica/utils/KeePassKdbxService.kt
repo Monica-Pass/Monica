@@ -1566,6 +1566,7 @@ class KeePassKdbxService(
         databaseId: Long,
         expectedRevision: String? = null,
         checkActive: () -> Unit,
+        checkEntry: () -> Unit = checkActive,
     ): Result<KeePassAutofillSnapshot> = withContext(Dispatchers.IO) {
         try {
             withDatabaseMutationLocks(listOf(databaseId)) {
@@ -1593,7 +1594,7 @@ class KeePassKdbxService(
                 val bundle = loaded.projectionBundle.value
                 // Use the same password classification without emitting group/field diagnostic samples.
                 val entries = bundle.entries.mapNotNull { node ->
-                    checkActive()
+                    checkEntry()
                     analyzePasswordEntry(node.entry, node.groupPath, node.groupUuid,
                         node.isInRecycleBinByMeta, bundle.hasRecycleBinMeta, bundle.resolutionContext).data?.copy(
                         monicaPresentation = takagi.ru.monica.keepass.KeePassMonicaPasswordStore.UI_FIELDS

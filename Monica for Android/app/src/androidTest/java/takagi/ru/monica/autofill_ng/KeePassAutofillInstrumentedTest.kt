@@ -891,6 +891,73 @@ class KeePassAutofillInstrumentedTest {
         assertNoRoomMirror()
     }
 
+    @Test fun landscapeSuggestionVerifiesOnceAndReturnsToLandscapeForm() = runBlocking {
+        prepareMixedLoginForm()
+        SessionManager.markUnlocked()
+        service.loadMonicaWorkspace(databaseId).getOrThrow()
+        val callbacks = CopyOnWriteArrayList<AutofillCipherCallbackActivity>()
+        val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+        val observer = ActivityLifecycleCallback { activity, stage ->
+            if (activity is AutofillCipherCallbackActivity && stage == Stage.CREATED) callbacks.add(activity)
+        }
+        monitor.addLifecycleCallback(observer)
+        try {
+            openForm(0, "landscape_return")
+            focusForm()
+            tapFrameworkSuggestion("keepassQQ")
+            waitNode { it.isEditable && it.isPassword && it.packageName?.toString() == context.packageName }
+            instrumentation.runOnMainSync {
+                val callback = callbacks.single()
+                assertEquals(android.content.res.Configuration.ORIENTATION_LANDSCAPE, callback.resources.configuration.orientation)
+                assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_BEHIND, callback.requestedOrientation)
+            }
+            submitFormVerification()
+            expectForm("user=OK password=OK")
+            assertTrue(ui.windows.any { it.isActive && it.root?.packageName == fixturePackage })
+            assertEquals(android.content.res.Configuration.ORIENTATION_LANDSCAPE, context.resources.configuration.orientation)
+            assertEquals(1, callbacks.size)
+            assertFalse(AutofillSessionGrants.isGranted(AutofillGrantContext(fixturePackage, null, null, null)))
+        } finally {
+            monitor.removeLifecycleCallback(observer)
+        }
+    }
+
+    @Test fun rotatingPendingCallbackKeepsOneInstanceAndCancellationReturnsNoData() = runBlocking {
+        settings.updateAutofillKeepUnlocked(false)
+        val intent = AutofillCipherCallbackActivity.getIntent(context, AutofillCipherCallbackActivity.Args(
+            passwordId = 179_000_000L, applicationId = fixturePackage, requireAuthentication = true,
+        ))
+        ActivityScenario.launchActivityForResult<AutofillCipherCallbackActivity>(intent).use { scenario ->
+            waitNode { it.isEditable && it.isPassword && it.packageName?.toString() == context.packageName }
+            lateinit var original: AutofillCipherCallbackActivity
+            scenario.onActivity { original = it }
+            val rotation = shell("wm user-rotation").trim()
+            require(rotation.matches(Regex("free|lock [0-3]")))
+            try {
+                for (target in listOf(1, 0)) {
+                    shell("wm user-rotation lock $target")
+                    val expected = if (target == 1) android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        else android.content.res.Configuration.ORIENTATION_PORTRAIT
+                    withTimeout(10_000) {
+                        while (context.resources.configuration.orientation != expected) delay(25)
+                    }
+                    waitNode { it.isEditable && it.isPassword && it.packageName?.toString() == context.packageName }
+                    scenario.onActivity {
+                        assertSame(original, it)
+                        assertEquals(expected, it.resources.configuration.orientation)
+                    }
+                }
+                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                val result = scenario.result
+                assertEquals(android.app.Activity.RESULT_CANCELED, result.resultCode)
+                assertFalse(result.resultData?.hasExtra(android.view.autofill.AutofillManager.EXTRA_AUTHENTICATION_RESULT) == true)
+                assertFalse(SessionManager.isUnlocked.value)
+            } finally {
+                shell("wm user-rotation $rotation")
+            }
+        }
+    }
+
     @Test fun alreadyOpenKeePassAppearsBesideLocalRowsBeforeFirstFillVerification() = runBlocking {
         prepareMixedLoginForm()
         SessionManager.markUnlocked()
@@ -1303,12 +1370,12 @@ class KeePassAutofillInstrumentedTest {
         assertEquals(ime, Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD))
     }
 
-    private fun openForm(index: Int) {
+    private fun openForm(index: Int, scenario: String = "standard") {
         val instance = UUID.randomUUID().toString()
         context.startActivity(Intent().apply {
             component = ComponentName(fixturePackage, AutofillFormFixtureActivity::class.java.name)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            putExtra("scenario", "standard"); putExtra("fixtureInstance", instance)
+            putExtra("scenario", scenario); putExtra("fixtureInstance", instance)
             putExtra("expectedUsername", username(index)); putExtra("expectedPassword", PASSWORDS[index])
         })
         waitNode { it.contentDescription?.toString() == "fixture-instance-$instance" }

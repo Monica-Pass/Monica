@@ -2,9 +2,21 @@ package takagi.ru.monica.autofill_ng
 
 import java.io.File
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutofillAuthResultLaunchModeRegressionGuardTest {
+
+    @Test
+    fun verificationFollowsTheFormWithoutRestartingOnRotation() {
+        val manifest = projectFile("app/src/main/AndroidManifest.xml").readText()
+        for (name in listOf("AutofillCipherCallbackActivity", "AutofillPickerActivityV2")) {
+            val block = activityBlock(manifest, ".autofill_ng.$name")
+            assertTrue(name, block.contains("android:screenOrientation=\"behind\""))
+            val changes = block.substringAfter("android:configChanges=\"", "").substringBefore('"').split('|')
+            assertTrue(name, changes.containsAll(listOf("orientation", "screenSize", "smallestScreenSize", "screenLayout")))
+        }
+    }
 
     @Test
     fun authResultActivitiesMustNotReuseExistingInstances() {
