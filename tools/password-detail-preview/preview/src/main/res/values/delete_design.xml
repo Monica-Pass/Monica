@@ -1,0 +1,19 @@
+<resources>
+    <string name="delete_design_master_password">Master password</string>
+    <string name="delete_design_biometric">Use biometrics</string>
+    <string name="delete_design_cancel">Cancel</string>
+    <string name="delete_design_confirm">Delete</string>
+    <string name="delete_design_vault">Vault</string>
+    <string name="delete_design_password">Delete password?</string>
+    <string name="delete_design_totp">Delete authenticator?</string>
+    <string name="delete_design_note">Delete note?</string>
+    <string name="delete_design_batch">Delete selected items?</string>
+    <string name="delete_design_batch_target">3 items</string>
+    <string name="delete_design_note_name">Travel checklist</string>
+    <string name="delete_design_long_name">Travel checklist · December family holiday and hotel reservations</string>
+    <string name="delete_design_error">Incorrect master password</string>
+    <string name="delete_design_demo">Preview</string>
+    <string name="delete_design_batch_details">hhnn, GitHub, Travel checklist</string>
+    <string name="delete_design_sample_password">hhnn</string>
+    <string name="delete_design_sample_totp">GitHub</string>
+</resources>

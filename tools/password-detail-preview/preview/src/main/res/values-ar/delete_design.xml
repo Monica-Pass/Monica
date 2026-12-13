@@ -1,0 +1,19 @@
+<resources>
+    <string name="delete_design_master_password">كلمة المرور الرئيسية</string>
+    <string name="delete_design_biometric">استخدام المقاييس الحيوية</string>
+    <string name="delete_design_cancel">إلغاء</string>
+    <string name="delete_design_confirm">حذف</string>
+    <string name="delete_design_vault">الخزنة</string>
+    <string name="delete_design_password">حذف كلمة المرور؟</string>
+    <string name="delete_design_totp">حذف رمز التحقق؟</string>
+    <string name="delete_design_note">حذف الملاحظة؟</string>
+    <string name="delete_design_batch">حذف العناصر المحددة؟</string>
+    <string name="delete_design_batch_target">٣ عناصر</string>
+    <string name="delete_design_note_name">قائمة السفر</string>
+    <string name="delete_design_long_name">قائمة السفر · ترتيبات الرحلة العائلية وحجوزات الفنادق لشهر ديسمبر</string>
+    <string name="delete_design_error">كلمة المرور الرئيسية غير صحيحة</string>
+    <string name="delete_design_demo">معاينة</string>
+    <string name="delete_design_batch_details">\u2066hhnn\u2069، \u2066GitHub\u2069، قائمة السفر</string>
+    <string name="delete_design_sample_password">hhnn</string>
+    <string name="delete_design_sample_totp">GitHub</string>
+</resources>

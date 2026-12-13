@@ -1,0 +1,19 @@
+<resources>
+    <string name="delete_design_master_password">主密码</string>
+    <string name="delete_design_biometric">使用生物识别验证</string>
+    <string name="delete_design_cancel">取消</string>
+    <string name="delete_design_confirm">删除</string>
+    <string name="delete_design_vault">密码库</string>
+    <string name="delete_design_password">删除密码？</string>
+    <string name="delete_design_totp">删除验证器？</string>
+    <string name="delete_design_note">删除笔记？</string>
+    <string name="delete_design_batch">删除所选条目？</string>
+    <string name="delete_design_batch_target">3 个条目</string>
+    <string name="delete_design_note_name">旅行清单</string>
+    <string name="delete_design_long_name">旅行清单 · 十二月家庭出行安排及酒店预订信息</string>
+    <string name="delete_design_error">主密码错误</string>
+    <string name="delete_design_demo">预览</string>
+    <string name="delete_design_batch_details">hhnn、GitHub、旅行清单</string>
+    <string name="delete_design_sample_password">hhnn</string>
+    <string name="delete_design_sample_totp">GitHub</string>
+</resources>
