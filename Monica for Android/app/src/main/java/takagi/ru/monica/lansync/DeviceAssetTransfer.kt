@@ -5,6 +5,7 @@ import kotlinx.coroutines.ensureActive
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.Base64
 
@@ -20,6 +21,31 @@ internal class DeviceAssetTransfer(directory: File, private val key: String) {
     }.also { offsets = it }
     suspend fun append(id: String, bytes: ByteArray, progress: (Long) -> Unit = {}) =
         bytes.inputStream().use { append(id, bytes.size.toLong(), it, progress) }
+
+    // The digest is only known at EOF. Undo partial chunks before trying another source.
+    suspend fun appendSource(id: String, size: Long, progress: (Long) -> Unit, open: suspend () -> InputStream) {
+        val file = File(path)
+        val previous = if (file.exists()) file.length() else null
+        try {
+            open().use { append(id, size, it, progress) }
+        } catch (failure: Exception) {
+            offsets = null
+            try {
+                if (previous == null) {
+                    // Rust writes the file header only when creating the file.
+                    if (file.exists() && !file.delete()) throw LanSyncException("invalid_asset", "asset_rollback")
+                } else if (!file.isFile || file.length() < previous) {
+                    throw LanSyncException("invalid_asset", "asset_rollback")
+                } else if (file.length() > previous) {
+                    RandomAccessFile(file, "rw").use { it.setLength(previous) }
+                }
+            } catch (rollback: java.io.IOException) {
+                currentCoroutineContext().ensureActive()
+                throw LanSyncException("invalid_asset", "asset_rollback", failureKind = rollback.javaClass.simpleName)
+            }
+            throw failure
+        }
+    }
 
     suspend fun append(id: String, size: Long, source: InputStream, progress: (Long) -> Unit = {}) {
         if (size !in 0..DeviceAssetInputStream.MAX_BYTES) throw LanSyncException("asset_limit")

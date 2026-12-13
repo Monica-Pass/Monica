@@ -41,7 +41,9 @@ internal data class DeviceSyncState(
     val checkingPasskeys: Boolean = false, val passkeyDiagnosticFailed: Boolean = false,
     val appVisible: Boolean = true, val nearbyAppCount: Int = 0, val nearbyDiscoveryAvailable: Boolean = true,
     val deletionReview: DeviceDeletionReview? = null
-)
+) {
+    override fun toString() = "DeviceSyncState(phase=$phase, error=$error, operation=$failureOperation)"
+}
 
 /** App-owned coordinator. Leaving settings does not cancel remembered-device synchronization. */
 internal class DeviceSyncCoordinator private constructor(context: Context) {
@@ -190,7 +192,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
     fun setAppVisible(visible: Boolean) {
         appVisible.value = visible
         if (!visible) presence.stop()
-        mutableState.update { it.copy(appVisible = visible) }
+        mutableState.update { it.copy(appVisible = visible, failureRecordName = if (visible) it.failureRecordName else "") }
     }
 
     private fun publish() {
@@ -221,6 +223,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
             nearbyDiscoveryAvailable = presence.available, deletionReview = deletionDecision.get()?.first)
         // Re-read inside the CAS loop so a concurrent tap wins over old progress.
         mutableState.update { next.copy(enabled = automaticSyncEnabled(), appVisible = appVisible.value,
+            failureRecordName = if (next.error != null && appVisible.value && SessionManager.isUnlocked.value) next.failureRecordName else "",
             passkeyNoticeSuppressed = store.passkeyNoticeSuppressed(),
             passkeyReview = next.passkeyReview.takeUnless { store.passkeyNoticeSuppressed() }).let {
                 if (cancellationRequested.get()) it.copy(phase = "cancelling", progress = null, error = null,
@@ -269,6 +272,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
 
     fun setInterval(seconds: Int) = action {
         settings().setInterval(seconds)
+        loadAfter = 0
         settings().peers.forEach { force += it.deviceId }
         store.save(settings())
     }
@@ -301,7 +305,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
         manualDeadline = SystemClock.elapsedRealtime() + 120_000
         manualConnectionReady = false
         settings.peers.forEach { force += it.deviceId; retry.remove(it.deviceId) }
-        error = null; failureStage = ""; failureKind = ""; failureOperation = ""; connectionAttempts = 0
+        error = null; failureStage = ""; failureKind = ""; failureOperation = ""; failureRecordName = ""; connectionAttempts = 0
         loadAfter = 0; phase = "preparing"
         store.save(settings)
     }
@@ -588,7 +592,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
             }
             retiring.values.toList().forEach { stop(it) }
             cleanSnapshots()
-            if (SystemClock.elapsedRealtime() < loadAfter) return
+            if (transfers.isEmpty() && SystemClock.elapsedRealtime() < loadAfter) return
             val settings = settings()
             if (!settings.enabled && manualPeers.isEmpty() && !pairing && transfers.isEmpty()) {
                 if (!paused) pause(locked = false)
@@ -641,13 +645,16 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
                     recordFailure(LanSyncException("connection_failed", "manual_timeout"), "connecting")
                 }
             }
-            if (!pairing && settings.peers.isNotEmpty() && retiring.isEmpty()) maintainConnections()
+            if (!pairing && settings.peers.isNotEmpty() && retiring.isEmpty() && SystemClock.elapsedRealtime() >= loadAfter) maintainConnections()
             cleanSnapshots()
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (failure: Exception) {
             recordFailure(failure, "preparing")
             manualPeers.clear()
-            loadAfter = SystemClock.elapsedRealtime() + 10_000
+            val waitSeconds = if (failureOperation in setOf("local_attachment", "metadata_attachment")) {
+                (preferences?.intervalSeconds ?: 0).coerceAtLeast(60)
+            } else 10
+            loadAfter = SystemClock.elapsedRealtime() + waitSeconds * 1000L
         } finally { publish() }
     }
 
@@ -856,6 +863,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
             retiring.values.toList().forEach { it.discardResume = true; stop(it) }
             if (!paused && dataProvider.isInitialized()) data.pause()
             snapshot = null; dataProgress = null; cleanSnapshots()
+            if (locked || !appVisible.value) failureRecordName = ""
             passkeyConsent.clearPending()
             if (locked) { passkeyDiagnosticIssues = null; passkeyDiagnosticFailed = false }
             pairing = false; code = ""; invitations = emptyList(); phase = if (locked) "locked" else if (!appVisible.value) "background" else "paused"

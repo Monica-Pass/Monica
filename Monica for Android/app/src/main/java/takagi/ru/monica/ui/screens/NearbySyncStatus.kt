@@ -66,11 +66,11 @@ internal fun nearbyNextStep(context: Context, state: DeviceSyncState): String = 
     state.manualSync && state.retryInSeconds > 0 && state.error == null -> R.string.nearby_hint_retrying
     state.manualSync && state.phase in setOf("idle", "waiting", "connecting") && state.progress == null && state.activeConnections == 0 && state.error == null -> R.string.nearby_hint_waiting_peer
     !state.appVisible -> R.string.nearby_hint_background
+    state.error in setOf("invalid_asset", "asset_unavailable", "invalid_asset_identity") -> R.string.device_sync_asset_failed
     state.enabled && !state.nearbyDiscoveryAvailable -> R.string.nearby_hint_presence_unavailable
     state.phase == "waiting_for_app" -> R.string.nearby_hint_waiting_apps
     state.error == "sync_database_unavailable" -> R.string.nearby_hint_database
     state.error in setOf("folder_trash_unavailable", "folder_attachment_trash_unavailable") -> R.string.device_sync_folder_trash_unsupported
-    state.error in setOf("invalid_asset", "asset_unavailable", "invalid_asset_identity") -> R.string.device_sync_asset_failed
     state.error in setOf("sync_direction_conflict", "sync_direction_unsupported") -> R.string.device_sync_direction_hint
     state.error in setOf("unsupported_protocol", "native_unavailable", "device_sync_unavailable") -> R.string.nearby_hint_update
     state.error in setOf("pairing_rejected", "authentication_failed", "different_device", "pairing_expired") -> R.string.nearby_hint_pair
@@ -264,7 +264,11 @@ internal fun ColumnScope.NearbySyncDetails(state: DeviceSyncState, database: Str
     Text(nearbyNextStep(context, state))
     if (state.error != null) Text(stringResource(R.string.nearby_diagnostic_failure, state.error, state.failureOperation.ifEmpty { "-" }),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-    if (state.failureRecordName.isNotEmpty() && state.error != null) Text(stringResource(R.string.device_sync_failed_record, state.failureRecordName))
+    if (state.appVisible && state.phase != "locked" && state.failureRecordName.isNotEmpty() && state.error != null) {
+        if (state.failureOperation in setOf("local_attachment", "metadata_attachment")) {
+            Text("${stringResource(R.string.attachments)} · ${state.failureRecordName}")
+        } else Text(stringResource(R.string.device_sync_failed_record, state.failureRecordName))
+    }
     if (state.retryInSeconds > 0) Text(stringResource(R.string.nearby_diagnostic_retry, state.retryInSeconds))
     val diagnostics = nearbyDiagnostics(context, state, database, stringResource(network))
     Button({ copy(diagnostics) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.device_sync_copy_diagnostics)) }

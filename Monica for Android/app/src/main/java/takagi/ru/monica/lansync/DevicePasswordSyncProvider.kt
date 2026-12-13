@@ -46,7 +46,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
     private val attachmentKeys = takagi.ru.monica.attachments.storage.AttachmentKeyVault(security)
     private val metadataAssets = DeviceMetadataAssets(app, database, security)
     private val images = takagi.ru.monica.util.ImageManager(app)
-    private var assets: List<DeviceVaultAsset> = emptyList()
+    private var assets: Map<String, List<DeviceVaultAsset>> = emptyMap()
     private var passkeyIssues: List<DevicePasskeySyncIssue> = emptyList()
     private var incomingAssets: DeviceAssetTransfer? = null
     private var preparedAssets: DeviceAssetTransfer? = null
@@ -99,7 +99,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         if (handle != null && selectedDatabaseId == preferences.selectedDatabaseId()) return
         val settings = preferences.load()
         handle?.let { request("replica_close") }
-        handle = null; sourceRevision = null; assets = emptyList(); preparedAssets = null
+        handle = null; sourceRevision = null; assets = emptyMap(); preparedAssets = null
         passkeyIssues = emptyList(); primaryNativeId = null
         selectedDatabaseId = settings.databaseId
         val target = selectedDatabaseId?.let { "mdbx-$it" } ?: "local"
@@ -173,7 +173,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
             issues += exported.mapNotNull { entry -> DevicePasskeySyncIssue.from(entry) }
         }
         normalizeNativeReferences(local)
-        assets = local.flatMap { it.assets }.distinctBy { it.id }
+        assets = local.flatMap { it.assets }.groupBy { it.id }
         primaryNativeId = selectedDatabaseId
         request("replica_scan_begin") { put("scopes", ExactJson.arrayValue(if (selectedDatabaseId == null) listOf("local", "secure", "passkeys", "folders", "metadata", "steam") else nativeDatabases.map { "mdbx:${it.id}" })) }
         var batch = ExactJson.arrayValue()
@@ -210,18 +210,19 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
     suspend fun currentPasskeyIssues(): List<DevicePasskeySyncIssue> = gate.withLock { reconcile(); passkeyIssues }
 
     suspend fun prepare(directory: File): DevicePasswordExport = gate.withLock {
+        preparedAssets = null
         reconcile()
         check(directory.mkdirs() || directory.isDirectory)
         val result = request("replica_export") { put("path", File(directory, "changes.mdbxsync").absolutePath); put("skip_nonzero_passkeys", true) }
         val transfer = DeviceAssetTransfer(directory, result.getString("content_key"))
         val ids = result.getJSONArray("asset_ids").let { list -> (0 until list.length()).map(list::getString).toSet() }
-        val outgoingAssets = assets.filter { it.id in ids }
-        val total = outgoingAssets.sumOf { it.size }; var completed = 0L
-        for(asset in outgoingAssets) {
-            openAsset(asset).use { source ->
-                transfer.append(asset.id, asset.size, source) { count -> onProgress?.invoke(DeviceSyncProgress("preparing", bytes = completed + count, totalBytes = total)) }
+        val outgoingAssets = assets.filterKeys { it in ids }.values
+        val total = outgoingAssets.sumOf { it.first().size }; var completed = 0L
+        for (copies in outgoingAssets) {
+            appendAsset(transfer, copies) { count ->
+                onProgress?.invoke(DeviceSyncProgress("preparing", bytes = completed + count, totalBytes = total))
             }
-            completed += asset.size
+            completed += copies.first().size
         }
         preparedAssets = transfer
         DevicePasswordExport(revisionStamp(result), directory, result.getString("content_key"), passkeyIssues)
@@ -236,12 +237,12 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         var retries = 0
         try {
         fallbackAssets = preparedAssets
-        if(assets.isNotEmpty() && (fallbackAssets == null || assets.any { fallbackAssets?.contains(it.id) != true })) {
+        if(assets.isNotEmpty() && (fallbackAssets == null || assets.keys.any { fallbackAssets?.contains(it) != true })) {
             val cache = File(directory, "local-assets-${java.util.UUID.randomUUID()}"); check(cache.mkdirs()); localAssetCache = cache
             val keyBytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
             val key = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(keyBytes); keyBytes.fill(0)
             fallbackAssets = DeviceAssetTransfer(cache,key)
-            for(asset in assets) { openAsset(asset).use { fallbackAssets!!.append(asset.id, asset.size, it) } }
+            for (copies in assets.values) appendAsset(fallbackAssets!!, copies)
         }
         fun incoming(operation: String, extra: JSONObject.() -> Unit = {}) = request(operation) {
             put("path", File(directory, "changes.mdbxsync").absolutePath)
@@ -641,11 +642,11 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         var data = ExactJson.objectValue(snapshot.data.toString())
         val descriptors = ExactJson.arrayValue(); val sources = mutableListOf<DeviceVaultAsset>()
         rows.sortedWith(compareBy({it.sha256Hex}, {it.fileName})).forEach { row ->
-            if(row.source != "LOCAL" || row.localPath.isNullOrBlank() || row.wrappedCek.isNullOrBlank() || row.sha256Hex.isNullOrBlank()) throw LanSyncException("asset_unavailable")
+            if (row.source != "LOCAL" || row.sha256Hex.isNullOrBlank()) throw unavailableAttachment(row.fileName)
             val hash = row.sha256Hex!!.lowercase()
             val portableId = metadata.attachmentIdentity(row.id)
             descriptors.put(ExactJson.objectValue().put("id", hash).put("attachment_id", portableId).put("file_name", row.fileName).put("media_type", row.mimeType).put("size", row.sizeBytes))
-            DeviceVaultShape.remapAssetPath(data,row.localPath!!,"device-asset:$hash")
+            row.localPath?.takeIf { it.isNotBlank() }?.let { DeviceVaultShape.remapAssetPath(data, it, "device-asset:$hash") }
             sources += DeviceVaultAsset(hash, "", 0, row.sizeBytes, local = row)
         }
         DeviceVaultShape.icons(data).forEachIndexed { index,value ->
@@ -673,6 +674,38 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         val guard = if(snapshot.scope == "secure") DevicePasskeyShape.guard(data) + ":${snapshot.deleted}" else DevicePasskeyShape.guard(data)
         return snapshot.copy(data = data, assets = sources, guard = guard)
     }
+    private fun unavailableAttachment(name: String, operation: String = "local_attachment", kind: String = "LanSyncException") =
+        LanSyncException("asset_unavailable", operation, name.filterNot { it.isISOControl() }.take(160), kind)
+
+    private suspend fun appendAsset(transfer: DeviceAssetTransfer, copies: List<DeviceVaultAsset>, progress: (Long) -> Unit = {}) {
+        val first = copies.first()
+        if (copies.any { it.size != first.size }) throw LanSyncException("invalid_asset")
+        val context = currentCoroutineContext()
+        for ((index, asset) in copies.withIndex()) {
+            context.ensureActive()
+            check(SessionManager.isUnlocked.value) { "device_sync_locked" }
+            try {
+                transfer.appendSource(asset.id, asset.size, progress) { openAsset(asset) }
+                context.ensureActive()
+                check(SessionManager.isUnlocked.value) { "device_sync_locked" }
+                return
+            } catch (failure: Exception) {
+                context.ensureActive()
+                if (!SessionManager.isUnlocked.value || (asset.local == null && asset.metadata == null)) throw failure
+                // Native output errors carry an operation. Never retry a failed write as a source error.
+                when (failure) {
+                    is LanSyncException -> if (failure.operation.isNotEmpty() || failure.code !in setOf("invalid_asset", "asset_unavailable")) throw failure
+                    is javax.crypto.AEADBadTagException, is java.io.IOException -> Unit
+                    else -> throw failure
+                }
+                if (index == copies.lastIndex) {
+                    val name = asset.local?.fileName ?: asset.metadata?.descriptor?.optString("file_name").orEmpty()
+                    throw unavailableAttachment(name, if (asset.local != null) "local_attachment" else "metadata_attachment", failure.javaClass.simpleName)
+                }
+            }
+        }
+    }
+
     private suspend fun openAsset(asset: DeviceVaultAsset): InputStream {
         if (asset.size !in 0..DeviceAssetInputStream.MAX_BYTES) throw LanSyncException("asset_limit")
         val source = when {
@@ -680,6 +713,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
             asset.icon != null -> DeviceAssetInputStream.ownedBytes(DeviceVaultShape.readIcon(app,asset.icon))
             asset.image != null -> DeviceAssetInputStream.ownedBytes(images.readImageBytes(asset.image) ?: throw LanSyncException("asset_unavailable"))
             asset.local != null -> {
+                if (asset.local.localPath.isNullOrBlank() || asset.local.wrappedCek.isNullOrBlank()) throw LanSyncException("asset_unavailable")
                 val cek = attachmentKeys.unwrap(asset.local.wrappedCek!!)
                 val raw = try { attachmentStorage.openDecryptedStream(asset.local.localPath!!, cek) }
                     catch (failure: Throwable) { cek.fill(0); throw failure }
@@ -691,7 +725,10 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
             else -> DeviceAssetInputStream.ownedBytes(native.readDeviceSyncAsset(asset))
         }
         val context = currentCoroutineContext()
-        return DeviceAssetInputStream.verified(source, asset.id, asset.size) { context.ensureActive() }
+        return DeviceAssetInputStream.verified(source, asset.id, asset.size) {
+            context.ensureActive()
+            check(SessionManager.isUnlocked.value) { "device_sync_locked" }
+        }
     }
     private suspend fun restoreLocalAssets(data: JSONObject, passwordId: Long?, secureId: Long?): String {
         val descriptors = data.optJSONArray("assets") ?: return data.toString()
@@ -744,7 +781,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
     suspend fun pause() = gate.withLock {
         handle?.let { request("replica_close") }
         handle = null; sourceRevision = null; primaryNativeId = null; preparedAssets = null; incomingAssets = null; fallbackAssets = null
-        passkeyIssues = emptyList()
+        assets = emptyMap(); passkeyIssues = emptyList()
         withContext(Dispatchers.Main) { viewModels.clear(); projection = null }
     }
 }

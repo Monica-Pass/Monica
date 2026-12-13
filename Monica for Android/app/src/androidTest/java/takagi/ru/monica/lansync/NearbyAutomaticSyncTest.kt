@@ -90,6 +90,39 @@ class NearbyAutomaticSyncTest {
         }
     }
 
+    @Test fun unavailableAttachmentWaitsForCadenceButAllowsManualRetry() = runBlocking {
+        SessionManager.markUnlocked()
+        val fixture = Fixture("z-sender", "a-receiver", DeviceSyncMode.BIDIRECTIONAL)
+        try {
+            fixture.settings.setInterval(1800)
+            val id = fixture.db.passwordEntryDao().insertPasswordEntry(takagi.ru.monica.data.PasswordEntry(
+                title = "fixture", website = "", username = "fixture", password = fixture.security.encryptData("fixture")))
+            val name = "private-file.bin"
+            fixture.db.attachmentDao().insert(takagi.ru.monica.attachments.model.Attachment(
+                parentPasswordId = id, source = "LOCAL", fileName = name, mimeType = "application/octet-stream",
+                sizeBytes = 10, sha256Hex = "a".repeat(64), localPath = "missing.enc", wrappedCek = null,
+                downloadState = "DOWNLOADED", createdAt = 1, updatedAt = 1))
+            fixture.tick()
+            val failed = fixture.coordinator.state.value
+            assertEquals("asset_unavailable", failed.error)
+            assertEquals("preparing", failed.failureStage)
+            assertEquals(name, failed.failureRecordName)
+            assertTrue(failed.retryInSeconds in 1798..1800)
+            assertFalse(failed.toString().contains(name))
+            assertFalse(takagi.ru.monica.ui.screens.nearbyDiagnostics(context, failed, "fixture", "network").contains(name))
+            val deadline = fixture.get("loadAfter")
+            fixture.tick()
+            assertEquals(deadline, fixture.get("loadAfter"))
+            fixture.settings.setInterval(0)
+            fixture.manual()
+            assertEquals(0L, fixture.get("loadAfter"))
+            fixture.tick()
+            assertTrue(fixture.coordinator.state.value.retryInSeconds in 58..60)
+            fixture.coordinator.setAppVisible(false)
+            assertEquals("", fixture.coordinator.state.value.failureRecordName)
+        } finally { fixture.close(); SessionManager.markLocked() }
+    }
+
     @Test fun real_presence_gates_transfers_and_unchanged_reopening_does_not_resend() = verifyRealPresence(receiverHosts = false)
 
     @Test fun receive_only_listener_syncs_a_fresh_database_and_reconnects_without_resending() = verifyRealPresence(receiverHosts = true)

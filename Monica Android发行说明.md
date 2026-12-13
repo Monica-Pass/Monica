@@ -29,6 +29,7 @@
 - 精简「密码列表自定义」的开关标题和说明，路径与返回设置只显示标题。
 - 系统自动填充列表四周留白一致，首尾圆角更贴合弹窗。开启「网站图标」后，绑定当前应用且未自定义图标的账号可显示应用图标；网页和其他账号使用统一的钥匙图标。新密码栏可查看、重新生成、复制或使用强密码。
 - 从「添加密码」进入「选择存储位置」时，数据库列表现在会在原位平滑展开和收起；开启「减少动画」后直接切换。
+- [#208](https://github.com/Monica-Pass/Monica/issues/208) 局域网同步遇到无法读取的附件时，会尝试同一库中校验通过的相同副本。没有可用副本时，详情会提示文件名，自动同步会延后重试，仍可手动重试。
 - [#206](https://github.com/Monica-Pass/Monica/issues/206)：创建通行密钥时，关闭主密码验证后可以重试或取消。已验证的保存请求遇到页面重建会取消；网站明确排除已有密钥时，不会再创建一把。
 - 修复「密码」页在上次选择的 KeePass 文件夹找不到或路径对应多个文件夹时反复闪退的问题。快捷文件夹按唯一标识打开；旧选择无法确定时，可返回该数据库重新选，无需清除数据。
 - 密码详情现在逐条列出网址，点哪一条就打开哪一条。兼容导入时用换行分隔的网址，并保留单个网址路径和查询参数中的逗号。
@@ -70,6 +71,7 @@
 - Shortened the labels and descriptions in Password List Customization.
 - The system autofill menu now has even spacing on all four sides and smaller corners at the top and bottom. With Icon Cards on, logins linked to the current app can show its icon. Websites and logins with custom icons use a consistent key icon. The strong password dialog shows strength and lets you reveal, regenerate, copy or use a password.
 - When choosing a storage location from Add password, the database list now expands and collapses in place. It switches instantly when Reduce animations is on.
+- [#208](https://github.com/Monica-Pass/Monica/issues/208) LAN sync now tries a verified identical copy in the same vault when an attachment cannot be read. If none is available, sync details show the file name and automatic retries slow down. You can still retry manually.
 - [#206](https://github.com/Monica-Pass/Monica/issues/206): Passkey creation can be retried or cancelled after dismissing password verification. Recreating the screen during a verified save cancels that request. Registration now respects the site’s list of excluded credentials.
 - Fixed a recurring crash on the Passwords page when a saved KeePass folder selection was missing or ambiguous. Folder shortcuts now keep the folder ID. If an old selection cannot be resolved, you can return to that database and select a folder again without clearing any data.
 - Password details now list each website separately and open only the one you tap. Imported lists with line breaks are supported, and commas inside URL paths and queries are preserved.
