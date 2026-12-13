@@ -230,14 +230,15 @@ private fun SyncAccountItemCard(
                     ProviderIcon(account.provider, Modifier.size(29.dp))
                 }
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(account.provider.title, Modifier.weight(1f, fill = false).bitwardenIdentityMotion(motion, title = true),
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(account.provider.title, Modifier.weight(1f).bitwardenIdentityMotion(motion, title = true),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (!large) status()
                     }
                     Text(account.identity, Modifier.bitwardenIdentityMotion(motion), style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (large) status()
+                    if (large) Box(Modifier.align(Alignment.End)) { status() }
                     Text(account.summary,
                         Modifier.bitwardenIdentityMotion(motion, depth = 1), style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
