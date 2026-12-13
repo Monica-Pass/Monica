@@ -56,6 +56,29 @@ object BitwardenCrypto {
 
         val isLegacy: Boolean get() = algorithm == 2L
 
+        // A restored key has no upload authority until a fresh signed profile has been verified.
+        @Volatile internal var verifiedAccountId: String? = null
+            private set
+
+        internal fun revokeUploadAuthority() {
+            verifiedAccountId = null
+        }
+
+        internal fun verifyAccount(
+            profile: takagi.ru.monica.bitwarden.api.ProfileResponse,
+            requireCurrent: () -> Unit = {}
+        ) {
+            revokeUploadAuthority()
+            BitwardenAccountKeys.verify(profile, this)
+            synchronized(this) {
+                requireCurrent()
+                if (BitwardenAccountKeys.requiresSignedState(this)) {
+                    require(profile.id.isNotBlank())
+                    verifiedAccountId = profile.id
+                }
+            }
+        }
+
         fun copyOwned() = SymmetricCryptoKey(encKey.copyOf(), macKey.copyOf(), algorithm, keyId.copyOf(), operations.toSet())
 
         /** Official padded key encoding, including algorithm, key ID and operations for COSE keys. */
@@ -63,9 +86,10 @@ object BitwardenCrypto {
 
         override fun toString(): String = "SymmetricCryptoKey(algorithm=$algorithm, redacted)"
 
-        fun clear() {
+        @Synchronized fun clear() {
             encKey.fill(0)
             macKey.fill(0)
+            verifiedAccountId = null
             keyId.fill(0)
         }
 

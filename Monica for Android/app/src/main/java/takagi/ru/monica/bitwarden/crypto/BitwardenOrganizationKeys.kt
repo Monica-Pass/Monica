@@ -19,7 +19,7 @@ internal class BitwardenOrganizationKeys private constructor(
         fun fromProfile(profile: ProfileResponse, userKey: SymmetricCryptoKey): BitwardenOrganizationKeys {
             val organizations = profile.organizations.filter { !it.key.isNullOrBlank() }
             if (organizations.isEmpty()) return BitwardenOrganizationKeys(emptyMap())
-            val encryptedPrivateKey = profile.privateKey ?: error("Organization private key unavailable")
+            val encryptedPrivateKey = BitwardenAccountKeys.verify(profile, userKey) ?: error("Organization private key unavailable")
             val privateBytes = BitwardenCrypto.decryptPrivateKey(encryptedPrivateKey, userKey)
             val keys = mutableMapOf<String, SymmetricCryptoKey>()
             try {

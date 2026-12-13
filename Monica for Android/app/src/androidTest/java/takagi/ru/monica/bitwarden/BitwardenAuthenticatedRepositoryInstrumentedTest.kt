@@ -65,6 +65,8 @@ import takagi.ru.monica.bitwarden.api.BitwardenTlsConfig
 import takagi.ru.monica.bitwarden.api.BitwardenTransportSecretStore
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
+import takagi.ru.monica.bitwarden.crypto.BitwardenCose
+import takagi.ru.monica.bitwarden.crypto.BitwardenV2Registration
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.bitwarden.BitwardenVault
@@ -323,6 +325,57 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
         }
     }
 
+    @Suppress("DEPRECATION")
+    @Test fun signedAccountCreatesAndEditsSealedLoginAcrossLock(): Unit = runBlocking {
+        withFixture(BitwardenCose.XAES) { f ->
+            val vault = f.loginSuccessfully()
+            val dao = PasswordDatabase.getDatabase(context).passwordEntryDao()
+            val remoteId = UUID.randomUUID().toString()
+            val title = "Synthetic v2 login"
+            val localId = dao.insert(takagi.ru.monica.data.PasswordEntry(title = title, username = "alice",
+                website = "https://example.test", password = SecurityManager(context).encryptData("synthetic password"),
+                bitwardenVaultId = vault.id, bitwardenLocalModified = true))
+            val sent = CopyOnWriteArrayList<JsonObject>()
+            f.additionalRequest = { request ->
+                when (request.requestUrl?.encodedPath) {
+                    "/api/sync" -> ok(buildJsonObject {
+                        put("profile", f.profileDocument())
+                        putJsonArray("folders") {}
+                        putJsonArray("ciphers") { sent.lastOrNull()?.let { add(it) } }
+                    }.toString())
+                    CIPHERS, "$CIPHERS/$remoteId" -> {
+                        if (request.method in listOf("POST", "PUT")) {
+                            val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+                            sent += JsonObject((body - "lastKnownRevisionDate" - "encryptedFor") + mapOf(
+                                "id" to JsonPrimitive(remoteId),
+                                "revisionDate" to JsonPrimitive("2026-12-01T00:00:0${sent.size}Z")))
+                        }
+                        ok(sent.last().toString())
+                    }
+                    else -> null
+                }
+            }
+            assertTrue("create", f.repository.sync(vault.id) is BitwardenRepository.SyncResult.Success)
+            val first = sent.single()
+            assertTrue(first.getValue("key").jsonPrimitive.content.startsWith("7."))
+            assertTrue(first.getValue("encryptedByKeyId").jsonPrimitive.content.length == 32)
+            assertTrue("name" !in first && "login" !in first && !first.toString().contains(title))
+            f.repository.forceLock(vault.id)
+            assertTrue(f.repository.unlock(vault.id, PASSWORD) is BitwardenRepository.UnlockResult.Success)
+            val saved = requireNotNull(dao.getPasswordEntryById(localId))
+            assertEquals(remoteId, saved.bitwardenCipherId)
+            dao.update(saved.copy(title = "Changed v2 title", bitwardenLocalModified = true))
+            assertTrue("edit", f.repository.sync(vault.id) is BitwardenRepository.SyncResult.Success)
+            assertEquals(2, sent.size)
+            assertEquals(first["key"], sent.last()["key"])
+            assertNotEquals(first["data"], sent.last()["data"])
+            val updated = requireNotNull(dao.getByBitwardenCipherIdInVault(vault.id, remoteId))
+            assertEquals("Changed v2 title", updated.title)
+            assertEquals("alice", updated.username)
+            assertFalse(updated.bitwardenLocalModified)
+        }
+    }
+
     @Test fun modernAccountKeysSurviveLoginStoredRestoreAndPasswordUnlock(): Unit = runBlocking {
         for (algorithm in listOf(-70000L, -70010L)) withFixture(algorithm) { f ->
             val original = f.loginSuccessfully()
@@ -376,8 +429,9 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
         private val protectedReferences = CopyOnWriteArrayList<String>()
         private val userId = UUID.randomUUID().toString()
         private val email = "authenticated-repository-$userId@example.invalid"
-        private val userKey = if (algorithm == 2L) SymmetricCryptoKey(ByteArray(32) { 37 }, ByteArray(32) { 73 })
+        private var userKey = if (algorithm == 2L) SymmetricCryptoKey(ByteArray(32) { 37 }, ByteArray(32) { 73 })
             else SymmetricCryptoKey(ByteArray(32) { 37 }, byteArrayOf(), algorithm, ByteArray(16) { 19 }, setOf(3L, 4L))
+        private var signedKeys: JsonObject? = null
         private val initialAccessToken = "synthetic-access-$userId-1"
         private val rotatedAccessToken = "synthetic-access-$userId-2"
         val initialRefreshToken = "synthetic-refresh-$userId-1"
@@ -425,6 +479,18 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
             server.start(InetAddress.getByName("127.0.0.1"), 0)
             started = true
             endpoint = server.url("/").newBuilder().host("localhost").build().toString().trimEnd('/')
+            if (userKey.algorithm == BitwardenCose.XAES) {
+                // A migrated account can keep PBKDF2 while its user key and account state are v2.
+                val registration = BitwardenV2Registration.request(email, "fixture", PASSWORD, null)
+                signedKeys = registration.getValue("accountKeys").jsonObject
+                val wrapped = registration.getValue("masterPasswordUnlock").jsonObject.getValue("masterKeyWrappedUserKey")
+                val derived = BitwardenCrypto.deriveMasterKeyArgon2(PASSWORD, email, 6, 32, 4)
+                val wrapping = BitwardenCrypto.stretchMasterKey(derived)
+                try {
+                    userKey.clear()
+                    userKey = BitwardenCrypto.decryptUserKey(wrapped.jsonPrimitive.content, wrapping)
+                } finally { derived.fill(0); wrapping.clear() }
+            }
             val master = BitwardenCrypto.deriveMasterKeyPbkdf2(PASSWORD, email, ITERATIONS)
             val stretched = BitwardenCrypto.stretchMasterKey(master)
             try {
@@ -452,6 +518,7 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
         fun profileDocument(): JsonObject = buildJsonObject {
             put("id", userId); put("email", email); put("securityStamp", "synthetic-stamp-$userId")
             put("key", wrappedUserKey)
+            signedKeys?.let { put("accountKeys", it) }
         }
 
         private fun token(request: RecordedRequest): MockResponse {

@@ -171,12 +171,10 @@ class CipherUploadProcessor(
             val vaultApi = apiManager.getVaultApi(vault)
             val request = BitwardenCipherUploadProtocol.create(unpreparedRequest,
                 BitwardenCipherUploadProtocol.userId(vault, vaultApi, accessToken), symmetricKey)
-            val requestPayload = runCatching { json.encodeToString(request) }.getOrNull()
+            val wire = BitwardenSealedCipher.create(request, symmetricKey)
+            val requestPayload = wire.toString()
             
-            val response = vaultApi.createCipher(
-                authorization = "Bearer $accessToken",
-                cipher = request
-            )
+            val response = vaultApi.createCipherSource("Bearer $accessToken", wire)
             
             if (!response.isSuccessful) {
                 captureRawExchange(
@@ -193,7 +191,15 @@ class CipherUploadProcessor(
                 return UploadItemResult.Error("Create cipher failed: ${response.code()}")
             }
             
-            val createdCipher = response.body()
+            val createdCipher = response.body()?.let { body ->
+                val source = BitwardenCipherDocument.read(body)
+                val created = BitwardenCipherDocument.decode(source)
+                if (BitwardenSealedCipher.isSealedData(wire["data"])) {
+                    check(BitwardenCipherDocument.confirmsCreate(wire, source) && created.organizationId.isNullOrBlank() &&
+                        created.deletedDate == null && created.revisionDate.isNotBlank() && BitwardenCipherDocument.canProject(created))
+                }
+                created
+            }
             if (createdCipher == null) {
                 captureRawExchange(
                     vaultId = vault.id,
@@ -557,13 +563,11 @@ class CipherUploadProcessor(
             // 加密请求
             val encryptedRequest = BitwardenCipherUploadProtocol.create(encryptCipherRequest(request, symmetricKey),
                 BitwardenCipherUploadProtocol.userId(vault, apiManager.getVaultApi(vault), accessToken), symmetricKey)
-            val requestPayload = runCatching { json.encodeToString(encryptedRequest) }.getOrNull()
+            val wire = BitwardenSealedCipher.create(encryptedRequest, symmetricKey)
+            val requestPayload = wire.toString()
             
             val vaultApi = apiManager.getVaultApi(vault)
-            val response = vaultApi.createCipher(
-                authorization = "Bearer $accessToken",
-                cipher = encryptedRequest
-            )
+            val response = vaultApi.createCipherSource("Bearer $accessToken", wire)
             
             if (!response.isSuccessful) {
                 captureRawExchange(
@@ -580,7 +584,15 @@ class CipherUploadProcessor(
                 return fail("Create cipher failed: ${response.code()}")
             }
             
-            val createdCipher = response.body()
+            val createdCipher = response.body()?.let { body ->
+                val source = BitwardenCipherDocument.read(body)
+                val created = BitwardenCipherDocument.decode(source)
+                if (BitwardenSealedCipher.isSealedData(wire["data"])) {
+                    check(BitwardenCipherDocument.confirmsCreate(wire, source) && created.organizationId.isNullOrBlank() &&
+                        created.deletedDate == null && created.revisionDate.isNotBlank() && BitwardenCipherDocument.canProject(created))
+                }
+                created
+            }
             if (createdCipher == null) {
                 captureRawExchange(
                     vaultId = vault.id,
@@ -606,7 +618,7 @@ class CipherUploadProcessor(
                 responseBody = runCatching { json.encodeToString(createdCipher) }.getOrNull(),
                 success = true
             )
-            if (createdCipher.login?.fido2Credentials.isNullOrEmpty()) {
+            if (!BitwardenSealedCipher.isSealed(createdCipher) && createdCipher.login?.fido2Credentials.isNullOrEmpty()) {
                 return fail("Server created cipher without FIDO2 credential")
             }
             

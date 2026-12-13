@@ -175,8 +175,21 @@ class BitwardenCipherDocumentInstrumentedTest {
                     db.bitwardenCipherSourceDao().retain(vault.id, id, "absent", "absent")
                     assertTrue(runCatching { model.copyPasswordToMonicaLocal(source, null) }.isFailure)
                 } finally { db.bitwardenCipherSourceDao().put(stored) }
-                seed("legacy-transfer", 1)
+                // seed() includes unknown envelope, login and history members. A field-based
+                // copy must reject those too, even though the document is not sealed.
+                seed("legacy-unknown", 1)
+                remote["legacy-transfer"] = buildJsonObject {
+                    put("id", "legacy-transfer"); put("type", 1); put("revisionDate", revision1)
+                    put("name", BitwardenCrypto.encryptString("Portable login", key))
+                    putJsonObject("login") {
+                        put("username", BitwardenCrypto.encryptString("synthetic-user", key))
+                        put("password", BitwardenCrypto.encryptString("synthetic-secret", key))
+                    }
+                }
                 assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+                val unknown = requireNotNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, "legacy-unknown"))
+                val rejection = runCatching { BitwardenTransferGuard.requirePortable(context, unknown) }.exceptionOrNull()
+                assertEquals(takagi.ru.monica.R.string.transfer_unsupported_records, (rejection as VaultTransferBlocked).reason)
                 val legacy = requireNotNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, "legacy-transfer"))
                 BitwardenTransferGuard.requirePortable(context, legacy)
                 assertEquals(remote.getValue(id), BitwardenCipherSourceStore(context).read(vault, id, revision1) { active }?.sourceDocument)

@@ -181,6 +181,39 @@ internal object BitwardenSealedCipher {
     private fun reseal(source: JsonObject, cipher: CipherApiResponse, versioned: JsonObject, patched: JsonObject, key: SymmetricCryptoKey): JsonObject {
         require(patched["type"]?.jsonPrimitive?.intOrNull == cipher.type)
         val original = versioned.getValue("content").jsonObject
+        val content = mergeContent(original, cipher.type, patched, key)
+        val result = patched.toMutableMap()
+        sensitive.forEach { result[it] = JsonNull }
+        result["data"] = if (content == original) BitwardenCipherDocument.canonicalForExport(source).getValue("data")
+            else seal(JsonObject(versioned + ("content" to content)), key)
+        return JsonObject(result)
+    }
+
+    /** The existing mappers supply a temporary field projection. Only the sealed form leaves the client. */
+    fun create(request: takagi.ru.monica.bitwarden.api.CipherCreateRequest, key: SymmetricCryptoKey): JsonObject {
+        val fields = createJson.encodeToJsonElement(request).jsonObject
+        if (key.algorithm != BitwardenCose.XAES) return fields
+        require(key.verifiedAccountId != null && key.verifiedAccountId == request.encryptedFor) {
+            "A verified Bitwarden account is required before upload"
+        }
+        val initial = buildJsonObject { putJsonObject("typeData") { put("type", sections.getValue(request.type)) } }
+        val content = mergeContent(initial, request.type, fields, key)
+        val versioned = buildJsonObject { put("version", "1"); put("content", content) }
+        val item = SymmetricCryptoKey(ByteArray(32).also(random::nextBytes), byteArrayOf(), BitwardenCose.XAES,
+            ByteArray(16).also(random::nextBytes))
+        return try {
+            buildJsonObject {
+                fields.filterKeys { it !in sensitive }.forEach { (name, value) -> put(name, value) }
+                put("key", Crypto.wrapSymmetricKey(item, key))
+                put("encryptedByKeyId", BitwardenCipherKeyResolver.legacyWrappingKeyId(key))
+                put("data", seal(versioned, item))
+            }
+        } finally { item.clear() }
+    }
+
+    private val createJson = Json { encodeDefaults = true; explicitNulls = false }
+
+    private fun mergeContent(original: JsonObject, type: Int, patched: JsonObject, key: SymmetricCryptoKey): JsonObject {
         fun plain(value: JsonElement?): JsonElement = if (value == null || value == JsonNull) JsonNull
             else JsonPrimitive(Crypto.decryptToString(value.jsonPrimitive.content, key))
         val content = original.toMutableMap()
@@ -188,13 +221,13 @@ internal object BitwardenSealedCipher {
         content["notes"] = plain(patched["notes"])
         val oldData = original.getValue("typeData").jsonObject
         val data = oldData.toMutableMap()
-        val section = patched.getValue(sections.getValue(cipher.type)).jsonObject
-        textFields[cipher.type].orEmpty().forEach { field -> data[field] = plain(section[if (field == "fingerprint") "keyFingerprint" else field]) }
-        if (cipher.type == 2) {
+        val section = patched.getValue(sections.getValue(type)).jsonObject
+        textFields[type].orEmpty().forEach { field -> data[field] = plain(section[if (field == "fingerprint") "keyFingerprint" else field]) }
+        if (type == 2) {
             require(section["type"]?.jsonPrimitive?.intOrNull == 0)
             data["secureNoteType"] = JsonPrimitive(0)
         }
-        if (cipher.type == 1) {
+        if (type == 1) {
             data["passwordRevisionDate"] = section["passwordRevisionDate"] ?: JsonNull
             data["uris"] = mergeArray(array(oldData, "uris"), JsonArray(array(section, "uris").map { uri ->
                 buildJsonObject { put("uri", plain(uri.jsonObject["uri"])); put("match", uri.jsonObject["match"] ?: JsonNull) }
@@ -202,7 +235,18 @@ internal object BitwardenSealedCipher {
             data["fido2Credentials"] = mergeArray(array(oldData, "fido2Credentials"), JsonArray(array(section, "fido2Credentials").map { entry ->
                 val credential = entry.jsonObject
                 buildJsonObject {
-                    fidoText.forEach { put(it, plain(credential[it])) }
+                    fidoText.forEach { field ->
+                        // New passkeys carry an ISO timestamp. An edited projection encrypts it.
+                        val value = credential[field]
+                        if (field == "creationDate") {
+                            val encoded = requireNotNull(value).jsonPrimitive
+                            require(encoded.isString)
+                            val date = if (encoded.content.startsWith("7.") || encoded.content.startsWith("2."))
+                                plain(encoded).jsonPrimitive.content else encoded.content
+                            takagi.ru.monica.bitwarden.BitwardenWireTime.parse(date)
+                            put(field, date)
+                        } else put(field, plain(value))
+                    }
                     val counter = plain(credential["counter"]).jsonPrimitive.content.toLong()
                     require(counter in 0L..0xffffffffL)
                     put("counter", JsonPrimitive(counter))
@@ -222,11 +266,7 @@ internal object BitwardenSealedCipher {
             val history = entry.jsonObject
             buildJsonObject { put("password", plain(history["password"])); put("lastUsedDate", history.getValue("lastUsedDate")) }
         }), setOf("password", "lastUsedDate"), "lastUsedDate")
-        val result = patched.toMutableMap()
-        sensitive.forEach { result[it] = JsonNull }
-        result["data"] = if (JsonObject(content) == original) BitwardenCipherDocument.canonicalForExport(source).getValue("data")
-            else seal(JsonObject(versioned + ("content" to JsonObject(content))), key)
-        return JsonObject(result)
+        return JsonObject(content)
     }
 
     /** Retain opaque metadata only when the old/new array member can be identified uniquely.

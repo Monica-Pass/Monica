@@ -22,6 +22,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.BitwardenVaultIdentity
 import takagi.ru.monica.bitwarden.api.*
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
+import takagi.ru.monica.bitwarden.crypto.BitwardenV2Registration
 import takagi.ru.monica.utils.AppLocaleStringResolver
 import takagi.ru.monica.utils.PasswordStrengthAnalyzer
 
@@ -222,6 +223,9 @@ internal object BitwardenAccountInputPolicy {
 
 internal object BitwardenRegistrationKeys {
     fun request(ticket: BitwardenRegistrationTicket, password: String, hint: String?): JsonObject {
+        if (!ticket.legacy && ticket.environment?.preset in setOf(BitwardenEnvironmentPreset.US, BitwardenEnvironmentPreset.EU)) {
+            return BitwardenV2Registration.request(ticket.email, requireNotNull(ticket.verifiedEmailToken), password, hint)
+        }
         val master = BitwardenCrypto.deriveMasterKeyPbkdf2(password, ticket.email, 600_000)
         val stretched = BitwardenCrypto.stretchMasterKey(master)
         val userBytes = ByteArray(64).also { SecureRandom().nextBytes(it) }

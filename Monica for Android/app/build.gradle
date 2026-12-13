@@ -236,6 +236,7 @@ android {
     packaging {
         resources {
             excludes += '/META-INF/{AL2.0,LGPL2.1}'
+            pickFirsts += 'META-INF/LICENSE.md' // Identical across the three Bouncy Castle jars.
             excludes += 'META-INF/versions/9/OSGI-INF/MANIFEST.MF'
         }
     }
@@ -408,10 +409,10 @@ dependencies {
     implementation 'com.squareup.moshi:moshi-adapters:1.15.1'
     
     // BouncyCastle for Argon2 (Bitwarden KDF support)
-    implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
     // Already used by AndroidX Security; declared directly for the reviewed XChaCha20 primitive.
     implementation 'com.google.crypto.tink:tink-android:1.8.0'
-    implementation 'org.bouncycastle:bcpg-jdk18on:1.78.1'
+    implementation 'org.bouncycastle:bcpg-jdk18on:1.87'
     // Native Argon2 backend for Bitwarden Argon2id KDF. This keeps high-memory
     // KDF work off the Android JVM heap.
     implementation('com.lambdapioneer.argon2kt:argon2kt:1.6.0') {
@@ -428,7 +429,7 @@ dependencies {
     testImplementation 'net.java.dev.jna:jna:5.17.0@jar'
     testImplementation libs.kotlin.coroutines.test
     testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
-    testImplementation 'org.bouncycastle:bcpkix-jdk18on:1.78.1'
+    testImplementation 'org.bouncycastle:bcpkix-jdk18on:1.87'
     androidTestImplementation libs.androidx.junit
     androidTestImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
     androidTestImplementation libs.androidx.espresso.core

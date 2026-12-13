@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.service
 
+import takagi.ru.monica.bitwarden.crypto.BitwardenAccountKeys
 import java.util.Base64
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -28,7 +29,7 @@ internal class BitwardenAccountIdentityStore(
 
     fun capture(vault: BitwardenVault, profile: ProfileResponse, key: SymmetricCryptoKey, current: () -> Boolean) {
         // Some profile endpoints omit key material. A complete sync supplies it.
-        val envelope = profile.privateKey ?: return
+        val envelope = BitwardenAccountKeys.privateEnvelope(profile) ?: return
         if (profile.id.isBlank() || !current()) return
         val encoded = try {
             val publicKey = BitwardenAccountFingerprint.publicKeyFromEncryptedPrivateKey(envelope, key)

@@ -14,8 +14,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.encodeToJsonElement
-import kotlinx.serialization.json.jsonObject
 import takagi.ru.monica.attachments.AttachmentContainer
 import takagi.ru.monica.attachments.model.AttachmentOwner
 import takagi.ru.monica.bitwarden.BitwardenVaultPremiumStore
@@ -174,6 +172,7 @@ class BitwardenSyncService(
     ): BitwardenVault {
         requireCurrent()
         BitwardenCipherUploadProtocol.profileUserId(vault, profile)
+        if (sessionProfileValidator == null) key.verifyAccount(profile, requireCurrent)
         val identity = BitwardenVaultIdentity.createProfileIdentity(vault.serverUrl, profile, vault.email)
         fun bind(current: BitwardenVault): BitwardenVault {
             check(current.serverUrl == vault.serverUrl && current.apiUrl == vault.apiUrl &&
@@ -1373,7 +1372,8 @@ class BitwardenSyncService(
         val historyPlan = if (initialRequest.type == 1 && !latestEntry.loginType.equals("ssh_key", true))
             passwordHistoryStore.prepareCreate(latestEntry, initialRequest, symmetricKey) else null
         val createRequest = historyPlan?.request ?: initialRequest
-        val requestPayload = runCatching { json.encodeToString(createRequest) }.getOrNull()
+        val wire = BitwardenSealedCipher.create(createRequest, symmetricKey)
+        val requestPayload = wire.toString()
 
         try {
             val vaultApi = apiManager.getVaultApi(vault)
@@ -1381,7 +1381,7 @@ class BitwardenSyncService(
             if (historyPlan != null && !passwordHistoryStore.isCurrent(historyPlan)) return UploadAttemptResult(false)
             val response = vaultApi.createCipherSource(
                 authorization = "Bearer $accessToken",
-                cipher = createRequest
+                cipher = wire
             )
 
             if (!response.isSuccessful) {
@@ -1438,13 +1438,18 @@ class BitwardenSyncService(
             require(createdCipher.id.isNotBlank() && createdCipher.type == createRequest.type && createdCipher.revisionDate.isNotBlank()) {
                 "Unexpected cipher creation acknowledgment"
             }
-            val historyConfirmed = BitwardenCipherDocument.confirmsCreatedHistory(createRequest.passwordHistory, createdCipher.passwordHistory)
+            val confirmed = BitwardenCipherDocument.confirmsCreate(wire, requireNotNull(createdCipher.sourceDocument))
+            // A byte-identical sealed echo confirms the complete history. The temporary history projection
+            // remains encrypted under the same key used by prepareCreate; never store it as the server source.
+            val sealed = BitwardenSealedCipher.isSealedData(wire["data"])
+            val historyConfirmed = if (sealed) confirmed else
+                BitwardenCipherDocument.confirmsCreatedHistory(createRequest.passwordHistory, createdCipher.passwordHistory)
             // A partial or normalized-away payload can acknowledge the server ID, but cannot
             // authorize a projection-based transfer. A later accepted pull can establish it.
             val confirmsSource = createdCipher.deletedDate == null && createdCipher.edit != false &&
                 createdCipher.viewPassword != false && createdCipher.organizationId.isNullOrBlank() &&
                 BitwardenCipherDocument.canProject(createdCipher) &&
-                BitwardenCipherDocument.confirmsCreate(json.encodeToJsonElement(createRequest).jsonObject, requireNotNull(createdCipher.sourceDocument))
+                confirmed
             captureRawExchange(
                 vaultId = vault.id,
                 operation = "upload_password_create",
@@ -1470,7 +1475,9 @@ class BitwardenSyncService(
                         bitwardenLocalModified = !unchanged
                     ))
                     if (historyPlan != null) {
-                        if (historyConfirmed) passwordHistoryStore.acknowledgeCreate(historyPlan, createdCipher, symmetricKey, unchanged)
+                        if (historyConfirmed) passwordHistoryStore.acknowledgeCreate(historyPlan,
+                            if (sealed) createdCipher.copy(passwordHistory = createRequest.passwordHistory) else createdCipher,
+                            symmetricKey, unchanged)
                         else passwordHistoryStore.retainUnconfirmedCreate(historyPlan, createdCipher)
                     }
                     if (unchanged && confirmsSource) {

@@ -6,6 +6,7 @@
 
 - 修复在横屏应用中点选自动填充账号时，验证页可能反复切换屏幕方向并重新要求指纹验证的问题。
 - 自动填充读取 KeePass 数据库期间若授权失效，会丢弃本次读取产生的解码缓存。
+- 支持登录和同步新版 Bitwarden 账号，使用 ML-DSA-44 验证账号安全状态和公钥。新版个人库新建条目使用独立的 XAES-256-GCM 密钥。通过官方美国区或欧洲区注册时采用 Argon2id，已有账号不会自动迁移。
 - Bitwarden 账号安全页新增「登录请求」：核对设备、IP 和指纹短语后，可批准或拒绝新设备登录。前台实时连接收到请求时会提醒，批准前需验证 Monica 主密码。
 - 开启自动填充的验证码自动复制后，原生 KeePass、MDBX 登录也可复制内置的动态验证码。自动复制使用敏感剪贴板，并遵循剪贴板清理设置。
 
@@ -44,6 +45,7 @@
 
 - Fixed an issue where selecting an autofill suggestion in a landscape app could rotate the screen repeatedly and prompt for fingerprint verification again.
 - Autofill now discards the decoded KeePass cache if authorization expires while reading the database.
+- Sign in and sync with Bitwarden v2 accounts. Monica verifies the account security state and public key with ML-DSA-44 and gives each new personal item its own XAES-256-GCM key. New registrations on the US and EU clouds use Argon2id. Existing accounts are not migrated automatically.
 - Review Bitwarden login requests in Account security. Check the device, IP address and fingerprint phrase, then approve or deny the login. An active foreground connection can alert you to new requests. Approval requires your Monica master password.
 - Optional OTP copying after autofill now supports time-based codes stored directly in native KeePass and MDBX logins. Copies use the sensitive clipboard and respect the clipboard clearing setting.
 

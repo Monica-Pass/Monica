@@ -50,7 +50,7 @@
   {
     "id": "org.bouncycastle:bcprov-jdk18on",
     "name": "Bouncy Castle",
-    "version": "1.78.1",
+    "version": "1.87",
     "author": "The Legion of the Bouncy Castle Inc.",
     "description": "Cryptographic algorithms for Java.",
     "url": "https://www.bouncycastle.org/",

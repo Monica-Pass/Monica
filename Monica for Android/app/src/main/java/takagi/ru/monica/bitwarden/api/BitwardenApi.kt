@@ -4,6 +4,7 @@ package takagi.ru.monica.bitwarden.api
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonNames
 import retrofit2.Response
 import retrofit2.http.*
@@ -256,7 +257,7 @@ interface BitwardenVaultApi {
     @POST("ciphers")
     suspend fun createCipherSource(
         @Header("Authorization") authorization: String,
-        @Body cipher: CipherCreateRequest
+        @Body cipher: kotlinx.serialization.json.JsonObject
     ): Response<okhttp3.ResponseBody>
 
     /** Same-account duplication preserves encrypted fields unknown to this client. */
@@ -509,16 +510,26 @@ data class ResendNewDeviceOtpRequest(
 data class PreLoginResponse(
     @JsonNames("kdf")
     @SerialName("Kdf")
-    val kdf: Int = 0,                    // 0=PBKDF2, 1=Argon2id
+    val kdf: Int? = null,
     @JsonNames("kdfIterations")
     @SerialName("KdfIterations")
-    val kdfIterations: Int = 600000,     // PBKDF2 默认迭代次数
+    val kdfIterations: Int? = null,
     @JsonNames("kdfMemory")
     @SerialName("KdfMemory")
     val kdfMemory: Int? = null,          // Argon2 专用
     @JsonNames("kdfParallelism")
     @SerialName("KdfParallelism")
-    val kdfParallelism: Int? = null      // Argon2 专用
+    val kdfParallelism: Int? = null,
+    @JsonNames("KdfSettings") val kdfSettings: BitwardenPreLoginKdf? = null,
+    @JsonNames("Salt") val salt: String? = null
+)
+
+@Serializable
+data class BitwardenPreLoginKdf(
+    @JsonNames("KdfType") val kdfType: Int,
+    @JsonNames("Iterations") val iterations: Int,
+    @JsonNames("Memory") val memory: Int? = null,
+    @JsonNames("Parallelism") val parallelism: Int? = null
 )
 
 /**
@@ -578,7 +589,11 @@ data class TokenResponse(
     @SerialName("ResetMasterPassword")
     val resetMasterPassword: Boolean? = null,
     @SerialName("scope")
-    val scope: String? = null
+    val scope: String? = null,
+    @JsonNames("userDecryptionOptions") @SerialName("UserDecryptionOptions")
+    val userDecryptionOptions: JsonObject? = null,
+    @JsonNames("accountKeys") @SerialName("AccountKeys")
+    val accountKeys: JsonObject? = null
 )
 
 @Serializable
@@ -638,7 +653,9 @@ data class ProfileResponse(
     val securityStamp: String? = null,
     @JsonNames("organizations")
     @SerialName("Organizations")
-    val organizations: List<OrganizationResponse> = emptyList()
+    val organizations: List<OrganizationResponse> = emptyList(),
+    @JsonNames("accountKeys") @SerialName("AccountKeys")
+    val accountKeys: JsonObject? = null
 ) {
     /** 与官方 Bitwarden 客户端一致：premium 或 premiumFromOrganization 任一为 true 即视为 Premium。 */
     val hasPremium: Boolean get() = premium || premiumFromOrganization

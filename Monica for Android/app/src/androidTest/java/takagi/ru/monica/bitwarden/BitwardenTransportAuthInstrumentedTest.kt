@@ -31,6 +31,12 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.putJsonObject
+import takagi.ru.monica.bitwarden.crypto.BitwardenV2Registration
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.Protocol
@@ -80,6 +86,51 @@ import takagi.ru.monica.security.SessionManager
 class BitwardenTransportAuthInstrumentedTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+
+    @Test fun weakOrConflictingKdfSettingsNeverSendAPasswordProof(): Unit = runBlocking {
+        withFixture { f ->
+            for (response in listOf(
+                """{"kdfSettings":{"kdfType":0,"iterations":4999}}""",
+                """{"kdfSettings":{"kdfType":1,"iterations":1,"memory":32,"parallelism":4}}""",
+                """{"kdfSettings":{"kdfType":1,"iterations":6,"memory":15,"parallelism":4}}""",
+                """{"kdf":0,"kdfSettings":{"kdfType":1,"iterations":6,"memory":32,"parallelism":4}}"""
+            )) {
+                f.preloginOverride = response
+                val before = f.paths.size
+                assertTrue(f.login() is BitwardenRepository.RepositoryLoginResult.Error)
+                assertEquals(listOf("/identity/accounts/prelogin"), f.paths.drop(before))
+                assertTrue(f.rows().isEmpty())
+            }
+        }
+    }
+
+    @Test fun signedAccountMfaSyncLockReopenAndTamperedProfile(): Unit = runBlocking {
+        withFixture { f ->
+            f.useSignedAccount()
+            f.corruptState = true
+            assertTrue(f.login() is BitwardenRepository.RepositoryLoginResult.Error)
+            assertTrue(f.rows().isEmpty())
+            f.corruptState = false
+            f.requireMfa = true
+            val challenge = f.login() as BitwardenRepository.RepositoryLoginResult.TwoFactorRequired
+            val result = f.repository.loginWithTwoFactor(twoFactorState = challenge.state,
+                twoFactorCode = "123456", twoFactorProvider = 0, serverUrl = f.endpoint)
+            assertTrue(result is BitwardenRepository.RepositoryLoginResult.Success)
+            val id = f.row().id
+            assertTrue(f.repository.sync(id) is BitwardenRepository.SyncResult.Success)
+            f.repository.forceLock(id)
+            assertTrue(f.repository.unlock(id, PASSWORD) is BitwardenRepository.UnlockResult.Success)
+            assertTrue(f.repository.sync(id) is BitwardenRepository.SyncResult.Success)
+            val preserved = f.row()
+            val pulls = f.paths.count { it == SYNC }
+            f.corruptState = true
+            assertFalse(f.repository.sync(id) is BitwardenRepository.SyncResult.Success)
+            assertEquals(pulls, f.paths.count { it == SYNC })
+            assertEquals(preserved.encryptedEncKey, f.row().encryptedEncKey)
+            f.corruptState = false
+            assertTrue(f.repository.sync(id) is BitwardenRepository.SyncResult.Success)
+        }
+    }
 
     @Test fun fullSyncIdentityPromotionAndReloginKeepTheSameProtectedVault(): Unit = runBlocking {
         withFixture { f ->
@@ -453,6 +504,16 @@ class BitwardenTransportAuthInstrumentedTest {
         private val heldResponses = CopyOnWriteArrayList<HeldResponse>()
         private val server = MockWebServer()
         private val userKey = SymmetricCryptoKey(ByteArray(32) { 23 }, ByteArray(32) { 47 })
+        @Volatile var preloginOverride: String? = null
+        @Volatile private var signedAccount: JsonObject? = null
+        @Volatile var corruptState = false
+        fun useSignedAccount() {
+            // Only the generated unlock and key data are returned. The login email remains distinct.
+            val request = BitwardenV2Registration.request("Synthetic-CaseSensitive-Salt", "synthetic-code", PASSWORD, null)
+            passwordHash = request.getValue("masterPasswordAuthentication").jsonObject
+                .getValue("masterPasswordAuthenticationHash").jsonPrimitive.content
+            signedAccount = request
+        }
         private val tokenSequence = AtomicInteger()
         private val preferences: SharedPreferences = RecoverableBitwardenSettings.open(context)
         private val previousPrefs = listOf(ACTIVE, LAST_SYNC).associateWith { name ->
@@ -516,7 +577,9 @@ class BitwardenTransportAuthInstrumentedTest {
                     requests += request
                     if (request.getHeader(HEADER_NAME) != HEADER_VALUE) return MockResponse().setResponseCode(403)
                     val response = when (path) {
-                        "/identity/accounts/prelogin" -> ok("{\"kdf\":0,\"kdfIterations\":$ITERATIONS}")
+                        "/identity/accounts/prelogin" -> preloginOverride?.let { ok(it) } ?: if (signedAccount != null) {
+                            ok("""{"salt":"Synthetic-CaseSensitive-Salt","kdfSettings":{"kdfType":1,"iterations":6,"memory":32,"parallelism":4}}""")
+                        } else ok("{\"kdf\":0,\"kdfIterations\":$ITERATIONS}")
                         TOKEN -> token(request)
                         PROFILE, "/candidate-api/accounts/profile" -> ok(profile().toString())
                         SYNC -> ok(buildJsonObject {
@@ -538,6 +601,14 @@ class BitwardenTransportAuthInstrumentedTest {
         }
 
         private fun profile() = buildJsonObject {
+            signedAccount?.let { request ->
+                val keys = request.getValue("accountKeys").jsonObject
+                val state = keys.getValue("securityState").jsonObject
+                val signed = state.getValue("securityState").jsonPrimitive.content
+                val modified = signed.dropLast(9) + (if (signed[signed.length - 9] == 'A') 'B' else 'A') + signed.takeLast(8)
+                put("accountKeys", if (!corruptState) keys else JsonObject(keys +
+                    ("securityState" to JsonObject(state + ("securityState" to JsonPrimitive(modified))))))
+            }
             put("id", returnedProfileUserId ?: userId); put("email", email); put("securityStamp", "synthetic-transport-stamp-$userId")
         }
 
@@ -561,7 +632,13 @@ class BitwardenTransportAuthInstrumentedTest {
             return ok(buildJsonObject {
                 put("access_token", "synthetic-access-$userId-$serial")
                 put("refresh_token", if (form["grant_type"] == "refresh_token") "synthetic-rotated-$userId" else "synthetic-refresh-$userId")
-                put("expires_in", 3600); put("Key", wrappedUserKey)
+                put("expires_in", 3600)
+                val registration = signedAccount
+                if (registration == null) put("Key", wrappedUserKey) else putJsonObject("userDecryptionOptions") {
+                    val unlock = registration.getValue("masterPasswordUnlock").jsonObject
+                    put("masterPasswordUnlock", JsonObject(unlock - "masterKeyWrappedUserKey" +
+                        ("masterKeyEncryptedUserKey" to unlock.getValue("masterKeyWrappedUserKey"))))
+                }
             }.toString())
         }
 

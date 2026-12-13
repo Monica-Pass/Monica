@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.service
 
+import takagi.ru.monica.bitwarden.crypto.BitwardenAccountKeys
 import takagi.ru.monica.R
 import takagi.ru.monica.utils.AppLocaleStringResolver
 import android.content.Context
@@ -104,15 +105,29 @@ class BitwardenAuthService(
                     )
                 }
                 
-                Result.success(
-                    normalizePreLoginResult(
-                        kdfType = body.kdf,
-                        kdfIterations = body.kdfIterations,
-                        kdfMemory = body.kdfMemory,
-                        kdfParallelism = body.kdfParallelism,
-                        diagnosticAttemptId = diagnosticAttemptId
-                    )
-                )
+                val settings = body.kdfSettings
+                if (settings != null) {
+                    require(body.kdf == null || body.kdf == settings.kdfType)
+                    require(body.kdfIterations == null || body.kdfIterations == settings.iterations)
+                    require(body.kdfMemory == null || body.kdfMemory == settings.memory)
+                    require(body.kdfParallelism == null || body.kdfParallelism == settings.parallelism)
+                    // Match the Bitwarden SDK minimums before sending any password proof.
+                    when (settings.kdfType) {
+                        0 -> require(settings.iterations in 5_000..2_000_000 && settings.memory == null && settings.parallelism == null)
+                        1 -> require(settings.iterations in 2..10 && settings.memory in 16..1024 && settings.parallelism in 1..16)
+                        else -> error("Unsupported Bitwarden KDF")
+                    }
+                }
+                val salt = body.salt ?: normalizedEmail.lowercase(Locale.ENGLISH)
+                require(salt.isNotBlank() && salt.length <= 256)
+                Result.success(normalizePreLoginResult(
+                    kdfType = settings?.kdfType ?: body.kdf ?: 0,
+                    kdfIterations = settings?.iterations ?: body.kdfIterations ?: PBKDF2_DEFAULT_ITERATIONS,
+                    kdfMemory = settings?.memory ?: body.kdfMemory,
+                    kdfParallelism = settings?.parallelism ?: body.kdfParallelism,
+                    diagnosticAttemptId = diagnosticAttemptId,
+                    salt = salt
+                ))
             } else {
                 response.errorBody()?.close()
                 diagnosticAttemptId?.let { attemptId ->
@@ -161,6 +176,11 @@ class BitwardenAuthService(
     ): Result<LoginResult> = withContext(Dispatchers.IO) {
         var masterKey: ByteArray? = null
         var stretchedKey: SymmetricCryptoKey? = null
+        var handedOff = false
+        fun handOffKeys(result: LoginResult): Result<LoginResult> {
+            handedOff = true
+            return Result.success(result)
+        }
         val attemptId = newAttemptId()
         
         try {
@@ -192,15 +212,14 @@ class BitwardenAuthService(
                 return@withContext Result.failure(it)
             }
             
-            // 邮箱必须小写化 (使用英文 locale，与 Keyguard 保持一致)
-            val emailLower = normalizedEmail.lowercase(Locale.ENGLISH)
+            val salt = preLoginResult.salt
             
             // 2. 派生 Master Key
             masterKey = when (preLoginResult.kdfType) {
                 BitwardenVault.KDF_TYPE_ARGON2ID -> {
                     BitwardenCrypto.deriveMasterKeyArgon2(
                         password = password,
-                        salt = emailLower,  // 使用小写邮箱作为盐
+                        salt = salt,
                         iterations = preLoginResult.kdfIterations,
                         memory = preLoginResult.kdfMemory ?: ARGON2_DEFAULT_MEMORY_MB,
                         parallelism = preLoginResult.kdfParallelism ?: ARGON2_DEFAULT_PARALLELISM
@@ -210,7 +229,7 @@ class BitwardenAuthService(
                 BitwardenVault.KDF_TYPE_PBKDF2 -> {
                     BitwardenCrypto.deriveMasterKeyPbkdf2(
                         password = password,
-                        salt = emailLower,  // 使用小写邮箱作为盐
+                        salt = salt,
                         iterations = preLoginResult.kdfIterations
                     )
                 }
@@ -278,7 +297,7 @@ class BitwardenAuthService(
                         stage = "result_two_factor",
                         httpStatus = response.code(),
                     )
-                    return@withContext Result.success(
+                    return@withContext handOffKeys(
                         LoginResult.TwoFactorRequired(
                             environment = requestEnvironment,
                             providers = challengeProviders,
@@ -292,6 +311,7 @@ class BitwardenAuthService(
                             kdfIterations = preLoginResult.kdfIterations,
                             kdfMemory = preLoginResult.kdfMemory,
                             kdfParallelism = preLoginResult.kdfParallelism,
+                            kdfSalt = salt,
                             authHeaderProfile = primaryHeaderProfile,
                             diagnosticAttemptId = attemptId
                         )
@@ -299,11 +319,8 @@ class BitwardenAuthService(
                 }
 
                 // 解密 Protected Symmetric Key
-                val encryptedKey = body.key ?: return@withContext Result.failure(
-                    Exception("No encryption key in response")
-                )
-                
-                val symmetricKey = BitwardenCrypto.decryptUserKey(encryptedKey, stretchedKey)
+                val symmetricKey = BitwardenAccountKeys.unlock(body, stretchedKey, salt,
+                    preLoginResult.kdfType, preLoginResult.kdfIterations, preLoginResult.kdfMemory, preLoginResult.kdfParallelism)
                 logDiag(
                     flow = "primary",
                     attemptId = attemptId,
@@ -311,7 +328,7 @@ class BitwardenAuthService(
                     httpStatus = response.code(),
                 )
                 
-                Result.success(
+                handOffKeys(
                     LoginResult.Success(
                         environment = requestEnvironment,
                         accessToken = body.accessToken,
@@ -324,6 +341,7 @@ class BitwardenAuthService(
                         kdfIterations = preLoginResult.kdfIterations,
                         kdfMemory = preLoginResult.kdfMemory,
                         kdfParallelism = preLoginResult.kdfParallelism,
+                        kdfSalt = salt,
                         serverUrls = urls,
                         twoFactorToken = body.twoFactorToken
                     )
@@ -341,7 +359,7 @@ class BitwardenAuthService(
                         stage = "result_two_factor_from_error",
                         httpStatus = response.code(),
                     )
-                    return@withContext Result.success(
+                    return@withContext handOffKeys(
                         LoginResult.TwoFactorRequired(
                             environment = requestEnvironment,
                             providers = providers,
@@ -354,6 +372,7 @@ class BitwardenAuthService(
                             kdfIterations = preLoginResult.kdfIterations,
                             kdfMemory = preLoginResult.kdfMemory,
                             kdfParallelism = preLoginResult.kdfParallelism,
+                            kdfSalt = salt,
                             authHeaderProfile = primaryHeaderProfile,
                             diagnosticAttemptId = attemptId
                         )
@@ -368,7 +387,7 @@ class BitwardenAuthService(
                         stage = "result_new_device_required",
                         httpStatus = response.code(),
                     )
-                    return@withContext Result.success(
+                    return@withContext handOffKeys(
                         LoginResult.TwoFactorRequired(
                             environment = requestEnvironment,
                             providers = listOf(TWO_FACTOR_EMAIL_NEW_DEVICE),
@@ -381,6 +400,7 @@ class BitwardenAuthService(
                             kdfIterations = preLoginResult.kdfIterations,
                             kdfMemory = preLoginResult.kdfMemory,
                             kdfParallelism = preLoginResult.kdfParallelism,
+                            kdfSalt = salt,
                             authHeaderProfile = primaryHeaderProfile,
                             diagnosticAttemptId = attemptId
                         )
@@ -447,7 +467,7 @@ class BitwardenAuthService(
                                     stage = "retry_keyguard_two_factor",
                                     httpStatus = retryResponse.code(),
                                 )
-                                return@withContext Result.success(
+                                return@withContext handOffKeys(
                                     LoginResult.TwoFactorRequired(
                                         environment = requestEnvironment,
                                         providers = retryChallengeProviders,
@@ -460,26 +480,22 @@ class BitwardenAuthService(
                                         kdfIterations = preLoginResult.kdfIterations,
                                         kdfMemory = preLoginResult.kdfMemory,
                                         kdfParallelism = preLoginResult.kdfParallelism,
+                                        kdfSalt = salt,
                                         authHeaderProfile = retryHeaderProfile,
                                         diagnosticAttemptId = attemptId
                                     )
                                 )
                             }
 
-                            val retryEncryptedKey = retryBody.key ?: return@withContext Result.failure(
-                                Exception("No encryption key in retry response")
-                            )
-                            val retrySymmetricKey = BitwardenCrypto.decryptUserKey(
-                                retryEncryptedKey,
-                                stretchedKey
-                            )
+                            val retrySymmetricKey = BitwardenAccountKeys.unlock(retryBody, stretchedKey, salt,
+                                preLoginResult.kdfType, preLoginResult.kdfIterations, preLoginResult.kdfMemory, preLoginResult.kdfParallelism)
                             logDiag(
                                 flow = "primary",
                                 attemptId = attemptId,
                                 stage = "retry_keyguard_success",
                                 httpStatus = retryResponse.code(),
                             )
-                            return@withContext Result.success(
+                            return@withContext handOffKeys(
                                 LoginResult.Success(
                                     environment = requestEnvironment,
                                     accessToken = retryBody.accessToken,
@@ -492,6 +508,7 @@ class BitwardenAuthService(
                                     kdfIterations = preLoginResult.kdfIterations,
                                     kdfMemory = preLoginResult.kdfMemory,
                                     kdfParallelism = preLoginResult.kdfParallelism,
+                                    kdfSalt = salt,
                                     serverUrls = urls,
                                     twoFactorToken = retryBody.twoFactorToken
                                 )
@@ -508,7 +525,7 @@ class BitwardenAuthService(
                                     stage = "retry_keyguard_two_factor_from_error",
                                     httpStatus = retryResponse.code(),
                                 )
-                                return@withContext Result.success(
+                                return@withContext handOffKeys(
                                     LoginResult.TwoFactorRequired(
                                         environment = requestEnvironment,
                                         providers = retryProviders,
@@ -521,6 +538,7 @@ class BitwardenAuthService(
                                         kdfIterations = preLoginResult.kdfIterations,
                                         kdfMemory = preLoginResult.kdfMemory,
                                         kdfParallelism = preLoginResult.kdfParallelism,
+                                        kdfSalt = salt,
                                         authHeaderProfile = retryHeaderProfile,
                                         diagnosticAttemptId = attemptId
                                     )
@@ -534,7 +552,7 @@ class BitwardenAuthService(
                                     stage = "retry_keyguard_new_device_required",
                                     httpStatus = retryResponse.code(),
                                 )
-                                return@withContext Result.success(
+                                return@withContext handOffKeys(
                                     LoginResult.TwoFactorRequired(
                                         environment = requestEnvironment,
                                         providers = listOf(TWO_FACTOR_EMAIL_NEW_DEVICE),
@@ -547,6 +565,7 @@ class BitwardenAuthService(
                                         kdfIterations = preLoginResult.kdfIterations,
                                         kdfMemory = preLoginResult.kdfMemory,
                                         kdfParallelism = preLoginResult.kdfParallelism,
+                                        kdfSalt = salt,
                                         authHeaderProfile = retryHeaderProfile,
                                         diagnosticAttemptId = attemptId
                                     )
@@ -609,8 +628,10 @@ class BitwardenAuthService(
             )
             Result.failure(redactedBitwardenAuthException(e))
         } finally {
-            // 安全清除敏感数据 (如果登录失败)
-            // 成功时密钥需要传递给调用者，由调用者负责清理
+            if (!handedOff) {
+                masterKey?.fill(0)
+                stretchedKey?.clear()
+            }
         }
     }
     
@@ -666,14 +687,8 @@ class BitwardenAuthService(
                     Exception("Empty two-factor response")
                 )
                 
-                val encryptedKey = body.key ?: return@withContext Result.failure(
-                    Exception("No encryption key in response")
-                )
-                
-                val symmetricKey = BitwardenCrypto.decryptUserKey(
-                    encryptedKey, 
-                    twoFactorState.tempStretchedKey
-                )
+                val symmetricKey = BitwardenAccountKeys.unlock(body, twoFactorState.tempStretchedKey, twoFactorState.kdfSalt,
+                    twoFactorState.kdfType, twoFactorState.kdfIterations, twoFactorState.kdfMemory, twoFactorState.kdfParallelism)
                 logDiag(
                     flow = "two_factor",
                     attemptId = attemptId,
@@ -694,6 +709,7 @@ class BitwardenAuthService(
                         kdfIterations = twoFactorState.kdfIterations,
                         kdfMemory = twoFactorState.kdfMemory,
                         kdfParallelism = twoFactorState.kdfParallelism,
+                        kdfSalt = twoFactorState.kdfSalt,
                         serverUrls = urls,
                         twoFactorToken = body.twoFactorToken
                     )
@@ -778,14 +794,8 @@ class BitwardenAuthService(
                     Exception("Empty new device response")
                 )
 
-                val encryptedKey = body.key ?: return@withContext Result.failure(
-                    Exception("No encryption key in response")
-                )
-
-                val symmetricKey = BitwardenCrypto.decryptUserKey(
-                    encryptedKey,
-                    twoFactorState.tempStretchedKey
-                )
+                val symmetricKey = BitwardenAccountKeys.unlock(body, twoFactorState.tempStretchedKey, twoFactorState.kdfSalt,
+                    twoFactorState.kdfType, twoFactorState.kdfIterations, twoFactorState.kdfMemory, twoFactorState.kdfParallelism)
                 logDiag(
                     flow = "new_device",
                     attemptId = attemptId,
@@ -806,6 +816,7 @@ class BitwardenAuthService(
                         kdfIterations = twoFactorState.kdfIterations,
                         kdfMemory = twoFactorState.kdfMemory,
                         kdfParallelism = twoFactorState.kdfParallelism,
+                        kdfSalt = twoFactorState.kdfSalt,
                         serverUrls = urls
                     )
                 )
@@ -1065,10 +1076,12 @@ class BitwardenAuthService(
         kdfIterations: Int,
         kdfMemory: Int?,
         kdfParallelism: Int?,
-        diagnosticAttemptId: String?
+        diagnosticAttemptId: String?,
+        salt: String
     ): PreLoginResult {
         val normalized = when (kdfType) {
             BitwardenVault.KDF_TYPE_PBKDF2 -> PreLoginResult(
+                salt = salt,
                 kdfType = kdfType,
                 kdfIterations = kdfIterations.takePositiveOrDefault(PBKDF2_DEFAULT_ITERATIONS),
                 kdfMemory = null,
@@ -1076,6 +1089,7 @@ class BitwardenAuthService(
             )
 
             BitwardenVault.KDF_TYPE_ARGON2ID -> PreLoginResult(
+                salt = salt,
                 kdfType = kdfType,
                 kdfIterations = kdfIterations.takePositiveOrDefault(ARGON2_DEFAULT_ITERATIONS),
                 kdfMemory = kdfMemory.takePositiveOrDefault(ARGON2_DEFAULT_MEMORY_MB),
@@ -1083,6 +1097,7 @@ class BitwardenAuthService(
             )
 
             else -> PreLoginResult(
+                salt = salt,
                 kdfType = kdfType,
                 kdfIterations = kdfIterations,
                 kdfMemory = kdfMemory,
@@ -1130,6 +1145,7 @@ class BitwardenAuthService(
 // ========== 结果数据类 ==========
 
 data class PreLoginResult(
+    val salt: String,
     val kdfType: Int,
     val kdfIterations: Int,
     val kdfMemory: Int?,
@@ -1151,7 +1167,8 @@ sealed class LoginResult {
         val kdfParallelism: Int?,
         val serverUrls: BitwardenApiFactory.ServerUrls,
         val twoFactorToken: String? = null,
-        val environment: BitwardenEnvironment? = null
+        val environment: BitwardenEnvironment? = null,
+        val kdfSalt: String? = null
     ) : LoginResult() {
         
         /**
@@ -1188,7 +1205,8 @@ sealed class LoginResult {
         val diagnosticAttemptId: String? = null,
         val authSessionEpoch: Long? = null,
         val authAppGeneration: Long? = null,
-        val environment: BitwardenEnvironment? = null
+        val environment: BitwardenEnvironment? = null,
+        val kdfSalt: String = email.trim().lowercase(Locale.ENGLISH)
     ) : LoginResult() {
         
         /**
