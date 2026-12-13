@@ -25,6 +25,44 @@ class GoogleDriveFilesTest {
     }
     @After fun stop() { server.shutdown() }
 
+    @Test fun transientReadsRetryOnceAndRespectLongBackoff() = runBlocking {
+        server.enqueue(code(503)); server.enqueue(reply("""{"files":[]}"""))
+        assertTrue(files.list().isEmpty())
+        repeat(2) { server.enqueue(code(502)) }
+        assertEquals(502, (runCatching { files.list() }.exceptionOrNull() as GoogleDriveHttpException).statusCode)
+        server.enqueue(code(429).setHeader("Retry-After", "60"))
+        assertEquals(429, (runCatching { files.list() }.exceptionOrNull() as GoogleDriveHttpException).statusCode)
+        assertEquals(5, server.requestCount)
+    }
+
+    @Test fun disconnectedDownloadRestartsWithoutAppendingPartialBytes() = runBlocking {
+        val data = ByteArray(65536) { it.toByte() }
+        val dest = dir.newFile().apply { writeText("previous") }
+        server.enqueue(reply(item("id", data)))
+        server.enqueue(MockResponse().setBody(okio.Buffer().write(data)).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
+        server.enqueue(MockResponse().setBody(okio.Buffer().write(data)))
+        server.enqueue(reply(item("id", data)))
+        files.download("id", dest)
+        assertArrayEquals(data, dest.readBytes())
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test fun missingFinalReceiptOnlyAcceptsVerifiedPreallocatedFileWithoutReposting() = runBlocking {
+        val data = byteArrayOf(42)
+        for (valid in listOf(true, false)) {
+            server.enqueue(reply("""{"files":[]}""")); server.enqueue(reply("""{"ids":["newid"]}"""))
+            server.enqueue(code(200).setHeader("Location", server.url("/upload/drive/session")))
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+            server.enqueue(reply(item("newid", if (valid) data else byteArrayOf(43))))
+            if (valid) server.enqueue(reply("""{"files":[${item("newid", data)}]}"""))
+            assertEquals(valid, runCatching { files.create("root", "vault.kdbx", data) }.isSuccess)
+            val requests = List(if (valid) 6 else 5) { server.takeRequest(2, TimeUnit.SECONDS)!! }
+            assertEquals(1, requests.count { it.method == "PUT" })
+            assertEquals(1, requests.count { it.method == "POST" })
+            assertEquals("/drive/v3/files/newid", requests[4].requestUrl!!.encodedPath)
+        }
+    }
+
     @Test fun ambiguousNamesAcrossPagesAndIncompleteSearchNeverMeanAbsent() = runBlocking {
         server.enqueue(reply("""{"files":[{"id":"a","name":"a'b"}],"nextPageToken":"two"}"""))
         server.enqueue(reply("""{"files":[{"id":"b","name":"a'b"}]}"""))

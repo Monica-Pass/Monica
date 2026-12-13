@@ -16,7 +16,8 @@
 - Bitwarden 账号安全页新增「登录请求」：核对设备、IP 和指纹短语后，可批准或拒绝新设备登录。前台实时连接收到请求时会提醒，批准前需验证 Monica 主密码。
 - 开启自动填充的验证码自动复制后，原生 KeePass、MDBX 登录也可复制内置的动态验证码。自动复制使用敏感剪贴板，并遵循剪贴板清理设置。
 
-- 普通 Android 版新增 Google 云端硬盘：可为 Monica 本地数据创建加密备份或恢复，在 KeePass 和 MDBX 管理页连接云端数据库。只申请应用文件访问权限；切换 Google 账号不会解除原账号的授权。
+- 普通 Android 版新增 Google 云端硬盘，可为 Monica 本地数据创建加密备份或恢复，在 KeePass 和 MDBX 管理页连接云端数据库。只申请应用文件访问权限，切换 Google 账号不会解除原账号的授权。
+- Google 云端硬盘可按账号在本机预设备份密码。打包期间数据变化或读取时短暂断线会自动重试一次，上传回执丢失时会核对云端文件。
 
 - 修复银行卡和证件详情展开字段菜单时，卡片位置和间距发生跳动的问题。
 - 从卡包打开回收站时，「新建」不再遮住返回按钮。点击返回按钮或使用系统返回都能回到卡包。
@@ -64,6 +65,7 @@
 - Optional OTP copying after autofill now supports time-based codes stored directly in native KeePass and MDBX logins. Copies use the sensitive clipboard and respect the clipboard clearing setting.
 
 - The regular Android app adds Google Drive for encrypted backup and restore of Monica local data, and for cloud databases in the KeePass and MDBX managers. Monica requests per-file access; switching Google accounts keeps the previous account’s grant intact.
+- Google Drive can remember a backup password on this device for each account. Monica retries once if data changes during capture or a read is interrupted, and checks the uploaded file if the final response is lost.
 
 - Fixed card and ID detail tiles shifting when a field action menu opens.
 - In Trash opened from Wallet, Add no longer covers the Back button. Both the button and Android's Back action return to Wallet.

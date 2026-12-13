@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -30,7 +31,7 @@ internal data class DriveItem(val id: String, val name: String, val folder: Bool
     val modified: Long?, val version: String?, val kind: String?, val md5: String?, val parents: List<String>,
     val sha256: String?)
 
-internal class GoogleDriveHttpException(val statusCode: Int, message: String) : IOException(message)
+internal class GoogleDriveHttpException(val statusCode: Int, message: String, val retryAfter: String? = null) : IOException(message)
 
 /** Queries and writes always belong to one authorization account. Names are labels, not identities. */
 internal class GoogleDriveFiles internal constructor(
@@ -48,7 +49,7 @@ internal class GoogleDriveFiles internal constructor(
         .addPathSegments(path).apply { params.forEach { (k,v) -> addQueryParameter(k,v) } }.build()
     private fun fileUrl(id: String, vararg params: Pair<String,String>): HttpUrl =
         url("drive/v3/files/${safeId(id)}", *params)
-    private fun failure(code: Int) = GoogleDriveHttpException(code, strings.get(R.string.cloud_message_request_http, "Google Drive", code))
+    private fun failure(code: Int, retryAfter: String? = null) = GoogleDriveHttpException(code, strings.get(R.string.cloud_message_request_http, "Google Drive", code), retryAfter)
     private fun conflict(): Nothing = throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
     private fun unconfirmed(): Nothing = throw IOException(strings.get(R.string.cloud_message_upload_unconfirmed, "Google Drive"))
 
@@ -64,7 +65,7 @@ internal class GoogleDriveFiles internal constructor(
                         override fun onFailure(call: Call, e: IOException) { c.resumeWithException(e) }
                         override fun onResponse(call: Call, response: Response) {
                             val outcome = runCatching { response.use {
-                                if (!it.isSuccessful) throw failure(it.code)
+                                if (!it.isSuccessful) throw failure(it.code, it.header("Retry-After"))
                                 consume(it)
                             } }
                             c.resumeWith(outcome)
@@ -78,8 +79,29 @@ internal class GoogleDriveFiles internal constructor(
         }
         error("unreachable")
     }
-    private suspend fun json(builder: Request.Builder): JsonObject = send(builder.build()) {
-        Json.parseToJsonElement(requireNotNull(it.body).string()).jsonObject
+    private fun IOException.transientFailure() = when (this) {
+        is GoogleDriveHttpException -> statusCode in setOf(408, 429, 500, 502, 503, 504)
+        is java.net.SocketException, is java.net.SocketTimeoutException, is java.net.UnknownHostException,
+        is java.io.EOFException, is java.net.ProtocolException -> true
+        else -> false
+    }
+
+    private suspend fun <T> readWithRetry(read: suspend () -> T): T = try {
+        read()
+    } catch (e: IOException) {
+        currentCoroutineContext().ensureActive()
+        if (!e.transientFailure()) throw e
+        val seconds = (e as? GoogleDriveHttpException)?.retryAfter?.let { value ->
+            value.toLongOrNull()?.takeIf { it in 0L..5L } ?: throw e
+        }
+        delay(seconds?.times(1000) ?: 500L)
+        read()
+    }
+
+    private suspend fun json(builder: Request.Builder): JsonObject {
+        val request = builder.build()
+        suspend fun fetch() = send(request) { Json.parseToJsonElement(requireNotNull(it.body).string()).jsonObject }
+        return if (request.method == "GET") readWithRetry { fetch() } else fetch()
     }
     private fun JsonObject.text(key: String) = get(key)?.jsonPrimitive?.contentOrNull
     private fun JsonObject.item(): DriveItem {
@@ -141,7 +163,15 @@ internal class GoogleDriveFiles internal constructor(
         val location = send(start.build()) { it.header("Location")?.toHttpUrl() ?: unconfirmed() }
         if (location.scheme != origin.scheme || location.host != origin.host || location.port != origin.port ||
             location.username.isNotEmpty() || location.password.isNotEmpty() || !location.encodedPath.startsWith("/upload/drive/")) unconfirmed()
-        val item = json(Request.Builder().url(location).put(body)).item()
+        val item = try {
+            json(Request.Builder().url(location).put(body)).item()
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            // The final PUT may already have committed. Only read back the ID allocated for this upload.
+            if (e is GoogleDriveHttpException && (!e.transientFailure() || e.retryAfter != null)) throw e
+            try { metadata(meta.getValue("id").jsonPrimitive.content) }
+            catch (_: IOException) { unconfirmed() }
+        }
         if (item.id != meta.text("id") || item.size != body.contentLength() || item.sha256 != hash ||
             item.kind != kind || child(parent,name)?.id != item.id) unconfirmed()
         return item
@@ -154,8 +184,10 @@ internal class GoogleDriveFiles internal constructor(
         try {
             // Open before starting the HTTP callback: cancellation closes this handle and the
             // callback cannot recreate a file after the coroutine's cleanup has removed it.
-            val hash = temp.outputStream().use { output ->
-                send(media(id)) { response -> requireNotNull(response.body).byteStream().use { it.hash(output) } }
+            val hash = readWithRetry {
+                temp.outputStream().use { output ->
+                    send(media(id)) { response -> requireNotNull(response.body).byteStream().use { it.hash(output) } }
+                }
             }
             if (hash != expected || temp.length() != before.size || metadata(id).version != before.version) conflict()
             currentCoroutineContext().ensureActive()

@@ -81,9 +81,11 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
     var folders by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf(BackupPreferences()) }
     var create by remember { mutableStateOf(false) }
+    var editPassword by remember { mutableStateOf(false) }
+    var savedPassword by remember { mutableStateOf<Boolean?>(null) }
     var restore by remember { mutableStateOf<GoogleBackupRecord?>(null) }
     var deleting by remember { mutableStateOf<GoogleBackupRecord?>(null) }
-    val busy = connecting || reading || working || restore != null || deleting != null
+    val busy = connecting || reading || working || restore != null || deleting != null || create || editPassword
     fun action(block: suspend () -> Unit) {
         if (working) return
         working = true; error = null
@@ -94,12 +96,26 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
             finally { working = false }
         }
     }
+    LaunchedEffect(account) {
+        if (account == null) return@LaunchedEffect
+        try { savedPassword = withContext(Dispatchers.IO) { GoogleBackupSettings(context).password(account) != null } }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { error = resources.getString(R.string.folder_backup_failed) }
+    }
+    fun backup(target: GoogleDriveBackup, secret: String? = null) {
+        val selected = options
+        action {
+            target.create(passwords, items, selected, secret)
+            revision++
+            Toast.makeText(context, R.string.webdav_backup_success, Toast.LENGTH_SHORT).show()
+        }
+    }
     LaunchedEffect(source, revision) {
         if (source == null) return@LaunchedEffect
         reading = true; error = null
         try { history = source.history() }
         catch (e: CancellationException) { throw e }
-        catch (e: Exception) { history = emptyList(); error = e.localizedMessage ?: resources.getString(R.string.keepass_gdrive_load_files_failed) }
+        catch (e: Exception) { error = e.localizedMessage ?: resources.getString(R.string.keepass_gdrive_load_files_failed) }
         finally { reading = false }
     }
     CloudBackupPage(title = Setting.GOOGLE_DRIVE_BACKUP.title(), configured = source != null,
@@ -109,7 +125,9 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
             when {
                 account == null -> CloudBackupPrimaryButton(stringResource(R.string.keepass_gdrive_sign_in_action), signIn, !busy, connecting, Icons.Default.Login)
                 source == null -> CloudBackupPrimaryButton(stringResource(R.string.folder_select_folder), { folders = true }, !busy, working, Icons.Default.FolderOpen)
-                else -> CloudBackupPrimaryButton(stringResource(R.string.webdav_create_new_backup), { create = true }, !busy && options.hasAnyEnabled(), working)
+                else -> CloudBackupPrimaryButton(stringResource(R.string.webdav_create_new_backup), {
+                    if (savedPassword == true) backup(source) else create = true
+                }, !busy && options.hasAnyEnabled(), working)
             }
         }, location = {
             CloudBackupLocationCard(account ?: "Google Drive", location?.label ?: stringResource(R.string.folder_select_folder),
@@ -125,6 +143,13 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
                 listOf(DatabaseManagementAction(Icons.Default.FolderOpen, stringResource(R.string.folder_select_folder), { folders = true }, enabled = !busy),
                     DatabaseManagementAction(Icons.Default.ManageAccounts, stringResource(R.string.keepass_gdrive_switch_account), signIn, enabled = !busy)))
             CloudBackupNotice(stringResource(R.string.drive_visible_files))
+            if (account != null) DatabaseManagementActionGroup(listOf(DatabaseManagementAction(
+                Icons.Default.Key, stringResource(R.string.folder_backup_password), { editPassword = true },
+                subtitle = when (savedPassword) {
+                    true -> stringResource(R.string.common_account_configured)
+                    false -> stringResource(R.string.not_set)
+                    null -> null
+                }, enabled = !busy && savedPassword != null)))
             BackupEncryptionFormatField(options.encryptionFormat, { options = options.copy(encryptionFormat = it) })
             GoogleBackupChoices(options, { options = it.copy(includeWebDavConfig = false) }, passwords, items)
         }, backupRow = { index, backup ->
@@ -136,19 +161,36 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
         folders = false
         action { withContext(Dispatchers.IO) { GoogleBackupSettings(context).save(chosen) }; save(chosen) }
     }
-    if (create && source != null) {
+    if ((create || editPassword) && account != null) {
         var password by remember { mutableStateOf("") }
         var confirmation by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { create = false }, title = { Text(stringResource(R.string.webdav_create_new_backup)) },
+        val close = { create = false; editPassword = false }
+        fun savePreset(value: String?) {
+            close()
+            action {
+                val generation = SessionManager.lockGeneration.value
+                val epoch = FolderBackupRunner.foregroundEpoch.get()
+                withContext(Dispatchers.IO) {
+                    val settings = GoogleBackupSettings(context)
+                    if (!FolderBackupRunner.authorized(generation) || FolderBackupRunner.foregroundEpoch.get() != epoch)
+                        throw CancellationException("Backup session ended")
+                    settings.setPassword(account, value)
+                }
+                savedPassword = value != null
+            }
+        }
+        AlertDialog(onDismissRequest = close, title = { Text(stringResource(
+            if (editPassword) R.string.zip_backup_password_title else R.string.webdav_create_new_backup)) },
             text = { androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())) {
                 FolderPasswordForm(password, confirmation, { password = it }, { confirmation = it }, existing = false, busy = false)
+                if (editPassword && savedPassword == true) TextButton(onClick = { savePreset(null) }) {
+                    Text(stringResource(R.string.clear))
+                }
             } }, confirmButton = { TextButton(onClick = {
-                val secret = password; val selected = options
-                create = false
-                action { source.create(passwords, items, selected, secret); revision++
-                    Toast.makeText(context, R.string.webdav_backup_success, Toast.LENGTH_SHORT).show() }
-            }, enabled = password.isNotBlank() && password == confirmation) { Text(stringResource(R.string.create)) } },
-            dismissButton = { TextButton(onClick = { create = false }) { Text(stringResource(R.string.cancel)) } })
+                if (editPassword) savePreset(password) else if (source != null) { close(); backup(source, password) }
+            }, enabled = password.isNotBlank() && password == confirmation) {
+                Text(stringResource(if (editPassword) R.string.save else R.string.create))
+            } }, dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } })
     }
     deleting?.let { record -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(stringResource(R.string.delete_backup)) },
         text = { Text(stringResource(R.string.delete_backup_confirm, record.file.name)) }, confirmButton = {
@@ -193,6 +235,7 @@ private fun GoogleBackupFolderPicker(account: String, dismiss: () -> Unit, selec
     var editing by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     LaunchedEffect(parent, revision) {
+        error = null
         try { entries = drive.list(parent).filter { it.folder }.sortedBy { it.name }.map { FileSourceEntry(id = it.id, name = it.name, path = it.id, isDirectory = true) } }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { error = e.localizedMessage ?: resources.getString(R.string.keepass_gdrive_load_files_failed) }

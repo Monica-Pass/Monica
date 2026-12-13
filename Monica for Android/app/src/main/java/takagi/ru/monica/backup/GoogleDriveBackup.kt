@@ -1,13 +1,15 @@
 package takagi.ru.monica.backup
 
 import android.content.Context
-import androidx.room.InvalidationTracker
+import android.database.Cursor
+import androidx.room.RoomDatabase
+import java.security.MessageDigest
 import java.io.File
 import java.util.Date
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -32,6 +34,16 @@ internal class GoogleBackupSettings(context: Context) {
     private val security = SecurityManager(context.applicationContext)
     fun read(): GoogleBackupLocation? = security.getProtectedString(KEY)?.let { Json.decodeFromString(GoogleBackupLocation.serializer(), it) }
     fun save(value: GoogleBackupLocation) = security.putProtectedString(KEY, Json.encodeToString(GoogleBackupLocation.serializer(), value))
+    // Separate protected entries keep the secret out of the location, UI state and backup metadata.
+    private fun passwordKey(account: String): String {
+        require(account.isNotBlank())
+        return "gdrive_backup_password_v1:$account"
+    }
+    fun password(account: String): String? = security.getProtectedString(passwordKey(account))
+    fun setPassword(account: String, password: String?) {
+        require(password == null || password.isNotBlank())
+        security.putProtectedString(passwordKey(account), password)
+    }
     private companion object { const val KEY = "gdrive_backup_location_v1" }
 }
 
@@ -73,8 +85,8 @@ internal class GoogleDriveBackup(private val context: Context, val location: Goo
     private fun checkLocation() = check(settings.read() == location) { context.getString(R.string.cloud_message_remote_changed) }
 
     suspend fun create(passwords: PasswordRepository, items: SecureItemRepository, options: BackupPreferences,
-        password: String) = withContext(Dispatchers.IO) {
-        require(password.isNotBlank() && options.hasAnyEnabled() && !options.includeWebDavConfig)
+        password: String? = null) = withContext(Dispatchers.IO) {
+        require(options.hasAnyEnabled() && !options.includeWebDavConfig)
         val authorized = gate()
         authorized()
         when (val result = SyncTaskRunner.requestAndAwait(SyncRequest(
@@ -83,14 +95,16 @@ internal class GoogleDriveBackup(private val context: Context, val location: Goo
             networkPolicy = SyncNetworkPolicy.REQUIRED), cancelWhenWaiterCancelled = true) {
             withContext(Dispatchers.IO) {
                 authorized(); checkLocation()
-                val (file, report) = stableArchive(context) {
+                val secret = password ?: settings.password(location.account)
+                check(!secret.isNullOrBlank()) { context.getString(R.string.zip_backup_password_required) }
+                val (file, report) = stableArchive(options, authorized) {
                     val security = SecurityManager(context)
                     val localPasswords = if (options.includePasswords) passwords.getAllLocalPasswordEntries().map {
                         authorized(); it.copy(password = security.decryptData(it.password))
                     } else emptyList()
                     WebDavHelper(context).createBackupZip(localPasswords, items.getAllLocalItems(),
                         preferences = options, contentScope = BackupContentScope.MONICA_LOCAL_ONLY,
-                        allowBackupEncryption = true, backupEncryptionPassword = password).getOrThrow()
+                        allowBackupEncryption = true, backupEncryptionPassword = secret).getOrThrow()
                 }
                 try {
                     check(report.success && report.dataComplete && report.failedItems.isEmpty() && report.skippedItems.isEmpty()) {
@@ -108,32 +122,81 @@ internal class GoogleDriveBackup(private val context: Context, val location: Goo
         }
     }
 
-    /** The folder backup worker's persistent counter is disabled unless folder backups are configured.
-     * Observe explicitly for this capture, then upload the resulting immutable encrypted snapshot. */
-    @android.annotation.SuppressLint("RestrictedApi")
-    private suspend fun stableArchive(context: Context, generate: suspend () -> Pair<File, takagi.ru.monica.data.BackupReport>): Pair<File, takagi.ru.monica.data.BackupReport> {
-        val changed = AtomicBoolean()
-        val local = PasswordDatabase.getDatabase(context).invalidationTracker
-        val steam = SteamDatabase.getDatabase(context).invalidationTracker
-        fun observer(vararg tables: String) = object : InvalidationTracker.Observer(tables) {
-            override fun onInvalidated(tables: Set<String>) { changed.set(true) }
+    // Room notifications are asynchronous: refreshVersionsSync can return while a notification
+    // is already in flight. Compare the exported rows directly, without locking Room during ZIP I/O.
+    private fun archiveRevision(options: BackupPreferences, authorized: () -> Unit): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val bytes = java.nio.ByteBuffer.allocate(Long.SIZE_BYTES)
+        fun number(value: Long) {
+            digest.update(bytes.putLong(0, value).array())
         }
-        val localObserver = observer("password_entries", "secure_items", "custom_fields", "attachments", "passkeys",
-            "password_history_entries", "categories", "local_keepass_databases")
-        val steamObserver = observer("steam_accounts")
-        local.addObserver(localObserver)
-        try {
-            steam.addObserver(steamObserver)
+        fun scan(db: RoomDatabase, query: String) {
+            db.openHelper.readableDatabase.query("$query ORDER BY id").use { rows ->
+                number(rows.count.toLong())
+                number(rows.columnCount.toLong())
+                while (rows.moveToNext()) {
+                    if (rows.position % 128 == 0) authorized()
+                    for (column in 0 until rows.columnCount) {
+                        val type = rows.getType(column)
+                        digest.update(type.toByte())
+                        when (type) {
+                            Cursor.FIELD_TYPE_NULL -> Unit
+                            Cursor.FIELD_TYPE_INTEGER -> number(rows.getLong(column))
+                            Cursor.FIELD_TYPE_FLOAT -> number(rows.getDouble(column).toBits())
+                            else -> {
+                                val value = if (type == Cursor.FIELD_TYPE_BLOB) rows.getBlob(column)
+                                    else rows.getString(column).toByteArray()
+                                number(value.size.toLong())
+                                digest.update(value)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val db = PasswordDatabase.getDatabase(context)
+        val localPasswords = "bitwarden_vault_id IS NULL AND keepassDatabaseId IS NULL AND mdbx_database_id IS NULL"
+        val trash = if (options.includeTrash) " OR isDeleted = 1" else ""
+        db.runInTransaction {
+            scan(db, "SELECT * FROM categories")
+            scan(db, "SELECT * FROM password_entries WHERE ($localPasswords)$trash")
+            // Stale external IDs without a concrete binding can still be local secure items.
+            scan(db, "SELECT * FROM secure_items WHERE (bitwarden_cipher_id IS NULL OR trim(bitwarden_cipher_id) = '')$trash")
+            if (options.includePasswords) {
+                val owners = "SELECT id FROM password_entries WHERE $localPasswords"
+                scan(db, "SELECT * FROM custom_fields WHERE entry_id IN ($owners)")
+                scan(db, "SELECT * FROM password_history_entries WHERE entry_id IN ($owners)")
+            }
+            scan(db, "SELECT * FROM attachments")
+            if (options.includePasskeys) scan(db, "SELECT * FROM passkeys")
+            if (options.includeLocalKeePass) scan(db, "SELECT * FROM local_keepass_databases")
+        }
+        if (options.includeAuthenticators) {
+            val steam = SteamDatabase.getDatabase(context)
+            steam.runInTransaction { scan(steam, "SELECT * FROM steam_accounts") }
+        }
+        return digest.digest()
+    }
+
+    internal suspend fun <T> stableArchive(options: BackupPreferences, authorized: () -> Unit,
+        generate: suspend () -> Pair<File, T>): Pair<File, T> {
+        repeat(2) { attempt ->
+            if (attempt > 0) delay(500)
+            authorized()
+            val before = archiveRevision(options, authorized)
+            val result = generate()
+            var accepted = false
             try {
-                local.refreshVersionsSync(); steam.refreshVersionsSync(); changed.set(false)
-                val result = generate()
-                try {
-                    local.refreshVersionsSync(); steam.refreshVersionsSync()
-                    check(!changed.get()) { context.getString(R.string.google_drive_backup_local_changed) }
+                authorized()
+                val after = archiveRevision(options, authorized)
+                authorized()
+                if (before.contentEquals(after)) {
+                    accepted = true
                     return result
-                } catch (e: Throwable) { result.first.delete(); throw e }
-            } finally { steam.removeObserver(steamObserver) }
-        } finally { local.removeObserver(localObserver) }
+                }
+            } finally { if (!accepted) result.first.delete() }
+        }
+        error(context.getString(R.string.google_drive_backup_local_changed))
     }
 
     internal suspend fun publish(file: File, authorized: () -> Unit) {
