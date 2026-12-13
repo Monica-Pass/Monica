@@ -1,5 +1,7 @@
 package design.monica.details.approvaldesign
 
+import androidx.compose.ui.res.stringResource
+import design.monica.details.R
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.view.WindowManager
@@ -784,15 +786,16 @@ private fun ApprovalSheetHeader(
 ) {
     val colors = MaterialTheme.colorScheme
     val inSubStep = step !is ApprovalSheetStep.ListStep
+    val backLabel = stringResource(R.string.preview_return_list)
     val title = when (step) {
         ApprovalSheetStep.ListStep -> when (service) {
-            ApprovalService.BITWARDEN -> "登录请求"
-            ApprovalService.STEAM -> "登录批准"
+            ApprovalService.BITWARDEN -> stringResource(R.string.preview_requests)
+            ApprovalService.STEAM -> stringResource(R.string.preview_approval)
         }
-        is ApprovalSheetStep.BitwardenReview -> "核对请求"
-        is ApprovalSheetStep.SteamReview -> "核对登录"
-        is ApprovalSheetStep.SteamQrConfirm -> "确认二维码"
-        is ApprovalSheetStep.Outcome -> if (step.outcome.approved) "已模拟批准" else "已模拟拒绝"
+        is ApprovalSheetStep.BitwardenReview -> stringResource(R.string.preview_check_request)
+        is ApprovalSheetStep.SteamReview -> stringResource(R.string.preview_check_login)
+        is ApprovalSheetStep.SteamQrConfirm -> stringResource(R.string.preview_confirm_qr)
+        is ApprovalSheetStep.Outcome -> if (step.outcome.approved) stringResource(R.string.preview_mock_ok) else stringResource(R.string.preview_mock_no)
     }
 
     Row(
@@ -808,7 +811,7 @@ private fun ApprovalSheetHeader(
     ) {
         val backModifier = if (inSubStep) {
             Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onBackStep)
-                .semantics { contentDescription = "返回列表" }
+                .semantics { contentDescription = backLabel }
                 .testTag(ApprovalTestTags.SHEET_BACK)
         } else Modifier
         Box(Modifier.size(48.dp).then(backModifier), contentAlignment = Alignment.Center) {
@@ -871,7 +874,7 @@ private fun ApprovalSheetHeader(
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "刷新",
+                        contentDescription = stringResource(R.string.preview_refresh),
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -890,7 +893,7 @@ private fun ApprovalSheetHeader(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
-                contentDescription = "关闭弹窗",
+                contentDescription = stringResource(R.string.preview_close_sheet),
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -1001,7 +1004,7 @@ internal fun ApprovalOutcomeStage(
                     .heightIn(min = 48.dp)
                     .testTag(ApprovalTestTags.OUTCOME_BACK_TO_LIST),
             ) {
-                Text("返回列表", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.preview_return_list), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             }
             Button(
                 onClick = onDone,
@@ -1011,7 +1014,7 @@ internal fun ApprovalOutcomeStage(
                     .heightIn(min = 48.dp)
                     .testTag(ApprovalTestTags.OUTCOME_DONE),
             ) {
-                Text("完成", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.preview_done), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             }
         }
     }

@@ -1,5 +1,7 @@
 package design.monica.details.approvaldesign
 
+import androidx.compose.ui.res.stringResource
+import design.monica.details.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
@@ -73,8 +75,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
@@ -116,7 +116,7 @@ internal fun BitwardenListStage(
         when {
             !state.unavailableMessage.isNullOrBlank() -> {
                 ApprovalUnavailableBlock(
-                    title = "当前无法批准登录",
+                    title = stringResource(R.string.preview_bw_blocked),
                     message = state.unavailableMessage,
                     tag = ApprovalTestTags.BW_EMPTY_STATE,
                 )
@@ -125,8 +125,8 @@ internal fun BitwardenListStage(
             state.requests.isEmpty() -> {
                 ApprovalEmptyBlock(
                     icon = Icons.Rounded.Devices,
-                    title = "暂无待处理请求",
-                    subtitle = "其他设备发起的 Bitwarden 登录请求会显示在这里，关闭弹窗不会拒绝任何请求。",
+                    title = stringResource(R.string.preview_no_pending),
+                    subtitle = stringResource(R.string.preview_bw_hint),
                     busy = state.busy,
                     onRefresh = onRefresh,
                     tag = ApprovalTestTags.BW_EMPTY_STATE,
@@ -136,14 +136,14 @@ internal fun BitwardenListStage(
             else -> {
                 if (allExpired) {
                     BitwardenExpiredNoticeCard(
-                        message = "当前显示的请求均已过期，请刷新查看最新请求。",
+                        message = stringResource(R.string.preview_all_expired),
                         busy = state.busy,
                         onRefresh = onRefresh,
                     )
                 }
 
                 ApprovalSectionHeader(
-                    title = "待处理请求",
+                    title = stringResource(R.string.preview_waiting),
                     badgeText = activeCount.toString(),
                 )
 
@@ -203,7 +203,7 @@ internal fun BitwardenReviewStage(
 
         if (isExpired) {
             BitwardenExpiredNoticeCard(
-                message = "此请求已过期，无法批准或拒绝，请刷新查看最新请求。",
+                message = stringResource(R.string.preview_cannot_review),
                 busy = busy,
                 onRefresh = onRefresh,
             )
@@ -223,12 +223,12 @@ internal fun BitwardenReviewStage(
                 ApprovalDetailPairRow(
                     primary = ApprovalDetailCell(
                         icon = bitwardenDeviceIcon(request.device),
-                        label = "请求设备",
-                        value = request.device.ifBlank { "未知设备" },
+                        label = stringResource(R.string.preview_device),
+                        value = request.device.ifBlank { stringResource(R.string.preview_device_unknown) },
                     ),
                     secondary = ApprovalDetailCell(
                         icon = Icons.Rounded.Schedule,
-                        label = "请求时间",
+                        label = stringResource(R.string.preview_requested),
                         value = formatShortClock(request.createdAtMs),
                         tabular = true,
                     ),
@@ -236,15 +236,15 @@ internal fun BitwardenReviewStage(
                 ApprovalDetailPairRow(
                     primary = ApprovalDetailCell(
                         icon = Icons.Rounded.Public,
-                        label = "IP 地址",
-                        value = request.ip.ifBlank { "未知 IP" },
+                        label = stringResource(R.string.preview_ip),
+                        value = request.ip.ifBlank { stringResource(R.string.preview_unknown_ip) },
                         tabular = true,
                     ),
                 ),
                 ApprovalDetailPairRow(
                     primary = ApprovalDetailCell(
                         icon = Icons.Rounded.AlternateEmail,
-                        label = "账号与服务器",
+                        label = stringResource(R.string.preview_host),
                         value = account.email,
                         supporting = account.serverHost,
                     ),
@@ -260,8 +260,8 @@ internal fun BitwardenReviewStage(
 
         ApprovalDecisionButtonBar(
             busy = busy,
-            approveLabel = "批准登录",
-            denyLabel = "拒绝",
+            approveLabel = stringResource(R.string.preview_approve),
+            denyLabel = stringResource(R.string.preview_deny),
             canApprove = actionsEnabled && phraseConfirmed,
             canDeny = actionsEnabled,
             approveTag = ApprovalTestTags.BW_APPROVE,
@@ -271,7 +271,7 @@ internal fun BitwardenReviewStage(
         )
 
         Text(
-            text = "关闭弹窗不会拒绝待处理请求",
+            text = stringResource(R.string.preview_close_hint),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -335,7 +335,7 @@ private fun BitwardenAccountBanner(
                     color = if (activeCount > 0) colors.primaryContainer else colors.surfaceContainerHigh,
                 ) {
                     Text(
-                        text = if (activeCount > 0) "$activeCount 条待处理" else "无活跃请求",
+                        text = if (activeCount > 0) stringResource(R.string.preview_active_count, activeCount) else stringResource(R.string.preview_no_active),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (activeCount > 0) colors.onPrimaryContainer else colors.onSurfaceVariant,
@@ -399,7 +399,9 @@ private fun BitwardenRequestRowCard(
         label = "bwRowBar",
     )
 
-    val countdownText = if (isExpired) "已过期" else formatCountdown(remainingMs)
+    val expiredDescription = stringResource(R.string.preview_timed_out)
+    val countdownText = if (isExpired) expiredDescription else formatCountdown(remainingMs)
+    val remainingDescription = stringResource(R.string.preview_remaining, countdownText)
     val polygon = when {
         isExpired -> MaterialShapes.Circle
         isUrgent -> MaterialShapes.Cookie7Sided
@@ -416,7 +418,7 @@ private fun BitwardenRequestRowCard(
                 role = Role.Button,
                 interactionSource = interactionSource,
                 indication = ripple(color = colors.primary),
-                onClickLabel = "核对指纹短语",
+                onClickLabel = stringResource(R.string.preview_check_phrase),
                 onClick = onClick,
             ),
         shape = shape,
@@ -446,7 +448,7 @@ private fun BitwardenRequestRowCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = item.device.ifBlank { "未知设备" },
+                        text = item.device.ifBlank { stringResource(R.string.preview_device_unknown) },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.onSurface.copy(alpha = if (enabled) 1f else 0.56f),
@@ -456,7 +458,7 @@ private fun BitwardenRequestRowCard(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            text = item.ip.ifBlank { "未知 IP" },
+                            text = item.ip.ifBlank { stringResource(R.string.preview_unknown_ip) },
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = colors.onSurfaceVariant,
                         )
@@ -472,7 +474,7 @@ private fun BitwardenRequestRowCard(
                     color = badgeBg,
                     contentColor = badgeFg,
                     modifier = Modifier.semantics(mergeDescendants = true) {
-                        contentDescription = if (isExpired) "已过期" else "剩余 $countdownText"
+                        contentDescription = if (isExpired) expiredDescription else remainingDescription
                     },
                 ) {
                     Row(
@@ -522,7 +524,7 @@ private fun BitwardenRequestRowCard(
                     modifier = Modifier.size(17.dp),
                 )
                 Text(
-                    text = if (isExpired) "请求已过期，无法核对" else "核对完整指纹短语",
+                    text = if (isExpired) stringResource(R.string.preview_expired_phrase) else stringResource(R.string.preview_full_phrase),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Medium,
                     color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
@@ -575,8 +577,8 @@ private fun BitwardenFingerprintStage(
         confirmed -> colors.onPrimaryContainer
         else -> colors.onSecondaryContainer
     }
-    val words = remember(phrase) { phrase.split('-') }
     val countdownText = formatCountdown(remainingMs)
+    val remainingDescription = stringResource(R.string.preview_remaining, countdownText)
 
     Surface(
         modifier = Modifier
@@ -615,7 +617,7 @@ private fun BitwardenFingerprintStage(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            text = "指纹短语",
+                            text = stringResource(R.string.preview_phrase),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = titleColor,
@@ -623,9 +625,9 @@ private fun BitwardenFingerprintStage(
                         )
                         Text(
                             text = when {
-                                expired -> "请求已超时失效"
-                                confirmed -> "已确认短语一致"
-                                else -> "与请求设备逐词核对"
+                                expired -> stringResource(R.string.preview_expired_request)
+                                confirmed -> stringResource(R.string.preview_matched)
+                                else -> stringResource(R.string.preview_match_hint)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = titleColor.copy(alpha = 0.82f),
@@ -639,7 +641,7 @@ private fun BitwardenFingerprintStage(
                         color = if (urgent) colors.errorContainer else approvalRaisedCardColor(),
                         contentColor = timerAccent,
                         modifier = Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = "剩余 $countdownText"
+                            contentDescription = remainingDescription
                         },
                     ) {
                         Row(
@@ -666,28 +668,20 @@ private fun BitwardenFingerprintStage(
                 }
             }
 
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(ApprovalTestTags.BW_PHRASE_TEXT)
-                    .clearAndSetSemantics {
-                        text = AnnotatedString(phrase)
-                    },
-            ) {
-                words.forEachIndexed { index, word ->
-                    Text(
-                        text = if (index == words.lastIndex) word else "$word-",
-                        color = titleColor,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            lineHeight = 23.sp,
-                            letterSpacing = 0.sp,
-                            localeList = LocaleList("en"),
-                        ),
-                    )
-                }
-            }
+            // Keep the verification phrase in its original order even on an RTL device.
+            Text(
+                text = phrase,
+                modifier = Modifier.fillMaxWidth().testTag(ApprovalTestTags.BW_PHRASE_TEXT),
+                color = titleColor,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 23.sp,
+                    letterSpacing = 0.sp,
+                    localeList = LocaleList("en"),
+                ),
+            )
         }
     }
 }
@@ -760,14 +754,14 @@ private fun BitwardenMatchConfirmationTile(
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Text(
-                    text = "确认指纹短语一致",
+                    text = stringResource(R.string.preview_match),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = (if (checked && enabled) colors.onPrimaryContainer else colors.onSurface)
                         .copy(alpha = if (enabled) 1f else 0.45f),
                 )
                 Text(
-                    text = "批准前需勾选确认；直接拒绝无需勾选",
+                    text = stringResource(R.string.preview_confirm_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = (if (checked && enabled) colors.onPrimaryContainer.copy(alpha = 0.8f) else colors.onSurfaceVariant)
                         .copy(alpha = if (enabled) 1f else 0.45f),
@@ -834,7 +828,7 @@ private fun BitwardenExpiredNoticeCard(
             ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("刷新", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.preview_refresh), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -1177,7 +1171,7 @@ internal fun ApprovalErrorBanner(
                 ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("重试", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.preview_retry), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -1244,7 +1238,7 @@ internal fun ApprovalEmptyBlock(
                 ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("刷新", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.preview_refresh), style = MaterialTheme.typography.labelLarge)
                 }
                 if (!secondaryActionLabel.isNullOrBlank() && onSecondaryAction != null) {
                     FilledTonalButton(

@@ -1,8 +1,8 @@
 package design.monica.details.settings
 
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,8 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imeAnimationTarget
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -30,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.Dp
  *   the IME or system navigation bar.
  * - Home `LazyListState` stays mounted across search open/close so scroll position is preserved.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDesignPreviewScreen(
     options: SettingsPreviewOptions = SettingsPreviewOptions(),
@@ -104,22 +103,23 @@ fun SettingsDesignPreviewScreen(
     val focusRequester = remember { FocusRequester() }
     val blurState = rememberBackdropBlurState()
 
-    val expandProgress by animateFloatAsState(
-        targetValue = if (searchOpen) 1f else 0f,
-        animationSpec = if (motionEnabled) {
-            spring(
-                dampingRatio = 1f,
-                stiffness = 460f,
-                visibilityThreshold = 0.001f,
-            )
-        } else {
-            snap()
-        },
-        label = "settingsSearchExpand",
-    )
+    var expandProgress by remember { mutableFloatStateOf(if (searchOpen) 1f else 0f) }
+    var swiping by remember { mutableStateOf(false) }
+    LaunchedEffect(searchOpen, swiping, motionEnabled) {
+        if (swiping) return@LaunchedEffect
+        val target = if (searchOpen) 1f else 0f
+        if (motionEnabled && target != expandProgress) {
+            animate(expandProgress, target, animationSpec = spring(1f, 460f, .001f)) { value, _ ->
+                expandProgress = value.coerceIn(0f, 1f)
+            }
+        }
+        expandProgress = target
+    }
 
-    val groupedSearchResults = remember(options.plusActivated, query, extraEntry) {
-        SettingsPreviewCatalog.searchGrouped(
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    val catalog = remember(resources, androidx.compose.ui.platform.LocalConfiguration.current) { SettingsPreviewCatalog(resources) }
+    val groupedSearchResults = remember(catalog, options.plusActivated, query, extraEntry) {
+        catalog.searchGrouped(
             plusActivated = options.plusActivated,
             query = query,
             extraEntry = extraEntry,
@@ -133,6 +133,7 @@ fun SettingsDesignPreviewScreen(
     }
 
     val closeSearch: () -> Unit = {
+        swiping = false
         requestKeyboardOnOpen = false
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
@@ -159,8 +160,7 @@ fun SettingsDesignPreviewScreen(
         }
     }
 
-    // Measure live NavigationBar height (including system nav bar inset) so FAB sits cleanly above it
-    // with zero jump as NavigationBar collapses and IME rises.
+    // Keep the search bar above the measured tabs until the keyboard covers them.
     var measuredBottomNavHeightPx by remember { mutableIntStateOf(0) }
     val fallbackNavBarHeightPx = with(density) { 80.dp.toPx() } + WindowInsets.navigationBars.getBottom(density)
     val effectiveBottomNavHeightPx = if (measuredBottomNavHeightPx > 0) {
@@ -169,34 +169,12 @@ fun SettingsDesignPreviewScreen(
         fallbackNavBarHeightPx
     }
 
-    val imeBottomPx = WindowInsets.imeAnimationTarget.getBottom(density).toFloat()
-    LaunchedEffect(imeBottomPx) {
-        if (imeBottomPx > 0f) requestKeyboardOnOpen = false
-    }
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
     val systemNavBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
-
-    val collapsedDockBottomPx = maxOf(effectiveBottomNavHeightPx, systemNavBottomPx) + with(density) { 16.dp.toPx() }
-    // Animate the destination once, rather than multiplying two independent animations.
-    // Some IMEs revise their measured height at the end of opening (for example a toolbar
-    // disappears). Retargeting this spring preserves velocity instead of teleporting the dock.
-    // While focus is starting, keep the FAB baseline until the keyboard supplies its target.
-    val dockTargetPx = when {
-        !searchOpen -> collapsedDockBottomPx
-        requestKeyboardOnOpen && imeBottomPx == 0f -> collapsedDockBottomPx
-        else -> maxOf(imeBottomPx, systemNavBottomPx) + with(density) { 12.dp.toPx() }
+    // IME insets already animate, including during dismissal. A second spring would lag behind.
+    val currentDockBottomDp = with(density) {
+        maxOf(effectiveBottomNavHeightPx.toDp() + 16.dp, imeBottomPx.toDp() + 12.dp)
     }
-    val currentDockBottomPx by animateFloatAsState(
-        targetValue = dockTargetPx,
-        animationSpec = if (motionEnabled) {
-            spring(
-                dampingRatio = 1f,
-                stiffness = if (searchOpen) 100f else 460f,
-                visibilityThreshold = 0.5f,
-            )
-        } else snap(),
-        label = "settingsSearchDockPosition",
-    )
-    val currentDockBottomDp = with(density) { currentDockBottomPx.toDp() }
 
     val homeBottomContentPadding = with(density) {
         (maxOf(effectiveBottomNavHeightPx, systemNavBottomPx) + 96.dp.toPx()).toDp()
@@ -258,11 +236,11 @@ fun SettingsDesignPreviewScreen(
                 }
 
                 // Five original Monica sections driven by the single shared catalog fixture.
-                SettingsPreviewCatalog.homeSections.forEach { section ->
-                    val sectionItems = SettingsPreviewCatalog.homeItemsFor(section)
+                catalog.homeSections.forEach { section ->
+                    val sectionItems = catalog.homeItemsFor(section)
                     if (sectionItems.isNotEmpty()) {
                         item(key = "section_header_${section.key}") {
-                            OriginalSettingsSectionHeader(title = section.title)
+                            OriginalSettingsSectionHeader(title = stringResource(section.titleId))
                         }
 
                         itemsIndexed(
@@ -330,31 +308,23 @@ fun SettingsDesignPreviewScreen(
             }
         }
 
-        // Layer 2: Original 6-tab Monica Bottom Navigation Bar — smoothly tucks down during search.
-        val navVisibility = (1f - expandProgress).coerceIn(0f, 1f)
-        if (!searchOpen || navVisibility > 0.01f) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .onSizeChanged { size ->
-                        if (!searchOpen && size.height > 0) {
-                            measuredBottomNavHeightPx = size.height
-                        }
-                    }
-                    .graphicsLayer {
-                        alpha = navVisibility
-                        translationY = (1f - navVisibility) * effectiveBottomNavHeightPx
-                    },
-            ) {
-                SettingsBottomNavigationBar(
-                    selectedTabKey = selectedBottomTab,
-                    onSelectTab = { tabKey ->
-                        selectedBottomTab = tabKey
-                        callbacks.onSelectTab(tabKey)
-                    },
-                )
-            }
+        // Layer 2: the keyboard can cover the tabs, but expanding search never removes them.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .onSizeChanged { size ->
+                    if (size.height > 0) measuredBottomNavHeightPx = size.height
+                },
+        ) {
+            SettingsBottomNavigationBar(
+                selectedTabKey = selectedBottomTab,
+                onSelectTab = { tabKey ->
+                    if (searchOpen) closeSearch()
+                    selectedBottomTab = tabKey
+                    callbacks.onSelectTab(tabKey)
+                },
+            )
         }
 
         // Layer 3: Floating Search FAB <-> Gaussian-Blurred Bottom Search Dock (above Nav Bar or IME).
@@ -369,6 +339,11 @@ fun SettingsDesignPreviewScreen(
                 onOpenSearch = openSearchInteractively,
                 onQueryChange = { query = it },
                 onCloseSearch = closeSearch,
+                onSwipe = { fraction ->
+                    swiping = fraction != null
+                    // Keep the field mounted until release, so reversing never drops focus or the IME.
+                    if (fraction != null) expandProgress = (1f - fraction).coerceIn(.42f, 1f)
+                },
                 onSubmitSearch = { keyboardController?.hide() },
                 modifier = modifier,
             )

@@ -2,6 +2,8 @@
 
 package design.monica.details.accountsync
 
+import androidx.compose.ui.res.stringResource
+import design.monica.details.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -74,9 +76,9 @@ internal fun AccountSyncScreen(
                 verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalIconButton(onClick = onBack, colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = approvalRaisedCardColor(), contentColor = colors.onSurface)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回", Modifier.size(21.dp))
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.preview_back), Modifier.size(21.dp))
                 }
-                Text("账号与同步", Modifier.weight(1f).padding(start = 10.dp).semantics { heading() },
+                Text(stringResource(R.string.sync_dock_title), Modifier.weight(1f).padding(start = 10.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             }
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 14.dp)) {
@@ -98,7 +100,7 @@ internal fun AccountSyncScreen(
                 else {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text("已添加的账号", Modifier.weight(1f).semantics { heading() },
+                        Text(stringResource(R.string.preview_connected), Modifier.weight(1f).semantics { heading() },
                             style = MaterialTheme.typography.titleSmall, color = colors.primary)
                         if (vaults.isNotEmpty()) {
                             val running = vaults.any { it.phase == SyncPhase.RUNNING }
@@ -108,9 +110,9 @@ internal fun AccountSyncScreen(
                                 else Icon(Icons.Rounded.Sync, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(5.dp))
                                 Text(when {
-                                    running -> "同步中"
-                                    accounts.any { it.needsLogin } || vaults.any { !it.canRun } -> "同步可用库"
-                                    else -> "全部同步"
+                                    running -> stringResource(R.string.sync_overview_action_syncing)
+                                    accounts.any { it.needsLogin } || vaults.any { !it.canRun } -> stringResource(R.string.preview_available)
+                                    else -> stringResource(R.string.preview_all)
                                 })
                             }
                         }
@@ -178,7 +180,7 @@ private fun LoginNoticeBanner(
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(if (notice.count == 1) notice.device else notice.account, style = MaterialTheme.typography.bodySmall)
             }
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, "核对登录请求", Modifier.size(20.dp))
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.preview_review), Modifier.size(20.dp))
         }
     }
 }
@@ -198,11 +200,12 @@ private fun SyncAccountItemCard(
     val status = @Composable {
         val target = account.attentionTarget
         if (account.needsLogin) {
-            Text("需重新登录", style = MaterialTheme.typography.labelMedium, color = colors.error)
+            Text(stringResource(R.string.preview_reauth), style = MaterialTheme.typography.labelMedium, color = colors.error)
         } else if (target != null) {
             SyncPhaseBadge(target.phase, target.backup, LocalApprovalMotionEnabled.current, LocalApprovalMotion.current)
         }
     }
+    val expansionState = stringResource(if (expanded) R.string.preview_expanded else R.string.preview_collapsed)
     val actions = remember { BringIntoViewRequester() }
     val actionSize = remember { mutableStateOf(IntSize.Zero) }
     val clearance = with(LocalDensity.current) { FabClearance.toPx() }
@@ -219,7 +222,7 @@ private fun SyncAccountItemCard(
         shape = shape, color = approvalRaisedCardColor()) {
         Column {
             Row(Modifier.fillMaxWidth().testTag("account_${account.id}")
-                .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
+                .semantics { stateDescription = expansionState }
                 .clickable(interactions, ripple(), role = Role.Button, onClick = onToggle)
                 .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -307,11 +310,11 @@ private fun SyncPhaseBadge(
             label = "syncPhaseBadgeSwap",
         ) { targetPhase ->
             val label = when (targetPhase) {
-                SyncPhase.CURRENT -> if (backup) "已备份" else "已同步"
-                SyncPhase.RUNNING -> if (backup) "备份中" else "同步中"
-                SyncPhase.PENDING -> if (backup) "待备份" else "待同步"
-                SyncPhase.FAILED -> if (backup) "备份失败" else "同步失败"
-                SyncPhase.LOCKED -> "已锁定"
+                SyncPhase.CURRENT -> if (backup) stringResource(R.string.sync_overview_status_backed_up) else stringResource(R.string.sync_overview_status_synced)
+                SyncPhase.RUNNING -> if (backup) stringResource(R.string.sync_overview_status_backup_running) else stringResource(R.string.sync_overview_action_syncing)
+                SyncPhase.PENDING -> if (backup) stringResource(R.string.sync_overview_status_backup_pending) else stringResource(R.string.sync_overview_status_pending)
+                SyncPhase.FAILED -> if (backup) stringResource(R.string.sync_overview_status_backup_failed) else stringResource(R.string.sync_overview_status_failed)
+                SyncPhase.LOCKED -> stringResource(R.string.sync_overview_status_locked)
             }
 
             Row(
@@ -403,14 +406,14 @@ private fun EmptyAccountSyncStage() {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "还没有连接账号",
+                    text = stringResource(R.string.preview_no_accounts),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.onSurface,
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "点击右下角的加号登录账号，再选择密码库或全量备份。",
+                    text = stringResource(R.string.preview_add_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -471,6 +474,6 @@ private fun AddAccountFab(onAdd: () -> Unit) {
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp, pressedElevation = 6.dp),
     ) {
-        Icon(Icons.Rounded.Add, "登录账号", Modifier.size(26.dp))
+        Icon(Icons.Rounded.Add, stringResource(R.string.preview_sign_in), Modifier.size(26.dp))
     }
 }

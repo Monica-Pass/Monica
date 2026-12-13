@@ -1,5 +1,7 @@
 package design.monica.details.settings
 
+import androidx.compose.ui.res.stringResource
+import design.monica.details.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -77,7 +79,7 @@ fun SettingsHomeRow(
         else -> definition.icon
     }
     val subtitle = if (definition.control == PreviewSettingControl.SCREENSHOT_PROTECTION) {
-        if (screenshotProtectionEnabled) "已启用 - 保护敏感信息" else "已禁用 - 允许截屏"
+        if (screenshotProtectionEnabled) stringResource(R.string.preview_protected) else stringResource(R.string.preview_unprotected)
     } else definition.homeSubtitle
 
     val rowContent: @Composable () -> Unit = {

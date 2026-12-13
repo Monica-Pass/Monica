@@ -1,5 +1,7 @@
 package design.monica.details.settings
 
+import androidx.compose.ui.res.stringResource
+import design.monica.details.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -80,6 +82,13 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.runtime.rememberUpdatedState
+import kotlin.math.abs
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -245,7 +254,7 @@ fun SettingsPlusHeroCard(
                         color = colors.onPrimaryContainer,
                     )
                     Text(
-                        text = "支持开发",
+                        text = stringResource(R.string.preview_support),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = colors.onPrimaryContainer.copy(alpha = if (isDark) 0.86f else 0.82f),
@@ -409,7 +418,7 @@ fun SettingsSecurityAnalysisHeroCard(
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(
-                        text = "安全分析",
+                        text = stringResource(R.string.preview_analysis),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.2).sp,
@@ -417,7 +426,7 @@ fun SettingsSecurityAnalysisHeroCard(
                         color = colors.onSurface,
                     )
                     Text(
-                        text = "检查密码安全性、泄露情况和 2FA 状态",
+                        text = stringResource(R.string.preview_analysis_summary),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
                         maxLines = 2,
@@ -482,6 +491,7 @@ fun SettingsSearchResultsView(
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
+    val settingsRoot = stringResource(PreviewSettingCategory.TOP_ENTRY.titleId)
     val totalCount = remember(groupedSections) { groupedSections.sumOf { it.items.size } }
 
     LazyColumn(
@@ -521,13 +531,13 @@ fun SettingsSearchResultsView(
                         }
                     }
                     Text(
-                        text = "没有找到设置项",
+                        text = stringResource(R.string.preview_no_results),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.onSurface,
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = "试试其他关键词",
+                        text = stringResource(R.string.preview_retry_query),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -537,7 +547,7 @@ fun SettingsSearchResultsView(
         } else {
             item(key = "result_count_header") {
                 Text(
-                    text = "$totalCount 项设置",
+                    text = stringResource(R.string.preview_result_count, totalCount),
                     style = MaterialTheme.typography.labelLarge,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
@@ -546,7 +556,7 @@ fun SettingsSearchResultsView(
 
             groupedSections.forEach { section ->
                 item(key = "search_section_${section.category.key}") {
-                    SettingsSectionHeader(title = section.category.title)
+                    SettingsSectionHeader(title = stringResource(section.category.titleId))
                 }
 
                 itemsIndexed(
@@ -618,7 +628,7 @@ fun SettingsSearchResultsView(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = item.path.dropWhile { it == "设置" }.joinToString(" › "),
+                                    text = item.path.dropWhile { it == settingsRoot }.joinToString(" › "),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.onSurfaceVariant.copy(alpha = 0.68f),
                                     maxLines = 1,
@@ -649,17 +659,18 @@ data class PreviewBottomNavTab(
     val icon: ImageVector,
 )
 
-val DefaultMonicaBottomNavTabs: List<PreviewBottomNavTab> = listOf(
-    PreviewBottomNavTab("passwords", "密码", Icons.Default.Lock),
-    PreviewBottomNavTab("authenticator", "验证", Icons.Default.Security),
-    PreviewBottomNavTab("passkey", "通行", Icons.Default.Key),
-    PreviewBottomNavTab("card_wallet", "卡包", Icons.Default.Wallet),
-    PreviewBottomNavTab("notes", "笔记", Icons.AutoMirrored.Filled.Note),
-    PreviewBottomNavTab("settings", "设置", Icons.Default.Settings),
+@Composable
+private fun defaultMonicaBottomNavTabs() = listOf(
+    PreviewBottomNavTab("passwords", stringResource(R.string.preview_passwords), Icons.Default.Lock),
+    PreviewBottomNavTab("authenticator", stringResource(R.string.preview_codes), Icons.Default.Security),
+    PreviewBottomNavTab("passkey", stringResource(R.string.preview_passkeys), Icons.Default.Key),
+    PreviewBottomNavTab("card_wallet", stringResource(R.string.preview_wallet), Icons.Default.Wallet),
+    PreviewBottomNavTab("notes", stringResource(R.string.preview_notes), Icons.AutoMirrored.Filled.Note),
+    PreviewBottomNavTab("settings", stringResource(R.string.preview_settings), Icons.Default.Settings),
 )
 
 /**
- * Original Monica 6-tab Material 3 NavigationBar with "设置" selected by default.
+ * Original Monica 6-tab Material 3 NavigationBar with Settings selected by default.
  */
 @Composable
 fun SettingsBottomNavigationBar(
@@ -673,7 +684,7 @@ fun SettingsBottomNavigationBar(
         tonalElevation = 0.dp,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
-        DefaultMonicaBottomNavTabs.forEach { tab ->
+        defaultMonicaBottomNavTabs().forEach { tab ->
             NavigationBarItem(
                 selected = tab.key == selectedTabKey,
                 onClick = { onSelectTab(tab.key) },
@@ -721,12 +732,19 @@ fun FloatingSearchDock(
     onOpenSearch: () -> Unit,
     onQueryChange: (String) -> Unit,
     onCloseSearch: () -> Unit,
+    onSwipe: (Float?) -> Unit,
     onSubmitSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
     val p = expandProgress.coerceIn(0f, 1f)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val searchLabel = stringResource(R.string.preview_search)
+    val swipe by rememberUpdatedState(onSwipe)
+    val close by rememberUpdatedState(onCloseSearch)
+    val progress by rememberUpdatedState(p)
+    val editorOverflow = remember { androidx.compose.runtime.mutableStateOf(false) }
 
     // Frosted M3E neutral surface tint over the real Gaussian-blurred backdrop (no liquid glass).
     val blurTintColor = if (isDark) {
@@ -750,6 +768,46 @@ fun FloatingSearchDock(
         val closeButtonSize = 56.dp
         val dockGap = 10.dp
         val expandedBarWidth = (maxWidth - closeButtonSize - dockGap).coerceAtLeast(160.dp)
+        // Observe on the stationary parent. Shrinking the pill must not move the pointer origin.
+        val dismissGesture = if (!searchOpen) Modifier else Modifier.pointerInput(rtl, expandedBarWidth) {
+            val sign = if (rtl) -1f else 1f
+            val travel = (expandedBarWidth + dockGap).toPx()
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val start = if (rtl) size.width - down.position.x else down.position.x
+                if (progress < .98f || start > expandedBarWidth.toPx()) return@awaitEachGesture
+                val tracker = VelocityTracker()
+                tracker.addPosition(down.uptimeMillis, down.position)
+                val slop = viewConfiguration.touchSlop
+                var captured = false
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.singleOrNull()?.takeIf { it.id == down.id && !it.isConsumed } ?: break
+                    val delta = change.position - down.position
+                    val dx = delta.x * sign
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    if (!captured) {
+                        if (!change.pressed || change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) break
+                        if (delta.getDistance() <= slop) continue
+                        if (dx <= abs(delta.y) * 1.25f) break
+                        // Leave horizontal scrolling of long queries to the editor. The icon always works.
+                        if (start > 48.dp.toPx() && editorOverflow.value) break
+                        captured = true
+                    }
+                    change.consume()
+                    val fraction = ((dx - slop) / travel).coerceIn(0f, 1f)
+                    swipe(fraction)
+                    if (!change.pressed) {
+                        val velocity = tracker.calculateVelocity().x * sign
+                        val fling = 700.dp.toPx()
+                        if (velocity > -fling && (fraction >= .32f || (fraction > .06f && velocity > fling))) close()
+                        else swipe(null)
+                        return@awaitEachGesture
+                    }
+                }
+                if (captured) swipe(null)
+            }
+        }
 
         if (!searchOpen && p <= 0.001f) {
             // Resting state: M3 Expressive Search FAB anchored at bottom-end.
@@ -760,7 +818,7 @@ fun FloatingSearchDock(
                     .size(fabSize)
                     .testTag(SettingsPreviewTestTags.SEARCH_FAB)
                     .semantics {
-                        contentDescription = "搜索设置"
+                        contentDescription = searchLabel
                         role = Role.Button
                     },
                 shape = RoundedCornerShape(18.dp),
@@ -791,6 +849,7 @@ fun FloatingSearchDock(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(dismissGesture)
                     .heightIn(min = fabSize),
                 contentAlignment = Alignment.CenterEnd,
             ) {
@@ -855,6 +914,10 @@ fun FloatingSearchDock(
                             ) {
                                 BasicTextField(
                                     value = query,
+                                    onTextLayout = { result ->
+                                        editorOverflow.value = result.didOverflowWidth || result.size.width >
+                                            with(result.layoutInput.density) { (expandedBarWidth - 62.dp).toPx() }
+                                    },
                                     enabled = searchOpen,
                                     onValueChange = onQueryChange,
                                     singleLine = true,
@@ -880,7 +943,7 @@ fun FloatingSearchDock(
                                         ) {
                                             if (query.isEmpty()) {
                                                 Text(
-                                                    text = "搜索设置项…",
+                                                    text = stringResource(R.string.preview_hint),
                                                     style = MaterialTheme.typography.bodyLarge,
                                                     color = colors.onSurfaceVariant.copy(alpha = 0.72f),
                                                     maxLines = 1,
@@ -928,7 +991,7 @@ fun FloatingSearchDock(
                                             interactionSource = closeInteraction,
                                             indication = ripple(bounded = true),
                                             role = Role.Button,
-                                            onClickLabel = "关闭搜索",
+                                            onClickLabel = stringResource(R.string.preview_close),
                                             onClick = onCloseSearch,
                                         )
                                 } else {
@@ -942,7 +1005,7 @@ fun FloatingSearchDock(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "关闭搜索",
+                                contentDescription = stringResource(R.string.preview_close),
                                 tint = colors.onSurface,
                                 modifier = Modifier
                                     .size(22.dp)

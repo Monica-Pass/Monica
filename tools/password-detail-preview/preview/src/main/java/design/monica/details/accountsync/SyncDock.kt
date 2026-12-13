@@ -25,6 +25,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
@@ -44,7 +46,7 @@ import kotlin.math.abs
 internal fun syncDockEntry() = PreviewSettingDefinition(
     id = "account_sync", category = PreviewSettingCategory.DATA_MANAGEMENT,
     title = stringResource(R.string.sync_dock_title), summary = stringResource(R.string.sync_dock_search),
-    path = listOf(PreviewSettingCategory.DATA_MANAGEMENT.title), route = "account_sync",
+    path = listOf(stringResource(PreviewSettingCategory.DATA_MANAGEMENT.titleId)), route = "account_sync",
     icon = Icons.Rounded.CloudSync, keywords = "account sync Bitwarden Steam Google Drive OneDrive WebDAV",
 )
 
@@ -56,6 +58,8 @@ internal fun BoxScope.SyncDock(
 ) {
     val enabled = LocalApprovalMotionEnabled.current
     val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val horizontalSign = if (rtl) -1f else 1f
     val scope = rememberCoroutineScope()
     var progress by remember { mutableFloatStateOf(0f) }
     var settling by remember { mutableStateOf<Job?>(null) }
@@ -105,7 +109,7 @@ internal fun BoxScope.SyncDock(
     val dismissLabel = stringResource(R.string.collapse)
     val searchScale = (1f - p * 2.5f).coerceIn(0f, 1f)
     search(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom).graphicsLayer {
-        transformOrigin = TransformOrigin(.88f, .5f)
+        transformOrigin = TransformOrigin(if (rtl) .12f else .88f, .5f)
         alpha = searchScale
         scaleX = searchScale.coerceAtLeast(.01f)
         scaleY = scaleX
@@ -122,7 +126,8 @@ internal fun BoxScope.SyncDock(
         val limit = maxHeight * if (density.fontScale > 1.2f) .7f else .56f
         val font = density.fontScale.coerceIn(1f, 1.6f)
         val gap = 66.dp
-        val compact = (66.dp + 76.dp * font + if (count > 0) 26.dp else 0.dp).coerceAtMost(maxPanelWidth - gap)
+        val titleWidth = if (rtl) 104.dp else 76.dp
+        val compact = (66.dp + titleWidth * font + if (count > 0) 26.dp else 0.dp).coerceAtMost(maxPanelWidth - gap)
         val extended = (compact + 78.dp * font).coerceAtMost(maxPanelWidth - gap)
         val restingWidth by animateDpAsState(if (event != null) extended else compact,
             if (enabled) spring(.72f, 340f) else snap(), label = "dockWidth")
@@ -133,7 +138,7 @@ internal fun BoxScope.SyncDock(
         val distance = with(density) { (contentHeight - 56.dp).coerceIn(100.dp, 210.dp).toPx() }
         val travel by rememberUpdatedState(distance)
         val settleNow by rememberUpdatedState(::settle)
-        val gesture = Modifier.pointerInput(searching, enabled) {
+        val gesture = Modifier.pointerInput(searching, enabled, rtl) {
             if (searching) return@pointerInput
             val tracker = VelocityTracker()
             var displacement = Offset.Zero
@@ -151,7 +156,7 @@ internal fun BoxScope.SyncDock(
                 onDragCancel = { settleNow(expanded, 0f) },
                 onDragEnd = {
                     val v = tracker.calculateVelocity()
-                    val speed = -(if (axis == 1) v.x else v.y) / span
+                    val speed = -(if (axis == 1) v.x * horizontalSign else v.y) / span
                     settleNow(if (abs(speed) > 2.8f) speed > 0 else progress > .45f, speed)
                 },
             ) { change, delta ->
@@ -159,12 +164,12 @@ internal fun BoxScope.SyncDock(
                 displacement += delta
                 tracker.addPosition(change.uptimeMillis, displacement)
                 change.consume()
-                progress = (progress - (if (axis == 1) delta.x else delta.y) / span).coerceIn(0f, 1f)
+                progress = (progress - (if (axis == 1) delta.x * horizontalSign else delta.y) / span).coerceIn(0f, 1f)
             }
         }
         Box(Modifier.padding(end = gap * (1f - p)).size(width, height)
             .graphicsLayer {
-                transformOrigin = TransformOrigin(1f, .5f)
+                transformOrigin = TransformOrigin(if (rtl) 0f else 1f, .5f)
                 scaleX = visible * squeeze
                 scaleY = (.7f + .3f * visible) * squeeze
                 alpha = visible

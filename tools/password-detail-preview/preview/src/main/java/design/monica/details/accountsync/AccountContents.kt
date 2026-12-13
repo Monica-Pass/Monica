@@ -1,5 +1,7 @@
 package design.monica.details.accountsync
 
+import androidx.compose.ui.res.stringResource
+import design.monica.details.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -30,7 +32,7 @@ import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.KeyOff
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
@@ -184,16 +186,16 @@ private fun ReauthNoticeBanner(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = "登录状态已失效",
+                    text = stringResource(R.string.preview_expired),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = colorScheme.onErrorContainer,
                 )
                 Text(
                     text = if (hasTargets) {
-                        "重新登录后可继续同步、解锁或备份以下项目"
+                        stringResource(R.string.preview_reauth_existing)
                     } else {
-                        "重新登录后可选择要同步的库或开启全量备份"
+                        stringResource(R.string.preview_reauth_empty)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onErrorContainer.copy(alpha = 0.86f),
@@ -210,10 +212,10 @@ private fun EmptyTargetsCard(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val subtitle = when (provider) {
-        Provider.BITWARDEN -> "登录后将自动展示关联的个人保险库"
+        Provider.BITWARDEN -> stringResource(R.string.preview_personal_hint)
         Provider.ONEDRIVE,
         Provider.GOOGLE_DRIVE,
-        Provider.WEBDAV -> "可新建 KDBX、MDBX 密码库，或设置全量备份"
+        Provider.WEBDAV -> stringResource(R.string.preview_create_hint)
     }
 
     Surface(
@@ -252,9 +254,9 @@ private fun EmptyTargetsCard(
             ) {
                 Text(
                     text = if (provider == Provider.BITWARDEN) {
-                        "暂无可同步的保险库"
+                        stringResource(R.string.preview_no_available)
                     } else {
-                        "尚未选择同步内容"
+                        stringResource(R.string.preview_not_set)
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
@@ -333,7 +335,10 @@ private fun TargetTile(
                 ) {
                     Text(
                         text = target.name,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            textDirection = if (target.kind.extension.isNotEmpty()) androidx.compose.ui.text.style.TextDirection.Ltr
+                                else androidx.compose.ui.text.style.TextDirection.Content,
+                        ),
                         fontWeight = FontWeight.SemiBold,
                         color = if (dimmedForAuth) {
                             colorScheme.onSurface.copy(alpha = 0.72f)
@@ -368,7 +373,7 @@ private fun TargetTile(
                         }
 
                         target.lastSuccess?.let {
-                            Text("上次 $it", style = MaterialTheme.typography.labelSmall,
+                            Text(stringResource(R.string.preview_last, it), style = MaterialTheme.typography.labelSmall,
                                 color = colorScheme.onSurfaceVariant)
                         }
                     }
@@ -459,11 +464,11 @@ private fun TargetRunButton(
     val colorScheme = MaterialTheme.colorScheme
     val isRunning = target.phase == SyncPhase.RUNNING
     val label = when (target.phase) {
-        SyncPhase.LOCKED -> "解锁"
-        SyncPhase.RUNNING -> if (isBackup) "备份中" else "同步中"
-        SyncPhase.FAILED -> "重试"
+        SyncPhase.LOCKED -> stringResource(R.string.preview_unlock)
+        SyncPhase.RUNNING -> if (isBackup) stringResource(R.string.sync_overview_status_backup_running) else stringResource(R.string.sync_overview_action_syncing)
+        SyncPhase.FAILED -> stringResource(R.string.preview_retry)
         SyncPhase.CURRENT,
-        SyncPhase.PENDING -> if (isBackup) "备份" else "同步"
+        SyncPhase.PENDING -> if (isBackup) stringResource(R.string.preview_backup) else stringResource(R.string.sync_overview_action_sync)
     }
     val icon: ImageVector = when (target.phase) {
         SyncPhase.LOCKED -> Icons.Rounded.LockOpen
@@ -621,7 +626,7 @@ private fun AccountActionBar(
 
     if (!hasPrimaryAction) {
         ConnectedActionButton(
-            label = "移除账号",
+            label = stringResource(R.string.preview_remove),
             icon = Icons.Outlined.DeleteOutline,
             radii = CornerRadii.uniform(ActionOuterRadius),
             containerColor = innerTileColor(),
@@ -643,8 +648,8 @@ private fun AccountActionBar(
     ) {
         if (needsLogin) {
             ConnectedActionButton(
-                label = "重新登录",
-                icon = Icons.Rounded.Login,
+                label = stringResource(R.string.preview_sign_again),
+                icon = Icons.AutoMirrored.Rounded.Login,
                 radii = CornerRadii.horizontalConnected(first = true, last = false),
                 containerColor = colorScheme.primary,
                 contentColor = colorScheme.onPrimary,
@@ -657,7 +662,7 @@ private fun AccountActionBar(
             )
         } else if (showConfigure) {
             ConnectedActionButton(
-                label = if (hasBackup) "添加密码库" else "添加库或备份",
+                label = if (hasBackup) stringResource(R.string.preview_add_vault) else stringResource(R.string.preview_add_target),
                 icon = Icons.Rounded.Add,
                 radii = CornerRadii.horizontalConnected(first = true, last = false),
                 containerColor = colorScheme.secondaryContainer,
@@ -673,7 +678,7 @@ private fun AccountActionBar(
 
         ConnectedIconActionButton(
             icon = Icons.Outlined.DeleteOutline,
-            contentDescription = "移除账号",
+            contentDescription = stringResource(R.string.preview_remove),
             radii = CornerRadii.horizontalConnected(first = false, last = true),
             containerColor = innerTileColor(),
             contentColor = colorScheme.error,
@@ -806,23 +811,23 @@ private fun resolveStatusStyle(
     val colorScheme = MaterialTheme.colorScheme
     return when (phase) {
         SyncPhase.CURRENT -> TargetStatusStyle(
-            label = if (isBackup) "已备份" else "已同步",
+            label = if (isBackup) stringResource(R.string.sync_overview_status_backed_up) else stringResource(R.string.sync_overview_status_synced),
             accentColor = colorScheme.primary,
         )
         SyncPhase.RUNNING -> TargetStatusStyle(
-            label = if (isBackup) "备份中" else "同步中",
+            label = if (isBackup) stringResource(R.string.sync_overview_status_backup_running) else stringResource(R.string.sync_overview_action_syncing),
             accentColor = colorScheme.primary,
         )
         SyncPhase.PENDING -> TargetStatusStyle(
-            label = if (isBackup) "待备份" else "待同步",
+            label = if (isBackup) stringResource(R.string.sync_overview_status_backup_pending) else stringResource(R.string.sync_overview_status_pending),
             accentColor = colorScheme.tertiary,
         )
         SyncPhase.FAILED -> TargetStatusStyle(
-            label = if (isBackup) "备份失败" else "同步失败",
+            label = if (isBackup) stringResource(R.string.sync_overview_status_backup_failed) else stringResource(R.string.sync_overview_status_failed),
             accentColor = colorScheme.error,
         )
         SyncPhase.LOCKED -> TargetStatusStyle(
-            label = "已锁定",
+            label = stringResource(R.string.sync_overview_status_locked),
             accentColor = colorScheme.tertiary,
         )
     }

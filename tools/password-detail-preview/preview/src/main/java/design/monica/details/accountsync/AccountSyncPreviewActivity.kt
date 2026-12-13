@@ -15,6 +15,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -34,10 +38,23 @@ class AccountSyncPreviewActivity : ComponentActivity() {
         val motion = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f &&
             !intent.getBooleanExtra("reduceMotion", false)
         enableEdgeToEdge(statusBarStyle = androidx.activity.SystemBarStyle.auto(0, 0) { dark })
+        val language = intent.getStringExtra("lang") ?: if (intent.getBooleanExtra("rtl", false)) "ar" else null
+        val localized = language?.let {
+            createConfigurationContext(Configuration(resources.configuration).apply {
+                setLocale(java.util.Locale.forLanguageTag(it))
+            }).resources
+        } ?: resources
+        val rtl = localized.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+        window.decorView.layoutDirection = localized.configuration.layoutDirection
         setContent {
             val density = LocalDensity.current
             val scale = intent.getFloatExtra("fontScale", density.fontScale).takeIf { it.isFinite() } ?: density.fontScale
-            CompositionLocalProvider(LocalDensity provides Density(density.density, scale.coerceIn(0.8f, 2.2f))) {
+            CompositionLocalProvider(
+                LocalResources provides localized,
+                LocalConfiguration provides localized.configuration,
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalDensity provides Density(density.density, scale.coerceIn(0.8f, 2.2f)),
+            ) {
                 ApprovalDesignTheme(darkTheme = dark, motionEnabled = motion) {
                     Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                         AccountSyncPreview(intent.getStringExtra("scenario") ?: "dock", onBack = { finish() })
@@ -54,6 +71,15 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
     val fixtureName = scenario?.removePrefix("dock-")
     var managing by remember { mutableStateOf(!fromSettings) }
     val motion = LocalApprovalMotionEnabled.current
+    val resources = LocalResources.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val demoAccounts = remember(resources) { demoAccounts(resources) }
+    fun steamFixture(): SteamApprovalUiState {
+        val fixture = ApprovalDesignFixtures.steamStateFor(ApprovalScenario.LIST, System.currentTimeMillis())
+        return fixture.copy(pendingLogins = fixture.pendingLogins.mapIndexed { index, login ->
+            login.copy(location = resources.getString(if (index == 0) R.string.preview_shanghai else R.string.preview_hangzhou))
+        })
+    }
     val accounts = remember {
         val initial = when (fixtureName) {
             "empty" -> emptyList()
@@ -90,7 +116,7 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
         ))
     }
     var steam by remember {
-        val fixture = ApprovalDesignFixtures.steamStateFor(ApprovalScenario.LIST, System.currentTimeMillis())
+        val fixture = steamFixture()
         mutableStateOf(fixture.copy(pendingLogins = when (fixtureName) {
             "steam", "both" -> fixture.pendingLogins.takeLast(1)
             "multiple" -> fixture.pendingLogins
@@ -109,7 +135,7 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
             approval = approval.copy(requests = incoming.requests.take(1))
         }
         delay(6000)
-        val incoming = ApprovalDesignFixtures.steamStateFor(ApprovalScenario.LIST, System.currentTimeMillis())
+        val incoming = steamFixture()
         steam = steam.copy(pendingLogins = incoming.pendingLogins.takeLast(1))
     }
     LaunchedEffect(approval.requests) {
@@ -145,7 +171,7 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
         replace(target, running)
         scope.launch {
             delay(2300L)
-            replace(running, running.copy(phase = SyncPhase.CURRENT, lastSuccess = "刚刚"))
+            replace(running, running.copy(phase = SyncPhase.CURRENT, lastSuccess = resources.getString(R.string.preview_now)))
         }
     }
 
@@ -173,7 +199,7 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
     AnimatedContent(managing, transitionSpec = {
         if (!motion) EnterTransition.None togetherWith ExitTransition.None
         else {
-            val direction = if (targetState) 1 else -1
+            val direction = if (targetState != rtl) 1 else -1
             (slideInHorizontally(tween(260)) { direction * it / 5 } + fadeIn(tween(180))) togetherWith
                 (slideOutHorizontally(tween(220)) { -direction * it / 6 } + fadeOut(tween(150)))
         }
@@ -210,7 +236,7 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
             val identity = if (provider == Provider.WEBDAV) "nas$serial.example.com" else "studio$serial@example.com"
             // Bitwarden exposes the signed-in user's existing vault. Cloud storage starts unconfigured.
             val existing = if (provider == Provider.BITWARDEN) {
-                listOf(SyncTarget("personal$id", "个人保险库", TargetKind.BITWARDEN))
+                listOf(SyncTarget("personal$id", resources.getString(R.string.preview_personal), TargetKind.BITWARDEN))
             } else emptyList()
             accounts.add(SyncAccount(id, provider, identity, existing))
             adding = false
@@ -251,8 +277,8 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
                 approval = approval.copy(requests = approval.requests - request)
                 step = ApprovalSheetStep.Outcome(ApprovalOutcomeUi(
                     service = ApprovalService.BITWARDEN, approved = approve,
-                    title = if (approve) "已批准登录" else "已拒绝登录",
-                    subtitle = "仅模拟此操作，未向 Bitwarden 发送请求。",
+                    title = resources.getString(if (approve) R.string.preview_approved else R.string.preview_denied),
+                    subtitle = resources.getString(R.string.preview_bw_simulated),
                     accountLabel = approval.account.email, detailSummary = request.device,
                     timestampLabel = formatShortClock(now),
                 ))

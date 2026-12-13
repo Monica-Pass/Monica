@@ -280,7 +280,10 @@ class PreviewActivity : ComponentActivity() {
         val scenario = ScenarioId.fromKey(intent?.getStringExtra("scenario"))
         val dark = readBooleanExtra(intent, "dark", defaultValue = false)
         val fontScale = readFloatExtra(intent, "fontScale", defaultValue = 1f).coerceIn(0.6f, 2.2f)
-        val rtl = readBooleanExtra(intent, "rtl", defaultValue = false)
+        val rtl = readBooleanExtra(
+            intent, "rtl",
+            defaultValue = isSettingsDesignMode && resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
+        )
         val secretLength = (readIntExtraOrNull(intent, "secretLength") ?: 0).coerceIn(0, 512)
         val countdownStart = (readIntExtraOrNull(intent, "countdownStart")
             ?: AtelierPreviewOptions.DEFAULT_COUNTDOWN_START).coerceIn(1, 30)

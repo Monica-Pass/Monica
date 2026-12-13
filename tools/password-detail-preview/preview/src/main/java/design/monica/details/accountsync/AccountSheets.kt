@@ -1,5 +1,7 @@
 package design.monica.details.accountsync
 
+import androidx.compose.ui.res.stringResource
+import design.monica.details.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -54,7 +56,7 @@ private fun AccountPanel(onClose: () -> Unit, content: @Composable ColumnScope.(
 internal fun AddAccountSheet(onClose: () -> Unit, onAdd: (Provider) -> Unit) {
     var choice by remember { mutableStateOf<Provider?>(null) }
     AccountPanel(onClose = { choice?.let(onAdd) ?: onClose() }) { close ->
-        Text("登录账号", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.preview_sign_in), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(16.dp))
         Provider.entries.forEachIndexed { index, provider ->
             Surface(
@@ -70,7 +72,7 @@ internal fun AddAccountSheet(onClose: () -> Unit, onAdd: (Provider) -> Unit) {
                 }
             }
         }
-        Text("选择服务后将模拟登录，仅添加示例账号。", Modifier.padding(top = 12.dp),
+        Text(stringResource(R.string.preview_simulated), Modifier.padding(top = 12.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -82,6 +84,7 @@ internal fun ConfigureAccountSheet(
 ) {
     var choice by remember { mutableStateOf<TargetKind?>(null) }
     var confirmed by remember { mutableStateOf<Pair<TargetKind, String>?>(null) }
+    val backupName = stringResource(R.string.preview_full)
     val options = listOfNotNull(TargetKind.KDBX, TargetKind.MDBX, TargetKind.BACKUP.takeUnless { owner.hasBackup })
     val enabled = LocalApprovalMotionEnabled.current
     val motion = LocalApprovalMotion.current
@@ -103,9 +106,9 @@ internal fun ConfigureAccountSheet(
                 if (kind == null) {
                     options.forEachIndexed { index, option ->
                         val (icon, title, detail) = when (option) {
-                            TargetKind.KDBX -> Triple(Icons.Rounded.Key, "新建 KDBX 密码库", "兼容 KeePass")
-                            TargetKind.MDBX -> Triple(Icons.Rounded.Storage, "新建 MDBX 密码库", "使用 Monica 原生格式")
-                            TargetKind.BACKUP -> Triple(Icons.Rounded.CloudUpload, "设置全量备份", "将 Monica 数据备份到此账号")
+                            TargetKind.KDBX -> Triple(Icons.Rounded.Key, stringResource(R.string.preview_kdbx), stringResource(R.string.preview_compatible))
+                            TargetKind.MDBX -> Triple(Icons.Rounded.Storage, stringResource(R.string.preview_mdbx), stringResource(R.string.preview_native))
+                            TargetKind.BACKUP -> Triple(Icons.Rounded.CloudUpload, stringResource(R.string.preview_setup_backup), stringResource(R.string.preview_backup_summary))
                             TargetKind.BITWARDEN -> return@forEachIndexed
                         }
                         Surface(onClick = { choice = option }, shape = staticGroupedShape(index, options.size),
@@ -134,28 +137,28 @@ internal fun ConfigureAccountSheet(
                     val duplicate = owner.targets.any { it.name.equals(file, ignoreCase = true) }
                     val invalid = name.any { it in "/\\:*?\"<>|" } || name == "." || name == ".."
                     if (backup) {
-                        Text("设置全量备份", style = MaterialTheme.typography.titleMedium)
-                        Text("添加后可手动备份。全部同步只更新密码库。", Modifier.padding(top = 6.dp),
+                        Text(stringResource(R.string.preview_setup_backup), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.preview_manual), Modifier.padding(top = 6.dp),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         VaultNameField(kind, input, onChange = { input = it },
                             error = when {
-                                duplicate -> "此账号下已有同名密码库"
-                                invalid -> "请输入有效的文件名"
+                                duplicate -> stringResource(R.string.preview_duplicate)
+                                invalid -> stringResource(R.string.preview_invalid)
                                 else -> null
                             })
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                        TextButton(onClick = { choice = null }) { Text("返回") }
+                        TextButton(onClick = { choice = null }) { Text(stringResource(R.string.preview_back)) }
                         Button(onClick = {
                             if (confirmed == null) {
-                                confirmed = kind to if (backup) kind.title else file
+                                confirmed = kind to if (backup) backupName else file
                                 close()
                             }
                         }, modifier = Modifier.testTag("confirm_target"), shapes = ButtonDefaults.shapes(),
                             enabled = backup || (name.isNotBlank() && !invalid && !duplicate)) {
-                            Text(if (backup) "添加备份" else "创建密码库")
+                            Text(if (backup) stringResource(R.string.preview_add_backup) else stringResource(R.string.preview_create))
                         }
                     }
                 }
@@ -183,7 +186,7 @@ private fun VaultNameField(kind: TargetKind, value: String, onChange: (String) -
         value = value, onValueChange = onChange, singleLine = true, interactionSource = interactions,
         modifier = Modifier.fillMaxWidth().testTag("vault_name"), shape = RoundedCornerShape(radius),
         textStyle = MaterialTheme.typography.titleMedium, isError = error != null,
-        label = { Text("密码库名称", maxLines = 1) },
+        label = { Text(stringResource(R.string.preview_name), maxLines = 1) },
         leadingIcon = {
             ApprovalMorphingBadge(
                 icon = if (kind == TargetKind.KDBX) Icons.Rounded.Key else Icons.Rounded.Storage,
@@ -219,14 +222,14 @@ private fun VaultNameField(kind: TargetKind, value: String, onChange: (String) -
 internal fun RemoveAccountDialog(account: SyncAccount, onDismiss: () -> Unit, onRemove: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("移除账号？") },
-        text = { Text("从此设备移除 ${account.identity}，云端文件会保留。") },
+        title = { Text(stringResource(R.string.preview_remove_title)) },
+        text = { Text(stringResource(R.string.preview_remove_detail, account.identity)) },
         confirmButton = {
             TextButton(onClick = onRemove, enabled = !account.busy, modifier = Modifier.testTag("confirm_remove")) {
-                Text("确认移除", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.preview_confirm_remove), color = MaterialTheme.colorScheme.error)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.preview_cancel)) } },
         modifier = Modifier.semantics { testTagsAsResourceId = true },
     )
 }

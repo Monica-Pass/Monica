@@ -1,5 +1,7 @@
 package design.monica.details.approvaldesign
 
+import androidx.compose.ui.res.stringResource
+import design.monica.details.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -129,17 +131,17 @@ internal fun SteamListStage(
                     if (state.pendingLogins.isEmpty()) {
                         ApprovalEmptyBlock(
                             icon = ApprovalSteamIcon,
-                            title = "暂无待批准登录",
-                            subtitle = "来自 Steam 客户端或网页的新登录请求会显示在这里，也可切换到二维码确认。",
+                            title = stringResource(R.string.preview_empty_steam),
+                            subtitle = stringResource(R.string.preview_empty_steam_hint),
                             busy = state.busy,
                             onRefresh = onRefresh,
                             tag = ApprovalTestTags.STEAM_EMPTY_STATE,
-                            secondaryActionLabel = "二维码确认",
+                            secondaryActionLabel = stringResource(R.string.preview_qr_tab),
                             onSecondaryAction = { onSelectTab(SteamListTab.QR) },
                         )
                     } else {
                         ApprovalSectionHeader(
-                            title = "待批准登录",
+                            title = stringResource(R.string.preview_pending),
                             badgeText = state.pendingLogins.size.toString(),
                         )
                         Column(
@@ -241,7 +243,7 @@ internal fun SteamReviewStage(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = login.deviceName.ifBlank { "未知设备" },
+                        text = login.deviceName.ifBlank { stringResource(R.string.preview_device_unknown) },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = colors.onPrimaryContainer,
@@ -249,7 +251,7 @@ internal fun SteamReviewStage(
                     )
                     Text(
                         text = listOf(
-                            login.location.ifBlank { "位置未知" },
+                            login.location.ifBlank { stringResource(R.string.preview_location_unknown) },
                             formatMonthDayTime(login.detectedAtMs),
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
@@ -264,7 +266,7 @@ internal fun SteamReviewStage(
                 ApprovalDetailPairRow(
                     primary = ApprovalDetailCell(
                         icon = Icons.Rounded.Person,
-                        label = "Steam 账号",
+                        label = stringResource(R.string.preview_steam_account),
                         value = account.displayName.ifBlank { account.accountName },
                         supporting = "${account.accountName} · ${account.steamId}",
                     ),
@@ -272,12 +274,12 @@ internal fun SteamReviewStage(
                 ApprovalDetailPairRow(
                     primary = ApprovalDetailCell(
                         icon = Icons.Rounded.LocationOn,
-                        label = "位置",
+                        label = stringResource(R.string.preview_location),
                         value = login.location.ifBlank { "-" },
                     ),
                     secondary = ApprovalDetailCell(
                         icon = Icons.Rounded.Schedule,
-                        label = "检测时间",
+                        label = stringResource(R.string.preview_detected),
                         value = formatMonthDayTime(login.detectedAtMs),
                         tabular = true,
                     ),
@@ -285,13 +287,13 @@ internal fun SteamReviewStage(
                 ApprovalDetailPairRow(
                     primary = ApprovalDetailCell(
                         icon = Icons.Rounded.Public,
-                        label = "IP 地址",
+                        label = stringResource(R.string.preview_ip),
                         value = login.ip.ifBlank { "-" },
                         tabular = true,
                     ),
                     secondary = ApprovalDetailCell(
                         icon = Icons.Rounded.Tag,
-                        label = "客户端 ID",
+                        label = stringResource(R.string.preview_client),
                         value = login.clientId.toString(),
                         tabular = true,
                     ),
@@ -301,8 +303,8 @@ internal fun SteamReviewStage(
 
         ApprovalDecisionButtonBar(
             busy = busy,
-            approveLabel = "批准登录",
-            denyLabel = "拒绝",
+            approveLabel = stringResource(R.string.preview_approve),
+            denyLabel = stringResource(R.string.preview_deny),
             canApprove = canAct,
             canDeny = canAct,
             approveTag = ApprovalTestTags.STEAM_APPROVE,
@@ -312,7 +314,7 @@ internal fun SteamReviewStage(
         )
 
         Text(
-            text = "请确认本次登录来自本人设备；关闭弹窗不会拒绝待处理请求",
+            text = stringResource(R.string.preview_steam_hint),
             style = MaterialTheme.typography.labelSmall,
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -364,16 +366,16 @@ internal fun SteamQrConfirmStage(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = if (approve) "确认批准二维码登录" else "确认拒绝二维码登录",
+                        text = if (approve) stringResource(R.string.preview_confirm_approve_qr) else stringResource(R.string.preview_confirm_deny_qr),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
                         text = if (approve) {
-                            "批准后将授权对应二维码所在的 Steam 客户端登录。"
+                            stringResource(R.string.preview_qr_yes)
                         } else {
-                            "拒绝后该二维码登录请求将立即失效。"
+                            stringResource(R.string.preview_qr_no)
                         },
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -402,7 +404,7 @@ internal fun SteamQrConfirmStage(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = "目标账号",
+                    text = stringResource(R.string.preview_target),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.primary,
                     fontWeight = FontWeight.SemiBold,
@@ -414,7 +416,7 @@ internal fun SteamQrConfirmStage(
                     color = colors.onSurface,
                 )
                 Text(
-                    text = "Steam 二维码链接",
+                    text = stringResource(R.string.preview_qr_url),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.primary,
                     fontWeight = FontWeight.SemiBold,
@@ -448,7 +450,7 @@ internal fun SteamQrConfirmStage(
                     .heightIn(min = 48.dp)
                     .testTag(ApprovalTestTags.STEAM_QR_CONFIRM_CANCEL),
             ) {
-                Text("返回修改", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.preview_edit), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             }
             Button(
                 onClick = onConfirm,
@@ -474,7 +476,7 @@ internal fun SteamQrConfirmStage(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (approve) "确认批准" else "确认拒绝",
+                    text = if (approve) stringResource(R.string.preview_confirm_approve) else stringResource(R.string.preview_confirm_deny),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -543,9 +545,9 @@ private fun SteamAccountBanner(
             ) {
                 Text(
                     text = when {
-                        !ready -> "不可批准"
-                        pendingCount > 0 -> "$pendingCount 条待批准"
-                        else -> "会话就绪"
+                        !ready -> stringResource(R.string.preview_unavailable)
+                        pendingCount > 0 -> stringResource(R.string.preview_waiting_count, pendingCount)
+                        else -> stringResource(R.string.preview_ready)
                     },
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -589,7 +591,7 @@ private fun SteamModeSwitcher(
             Icon(Icons.Rounded.Devices, contentDescription = null, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(6.dp))
             Text(
-                text = if (pendingCount > 0) "待批准 ($pendingCount)" else "待批准",
+                text = if (pendingCount > 0) stringResource(R.string.preview_pending_tab_count, pendingCount) else stringResource(R.string.preview_pending_tab),
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Clip,
@@ -609,7 +611,7 @@ private fun SteamModeSwitcher(
             Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(6.dp))
             Text(
-                text = "二维码确认",
+                text = stringResource(R.string.preview_qr_tab),
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Clip,
@@ -642,7 +644,7 @@ private fun SteamPendingLoginRowCard(
                 role = Role.Button,
                 interactionSource = interactionSource,
                 indication = ripple(color = colors.primary),
-                onClickLabel = "查看 Steam 登录详情",
+                onClickLabel = stringResource(R.string.preview_steam_details),
                 onClick = onClick,
             ),
         shape = shape,
@@ -668,7 +670,7 @@ private fun SteamPendingLoginRowCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = login.deviceName.ifBlank { "Steam 登录" },
+                    text = login.deviceName.ifBlank { stringResource(R.string.preview_steam_login) },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.onSurface,
@@ -689,7 +691,7 @@ private fun SteamPendingLoginRowCard(
                     )
                 }
                 Text(
-                    text = "IP ${login.ip} · 客户端 ${login.clientId}",
+                    text = stringResource(R.string.preview_steam_ip, login.ip, login.clientId),
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     color = colors.onSurfaceVariant,
                 )
@@ -736,14 +738,14 @@ private fun SteamQrInputPanel(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Steam 二维码登录",
+                    text = stringResource(R.string.preview_steam_qr),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = colors.onSurface,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = "输入或粘贴 Steam 登录二维码链接（仅预览模拟，不请求相机或剪贴板权限）。",
+                    text = stringResource(R.string.preview_steam_qr_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -755,7 +757,7 @@ private fun SteamQrInputPanel(
                 enabled = enabled,
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
-                label = { Text("Steam 二维码链接") },
+                label = { Text(stringResource(R.string.preview_qr_url)) },
                 placeholder = { Text("https://s.team/q/1/...") },
                 leadingIcon = {
                     Icon(
@@ -793,7 +795,7 @@ private fun SteamQrInputPanel(
                 ) {
                     Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("填入示例链接", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.preview_example), style = MaterialTheme.typography.labelLarge)
                 }
                 if (qrInput.isNotEmpty()) {
                     FilledTonalButton(
@@ -807,15 +809,15 @@ private fun SteamQrInputPanel(
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text("清空", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.preview_clear), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
 
             ApprovalDecisionButtonBar(
                 busy = false,
-                approveLabel = "去批准确认",
-                denyLabel = "去拒绝确认",
+                approveLabel = stringResource(R.string.preview_review_yes),
+                denyLabel = stringResource(R.string.preview_review_no),
                 canApprove = canProceed,
                 canDeny = canProceed,
                 approveTag = ApprovalTestTags.STEAM_QR_APPROVE_ENTRY,
@@ -881,7 +883,7 @@ private fun SteamExpiredNoticeCard(
             ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("刷新", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.preview_refresh), style = MaterialTheme.typography.labelLarge)
             }
         }
     }

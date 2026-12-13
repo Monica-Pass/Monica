@@ -75,6 +75,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -192,6 +194,7 @@ private fun OverviewHeader(
 
     // Only the secondary line and chevron enter. Keep the title at full opacity,
     // laid out at its final font size, and transform around its leading edge.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val compact = 1f - progress
     val typography = MaterialTheme.typography
     val smallScale = typography.labelLarge.fontSize.value / typography.titleMedium.fontSize.value
@@ -213,11 +216,11 @@ private fun OverviewHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("sync_shared_title").graphicsLayer {
-                    transformOrigin = TransformOrigin(0f, .5f)
+                    transformOrigin = TransformOrigin(if (rtl) 1f else 0f, .5f)
                     val fit = (compactTitleWidth.toPx() / size.width.coerceAtLeast(1f)).coerceIn(0f, smallScale)
                     scaleX = 1f - compact * (1f - fit)
                     scaleY = scaleX
-                    translationX = -10.dp.toPx() * compact
+                    translationX = (if (rtl) 10f else -10f).dp.toPx() * compact
                     translationY = (14.dp.toPx() - size.height / 2f) * compact
                 }.semantics { heading() },
             )
@@ -309,9 +312,10 @@ private fun OverviewHeroBadge(
     }
     val outline = remember(morph, morphFraction) { ApprovalMorphingPolygonShape(morph, morphFraction) }
 
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(Modifier.size(38.dp).graphicsLayer {
         val compact = 1f - progress
-        translationX = -5.5.dp.toPx() * compact
+        translationX = (if (rtl) 5.5f else -5.5f).dp.toPx() * compact
         translationY = -5.dp.toPx() * compact
         scaleX = 1f - 3f / 38f * compact
         scaleY = scaleX

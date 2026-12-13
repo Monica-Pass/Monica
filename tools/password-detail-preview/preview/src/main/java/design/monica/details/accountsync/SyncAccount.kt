@@ -19,8 +19,8 @@ internal enum class Provider(val title: String) {
 
 internal enum class SyncPhase { CURRENT, RUNNING, PENDING, FAILED, LOCKED }
 
-internal enum class TargetKind(val title: String, val extension: String = "") {
-    KDBX("KeePass", ".kdbx"), MDBX("Monica", ".mdbx"), BITWARDEN("Bitwarden"), BACKUP("全量备份")
+internal enum class TargetKind(val extension: String = "") {
+    KDBX(".kdbx"), MDBX(".mdbx"), BITWARDEN, BACKUP
 }
 
 internal data class SyncTarget(
@@ -45,10 +45,10 @@ internal data class SyncAccount(
     val vaults get() = targets.filterNot { it.backup }
     val busy get() = targets.any { it.phase == SyncPhase.RUNNING }
     val hasBackup get() = targets.any { it.backup }
-    val summary get() = listOfNotNull(
-        vaults.size.takeIf { it > 0 }?.let { "$it 个密码库" },
-        if (hasBackup) "全量备份" else null,
-    ).joinToString(" · ").ifEmpty { "尚未添加密码库" }
+    val summary: String @Composable get() = listOfNotNull(
+        vaults.size.takeIf { it > 0 }?.let { stringResource(R.string.preview_vaults, it) },
+        if (hasBackup) stringResource(R.string.preview_full) else null,
+    ).joinToString(" · ").ifEmpty { stringResource(R.string.preview_no_vault) }
 
     // A successful vault must not hide a failed backup or a locked sibling.
     val attentionTarget get() = targets.minByOrNull {
@@ -93,19 +93,19 @@ internal fun ProviderIcon(provider: Provider, modifier: Modifier = Modifier) {
     }
 }
 
-internal val demoAccounts = listOf(
+internal fun demoAccounts(resources: android.content.res.Resources) = listOf(
     SyncAccount("bw", Provider.BITWARDEN, "lin@example.com", listOf(
-        SyncTarget("personal", "个人保险库", TargetKind.BITWARDEN, SyncPhase.CURRENT, "刚刚"),
+        SyncTarget("personal", resources.getString(R.string.preview_personal), TargetKind.BITWARDEN, SyncPhase.CURRENT, resources.getString(R.string.preview_now)),
     )),
     SyncAccount("one", Provider.ONEDRIVE, "lin@outlook.example", listOf(
-        SyncTarget("work", "工作.kdbx", TargetKind.KDBX, SyncPhase.PENDING, "8 分钟前"),
-        SyncTarget("home", "家庭.mdbx", TargetKind.MDBX, SyncPhase.CURRENT, "昨天 21:45"),
+        SyncTarget("work", resources.getString(R.string.preview_work), TargetKind.KDBX, SyncPhase.PENDING, resources.getString(R.string.preview_eight)),
+        SyncTarget("home", resources.getString(R.string.preview_home), TargetKind.MDBX, SyncPhase.CURRENT, resources.getString(R.string.preview_yesterday_home)),
     )),
     SyncAccount("drive", Provider.GOOGLE_DRIVE, "lin@studio.example", listOf(
-        SyncTarget("studio", "工作室.mdbx", TargetKind.MDBX, SyncPhase.CURRENT, "12 分钟前"),
-        SyncTarget("drive-backup", "全量备份", TargetKind.BACKUP, SyncPhase.CURRENT, "昨天 23:00"),
+        SyncTarget("studio", resources.getString(R.string.preview_studio), TargetKind.MDBX, SyncPhase.CURRENT, resources.getString(R.string.preview_twelve)),
+        SyncTarget("drive-backup", resources.getString(R.string.preview_full), TargetKind.BACKUP, SyncPhase.CURRENT, resources.getString(R.string.preview_yesterday_drive)),
     )),
     SyncAccount("dav", Provider.WEBDAV, "nas.example.com", listOf(
-        SyncTarget("nas-backup", "全量备份", TargetKind.BACKUP, SyncPhase.FAILED, "昨天 22:30", "无法连接服务器"),
+        SyncTarget("nas-backup", resources.getString(R.string.preview_full), TargetKind.BACKUP, SyncPhase.FAILED, resources.getString(R.string.preview_yesterday_nas), resources.getString(R.string.preview_connect_error)),
     )),
 )
