@@ -15,6 +15,8 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
     from(productionMain.dir('java')) {
         filteringCharset = 'UTF-8'
         include 'takagi/ru/monica/data/AppSettings.kt',
+            'takagi/ru/monica/bitwarden/ui/BitwardenVaultMotion.kt',
+            'takagi/ru/monica/ui/animation/MotionRefreshRate.kt',
             'takagi/ru/monica/data/InterfaceScale.kt',
             'takagi/ru/monica/data/PaletteTuning.kt',
             'takagi/ru/monica/data/QuickSetupPreset.kt',
@@ -27,15 +29,26 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
             'takagi/ru/monica/ui/theme/PaletteMotion.kt',
             'takagi/ru/monica/ui/theme/Theme.kt',
             'takagi/ru/monica/ui/theme/Type.kt'
-        filesMatching('**/MonetPalette.kt') {
+        filesMatching(['**/MonetPalette.kt', '**/BitwardenVaultMotion.kt']) {
             filter { line ->
-                line == 'import takagi.ru.monica.R' ? 'import design.monica.details.R' : line
+                line == 'import takagi.ru.monica.R' ? 'import design.monica.details.R' :
+                    line.replace('bitwardenMotionEnabled()', 'design.monica.details.approvaldesign.LocalApprovalMotionEnabled.current')
             }
+        }
+        filesMatching('**/MotionRefreshRate.kt') {
+            filter { line -> line.replace('import takagi.ru.monica.ui.LocalReduceAnimations',
+                'import design.monica.details.approvaldesign.LocalApprovalMotionEnabled')
+                .replace('!LocalReduceAnimations.current', 'LocalApprovalMotionEnabled.current') }
         }
     }
 }
 def copyQuickSetupResources = tasks.register('copyQuickSetupResources', QuickSetupSourceSync) {
     into(generatedDirectory)
+    from(productionMain.dir('assets/stratum_icons')) {
+        include 'extraicons/onedrive.webp', 'extraicons/googledrive.webp', 'icons/bitwarden.webp'
+        eachFile { it.path = "drawable-nodpi/sync_${it.name}" }
+        includeEmptyDirs = false
+    }
     // MonetPalette references these titles even though the wizard only offers its six original choices.
     from(productionMain.file('res/values/strings.xml')) {
         into('values')

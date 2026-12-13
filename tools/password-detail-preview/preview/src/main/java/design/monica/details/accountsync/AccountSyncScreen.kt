@@ -1,0 +1,469 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package design.monica.details.accountsync
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntSize
+import design.monica.details.approvaldesign.*
+import kotlinx.coroutines.flow.first
+import takagi.ru.monica.bitwarden.ui.*
+
+private val FabClearance = 88.dp
+
+@Composable
+internal fun AccountSyncScreen(
+    accounts: List<SyncAccount>,
+    request: LoginNotice?,
+    onBack: () -> Unit,
+    onReview: () -> Unit,
+    onSyncAll: () -> Unit,
+    onAdd: () -> Unit,
+    onRun: (SyncAccount) -> Unit,
+    onRemove: (SyncAccount) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val enabled = LocalApprovalMotionEnabled.current
+    val motion = LocalApprovalMotion.current
+    val (backups, vaults) = accounts.partition { it.backup }
+    var openId by remember { mutableStateOf<String?>(null) }
+    BackHandler(openId != null) { openId = null }
+    val background = if (colors.surface.luminance() > .5f) colors.surfaceContainerLow else colors.surface
+    Scaffold(
+        containerColor = background,
+        floatingActionButton = { AddAccountFab(onAdd) },
+    ) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalIconButton(onClick = onBack, colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = approvalRaisedCardColor(), contentColor = colors.onSurface)) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回", Modifier.size(21.dp))
+                }
+                Text("账号与同步", Modifier.weight(1f).padding(start = 10.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+                AnimatedContent(
+                    targetState = request,
+                    transitionSpec = {
+                        if (enabled) (expandVertically(motion.defaultSpatialSpec(), Alignment.Top) togetherWith
+                            shrinkVertically(motion.defaultSpatialSpec(), Alignment.Top)).using(null)
+                        else EnterTransition.None togetherWith ExitTransition.None
+                    }, label = "loginNotice",
+                ) { notice ->
+                    if (notice != null) Column(Modifier.padding(top = 6.dp, bottom = 4.dp)) {
+                        LoginNoticeBanner(notice, enabled, onReview)
+                    }
+                }
+                if (accounts.isEmpty()) EmptyAccountSyncStage()
+                for (group in listOf(vaults, backups)) {
+                    if (group.isEmpty()) continue
+                    val backup = group.first().backup
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (backup) "备份" else "密码库同步", Modifier.weight(1f).semantics { heading() },
+                            style = MaterialTheme.typography.titleSmall, color = colors.primary)
+                        if (!backup) {
+                            val running = group.any { it.phase == SyncPhase.RUNNING }
+                            TextButton(onClick = onSyncAll, enabled = !running && group.any { it.canRun },
+                                modifier = Modifier.testTag("sync_all")) {
+                                if (running) ApprovalExpressiveSpinner(colors.primary, Modifier.size(18.dp))
+                                else Icon(Icons.Rounded.Sync, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(when {
+                                    running -> "同步中"
+                                    group.any { !it.canRun } -> "同步可用库"
+                                    else -> "全部同步"
+                                })
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        group.forEachIndexed { index, account ->
+                            key(account.id) {
+                                val expanded = openId == account.id
+                                SyncAccountItemCard(account, index, group.size, expanded, accounts.size,
+                                    onToggle = { openId = if (expanded) null else account.id },
+                                    onRun = { onRun(account) },
+                                    onRemove = { openId = null; onRemove(account) })
+                            }
+                        }
+                    }
+                }
+                // Scrollable trailing space, never a fixed band across the viewport.
+                Spacer(Modifier.height(FabClearance))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LoginNoticeBanner(
+    notice: LoginNotice,
+    motionEnabled: Boolean,
+    onReview: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val cornerRadius by animateDpAsState(
+        targetValue = if (pressed) 18.dp else 26.dp,
+        animationSpec = if (motionEnabled) {
+            spring(dampingRatio = 0.78f, stiffness = 560f)
+        } else {
+            snap()
+        },
+        label = "loginBannerCorner",
+    )
+
+    val shape = RoundedCornerShape(cornerRadius)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("review_login")
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                role = Role.Button,
+                onClick = onReview,
+            ),
+        shape = shape,
+        color = colors.tertiaryContainer,
+        contentColor = colors.onTertiaryContainer,
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ApprovalShapedBadge(Icons.Rounded.VerifiedUser, MaterialShapes.SoftBurst,
+                colors.tertiary, colors.onTertiary, size = 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text(if (notice.count == 1) "Bitwarden 登录请求" else "${notice.count} 条 Bitwarden 登录请求",
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(if (notice.count == 1) notice.device else notice.account, style = MaterialTheme.typography.bodySmall)
+            }
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, "核对登录请求", Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun SyncAccountItemCard(
+    account: SyncAccount, index: Int, count: Int, expanded: Boolean, totalAccounts: Int,
+    onToggle: () -> Unit, onRun: () -> Unit, onRemove: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val motion = rememberBitwardenVaultMotion(expanded)
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val shape = rememberExpressiveGroupedShape(index, count, pressed)
+    val large = LocalDensity.current.fontScale > 1.25f
+    val status = @Composable {
+        SyncPhaseBadge(account.phase, account.backup, LocalApprovalMotionEnabled.current, LocalApprovalMotion.current)
+    }
+    Surface(Modifier.fillMaxWidth(), shape = shape, color = approvalRaisedCardColor()) {
+        Column {
+            Row(Modifier.fillMaxWidth().testTag("account_${account.id}")
+                .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
+                .clickable(interactions, ripple(), role = Role.Button, onClick = onToggle)
+                .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(36.dp).graphicsLayer {
+                    val scale = 1f + .1f * motion.expressiveProgress()
+                    scaleX = scale
+                    scaleY = scale
+                }, contentAlignment = Alignment.Center) {
+                    ProviderIcon(account.provider, Modifier.size(29.dp))
+                }
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(account.provider.title, Modifier.weight(1f, fill = false).bitwardenIdentityMotion(motion, title = true),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        if (!large) status()
+                    }
+                    Text(account.identity, Modifier.bitwardenIdentityMotion(motion), style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (large) status()
+                    Text(listOfNotNull(account.target, account.lastSuccess).joinToString(" · "),
+                        Modifier.bitwardenIdentityMotion(motion, depth = 1), style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
+                }
+                BitwardenVaultToggleButton(expanded, motion, onToggle)
+            }
+            val actions = remember { BringIntoViewRequester() }
+            val actionSize = remember { mutableStateOf(IntSize.Zero) }
+            val clearance = with(LocalDensity.current) { FabClearance.toPx() }
+            LaunchedEffect(expanded, totalAccounts, account.issue, clearance) {
+                if (expanded) {
+                    snapshotFlow { motion.spatialProgress() }.first { it >= .999f }
+                    withFrameNanos { }
+                    val size = actionSize.value
+                    actions.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + clearance))
+                }
+            }
+            BitwardenExpandableSection(motion, Modifier.bringIntoViewRequester(actions)
+                .onSizeChanged { actionSize.value = it }) {
+                AccountActions(account, motion, expanded, onRun, onRemove)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SyncPhaseBadge(
+    phase: SyncPhase,
+    backup: Boolean,
+    motionEnabled: Boolean,
+    motion: MotionScheme,
+) {
+    val colors = MaterialTheme.colorScheme
+    val colorSpec = if (motionEnabled) motion.fastEffectsSpec<Color>() else snap()
+
+    val targetContainer = when (phase) {
+        SyncPhase.CURRENT -> colors.secondaryContainer
+        SyncPhase.RUNNING -> colors.primaryContainer
+        SyncPhase.PENDING -> colors.surfaceContainerHighest
+        SyncPhase.FAILED -> colors.errorContainer
+        SyncPhase.SIGN_IN -> colors.tertiaryContainer
+        SyncPhase.LOCKED -> colors.surfaceContainerHighest
+    }
+    val targetContent = when (phase) {
+        SyncPhase.CURRENT -> colors.onSecondaryContainer
+        SyncPhase.RUNNING -> colors.onPrimaryContainer
+        SyncPhase.PENDING -> colors.onSurfaceVariant
+        SyncPhase.FAILED -> colors.onErrorContainer
+        SyncPhase.SIGN_IN -> colors.onTertiaryContainer
+        SyncPhase.LOCKED -> colors.onSurface
+    }
+
+    val containerColor by animateColorAsState(
+        targetValue = targetContainer,
+        animationSpec = colorSpec,
+        label = "syncPhaseBadgeBg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = targetContent,
+        animationSpec = colorSpec,
+        label = "syncPhaseBadgeFg",
+    )
+
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        AnimatedContent(
+            targetState = phase,
+            transitionSpec = {
+                if (!motionEnabled) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                }
+            },
+            label = "syncPhaseBadgeSwap",
+        ) { targetPhase ->
+            val label = when (targetPhase) {
+                SyncPhase.CURRENT -> if (backup) "已备份" else "已同步"
+                SyncPhase.RUNNING -> if (backup) "备份中" else "同步中"
+                SyncPhase.PENDING -> if (backup) "待备份" else "待同步"
+                SyncPhase.FAILED -> if (backup) "备份失败" else "同步失败"
+                SyncPhase.SIGN_IN -> "需重新登录"
+                SyncPhase.LOCKED -> "已锁定"
+            }
+
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (targetPhase == SyncPhase.RUNNING) {
+                    ApprovalExpressiveSpinner(
+                        color = contentColor,
+                        modifier = Modifier.size(13.dp),
+                    )
+                } else {
+                    val icon = when (targetPhase) {
+                        SyncPhase.CURRENT -> if (backup) Icons.Rounded.CloudDone else Icons.Rounded.CheckCircle
+                        SyncPhase.PENDING -> Icons.Rounded.Schedule
+                        SyncPhase.FAILED -> Icons.Rounded.ErrorOutline
+                        SyncPhase.SIGN_IN -> Icons.Rounded.Key
+                        SyncPhase.LOCKED -> Icons.Rounded.Lock
+                        SyncPhase.RUNNING -> Icons.Rounded.Sync
+                    }
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EmptyAccountSyncStage() {
+    val colors = MaterialTheme.colorScheme
+    val providerChipContainer = if (colors.surface.luminance() > 0.5f) {
+        colors.surfaceContainerLowest
+    } else {
+        colors.surfaceContainerHigh
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        shape = RoundedCornerShape(30.dp),
+        color = colors.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(
+                modifier = Modifier.size(92.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    modifier = Modifier.size(92.dp),
+                    shape = MaterialShapes.Cookie7Sided.toShape(),
+                    color = colors.primaryContainer.copy(alpha = 0.55f),
+                ) {}
+                Surface(
+                    modifier = Modifier.size(58.dp),
+                    shape = MaterialShapes.Clover4Leaf.toShape(),
+                    color = colors.primaryContainer,
+                    contentColor = colors.onPrimaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudSync,
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "还没有连接账号",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "添加账号后，在这里查看密码库同步和备份状态。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Provider.entries.forEach { provider ->
+                    Surface(
+                        shape = RoundedCornerShape(100),
+                        color = providerChipContainer,
+                        contentColor = colors.onSurfaceVariant,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            ProviderIcon(
+                                provider = provider,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = provider.title,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddAccountFab(onAdd: () -> Unit) {
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val enabled = LocalApprovalMotionEnabled.current
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) .94f else 1f,
+        animationSpec = if (enabled) LocalApprovalMotion.current.fastSpatialSpec() else snap(),
+        label = "addAccountScale",
+    )
+    FloatingActionButton(
+        onClick = onAdd,
+        modifier = Modifier.testTag("add_account").graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
+        interactionSource = interactions,
+        shape = rememberExpressiveGroupedShape(0, 1, pressed, outer = 18.dp, pressedRadius = 12.dp),
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp, pressedElevation = 6.dp),
+    ) {
+        Icon(Icons.Rounded.Add, "添加账号", Modifier.size(26.dp))
+    }
+}

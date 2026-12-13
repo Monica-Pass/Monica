@@ -1,0 +1,54 @@
+package design.monica.details.accountsync
+
+import androidx.compose.foundation.Image
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import design.monica.details.R
+
+internal enum class Provider(val title: String) {
+    BITWARDEN("Bitwarden"), ONEDRIVE("OneDrive"), GOOGLE_DRIVE("Google Drive"), WEBDAV("WebDAV")
+}
+
+internal enum class SyncPhase { CURRENT, RUNNING, PENDING, FAILED, SIGN_IN, LOCKED }
+
+internal data class SyncAccount(
+    val id: String,
+    val provider: Provider,
+    val identity: String,
+    val target: String,
+    val backup: Boolean,
+    val phase: SyncPhase,
+    val lastSuccess: String?,
+    val issue: String? = null,
+) {
+    val canRun: Boolean get() = phase in setOf(SyncPhase.CURRENT, SyncPhase.PENDING, SyncPhase.FAILED)
+}
+
+internal data class LoginNotice(val account: String, val device: String, val count: Int)
+
+@Composable
+internal fun ProviderIcon(provider: Provider, modifier: Modifier = Modifier) {
+    val image = when (provider) {
+        Provider.BITWARDEN -> R.drawable.sync_bitwarden
+        Provider.ONEDRIVE -> R.drawable.sync_onedrive
+        Provider.GOOGLE_DRIVE -> R.drawable.sync_googledrive
+        Provider.WEBDAV -> null
+    }
+    if (image == null) {
+        Icon(Icons.Rounded.Dns, null, modifier, tint = MaterialTheme.colorScheme.primary)
+    } else {
+        Image(painterResource(image), null, modifier)
+    }
+}
+
+internal val demoAccounts = listOf(
+    SyncAccount("bw", Provider.BITWARDEN, "lin@example.com", "个人保险库", false, SyncPhase.CURRENT, "刚刚"),
+    SyncAccount("one", Provider.ONEDRIVE, "lin@outlook.example", "工作.kdbx", false, SyncPhase.PENDING, "8 分钟前"),
+    SyncAccount("drive", Provider.GOOGLE_DRIVE, "lin@studio.example", "家庭.mdbx", false, SyncPhase.CURRENT, "12 分钟前"),
+    SyncAccount("dav", Provider.WEBDAV, "nas.example.com", "Monica", true, SyncPhase.FAILED, "昨天 22:30", "无法连接服务器"),
+)
