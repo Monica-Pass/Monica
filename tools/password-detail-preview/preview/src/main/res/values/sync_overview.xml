@@ -9,8 +9,7 @@
     <string name="sync_overview_summary_synced">%1$d 个账号已同步</string>
     <string name="sync_overview_summary_accounts">%1$d 个账号</string>
 
-    <string name="sync_overview_login_request_single">登录请求</string>
-    <string name="sync_overview_login_request_multi">%1$d 条登录请求</string>
+    <string name="sync_overview_login_request_multi">%1$s 登录请求 × %2$d</string>
     <string name="sync_overview_review_action">查看</string>
     <string name="sync_overview_review_cd">查看登录请求</string>
 

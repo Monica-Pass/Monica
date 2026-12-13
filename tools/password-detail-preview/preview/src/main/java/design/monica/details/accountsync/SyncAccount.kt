@@ -8,7 +8,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import design.monica.details.R
+import design.monica.details.approvaldesign.ApprovalService
+import design.monica.details.approvaldesign.ApprovalSteamIcon
 
 internal enum class Provider(val title: String) {
     BITWARDEN("Bitwarden"), ONEDRIVE("OneDrive"), GOOGLE_DRIVE("Google Drive"), WEBDAV("WebDAV")
@@ -59,7 +62,21 @@ internal data class SyncAccount(
     }
 }
 
-internal data class LoginNotice(val account: String, val device: String, val count: Int)
+internal data class LoginNotice(val service: ApprovalService, val account: String, val device: String, val count: Int) {
+    val tag get() = if (service == ApprovalService.STEAM) "review_steam" else "review_login"
+
+    @Composable
+    fun title() = if (count == 1) stringResource(R.string.sync_dock_request, service.labelZh)
+        else stringResource(R.string.sync_overview_login_request_multi, service.labelZh, count)
+}
+
+@Composable
+internal fun LoginServiceIcon(service: ApprovalService, modifier: Modifier) {
+    when (service) {
+        ApprovalService.BITWARDEN -> ProviderIcon(Provider.BITWARDEN, modifier)
+        ApprovalService.STEAM -> Icon(ApprovalSteamIcon, null, modifier)
+    }
+}
 
 @Composable
 internal fun ProviderIcon(provider: Provider, modifier: Modifier = Modifier) {

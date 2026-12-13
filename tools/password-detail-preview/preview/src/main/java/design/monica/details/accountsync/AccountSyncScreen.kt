@@ -46,9 +46,9 @@ private val FabClearance = 88.dp
 @Composable
 internal fun AccountSyncScreen(
     accounts: List<SyncAccount>,
-    request: LoginNotice?,
+    notices: List<LoginNotice>,
     onBack: () -> Unit,
-    onReview: () -> Unit,
+    onReview: (ApprovalService) -> Unit,
     onSyncAll: () -> Unit,
     onAdd: () -> Unit,
     openId: String?,
@@ -80,16 +80,18 @@ internal fun AccountSyncScreen(
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             }
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 14.dp)) {
-                AnimatedContent(
-                    targetState = request,
-                    transitionSpec = {
-                        if (enabled) (expandVertically(motion.defaultSpatialSpec(), Alignment.Top) togetherWith
-                            shrinkVertically(motion.defaultSpatialSpec(), Alignment.Top)).using(null)
-                        else EnterTransition.None togetherWith ExitTransition.None
-                    }, label = "loginNotice",
-                ) { notice ->
-                    if (notice != null) Column(Modifier.padding(top = 6.dp, bottom = 4.dp)) {
-                        LoginNoticeBanner(notice, enabled, onReview)
+                ApprovalService.entries.forEach { service ->
+                    AnimatedContent(
+                        targetState = notices.find { it.service == service },
+                        transitionSpec = {
+                            if (enabled) (expandVertically(motion.defaultSpatialSpec(), Alignment.Top) togetherWith
+                                shrinkVertically(motion.defaultSpatialSpec(), Alignment.Top)).using(null)
+                            else EnterTransition.None togetherWith ExitTransition.None
+                        }, label = "loginNotice",
+                    ) { notice ->
+                        if (notice != null) Column(Modifier.padding(top = 4.dp)) {
+                            LoginNoticeBanner(notice, enabled) { onReview(service) }
+                        }
                     }
                 }
                 if (accounts.isEmpty()) EmptyAccountSyncStage()
@@ -156,7 +158,7 @@ private fun LoginNoticeBanner(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("review_login")
+            .testTag(notice.tag)
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -170,10 +172,9 @@ private fun LoginNoticeBanner(
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ApprovalShapedBadge(Icons.Rounded.VerifiedUser, MaterialShapes.SoftBurst,
-                colors.tertiary, colors.onTertiary, size = 40.dp)
+            LoginServiceIcon(notice.service, Modifier.size(32.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (notice.count == 1) "Bitwarden 登录请求" else "${notice.count} 条 Bitwarden 登录请求",
+                Text(notice.title(),
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(if (notice.count == 1) notice.device else notice.account, style = MaterialTheme.typography.bodySmall)
             }

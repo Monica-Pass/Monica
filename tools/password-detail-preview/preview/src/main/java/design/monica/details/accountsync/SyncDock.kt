@@ -12,7 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,8 +28,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -47,14 +45,14 @@ internal fun syncDockEntry() = PreviewSettingDefinition(
     id = "account_sync", category = PreviewSettingCategory.DATA_MANAGEMENT,
     title = stringResource(R.string.sync_dock_title), summary = stringResource(R.string.sync_dock_search),
     path = listOf(PreviewSettingCategory.DATA_MANAGEMENT.title), route = "account_sync",
-    icon = Icons.Rounded.CloudSync, keywords = "account sync Bitwarden Google Drive OneDrive WebDAV",
+    icon = Icons.Rounded.CloudSync, keywords = "account sync Bitwarden Steam Google Drive OneDrive WebDAV",
 )
 
 @Composable
 internal fun BoxScope.SyncDock(
-    accounts: List<SyncAccount>, notice: LoginNotice?, searching: Boolean, searchProgress: Float,
+    accounts: List<SyncAccount>, notices: List<LoginNotice>, searching: Boolean, searchProgress: Float,
     bottom: Dp, search: @Composable (Modifier) -> Unit,
-    onManage: (String?) -> Unit, onReview: () -> Unit, onSyncAll: () -> Unit,
+    onManage: (String?) -> Unit, onReview: (ApprovalService) -> Unit, onSyncAll: () -> Unit,
 ) {
     val enabled = LocalApprovalMotionEnabled.current
     val density = LocalDensity.current
@@ -66,6 +64,7 @@ internal fun BoxScope.SyncDock(
     val scroll = rememberScrollState()
     fun settle(open: Boolean, velocity: Float = 0f) {
         settling?.cancel()
+        if (!open && scroll.value != 0) scope.launch { scroll.scrollTo(0) }
         expanded = open
         dragging = false
         val target = if (open) 1f else 0f
@@ -78,24 +77,24 @@ internal fun BoxScope.SyncDock(
     val p = progress.coerceIn(0f, 1f)
     val active = expanded || dragging || p > 0f
     BackHandler(active) { settle(false) }
-    var previousCount by remember { mutableIntStateOf(notice?.count ?: 0) }
-    var showEvent by remember { mutableStateOf(false) }
+    val count = notices.sumOf { it.count }
+    var previous by remember { mutableStateOf(notices) }
+    var event by remember { mutableStateOf<LoginNotice?>(null) }
     val searchActive = searching || searchProgress > .001f
-    LaunchedEffect(notice?.count, searchActive, active) {
-        val count = notice?.count ?: 0
-        showEvent = false
+    LaunchedEffect(notices, searchActive, active) {
+        event = null
         if (searchActive) return@LaunchedEffect
-        val arrived = count > previousCount
-        previousCount = count
-        if (arrived && !active) {
-            showEvent = true
+        val incoming = notices.lastOrNull { item ->
+            item.count > (previous.find { it.service == item.service }?.count ?: 0)
+        }
+        previous = notices
+        if (incoming != null && !active) {
+            event = incoming
             delay(4000)
-            showEvent = false
+            event = null
         }
     }
-    val reveal by animateFloatAsState(if (showEvent) 1f else 0f,
-        if (enabled) spring(.72f, 340f) else snap(), label = "incomingRequest")
-    val badgeScale by animateFloatAsState(if (notice != null) 1f else 0f,
+    val badgeScale by animateFloatAsState(if (count > 0) 1f else 0f,
         if (enabled) spring(.72f, 340f) else snap(), label = "dockBadge")
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
@@ -120,12 +119,12 @@ internal fun BoxScope.SyncDock(
     BoxWithConstraints(Modifier.align(Alignment.BottomEnd).padding(bottom = bottom).fillMaxWidth()
         .padding(horizontal = 16.dp), contentAlignment = Alignment.BottomEnd) {
         val maxPanelWidth = maxWidth.coerceAtMost(440.dp)
-        val limit = maxHeight * .56f
+        val limit = maxHeight * if (density.fontScale > 1.2f) .7f else .56f
         val font = density.fontScale.coerceIn(1f, 1.6f)
         val gap = 66.dp
-        val compact = (66.dp + 76.dp * font + if (notice != null) 26.dp else 0.dp).coerceAtMost(maxPanelWidth - gap)
+        val compact = (66.dp + 76.dp * font + if (count > 0) 26.dp else 0.dp).coerceAtMost(maxPanelWidth - gap)
         val extended = (compact + 78.dp * font).coerceAtMost(maxPanelWidth - gap)
-        val restingWidth by animateDpAsState(if (showEvent) extended else compact,
+        val restingWidth by animateDpAsState(if (event != null) extended else compact,
             if (enabled) spring(.72f, 340f) else snap(), label = "dockWidth")
         var contentHeight by remember { mutableStateOf(214.dp) }
         val targetHeight by animateDpAsState(contentHeight, if (enabled) spring(.9f, 500f) else snap(), label = "overviewHeight")
@@ -174,53 +173,37 @@ internal fun BoxScope.SyncDock(
                 clip = true
             }.background(lerp(colors.secondaryContainer, colors.surfaceContainerHigh, p))
             .then(gesture).testTag("sync_dock")) {
-            if (p > 0f) {
-                // Measure at the final width throughout the gesture. The shell reveals the rows
-                // without reflowing text or scaling its glyphs at every pointer event.
-                Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
-                    .width(maxPanelWidth).heightIn(max = limit).onSizeChanged {
-                        contentHeight = with(density) { it.height.toDp() }
-                    }.verticalScroll(scroll, enabled = expanded && scroll.maxValue > 0)
-                    .testTag("sync_overview")) {
-                    SyncOverviewContent(accounts, notice, p, onManage, onReview, onSyncAll) { settle(false) }
-                }
+            // Keep one header mounted at the panel's final measure width. The shell clips the
+            // body while the title and emblem move with its top edge, even when reversing.
+            Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
+                .width(maxPanelWidth).heightIn(max = limit).onSizeChanged {
+                    contentHeight = with(density) { it.height.toDp() }
+                }.verticalScroll(scroll, enabled = expanded && scroll.maxValue > 0)
+                .then(if (p > 0f) Modifier.testTag("sync_overview") else Modifier.clearAndSetSemantics {})) {
+                val titleSpace = restingWidth - 52.dp - (if (count > 0) 42.dp else 15.dp)
+                SyncOverviewContent(accounts, notices, p, event, titleSpace, onManage, onReview, onSyncAll) { settle(false) }
             }
-            if (p < .25f) {
-                Row(Modifier.fillMaxWidth().height(56.dp).graphicsLayer { alpha = ((.25f - p) / .13f).coerceIn(0f, 1f) }
-                    .semantics { expand(expandLabel) { settle(true); true } }
+            if (p < .4f) {
+                val label = event?.title() ?: stringResource(R.string.sync_dock_title)
+                val description = stringResource(R.string.sync_dock_count, count)
+                Box(Modifier.fillMaxWidth().height(56.dp)
+                    .semantics {
+                        contentDescription = label
+                        if (count > 0) stateDescription = description
+                        expand(expandLabel) { settle(true); true }
+                    }
                     .clickable(interactions, ripple(), enabled = !searching, role = Role.Button,
-                        onClick = { if (showEvent && notice != null) onReview() else onManage(null) })
-                    .padding(start = 10.dp, end = 13.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    DockEmblem(reveal, p, accounts.any { it.busy })
-                    val requestLabel = reveal > .6f
-                    val labelAlpha = if (requestLabel) (reveal - .6f) / .4f else 1f - reveal / .6f
-                    Text(stringResource(if (requestLabel) R.string.sync_dock_request else R.string.sync_dock_title),
-                        Modifier.weight(1f).graphicsLayer { alpha = labelAlpha.coerceIn(0f, 1f) },
-                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
-                        color = colors.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (notice != null) {
-                        val description = stringResource(R.string.sync_dock_count, notice.count)
-                        Badge(Modifier.graphicsLayer { scaleX = badgeScale; scaleY = badgeScale }
-                            .clearAndSetSemantics { contentDescription = description },
-                            containerColor = colors.primary, contentColor = colors.onPrimary) { Text(notice.count.toString()) }
+                        onClick = { event?.let { onReview(it.service) } ?: onManage(null) })
+                    .padding(end = 13.dp), contentAlignment = Alignment.CenterEnd) {
+                    if (count > 0) {
+                        Badge(Modifier.graphicsLayer {
+                            scaleX = badgeScale * (1f - p * 2.5f)
+                            scaleY = scaleX
+                        }.clearAndSetSemantics {}, containerColor = colors.primary,
+                            contentColor = colors.onPrimary) { Text(count.toString()) }
                     }
                 }
             }
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun DockEmblem(reveal: Float, progress: Float, syncing: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    if (syncing) ApprovalExpressiveSpinner(colors.primary, Modifier.size(35.dp))
-    else ApprovalProgressMorphBadge(
-        icon = if (reveal > .45f) Icons.Rounded.Shield else Icons.Rounded.Person,
-        fromPolygon = MaterialShapes.Cookie7Sided, toPolygon = MaterialShapes.Sunny,
-        progress = (reveal + progress * 3f).coerceIn(0f, 1f),
-        containerColor = colors.primary, contentColor = colors.onPrimary,
-        size = 35.dp, iconSize = 20.dp, maxRotationDeg = if (LocalApprovalMotionEnabled.current) 48f else 0f,
-    )
 }

@@ -2,7 +2,11 @@
     <string name="expand">展开</string>
     <string name="collapse">收起</string>
     <string name="sync_dock_title">账号与同步</string>
-    <string name="sync_dock_request">Bitwarden 登录请求</string>
+    <string name="sync_dock_request">%1$s 登录请求</string>
+    <string name="sync_steam_approved">已批准 Steam 登录</string>
+    <string name="sync_steam_denied">已拒绝 Steam 登录</string>
+    <string name="sync_steam_simulated">仅模拟此操作，未向 Steam 发送请求。</string>
+    <string name="sync_steam_qr">二维码登录</string>
     <string name="sync_dock_show">展开同步概览</string>
     <string name="sync_dock_count">%1$d 个登录请求</string>
     <string name="sync_dock_search">登录批准、云端同步与备份</string>

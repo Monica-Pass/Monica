@@ -18,8 +18,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
@@ -62,12 +61,14 @@ import androidx.compose.material3.ripple
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -87,6 +88,8 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import design.monica.details.R
+import design.monica.details.approvaldesign.ApprovalSteamIcon
+import design.monica.details.approvaldesign.ApprovalService
 import design.monica.details.approvaldesign.ApprovalExpressiveSpinner
 import design.monica.details.approvaldesign.ApprovalMorphingPolygonShape
 import design.monica.details.approvaldesign.LocalApprovalMotion
@@ -105,16 +108,18 @@ private val ActionHeight = 48.dp
 @Composable
 internal fun SyncOverviewContent(
     accounts: List<SyncAccount>,
-    notice: LoginNotice?,
+    notices: List<LoginNotice>,
     progress: Float,
+    event: LoginNotice?,
+    compactTitleWidth: Dp,
     onManage: (String?) -> Unit,
-    onReview: () -> Unit,
+    onReview: (ApprovalService) -> Unit,
     onSyncAll: () -> Unit,
     onCollapse: () -> Unit,
 ) {
     val motionEnabled = LocalApprovalMotionEnabled.current
     val clampedProgress = progress.coerceIn(0f, 1f)
-    val snapshot = remember(accounts, notice) { buildOverviewSnapshot(accounts, notice) }
+    val snapshot = remember(accounts, notices.size) { buildOverviewSnapshot(accounts, notices.size) }
 
     Column(
         modifier = Modifier
@@ -124,13 +129,23 @@ internal fun SyncOverviewContent(
     ) {
         OverviewHeader(
             snapshot = snapshot,
+            requestCount = notices.sumOf { it.count },
+            event = event,
+            compactTitleWidth = compactTitleWidth,
             progress = clampedProgress,
             motionEnabled = motionEnabled,
             onCollapse = onCollapse,
         )
 
-        if (notice != null) {
-            LoginNoticeCard(notice, stageProgress(clampedProgress, .14f, .78f), motionEnabled, onReview)
+        if (notices.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+                notices.forEachIndexed { index, notice ->
+                    key(notice.service) {
+                        LoginNoticeCard(notice, stageProgress(progress, .14f, .78f), motionEnabled,
+                            first = index == 0, last = index == notices.lastIndex) { onReview(notice.service) }
+                    }
+                }
+            }
         }
         if (snapshot.visibleAccounts.isNotEmpty()) {
             AccountOverviewGroup(snapshot, clampedProgress, motionEnabled, onManage)
@@ -150,14 +165,18 @@ internal fun SyncOverviewContent(
 @Composable
 private fun OverviewHeader(
     snapshot: OverviewSnapshot,
+    requestCount: Int,
+    event: LoginNotice?,
+    compactTitleWidth: Dp,
     progress: Float,
     motionEnabled: Boolean,
     onCollapse: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val motion = LocalApprovalMotion.current
-    val stage = stageProgress(progress, start = 0.16f, end = 0.36f)
-    val summaryText = resolveSummaryText(snapshot)
+    val stage = stageProgress(progress, start = .14f, end = .52f)
+    val summaryText = if (requestCount > 0) stringResource(R.string.sync_dock_count, requestCount)
+        else resolveSummaryText(snapshot)
     val summaryColor by animateColorAsState(
         targetValue = when (snapshot.tone) {
             OverviewTone.LOGIN_REQUEST -> colors.tertiary
@@ -171,38 +190,39 @@ private fun OverviewHeader(
         label = "overviewSummaryColor",
     )
 
+    // Only the secondary line and chevron enter. Keep the title at full opacity,
+    // laid out at its final font size, and transform around its leading edge.
+    val compact = 1f - progress
+    val typography = MaterialTheme.typography
+    val smallScale = typography.labelLarge.fontSize.value / typography.titleMedium.fontSize.value
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                alpha = stage
-                if (motionEnabled) {
-                    translationY = (1f - stage) * 6.dp.toPx()
-                }
-            },
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        OverviewHeroBadge(
-            tone = snapshot.tone,
-            progress = progress,
-            motionEnabled = motionEnabled,
-        )
-
+        OverviewHeroBadge(snapshot.tone, progress, motionEnabled, event)
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             Text(
-                text = stringResource(R.string.sync_dock_title),
-                style = MaterialTheme.typography.titleMedium,
+                text = event?.title() ?: stringResource(R.string.sync_dock_title),
+                style = typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = colors.onSurface,
+                color = lerp(colors.onSecondaryContainer, colors.onSurface, progress),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.testTag("sync_shared_title").graphicsLayer {
+                    transformOrigin = TransformOrigin(0f, .5f)
+                    val fit = (compactTitleWidth.toPx() / size.width.coerceAtLeast(1f)).coerceIn(0f, smallScale)
+                    scaleX = 1f - compact * (1f - fit)
+                    scaleY = scaleX
+                    translationX = -10.dp.toPx() * compact
+                    translationY = (14.dp.toPx() - size.height / 2f) * compact
+                }.semantics { heading() },
             )
             AnimatedContent(
+                modifier = Modifier.graphicsLayer { alpha = stage },
                 targetState = summaryText,
                 transitionSpec = {
                     if (motionEnabled) {
@@ -223,11 +243,9 @@ private fun OverviewHeader(
             }
         }
 
-        CollapseIconButton(
-            progress = progress,
-            motionEnabled = motionEnabled,
-            onCollapse = onCollapse,
-        )
+        Box(Modifier.graphicsLayer { scaleX = stage; scaleY = stage }) {
+            CollapseIconButton(progress, motionEnabled, onCollapse)
+        }
     }
 }
 
@@ -236,6 +254,7 @@ private fun OverviewHeroBadge(
     tone: OverviewTone,
     progress: Float,
     motionEnabled: Boolean,
+    event: LoginNotice?,
 ) {
     val colors = MaterialTheme.colorScheme
     val motion = LocalApprovalMotion.current
@@ -277,42 +296,33 @@ private fun OverviewHeroBadge(
     val content by animateColorAsState(targetContent, colorSpec, label = "heroBadgeFg")
 
     val morph = remember(targetPolygon) { Morph(MaterialShapes.Cookie7Sided, targetPolygon) }
-    val morphFraction = if (motionEnabled) {
-        FastOutSlowInEasing.transform(progress.coerceIn(0f, 1f))
-    } else {
-        1f
-    }
-
+    val morphFraction = if (motionEnabled) FastOutSlowInEasing.transform(progress) else progress
     // Read the clock only in the shape layer. The icon and text stay still.
-    val spin = if (motionEnabled) {
-        rememberInfiniteTransition(label = "overviewEmblem").animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)),
-            label = "overviewEmblemAngle",
-        )
-    } else null
+    val spin = remember { androidx.compose.animation.core.Animatable(0f) }
+    val rotating = motionEnabled && progress > 0f
+    LaunchedEffect(rotating) {
+        // Pause at the current angle when closed, including midway through a turn.
+        while (rotating) {
+            spin.animateTo(360f, tween(((360f - spin.value) * 12000f / 360f).toInt(), easing = LinearEasing))
+            spin.snapTo(0f)
+        }
+    }
     val outline = remember(morph, morphFraction) { ApprovalMorphingPolygonShape(morph, morphFraction) }
 
-    Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(38.dp).graphicsLayer {
+        val compact = 1f - progress
+        translationX = -5.5.dp.toPx() * compact
+        translationY = -5.dp.toPx() * compact
+        scaleX = 1f - 3f / 38f * compact
+        scaleY = scaleX
+    }, contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize().graphicsLayer {
-            rotationZ = if (spin == null) 0f else 144f * progress + spin.value
-        }.background(container, outline))
-        AnimatedContent(
-            targetState = tone,
-            transitionSpec = {
-                if (motionEnabled) {
-                    (scaleIn(motion.fastSpatialSpec(), initialScale = 0.72f) +
-                        fadeIn(motion.fastEffectsSpec())) togetherWith
-                        (scaleOut(motion.fastSpatialSpec(), targetScale = 0.72f) +
-                            fadeOut(motion.fastEffectsSpec()))
-                } else {
-                    EnterTransition.None togetherWith ExitTransition.None
-                }
-            },
-            label = "heroBadgeIcon",
-        ) { currentTone ->
-            val currentIcon = when (currentTone) {
+            rotationZ = if (motionEnabled) 144f * progress + spin.value else 0f
+        }.background(lerp(colors.primary, container, morphFraction), outline))
+        val currentIcon = when {
+            event?.service == ApprovalService.STEAM -> ApprovalSteamIcon
+            event == null && progress < .36f && tone != OverviewTone.RUNNING -> Icons.Rounded.Person
+            else -> when (tone) {
                 OverviewTone.LOGIN_REQUEST -> Icons.Rounded.VerifiedUser
                 OverviewTone.ATTENTION -> Icons.Rounded.SyncProblem
                 OverviewTone.RUNNING -> Icons.Rounded.Sync
@@ -320,13 +330,8 @@ private fun OverviewHeroBadge(
                 OverviewTone.SYNCED -> Icons.Rounded.CloudDone
                 OverviewTone.EMPTY -> Icons.Rounded.CloudQueue
             }
-            Icon(
-                imageVector = currentIcon,
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(19.dp),
-            )
         }
+        Icon(currentIcon, null, Modifier.size(20.dp), tint = lerp(colors.onPrimary, content, morphFraction))
     }
 }
 
@@ -395,6 +400,8 @@ private fun LoginNoticeCard(
     notice: LoginNotice,
     stage: Float,
     motionEnabled: Boolean,
+    first: Boolean,
+    last: Boolean,
     onReview: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -411,20 +418,18 @@ private fun LoginNoticeCard(
         animationSpec = if (motionEnabled) motion.fastSpatialSpec() else snap(),
         label = "overviewNoticeScale",
     )
-    val shape = RoundedCornerShape(corner)
-
-    val title = if (notice.count <= 1) {
-        stringResource(R.string.sync_overview_login_request_single)
-    } else {
-        stringResource(R.string.sync_overview_login_request_multi, notice.count)
-    }
+    val top = if (first) corner else GroupInnerRadius
+    val bottom = if (last) corner else GroupInnerRadius
+    val shape = RoundedCornerShape(top, top, bottom, bottom)
+    val title = notice.title()
     val detail = if (notice.count <= 1) notice.device else notice.account
     val reviewCd = stringResource(R.string.sync_overview_review_cd)
+    val largeText = LocalDensity.current.fontScale > 1.2f
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("overview_review_login")
+            .testTag("overview_${notice.tag}")
             .graphicsLayer {
                 alpha = stage
                 val entryScale = if (motionEnabled) 0.94f + 0.06f * stage else 1f
@@ -453,7 +458,7 @@ private fun LoginNoticeCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ProviderIcon(Provider.BITWARDEN, Modifier.size(30.dp))
+            LoginServiceIcon(notice.service, Modifier.size(28.dp))
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -463,19 +468,21 @@ private fun LoginNoticeCard(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = if (largeText) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onTertiaryContainer.copy(alpha = 0.84f),
-                    maxLines = if (LocalDensity.current.fontScale > 1.2f) 2 else 1,
+                    maxLines = if (largeText) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Surface(
+            if (largeText) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(18.dp))
+            } else Surface(
                 shape = CircleShape,
                 color = colors.tertiary,
                 contentColor = colors.onTertiary,
@@ -1007,11 +1014,11 @@ private data class OverviewSnapshot(
 
 private fun buildOverviewSnapshot(
     accounts: List<SyncAccount>,
-    notice: LoginNotice?,
+    noticeGroups: Int,
 ): OverviewSnapshot {
     // Surface exceptions only. Healthy accounts are already covered by the header.
     val visible = accounts.filter { it.needsLogin || it.attentionTarget?.phase != SyncPhase.CURRENT }
-        .sortedBy(::accountPriority).take(2)
+        .sortedBy(::accountPriority).take(if (noticeGroups > 1) 1 else 2)
 
     val duplicateProviders = accounts
         .groupingBy { it.provider }
@@ -1047,7 +1054,7 @@ private fun buildOverviewSnapshot(
     val canSyncAll = !vaultSyncRunning && signedInVaults.any { it.canRun }
 
     val tone = when {
-        notice != null -> OverviewTone.LOGIN_REQUEST
+        noticeGroups > 0 -> OverviewTone.LOGIN_REQUEST
         accounts.isEmpty() -> OverviewTone.EMPTY
         attentionAccounts > 0 -> OverviewTone.ATTENTION
         runningAccounts > 0 -> OverviewTone.RUNNING

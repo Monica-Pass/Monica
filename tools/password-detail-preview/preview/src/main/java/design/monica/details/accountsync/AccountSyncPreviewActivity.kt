@@ -15,9 +15,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.Density
+import design.monica.details.R
 import design.monica.details.approvaldesign.*
 import design.monica.details.settings.*
 import kotlinx.coroutines.delay
@@ -81,16 +83,24 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
         mutableStateOf(fixture.copy(
             account = fixture.account.copy(email = approvalOwner.identity),
             requests = when (fixtureName) {
-                "dock", "empty", "current" -> emptyList()
+                "dock", "empty", "current", "steam" -> emptyList()
                 "multiple" -> fixture.requests
                 else -> fixture.requests.take(1)
             },
         ))
     }
-    var review by remember { mutableStateOf(false) }
+    var steam by remember {
+        val fixture = ApprovalDesignFixtures.steamStateFor(ApprovalScenario.LIST, System.currentTimeMillis())
+        mutableStateOf(fixture.copy(pendingLogins = when (fixtureName) {
+            "steam", "both" -> fixture.pendingLogins.takeLast(1)
+            "multiple" -> fixture.pendingLogins
+            else -> emptyList()
+        }))
+    }
+    var review by remember { mutableStateOf<ApprovalService?>(null) }
     var session by remember { mutableIntStateOf(0) }
     var step by remember { mutableStateOf<ApprovalSheetStep>(ApprovalSheetStep.ListStep) }
-    // Inject one local event so both the idle and incoming states are reachable without a server.
+    // Stagger local events so both providers can be previewed without a server.
     LaunchedEffect(scenario) {
         if (scenario != "dock") return@LaunchedEffect
         delay(4000)
@@ -98,15 +108,23 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
             val incoming = ApprovalDesignFixtures.bitwardenStateFor(ApprovalScenario.LIST, System.currentTimeMillis())
             approval = approval.copy(requests = incoming.requests.take(1))
         }
+        delay(6000)
+        val incoming = ApprovalDesignFixtures.steamStateFor(ApprovalScenario.LIST, System.currentTimeMillis())
+        steam = steam.copy(pendingLogins = incoming.pendingLogins.takeLast(1))
     }
     LaunchedEffect(approval.requests) {
         val expiry = approval.requests.minOfOrNull { it.expiresAtMs } ?: return@LaunchedEffect
         delay((expiry - System.currentTimeMillis()).coerceAtLeast(1L))
         approval = approval.copy(requests = approval.requests.filter { it.expiresAtMs > System.currentTimeMillis() })
     }
-    val notice = approval.requests.firstOrNull()?.let {
-        LoginNotice(approval.account.email, it.device, approval.requests.size)
-    }
+    val notices = listOfNotNull(
+        approval.requests.firstOrNull()?.let {
+            LoginNotice(ApprovalService.BITWARDEN, approval.account.email, it.device, approval.requests.size)
+        },
+        steam.pendingLogins.firstOrNull()?.let {
+            LoginNotice(ApprovalService.STEAM, steam.account.accountName, it.deviceName, steam.pendingLogins.size)
+        },
+    )
 
     fun updateAccount(id: String, change: (SyncAccount) -> SyncAccount) {
         val index = accounts.indexOfFirst { it.id == id }
@@ -131,11 +149,14 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
         }
     }
 
-    fun openRequests() {
-        val active = approval.requests.filter { it.expiresAtMs > System.currentTimeMillis() }
-        step = active.singleOrNull()?.let { ApprovalSheetStep.BitwardenReview(it.id) } ?: ApprovalSheetStep.ListStep
+    fun openRequests(service: ApprovalService) {
+        step = when (service) {
+            ApprovalService.BITWARDEN -> approval.requests.filter { it.expiresAtMs > System.currentTimeMillis() }
+                .singleOrNull()?.let { ApprovalSheetStep.BitwardenReview(it.id) }
+            ApprovalService.STEAM -> steam.pendingLogins.singleOrNull()?.let { ApprovalSheetStep.SteamReview(it.id) }
+        } ?: ApprovalSheetStep.ListStep
         session++
-        review = true
+        review = service
     }
 
     fun syncAll() {
@@ -159,7 +180,7 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
     }, label = "settingsAccounts") { showAccounts ->
         if (showAccounts) {
             AccountSyncScreen(
-                accounts = accounts.toList(), request = notice, onBack = ::leaveAccounts,
+                accounts = accounts.toList(), notices = notices, onBack = ::leaveAccounts,
                 onReview = ::openRequests, openId = openId, onExpand = { openId = it },
                 onSyncAll = ::syncAll, onAdd = { adding = true }, onRun = ::runTarget,
                 onConfigure = { configuring = it.id },
@@ -173,7 +194,7 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
                 callbacks = SettingsPreviewCallbacks(onOpenSetting = { if (it == entry.id) managing = true }),
                 extraEntry = entry,
             ) { searching, progress, bottom, search ->
-                SyncDock(accounts.toList(), notice, searching, progress, bottom, search,
+                SyncDock(accounts.toList(), notices, searching, progress, bottom, search,
                     onManage = { accountId ->
                         openId = accountId
                         managing = true
@@ -215,8 +236,8 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
         }
     }
     BitwardenLoginApprovalBottomSheet(
-        visible = review, sessionKey = session, state = approval, step = step,
-        onStepChange = { step = it }, onDismiss = { review = false },
+        visible = review == ApprovalService.BITWARDEN, sessionKey = session, state = approval, step = step,
+        onStepChange = { step = it }, onDismiss = { review = null },
         onRefresh = {
             approval = approval.copy(busy = true)
             scope.launch {
@@ -237,5 +258,35 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
                 ))
             }
         },
+    )
+    var tab by remember(session) { mutableStateOf(SteamListTab.PENDING) }
+    var qr by remember(session) { mutableStateOf("") }
+    val approved = stringResource(R.string.sync_steam_approved)
+    val denied = stringResource(R.string.sync_steam_denied)
+    val simulated = stringResource(R.string.sync_steam_simulated)
+    val qrLabel = stringResource(R.string.sync_steam_qr)
+    fun finishSteam(approve: Boolean, detail: String) {
+        step = ApprovalSheetStep.Outcome(ApprovalOutcomeUi(
+            service = ApprovalService.STEAM, approved = approve, title = if (approve) approved else denied,
+            subtitle = simulated, accountLabel = steam.account.accountName, detailSummary = detail,
+            timestampLabel = formatShortClock(System.currentTimeMillis()),
+        ))
+    }
+    SteamLoginApprovalBottomSheet(
+        visible = review == ApprovalService.STEAM, sessionKey = session, state = steam, step = step,
+        activeTab = tab, qrInput = qr, onSelectTab = { tab = it }, onQrInputChange = { qr = it },
+        onFillSampleQr = { qr = ApprovalDesignFixtures.SAMPLE_STEAM_QR_URL },
+        onDismiss = { review = null; qr = "" }, onStepChange = { step = it },
+        onRefresh = {
+            steam = steam.copy(busy = true)
+            scope.launch { delay(450); steam = steam.copy(busy = false) }
+        },
+        onRespondPending = { login, approve ->
+            if (login in steam.pendingLogins && !steam.busy && steam.account.canApproveLogins) {
+                steam = steam.copy(pendingLogins = steam.pendingLogins - login)
+                finishSteam(approve, login.deviceName)
+            }
+        },
+        onRespondQr = { _, approve -> qr = ""; finishSteam(approve, qrLabel) },
     )
 }
