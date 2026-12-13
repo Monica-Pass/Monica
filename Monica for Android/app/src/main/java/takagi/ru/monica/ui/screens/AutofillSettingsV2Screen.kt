@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DoNotDisturb
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Input
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Keyboard
@@ -80,6 +81,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,6 +112,8 @@ import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.isUsable
 import takagi.ru.monica.passkey.MonicaCredentialProviderService
+import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.components.AppIcon
 import takagi.ru.monica.ui.components.AppInfo
 import takagi.ru.monica.ui.components.MonicaExpandableContent
@@ -117,15 +121,47 @@ import takagi.ru.monica.ui.components.MonicaModalBottomSheet
 import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.ui.components.loadInstalledApps
 import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
+import takagi.ru.monica.ui.navigation.MonicaPageContent
+import takagi.ru.monica.utils.DeviceUtils
 import takagi.ru.monica.utils.SettingsManager
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AutofillSettingsV2Screen(
     onNavigateBack: () -> Unit,
     onNavigateToBlockedFields: () -> Unit,
     onNavigateToSaveBlockedTargets: () -> Unit,
+    isHyperOs: Boolean = remember { DeviceUtils.isHyperOS() },
+) {
+    if (!isHyperOs) {
+        AutofillSettingsContent(onNavigateBack, onNavigateToBlockedFields, onNavigateToSaveBlockedTargets, null)
+        return
+    }
+
+    // Restore the autofill list position, never the authorization for a developer page.
+    val saved = rememberSaveableStateHolder()
+    val generation by SecurityManager.dataReadGeneration.collectAsState()
+    var showCompatibility by remember(generation) { mutableStateOf(false) }
+    MonicaPageContent(showCompatibility, animate = !LocalReduceAnimations.current) {
+        if (showCompatibility) {
+            HyperOsCompatibilitySettingsScreen(onNavigateBack = { showCompatibility = false })
+        } else {
+            saved.SaveableStateProvider("autofill") {
+                AutofillSettingsContent(onNavigateBack, onNavigateToBlockedFields, onNavigateToSaveBlockedTargets) {
+                    showCompatibility = true
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AutofillSettingsContent(
+    onNavigateBack: () -> Unit,
+    onNavigateToBlockedFields: () -> Unit,
+    onNavigateToSaveBlockedTargets: () -> Unit,
+    onOpenHyperOs: (() -> Unit)?,
 ) {
     var showDefaultManager by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -149,6 +185,7 @@ fun AutofillSettingsV2Screen(
     }
     val imeKeyboardOptions by preferences.imeKeyboardOptions.collectAsState(initial = takagi.ru.monica.ime.ImeKeyboardOptions())
     val appSettings by settingsManager.settingsFlow.collectAsState(initial = AppSettings())
+    val openCompatibility = onOpenHyperOs?.let { rememberDeveloperSettingsAccess(appSettings, it) }
     val autofillAuthRequired = appSettings.autofillAuthRequired
     val strictMode by preferences.isBitwardenStrictModeEnabled.collectAsState(initial = true)
     val subdomainMatch by preferences.isBitwardenSubdomainMatchEnabled.collectAsState(initial = true)
@@ -310,11 +347,12 @@ fun AutofillSettingsV2Screen(
                     title = stringResource(R.string.autofill_system_settings_title),
                     icon = Icons.Outlined.Settings,
                     tone = AutofillSectionTone.PRIMARY,
-                    containedSettingTitleRes = setOf(
-                        Setting.AUTOFILL_V2_SET_SYSTEM_SERVICE.titleRes,
-                        Setting.DEFAULT_MANAGER_TITLE.titleRes,
-                        Setting.AUTOFILL_PROTECTION_ENTRY_TITLE.titleRes,
-                    ),
+                    containedSettingTitleRes = buildSet {
+                        add(Setting.AUTOFILL_V2_SET_SYSTEM_SERVICE.titleRes)
+                        add(Setting.DEFAULT_MANAGER_TITLE.titleRes)
+                        if (openCompatibility != null) add(Setting.HYPEROS_COMPATIBILITY_TITLE.titleRes)
+                        add(Setting.AUTOFILL_PROTECTION_ENTRY_TITLE.titleRes)
+                    },
                 ) {
                     AutofillActionRow(
                         icon = Icons.Outlined.Smartphone,
@@ -328,6 +366,14 @@ fun AutofillSettingsV2Screen(
                         tone = AutofillSectionTone.PRIMARY,
                         onClick = { showDefaultManager = true },
                     )
+                    if (openCompatibility != null) {
+                        AutofillActionRow(
+                            icon = Icons.Outlined.Extension,
+                            setting = Setting.HYPEROS_COMPATIBILITY_TITLE,
+                            onClick = openCompatibility,
+                            modifier = Modifier.testTag("autofill_hyperos_compatibility_entry"),
+                        )
+                    }
                     AutofillActionRow(
                         icon = Icons.Outlined.Security,
                         setting = Setting.AUTOFILL_PROTECTION_ENTRY_TITLE,

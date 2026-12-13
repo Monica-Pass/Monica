@@ -10,7 +10,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.view.autofill.AutofillManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -112,9 +111,6 @@ fun AutofillSettingsScreen(
     val serviceChecker = remember { AutofillServiceChecker(context) }
     var serviceStatus by remember { mutableStateOf<AutofillServiceChecker.ServiceStatus?>(null) }
     
-    // 使用可变状态来追踪系统自动填充服务状态,这样可以实时更新
-    var isSystemAutofillEnabled by remember { mutableStateOf(false) }
-    
     // 获取生命周期所有者
     val lifecycleOwner = LocalLifecycleOwner.current
     
@@ -122,15 +118,6 @@ fun AutofillSettingsScreen(
     fun refreshAutofillStatus() {
         scope.launch {
             serviceStatus = serviceChecker.checkServiceStatus()
-            
-            // 实时检查系统自动填充服务状态
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val autofillManager = context.getSystemService(AutofillManager::class.java)
-                isSystemAutofillEnabled = autofillManager?.hasEnabledAutofillServices() == true
-                
-                android.util.Log.d("AutofillSettings", "刷新状态: isSystemAutofillEnabled = $isSystemAutofillEnabled")
-                android.util.Log.d("AutofillSettings", "当前服务: ${autofillManager?.autofillServiceComponentName}")
-            }
         }
     }
     

@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 自动填充设置按系统选择和应用内开关显示启用状态，移除按品牌或输入法推测的兼容性提示。HyperOS 用户可从「系统设置」分组验证身份后直达「HyperOS 兼容设置」。
 - 修复在横屏应用中点选自动填充账号时，验证页可能反复切换屏幕方向并重新要求指纹验证的问题。
 - 自动填充读取 KeePass 数据库期间若授权失效，会丢弃本次读取产生的解码缓存。
 - 支持登录和同步新版 Bitwarden 账号，使用 ML-DSA-44 验证账号安全状态和公钥。新版个人库新建条目使用独立的 XAES-256-GCM 密钥。通过官方美国区或欧洲区注册时采用 Argon2id，已有账号不会自动迁移。
@@ -44,6 +45,7 @@
 
 ## English
 
+- Autofill settings show whether Monica is selected in Android and enabled in the app. Device brands and keyboards no longer trigger compatibility warnings. On HyperOS, a shortcut under System settings opens the existing compatibility page after verification.
 - Fixed an issue where selecting an autofill suggestion in a landscape app could rotate the screen repeatedly and prompt for fingerprint verification again.
 - Autofill now discards the decoded KeePass cache if authorization expires while reading the database.
 - Sign in and sync with Bitwarden v2 accounts. Monica verifies the account security state and public key with ML-DSA-44 and gives each new personal item its own XAES-256-GCM key. New registrations on the US and EU clouds use Argon2id. Existing accounts are not migrated automatically.

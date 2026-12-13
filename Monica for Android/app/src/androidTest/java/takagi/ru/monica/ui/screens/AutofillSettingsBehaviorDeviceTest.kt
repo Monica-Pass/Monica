@@ -34,8 +34,10 @@ import org.junit.*
 import org.junit.Assert.*
 import takagi.ru.monica.R
 import takagi.ru.monica.autofill_ng.AutofillPreferences
+import takagi.ru.monica.autofill_ng.core.AutofillServiceChecker
 import takagi.ru.monica.security.SecureStartupResult
 import takagi.ru.monica.security.SecureStorageStartup
+import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.utils.SettingsManager
 import java.io.File
@@ -105,7 +107,7 @@ class AutofillSettingsBehaviorDeviceTest {
     }
     private fun values() = runBlocking { toggles.associate { it.title to it.read.first() } }
     private fun show(language: Locale = Locale.ENGLISH, scale: Float = 1f, night: Boolean = false,
-        restartOnFocus: Boolean = true) {
+        restartOnFocus: Boolean = true, isHyperOs: Boolean = takagi.ru.monica.utils.DeviceUtils.isHyperOS()) {
         val config = Configuration(context.resources.configuration).apply { setLocale(language); fontScale = scale }
         localized = context.createConfigurationContext(config)
         val intercepting = object : ContextWrapper(localized) {
@@ -121,7 +123,7 @@ class AutofillSettingsBehaviorDeviceTest {
                 LocalSettingsSearchNavigation provides SettingsSearchNavigation(focus) {}) {
                 MonicaTheme(darkTheme = night) {
                     if (mounted) key(if (restartOnFocus) focus else 0) {
-                        AutofillSettingsV2Screen({}, { blockedFields++ }, { blockedTargets++ })
+                        AutofillSettingsV2Screen({}, { blockedFields++ }, { blockedTargets++ }, isHyperOs)
                     }
                 }
             }
@@ -195,7 +197,8 @@ class AutofillSettingsBehaviorDeviceTest {
     }
 
     @Test fun systemAndManagementRowsKeepTheirDestinationsAndCallbacks() {
-        show()
+        show(isHyperOs = false)
+        compose.onNodeWithText(localized.getString(R.string.hyperos_compatibility_title)).assertDoesNotExist()
         locate(R.string.autofill_v2_set_system_service).performClick()
         assertEquals(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, launched.last().action)
         assertEquals("package:${context.packageName}", launched.last().dataString)
@@ -211,6 +214,66 @@ class AutofillSettingsBehaviorDeviceTest {
         locate(R.string.autofill_save_blocked_targets_manage).performClick(); assertEquals(1, blockedTargets)
         locate(R.string.default_manager_title).performClick()
         compose.onNodeWithTag("default_manager_apply").assertExists()
+    }
+
+    @Test fun hyperOsShortcutVerifiesAndReturnsToAutofillWithoutChangingSettings() {
+        val args = InstrumentationRegistry.getArguments()
+        Assume.assumeTrue(android.os.Process.myUid() / 100000 > 0 &&
+            args.getString("autofillIsolatedUser") == "true" && args.getString("isolatedPackage") == context.packageName)
+        val password = requireNotNull(args.getString("testMasterPassword"))
+        val security = SecurityManager(context)
+        if (!security.isMasterPasswordSet()) assertTrue(security.setMasterPassword(password))
+        val before = runBlocking { manager.settingsFlow.first() to preferences.isHyperOsSaveCompatibilityEnabled.first() }
+        assertFalse(before.first.disablePasswordVerification)
+        show(Locale.SIMPLIFIED_CHINESE, isHyperOs = true)
+        val entry = compose.onNodeWithTag("autofill_hyperos_compatibility_entry")
+        val page = compose.onNodeWithTag("hyperos_compatibility_screen")
+        val dialog = compose.onNode(isDialog())
+        entry.performScrollTo().assertIsDisplayed().assertTextContains(localized.getString(R.string.hyperos_compatibility_title))
+        capture("zh-hyperos-shortcut")
+        entry.performClick()
+        dialog.assertExists()
+        page.assertDoesNotExist()
+        compose.onNodeWithText(localized.getString(R.string.cancel)).performClick()
+        dialog.assertDoesNotExist()
+        page.assertDoesNotExist()
+
+        fun verify() {
+            entry.performScrollTo().performClick()
+            compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement(password)
+            compose.onNodeWithText(localized.getString(R.string.confirm)).performClick()
+            compose.waitUntil(20_000) { compose.onAllNodesWithTag("hyperos_compatibility_screen").fetchSemanticsNodes().isNotEmpty() }
+            page.assertIsDisplayed()
+            compose.onNodeWithTag("hyperos_diagnostics_entry").assertIsDisplayed()
+            compose.onNodeWithTag("developer_hyperos_compatibility_entry").assertDoesNotExist()
+        }
+        verify()
+        compose.onNodeWithContentDescription(localized.getString(R.string.back)).performClick()
+        entry.assertIsDisplayed()
+        verify()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        entry.assertIsDisplayed()
+        assertEquals(before, runBlocking { manager.settingsFlow.first() to preferences.isHyperOsSaveCompatibilityEnabled.first() })
+        assertTrue(launched.isEmpty())
+    }
+
+    @Test fun hyperOsShortcutRevokesPendingVerificationOnPauseOrLock() {
+        Assume.assumeTrue(android.os.Process.myUid() / 100000 > 0 &&
+            InstrumentationRegistry.getArguments().getString("autofillIsolatedUser") == "true")
+        show(isHyperOs = true)
+        val entry = compose.onNodeWithTag("autofill_hyperos_compatibility_entry")
+        val dialog = compose.onNode(isDialog())
+        entry.performScrollTo().performClick()
+        dialog.assertExists()
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        dialog.assertDoesNotExist()
+        entry.performScrollTo().performClick()
+        dialog.assertExists()
+        compose.runOnIdle { SecurityManager.clearRuntimeUnlockCache() }
+        dialog.assertDoesNotExist()
+        compose.onNodeWithTag("hyperos_compatibility_screen").assertDoesNotExist()
+        entry.assertIsDisplayed()
     }
 
     @Test fun chineseLightLayoutKeepsTopAndLowerGroupsReachable() {
@@ -272,20 +335,39 @@ class AutofillSettingsBehaviorDeviceTest {
         locate(R.string.ime_key_vibration_title).assertIsToggleable(); capture("ar-dark-keyboard")
     }
 
-    @Test fun recommendationsRemainReachableWhenThereAreNoCompatibilityIssues() {
-        val status = takagi.ru.monica.autofill_ng.core.AutofillServiceChecker.ServiceStatus(
+    @Test fun setupGuidanceDisappearsWhenAutofillIsEnabled() {
+        val disabled = AutofillServiceChecker.ServiceStatus(
             isServiceDeclared = true, isSystemEnabled = false, isAppEnabled = true,
-            hasRequiredPermissions = true, compatibilityIssues = emptyList(),
             recommendations = listOf("Synthetic setup recommendation"),
         )
+        var status by mutableStateOf(disabled)
+        var openedSettings = false
         compose.setContent {
             MonicaTheme {
-                if (mounted) AutofillStatusHeroCard(status, {}, {})
+                if (mounted) AutofillStatusHeroCard(status, { openedSettings = true }, {})
             }
         }
         installed = true
+        compose.onNodeWithText(context.getString(R.string.autofill_check_enable_system)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.autofill_status_go_to_settings)).performClick()
+        assertTrue(openedSettings)
         compose.onNodeWithText(context.getString(R.string.autofill_status_recommendations_title)).performClick()
         compose.onNodeWithText("Synthetic setup recommendation").assertIsDisplayed()
+
+        compose.runOnIdle { status = disabled.copy(isSystemEnabled = true, recommendations = emptyList()) }
+        compose.onNodeWithText(context.getString(R.string.autofill_status_enabled)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.autofill_status_enabled_desc)).assertIsDisplayed()
+        compose.onNodeWithText("Synthetic setup recommendation").assertDoesNotExist()
+        listOf(R.string.autofill_status_recommendations_title, R.string.autofill_status_troubleshoot,
+            R.string.autofill_status_go_to_settings, R.string.autofill_status_all_functional,
+            R.string.autofill_status_summary_compatibility_issues, R.string.autofill_status_notices_title).forEach {
+            compose.onNodeWithText(context.getString(it)).assertDoesNotExist()
+        }
+
+        compose.runOnIdle { status = disabled.copy(isSystemEnabled = true, isAppEnabled = false) }
+        compose.onNodeWithText(context.getString(R.string.autofill_status_summary_app_disabled)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.autofill_status_go_to_settings)).assertDoesNotExist()
+        compose.onNodeWithText("Synthetic setup recommendation").assertDoesNotExist()
     }
 
     @Test fun sectionMotionMovesFollowingContentAndHonorsReducedMotion() {

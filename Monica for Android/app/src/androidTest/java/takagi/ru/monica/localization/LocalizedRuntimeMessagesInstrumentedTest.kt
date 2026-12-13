@@ -44,12 +44,12 @@ class LocalizedRuntimeMessagesInstrumentedTest {
         val diagnostics = AutofillDiagnostics(context)
         val cjk = Regex("[\\u3400-\\u9fff]")
         languages.forEach { language ->
-            LocaleHelper.setLocale(context, language)
+            val localized = LocaleHelper.setLocale(context, language)
             val status = checker.checkServiceStatus()
             // Japanese legitimately uses kanji; Chinese and Classical Chinese
             // also use this range. Only apply the leftover-Chinese guard elsewhere.
             val usesCjk = language in setOf(Language.CHINESE, Language.TRADITIONAL_CHINESE, Language.TRADITIONAL_CHINESE_TAIWAN, Language.CLASSICAL_CHINESE, Language.JAPANESE)
-            (status.compatibilityIssues + status.recommendations).forEach {
+            (status.recommendations + status.getSummary(localized)).forEach {
                 if (!usesCjk) assertFalse("$language: $it", cjk.containsMatchIn(it))
             }
             val report = diagnostics.exportLogs()

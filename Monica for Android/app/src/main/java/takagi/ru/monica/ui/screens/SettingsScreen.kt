@@ -70,6 +70,7 @@ import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 import takagi.ru.monica.ui.components.MonicaExpandableContent
 import takagi.ru.monica.ui.components.BottomNavConfigRow
 import takagi.ru.monica.ui.components.MonicaExpansionChevron
+import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.BottomNavContentTab
 import kotlin.math.roundToInt
 import takagi.ru.monica.data.InterfaceScale
@@ -172,9 +173,6 @@ fun SettingsScreen(
         }
     }
     
-    // 直接使用 LocalContext.current as? ComponentActivity 获取 Activity
-    val activity = context as? FragmentActivity
-    
     val settings by viewModel.settings.collectAsState()
     val batchDeleteProgress by PasswordBatchDeleteProgressTracker.progress.collectAsState()
     val batchTransferProgress by PasswordBatchTransferProgressTracker.progress.collectAsState()
@@ -191,10 +189,7 @@ fun SettingsScreen(
     val updateController = takagi.ru.monica.update.LocalAppUpdateController.current
     val updateState by (updateController?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(takagi.ru.monica.update.AppUpdateState()) }).collectAsState()
     val isCheckingUpdate = updateState.checking
-    var showDeveloperVerifyDialog by remember { mutableStateOf(false) }
     var previewFeaturesExpanded by remember { mutableStateOf(false) }
-    var developerPasswordInput by remember { mutableStateOf("") }
-    var developerPasswordError by remember { mutableStateOf(false) }
     var settingsSearchOpen by rememberSaveable { mutableStateOf(false) }
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
     var requestKeyboardOnOpen by remember { mutableStateOf(false) }
@@ -203,86 +198,7 @@ fun SettingsScreen(
 
     val startUpdateCheck: () -> Unit = { updateController?.checkManually() }
 
-    // 生物识别帮助类
-    val biometricHelper = remember(context) { BiometricAuthHelper(context) }
-    val isBiometricAvailable = remember(biometricHelper) { 
-        biometricHelper.isBiometricAvailable()
-    }
-    
-    val developerLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val developerAlive = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
-    val developerNavigate = rememberUpdatedState(onNavigateToDeveloperSettings)
-    val developerLockGeneration by takagi.ru.monica.security.SecurityManager.dataReadGeneration.collectAsState()
-    var developerRequest by remember { mutableStateOf<DeveloperSettingsVerificationRequest?>(null) }
-    var developerBiometric by remember { mutableStateOf<BiometricAuthHelper?>(null) }
-    fun currentDeveloperRequest(request: DeveloperSettingsVerificationRequest): Boolean =
-        developerAlive.get() && developerRequest === request &&
-            takagi.ru.monica.security.SecurityManager.dataReadGeneration.value == request.generation &&
-            developerLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
-            context.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
-            context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == false
-    fun cancelDeveloperVerification() {
-        val prompt = developerBiometric
-        developerBiometric = null
-        developerRequest = null
-        showDeveloperVerifyDialog = false
-        developerPasswordInput = ""
-        developerPasswordError = false
-        prompt?.cancelAuthentication()
-    }
-    fun completeDeveloperVerification(request: DeveloperSettingsVerificationRequest) {
-        if (!currentDeveloperRequest(request)) return
-        cancelDeveloperVerification()
-        developerNavigate.value()
-    }
-    fun startDeveloperBiometric(request: DeveloperSettingsVerificationRequest) {
-        if (!currentDeveloperRequest(request)) return
-        val owner = activity ?: run { showDeveloperVerifyDialog = true; return }
-        developerBiometric?.cancelAuthentication()
-        // Each prompt owns its callbacks; an older prompt cannot inherit a replacement request.
-        val prompt = BiometricAuthHelper(context)
-        developerBiometric = prompt
-        prompt.authenticate(
-            activity = owner,
-            title = screenStrings.get(R.string.biometric_login_title),
-            subtitle = screenStrings.get(R.string.biometric_login_subtitle),
-            description = screenStrings.get(R.string.biometric_login_description),
-            negativeButtonText = screenStrings.get(R.string.use_master_password),
-            onSuccess = {
-                if (developerBiometric === prompt) completeDeveloperVerification(request)
-            },
-            onError = { _, errorMessage ->
-                if (developerBiometric === prompt && currentDeveloperRequest(request)) {
-                    developerBiometric = null
-                    showDeveloperVerifyDialog = true
-                    Toast.makeText(context, screenStrings.get(R.string.biometric_auth_error, errorMessage), Toast.LENGTH_SHORT).show()
-                }
-            },
-            onCancel = {
-                if (developerBiometric === prompt && currentDeveloperRequest(request)) {
-                    developerBiometric = null
-                    showDeveloperVerifyDialog = true
-                    Toast.makeText(context, screenStrings.get(R.string.use_master_password), Toast.LENGTH_SHORT).show()
-                }
-            },
-        )
-    }
-    DisposableEffect(developerLifecycle) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE || event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-                cancelDeveloperVerification()
-            }
-        }
-        developerLifecycle.addObserver(observer)
-        onDispose {
-            developerLifecycle.removeObserver(observer)
-            developerAlive.set(false)
-            cancelDeveloperVerification()
-        }
-    }
-    LaunchedEffect(developerLockGeneration) {
-        developerRequest?.let { if (it.generation != developerLockGeneration) cancelDeveloperVerification() }
-    }
+    val openDeveloperSettings = rememberDeveloperSettingsAccess(settings, onNavigateToDeveloperSettings)
 
     // 准备共享元素 Modifier
     val sharedTransitionScope = takagi.ru.monica.ui.LocalSharedTransitionScope.current
@@ -856,56 +772,7 @@ fun SettingsScreen(
                                 visibleSettingsIndex(showPreviewFeaturesItem),
                                 developerItemCount
                             ),
-                            onClick = {
-                                val hasActivity = activity != null
-                                val biometricEnabled = settings.biometricEnabled
-                                val biometricAvailableNow = hasActivity && biometricEnabled && biometricHelper.isBiometricAvailable()
-                                android.util.Log.d(
-                                    "SettingsScreen",
-                                    "Developer settings tapped. hasActivity=$hasActivity, biometricEnabled=$biometricEnabled, biometricAvailable=$biometricAvailableNow"
-                                )
-
-                                cancelDeveloperVerification()
-                                val request = DeveloperSettingsVerificationRequest(
-                                    takagi.ru.monica.security.SecurityManager.dataReadGeneration.value
-                                )
-                                developerRequest = request
-
-                                when {
-                                    settings.disablePasswordVerification -> {
-                                        completeDeveloperVerification(request)
-                                    }
-                                    !hasActivity -> {
-                                        android.util.Log.w(
-                                            "SettingsScreen",
-                                            "Cannot start biometric auth: FragmentActivity context missing"
-                                        )
-                                        Toast.makeText(
-                                            context,
-                                            screenStrings.get(R.string.use_master_password),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                        showDeveloperVerifyDialog = true
-                                    }
-                                    biometricAvailableNow -> {
-                                        startDeveloperBiometric(request)
-                                    }
-                                    else -> {
-                                        android.util.Log.d(
-                                            "SettingsScreen",
-                                            "Biometric unavailable, showing password dialog for developer settings"
-                                        )
-                                        if (biometricEnabled) {
-                                            Toast.makeText(
-                                                context,
-                                                screenStrings.get(R.string.biometric_not_available),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                        showDeveloperVerifyDialog = true
-                                    }
-                                }
-                            }
+                            onClick = openDeveloperSettings
                         )
                     }
                 }
@@ -1011,26 +878,6 @@ fun SettingsScreen(
         )
     }
     
-    // Developer Settings Verification Dialog
-    val currentDeveloperVerification = developerRequest
-    if (showDeveloperVerifyDialog && currentDeveloperVerification != null) {
-        val canUseBiometricInDialog = activity != null &&
-            settings.biometricEnabled && biometricHelper.isBiometricAvailable()
-        val manager = remember(context) { takagi.ru.monica.security.SecurityManager(context) }
-        key(currentDeveloperVerification) {
-            takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog(
-                manager = manager,
-                title = stringResource(R.string.verify_identity),
-                message = stringResource(R.string.enter_master_password_confirm),
-                icon = Icons.Default.Code,
-                isRequestCurrent = { showDeveloperVerifyDialog && currentDeveloperRequest(currentDeveloperVerification) },
-                onDismiss = ::cancelDeveloperVerification,
-                onSuccess = { completeDeveloperVerification(currentDeveloperVerification) },
-                onBiometricClick = if (canUseBiometricInDialog) ({ startDeveloperBiometric(currentDeveloperVerification) }) else null,
-            )
-        }
-    }
-
     if (showVersionInfoDialog) {
         VersionInfoDialog(
             fullVersion = BuildConfig.FULL_VERSION_NAME.ifBlank { BuildConfig.VERSION_NAME },
@@ -1100,6 +947,126 @@ fun SettingsScreen(
             onDismiss = { verifying = false },
             onSuccess = { clearSelectedData() },
         )
+    }
+}
+
+/** Both the developer menu and its shortcuts require the same one-use confirmation. */
+@Composable
+internal fun rememberDeveloperSettingsAccess(settings: AppSettings, onVerified: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val activity = androidx.activity.compose.LocalActivity.current as? FragmentActivity
+    val screenStrings = rememberScreenStrings()
+    val biometricHelper = remember(context) { BiometricAuthHelper(context) }
+    var showDeveloperVerifyDialog by remember { mutableStateOf(false) }
+    val developerLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val developerAlive = remember(developerLifecycle) { java.util.concurrent.atomic.AtomicBoolean(true) }
+    val developerNavigate = rememberUpdatedState(onVerified)
+    val developerLockGeneration by takagi.ru.monica.security.SecurityManager.dataReadGeneration.collectAsState()
+    var developerRequest by remember { mutableStateOf<DeveloperSettingsVerificationRequest?>(null) }
+    var developerBiometric by remember { mutableStateOf<BiometricAuthHelper?>(null) }
+    fun currentDeveloperRequest(request: DeveloperSettingsVerificationRequest): Boolean =
+        developerAlive.get() && developerRequest === request &&
+            takagi.ru.monica.security.SecurityManager.dataReadGeneration.value == request.generation &&
+            developerLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+            context.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
+            context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == false
+    fun cancelDeveloperVerification() {
+        val prompt = developerBiometric
+        developerBiometric = null
+        developerRequest = null
+        showDeveloperVerifyDialog = false
+        prompt?.cancelAuthentication()
+    }
+    fun completeDeveloperVerification(request: DeveloperSettingsVerificationRequest) {
+        if (!currentDeveloperRequest(request)) return
+        cancelDeveloperVerification()
+        developerNavigate.value()
+    }
+    fun startDeveloperBiometric(request: DeveloperSettingsVerificationRequest) {
+        if (!currentDeveloperRequest(request)) return
+        val owner = activity ?: run { showDeveloperVerifyDialog = true; return }
+        developerBiometric?.cancelAuthentication()
+        // Each prompt owns its callbacks; an older prompt cannot inherit a replacement request.
+        val prompt = BiometricAuthHelper(context)
+        developerBiometric = prompt
+        prompt.authenticate(
+            activity = owner,
+            title = screenStrings.get(R.string.biometric_login_title),
+            subtitle = screenStrings.get(R.string.biometric_login_subtitle),
+            description = screenStrings.get(R.string.biometric_login_description),
+            negativeButtonText = screenStrings.get(R.string.use_master_password),
+            onSuccess = {
+                if (developerBiometric === prompt) completeDeveloperVerification(request)
+            },
+            onError = { _, errorMessage ->
+                if (developerBiometric === prompt && currentDeveloperRequest(request)) {
+                    developerBiometric = null
+                    showDeveloperVerifyDialog = true
+                    Toast.makeText(context, screenStrings.get(R.string.biometric_auth_error, errorMessage), Toast.LENGTH_SHORT).show()
+                }
+            },
+            onCancel = {
+                if (developerBiometric === prompt && currentDeveloperRequest(request)) {
+                    developerBiometric = null
+                    showDeveloperVerifyDialog = true
+                    Toast.makeText(context, screenStrings.get(R.string.use_master_password), Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
+    }
+    DisposableEffect(developerLifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE || event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                cancelDeveloperVerification()
+            }
+        }
+        developerLifecycle.addObserver(observer)
+        onDispose {
+            developerLifecycle.removeObserver(observer)
+            developerAlive.set(false)
+            cancelDeveloperVerification()
+        }
+    }
+    LaunchedEffect(developerLockGeneration) {
+        developerRequest?.let { if (it.generation != developerLockGeneration) cancelDeveloperVerification() }
+    }
+
+    val currentDeveloperVerification = developerRequest
+    if (showDeveloperVerifyDialog && currentDeveloperVerification != null) {
+        val canUseBiometricInDialog = activity != null &&
+            settings.biometricEnabled && biometricHelper.isBiometricAvailable()
+        val manager = remember(context) { takagi.ru.monica.security.SecurityManager(context) }
+        key(currentDeveloperVerification) {
+            takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog(
+                manager = manager,
+                title = stringResource(R.string.verify_identity),
+                message = stringResource(R.string.enter_master_password_confirm),
+                icon = Icons.Default.Code,
+                isRequestCurrent = { showDeveloperVerifyDialog && currentDeveloperRequest(currentDeveloperVerification) },
+                onDismiss = ::cancelDeveloperVerification,
+                onSuccess = { completeDeveloperVerification(currentDeveloperVerification) },
+                onBiometricClick = if (canUseBiometricInDialog) ({ startDeveloperBiometric(currentDeveloperVerification) }) else null,
+            )
+        }
+    }
+
+    return {
+        cancelDeveloperVerification()
+        val request = DeveloperSettingsVerificationRequest(
+            takagi.ru.monica.security.SecurityManager.dataReadGeneration.value
+        )
+        developerRequest = request
+        when {
+            settings.disablePasswordVerification -> completeDeveloperVerification(request)
+            activity != null && settings.biometricEnabled && biometricHelper.isBiometricAvailable() ->
+                startDeveloperBiometric(request)
+            else -> {
+                if (settings.biometricEnabled) {
+                    Toast.makeText(context, screenStrings.get(R.string.biometric_not_available), Toast.LENGTH_SHORT).show()
+                }
+                showDeveloperVerifyDialog = true
+            }
+        }
     }
 }
 

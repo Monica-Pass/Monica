@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Input
@@ -104,10 +103,6 @@ private fun AutofillSectionTone.accentColor(): Color = when (this) {
     AutofillSectionTone.ERROR -> MaterialTheme.colorScheme.error
 }
 
-/**
- * Expressive M3 status dashboard for autofill health, compatibility notices, and direct setup.
- * Uses pure solid tonal surfaces (no gradients) and single-layer expandable diagnostics.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AutofillStatusHeroCard(
@@ -117,34 +112,27 @@ internal fun AutofillStatusHeroCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var diagnosticsExpanded by rememberSaveable { mutableStateOf(false) }
-
-    val statusEnabled = serviceStatus?.let { it.isSystemEnabled && it.isAppEnabled } ?: false
-    val hasIssues = serviceStatus?.compatibilityIssues?.isNotEmpty() == true
-    val isOperational = serviceStatus?.isFullyOperational() == true
+    val statusEnabled = serviceStatus?.isEnabled == true
+    var diagnosticsExpanded by rememberSaveable(statusEnabled) { mutableStateOf(false) }
 
     val targetContainer = when {
         serviceStatus == null -> MaterialTheme.colorScheme.surfaceContainerHigh
-        isOperational -> MaterialTheme.colorScheme.primaryContainer
-        statusEnabled && hasIssues -> MaterialTheme.colorScheme.tertiaryContainer
+        statusEnabled -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.errorContainer
     }
     val targetContent = when {
         serviceStatus == null -> MaterialTheme.colorScheme.onSurface
-        isOperational -> MaterialTheme.colorScheme.onPrimaryContainer
-        statusEnabled && hasIssues -> MaterialTheme.colorScheme.onTertiaryContainer
+        statusEnabled -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onErrorContainer
     }
     val targetBadgeContainer = when {
         serviceStatus == null -> MaterialTheme.colorScheme.surfaceContainerHighest
-        isOperational -> MaterialTheme.colorScheme.primary
-        statusEnabled && hasIssues -> MaterialTheme.colorScheme.tertiary
+        statusEnabled -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.error
     }
     val targetBadgeContent = when {
         serviceStatus == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        isOperational -> MaterialTheme.colorScheme.onPrimary
-        statusEnabled && hasIssues -> MaterialTheme.colorScheme.onTertiary
+        statusEnabled -> MaterialTheme.colorScheme.onPrimary
         else -> MaterialTheme.colorScheme.onError
     }
 
@@ -155,8 +143,7 @@ internal fun AutofillStatusHeroCard(
 
     val statusIcon = when {
         serviceStatus == null -> Icons.Outlined.Input
-        isOperational -> Icons.Outlined.VerifiedUser
-        statusEnabled && hasIssues -> Icons.Outlined.WarningAmber
+        statusEnabled -> Icons.Outlined.VerifiedUser
         else -> Icons.Outlined.ErrorOutline
     }
     val statusTitle = when {
@@ -166,9 +153,8 @@ internal fun AutofillStatusHeroCard(
     }
     val statusSummary = serviceStatus?.getSummary(context) ?: stringResource(R.string.loading)
 
-    val issues = serviceStatus?.compatibilityIssues.orEmpty()
     val recommendations = serviceStatus?.recommendations.orEmpty()
-    val hasDiagnostics = issues.isNotEmpty() || (!isOperational && recommendations.isNotEmpty())
+    val hasDiagnostics = !statusEnabled && recommendations.isNotEmpty()
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -218,7 +204,7 @@ internal fun AutofillStatusHeroCard(
                 }
             }
 
-            if (serviceStatus != null) {
+            if (serviceStatus != null && !statusEnabled) {
                 Spacer(modifier = Modifier.height(14.dp))
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -248,37 +234,8 @@ internal fun AutofillStatusHeroCard(
                         }
                     }
 
-                    if (isOperational) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
-                            contentColor = contentColor,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = stringResource(R.string.autofill_status_all_functional),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-                    }
-
                     if (hasDiagnostics) {
-                        val noticeCountLabel = if (issues.isNotEmpty()) {
-                            stringResource(R.string.autofill_status_compatibility_count, issues.size)
-                        } else {
-                            stringResource(R.string.autofill_status_recommendations_title)
-                        }
+                        val setupLabel = stringResource(R.string.autofill_status_recommendations_title)
                         Surface(
                             onClick = { diagnosticsExpanded = !diagnosticsExpanded },
                             shape = RoundedCornerShape(50),
@@ -298,16 +255,16 @@ internal fun AutofillStatusHeroCard(
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Text(
-                                    text = noticeCountLabel,
+                                    text = setupLabel,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium,
                                 )
                                 MonicaExpansionChevron(
                                     expanded = diagnosticsExpanded,
                                     contentDescription = if (diagnosticsExpanded) {
-                                        stringResource(R.string.autofill_section_collapse, noticeCountLabel)
+                                        stringResource(R.string.autofill_section_collapse, setupLabel)
                                     } else {
-                                        stringResource(R.string.autofill_section_expand, noticeCountLabel)
+                                        stringResource(R.string.autofill_section_expand, setupLabel)
                                     },
                                     modifier = Modifier.size(18.dp),
                                     tint = contentColor,
@@ -316,31 +273,29 @@ internal fun AutofillStatusHeroCard(
                         }
                     }
 
-                    if (!isOperational) {
-                        Surface(
-                            onClick = onOpenProtection,
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.42f),
-                            contentColor = contentColor,
+                    Surface(
+                        onClick = onOpenProtection,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.42f),
+                        contentColor = contentColor,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 36.dp)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .heightIn(min = 36.dp)
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Security,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = stringResource(R.string.autofill_status_troubleshoot),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Outlined.Security,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.autofill_status_troubleshoot),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
                         }
                     }
                 }
@@ -362,36 +317,11 @@ internal fun AutofillStatusHeroCard(
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            if (issues.isNotEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.autofill_status_notices_title),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                            recommendations.forEach { tip ->
+                                DiagnosticBulletRow(
+                                    text = tip,
+                                    dotColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                issues.forEach { issue ->
-                                    DiagnosticBulletRow(
-                                        text = issue,
-                                        dotColor = badgeContainer,
-                                    )
-                                }
-                            }
-                            if (recommendations.isNotEmpty()) {
-                                if (issues.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                }
-                                Text(
-                                    text = stringResource(R.string.autofill_status_recommendations_title),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                recommendations.forEach { tip ->
-                                    DiagnosticBulletRow(
-                                        text = tip,
-                                        dotColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
                             }
                         }
                     }

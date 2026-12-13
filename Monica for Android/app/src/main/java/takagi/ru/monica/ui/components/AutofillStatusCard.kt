@@ -16,7 +16,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.autofill_ng.core.AutofillServiceChecker
-import takagi.ru.monica.ui.screens.rememberScreenStrings
 
 /**
  * 自动填充状态卡片
@@ -36,27 +35,28 @@ fun AutofillStatusCard(
     compact: Boolean = false
 ) {
     val context = LocalContext.current
-    val screenStrings = rememberScreenStrings()
+    val title = when {
+        status.isEnabled -> stringResource(R.string.autofill_status_enabled)
+        !status.isSystemEnabled -> stringResource(R.string.autofill_status_disabled)
+        else -> status.getSummary(context)
+    }
     
     if (compact) {
-        var details by rememberSaveable { mutableStateOf(false) }
+        var details by rememberSaveable(status.isEnabled) { mutableStateOf(false) }
+        val hasDetails = status.recommendations.isNotEmpty() || onTroubleshootClick != null
         Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainer) {
             Column {
                 SettingsContentRow(
-                    if (status.isSystemEnabled) Icons.Default.CheckCircle else Icons.Default.Warning,
-                    status.getSummary(context),
-                    when {
-                        !status.isSystemEnabled -> screenStrings.get(R.string.autofill_status_enable_prompt)
-                        status.isFullyOperational() -> screenStrings.get(R.string.autofill_status_all_functional)
-                        status.compatibilityIssues.isNotEmpty() -> screenStrings.get(R.string.autofill_status_compatibility_issues)
-                        else -> status.recommendations.firstOrNull().orEmpty()
-                    },
-                    onClick = { details = !details })
-                if (details) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    if (status.isEnabled) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    title,
+                    if (status.isEnabled || !status.isSystemEnabled) status.getSummary(context)
+                    else status.recommendations.firstOrNull().orEmpty(),
+                    onClick = if (hasDetails) ({ details = !details }) else null)
+                if (hasDetails && details) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (status.compatibilityIssues + status.recommendations).distinct().forEach { issue ->
-                        Text(issue, style = MaterialTheme.typography.bodySmall,
+                    status.recommendations.forEach { recommendation ->
+                        Text(recommendation, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     onTroubleshootClick?.let { action -> TextButton(onClick = action) {
@@ -75,7 +75,7 @@ fun AutofillStatusCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (status.isSystemEnabled) {
+            containerColor = if (status.isEnabled) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
                 MaterialTheme.colorScheme.errorContainer
@@ -92,13 +92,13 @@ fun AutofillStatusCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    imageVector = if (status.isSystemEnabled) {
+                    imageVector = if (status.isEnabled) {
                         Icons.Default.CheckCircle
                     } else {
                         Icons.Default.Warning
                     },
                     contentDescription = null,
-                    tint = if (status.isSystemEnabled) {
+                    tint = if (status.isEnabled) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.error
@@ -108,23 +108,15 @@ fun AutofillStatusCard(
                 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = status.getSummary(context),
+                        text = title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (status.isSystemEnabled) {
+                        color = if (status.isEnabled) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onErrorContainer
                         }
                     )
-                    
-                    if (status.isFullyOperational()) {
-                        Text(
-                            text = stringResource(R.string.autofill_status_all_functional),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                        )
-                    }
                 }
             }
             
@@ -133,7 +125,7 @@ fun AutofillStatusCard(
                 HorizontalDivider()
                 
                 Text(
-                    text = stringResource(R.string.autofill_status_enable_prompt),
+                    text = status.getSummary(context),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
@@ -150,50 +142,6 @@ fun AutofillStatusCard(
                 }
             }
             
-            // 兼容性问题警告
-            if (status.compatibilityIssues.isNotEmpty()) {
-                HorizontalDivider()
-                
-                Text(
-                    text = stringResource(R.string.autofill_status_compatibility_issues),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (status.isSystemEnabled) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    }
-                )
-                
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    status.compatibilityIssues.take(3).forEach { issue ->
-                        Text(
-                            text = "• $issue",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (status.isSystemEnabled) {
-                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            } else {
-                                MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
-                            }
-                        )
-                    }
-                    
-                    if (status.compatibilityIssues.size > 3) {
-                        Text(
-                            text = stringResource(R.string.autofill_status_more_issues, status.compatibilityIssues.size - 3),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (status.isSystemEnabled) {
-                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
-                            } else {
-                                MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.6f)
-                            }
-                        )
-                    }
-                }
-            }
-            
             // 故障排查按钮(可选)
             if (onTroubleshootClick != null) {
                 Row(
@@ -205,7 +153,7 @@ fun AutofillStatusCard(
                     ) {
                         Text(
                             stringResource(R.string.autofill_status_troubleshoot),
-                            color = if (status.isSystemEnabled) {
+                            color = if (status.isEnabled) {
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.error

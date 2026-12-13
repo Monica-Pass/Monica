@@ -142,9 +142,10 @@ class UnifiedSettingsInstrumentedTest {
     }
     @Test fun compactStatusDoesNotClaimDisabledAppIsOperational() {
         val status = takagi.ru.monica.autofill_ng.core.AutofillServiceChecker.ServiceStatus(
-            true, true, false, true, emptyList(), listOf("Synthetic recovery instruction"))
+            true, true, false, listOf("Synthetic recovery instruction"))
         show { takagi.ru.monica.ui.components.AutofillStatusCard(status, {}, compact = true) }
-        compose.onNodeWithText(label(R.string.autofill_status_all_functional)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.autofill_status_summary_app_disabled)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.autofill_status_enabled)).assertDoesNotExist()
         compose.onNodeWithText("Synthetic recovery instruction").assertIsDisplayed()
     }
 
